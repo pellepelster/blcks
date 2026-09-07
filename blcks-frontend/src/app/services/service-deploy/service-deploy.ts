@@ -28,15 +28,13 @@ export interface DeployChoice {
 }
 
 /**
- * The "Deploy…" action of a service view, one button of the view's action bar (FRONTEND.md,
- * "A view's actions sit in one button bar"): its menu names the environments the tenant has, and
- * choosing one is what starts a deployment of the service's current configuration version there.
+ * The "Deploy…" action of a service view, one button of the view's action bar (FRONTEND.md, "A
+ * view's actions sit in one button bar"). Its menu names the tenant's environments, and choosing
+ * one deploys the service's current configuration version there.
  *
- * The three cases mirror what the backend allows on create: redeploying the running version is
- * refused, so an environment already on it is offered but withdrawn; the server is chosen once,
- * on the first deployment of a service/environment pair, so a server type is asked for exactly
- * then and never sent otherwise. The menu, the read behind it and the dialog are
- * {@link EnvironmentActionMenu}'s.
+ * The three cases mirror what the backend allows: redeploying the running version is refused, so an
+ * environment already on it is offered and withdrawn, and a server type is asked for on the first
+ * deployment of a pair alone. {@link EnvironmentActionMenu} owns the menu, the read and the dialog.
  */
 @Component({
   selector: 'blcks-service-deploy',

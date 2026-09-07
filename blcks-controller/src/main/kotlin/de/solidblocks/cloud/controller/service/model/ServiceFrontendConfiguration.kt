@@ -68,10 +68,9 @@ sealed class ConfigurationOption(
         }
 
     /**
-     * Whether [validateValue] also sees a value that is present but empty - an empty list, an
-     * empty map. Off by default: for most options empty means unset, and [required] is the whole
-     * of what there is to say about it. An option with a rule about how many entries it takes
-     * turns this on, since an empty list is exactly the case that rule has to refuse.
+     * Whether [validateValue] also sees a value that is present but empty, such as an empty list.
+     * Off by default, because empty means unset for most options and [required] covers it. An
+     * option with a rule about how many entries it takes turns this on.
      */
     protected open val validatesEmptyValue: Boolean = false
 
@@ -302,12 +301,11 @@ class ChoiceConfigurationOption<out T> private constructor(
 }
 
 /**
- * A repeating group of options - one entry per port, per database, per user.
+ * A repeating group of options: one entry per port, per database, per user.
  *
- * [minItems] and [maxItems] bound how many entries the list takes, and null leaves that end
- * unbounded. Both are served to the console, which stops offering the add dialog at the maximum
- * and says what a short list is missing, but the rule itself is enforced here: the api is
- * reachable without the console.
+ * [minItems] and [maxItems] bound how many entries the list takes, and null leaves that end open.
+ * Both are served to the console, which stops offering the add dialog at the maximum, but the rule
+ * is enforced here, because the api is reachable without the console.
  */
 class ListConfigurationOption(
     attribute: String,
@@ -410,13 +408,12 @@ class EntityListConfigurationOption(
 }
 
 /**
- * A multi-select over another entity kind where each pick also names the environment it applies
- * in - the pages editor's domains, for example, one row per domain and the environment it is
- * served in. Like [EntityListConfigurationOption] what is pickable comes entirely from [entity],
- * so any service type gets per-environment assignment by declaring this option with its own key.
+ * A multi-select over another entity kind where each pick also names the environment it applies in,
+ * such as the pages editor's domains. Like [EntityListConfigurationOption], what is pickable comes
+ * from [entity], so any service type gets per-environment assignment by declaring this option.
  *
- * The value is a list of `{entity, environment}` objects, both ids. An entity appears at most
- * once: assigning the same one to two environments is what the option exists to prevent.
+ * The value is a list of `{entity, environment}` objects, both ids. An entity appears at most once,
+ * because assigning one to two environments is what the option prevents.
  */
 class EnvironmentEntityListConfigurationOption(
     attribute: String,

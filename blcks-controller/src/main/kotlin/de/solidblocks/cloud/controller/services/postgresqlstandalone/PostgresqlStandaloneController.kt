@@ -51,10 +51,9 @@ import java.util.UUID
 import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
 /**
- * The postgresql-standalone endpoints, next to the other service types under `/services`. What an
- * update may change is what is inside the instance - its databases and their users; the name and
- * the major version are chosen on create and neither is changeable afterwards. A service is
- * deleted through the generic services endpoint.
+ * The postgresql-standalone endpoints, beside the other service types under `/services`. An update
+ * may change what is inside the instance, its databases and their users; the name and the major
+ * version are chosen on create. A service is deleted through the generic services endpoint.
  */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -84,9 +83,9 @@ class PostgresqlStandaloneController(
     }
 
     /**
-     * The service, with its configuration as of [version] - the newest when it is left out. Only
-     * the stored configuration is versioned; name, status, health and the machine it is reached at
-     * describe the service as it is now (see `ServiceService.getConfiguration`).
+     * The service, with its configuration at [version], or the newest when it is left out. Only the
+     * stored configuration is versioned; name, status, health and the server it is reached at
+     * describe the service now (see `ServiceService.getConfiguration`).
      */
     @Operation(operationId = "getPostgresqlStandaloneService")
     @GetMapping(value = ["/services/postgresql-standalone/{id}"])
@@ -111,17 +110,14 @@ class PostgresqlStandaloneController(
 
     /**
      * What the pgBackRest repository of the service holds, one entry per environment it runs in.
-     * Read on the servers when the request is made: the repository is the only thing that knows
-     * which backups there are, and blcks keeps no record of them (see [PgbackrestInfo]).
+     * Read on the servers when the request is made, because only the repository knows which backups
+     * there are (see [PgbackrestInfo]).
      *
-     * An environment whose server cannot be reached gets an entry that says so rather than failing
-     * the request, so a reader still sees the backups of the environments that answered. What went
-     * wrong stays in this log: it is an ssh failure or pgBackRest's own words, and the entry only
-     * carries the flag that the instance could not be asked. A service that is deployed nowhere has
-     * no repository, and the list is empty.
+     * An environment whose server cannot be reached gets an entry saying so rather than failing the
+     * request, so the environments that answered are still shown. What went wrong stays in this
+     * log. A service deployed nowhere has no repository and the list is empty.
      *
-     * An environment whose rollout has not reached a machine yet is neither: it reads the way an
-     * empty repository reads, because that is what it is.
+     * An environment whose deployment has not reached a server reads as an empty repository.
      */
     @Operation(operationId = "listPostgresqlStandaloneBackups")
     @GetMapping(value = ["/services/postgresql-standalone/{id}/backups"])

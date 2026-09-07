@@ -28,15 +28,12 @@ enum class SyftReportType {
 }
 
 /**
- * One SBOM a server reported.
- *
- * [report] is the whole document rather than the packages read out of it, because what reads it is
- * a diff between two reports, and a diff needs everything the document said.
+ * One SBOM a server reported. [report] is the whole document rather than the packages read out of
+ * it, because a diff between two reports needs everything the document said.
  *
  * The column is `jsonb`, which keeps the value and not the bytes: postgres parses the document,
- * orders the keys of an object as it likes and drops the whitespace. What is read back therefore
- * says what was written, and rarely equals it as text. Nothing may depend on the bytes - a
- * signature over the document would need a column of its own.
+ * orders keys as it likes and drops whitespace. What is read back says what was written but rarely
+ * equals it as text, so nothing may depend on the bytes.
  */
 data class ServerSyftReportEntity(
     val id: UUID,
@@ -44,10 +41,8 @@ data class ServerSyftReportEntity(
     val type: SyftReportType,
     val report: String,
     /**
-     * When the scan was made, as the document itself says.
-     *
-     * This is what reports are ordered by: a machine that reported late still reports what it saw
-     * when it looked, and two reports of one machine belong in the order it scanned them.
+     * When the scan was made, as the document says. Reports are ordered by this: a server that
+     * reported late still reports what it saw when it looked.
      */
     val reportCreated: Instant,
     /** When the row was written. */
@@ -55,10 +50,8 @@ data class ServerSyftReportEntity(
 )
 
 /**
- * The SBOM documents the machines report.
- *
- * A report carries no permissions of its own: it arrives authenticated as the server that made it
- * and is read back through that server, so this stores and lists by server and nothing else.
+ * The SBOM documents the servers report. A report carries no permissions of its own: it arrives
+ * authenticated as the server that made it, so this stores and lists by server and nothing else.
  */
 @Repository
 class ServerSyftReportsRepository(
@@ -115,12 +108,10 @@ class ServerSyftReportsRepository(
     /**
      * The report of the newest scan the server made, or null where it never made one.
      *
-     * A scan writes both formats, so two rows usually share a [ServerSyftReportEntity.reportCreated]
-     * and one of them has to be picked. That is the CycloneDX row: both name the same packages,
-     * but only CycloneDX says what kind of thing each package is - syft writes an SPDX
-     * `primaryPackagePurpose` for almost none of them - so the SPDX row would leave a reader of
-     * the packages with an empty column. The rest of the order stands for the case where a machine
-     * reported one format and not the other.
+     * A scan writes both formats, so two rows usually share a
+     * [ServerSyftReportEntity.reportCreated]. The CycloneDX row is picked, because only it says
+     * what kind of thing each package is; syft writes an SPDX `primaryPackagePurpose` for almost
+     * none. The rest of the order covers a server that reported one format only.
      */
     fun latest(server: ServerId): ServerSyftReportEntity? =
         dsl

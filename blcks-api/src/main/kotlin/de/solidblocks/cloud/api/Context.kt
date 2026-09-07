@@ -13,22 +13,19 @@ fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> Provisio
     lookup(lookup) ?: throw RuntimeException("${lookup.logText()} not found")
 
 /**
- * The device [server]'s storage volume is attached at. Every machine is given one, so a runtime
- * reporting none is a broken machine rather than a machine without storage - and a volume root
- * that is silently a directory on the local disk takes everything written to it when the machine
- * goes. Insisting here keeps that out of every caller that prepares a machine's storage.
+ * The device [server]'s storage volume is attached at. Every machine gets one, so a runtime
+ * reporting none is a broken machine, and a volume root that is silently a local directory takes
+ * everything written to it when the machine goes. Insisting here keeps that out of every caller.
  */
 fun ProvisionerLookupContext.ensureDataVolumeDevice(server: BaseResourceLookup<out ServerResourceRuntime>) =
     ensureLookup(server).dataVolumeDevice
         ?: throw RuntimeException("${server.logText()} has no storage volume to mount")
 
 /**
- * Per-run data the run's owner handed every provisioner, keyed by type - the identity an ansible
- * run reports under, for example. On the context rather than the provisioner because it is runtime
- * state of the run, not configuration of the provisioner: the provisioners stay stateless
- * singletons, and only ones holding a per-run resource (a client built around a credential) are
- * built per run. Null when the run carries nothing of that type - absence is meaningful, so
- * callers choose their own fallback.
+ * Per-run data the run's owner handed every provisioner, keyed by type, such as the identity an
+ * ansible run reports under. On the context rather than the provisioner, because it is state of the
+ * run: the provisioners stay stateless singletons, and only one holding a per-run resource is built
+ * per run. Null when the run carries nothing of that type, so callers choose their own fallback.
  */
 interface ProvisionerRunContext {
     fun <T : Any> attribute(type: KClass<T>): T? = null

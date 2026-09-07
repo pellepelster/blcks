@@ -22,14 +22,12 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * Asks a postgresql-standalone deployment what its pgBackRest repository holds.
  *
- * The repository is the only thing that knows this. blcks keeps no record of the backups: a timer
- * on the server makes them, the retention pgBackRest applies removes them, and a server that
- * replaces another one reads the backups of the server before it. So the answer is read on the
- * server every time it is asked for.
+ * Only the repository knows. blcks keeps no record: a timer makes the backups, pgBackRest's
+ * retention removes them, and a replacement server reads the backups of the one before it. So the
+ * answer is read on the server every time.
  *
- * `pgbackrest info` runs as the `postgres` user, which is the user that may read the stanza
- * configuration and the repository secret. It is asked for its JSON output and not for its text
- * output because the answer is data - labels, times and sizes that the console shows in a list.
+ * `pgbackrest info` runs as the `postgres` user, the one that may read the stanza configuration
+ * and the repository secret. Its JSON output is asked for, because the answer is data.
  */
 @Component
 class PgbackrestInfo(
@@ -38,20 +36,16 @@ class PgbackrestInfo(
     private val logger = KotlinLogging.logger {}
 
     /**
-     * The stanza of [deployment], read on its server. Null while the machine cannot be asked yet:
-     * the deployment has no machine, or the machine has not reported the ssh access to reach it
-     * with. That is a rollout that has not finished, not a fault, and a reader of the backups is
-     * told what an empty repository is told - there is nothing there yet.
+     * The stanza of [deployment], read on its server. Null while the server cannot be asked yet:
+     * no server, or no ssh access reported. That is an unfinished deployment, not a fault, and the
+     * reader is told what an empty repository is told.
      *
-     * Throws when the machine is there and does not answer, or when pgBackRest does not. A
-     * repository that cannot be read is not a failure of that kind: pgBackRest reports it as a
-     * status code, and the caller gets a stanza whose [PgbackrestStatus.code] says so.
+     * Throws when the server or pgBackRest is there and does not answer. A repository that cannot
+     * be read is not such a failure: it comes back as a [PgbackrestStatus.code].
      *
-     * Answered from the cache for a minute, keyed by the deployment - the repository belongs to
-     * one instance in one environment, and two deployments of a service are two servers with two
-     * repositories. A reader opening the tab of a service that runs in several environments would
-     * otherwise cost one ssh session per environment per render; see
-     * [CacheConfiguration.POSTGRESQL_BACKUPS] for why a minute is the window.
+     * Cached for a minute per deployment, because the repository belongs to one instance in one
+     * environment. Otherwise a service running in several environments would cost one ssh session
+     * per environment per render; see [CacheConfiguration.POSTGRESQL_BACKUPS].
      */
     @Cacheable(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
     fun read(deployment: DeploymentEntity): PgbackrestStanza? {
@@ -115,28 +109,21 @@ class PgbackrestInfo(
         /** The stanza of a deployment is the id its instance runs under on the server. */
         fun stanza(deployment: DeploymentEntity) = ModelConstants.postgresInstanceResourceName(deployment)
 
-        /**
-         * Reading the repository goes over the network to the blob store, so this is longer than
-         * what a command that only touches the server gets.
-         */
+        /** Longer than a command that only touches the server: this reads the blob store. */
         val INFO_TIMEOUT = 2.minutes
 
-        /**
-         * `sudo -n` never asks for a password: a prompt that nothing answers would hold the session
-         * until the timeout instead of failing.
-         */
+        /** `sudo -n` never prompts: a prompt nothing answers would hold the session until timeout. */
         fun infoCommand(stanza: String) = "sudo -n -u postgres pgbackrest --stanza=$stanza --output=json info"
 
         /**
          * What `pgbackrest --output=json info` says about [stanza].
          *
-         * pgBackRest answers with an array that holds one entry for each stanza, and with an empty
-         * array for a repository it found nothing in. An empty answer becomes code 99, the code
-         * pgBackRest itself gives a repository it cannot read, so a caller has one place to look
-         * for what is wrong.
+         * pgBackRest answers with one entry per stanza, and with an empty array for a repository it
+         * found nothing in. An empty answer becomes code 99, the code pgBackRest gives a repository
+         * it cannot read, so a caller has one place to look.
          *
-         * Unknown fields are ignored and absent fields read as null: the output of pgBackRest grows
-         * between its versions, and a field this reader does not know must not fail the read.
+         * Unknown fields are ignored and absent fields read as null, because the output grows
+         * between pgBackRest versions.
          */
         fun parse(
             json: String,
@@ -194,9 +181,8 @@ class PgbackrestInfo(
         private fun JsonNode.text() = takeIf { it.isTextual }?.asText()
 
         /**
-         * The codes of a repository this service can reason about: 0 is ok, 1 is a stanza that
-         * was not created yet and 2 is one that holds no backup. Anything else describes a
-         * repository that cannot be read.
+         * The codes this service can reason about: 0 is ok, 1 is a stanza not created yet, 2 is one
+         * with no backup. Anything else is a repository that cannot be read.
          */
         val READABLE_CODES = setOf(0, 1, 2)
 

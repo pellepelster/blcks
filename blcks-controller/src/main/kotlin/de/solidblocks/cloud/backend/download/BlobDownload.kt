@@ -10,17 +10,15 @@ import org.springframework.http.ResponseEntity
 import java.io.InputStream
 
 /**
- * Serves stored bytes as a download, honouring a `Range` request so an interrupted download of
- * something large can be resumed rather than started again.
+ * Serves stored bytes as a download, honouring a `Range` request so an interrupted download can be
+ * resumed rather than started again.
  *
- * The bytes are read through the two openers rather than from a file, so the caller's service
- * stays the only thing that knows where they live; [openRange] is what makes a resumed download
- * cheap - it seeks instead of reading past everything before the offset.
+ * The bytes are read through the two openers rather than from a file, so only the caller's service
+ * knows where they live. [openRange] makes a resumed download cheap by seeking.
  *
- * A malformed range is ignored (the whole blob is sent, which is what the spec asks for), and a
- * range starting past the end is answered with 416 rather than an empty 206. Only the first
- * range of a multi-range request is served: `multipart/byteranges` buys nothing for the clients
- * that resume downloads, and one range is a valid answer to a many-range request.
+ * A malformed range is ignored and the whole blob is sent, as the spec asks; a range starting past
+ * the end answers 416 rather than an empty 206. Only the first range of a multi-range request is
+ * served, because `multipart/byteranges` buys nothing for a client that resumes a download.
  */
 fun blobDownload(
     filename: String,

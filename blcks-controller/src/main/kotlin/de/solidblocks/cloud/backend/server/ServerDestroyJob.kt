@@ -15,12 +15,12 @@ import java.util.UUID
 
 /**
  * Destroys the machine a server provisions once its delete was asked for, and marks the server
- * deleted when it is gone. Scheduled by [ServerService.requestDeletion] in place of the diff, apply
- * and health check jobs, and again after a restart for a server still mid-way; it recurs until the
- * destroy went through and retires itself once the row says it did.
+ * deleted when it is gone. [ServerService.requestDeletion] schedules it in place of the other jobs,
+ * and a restart schedules it again. It recurs until the destroy went through and then retires
+ * itself.
  *
- * The deployments that ran on the machine are gone by now - the repository refuses the request
- * while one is still active - so nothing here has to take a rollout down first.
+ * The deployments that ran on the machine are gone by now, because the repository refuses the
+ * request while one is active.
  */
 @Component
 class ServerDestroyJob(

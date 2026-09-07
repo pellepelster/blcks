@@ -31,8 +31,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     val logger = KotlinLogging.logger(loggerName.qualifiedName.toString())
 
     /**
-     * Set from the scheduler thread while the job runs on a worker thread, hence volatile. The
-     * job factory builds a fresh instance per fire, so the flag is scoped to this one run.
+     * Volatile, because the scheduler thread sets it while the job runs on a worker thread. The job
+     * factory builds one instance per fire, so the flag is scoped to this run.
      */
     @Volatile
     private var interrupted = false
@@ -44,9 +44,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     private val afterUnlock = mutableListOf<() -> Unit>()
 
     /**
-     * Quartz only delivers this to jobs implementing [InterruptableJob], and only sets a flag -
-     * stopping is cooperative, so long-running work has to call [checkInterrupted] at points
-     * where abandoning the run leaves the entity in a state the next run can pick up from.
+     * Quartz delivers this only to an [InterruptableJob], and only sets a flag. Stopping is
+     * cooperative, so long work calls [checkInterrupted] where the next run can pick up.
      */
     override fun interrupt() {
         logger.info { "interrupt requested for ${javaClass.simpleName}" }
@@ -79,10 +78,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
 
         val entity = repository.get(id, adminPermissions())
         if (entity == null) {
-            // The entity is gone for good - a row is never brought back - so the job would only
-            // repeat this on every fire until the next restart. Removing itself is what keeps a
-            // deletion that missed a job (or a job whose group nobody could derive from the id)
-            // from turning into a permanent error in the log.
+            // A row is never brought back, so the job would repeat this on every fire until the
+            // next restart. Removing itself keeps a deletion that missed a job out of the log.
             logger.warn {
                 "entity with id '${id.uuid}' not found in repository '${repository::class.java.simpleName}', removing its job"
             }
@@ -91,10 +88,8 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         }
 
         if (isRetired(entity)) {
-            // Same as a row that is gone: the entity is still there, but this job is no longer
-            // what reconciles it. A stop that missed a job - a drain that timed out, a restart
-            // between the flag and the stop - would otherwise fire it against the entity until
-            // the next restart. Removing itself is the backstop that stop cannot give.
+            // The entity is there, but this job no longer reconciles it. A stop that missed a job
+            // would fire it until the next restart, so removing itself is the backstop.
             logger.info { "${entity.logText()} is retired for ${javaClass.simpleName}, removing its job" }
             context.scheduler.deleteJob(context.jobDetail.key)
             return
@@ -165,35 +160,26 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             logger.info { "skipped execution for ${entity.logText()} because it was locked" }
         }
 
-        // Only after the lock is gone: a follow-up job shares this entity's lock name, and quartz
-        // fires it as soon as it is scheduled, so scheduling one from inside the locked run hands
-        // it a lock it cannot take. It is then skipped, and the next round repeats it - on a busy
-        // controller the follow-up never runs at all.
+        // Only after the lock is gone: a follow-up job shares this lock name and quartz fires it
+        // at once, so one scheduled inside the locked run would be skipped and repeated.
         val deferred = afterUnlock.toList()
         afterUnlock.clear()
         deferred.forEach { it() }
     }
 
-    /**
-     * Runs [action] once this run's lock is released. A job instance serves a single fire, so this
-     * needs no synchronization.
-     */
+    /** Runs [action] once this run's lock is released. One instance per fire, so no locking. */
     protected fun afterUnlock(action: () -> Unit) {
         afterUnlock.add(action)
     }
 
-    /**
-     * Drops what [afterUnlock] collected, for a run whose result is thrown away - the follow-up
-     * work was handed over on behalf of a result that is not going to be recorded.
-     */
+    /** Drops what [afterUnlock] collected, for a run whose result is thrown away. */
     protected fun dropAfterUnlock() {
         afterUnlock.clear()
     }
 
     /**
      * Whether the parent's health lets this run start. A job that changes the entity needs a parent
-     * that is healthy right now; [BaseHealthCheckJob] relaxes this to "was healthy at least once".
-     * Logs its own reason, so a skipped run says what it looked at.
+     * healthy now; [BaseHealthCheckJob] relaxes that to healthy at least once. Logs its reason.
      */
     open fun parentHealthAllowsRun(
         entity: T,
@@ -210,16 +196,15 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     }
 
     /**
-     * Whether [entity] has moved on from what this job does - a deployment whose delete was asked
-     * for is retired for its diff and apply, a deployment whose delete is complete for its
-     * destroy. A job that fires on a retired entity removes itself from the scheduler before it
-     * takes a lock or reads a status; see [execute]. The default retires nothing.
+     * Whether [entity] has moved on from what this job does: a deployment with a delete request is
+     * retired for its diff and apply, a deleted one for its destroy. A job that fires on a retired
+     * entity removes itself before it takes a lock; see [execute]. The default retires nothing.
      */
     open fun isRetired(entity: T): Boolean = false
 
     /**
      * What this run excludes other runs from. The entity by default; a job that works on a machine
-     * names the machine instead, so everything touching one machine takes the same lock - see
+     * names the machine, so everything touching it takes one lock - see
      * [de.solidblocks.cloud.backend.deployment.DeploymentApplyJob].
      */
     open fun lockName(entity: T) = entity.id.toString()

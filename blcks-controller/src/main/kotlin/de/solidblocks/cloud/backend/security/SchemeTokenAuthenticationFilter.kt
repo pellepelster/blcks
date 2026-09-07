@@ -9,13 +9,12 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.filter.OncePerRequestFilter
 
 /**
- * Authenticates a request carrying a token in the `Authorization` header under a dedicated
- * [scheme] (`Authorization: <scheme> <token>`). A scheme of its own keeps these tokens out of
- * the OAuth2 resource server's `Bearer` flow, so they never collide with user JWTs.
+ * Authenticates a request carrying a token in the `Authorization` header under its own [scheme]
+ * (`Authorization: <scheme> <token>`), which keeps these tokens out of the OAuth2 resource server's
+ * `Bearer` flow.
  *
  * A missing or non-matching header, and a token [authenticate] does not recognise, are left
- * untouched so the request falls through to the JWT resource server (and ultimately the
- * standard 401 handling).
+ * untouched, so the request falls through to the JWT resource server and its 401 handling.
  */
 abstract class SchemeTokenAuthenticationFilter(
     private val scheme: String,

@@ -2,13 +2,12 @@ import { plural } from './message-format';
 import type { Messages } from './messages.en';
 
 /**
- * German catalog. The `: Messages` annotation is what makes a missing or misspelled
- * key fail the build - keep it. Nouns are capitalized; `Server` is invariant in the
- * plural, so both forms are spelled out rather than relying on the `other` fallback.
+ * The German catalog. The `: Messages` annotation makes a missing or misspelled key fail the build,
+ * so keep it. Nouns are capitalized, and `Server` is invariant in the plural, so both forms are
+ * spelled out rather than left to the `other` fallback.
  *
- * The reader is addressed informally (`du`, `dein`), never with the formal `Sie`.
- * Infrastructure terms stay English - Service, Deployment, Domain, Page, Workspace -
- * matching how German developers talk about them.
+ * The reader is addressed informally (`du`, `dein`), never with `Sie`. Infrastructure terms stay
+ * English - Service, Deployment, Domain, Page, Workspace.
  */
 export const de: Messages = {
   common: {

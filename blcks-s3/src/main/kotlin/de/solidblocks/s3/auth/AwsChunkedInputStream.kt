@@ -4,11 +4,10 @@ import java.io.EOFException
 import java.io.InputStream
 
 /**
- * Decodes `aws-chunked` framing as sent by AWS SDKs for the `STREAMING-*` payload modes:
- * `<hex-size>[;chunk-signature=…]\r\n<bytes>\r\n`, terminated by a zero sized chunk that
- * may be followed by trailer headers (e.g. `x-amz-checksum-crc32`). Trailers and per
- * chunk signatures are read and discarded - request level authentication happens via
- * the `Authorization` header signature before the body is consumed.
+ * Decodes the `aws-chunked` framing AWS SDKs send for the `STREAMING-*` payload modes:
+ * `<hex-size>[;chunk-signature=…]\r\n<bytes>\r\n`, ended by a zero sized chunk that may carry
+ * trailer headers. Trailers and per chunk signatures are read and discarded, because the
+ * `Authorization` header signature authenticates the request before the body is read.
  */
 class AwsChunkedInputStream(
     private val source: InputStream,

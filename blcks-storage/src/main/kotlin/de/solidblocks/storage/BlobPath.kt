@@ -5,13 +5,13 @@ import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.base.entities.TenantResourceId
 
 /**
- * Tenant scoped address of a blob in a [BinaryStorage]: the owning tenant, then the chain of
- * resources the blob belongs to, then free path segments. Renders to
- * `tenants/<tenant>/[services/<id>|deployments/<id>|…]/<segments…>`, so tenant separation is
- * built into the type - a path outside a tenant's directory cannot be expressed.
+ * Tenant scoped address of a blob in a [BinaryStorage]: the owning tenant, the chain of resources
+ * the blob belongs to, then free path segments. Renders to
+ * `tenants/<tenant>/[services/<id>|deployments/<id>|…]/<segments…>`, so a path outside a tenant's
+ * directory cannot be expressed.
  *
- * The rendering is [StorageConstants.tenantPath], the same one a machine path is built from, so
- * a blob and the file a role writes for the same entities cannot end up under different names.
+ * The rendering is [StorageConstants.tenantPath], the one a server path is built from, so a blob
+ * and the file a role writes cannot end up under different names.
  */
 class BlobPath(
     val tenant: TenantResourceId,
@@ -49,9 +49,9 @@ class BlobPath(
         const val TENANTS_DIRECTORY = StorageConstants.TENANTS_DIRECTORY
 
         /**
-         * Where a [BinaryStorage] stages a write before moving it into place - below
-         * `tenants/`, so the move stays inside whatever filesystem the tenant data sits on.
-         * No tenant may claim the name, so a staged file is never addressable as a blob.
+         * Where a [BinaryStorage] stages a write before moving it into place, below `tenants/`, so
+         * the move stays inside the tenant data's filesystem. No tenant may claim the name, so a
+         * staged file is never addressable as a blob.
          */
         const val STAGING_DIRECTORY = ".tmp"
 

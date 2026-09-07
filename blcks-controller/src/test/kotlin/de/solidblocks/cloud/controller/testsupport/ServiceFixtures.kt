@@ -26,11 +26,9 @@ fun createPage(
 ): ServiceEntity = serviceService.create(tenant.id, PagesService.TYPE, name, emptyMap(), tenant.permissions)
 
 /**
- * Deploys [page] into the tenant's default environment and returns the pair that deployment
- * created. A page's s3 credentials are minted per environment by its first deployment there, so a
- * page that was only created has none - this is what a test that needs them asks for.
- *
- * A page runs on shared infrastructure, so the deployment needs no server type.
+ * Deploys [page] into the tenant's default environment and returns the pair the deployment created.
+ * A page's s3 secrets are minted per environment by its first deployment there, so a page that was
+ * only created has none. A page runs on shared infrastructure, so no server type is needed.
  */
 fun deployPage(
     deploymentService: DeploymentService,
@@ -47,15 +45,13 @@ fun deployPage(
 /**
  * Gives [environment] a backup repository, as the apply of its own bucket would.
  *
- * The bucket and the IAM user that writes it are provisioned with the environment, and the apply
- * that does it puts the writer's key on the environment. No apply runs in a test, so an
- * environment a test made by hand has no key - and a `postgresql-standalone` service always backs
- * up, so building the roles of such a deployment fails (see
- * `PostgresqlStandaloneService.pgbackrestConfig`). Every test that rolls one of those out needs
- * this first.
+ * The apply that provisions the bucket and its IAM user puts the writer's key on the environment.
+ * No apply runs in a test, so an environment made by hand has no key, and a
+ * `postgresql-standalone` deployment then fails to build its roles (see
+ * `PostgresqlStandaloneService.pgbackrestConfig`).
  *
- * Each secret only when it is missing: the passphrase is minted with the environment, and one
- * environment takes several deployments.
+ * Each secret only when it is missing, because the passphrase is minted with the environment and
+ * one environment takes several deployments.
  */
 fun seedBackupRepository(
     secretService: SecretService,

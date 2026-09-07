@@ -11,11 +11,9 @@ class SolidblocksJobsConfiguration(
     /**
      * How long a run holds its lock before shedlock lets somebody else take it.
      *
-     * It has to outlast the longest run it guards: a lock that expires while its run is still
-     * going lets a second run start on the same work, which is the very thing the lock is there
-     * to prevent. It is bounded rather than held for good so that a controller killed mid-run
-     * does not leave an entity locked - and a restart clears the table anyway, see
-     * `JobManager.cleanupEphemeralData`.
+     * It has to outlast the longest run it guards, because a lock that expires mid-run lets a
+     * second run start on the same work. It is bounded rather than held for good, so a controller
+     * killed mid-run leaves no entity locked; a restart clears the table anyway.
      */
     val lockDuration: Duration = DEFAULT_LOCK_DURATION,
 ) {
@@ -25,9 +23,8 @@ class SolidblocksJobsConfiguration(
 
     companion object {
         /**
-         * Long enough for the first provisioning of a machine: up to five minutes waiting for ssh
-         * on a machine that has just booted, and then a playbook that installs a database from
-         * nothing.
+         * Long enough for the first provisioning of a machine: up to five minutes waiting for ssh,
+         * then a playbook that installs a database from nothing.
          */
         val DEFAULT_LOCK_DURATION: Duration = Duration.ofMinutes(20)
     }

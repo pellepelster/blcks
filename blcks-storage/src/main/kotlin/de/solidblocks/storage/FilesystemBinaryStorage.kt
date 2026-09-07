@@ -16,9 +16,8 @@ import kotlin.io.path.isRegularFile
 import kotlin.streams.asSequence
 
 /**
- * Passes writes through and turns [close] into a flush, so a producer closing the stream it
- * was handed cannot close the [java.nio.channels.FileChannel] underneath before the written
- * data has been forced to disk.
+ * Passes writes through and turns [close] into a flush, so a producer closing the stream it was
+ * handed cannot close the [java.nio.channels.FileChannel] before the data is forced to disk.
  */
 private class NonClosingOutputStream(
     private val delegate: OutputStream,
@@ -68,21 +67,18 @@ private class LimitedInputStream(
 
 /**
  * Stores blobs as plain files below [rootPath]. Writes stream into
- * `<root>/tenants/[BlobPath.STAGING_DIRECTORY]` and are moved into place atomically;
- * directories left empty by deletes are pruned. Staging below `tenants/` rather than below
- * the root keeps the move within the tenant data's own filesystem - a deployment mounts the
- * tenant tree, not necessarily the root (see `environments/modules/ansible/site.yml`), and an
- * atomic rename cannot cross a mount. [BlobPath] rejects the staging directory's name as a
- * tenant, so a staged file left behind by a crash sits there unaddressable until an operator
- * removes it.
+ * `<root>/tenants/[BlobPath.STAGING_DIRECTORY]` and are moved into place atomically; directories
+ * left empty by deletes are pruned. Staging below `tenants/` keeps the move inside the tenant
+ * data's filesystem, because a deployment mounts the tenant tree rather than the root (see
+ * `environments/modules/ansible/site.yml`) and an atomic rename cannot cross a mount. [BlobPath]
+ * rejects the staging directory's name as a tenant, so a file a crash left there is unaddressable.
  *
- * Reads race deletes gracefully: a blob deleted between existence check and open reads as
- * absent, the same answer the check itself would have given a moment later.
+ * A blob deleted between the existence check and the open reads as absent, the answer the check
+ * itself would have given a moment later.
  *
- * A [write] that returned is durable: the staged file's data is fsynced before the rename and
- * the target directory after it, so a power loss cannot lose a blob whose database row made it
- * to disk. The fsyncs cost a write some latency, which is fine where this sits - writes are
- * uploads and archive exports, not a hot path.
+ * A [write] that returned is durable: the staged file is fsynced before the rename and the target
+ * directory after it, so a power loss cannot lose a blob whose database row reached the disk. The
+ * fsyncs cost latency, which is fine for uploads and archive exports.
  */
 class FilesystemBinaryStorage(
     private val rootPath: Path,
@@ -247,9 +243,8 @@ class FilesystemBinaryStorage(
     }
 
     /**
-     * Fsyncs a directory, making the entries it holds durable. Opening a directory for read
-     * and forcing it is how this is done on Linux, which is what blcks deploys on; a failure
-     * fails the write, because returning without durability would be lying about it.
+     * Fsyncs a directory, making its entries durable. Opening a directory for read and forcing it
+     * is how Linux does it, which is what blcks deploys on. A failure fails the write.
      */
     private fun fsyncDirectory(dir: Path) {
         FileChannel.open(dir, StandardOpenOption.READ).use { it.force(true) }

@@ -19,18 +19,16 @@ enum class VectorFileFormat {
 }
 
 /**
- * Ships the journal of [units] to VictoriaLogs, and the machine's own cpu, memory and disk to
- * VictoriaMetrics when [victoriaMetricsUrl] is given, everything labelled with the ids of what
- * runs on the machine, with [victoriaLogsToken] as the machine's own write credential. The units are
- * passed as JSON because a role variable can only be a string; the role reads either form.
+ * Ships the journal of [units] to VictoriaLogs, and the server's own cpu, memory and disk to
+ * VictoriaMetrics when [victoriaMetricsUrl] is given. Everything is labelled with the ids of what
+ * runs on the server, and [victoriaLogsToken] is the server's own write secret. The units are
+ * passed as JSON, because a role variable can only be a string; the role reads either form.
  *
- * [logFiles] are shipped beside the journal, for a service that writes its own log rather than
- * writing to the journal - a database, whose log is a file its own logging collector owns. They
- * arrive as finished absolute patterns, from whoever owns the path.
+ * [logFiles] are shipped beside the journal, for a service that writes its own log - a database,
+ * for example. They arrive as finished absolute patterns.
  *
- * [dataDir] is where the shipper keeps how far it got. It arrives finished, from
- * `ModelConstants`: the role holds the ids it labels records with, but it must not join them
- * into a path of its own - see doc/architecture/STORAGE.md.
+ * [dataDir] is where the shipper keeps how far it got. It arrives finished, from `ModelConstants`:
+ * the role must not join ids into a path of its own - see doc/architecture/STORAGE.md.
  */
 data class VectorServiceRole(
     val units: List<String>,
@@ -47,33 +45,27 @@ data class VectorServiceRole(
     /** How a line in [logFiles] is written. */
     val logFilesFormat: VectorFileFormat = VectorFileFormat.text,
     /**
-     * Group that may read [logFiles]; the shipper's own user joins it. A log file belongs to
-     * whoever wrote it, and the shipper does not run as that user.
+     * Group that may read [logFiles]; the shipper's user joins it, because a log file belongs to
+     * whoever wrote it.
      */
     val logFilesGroup: String? = null,
-    /**
-     * The unit label put on records read from [logFiles]. Null takes the single shipped unit,
-     * which is where such a file comes from when a service has only one.
-     */
+    /** The unit label put on records read from [logFiles]. Null takes the single shipped unit. */
     val logFilesUnit: String? = null,
     /**
-     * Whether the shipped units write their log as ECS json. The shipper then reads a record's
-     * message as a document rather than a line, so the level, logger and stack trace the writer
-     * named arrive as fields instead of as text nothing can query.
+     * Whether the shipped units write their log as ECS json. The shipper then reads a message as a
+     * document, so level, logger and stack trace arrive as fields rather than as text.
      */
     val structuredLogging: Boolean = false,
     /**
-     * Base url of the metric store the machine's host metrics go to, or null to ship none. The
-     * credential is [victoriaLogsToken]: one token per machine, which vmauth routes by path and
-     * reads the tenant out of for both stores.
+     * Base url of the metric store the host metrics go to, or null to ship none. The secret is
+     * [victoriaLogsToken]: one token per server, which vmauth routes by path for both stores.
      */
     val victoriaMetricsUrl: String? = null,
     /** How often the host is sampled, in seconds. */
     val metricsIntervalSeconds: Int = DEFAULT_METRICS_INTERVAL_SECONDS,
     /**
-     * Prometheus endpoints on this machine scraped beside the host's own readings - an exporter
-     * beside a database, an application's own metrics path. Absolute urls, from whoever installed
-     * what answers them.
+     * Prometheus endpoints on this server scraped beside the host's own readings, for example an
+     * exporter beside a database. Absolute urls, from whoever installed what answers them.
      */
     val scrapeEndpoints: List<String> = emptyList(),
 ) : TypedRole {
@@ -119,11 +111,9 @@ data class VectorServiceRole(
         )
 
     /**
-     * The token is minted per call and signed with a random nonce, so it is a different string
-     * every time this role is built for the same machine - it says who the machine is, not what
-     * the role should do. In the fingerprint it would differ on every diff and the roles would be
-     * applied again forever. What the token actually carries - the tenant, the environment, the
-     * service - is in the vars beside it, so a real change is still seen.
+     * The token is minted per call and signed with a random nonce, so it differs every time this
+     * role is built for one server. In the fingerprint it would apply the roles again on every
+     * diff. What it carries - tenant, environment, service - is in the vars beside it.
      */
     override val volatileVars = setOf("vector_service_victorialogs_token")
 

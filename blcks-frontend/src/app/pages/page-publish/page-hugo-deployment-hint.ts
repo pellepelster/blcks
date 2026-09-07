@@ -5,15 +5,13 @@ import { Translations } from '../../i18n';
 import { CopyButton } from '../../shared';
 
 /**
- * Pages-specific add-on: the `hugo deploy` target that publishes a page through
- * the blcks S3 endpoint, the deploy command carrying the page's S3 credentials,
- * and the address it is served under. The snippets are built in {@link snippet}
- * and {@link deploySnippet} so the rendered and the copied text cannot drift apart.
+ * A pages-specific add-on: the `hugo deploy` target that publishes a page through the blcks S3
+ * endpoint, the deploy command carrying the page's S3 secrets, and the address it is served under.
+ * {@link snippet} and {@link deploySnippet} build both, so the rendered and the copied text cannot
+ * drift apart.
  *
- * Each environment holds its own content and so has its own bucket and its own credentials, so the
- * snippet is built for the environment the publish tab is set to - the tab owns that control, see
- * the rule about a tab's controls in doc/architecture/FRONTEND.md. A key published to staging with
- * cannot write over what production serves.
+ * Each environment holds its own content and so its own bucket and secrets, so the snippet is built
+ * for the environment the publish tab is set to. A staging key cannot write over production.
  */
 @Component({
   selector: 'blcks-page-hugo-deployment-hint',

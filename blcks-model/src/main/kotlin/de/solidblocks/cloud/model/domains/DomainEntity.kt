@@ -28,10 +28,9 @@ import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import java.time.Instant
 
 /**
- * Where a domain is served: one service, in one environment. Both are named because the same
- * service runs in more than one environment and each has its own content, so the service alone
- * cannot say which files the domain answers with. The environment does not have to be deployed -
- * an assignment is made before the first rollout.
+ * Where a domain is served: one service in one environment. Both are named, because a service runs
+ * in more than one environment and each has its own content. The environment need not be deployed,
+ * because an assignment is made before the first deployment.
  */
 data class DomainAssignment(
     val service: ServiceEntityReference,

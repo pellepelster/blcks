@@ -17,28 +17,25 @@ data class DeploymentEntity(
     override val resourceId: DeploymentResourceId,
     val service: ServiceEntityReference,
     /**
-     * The machines this rollout reached, one instance for each. Empty for a service type that runs
-     * on shared infrastructure (pages), and for a pair whose placement is still empty.
+     * The servers this deployment reached, one instance each. Empty for a type on shared
+     * infrastructure, and for a pair with no placement yet.
      *
-     * Written from the placement slots of the pair when the deployment is created, and never moved
-     * after: a superseded deployment keeps its instances as the record of where it ran.
+     * Written from the placement slots when the deployment is created and never moved, so a
+     * superseded deployment keeps the record of where it ran.
      */
     val instances: List<DeploymentInstanceEntity>,
     /**
-     * The service configuration version this deployment rolled out, and with it everything it runs
-     * - settings and artifact alike, since the artifact is a value in that version's document.
-     * A deployment references nothing else about what it deploys.
+     * The service configuration version this deployment runs, settings and artifact alike, because
+     * the artifact is a value in that version's document. A deployment references nothing else.
      */
     val version: Int,
     val supersededBy: DeploymentEntityReference?,
     val environment: EnvironmentEntityReference,
     val created: Instant,
     /**
-     * When a tenant asked for the deployment to be undeployed; null while nobody did. The
-     * deployment's own reconcile loop then destroys its resources, and sets [deleted] once every
-     * one is gone. Independent of [supersededBy]: a deleted deployment is not superseded, and a
-     * superseded one is never deleted - while this is set, no redeploy supersedes the deployment
-     * and no takeout of it is made.
+     * When a tenant asked for the deployment to be undeployed; null while nobody did. The reconcile
+     * loop then destroys its resources and sets [deleted]. Independent of [supersededBy]: while
+     * this is set, no redeploy supersedes the deployment and no takeout is made.
      */
     val deletionRequested: Instant?,
     /** When the undeploy was complete; null before. A deployment with it set is history. */
@@ -50,12 +47,10 @@ data class DeploymentEntity(
     override val statusType get() = DeploymentStatus::class
 
     /**
-     * The one machine this rollout reached, or null when it reached none.
+     * The one server this deployment reached, or null when it reached none.
      *
-     * A deployment reaches exactly one machine today, so this reads the only instance there is. It
-     * is what every caller that assumes one machine per rollout uses, and it is the thing that goes
-     * when a service can be deployed to several machines: such a caller has to say which instance
-     * it means, or work on all of them.
+     * A deployment reaches one server today, so this reads the only instance. It goes when a
+     * service can be deployed to several: a caller then names the instance it means.
      */
     val server: ServerEntityReference? get() = instances.firstOrNull()?.server
 

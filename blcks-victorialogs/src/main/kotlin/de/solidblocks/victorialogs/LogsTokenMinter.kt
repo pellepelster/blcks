@@ -25,21 +25,17 @@ import java.util.Base64
 import java.util.Date
 
 /**
- * Mints the tokens a service machine ships its journal and its host metrics with: one per server,
- * ES256, scoped to writing into the tenant of the token and nothing else. vmauth verifies the signature with the
- * public half and files every record under the tenant the `vm_access` claim names, whatever the
- * machine put in its own headers.
+ * Mints the tokens a service machine ships its journal and host metrics with: one per server,
+ * ES256, scoped to writing into the token's own tenant. vmauth verifies the signature with the
+ * public half and files every record under the tenant the `vm_access` claim names.
  *
- * The expiry is [VALIDITY_DAYS] out, which is as close to none as vmauth allows: it rejects a
- * token that carries no `exp` at all. A machine gets a fresh one on every deployment, and the
- * whole set is revoked by replacing the key - vmauth has no revocation of its own.
+ * The expiry is [VALIDITY_DAYS] out, which is as close to none as vmauth allows, because it
+ * rejects a token without `exp`. A machine gets a fresh one on every deployment, and the whole set
+ * is revoked by replacing the key.
  *
- * The key is a PKCS#8 private key on the P-256 curve, the one the environment's terraform hands
- * both the controller and the log store, as a pem or as its base64 body on one line - which is
- * how it arrives from an environment, where it travels through a systemd unit file. The local
- * stack keeps its own pair, checked in on both sides. Without a key at all an ephemeral one is
- * generated and the tokens only look right: vmauth verifies none of them, and every record a
- * machine ships is refused.
+ * The key is a PKCS#8 P-256 private key, the one the environment's terraform hands the controller
+ * and the log store, as a pem or its base64 body on one line. The local stack keeps its own pair.
+ * Without a key an ephemeral one is generated, and vmauth then refuses every record.
  */
 class LogsTokenMinter(
     privateKeyPem: String?,

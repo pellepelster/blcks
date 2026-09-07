@@ -42,7 +42,7 @@ class ActivityLogService(
      * ```
      *
      * A failing block is recorded as an error sub-entry and the exception rethrown, so the tree
-     * shows how far the operation got.
+     * says how far the operation got.
      */
     fun <T> scope(
         entity: Entity<*>,
@@ -81,9 +81,9 @@ class ActivityLogService(
     /**
      * [environment] narrows the log to one environment; see `ActivityLogsRepository.list`.
      *
-     * [page] is 0-based and [pageSize] is held to [MAX_PAGE_SIZE]: both go to the query as its
-     * offset and its limit, so an unbounded value is an unbounded read. A caller that hands over
-     * a value out of that range gets an [IllegalArgumentException]; the controller answers 400.
+     * [page] is 0-based and [pageSize] is held to [MAX_PAGE_SIZE], because both go to the query as
+     * its offset and limit. A value out of range raises [IllegalArgumentException], which the
+     * controller answers as 400.
      */
     fun logs(
         permissions: ResourcePermissions,

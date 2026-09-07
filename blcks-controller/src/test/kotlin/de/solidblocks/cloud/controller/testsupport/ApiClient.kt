@@ -36,13 +36,12 @@ class BinaryApiResponse(
 
 /**
  * Calls the api the way a client does: over http, with an Authorization header the real filter
- * chain has to accept. Deliberately thin - no generated client, so a test states the wire format
- * it expects rather than inheriting it.
+ * chain has to accept. Thin on purpose, with no generated client, so a test states the wire format
+ * it expects.
  *
- * [authorization] is asked for the header per request rather than once, because a bearer token
- * expires: a deployment integration test polls the same client for as long as a machine takes to
- * come up, which is longer than any sensible token lives. A real client refreshes in the same
- * place, and one that did not would see the same 401 half way through.
+ * [authorization] is asked for the header per request, because a bearer token expires and a
+ * deployment integration test polls for longer than one lives. A real client refreshes in the same
+ * place.
  */
 class ApiClient(
     private val baseUrl: String,

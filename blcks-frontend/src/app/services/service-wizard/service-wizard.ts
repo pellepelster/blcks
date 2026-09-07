@@ -27,13 +27,12 @@ import {
 } from '../../dynamic-form';
 
 /**
- * Generic, config-driven service-creation wizard. It loads the available
- * {@link ServiceFrontendConfiguration}s, builds a reactive form from the selected
- * type's `create` wizard and walks the user through its steps.
+ * A config-driven service-creation wizard. It loads the available
+ * {@link ServiceFrontendConfiguration}s, builds a reactive form from the selected type's `create`
+ * wizard and walks the user through its steps.
  *
- * The form is generic, the submit is not: each type is created through its own
- * endpoint, reached via the {@link ServiceCreator} registered for it. A type
- * without one is not offered - there would be nothing to submit it to.
+ * The form is generic, the submit is not: each type is created through its own endpoint, reached
+ * with the {@link ServiceCreator} registered for it. A type without one is not offered.
  */
 @Component({
   selector: 'blcks-service-wizard',

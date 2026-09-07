@@ -13,13 +13,12 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Reconciles what a deployment provisions, like [de.solidblocks.cloud.backend.server.ServerDiffJob]
- * does for a server.
+ * Reconciles what a deployment provisions, as
+ * [de.solidblocks.cloud.backend.server.ServerDiffJob] does for a server.
  *
- * Only the latest deployment of a service/environment pair carries this job:
- * [DeploymentService.create] hands it over from the deployment it supersedes. The [skip] gate is
- * the second half of that - a superseded deployment must never reconcile state the new one owns,
- * and its job may still fire between the supersede and its removal from the scheduler.
+ * Only the latest deployment of a pair carries this job; [DeploymentService.create] hands it over
+ * from the deployment it supersedes. The [skip] gate is the second half: a superseded deployment
+ * must never reconcile state the new one owns, and its job may still fire before it is removed.
  */
 @Component
 class DeploymentDiffJob(
@@ -38,10 +37,9 @@ class DeploymentDiffJob(
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
     /**
-     * A deployment whose delete was asked for is [DeploymentDestroyJob]'s from then on: a diff of
-     * it would find everything the destroy removed missing and schedule an apply to put it back.
-     * [DeploymentService.requestDeletion] stops this job; this is the backstop for a stop that
-     * missed it.
+     * A deployment with a delete request belongs to [DeploymentDestroyJob]: a diff would find what
+     * the destroy removed missing and schedule an apply to put it back.
+     * [DeploymentService.requestDeletion] stops this job; this is the backstop.
      */
     override fun isRetired(entity: DeploymentEntity) = entity.deletionRequested != null
 
@@ -55,11 +53,9 @@ class DeploymentDiffJob(
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
 
     /**
-     * Applies only what has not been applied before: a deployment that never reached a status, or
-     * one still pending its first successful apply. Anything further along - idle or error - is
-     * left to the next status change rather than reapplied under it. A deployment that is `working`
-     * never gets here: the base class does not diff one, which is what keeps this diff off a
-     * deployment its own apply is halfway through.
+     * Applies only what was not applied before: a deployment with no status yet, or one still
+     * pending its first successful apply. Anything further along is left to the next status change.
+     * A `working` deployment never gets here, because the base class does not diff one.
      */
     override fun onDiff(
         entity: DeploymentEntity,

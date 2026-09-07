@@ -21,11 +21,9 @@ export interface ServiceEnvironment {
 }
 
 /**
- * The environments a service runs in right now, by name - the active deployments of the service,
- * see {@link isActiveDeployment}.
- *
- * There is no per-service deployments endpoint, so this filters the tenant's list; it is the same
- * call the deployment list page makes.
+ * The environments a service runs in now, by name: its active deployments, see
+ * {@link isActiveDeployment}. There is no per-service deployments endpoint, so this filters the
+ * tenant's list, which is the call the deployment list page makes.
  */
 export function serviceEnvironments(
   deployments: DeploymentsControllerService,
@@ -51,12 +49,9 @@ function toEnvironments(
 }
 
 /**
- * The environment a service tab is about, for a tab hosted by a service's own view: the
- * environments the service runs in, the one the reader picked - the first until they pick - and
- * whether the answer is in yet, so an empty state waits for it rather than flashing "not
- * deployed" before the read lands.
- *
- * A deployment's view names its environment itself and does not need this.
+ * The environment a service tab is about, for a tab hosted by a service's own view: the environments
+ * the service runs in, the one the reader picked, and whether the answer is in yet, so an empty
+ * state waits rather than flashing "not deployed". A deployment's view names its own environment.
  */
 export class ServiceEnvironmentChoice {
   readonly environments = signal<ServiceEnvironment[]>([]);

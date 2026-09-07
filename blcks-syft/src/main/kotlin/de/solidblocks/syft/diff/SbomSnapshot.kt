@@ -20,14 +20,13 @@ import java.time.Instant
 /**
  * The name that makes one package the same package in two snapshots.
  *
- * The identity comes from the package URL without its version and without its qualifiers, for
- * example `pkg:deb/ubuntu/accountsservice`. A package without a package URL gets its name, with its
- * group in front where it has one.
+ * It is the package URL without its version and its qualifiers, for example
+ * `pkg:deb/ubuntu/accountsservice`. A package without a package URL gets its name, with its group
+ * in front where it has one.
  *
- * The qualifiers are left out on purpose: they hold the architecture and the distribution, and an
- * upgrade of the operating system changes them. A package would then look removed and added again.
- * The cost is that two builds of one package for two architectures share an identity, and the diff
- * then reports both of their versions.
+ * The qualifiers hold the architecture and the distribution, which an operating system upgrade
+ * changes, so a package would look removed and added again. The cost is that two builds for two
+ * architectures share an identity, and the diff reports both versions.
  */
 @JvmInline
 value class SbomPackageIdentity(
@@ -55,14 +54,13 @@ value class SbomPackageIdentity(
 /**
  * One package of a snapshot, in the form that the diff needs.
  *
- * The type holds what both formats can say about a package, under one name, thus a package that was
- * read from an SPDX document can be compared with a package that was read from a CycloneDX BOM. What
- * only one of the two formats has is not here: the free `syft:` properties and the group of
- * CycloneDX, and the build dates and the file licenses of SPDX. Read the format specific document
- * for those.
+ * The type holds what both formats say about a package, under one name, thus an SPDX package
+ * compares with a CycloneDX one. What only one format has is not here: the `syft:` properties and
+ * the group of CycloneDX, the build dates and the file licenses of SPDX. Read the format specific
+ * document for those.
  *
  * A field is `null` or empty where the document does not hold it. The SPDX sentinels `NONE` and
- * `NOASSERTION` are `null` here: they say that there is no value.
+ * `NOASSERTION` are `null` here.
  *
  * | Field | SPDX | CycloneDX |
  * | --- | --- | --- |
@@ -89,10 +87,9 @@ data class SbomPackage(
     /** The version, or `null` where the producer did not write one. */
     val version: String?,
     /**
-     * The identifier of the package in the document that it was read from.
-     *
-     * The value is unique in that document only, and the two formats do not use the same form, thus
-     * do not compare it between two snapshots. Use it to find the package in its document again.
+     * The identifier of the package in the document it was read from. It is unique in that
+     * document only, and the two formats use different forms, so do not compare it between
+     * snapshots. Use it to find the package in its document again.
      */
     val reference: String? = null,
     /** The package URL, where the document holds one. */
@@ -106,12 +103,10 @@ data class SbomPackage(
     /** Who wrote the package, as `name <email>` where the document holds an email address. */
     val author: String? = null,
     /**
-     * The licenses of the package, sorted, without duplicates.
-     *
-     * A value is an SPDX license identifier such as `MIT`, or a license expression such as
-     * `MIT OR Apache-2.0`, or the name of a license that has no identifier. The list joins the
-     * declared and the concluded license, because the two formats do not make the difference in the
-     * same way.
+     * The licenses of the package, sorted, without duplicates. A value is an SPDX license
+     * identifier such as `MIT`, a license expression such as `MIT OR Apache-2.0`, or the name of a
+     * license with no identifier. The declared and the concluded license are joined, because the
+     * two formats do not separate them in the same way.
      */
     val licenses: List<String> = emptyList(),
     /** The copyright statement of the package. */
@@ -127,10 +122,8 @@ data class SbomPackage(
 )
 
 /**
- * What names a snapshot, without its packages.
- *
- * A diff keeps two of these, thus a report says which two snapshots were compared and when each of
- * them was taken.
+ * What names a snapshot, without its packages. A diff keeps two, so a report says which snapshots
+ * were compared and when each was taken.
  */
 data class SbomSnapshotInfo(
     /** The format of the document that the snapshot was read from. */
@@ -144,11 +137,8 @@ data class SbomSnapshotInfo(
 )
 
 /**
- * The packages of one SBOM, in the form that the diff needs.
- *
- * Read a snapshot out of a parsed document with [of]. A snapshot from an SPDX document and a
- * snapshot from a CycloneDX BOM can be compared with each other, because both hold the same
- * normalized packages.
+ * The packages of one SBOM, in the form that the diff needs. Read one out of a parsed document
+ * with [of]. An SPDX snapshot compares with a CycloneDX one, because both hold normalized packages.
  */
 data class SbomSnapshot(
     /** What names the snapshot. */
@@ -171,12 +161,9 @@ data class SbomSnapshot(
             }
 
         /**
-         * Reads a snapshot out of an SPDX document.
-         *
-         * The packages that [SpdxDocument.describedElements] names are left out: they are the thing
-         * that the document is about, and not packages of it. CycloneDX keeps that thing in
-         * `metadata.component`, thus the two formats give the same packages for one scan and a
-         * snapshot of the one can be compared with a snapshot of the other.
+         * Reads a snapshot out of an SPDX document. The packages [SpdxDocument.describedElements]
+         * names are left out: they are what the document is about, not packages of it. CycloneDX
+         * keeps that in `metadata.component`, so both formats give the same packages for one scan.
          */
         fun of(document: SpdxDocument): SbomSnapshot {
             val described = document.describedElements.toSet()
@@ -197,12 +184,9 @@ data class SbomSnapshot(
         }
 
         /**
-         * Reads a snapshot out of a CycloneDX BOM.
-         *
-         * Components of the type [CycloneDxComponentType.FILE] are left out unless [includeFiles] is
-         * true, because Syft writes one of them for every file that it hashed and none of them has a
-         * version. The component of the metadata is left out too: it is the thing that the BOM is
-         * about, and not a package of it.
+         * Reads a snapshot out of a CycloneDX BOM. [CycloneDxComponentType.FILE] components are
+         * left out unless [includeFiles] is true: Syft writes one per hashed file and none has a
+         * version. The metadata component is left out too, because it is what the BOM is about.
          */
         fun of(
             bom: CycloneDxBom,
@@ -248,11 +232,9 @@ data class SbomSnapshot(
             )
 
         /**
-         * Reads the normalized package of a component.
-         *
-         * [SbomPackage.cpes] also holds the `syft:cpe23` properties: CycloneDX has one `cpe` field,
-         * and Syft writes the other CPE names of a package into properties. A BOM of a different
-         * producer holds no such property, and then only the `cpe` field is read.
+         * Reads the normalized package of a component. [SbomPackage.cpes] also holds the
+         * `syft:cpe23` properties, because CycloneDX has one `cpe` field and Syft writes the other
+         * CPE names into properties. A BOM of another producer has only the `cpe` field.
          */
         private fun CycloneDxComponent.toSbomPackage() =
             SbomPackage(

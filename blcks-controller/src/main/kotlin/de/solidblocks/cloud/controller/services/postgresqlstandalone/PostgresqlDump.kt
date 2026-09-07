@@ -20,19 +20,17 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * Exports what a postgresql-standalone deployment holds: the cluster's roles, then one dump per
- * database, each streamed off the machine into the archive as `pg_dump` produces it. Nothing is
- * written to the machine's disk and nothing is held in the controller's memory - the ssh channel's
- * window is what slows the dump down when the blob store cannot keep up with it.
+ * database, each streamed off the server into the archive as `pg_dump` produces it. Nothing
+ * reaches the server's disk or the controller's memory; the ssh channel's window slows the dump
+ * down when the blob store cannot keep up.
  *
- * The two halves reach the cluster differently, on purpose:
+ * The two halves reach the cluster differently:
  *
- * - **What there is to export** is asked over a forwarded port as jdbc, because the answer is data
- *   the controller has to work with - names to check, sizes to record - and a result set says
- *   exactly what a text output would have to be parsed for.
- * - **The dumps** run on the machine, where the binaries matching the cluster's major version
- *   already are, and only their bytes come back. They connect over the unix socket as the postgres
- *   user, which the role's `pg_hba.conf` takes by peer authentication, so the service's superuser
- *   password never reaches a command line or the machine's process table.
+ * - **What there is to export** is asked over a forwarded port as jdbc, because the controller has
+ *   to work with the answer: names to check, sizes to record.
+ * - **The dumps** run on the server, where the binaries of the cluster's major version are, and
+ *   only their bytes come back. They connect over the unix socket as the postgres user, which the
+ *   role's `pg_hba.conf` takes by peer, so the superuser password never reaches a command line.
  */
 @Component
 class PostgresqlDump(
@@ -98,8 +96,8 @@ class PostgresqlDump(
 
     /**
      * Runs one command and lets its stdout become the entry being written. A non-zero exit throws
-     * with what the command said, which unwinds out of the archive and out of the blob store's
-     * write - so a dump that failed half way leaves no archive claiming to hold it.
+     * with what the command said, which unwinds out of the archive and the blob store's write, so a
+     * dump that failed half way leaves no archive.
      */
     private fun run(
         ssh: SSHClient,
@@ -218,17 +216,15 @@ class PostgresqlDump(
             "each database is dumped in a snapshot of its own; the set is not one snapshot of the cluster"
 
         /**
-         * What this service type lets a database be named. A cluster can hold a name far outside
-         * it - someone connected and created one - and such a name is not put into a command line.
-         * It fails the export instead: a takeout that quietly leaves a database out is worse than
-         * one that says it found something it cannot describe.
+         * What this service type lets a database be named. A cluster can hold a name outside it,
+         * which is not put into a command line: the export fails instead of quietly leaving a
+         * database out.
          */
         val DATABASE_NAME = Regex("[a-z][a-z0-9_-]{0,62}")
 
         /**
-         * Templates hold nothing of the tenant's, and `postgres` is the maintenance database the
-         * cluster keeps for itself. `datallowconn` is what tells a database no dump could connect
-         * to it.
+         * Templates hold nothing of the tenant's, and `postgres` is the cluster's maintenance
+         * database. `datallowconn` marks a database no dump could connect to.
          */
         val DATABASES_QUERY =
             """
@@ -254,18 +250,17 @@ class PostgresqlDump(
         }
 
         /**
-         * Roles, grants and tablespaces, so a restore elsewhere is not missing the roles its
-         * databases are owned by. Without the password hashes: see the manifest.
+         * Roles, grants and tablespaces, so a restore elsewhere has the roles its databases are
+         * owned by. Without the password hashes; see the manifest.
          */
         fun globalsCommand(version: Int) = "${asPostgres(version, "pg_dumpall")} --globals-only --no-role-passwords --no-password"
 
         /**
          * The format `pg_restore` reads, so a restore can pick what it takes and run in parallel.
-         * `--create` puts the `CREATE DATABASE` in the archive, and `--quote-all-identifiers` is
-         * what makes a dump restorable into a later major version.
+         * `--create` puts the `CREATE DATABASE` in the archive, and `--quote-all-identifiers` makes
+         * a dump restorable into a later major version.
          *
-         * [database] is quoted although [exportableName] has already ruled out everything a shell
-         * would read as anything but a name.
+         * [database] is quoted although [exportableName] already ruled out everything else.
          */
         fun dumpCommand(
             version: Int,
@@ -274,8 +269,8 @@ class PostgresqlDump(
             "--create --quote-all-identifiers --no-password '${exportableName(database)}'"
 
         /**
-         * The binaries of the cluster's own major version, not the wrapper on the path: a dump has
-         * to be taken by a client that is at least as new as the server it reads.
+         * The binaries of the cluster's own major version, not the wrapper on the path: a dump
+         * needs a client at least as new as the cluster it reads.
          */
         private fun asPostgres(
             version: Int,

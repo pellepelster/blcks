@@ -4,13 +4,12 @@ import { CATEGORICAL_COLORS, CHART_ACCENT } from '../../shared/charts';
 export type StatusClassKey = '2xx' | '3xx' | '4xx' | '5xx';
 
 /**
- * Fill colours of the four status classes, validated as a set against the paper card
- * surface for contrast and colour-blind separation. Three come straight from the theme
- * tokens; the 4xx yellow is a darkened `$term-yellow` (#f0d030), which is too light to
- * read as a mark on that surface.
+ * Fill colours of the four status classes, validated as a set against the paper card surface for
+ * contrast and colour-blind separation. Three come from the theme tokens; the 4xx yellow is a
+ * darkened `$term-yellow` (#f0d030), which is too light on that surface.
  *
- * A status class is not a member of the categorical palette: these four are ordered from
- * good to bad and are read as a traffic light, where that palette is deliberately unordered.
+ * A status class is not part of the categorical palette: these four are ordered from good to bad
+ * and read as a traffic light, while that palette is unordered.
  */
 export const STATUS_CLASS_COLORS: Record<StatusClassKey, string> = {
   '2xx': CHART_ACCENT,

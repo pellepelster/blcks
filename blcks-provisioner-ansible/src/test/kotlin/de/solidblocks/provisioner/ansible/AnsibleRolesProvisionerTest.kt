@@ -160,9 +160,8 @@ class AnsibleRolesProvisionerTest {
     }
 
     /**
-     * The case a machine that was deleted and created again reads as: it comes up bare, however
-     * cleanly the roles ran on the machine before it, and the run that succeeded said so about
-     * a machine that is gone.
+     * A machine deleted and created again comes up bare, however cleanly the roles ran on the one
+     * before it, and the run that succeeded said so about a machine that is gone.
      */
     @Test
     fun `a machine carrying no markers has the roles missing, whatever the previous run said`() {
@@ -186,9 +185,8 @@ class AnsibleRolesProvisionerTest {
     }
 
     /**
-     * A failed run leaves the markers of the run before it, which can still match - the failing
-     * role may be one whose marker was already there. The run decides then, so a failed apply is
-     * retried rather than papered over by a marker it did not write.
+     * A failed run leaves the markers of the run before it, which can still match. The run decides
+     * then, so a failed apply is retried rather than covered by a marker it did not write.
      */
     @Test
     fun `a failed previous run means changes, whatever the machine carries`() {
@@ -207,10 +205,9 @@ class AnsibleRolesProvisionerTest {
     }
 
     /**
-     * The case a leftover machine reads as: a server whose name a foreign machine already answers
-     * on. Every probe reaches it, none of them can authenticate it, and the run recorded against
-     * the machine it replaced succeeded - so falling back to that run would report the roles up to
-     * date forever and the deployment would stop moving with nothing anywhere saying why.
+     * A leftover machine already answers on the server's name. Every probe reaches it and none
+     * authenticates it, and the run recorded against the machine it replaced succeeded, so falling
+     * back to that run would report the roles up to date forever.
      */
     @Test
     fun `a machine that answers with another identity is an error, not the previous run`() {
@@ -232,8 +229,7 @@ class AnsibleRolesProvisionerTest {
 
     /**
      * Several deployments can apply roles to one machine, so the markers are read under the
-     * deployment the run belongs to - and a run with nobody to answer to has only the resource to
-     * name itself by.
+     * deployment the run belongs to. A run without one names itself by its resource.
      */
     @Test
     fun `the markers are read under the deployment of the run`() {

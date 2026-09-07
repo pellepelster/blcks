@@ -123,9 +123,8 @@ class RegexValidator(
 
 /**
  * Bounds a number, whether it arrives as one or as the text a form field holds. A value that is
- * neither - text that is not a number, or something else entirely - is reported rather than
- * skipped: a range says the attribute is numeric, and a port of `"abc"` is not a value outside
- * the range, it is no port at all. Null and blank are left to [RequiredValidator].
+ * neither is reported rather than skipped: a range says the attribute is numeric, so a port of
+ * `"abc"` is no port at all. Null and blank are left to [RequiredValidator].
  */
 class RangeValidator(
     val min: Int? = null,

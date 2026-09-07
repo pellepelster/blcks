@@ -3,13 +3,12 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 import java.time.Instant
 
 /**
- * What the pgBackRest repository of one environment's instance holds. One entry per environment
- * the service runs in, because each environment runs a cluster of its own with a stanza and a
- * repository of its own.
+ * What the pgBackRest repository of one environment's instance holds, one entry per environment the
+ * service runs in, because each runs a cluster with a stanza and repository of its own.
  *
  * The repository is read on the server when the request is made, so an instance that cannot be
- * reached does not fail the entries of the other environments: [error] says that one could not be
- * asked, and [status] and [backups] are then empty.
+ * reached does not fail the other environments: [error] says it could not be asked, and [status]
+ * and [backups] are then empty.
  */
 data class PostgresqlBackupsResponse(
     val environmentId: String,
@@ -18,27 +17,24 @@ data class PostgresqlBackupsResponse(
     /** The stanza pgBackRest keeps the backups of this instance under. */
     val stanza: String,
     /**
-     * Null when the instance could not be asked, and also while it has no machine to ask yet -
-     * [error] tells the two apart. A rollout that has not finished is not a fault, and reads the
-     * way an empty repository reads.
+     * Null when the instance could not be asked, and while it has no server to ask yet; [error]
+     * tells the two apart. An unfinished deployment is not a fault and reads as an empty repository.
      */
     val status: PostgresqlBackupStatusResponse?,
     /** The backups the repository holds, newest first. */
     val backups: List<PostgresqlBackupResponse>,
     /**
-     * True when the instance could not be asked at all. Deliberately a flag and not a message:
-     * what went wrong is a machine's ssh failure or pgBackRest's own words about the repository,
-     * neither of which a tenant can act on and neither of which belongs on their screen. The
-     * controller logs it (see `PgbackrestInfo`), and the console says that the backups could not
-     * be read.
+     * True when the instance could not be asked at all. A flag and not a message: what went wrong
+     * is an ssh failure or pgBackRest's own words, neither of which a tenant can act on. The
+     * controller logs it (see `PgbackrestInfo`), and the console says the backups could not be read.
      */
     val error: Boolean,
 )
 
 /**
- * The state of the repository as pgBackRest reports it. Code 0 is ok, 1 is a stanza that was not
- * created yet, 2 is a stanza with no backup, and anything else is a repository that cannot be
- * read - 99 when pgBackRest could not reach it at all.
+ * The state of the repository as pgBackRest reports it: 0 is ok, 1 is a stanza not created yet, 2
+ * is a stanza with no backup, and anything else is a repository that cannot be read, 99 when
+ * pgBackRest could not reach it.
  */
 data class PostgresqlBackupStatusResponse(
     val code: Int,

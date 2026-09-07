@@ -12,12 +12,8 @@ import org.springframework.stereotype.Service
 import java.time.Instant
 
 /**
- * Takes the SBOM a machine reports of what it has installed and keeps it against the server that
- * made it.
- *
- * The server is the one the api secret of the request resolved to: a machine reports its own SBOM
- * and no other, so nothing in the body says which server it belongs to and nothing in the body
- * could change it.
+ * Takes the SBOM a machine reports and keeps it against the server that made it. The server is the
+ * one the request's api secret resolved to, so nothing in the body says which server it belongs to.
  */
 @Service
 class SyftReportsService(
@@ -28,13 +24,12 @@ class SyftReportsService(
     /**
      * Stores the [sbom] that [server] reported, as the machine wrote it in [document].
      *
-     * What is stored is [document] itself, because a later diff between two reports needs what the
-     * machine wrote. The parsed [sbom] gives the format, the moment of the scan and the count for
-     * the log line.
+     * [document] itself is stored, because a later diff between two reports needs what the machine
+     * wrote. The parsed [sbom] gives the format, the moment of the scan and the count for the log.
      *
-     * The row is timed by the document rather than by the clock here: a report that was made
-     * before the machine could reach the controller still belongs at the moment it was scanned. A
-     * CycloneDX BOM may carry no timestamp at all, and only then does the row fall back to now.
+     * The row is timed by the document, not by the clock here, so a report that arrived late still
+     * belongs at the moment it was scanned. Only a CycloneDX BOM without a timestamp falls back to
+     * now.
      */
     fun handle(
         server: ServerId,

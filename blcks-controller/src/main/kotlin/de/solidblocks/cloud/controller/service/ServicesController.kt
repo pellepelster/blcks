@@ -83,9 +83,8 @@ class ServicesController(
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()
 
     /**
-     * What the service is doing, environment by environment. Superseded deployments are left out:
-     * their machine is gone and their jobs with it, so their readings stand still while looking
-     * like an answer.
+     * What the service is doing, environment by environment. Superseded deployments are left out,
+     * because their jobs are gone and their readings stand still while looking like an answer.
      */
     @Operation(operationId = "getServiceStatus")
     @GetMapping(value = ["/services/{id}/status"])
@@ -139,10 +138,9 @@ class ServicesController(
      * Mints the next generation of every secret the type keeps for the service in one environment,
      * and answers the configuration version that carries them.
      *
-     * The environment is part of the path because the secrets are: a service holds its own set in
-     * each environment it runs in, and rotating one leaves the others alone. Nothing is rolled out
-     * here - the running deployment keeps the secrets its machine was given, and the version this
-     * answers is what has to be deployed to put the new ones in place.
+     * The environment is in the path because the secrets are: a service holds its own set per
+     * environment, and rotating one leaves the others alone. Nothing is deployed here; the running
+     * deployment keeps its secrets, and the version answered has to be deployed.
      */
     @Operation(operationId = "rotateServiceSecrets")
     @PostMapping(value = ["/services/{id}/environments/{environmentId}/rotate-secrets"])

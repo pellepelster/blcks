@@ -1,26 +1,24 @@
 package de.solidblocks.cloud.controller.service
 
 /**
- * What a service type can do, as its [ServiceManager] declares it. The same answer for every
- * service of a type, which is why it is read from the manager and never from a list of type names
- * kept somewhere else - a copy of it goes stale the first time a type gains or loses one of these.
+ * What a service type can do, as its [ServiceManager] declares it. The same answer for every service
+ * of a type, so it is read from the manager rather than from a list of type names that would go
+ * stale.
  *
  * Carried to the console on the service and on a deployment's service (see
- * `ServiceCapabilitiesResponse`), because that is where the views that act on it already are.
+ * `ServiceCapabilitiesResponse`), where the views that act on it are.
  */
 data class ServiceCapabilities(
     /**
-     * Whether a deployment of this type runs on a server of its own. A type that serves through
-     * shared infrastructure - `pages`, out of its bucket through the ingress - answers false, and
-     * a deployment of it is given no machine.
+     * Whether a deployment of this type runs on a server of its own. A type on shared
+     * infrastructure, such as `pages`, answers false and its deployment gets no server.
      */
     val requiresServer: Boolean,
     /** Whether this type can export what it holds, which is what decides if there is an export tab. */
     val supportsTakeout: Boolean,
     /**
-     * Whether this type can say if what it deployed answers. A type that cannot has no health
-     * check job, so its deployments never get a health reading at all - the console says "not
-     * checked" rather than showing an `unknown` that reads as a fault.
+     * Whether this type can say if what it deployed answers. A type that cannot has no health check
+     * job, so the console says "not checked" rather than an `unknown` that reads as a fault.
      */
     val supportsHealthCheck: Boolean,
     /**

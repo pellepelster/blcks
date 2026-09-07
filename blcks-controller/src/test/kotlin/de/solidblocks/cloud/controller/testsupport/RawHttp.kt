@@ -6,9 +6,9 @@ import java.net.Socket
 /**
  * A GET over a raw socket, returning the response head and body as one string.
  *
- * An http client of its own would resolve [host] and connect there; routing by `Host` while
- * connecting to [address] is the whole point when the server under test picks its site from that
- * header. `Connection: close` lets the read end at eof instead of parsing a length.
+ * An http client would resolve [host] and connect there, while the point here is to connect to
+ * [address] and route by `Host`, which is what the server under test picks its site from.
+ * `Connection: close` lets the read end at eof rather than parse a length.
  */
 fun rawHttpGet(
     address: String,

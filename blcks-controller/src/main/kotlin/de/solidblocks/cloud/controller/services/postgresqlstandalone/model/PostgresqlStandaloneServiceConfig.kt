@@ -44,10 +44,9 @@ data class PostgresqlStandaloneServiceConfig(
         const val WRITE = "write"
 
         /**
-         * A document without a readable version is refused rather than read as the newest one:
-         * the version is what the instance runs, and a default that moves with every release
-         * would silently point an existing cluster at another major on its next apply. The
-         * create seeds it and the update keeps it, so only a corrupt document lands here.
+         * A document without a readable version is refused rather than read as the newest: the
+         * version is what the instance runs, and a default that moved with every release would
+         * point an existing cluster at another major. Only a corrupt document lands here.
          */
         fun from(configuration: Map<String, Any?>) =
             PostgresqlStandaloneServiceConfig(

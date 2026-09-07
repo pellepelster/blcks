@@ -4,19 +4,17 @@ import { JavaSpringEndpointResponse, JavaSpringResponse } from '../../api';
 import { Translations } from '../../i18n';
 
 /**
- * "Endpoints" tab: where the application is reached, one row per environment it runs in.
+ * The "Endpoints" tab: where the application is reached, one row per environment it runs in.
  *
- * The address is the controller's to decide - the same rule that decides what the machine was
- * told to serve - so this only renders what it was given. It is `https://<name>` where the
- * provider hosts dns for the service's own name, and the machine's own address and port where it
- * does not, which is what a local libvirt rollout gets.
+ * The controller decides the address, by the rule that decides what the server serves, so this
+ * renders what it was given: `https://<name>` where the provider hosts dns, and the server's own
+ * address and port where it does not.
  *
- * The service is read by whoever hosts this - a service view has it in its store, a deployment
- * view reads it for the rollout it is about - and so is the state of that read, so the tab shows
- * the same three states either way without knowing which of them it is in.
+ * Whoever hosts this reads the service and the state of that read, so the tab shows the same three
+ * states either way.
  *
- * [environment] is the one environment this is about, for a host that has already chosen it: a
- * deployment runs in exactly one and its page says which. Left null, every environment is listed.
+ * [environment] is the one environment this is about, for a host that already chose it. Left null,
+ * every environment is listed.
  */
 @Component({
   selector: 'blcks-java-spring-endpoints',

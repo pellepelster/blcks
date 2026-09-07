@@ -46,10 +46,9 @@ class DeploymentResourceId(
 ) : EntityResourceId(id)
 
 /**
- * One rollout on one machine. This is what an ansible run of a deployment is identified by once a
- * deployment can reach more than one machine: the marker scope on the machine, the events the run
- * reports and the check for the run before it are all per machine, so a failure on one machine is
- * not read as a failure of the whole rollout.
+ * One deployment on one server, and what an ansible run is identified by once a deployment reaches
+ * more than one server. The marker scope, the events a run reports and the check for the run before
+ * it are all per server, so a failure on one server is not a failure of the deployment.
  */
 class DeploymentInstanceResourceId(
     id: String,
@@ -60,9 +59,8 @@ class ServerResourceId(
 ) : EntityResourceId(id)
 
 /**
- * One run of the provisioner. Unlike the others this names no stored entity: it is minted when a
- * provisioner is built and identifies everything that run reported, so a run can be told from the
- * one before it.
+ * One run of the provisioner. Unlike the others it names no stored entity: it is minted when a
+ * provisioner is built and identifies everything that run reported.
  */
 class ProvisionerRunResourceId(
     id: String,

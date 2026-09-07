@@ -17,13 +17,12 @@ import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
 /**
- * Bootstrap-styled override of the `login-oauth2-device-verify-user-code.ftl` page - where a
+ * A bootstrap-styled override of the `login-oauth2-device-verify-user-code.ftl` page, where a
  * person types the code their device shows.
  *
- * `blcks login` prints a url with the code already in it, and keycloak reads the code from there
- * and goes straight on to the login form, so this page is the way in for someone who opened the
- * plain verification url instead. Without an override it rendered through keycloakify's fallback:
- * a bare input and button beside the rest of the flow, which is styled.
+ * `blcks login` prints a url with the code in it, which keycloak reads before going on to the login
+ * form, so this page is the way in for someone who opened the plain verification url. Without an
+ * override it rendered through keycloakify's unstyled fallback.
  */
 @Component({
     selector: 'kc-login-oauth2-device-verify-user-code',

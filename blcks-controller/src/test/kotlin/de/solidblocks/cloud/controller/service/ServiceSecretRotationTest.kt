@@ -25,10 +25,9 @@ import org.springframework.beans.factory.annotation.Autowired
 /**
  * Rotating the secrets a service keeps in one environment.
  *
- * The type under test is `pages`, which keeps two secrets and needs no machine, so a deployment of
- * it can be made here. What is asserted holds for any type that keeps secrets: the pair gets new
- * generations, the service gets a version that carries them, and the deployment that was already
- * running is left where it was.
+ * The type under test is `pages`, which keeps two secrets and needs no server, so a deployment of
+ * it can be made here. What is asserted holds for any type with secrets: the pair gets new
+ * generations, the service gets a version carrying them, and the running deployment stays.
  */
 @BackendServiceTest
 @DisableJobs
@@ -100,9 +99,9 @@ class ServiceSecretRotationTest
         }
 
         /**
-         * What the rotation is allowed to leave alone. The deployment pins the generation it rolled
-         * out with, so it keeps provisioning and probing with the secret its machine was given
-         * until the version the rotation wrote is deployed.
+         * What the rotation leaves alone. The deployment pins the generation it was made with, so
+         * it keeps provisioning and probing with the secret its server was given until the version
+         * the rotation wrote is deployed.
          */
         @Test
         fun `rotate leaves the running deployment on the generation it rolled out with`(modelTestbed: ModelTestbed) {

@@ -26,12 +26,10 @@ class StoryDomainsSource implements EntitySource {
 }
 
 /**
- * The generic editor's kitchen sink: one section holding every input element,
- * rendered through the real {@link ConfigContainer} with a form built and
- * populated by the same `buildForm`/`populateForm` helpers the service editor
- * uses - so every control renders exactly as it would in the app. Variants
- * show the populated editor, the readonly rendering and backend validation
- * errors.
+ * The generic editor's kitchen sink: one section with every input element, rendered through the
+ * real {@link ConfigContainer} with a form built and populated by the `buildForm` and
+ * `populateForm` helpers the service editor uses, so every control renders as it would in the app.
+ * The variants show the populated editor, the readonly rendering and backend validation errors.
  */
 const meta: Meta<ConfigContainer> = {
   title: 'dynamic-form/GenericEditor',

@@ -38,13 +38,12 @@ import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.tenants.TenantStatus
 
 /**
- * What an entity carries instead of another whole entity: enough to name it and to look it up,
- * and nothing that could go stale.
+ * What an entity carries instead of another whole entity: enough to name it and look it up, and
+ * nothing that could go stale.
  *
- * The three bases are sealed, so a reference is always one of the named ones below - there is no
- * anonymous `NamedResourceEntityReference(...)` that could stand for anything. That is what lets
- * each of them implement [logText] with its own kind, the same word its entity uses, and it is why
- * they all live in one package: a sealed class's subclasses have to.
+ * The three bases are sealed, so a reference is always one of the named ones below rather than an
+ * anonymous one. That lets each implement [logText] with its own kind, the word its entity uses,
+ * and it is why they share one package.
  */
 sealed class NamedResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName>(
     override val id: ID,

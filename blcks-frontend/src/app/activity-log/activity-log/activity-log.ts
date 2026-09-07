@@ -21,19 +21,19 @@ const REFRESH_INTERVAL_MS = 10_000;
 const FIRST_RUN = Symbol('first run');
 
 /**
- * The activity log of one scope, newest first: what blcks did, against which resource, and how
- * each step went. The same table wherever it is read - the workspace page, a service's tab, a
- * deployment's tab - because the entries are the same entries; only the scope differs.
+ * The activity log of one scope, newest first: what blcks did, against which resource, and how each
+ * step went. The same table wherever it is read, because the entries are the same and only the
+ * scope differs.
  *
- * The scope is [entityId]: the log of that resource and of everything filed under it, which is
- * how the backend already stores a row - a deployment's line carries its service, so a service
- * reads its rollouts' lines as its own. Left out, the whole workspace is read.
+ * The scope is [entityId]: that resource and everything filed under it, which is how the backend
+ * stores a row - a deployment's line carries its service, so a service reads its deployments'
+ * lines as its own. Left out, the whole workspace is read.
  *
- * A page holds `PAGE_SIZE` root entries, each followed by its own sub-entries indented under it,
- * so a multi-step operation reads as one block instead of a run of unrelated lines.
+ * A page holds `PAGE_SIZE` root entries, each followed by its sub-entries, so a multi-step
+ * operation reads as one block.
  *
- * No section head: the toolbar carries the environment picker and the refresh button, in the
- * place every other tab of a service puts them.
+ * No section head: the toolbar carries the environment picker and the refresh button, where every
+ * other tab puts them.
  */
 @Component({
   selector: 'blcks-activity-log',
@@ -112,10 +112,9 @@ export class ActivityLog {
   private lastEnvironment: string | undefined | typeof FIRST_RUN = FIRST_RUN;
 
   /**
-   * The log grows on its own while the page is open, so it is polled rather than loaded. Started
-   * here rather than in `ngOnInit`, which is no injection context: the first read is a timer
-   * emission and lands after the change detection pass that binds [entityId], and each read takes
-   * the input as it stands at that moment.
+   * The log grows while the page is open, so it is polled rather than loaded. Started here rather
+   * than in `ngOnInit`, which is no injection context: the first read is a timer emission and
+   * lands after the pass that binds [entityId].
    */
   constructor() {
     poll(

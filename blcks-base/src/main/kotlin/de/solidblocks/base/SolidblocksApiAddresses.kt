@@ -3,30 +3,27 @@ package de.solidblocks.base
 /**
  * How a machine, and the control node of an ansible run, address this controller's api.
  *
- * Every such url is built here from one setting, `solidblocks.addresses.base-address`, so a
- * deployed environment names the api once (or not at all - the root domain answers for it) rather
- * than carrying a full url per endpoint, and a local one names the controller as it runs on the
- * developer's machine and has that turned into an address a vm can reach (see [baseAddress]).
+ * Every url is built here from one setting, `solidblocks.addresses.base-address`, so a deployed
+ * environment names the api once, or not at all when the root domain answers for it. A local one
+ * names the controller as it runs and has that turned into an address a vm can reach (see
+ * [baseAddress]).
  *
- * It reads both configurations because neither holds the whole answer: the address comes from
- * [SolidblocksAddressesConfiguration], the scheme and the root domain it falls back to from
- * [SolidblocksBaseConfiguration].
+ * Both configurations are read, because neither holds the whole answer: the address comes from
+ * [SolidblocksAddressesConfiguration], the scheme and root domain from [SolidblocksBaseConfiguration].
  */
 class SolidblocksApiAddresses(
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val addressesConfiguration: SolidblocksAddressesConfiguration,
 ) {
     /**
-     * The configured address, or the api of the root domain when none is set, with a loopback
-     * host replaced by the address another machine reaches this one at.
+     * The configured address, or the api of the root domain when none is set, with a loopback host
+     * replaced by the address another machine reaches this one at.
      *
-     * The replacement is the local stack's case, the same one the log shipper has (see
-     * `VictoriaLogsProperties.effectiveIngestUrl`): the controller runs on the developer's
-     * machine, so `localhost:8080` names that machine, and a libvirt vm handed it would post to
-     * itself. A deployed environment names a routable host, which is passed on untouched.
+     * The replacement is the local stack's case, like the log shipper's (see
+     * `VictoriaLogsProperties.effectiveIngestUrl`): `localhost:8080` names the developer's machine,
+     * and a libvirt vm handed it would post to itself. A routable host is passed on untouched.
      *
-     * Computed once: [primaryIpAddress] opens a socket to read the route, and the address of the
-     * controller does not change while it runs.
+     * Computed once, because [primaryIpAddress] opens a socket to read the route.
      */
     val baseAddress: String by lazy {
         (addressesConfiguration.baseAddress ?: "api.${baseConfiguration.rootDomain}").replaceLoopbackAuthority()
@@ -45,9 +42,9 @@ class SolidblocksApiAddresses(
     val spdxReportUrl: String get() = "$apiUrl$SPDX_REPORT_PATH"
 
     /**
-     * The paths a machine is authenticated for. They are defined beside the urls that carry them
-     * so that the address a machine is given and the path the controller admits cannot drift
-     * apart; `ServerApiTokenAuthenticationFilter` guards exactly these.
+     * The paths a machine is authenticated for, defined beside the urls that carry them, so the
+     * address a machine is given and the path the controller admits cannot drift apart.
+     * `ServerApiTokenAuthenticationFilter` guards these.
      */
     companion object {
         const val EVENTS_PATH = "/api/v1/ansible/events"

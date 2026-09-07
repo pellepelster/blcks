@@ -9,12 +9,12 @@ import { ServiceEditor } from '../../services/service-editor/service-editor';
 import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
 
 /**
- * Editor for services of type `postgresql-standalone`: hosts the generic {@link ServiceEditor}
- * scoped to the type, reading and saving through the postgresql-standalone endpoints.
+ * The editor for services of type `postgresql-standalone`: it hosts the generic
+ * {@link ServiceEditor} scoped to the type, reading and saving through the postgresql-standalone
+ * endpoints.
  *
- * What can be changed is what is inside the instance - the databases it holds, each with the
- * users that may reach it. The name and the major version are chosen on create and rendered
- * readonly.
+ * What can change is what is inside the instance: the databases it holds and the users that may
+ * reach them. The name and the major version are chosen on create and rendered readonly.
  */
 @Component({
   selector: 'blcks-postgresql-standalone-editor',

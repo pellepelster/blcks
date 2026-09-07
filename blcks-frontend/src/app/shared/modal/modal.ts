@@ -19,14 +19,12 @@ const FOCUSABLE =
 let nextId = 0;
 
 /**
- * The one dialog of the console: a title, a body, a footer of buttons, over a backdrop. Every
- * confirmation and every add-item form renders through it, so they all close on Escape and on
- * the close button, all take the focus when they open and hand it back when they close, and all
- * keep Tab inside themselves - the page behind a dialog is not where a key press belongs.
+ * The one dialog of the console: a title, a body and a footer of buttons over a backdrop. Every
+ * confirmation and add-item form renders through it, so they all close on Escape and on the close
+ * button, take the focus when they open, hand it back when they close, and keep Tab inside.
  *
  * The host decides whether the dialog may close: [dismissible] is false while a request is on its
- * way, and the close button and Escape then do nothing rather than dropping a form mid-flight.
- * Closing is the host's too - the dialog only says it was asked to.
+ * way, and the close button and Escape then do nothing. Closing is the host's too.
  *
  * - default - the body
  * - `[footer]` - the buttons, projected with `ngProjectAs="[footer]"`

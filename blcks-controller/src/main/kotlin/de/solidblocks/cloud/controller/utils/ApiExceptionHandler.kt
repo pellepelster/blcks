@@ -27,21 +27,19 @@ class ApiExceptionHandler {
      * An entity a service resolved is not there, so the request is answered the way a controller
      * answers one whose path names an entity it cannot see.
      *
-     * There is deliberately no handler for `IllegalArgumentException`: one used to map every
-     * rejected argument to a 400 carrying its message, which turned a `require` guarding an
-     * internal invariant into a client error and made an unknown entity a 400 here and a 404
-     * everywhere else. Invalid input is reported as a [ValidationErrorsException] with a code, an
-     * unknown entity as an [EntityNotFoundException], and what is left is a bug and answers 500.
+     * There is no handler for `IllegalArgumentException`: mapping every rejected argument to a 400
+     * turned a `require` guarding an invariant into a client error. Invalid input is a
+     * [ValidationErrorsException] with a code, an unknown entity an [EntityNotFoundException], and
+     * what is left is a bug and answers 500.
      */
     @ExceptionHandler(EntityNotFoundException::class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     fun handleNotFound(exception: EntityNotFoundException) = Unit
 
     /**
-     * The one response that carries a header of its own: `Retry-After` is how the limit is told to
-     * a client that is not the console, and is seconds rather than a date because a relative wait
-     * needs no agreement about the clock. It is never below one second - a `Retry-After: 0` reads
-     * as "immediately", which is the one thing the caller must not do.
+     * The one response with a header of its own. `Retry-After` tells the limit to a client that is
+     * not the console, in seconds rather than a date, because a relative wait needs no agreed
+     * clock. Never below one second, because `Retry-After: 0` reads as immediately.
      */
     @ExceptionHandler(RateLimitedException::class)
     fun handleRateLimited(exception: RateLimitedException): ResponseEntity<ValidationErrorResponse> =

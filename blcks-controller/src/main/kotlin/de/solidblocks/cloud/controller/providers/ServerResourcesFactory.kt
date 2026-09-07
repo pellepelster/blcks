@@ -27,13 +27,12 @@ data class ServerRequest(
     val sshPublicKeyLookup: SecretLookup<*>,
     val sshPrivateKey: SecretLookup<*>,
     /**
-     * The identity the machine is to answer with, minted with the server and installed on its
-     * first boot through cloud-init.
+     * The identity the machine answers with, minted with the server and installed on its first boot
+     * by cloud-init.
      *
-     * Both halves arrive twice, as a value and as a lookup, because the providers need them at
-     * different moments: hetzner installs the identity through user data, which is part of the
-     * resource and is hashed to diff it, while a libvirt domain resolves its secrets when the
-     * domain is created.
+     * Both halves arrive as a value and as a lookup, because the providers need them at different
+     * moments: hetzner installs the identity through user data, which is hashed to diff it, while a
+     * libvirt domain resolves its secrets when the domain is created.
      */
     val sshHostPrivateKey: String,
     val sshHostPublicKey: String,
@@ -51,10 +50,8 @@ interface ServerResourcesFactory {
     fun lookup(name: String): BaseResourceLookup<out ServerResourceRuntime>
 
     /**
-     * What the provider contributes for an environment's network; empty when it has no such thing.
-     *
-     * [labels] travel with it, because [name] is made of resource ids and says nothing to whoever
-     * reads it at the provider.
+     * What the provider contributes for an environment's network; empty when it has none. [labels]
+     * travel with it, because [name] is made of resource ids and says nothing at the provider.
      */
     fun networkResources(
         name: String,
@@ -63,20 +60,17 @@ interface ServerResourcesFactory {
 
     /**
      * Whether the provider hosts dns, and so whether a service on one of its machines can be
-     * reached under a name at all. False makes [dnsRecordResources] empty; it is stated on its own
-     * because a caller that only asks the question should not have to build the resources to
-     * answer it.
+     * reached under a name. False makes [dnsRecordResources] empty. Stated on its own, so a caller
+     * asking the question need not build the resources.
      */
     val hostsDns: Boolean
 
     /**
      * What the provider contributes to publish [recordName], relative to the dns zone [zone], as
-     * the address of the machine [serverName]. Empty when the provider hosts no dns of its own,
-     * and then a service on it has no name to be reached under.
+     * the address of the machine [serverName]. Empty when the provider hosts no dns.
      *
-     * The address is not passed in: it belongs to the machine, and the machine is provisioned by
-     * the server's own group. The record resolves it through a lookup when it is applied, so the
-     * name follows a machine that was rebuilt with another address.
+     * The address is not passed in: it belongs to the machine, which the server's own group
+     * provisions. The record resolves it through a lookup, so the name follows a rebuilt machine.
      */
     fun dnsRecordResources(
         zone: String,

@@ -14,16 +14,15 @@ export function serviceTypeLabel(messages: Messages, type: string): string {
 
 /**
  * Renders a service type as the name a reader knows it by: `java-spring` as "Java Spring",
- * `postgresql-standalone` as "PostgreSQL". The catalog is keyed by the type itself, and a type it
- * has not learned yet renders as it arrived - a new type shows its id rather than nothing.
+ * `postgresql-standalone` as "PostgreSQL". The catalog is keyed by the type, and a type it has not
+ * learned renders as it arrived, so a new type shows its id rather than nothing.
  *
- * The type is the canonical term everywhere else - it addresses the views, the endpoints and the
- * routes, and stays as it is in urls and in what a tenant configures. This is the display name,
- * and it says the same words the navigation does.
+ * The type stays the canonical term elsewhere: it addresses the views, endpoints and routes. This
+ * is the display name, and it says the words the navigation says.
  *
- * Impure on purpose, like the status and health label pipes: a pure pipe memoizes on its argument,
- * so a type that keeps its value across a locale switch would keep rendering the previous
- * language. Running on every check also registers the catalog signal with the host view.
+ * Impure, like the status and health label pipes: a pure pipe memoizes on its argument, so a type
+ * would keep rendering the previous language across a locale switch. Running on every check also
+ * registers the catalog signal with the host view.
  */
 @Pipe({ name: 'serviceTypeLabel', pure: false })
 export class ServiceTypeLabelPipe implements PipeTransform {

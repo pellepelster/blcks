@@ -17,27 +17,24 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * The placement of a service/environment pair: which machines it runs on, and what part each one
- * plays.
+ * The placement of a service/environment pair: which servers it runs on, and what part each plays.
  *
- * This replaces the single `service_environments.server` pin. A pair holds one slot for each
- * machine, and a slot outlives a rollout - a redeploy lands on the machines the pair already has.
- * Every rollout writes one deployment instance for each slot.
+ * A pair holds one slot per server, and a slot outlives a deployment, so a redeploy lands on the
+ * servers the pair already has. Every deployment writes one instance per slot.
  *
- * The repository takes no permissions. A slot is not addressable on its own: it is read through
- * the pair or the machine, and both of those are permission-checked by their own repositories.
+ * The repository takes no permissions: a slot is read through the pair or the server, and both of
+ * those are permission-checked by their own repositories.
  */
 @Repository
 class ServiceEnvironmentServersRepository(
     private val dsl: DSLContext,
 ) {
     /**
-     * Adds the machine to the pair as the slot [role]/[index].
+     * Adds the server to the pair as the slot [role]/[index].
      *
-     * Refused when the pair already fills that slot, and when the machine already fills a slot of
-     * any pair - a machine belongs to one pair, which is what
-     * `idx_service_environment_servers_server` says. Both refusals are the database's: the insert
-     * fails rather than a read-then-write racing another caller.
+     * Refused when the pair already fills that slot, and when the server fills a slot of any pair -
+     * a server belongs to one pair, which `idx_service_environment_servers_server` enforces. Both
+     * refusals are the database's, so no read-then-write races another caller.
      */
     @Transactional
     fun create(
@@ -83,12 +80,9 @@ class ServiceEnvironmentServersRepository(
     }
 
     /**
-     * The slot a machine fills, or null when it fills none - an environment's own machine, or one
-     * that no deployment has claimed. A machine fills one slot by construction
-     * (`idx_service_environment_servers_server`), so this is a single row.
-     *
-     * It is what turns a machine-side caller back into the scope its wireguard identity is kept
-     * under.
+     * The slot a server fills, or null when it fills none. A server fills one slot by construction
+     * (`idx_service_environment_servers_server`), so this is a single row. It turns a server-side
+     * caller back into the scope its wireguard identity is kept under.
      */
     fun getByServer(server: ServerId): ServiceEnvironmentServerEntity? =
         list(SERVICE_ENVIRONMENT_SERVERS.SERVER.eq(server.uuid)).singleOrNull()

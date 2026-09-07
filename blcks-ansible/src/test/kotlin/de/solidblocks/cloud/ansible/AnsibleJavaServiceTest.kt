@@ -38,11 +38,9 @@ class AnsibleJavaServiceTest {
     }
 
     /**
-     * The visit document the example answers with. Asked for as json, not as the page: the page is
-     * what the example shows a person, and its wording belongs to the example rather than to this
-     * test.
-     *
-     * Spring boots for a few seconds after the unit starts, so this polls.
+     * The visit document the example answers with, asked for as json rather than as the page, whose
+     * wording belongs to the example. Spring boots for a few seconds after the unit starts, so this
+     * polls.
      */
     private fun awaitVisitJson(ip: String): JsonNode {
         val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
@@ -76,9 +74,8 @@ class AnsibleJavaServiceTest {
     }
 
     /**
-     * The last ECS document in [journal]. The unit's journal holds the jvm's own plain lines
-     * before the logging system takes over, so the json starts partway down and each entry is
-     * prefixed with the syslog header journalctl prints.
+     * The last ECS document in [journal]. The journal holds the jvm's plain lines before the
+     * logging system takes over, so the json starts partway down, each entry behind a syslog header.
      */
     private fun lastEcsRecord(journal: String): JsonNode {
         val line =
@@ -108,9 +105,8 @@ class AnsibleJavaServiceTest {
     }
 
     /**
-     * The undeploy stops the service and keeps everything it needs to run again: the caller that
-     * asks for it holds no artifact any more, so the role must take the service off the machine
-     * without one and start it again from what is still there.
+     * The undeploy stops the service and keeps what it needs to run again. The caller holds no
+     * artifact by then, so the role stops the service without one and starts it from what is there.
      */
     @Test
     fun `an undeploy stops and disables the service, and a later deploy starts it again`(vm: LibvirtWrapper.LibVirtVm) {
@@ -163,12 +159,11 @@ class AnsibleJavaServiceTest {
     }
 
     /**
-     * What a delete of the deployment comes to on the machine, driven the way the destroy job
-     * drives it: [Ansible.removeRoles] rather than a role told by hand to be absent. It reads
-     * [JavaServiceRole.removalVars], so the role's own undeploy path is what runs - the service
-     * stops and what it needs to run again stays.
+     * What a delete comes to on the machine, driven the way the destroy job drives it:
+     * [Ansible.removeRoles] rather than a role told by hand to be absent. It reads
+     * [JavaServiceRole.removalVars], so the role's own undeploy path runs.
      *
-     * The undeploy itself is covered above; what this adds is that the removal plumbing reaches it.
+     * The undeploy is covered above; this adds that the removal plumbing reaches it.
      */
     @Test
     fun `removeRoles drives the role's undeploy`(vm: LibvirtWrapper.LibVirtVm) {

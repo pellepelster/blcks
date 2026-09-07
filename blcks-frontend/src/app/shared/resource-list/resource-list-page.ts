@@ -4,13 +4,12 @@ import { PageHeader } from '../../page-header/page-header';
 import { ResourceListBody } from './resource-list-body';
 
 /**
- * Shell for a resource list page: the `.page` wrapper, a {@link PageHeader} and the
- * shared {@link ResourceListBody} skeleton. Projected content fills the parts that
- * differ per list:
+ * The shell of a resource list page: the `.page` wrapper, a {@link PageHeader} and the shared
+ * {@link ResourceListBody} skeleton. Projected content fills what differs per list:
  *
- * - `[pageAction]` - the header's right-aligned action (e.g. a "+ Add" button)
- * - `[footer]` - below the table, only in the loaded non-empty state (e.g. a paginator)
- * - default - the `<thead>`/`<tbody>` rendered inside the shared `.card > table`
+ * - `[pageAction]` - the header's right-aligned action
+ * - `[footer]` - below the table, in the loaded non-empty state alone
+ * - default - the `<thead>` and `<tbody>` inside the shared `.card > table`
  */
 @Component({
   selector: 'blcks-resource-list-page',

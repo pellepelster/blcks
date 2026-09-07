@@ -65,13 +65,11 @@ class PostgresqlStandaloneServiceHealthCheckTest
         }
 
         /**
-         * An instance whose superuser password went missing cannot be probed. That is not a fault
-         * of the instance, so the check says nothing rather than reporting it broken - and it
-         * opens no session to find out.
+         * An instance whose superuser password went missing cannot be probed, which is not a fault
+         * of the instance, so the check says nothing and opens no session.
          *
-         * The pair holds a password all the same, and the probe does not reach for it: what a
-         * probe may log in with is what its deployment rolled out with, and a password the pair
-         * gained since is one the instance has never been told.
+         * The pair holds a password all the same, and the probe does not reach for it: a probe logs
+         * in with what its deployment was made with.
          */
         @Test
         fun `an instance without a superuser password reports no health and probes nothing`(modelTestbed: ModelTestbed) {

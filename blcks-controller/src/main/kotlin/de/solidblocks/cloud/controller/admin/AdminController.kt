@@ -37,11 +37,9 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
 /**
- * Admin-only endpoints, reachable solely with the admin API token
- * (`Authorization: Admin <token>`). Access is restricted to the `ROLE_ADMIN`
- * authority in the security config, so only the admin token - which carries that
- * role - can reach these endpoints; the principal is always a
- * [SolidblocksAdminPrincipal].
+ * Admin-only endpoints, reachable with the admin API token (`Authorization: Admin <token>`) alone.
+ * The security config restricts them to the `ROLE_ADMIN` authority, which only that token carries,
+ * so the principal is always a [SolidblocksAdminPrincipal].
  */
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -83,12 +81,10 @@ class AdminController(
     ): List<AdminTenantResponse> = tenantService.list(adminPermissions()).map { it.toResponse() }
 
     /**
-     * Removes a tenant and all its data: everything stored outside the database
-     * (page data, the Keycloak group with its members) first, then the whole
-     * database graph and the scheduled jobs. A cleanup that does not complete
-     * fails the request and leaves the tenant in place, so re-running can finish
-     * it; on an unknown tenant the name-keyed cleanups still run before the 404,
-     * for the same reason.
+     * Removes a tenant and all its data: everything stored outside the database first, then the
+     * database graph and the scheduled jobs. A cleanup that does not complete fails the request and
+     * leaves the tenant in place, so re-running finishes it. On an unknown tenant the name-keyed
+     * cleanups still run before the 404.
      */
     @Operation(operationId = "adminDeleteTenant")
     @DeleteMapping(value = ["/tenants/{name}"])
@@ -189,9 +185,8 @@ class AdminController(
     }
 
     /**
-     * [name] as the entity name [build] makes, or a 404. These endpoints take the name straight
-     * out of the path, and a name the model would refuse is a name nothing is stored under - so it
-     * reads as "no such entity" rather than raising from the name's own guard.
+     * [name] as the entity name [build] makes, or a 404. These endpoints take the name out of the
+     * path, and a name the model would refuse is one nothing is stored under.
      */
     private fun <T> named(
         name: String,

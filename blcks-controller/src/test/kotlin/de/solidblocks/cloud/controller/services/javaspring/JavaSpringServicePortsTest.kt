@@ -12,14 +12,12 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
 /**
- * The ports each stand or fall on the option's own rules (covered beside it); what a service adds
- * is the rules across them - a machine cannot listen twice on the same port and protocol, and one
- * domain reaches one public port.
+ * Each port stands or falls on the option's own rules, covered beside it. What a service adds is
+ * the rules across them: a server cannot listen twice on one port and protocol, and one domain
+ * reaches one public port.
  *
- * A service declares exactly one port, so a list that shows a rule across two ports is refused for
- * its length as well. The rules run beside the length rather than after it, so each is still what
- * these tests read - they assert the code they are about is among the errors, not that it is the
- * only one.
+ * A service declares one port, so a list showing a rule across two is refused for its length as
+ * well. The rules run beside the length, so these tests assert their code is among the errors.
  */
 @BackendServiceTest
 @DisableJobs
@@ -135,9 +133,9 @@ class JavaSpringServicePortsTest
         }
 
         /**
-         * Absent is not empty. A configuration that names no ports says nothing about them - the
-         * update merges over the stored ones, which is how a caller selects a jar without
-         * repeating the port. An empty list, which says the service listens nowhere, is refused.
+         * Absent is not empty. A configuration that names no ports says nothing about them, because
+         * the update merges over the stored ones, which is how a caller selects a jar without
+         * repeating the port. An empty list says the service listens nowhere and is refused.
          */
         @Test
         fun `a configuration that names no ports is accepted`(modelTestbed: ModelTestbed) {

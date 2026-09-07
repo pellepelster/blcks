@@ -7,15 +7,12 @@ import kotlin.io.path.extension
 import kotlin.io.path.listDirectoryEntries
 
 /**
- * Numbered full-page screenshots of a test's journey, written to
- * `build/screenshots/<test>/`. The keycloak pages are the ones this suite drives
- * blind through css selectors - theirs is a themed login (see
- * `blcks-keycloak-theme`) that no assertion describes, so the screenshots are
- * what makes a run reviewable and a failure diagnosable after the browser is gone.
+ * Numbered full-page screenshots of a test's journey, written to `build/screenshots/<test>/`. This
+ * suite drives the keycloak pages blind through css selectors, and no assertion describes the
+ * themed login (see `blcks-keycloak-theme`), so the screenshots make a run reviewable.
  *
- * The counter runs per instance, so the file names carry the order the steps
- * happened in. A run replaces the previous one: the directory is emptied when it is
- * created, otherwise renamed or dropped steps would linger as stale images.
+ * The counter runs per instance, so the file names carry the order of the steps. A run empties the
+ * directory first, or a renamed or dropped step would linger as a stale image.
  */
 class Screenshots(
     private val directory: Path,

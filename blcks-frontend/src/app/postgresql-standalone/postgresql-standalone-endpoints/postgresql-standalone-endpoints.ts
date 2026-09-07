@@ -27,26 +27,23 @@ interface EndpointWay {
 }
 
 /**
- * "Endpoints" tab: what a client needs to reach the instance. The port and the superuser's name
- * are the same wherever it runs; the host and the password belong to one environment's machine and
- * its cluster.
+ * The "Endpoints" tab: what a client needs to reach the instance. The port and the superuser's name
+ * are the same wherever it runs; the host and the password belong to one environment's cluster.
  *
- * The instance is read by whoever hosts this - a service view has it in its store, a deployment
- * view reads it for the rollout it is about - and so is the state of that read, so the tab shows
- * the same three states either way without knowing which of them it is in.
+ * Whoever hosts this reads the instance and the state of that read, so the tab shows the same three
+ * states either way.
  *
- * [environment] is the one environment this is about, for a host that has already chosen it: a
- * deployment runs in exactly one and its page says which, so there is nothing to pick, the way its
- * log and metrics tabs work. Left null, the reader picks between the environments the instance
- * runs in.
+ * [environment] is the one environment this is about, for a host that already chose it, as a
+ * deployment's log and metrics tabs do. Left null, the reader picks between the environments the
+ * instance runs in.
  *
- * Who connects is a local sub tab, in the style the publish tab of a page uses: plain state, not a
- * router child, so the address of the tab stays what it is. "General" holds the superuser, and one
- * sub tab per database holds the admin account blcks created with it - which is the account an
- * application connects with, and the superuser is not.
+ * Who connects is a local sub tab in the style of a page's publish tab: plain state rather than a
+ * router child, so the address of the tab stays as it is. "General" holds the superuser, and one
+ * sub tab per database holds the admin account blcks created with it, which is what an application
+ * connects with.
  *
- * The host is empty until there is a machine, and the tab says so rather than naming an address
- * that reaches nothing.
+ * The host is empty until there is a server, and the tab says so rather than naming an address that
+ * reaches nothing.
  */
 @Component({
   selector: 'blcks-postgresql-standalone-endpoints',

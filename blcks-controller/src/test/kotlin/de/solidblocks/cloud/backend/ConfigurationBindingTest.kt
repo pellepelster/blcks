@@ -15,15 +15,13 @@ import org.springframework.test.context.ActiveProfiles
 import java.time.Duration
 
 /**
- * The prefixes the addresses and takeout settings moved to, asserted against values only this
- * test sets - a mistyped prefix would otherwise leave the type silently on its defaults.
+ * The prefixes the addresses and takeout settings moved to, asserted against values only this test
+ * sets, because a mistyped prefix would leave the type on its defaults.
  *
- * The addresses are set here under the *variable* names a deployed environment passes
- * (environments/modules/ansible/site.yml), not their canonical property names, so this covers the
- * whole chain an environment depends on: the variable name, the `${...}` placeholder in
- * application.yml, and the prefix the type binds from. Asserting the canonical name alone does not
- * - it stays green while a deployed controller silently runs on the defaults, because a variable
- * matching no property is dropped without any log line.
+ * The addresses are set under the variable names a deployed environment passes
+ * (environments/modules/ansible/site.yml), not their canonical property names, so the whole chain
+ * is covered: the variable name, the `${...}` placeholder in application.yml, and the prefix the
+ * type binds from. A variable matching no property is dropped without a log line.
  */
 @SpringBootTest(
     classes = [BackendServiceTestConfiguration::class],
@@ -55,9 +53,9 @@ class ConfigurationBindingTest
         }
 
         /**
-         * The whole chain the machines depend on, asserted on the urls themselves: a base address
-         * that bound to nothing would leave these naming a loopback, which is a machine posting to
-         * itself. The test profile serves plain http.
+         * The whole chain the machines depend on, asserted on the urls: a base address that bound
+         * to nothing would leave these naming a loopback, so a machine would post to itself. The
+         * test profile serves plain http.
          */
         @Test
         fun `the urls a machine reports to are built from the bound base address`() {
@@ -74,9 +72,9 @@ class ConfigurationBindingTest
         }
 
         /**
-         * A limit is two values under a name of its own, which is a shape a mistyped key binds
-         * nothing of - and a limit that binds nothing is not an error anywhere, it is the default.
-         * The local profile raises all five of them this way (application-local.yml).
+         * A limit is two values under a name of its own, a shape a mistyped key binds nothing of,
+         * and a limit that binds nothing reads as the default. The local profile raises all five
+         * this way (application-local.yml).
          */
         @Test
         fun `a registration limit binds under solidblocks registration rate-limit`() {

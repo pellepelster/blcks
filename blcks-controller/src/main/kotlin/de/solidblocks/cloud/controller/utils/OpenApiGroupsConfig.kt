@@ -5,20 +5,17 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 /**
- * Splits the OpenAPI surface into two groups so each client generator can consume
- * the spec it can actually handle:
+ * Splits the OpenAPI surface into two groups, so each client generator gets a spec it can handle:
  *
- * - [frontendApiGroup] ("frontend") exposes the full API at `/v3/api-docs/frontend`,
- *   including the wizard UI configuration endpoint whose polymorphic
- *   `ConfigurationOption` schemas only the Angular client renders.
- * - [coreApiGroup] ("core") exposes everything except that one endpoint at
- *   `/v3/api-docs/core`. Those polymorphic schemas don't generate valid Kotlin and
- *   are not referenced by any other operation, so excluding the single UI path
- *   yields a spec that the other generated clients (blcks-admin-cli, and the go
- *   client in blcks-cli) generate cleanly.
+ * - [frontendApiGroup] ("frontend") exposes the full API at `/v3/api-docs/frontend`, including the
+ *   wizard UI configuration endpoint whose polymorphic `ConfigurationOption` schemas only the
+ *   Angular client renders.
+ * - [coreApiGroup] ("core") exposes everything except that endpoint at `/v3/api-docs/core`. Those
+ *   schemas do not generate valid Kotlin and no other operation references them, so leaving the one
+ *   UI path out makes a spec the other generated clients read cleanly.
  *
- * The Gradle `generateOpenApiDocs` task dumps both groups (see build.gradle.kts):
- * the core group to `openapi.json` and the frontend group to `frontend-openapi.json`.
+ * The Gradle `generateOpenApiDocs` task dumps both groups (see build.gradle.kts): core to
+ * `openapi.json`, frontend to `frontend-openapi.json`.
  */
 @Configuration
 class OpenApiGroupsConfig {

@@ -186,12 +186,12 @@ class JavaSpringService(
         )
 
     /**
-     * Whatever the application says it listens on. Both protocols on offer are tcp underneath, so
-     * both can be forwarded.
+     * Whatever the application says it listens on. Both protocols are tcp underneath, so both can
+     * be forwarded.
      *
-     * A port is named after its protocol where that is unambiguous, so the usual single-port
-     * service is reached with `--port http` rather than by remembering a number. Where a protocol
-     * appears twice the number settles it, and either way `--port 8080` also works.
+     * A port is named after its protocol where that is unambiguous, so `--port http` reaches the
+     * usual single-port service. Where a protocol appears twice the number settles it, and
+     * `--port 8080` always works.
      */
     override fun connectPorts(
         service: ServiceEntity,
@@ -215,15 +215,11 @@ class JavaSpringService(
 
     /**
      * Asks every http port of the application for its root, over a forwarded port. Only a 2xx
-     * counts as healthy: a 503 from an application that took itself out of service, or a 500 from
-     * one that cannot serve, is not a healthy application, and the console shows this result as the
-     * health of the application. An application that maps nothing at `/` therefore has to serve a
-     * 2xx there; a path to ask for instead is what a deeper check needs, and the editor does not
-     * offer one yet.
+     * counts as healthy, so an application that maps nothing at `/` has to serve a 2xx there. The
+     * editor offers no other path to ask for yet.
      *
      * A tcp port is not probed: the forward accepts a local connection whatever listens at the
-     * other end, so connecting to it would report every port as healthy. An application that
-     * declares no http port therefore reports nothing.
+     * other end. An application with no http port reports nothing.
      */
     override fun healthCheck(context: DeploymentHealthContext): HealthStatus {
         val ports = JavaSpringServiceConfig.from(context.configuration).ports.filter { it.protocol == DEFAULT_PROTOCOL }
@@ -263,8 +259,7 @@ class JavaSpringService(
         val machine = factory.lookup(machineName)
 
         // What the service is reached under, and what publishes it. Three things have to hold:
-        // the provider hosts dns (a libvirt deployment is left exactly as it was), the names
-        // make a domain, and the service has a public port to serve.
+        // the provider hosts dns, the names make a domain, and the service has a public port.
         val httpPort = publicPort(deployment)?.port
         val recordName = ModelConstants.serviceDomainName(deployment)
         val domain = ModelConstants.serviceDomain(deployment, baseConfiguration.rootDomain)
@@ -272,7 +267,7 @@ class JavaSpringService(
             if (httpPort == null || recordName == null || domain == null) {
                 emptyList()
             } else {
-                // lower-cased like the name itself: a zone is named the same however it is written
+                // lower-cased like the name: a zone is named the same however it is written
                 factory.dnsRecordResources(
                     baseConfiguration.rootDomain.lowercase(),
                     recordName,
@@ -288,18 +283,16 @@ class JavaSpringService(
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 AnsibleRoles.DEPLOYMENT_SCOPE,
-                // the certificate is issued against a request to the name, so the record has to
-                // be there before caddy asks for one
+                // the record has to be there before caddy asks for a certificate
                 dependsOn = dnsRecords.toSet(),
             ) {
                 val structuredLogging = structuredLogging(deployment)
 
                 listOfNotNull(
-                    // The server's own group applies this too, and that is where the machine's
-                    // storage belongs. It is applied here as well so the roots are mounted before
-                    // the service writes below them: the two groups are reconciled by their own
-                    // loops, so ordering only holds inside a group. Applying it twice costs
-                    // nothing - the role never reformats a device, and its mount is idempotent.
+                    // The server's own group applies this too, but each group is reconciled by
+                    // its own loop, so ordering holds inside a group only. Applied here as well,
+                    // so the roots are mounted before the service writes below them. The role is
+                    // idempotent, so applying it twice costs nothing.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     javaServiceRole(deployment, structuredLogging, servedDomain, httpPort),
                     vectorServiceRole(deployment, server.resourceId, structuredLogging),
@@ -318,8 +311,7 @@ class JavaSpringService(
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
-            // the same id the java_service role names its unit after, so the unit the shipper
-            // reads and the unit the role installs cannot drift
+            // the id the java_service role names its unit after, so the two cannot drift
             units = listOf("${ModelConstants.serviceResourceName(deployment)}.service"),
             tenantResourceId = service.resourceGroup.tenant.resourceId,
             environmentResourceId = deployment.environment.resourceId,
@@ -330,7 +322,7 @@ class JavaSpringService(
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant, service.resourceGroup.tenant.resourceId),
             dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
             structuredLogging = structuredLogging,
-            // where the machine's own cpu, memory and disk go; null ships none
+            // where the server's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
         )
     }
@@ -344,8 +336,8 @@ class JavaSpringService(
     }
 
     /**
-     * [domain] and [httpPort] are what the role serves the application under; both are null for a
-     * deployment with no name of its own, and then the role installs no web server.
+     * [domain] and [httpPort] are what the role serves the application under. Both null for a
+     * deployment with no name of its own, and the role then installs no web server.
      */
     private fun javaServiceRole(
         deployment: DeploymentEntity,
@@ -404,31 +396,27 @@ class JavaSpringService(
     }
 
     /**
-     * The ACME account the certificates of this installation are issued to - the same address the
-     * platform's own certificates use, so a certificate authority has one contact for blcks and
-     * not one for each tenant.
+     * The ACME account the certificates of this installation are issued to. The same address the
+     * platform's own certificates use, so a certificate authority has one contact for blcks.
      */
     private fun acmeEmail() = "info@${baseConfiguration.rootDomain}"
 
     /**
-     * The port the web server in front of the application serves: the one that is both public and
-     * http, or null when the service has none. [validateOnUpdate] refuses a second public port and
-     * a public port that is not http, so there is at most one to find.
+     * The port the web server in front of the application serves: the public http one, or null.
+     * [validateOnUpdate] refuses a second public port and a public port that is not http.
      */
     fun publicPort(deployment: DeploymentEntity): JavaSpringPort? =
         config(deployment)?.ports?.firstOrNull { it.public && it.protocol == DEFAULT_PROTOCOL }
 
     /**
-     * Where [deployment] is reached, or null while it is reached nowhere.
-     *
-     * The one definition of the address, read by the api and by [createResourceGroup] alike, so
-     * what the console shows cannot drift from what the machine was told to serve:
+     * Where [deployment] is reached, or null while it is reached nowhere. The one definition of the
+     * address, read by the api and by [createResourceGroup], so the console cannot drift from what
+     * the server serves:
      *
      * - a public port and a provider that hosts dns: the service's own name, over the scheme this
      *   installation serves (`https`, or `http` where `solidblocks.ssl-disable` is set);
-     * - a public port and no dns - a libvirt domain has no public address to publish - the
-     *   machine's own address and the port itself;
-     * - no public port, or a machine that has not reported an address yet: nothing.
+     * - a public port and no dns: the server's own address and the port itself;
+     * - no public port, or a server with no address yet: nothing.
      */
     fun endpointUrl(deployment: DeploymentEntity): String? {
         val port = publicPort(deployment) ?: return null
@@ -448,8 +436,7 @@ class JavaSpringService(
             if (configuration.containsKey(PORTS)) {
                 configuration
             } else {
-                // public: the one port a service is born with is the one the world reaches,
-                // so the common case needs no thought
+                // public: the port a service is born with is the one the world reaches
                 configuration +
                     (
                         PORTS to
@@ -463,15 +450,12 @@ class JavaSpringService(
     }
 
     /**
-     * Every rule the editor declares, run here as well: the console is one client of the api, not
-     * a gate in front of it, so a port of `0` or a protocol of `foo` has to be refused whether it
-     * arrives from the form or from a bare `PUT`.
+     * Every rule the editor declares, run here as well: the console is a client of the api, not a
+     * gate in front of it, so a port of `0` arriving from a bare `PUT` is refused too.
      *
      * The rules across the ports - no port twice, one public port at most - run beside the
-     * option's own rather than after them. A list that holds one port too many can also hold a
-     * duplicate or a second public port, and the caller is told both at once. A row that is not a
-     * port at all is dropped by [JavaSpringServiceConfig] rather than guessed at, so the option
-     * reports it and neither of the two reads it.
+     * option's own, so a caller is told about both at once. A row that is not a port is dropped by
+     * [JavaSpringServiceConfig], so the option reports it and neither rule reads it.
      */
     override fun validateOnUpdate(
         existing: ServiceEntity,
@@ -550,22 +534,20 @@ class JavaSpringService(
             )
         }
 
-        // Where the rollout lands is what makes a link resolvable, so the links are read against
-        // the placement here and not when they are saved: a service reaches an environment only
-        // through a deployment.
+        // A service reaches an environment only through a deployment, so the links are read
+        // against the placement here rather than when they are saved.
         val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
         return validateSelectedArtifact(service, config) +
             serviceLinkService.validatePlacement(service, config.links, placement, linksOption.attribute, permissions)
     }
 
     /**
-     * A service is served under one domain, and one domain reaches one port - so a second public
-     * port could never be served, and is refused rather than silently ignored. Only an http port
-     * can be public: the web server in front speaks http, and would answer a tcp port as http.
+     * A service is served under one domain, and one domain reaches one port, so a second public
+     * port is refused rather than ignored. Only an http port can be public: the web server in
+     * front speaks http.
      *
-     * The port count refuses a second port of any kind first, so today a caller reading this rule
-     * is already being told the list is too long. It is a rule of its own all the same: lifting
-     * the count to let a service listen on several ports must not also let two of them be public.
+     * A rule of its own, although the port count refuses a second port of any kind first: raising
+     * that count must not also allow two public ports.
      */
     private fun publicPorts(config: JavaSpringServiceConfig): List<ErrorMessage> {
         val public = config.ports.filter { it.public }
@@ -594,8 +576,8 @@ class JavaSpringService(
     }
 
     /**
-     * Like [publicPorts], a rule of its own rather than a consequence of the one-port count. A
-     * port is the pair of number and protocol: the same number on http and on tcp is two ports.
+     * Like [publicPorts], a rule of its own and not a consequence of the one-port count. A port is
+     * the pair of number and protocol, so the same number on http and on tcp is two ports.
      */
     private fun duplicatePorts(config: JavaSpringServiceConfig): List<ErrorMessage> =
         config.ports

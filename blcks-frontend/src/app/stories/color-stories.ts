@@ -14,12 +14,10 @@ interface SwatchGroup {
 }
 
 /**
- * Visual story page showcasing the full infra::provision color palette as
- * defined in the blcks-theme package (`blcks-theme/scss/_tokens.scss`),
- * grouped the same way: the
- * rack-LED brand colors, the light "paper" surface and the always-dark
- * "terminal" surface. The hex values are intentionally duplicated here - the
- * story documents the palette, it does not drive it.
+ * A visual story page showing the infra::provision colour palette as `blcks-theme/scss/_tokens.scss`
+ * defines it, grouped the same way: the rack-LED brand colours, the light "paper" surface and the
+ * always-dark "terminal" surface. The hex values are duplicated here, because the story documents
+ * the palette rather than driving it.
  */
 @Component({
   selector: 'blcks-color-stories',

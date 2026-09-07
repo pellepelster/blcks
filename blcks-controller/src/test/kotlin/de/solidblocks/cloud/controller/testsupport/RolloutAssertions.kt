@@ -18,41 +18,35 @@ import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 
 /*
- * What a rollout has to have left behind, whatever the service type: its records in the log store,
- * its readings in the metric store, and no failure in the activity log.
+ * What a deployment has to leave behind, whatever the service type: records in the log store,
+ * readings in the metric store, and no failure in the activity log.
  *
- * Written against the clients rather than as methods on a test base, because which store a test
- * reads is a property of where it deployed - the libvirt tests read the local stack, the hetzner
- * one reads the dev stack through a tunnel - while what is asserted about the answer is the same
- * everywhere. What differs per type is passed in: the unit the records come from, and the series
- * the type's own exporter writes.
+ * Written against the clients rather than a test base, because which store a test reads depends on
+ * where it deployed while the assertions are the same everywhere. What differs per type is passed
+ * in: the unit the records come from, and the series the type's exporter writes.
  */
 
-/** How many trees the activity log is read in at a time; the log of one rollout is short. */
+/** How many trees the activity log is read in at a time; one deployment's log is short. */
 private const val ACTIVITY_LOG_PAGE_SIZE = 100
 
 /**
- * Nothing the rollout did was recorded as a failure.
+ * Nothing the deployment did was recorded as a failure.
  *
- * The whole path writes to the activity log as it goes - the environment's apply that makes the
- * bucket, the server's that boots the machine, the deployment's that runs the roles - and it
- * writes an error line for a step that raised, whether or not a later attempt got through. What a
- * test asserts otherwise is the end state, and a diff that runs on a timer reaches the same end
- * state after a step failed once; the log is what tells the two apart.
+ * Every apply on the way writes to the activity log, including an error line for a step that
+ * raised, whether or not a later attempt got through. Other assertions read the end state, which a
+ * timed diff reaches even after a step failed once; the log tells the two apart.
  *
- * Read as the tenant, so what is asserted is what a tenant is shown. A test that induces a failure
- * on purpose - destroying a machine, say - calls this before it does, not after.
+ * Read as the tenant, so it asserts what a tenant is shown. A test that induces a failure on
+ * purpose calls this before it does so.
  */
 fun ApiClient.verifyNoActivityLogErrors() {
     val entries = activityLog()
 
-    // A rollout writes to the log the whole way through, so an empty one is a read that found
-    // nothing rather than a run that recorded nothing - and the filter below would be satisfied
-    // by either.
+    // A deployment writes to the log throughout, so an empty log is a read that found nothing.
+    // The filter below would be satisfied by either.
     entries.shouldNotBeEmpty()
 
-    // rendered before the assertion, so a failure names the lines rather than printing what kotest
-    // makes of a JsonNode
+    // rendered before the assertion, so a failure names the lines
     entries
         .filter { it["severity"].asText() == ActivityLogSeverity.error.name }
         .map { "${it["timestamp"].asText()} ${it["line"].asText()}" }
@@ -60,10 +54,8 @@ fun ApiClient.verifyNoActivityLogErrors() {
 }
 
 /**
- * Every line of the tenant's log, sub-entries included, over as many pages as it takes.
- *
- * `total` counts root entries and a page holds that many trees, so the paging is over roots while
- * what comes back - and what is asserted on - is every entry under them.
+ * Every line of the tenant's log, sub-entries included, over as many pages as it takes. `total`
+ * counts root entries, so the paging is over roots while what comes back is every entry under them.
  */
 private fun ApiClient.activityLog(): List<JsonNode> {
     val entries = mutableListOf<JsonNode>()
@@ -82,15 +74,12 @@ private fun ApiClient.activityLog(): List<JsonNode> {
 }
 
 /**
- * The shipper on the machine reached the log store: the service logged to the journal of [unit],
- * the shipper wrote the records over the bridge with the token the controller minted for this
- * machine, and vmauth filed them under the tenant that token names - not the root tenant the
- * platform's own writers use, and not one the machine could have asked for.
+ * The shipper on the server reached the log store: the service logged to the journal of [unit], the
+ * shipper wrote the records with the token the controller minted, and vmauth filed them under the
+ * tenant that token names rather than the root tenant or one the server asked for.
  *
- * [matching] picks the record to assert on, for a type that has one line worth waiting for - a
- * cluster saying it is up, say. The default takes the first record there is, which is the claim
- * that anything at all was shipped. [alsoContains] is what that record has to hold beyond the ids
- * every record carries.
+ * [matching] picks the record to assert on, for a type with one line worth waiting for; the default
+ * takes the first record. [alsoContains] is what that record holds beyond the ids every record has.
  */
 fun LogStoreClient.verifyLogsShipped(
     deployment: DeploymentEntity,
@@ -107,15 +96,13 @@ fun LogStoreClient.verifyLogsShipped(
         records().any(matching)
     }
 
-    // the deployment log view reads this tenant and no other, so a record in root is a record the
-    // view never shows
+    // the deployment log view reads this tenant only, so a record in root is never shown
     query("service_resource_id:\"$serviceResourceId\"", LogsTenant.ROOT).shouldBeEmpty()
 
     val shipped = records()
     shipped.shouldNotBeEmpty()
 
-    // asserted on one record rather than on all of them joined: every record carries the whole
-    // label set, so a set that is only complete across records is one that is not on any of them
+    // one record, not all of them joined: every record carries the whole label set
     withClue(shipped.joinToString("\n")) {
         val record = shipped.first(matching)
         record shouldContain "\"unit\":\"$unit\""
@@ -128,13 +115,12 @@ fun LogStoreClient.verifyLogsShipped(
 }
 
 /**
- * The same machine's host readings reached the metric store: how hot, how full, how much memory is
- * left. Every type has these, because the shipper takes them from the machine rather than from
- * what runs on it, and the shared host charts are drawn from them.
+ * The same server's host readings reached the metric store: how hot, how full, how much memory is
+ * left. Every type has these, because the shipper takes them from the server rather than from what
+ * runs on it, and the shared host charts are drawn from them.
  *
- * The tenant label is the point. The machine sets it itself, but vmauth replaces it with the one
- * the token names before the store ever sees it - so a series carrying this deployment's tenant is
- * a series the store filed there, not one a machine claimed.
+ * The tenant label is the point: the server sets it, but vmauth replaces it with the one the token
+ * names, so a series under this tenant is one the store filed there.
  */
 fun MetricsStoreClient.verifyHostMetricsShipped(
     deployment: DeploymentEntity,
@@ -157,11 +143,10 @@ fun MetricsStoreClient.verifyHostMetricsShipped(
 }
 
 /**
- * The readings of what runs on the machine, which are the type's own: [series] is what its charts
- * ask for. They take longer to arrive than the host's - the exporter has to be up, and the shipper
- * has to have scraped it at least once - so the first of them is waited for.
- *
- * A reading carries what it is of, which is what scopes a chart to one deployment.
+ * The readings of what runs on the server, which are the type's own: [series] is what its charts
+ * ask for. They arrive later than the host's, because the exporter has to be up and scraped once,
+ * so the first is waited for. A reading carries what it is of, which scopes a chart to one
+ * deployment.
  */
 fun MetricsStoreClient.verifyServiceMetricsShipped(
     deployment: DeploymentEntity,
@@ -183,9 +168,8 @@ fun MetricsStoreClient.verifyServiceMetricsShipped(
 }
 
 /**
- * The values of [label] across the series of [name] this server wrote - what a chart draws a line
- * each for, and what says the readings are per database or per filesystem rather than one number
- * for the machine.
+ * The values of [label] across the series of [name] this server wrote: what a chart draws a line
+ * each for, and what makes the readings per database or per filesystem.
  */
 fun MetricsStoreClient.labelValues(
     name: String,

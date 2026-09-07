@@ -69,12 +69,10 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         keySecret = System.getenv("AWS_SECRET_ACCESS_KEY"),
         cipherPass = cipherPass,
         region = System.getenv("AWS_REGION"),
-        // The tests here take their backups themselves and assert the exact set the repository
-        // holds, so the timers the role installs must not take one of their own while a test runs.
-        // Under the defaults the incremental one fires at *:30:00 UTC, which both adds a backup no
-        // assertion here expects and holds the stanza lock a manual backup then fails to acquire
-        // (pgBackRest exit code 50). A weekly moment keeps both timers out of the way. The default
-        // schedules stay covered by ScheduledRoleVarsTest.
+        // These tests take their own backups and assert the exact set the repository holds, so the
+        // role's timers must not take one while a test runs. The default incremental timer fires at
+        // *:30:00 UTC, which adds an unexpected backup and holds the stanza lock (exit code 50). A
+        // weekly moment keeps both out of the way; ScheduledRoleVarsTest covers the defaults.
         fullSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(3, 0)),
         incrSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(4, 0)),
     )
@@ -388,10 +386,8 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
 
     /**
      * The repository directory the role files an instance's stanza under: the digest of the
-     * passphrase the repository is encrypted with, so a rotated passphrase writes somewhere else.
-     *
-     * Derived here rather than read back off the server, so a change to how the role derives it
-     * shows up as a failing test instead of as a silently relocated repository.
+     * passphrase it is encrypted with, so a rotated passphrase writes elsewhere. Derived here
+     * rather than read off the server, so a change in the role fails a test.
      */
     private fun repository(
         instanceId: String,

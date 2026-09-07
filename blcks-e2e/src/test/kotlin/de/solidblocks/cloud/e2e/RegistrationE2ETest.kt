@@ -15,18 +15,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInfo
 
 /**
- * Full registration journey against the running local stack: the frontend on :4200,
- * Keycloak on :8081 and Mailpit on :8025 all have to be up, with a backend behind
- * the frontend's /api proxy.
+ * Full registration journey against the running local stack: the frontend on :4200, Keycloak on
+ * :8081 and Mailpit on :8025 all have to be up, with a backend behind the /api proxy.
  *
- * Every flow ends in a login, because that is what the flow is for: registration
- * and activation are only complete once the new credentials get the user into the
- * app, and a password reset only counts when the new password works and the old
- * one does not.
+ * Every flow ends in a login: registration and activation are complete only once the new secrets
+ * get the user into the app, and a password reset only when the old password stops working.
  *
- * The steps themselves live in [AppFlows], which the other journeys register their
- * accounts with. Every step that touches Keycloak is screenshotted to
- * `build/screenshots/<test>/` (see [Screenshots]).
+ * The steps live in [AppFlows], which the other journeys register their accounts with. Every step
+ * that touches Keycloak is screenshotted to `build/screenshots/<test>/` (see [Screenshots]).
  */
 @Tag("e2e")
 class RegistrationE2ETest {
@@ -59,15 +55,13 @@ class RegistrationE2ETest {
     }
 
     /**
-     * The other way in: `blcks login`, which signs in with the device authorization grant instead
-     * of a redirect, because a command line program has no browser of its own to be redirected in.
+     * The other way in: `blcks login`, which signs in with the device authorization grant, because
+     * a command line program has no browser to be redirected in.
      *
-     * The CLI is not the subject here - its own tests cover the flow against a fake provider. What
-     * this covers is whether the three things it depends on agree: the keycloak client terraform
-     * provisions, the grant that client offers, and the api's willingness to accept what comes out.
-     * They did not once, and nothing would have noticed: the CLI signed in perfectly and was then
-     * refused by every endpoint it called, because the api compared the token's client against the
-     * console's alone.
+     * The CLI is not the subject; its own tests cover the flow against a fake provider. This covers
+     * whether three things agree: the keycloak client terraform provisions, the grant it offers,
+     * and the api's willingness to accept the token. They did not once, and the CLI signed in and
+     * was then refused by every endpoint.
      */
     @Test
     fun `sign in from the cli and reach the api with the token`() {
@@ -139,9 +133,8 @@ class RegistrationE2ETest {
     }
 
     /**
-     * The way back in for a registration whose email never arrived - the mail server was down when
-     * it was sent, or it was lost afterwards. Without it such an account is unreachable and its
-     * name and address are taken for good, which is what issue #137 was about.
+     * The way back in for a registration whose email never arrived. Without it such an account is
+     * unreachable and its name and address are taken for good; see issue #137.
      */
     @Test
     fun `ask for the activation email again, and activate with the one that follows`() {

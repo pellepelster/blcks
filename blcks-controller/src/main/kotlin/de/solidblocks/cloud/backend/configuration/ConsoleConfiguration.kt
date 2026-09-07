@@ -8,13 +8,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import org.springframework.web.servlet.resource.PathResourceResolver
 
 /**
- * Serves the console (the Angular frontend the controller build bakes into the
- * jar under `static/console`) at `/console`. Browsers reach it through caddy at
- * `console.<root domain>`, which prefixes the path on the way in - the app is
- * built against the host root, so its asset urls only resolve through caddy.
- * Paths without a matching file fall back to `index.html` so the Angular router
- * owns them; a jar built without the console (e.g. plain local development)
- * simply answers 404.
+ * Serves the console at `/console`: the Angular frontend the controller build bakes into the jar
+ * under `static/console`. Browsers reach it through caddy at `console.<root domain>`, which
+ * prefixes the path, because the app is built against the host root.
+ *
+ * A path without a matching file falls back to `index.html`, so the Angular router owns it. A jar
+ * built without the console answers 404.
  */
 @Configuration
 class ConsoleConfiguration : WebMvcConfigurer {

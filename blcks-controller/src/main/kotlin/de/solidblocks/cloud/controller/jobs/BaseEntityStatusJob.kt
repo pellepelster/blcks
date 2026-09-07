@@ -24,9 +24,8 @@ abstract class BaseEntityStatusJob<T, ID, S>(
     private val runOnStatuses: Set<S> = errorStatus.declaringJavaClass.enumConstants.toSet(),
     /**
      * Recorded while [entityStatus] runs, for a job whose work takes long enough that the entity
-     * would otherwise read its old status throughout. Null for a job that runs every few seconds:
-     * a status change writes an activity log entry, so a cheap job announcing itself would bury
-     * the log under a repeating pair.
+     * would otherwise read its old status throughout. Null for a job that runs every few seconds,
+     * because a status change writes an activity log entry.
      */
     private val runningStatus: S? = null,
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName)
@@ -71,11 +70,9 @@ abstract class BaseEntityStatusJob<T, ID, S>(
                 errorStatus
             }
 
-        // Read again, because the work can take minutes: an entity that moved to a status this job
-        // does not run on meanwhile belongs to whoever moved it, and this run's result is about the
-        // state from before that. Writing it would undo the move - a diff that started just before
-        // an apply took the entity would overwrite 'working' with what it found half-applied.
-        // Cannot trip on this job's own [runningStatus], which init requires to be in the gate.
+        // Read again, because the work can take minutes. An entity that moved to a status this job
+        // does not run on belongs to whoever moved it, and writing this run's result would undo the
+        // move. It cannot trip on this job's own [runningStatus], which init requires in the gate.
         val latest = entityStatusService.latest(entity)?.status
         if (latest != null && latest !in runOnStatuses) {
             logger.info { "discarding '$status' for ${entity.logText()}, it moved to '$latest' while the job ran" }
@@ -96,8 +93,7 @@ abstract class BaseEntityStatusJob<T, ID, S>(
 
     /**
      * [currentStatus] is what the entity read before this run started, null when it had no status
-     * row yet. Passed in rather than read again: [runningStatus] has replaced it by now, and a
-     * subclass reading the status itself would see this run instead of the one before it.
+     * row. Passed in rather than read again, because [runningStatus] has replaced it by now.
      */
     abstract fun entityStatus(
         entity: T,

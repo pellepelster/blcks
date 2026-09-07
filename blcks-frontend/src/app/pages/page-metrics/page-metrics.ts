@@ -59,10 +59,9 @@ interface AgentShare {
 }
 
 /**
- * Requests and served bytes for a page, over a selectable window. The window picks the
- * bucket width (see MetricsRange on the backend), so a longer range is wider columns
- * rather than more of them, and one request feeds both charts - which is what makes
- * their buckets identical by construction.
+ * Requests and served bytes for a page, over a selectable window. The window picks the bucket width
+ * (see MetricsRange on the backend), so a longer range is wider columns rather than more of them,
+ * and one request feeds both charts, which makes their buckets identical.
  */
 @Component({
   selector: 'blcks-page-metrics',
@@ -105,11 +104,11 @@ export class PageMetrics {
 
   /**
    * The environments the page is served in, as the store read them, with "all" in front. Offered
-   * even when there is a single environment: it says which one the numbers are from, and the two
-   * readings are not the same one - a record written before caddy labelled its environment counts
-   * towards the page as a whole and towards no single environment.
+   * even for a single environment, because it says where the numbers are from and the two readings
+   * differ: a record written before caddy labelled its environment counts towards the page as a
+   * whole and towards no single one.
    *
-   * Only a page whose store answer carries no environment at all has nothing to choose between.
+   * Only a page whose store answer carries no environment has nothing to choose between.
    */
   protected readonly environments = computed<PickableEnvironment[]>(() => {
     const served = this.store.service()?.environments ?? [];
@@ -235,13 +234,11 @@ export class PageMetrics {
   }
 
   constructor() {
-    // Read once per window rather than polled: a chart that rebuilds its datasets under a
-    // hovered tooltip is worse than one that is a minute stale. `poll` from shared/load is
-    // the one-line change if a live tab is ever wanted. Driven off the range signal, so the
-    // window the user picked last is the one that ends up drawn, whatever order the
-    // answers arrive in.
-    // Which windows there are is the config's answer, so the tab asks for readings only once it
-    // has one to ask for.
+    // Read once per window rather than polled: a chart that rebuilds its datasets under a hovered
+    // tooltip is worse than one a minute stale. `poll` from shared/load is the change for a live
+    // tab. Driven off the range signal, so the last window picked is the one drawn.
+    //
+    // The config answers which windows there are, so the tab asks for readings once it has one.
     load(inject(ServicesControllerService).getServiceMetricsConfig(PAGE_SERVICE_TYPE), {
       loading: this.loading,
       error: this.loadError,

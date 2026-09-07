@@ -61,8 +61,7 @@ class ServicesControllerStatusTest
 
         /**
          * The readings are the deployment's, not the service's own: a service entity's status and
-         * health are written as `ok` and `healthy` for every service whatever runs, so answering
-         * them would be answering a constant.
+         * health are `ok` and `healthy` for every service, so answering them answers a constant.
          */
         @Test
         fun `getServiceStatus answers what the deployment of each environment reports`() {
@@ -87,9 +86,8 @@ class ServicesControllerStatusTest
         }
 
         /**
-         * A list answers what every one of its services is doing, from one read: the columns it
-         * used to show were the service entity's own pair, which is `ok` and `healthy` for every
-         * service whatever runs.
+         * A list answers what each of its services is doing from one read. The columns it used to
+         * show were the service entity's own pair, which is `ok` and `healthy` for every service.
          */
         @Test
         fun `the service list carries what each service's environments report`() {
@@ -195,9 +193,9 @@ class ServicesControllerStatusTest
         }
 
         /**
-         * A page is served out of its bucket through the ingress: no machine, so none of the
-         * machine's charts. Its tab reads the windows from here and draws its traffic from the
-         * page's own metrics; a config naming cpu and memory would be four charts nothing fills.
+         * A page is served out of its bucket through the ingress, so it has no server and none of
+         * the server charts. Its tab reads the windows from here and draws its traffic from the
+         * page's own metrics.
          */
         @Test
         fun `the metric config of a type that runs on no server lists no chart of a machine`() {

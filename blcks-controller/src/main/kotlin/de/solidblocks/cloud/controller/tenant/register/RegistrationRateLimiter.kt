@@ -8,17 +8,16 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 
 /**
- * What keeps the two public sign-up endpoints from being a way to make Keycloak users and send
- * mail in bulk. They are the only endpoints of the api that an unauthenticated caller can make the
- * application do lasting work with, so they are the only ones that count what a caller has done.
+ * What keeps the two public sign-up endpoints from making Keycloak users and sending mail in bulk.
+ * They are the only endpoints an unauthenticated caller can make the application do lasting work
+ * with, so they are the only ones that count what a caller has done.
  *
  * Every request is counted three times - the caller's address, the address they submitted, and
  * everyone together - because each answers a different abuse: many accounts from one machine, one
  * address mailed from many machines, and a flood spread thin enough to stay under both.
  *
- * The counting is per process and is lost on a restart. A restart therefore forgives what a caller
- * has spent; the limits are a brake on bulk, not an audited quota, and the controller restarts
- * rarely enough for that to be the smaller problem.
+ * The counting is per process and lost on a restart, so a restart forgives what a caller spent.
+ * The limits are a brake on bulk, not an audited quota.
  */
 @Component
 class RegistrationRateLimiter(
@@ -49,11 +48,9 @@ class RegistrationRateLimiter(
     ) = check("resend", clientAddress, email, resend, resendPerEmail)
 
     /**
-     * The caller's own limits are read before the shared one, so a caller who is over their own
-     * limit is told their own wait rather than everyone's.
-     *
-     * A request that is refused by the second limit has already spent a token of the first. That
-     * is on purpose: it was an attempt, and a caller who is refused cannot then make free ones.
+     * The caller's own limits are read before the shared one, so a caller over their own limit is
+     * told their own wait. A request refused by the second limit has already spent a token of the
+     * first, on purpose: it was an attempt, and a refused caller makes no free ones.
      */
     private fun check(
         endpoint: String,

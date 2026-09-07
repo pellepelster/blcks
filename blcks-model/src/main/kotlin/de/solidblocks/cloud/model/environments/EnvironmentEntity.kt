@@ -25,10 +25,9 @@ data class EnvironmentEntity(
     val publicDefault: Boolean,
     val created: Instant,
     /**
-     * When a tenant asked for the environment to be deleted; null while nobody did. The
-     * environment's own reconcile loop then destroys what it holds and sets [deleted] once every
-     * resource is gone. An environment whose delete was asked for is still active - it holds its
-     * resources until the destroy is through.
+     * When a tenant asked for the environment to be deleted; null while nobody did. The reconcile
+     * loop then destroys what it holds and sets [deleted]. An environment with a delete request is
+     * still active and holds its resources until the destroy is through.
      */
     val deletionRequested: Instant? = null,
     /** When the destroy was complete; null before. An environment with it set is history. */

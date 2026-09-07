@@ -16,17 +16,14 @@ data class DeviceAuthorization(
 )
 
 /**
- * The OAuth 2.0 device authorization grant that `blcks login` performs, driven from the test.
+ * The OAuth 2.0 device authorization grant `blcks login` performs, driven from the test.
  *
- * These are the same four steps the CLI takes, in the same order and against the same endpoints:
- * read the discovery document, ask for a device code, poll while a person approves it in a browser,
- * then call the API with what comes back. Doing them here rather than running the go binary keeps
- * the go toolchain out of this module, and the part worth testing end to end is not the go code -
- * that has its own tests against a fake provider - but whether a real keycloak, the client that
- * terraform provisions, and the api's own token validation agree with each other.
+ * The same four steps the CLI takes, in order and against the same endpoints: read the discovery
+ * document, ask for a device code, poll while a person approves it, then call the API. Doing them
+ * here keeps the go toolchain out of this module, and what is worth testing is whether a real
+ * keycloak, the client terraform provisions and the api's token validation agree.
  *
- * They did not, once: the api compared a token's `azp` against the console's client alone, so the
- * CLI signed in perfectly and was then refused by every endpoint it called.
+ * They did not, once: the api compared a token's `azp` against the console's client alone.
  */
 class CliLogin(
     private val clientId: String = "blcks-cli",
@@ -62,9 +59,7 @@ class CliLogin(
 
     /**
      * Polls the token endpoint until the sign-in is approved, and returns the access token.
-     *
-     * `authorization_pending` is not a failure - it is the answer for as long as nobody has
-     * approved yet - so it is the one error that keeps the loop going.
+     * `authorization_pending` is the answer while nobody has approved, so it keeps the loop going.
      */
     fun awaitAccessToken(
         authorization: DeviceAuthorization,

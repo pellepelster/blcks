@@ -44,10 +44,9 @@ interface ServiceManager {
     ): List<ErrorMessage> = emptyList()
 
     /**
-     * What the version being rolled out has to satisfy before it is rolled out, given [placement] -
-     * the environment the rollout goes into and the provider of the machine it will use.
-     *
-     * Called before the pair and its machine are made, so a refusal here costs nothing.
+     * What the version being deployed has to satisfy, given [placement]: the environment it goes
+     * into and the provider of the server it will use. Called before the pair and the server are
+     * made, so a refusal costs nothing.
      */
     fun validateOnDeploy(
         service: ServiceEntity,
@@ -63,17 +62,13 @@ interface ServiceManager {
     }
 
     /**
-     * The secrets this type keeps for [serviceEnvironment], as the configuration it is handed
-     * names them.
+     * The secrets this type keeps for [serviceEnvironment], as its configuration names them.
      *
-     * One declaration, three readers: [beforeDeploy] mints the ones that are missing, a deployment
-     * pins the generation of each of them (see `DeploymentSecretService`), and a rotation rotates
-     * exactly this set. A type that lists a secret here and mints it elsewhere gets a deployment
-     * that pins nothing for it, which then reads whichever generation is active - so this list is
-     * the whole truth about what a pair of this type holds.
+     * One declaration, three readers: [beforeDeploy] mints what is missing, a deployment pins each
+     * generation (see `DeploymentSecretService`), and a rotation rotates this set. A secret minted
+     * outside this list is pinned by nothing and reads whichever generation is active.
      *
-     * Empty by default: a type with no secrets of its own - `java-spring`, which is configured
-     * with the secrets of the services it links to - has nothing to declare.
+     * Empty by default, for a type with no secrets of its own such as `java-spring`.
      */
     fun secrets(
         serviceEnvironment: ServiceEnvironmentEntity,
@@ -82,13 +77,12 @@ interface ServiceManager {
 
     /**
      * Runs when a deployment of [serviceEnvironment] is created, before anything is provisioned.
-     * Where a type mints what its rollout needs and its clients then keep: the secrets scoped to
-     * the pair, which a later rollout and a replacement machine both have to come up with again.
+     * Where a type mints the secrets scoped to the pair, which a later deployment and a
+     * replacement server have to come up with again.
      *
-     * Called by every deployment of the pair, so it has to be idempotent - only the first one has
-     * anything to create. It runs inside the transaction that creates the deployment: a secret
-     * minted here is there when the apply job reads it, and goes away with the deployment if the
-     * create is rolled back.
+     * Every deployment of the pair calls it, so it has to be idempotent. It runs inside the
+     * transaction that creates the deployment, so a secret minted here is there for the apply job
+     * and goes away with a rolled-back create.
      */
     fun beforeDeploy(
         serviceEnvironment: ServiceEnvironmentEntity,
@@ -111,8 +105,8 @@ interface ServiceManager {
     ): List<ActivityLogMessage> = emptyList()
 
     /**
-     * Runs once the service is soft-deleted and its domain assignments are gone; what the type
-     * derived from those - a proxy's routes - is brought up to date here.
+     * Runs once the service is soft-deleted and its domain assignments are gone. What the type
+     * derived from those, a proxy's routes for example, is brought up to date here.
      */
     fun afterDelete(
         service: ServiceEntity,
@@ -146,11 +140,8 @@ interface ServiceManager {
     ): Map<String, Map<String, String>> = emptyMap()
 
     /**
-     * The ports this service exports to a connect tunnel.
-     *
-     * Empty by default, so a type opts in rather than out: a type that serves through the ingress
-     * rather than on a machine of its own - `pages` - has nothing to forward to, and connecting to
-     * it should say so instead of opening a tunnel to nothing.
+     * The ports this service exports to a connect tunnel. Empty by default, so a type opts in: one
+     * that serves through the ingress, `pages` for example, has nothing to forward to.
      */
     fun connectPorts(
         service: ServiceEntity,
@@ -162,33 +153,26 @@ interface ServiceManager {
     fun metricRanges(): List<MetricsRange> = MetricsRange.entries
 
     /**
-     * Whether a deployment of this type runs on a server of its own.
-     *
-     * True by default, and on purpose: a type that runs on a machine and forgot to say so is
-     * refused a deployment it cannot fulfil, where the other default would let it deploy nothing
-     * and report that it went well. A type that serves through shared infrastructure - `pages`,
-     * out of its bucket through the ingress - overrides it.
+     * Whether a deployment of this type runs on a server of its own. True by default: a type that
+     * needs a server and forgot to say so is refused, where the other default would deploy nothing
+     * and report success. A type on shared infrastructure, `pages` for example, overrides it.
      */
     val requiresServer: Boolean get() = true
 
     /**
      * Whether this type can say if what it deployed answers. Only a type that says so gets a
-     * [de.solidblocks.cloud.backend.deployment.DeploymentHealthCheckJob], because a job that can
-     * report nothing would run every few seconds to report nothing.
+     * [de.solidblocks.cloud.backend.deployment.DeploymentHealthCheckJob].
      */
     val supportsHealthCheck: Boolean get() = false
 
     /**
-     * Whether the deployment [context] names answers right now. Only this type knows what a
-     * healthy instance of it says, which is why the job asks here instead of probing a port it
-     * guessed.
+     * Whether the deployment [context] names answers now. Only this type knows what a healthy
+     * instance says, so the job asks here rather than probe a guessed port.
      *
-     * [context] reaches the deployment's machine, so a probe can speak the protocol of the
-     * service over a forwarded port. Report
-     * [HealthStatus.unknown] for a deployment this type cannot say anything about, and let an
-     * exception out for a probe that failed - the job records that as
-     * [HealthStatus.unhealthy]. A machine that cannot be reached at all is not this type's
-     * business: [DeploymentHealthContext] reports it, and the job records `unknown`.
+     * [context] reaches the deployment's server, so a probe can speak the service's protocol over
+     * a forwarded port. Report [HealthStatus.unknown] for a deployment this type cannot judge, and
+     * let an exception out for a failed probe, which the job records as [HealthStatus.unhealthy].
+     * An unreachable server is reported by [DeploymentHealthContext] instead.
      */
     fun healthCheck(context: DeploymentHealthContext): HealthStatus =
         throw UnsupportedOperationException("service type '$type' has no health check")
@@ -196,12 +180,9 @@ interface ServiceManager {
     val supportsTakeout: Boolean get() = false
 
     /**
-     * Whether this type keeps secrets a tenant may rotate, which is what decides if the console
-     * offers the action.
-     *
-     * A type that says so has its whole [secrets] list rotated at once, by `ServiceService`: the
-     * rotation is the same work for every type - mint the next generation of each - and only the
-     * list differs. A type with nothing in that list has nothing to rotate and says false.
+     * Whether this type keeps secrets a tenant may rotate, which decides if the console offers the
+     * action. `ServiceService` rotates the whole [secrets] list at once, so only that list differs
+     * between types.
      */
     val supportsSecretRotation: Boolean get() = false
 

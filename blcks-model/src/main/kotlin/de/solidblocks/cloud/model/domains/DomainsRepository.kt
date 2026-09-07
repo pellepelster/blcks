@@ -27,13 +27,12 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Domains are owned by a tenant, but their names are globally unique across all
- * tenants (idx_domains_name), so a name can only ever be claimed once. Names are
- * immutable - there is deliberately no update path.
+ * A domain is owned by a tenant, but its name is unique across all tenants (idx_domains_name), so a
+ * name is claimed once. Names are immutable and there is no update path.
  *
- * A domain's assignment - the service and environment it is served on - lives in
- * `service_domains`, whose primary key is the domain alone. That table is the domain's
- * own row rather than an entity of its own, so it is read and written here.
+ * The assignment - the service and environment it is served on - lives in `service_domains`, whose
+ * primary key is the domain alone. That table is the domain's own row, so it is read and written
+ * here.
  */
 @Repository
 class DomainsRepository(
@@ -122,11 +121,10 @@ class DomainsRepository(
     )
 
     /**
-     * Assigns the domain to [service] in [environment], replacing any assignment it has. The
-     * primary key on `domain` is what guarantees a domain never serves two services, and the
-     * three composite foreign keys that all three rows are the domain's own tenant's - checked
-     * here first so the refusal says why. Returns the updated domain, or null when [id] is not
-     * visible.
+     * Assigns the domain to [service] in [environment], replacing any assignment it has. The primary
+     * key on `domain` keeps a domain from serving two services, and the three composite foreign
+     * keys keep all three rows in the domain's tenant; both are checked here first, so the refusal
+     * says why. Returns the updated domain, or null when [id] is not visible.
      */
     @Transactional
     fun assign(
@@ -207,9 +205,8 @@ class DomainsRepository(
     ) = list(permissions, DOMAINS.ID.eq(id.uuid)).singleOrNull()
 
     /**
-     * Whether any tenant already claimed [name]. Deliberately ignores permissions:
-     * uniqueness is global, so a caller must be able to learn a name is taken even
-     * when the owning tenant is outside their visibility.
+     * Whether any tenant already claimed [name]. Ignores permissions, because uniqueness is global
+     * and a caller has to learn a name is taken even when the owning tenant is not visible.
      */
     fun existsAnywhere(name: DomainName): Boolean = dsl.fetchExists(DOMAINS, DOMAINS.NAME.eq(name.name))
 }

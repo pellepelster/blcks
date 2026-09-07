@@ -13,10 +13,9 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Reconciles the machine a server is at its provider. The deployment that runs on the server only
- * references the machine through a lookup, and its jobs are gated on this server being ok, so the
- * machine's lifetime is owned here and nowhere else. Whether the machine actually answers is a
- * separate question, and the one [ServerHealthCheckJob] answers.
+ * Reconciles the machine a server is at its provider. A deployment references the machine only
+ * through a lookup and its jobs are gated on this server being ok, so the machine's lifetime is
+ * owned here. Whether the machine answers is [ServerHealthCheckJob]'s question.
  */
 @Component
 class ServerDiffJob(
@@ -35,9 +34,9 @@ class ServerDiffJob(
     override fun createResourceGroup(entity: EnvironmentServerEntity) = service.createResourceGroup(entity)
 
     /**
-     * A server whose delete was asked for is [ServerDestroyJob]'s from then on: a diff of it would
-     * find the machine the destroy removed missing and build it again.
-     * [ServerService.requestDeletion] stops this job; this is the backstop for a stop that missed it.
+     * A server with a delete request belongs to [ServerDestroyJob]: a diff would find the machine
+     * the destroy removed missing and build it again. [ServerService.requestDeletion] stops this
+     * job; this is the backstop.
      */
     override fun isRetired(entity: EnvironmentServerEntity) = entity.deletionRequested != null
 
@@ -49,10 +48,9 @@ class ServerDiffJob(
     override fun entityId(uuid: UUID) = ServerId(uuid)
 
     /**
-     * Applies only what has not been applied before: a server that never reached a status, or one
-     * still pending its first successful apply. Anything further along - idle or error - is left to
-     * the next status change rather than reapplied under it. A server that is `working` never gets
-     * here: the base class does not diff one.
+     * Applies only what was not applied before: a server with no status yet, or one still pending
+     * its first successful apply. Anything further along is left to the next status change. A
+     * `working` server never gets here, because the base class does not diff one.
      */
     override fun onDiff(
         entity: EnvironmentServerEntity,

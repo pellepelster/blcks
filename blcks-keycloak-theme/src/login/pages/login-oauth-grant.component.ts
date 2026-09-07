@@ -17,13 +17,12 @@ import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
 /**
- * Bootstrap-styled override of the `login-oauth-grant.ftl` page - what a person is asked when an
+ * A bootstrap-styled override of the `login-oauth-grant.ftl` page, what a person is asked when an
  * application wants access on their behalf.
  *
- * This is the page `blcks login` sends someone to: the CLI signs in with the device authorization
- * grant, and the grant is the step it waits on. Without an override it rendered through
- * keycloakify's fallback, which is both unstyled beside the rest of the login theme and carries
- * none of the ids the other pages here are addressed by.
+ * `blcks login` sends someone here: the CLI signs in with the device authorization grant, and the
+ * grant is the step it waits on. Without an override it rendered through keycloakify's fallback,
+ * which is unstyled and carries none of the ids the other pages are addressed by.
  */
 @Component({
     selector: 'kc-login-oauth-grant',

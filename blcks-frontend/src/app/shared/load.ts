@@ -35,13 +35,12 @@ export function load<T>(
 }
 
 /**
- * Like {@link load}, but re-fetches every `intervalMs`: `loading` only covers the
- * initial fetch, later ticks update `value` silently. A failed tick sets `error`
- * and polling continues, so the next success clears it again. Must be called in an
- * injection context (e.g. a component constructor); polling stops on destroy.
+ * Like {@link load}, but re-fetches every `intervalMs`. `loading` covers the first fetch alone, and
+ * a later tick updates `value` silently. A failed tick sets `error` and polling continues, so the
+ * next success clears it. Call it in an injection context; polling stops on destroy.
  *
- * An emission on `refresh` fetches right away, for input the next tick should not
- * make the user wait for - a page change. A fetch still in flight is dropped for it.
+ * An emission on `refresh` fetches at once, for input the next tick should not make the user wait
+ * for. A fetch still in flight is dropped for it.
  */
 export function poll<T>(
   sourceFactory: () => Observable<T>,
@@ -72,14 +71,12 @@ export function poll<T>(
 }
 
 /**
- * Runs a request again for every value [key] takes, and stores only the newest answer:
- * `switchMap` drops the one before it, so a user who changes the value twice sees what the
- * second change asked for whatever order the two responses arrive in. A null or undefined
- * key asks nothing - the page has not chosen yet.
+ * Runs a request again for every value [key] takes and stores the newest answer alone: `switchMap`
+ * drops the one before it, so a user who changes the value twice sees what the second change asked
+ * for. A null or undefined key asks nothing.
  *
- * This is what {@link load} cannot do: it has no cancellation, so a caller that re-runs it
- * on a click or a select can land an older answer on top of a newer one. Must be called in
- * an injection context; the requests stop on destroy.
+ * {@link load} cannot do this, because it has no cancellation and a caller that re-runs it can land
+ * an older answer on a newer one. Call it in an injection context; the requests stop on destroy.
  */
 export function loadOn<K, T>(
   key: Signal<K>,

@@ -64,20 +64,19 @@ import java.util.UUID
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.Companion.PORT as POSTGRES_PORT
 
 /**
- * The java-spring path on the libvirt provider: the domain is booted and upgraded for real on
- * this machine, so the server type is small on purpose. The local stack's VictoriaLogs is the
- * log store at the end of it, so the shipper the deployment installs is exercised too - the same
- * ground `JavaSpringServiceHetznerIntegrationTest` covers against the dev stack, without leaving
- * this machine. `mise dev:controller:test:integration:libvirt` runs it.
+ * The java-spring path on the libvirt provider: the domain is booted and upgraded for real on this
+ * machine, so the server type is small. The local stack's VictoriaLogs is the log store, so the
+ * shipper is covered too - the ground `JavaSpringServiceHetznerIntegrationTest` covers against the
+ * dev stack. Run with `mise dev:controller:test:integration:libvirt`.
  *
- * Tagged `integration` because it needs qemu, the local stack up (`mise env:local:clean-start`)
- * and the example archive built (`./gradlew dist` in the example).
+ * Tagged `integration`: it needs qemu, the local stack up (`mise env:local:clean-start`) and the
+ * example archive built (`./gradlew dist` in the example).
  */
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [BackendServiceTestConfiguration::class],
-    // a fixed (but free) port rather than a random one: the machine has to be told where to post
-    // its ansible events before the context exists, so the port cannot be discovered afterwards
+    // fixed but free: the server is told where to post its ansible events before the context
+    // exists, so the port cannot be discovered afterwards
     webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
 )
 @Import(RealSecurityTestConfiguration::class)
@@ -93,10 +92,9 @@ class JavaSpringServiceLibVirtIntegrationTest
         entityHealthService: EntityHealthService,
         ansibleEventsRepository: AnsibleEventsRepository,
         keycloakManager: KeycloakManager,
-        // read directly, because the bucket writer's key an environment's apply stores is not on
-        // any api - see [BackupRepository.awaitOn]
+        // read directly: the bucket writer's key is on no api - see [BackupRepository.awaitOn]
         private val secretService: SecretService,
-        // what the machine reported of the packages it has, read back where it was filed
+        // what the server reported of the packages it has
         private val serverSyftReportsRepository: ServerSyftReportsRepository,
     ) : JavaSpringServiceIntegrationTestBase(
             port,
@@ -111,10 +109,7 @@ class JavaSpringServiceLibVirtIntegrationTest
             /** Claimed before the context starts, so the ansible events url can name it. */
             private val serverPort = LibVirtStack.freePort()
 
-            /**
-             * What the example expects to be linked to: the instance's name is the middle of every
-             * variable it reads, and the database is the one it connects to.
-             */
+            /** What the example is linked to: its name is the middle of every variable it reads. */
             private const val DATABASE_SERVICE = "database1"
             private const val DATABASE = "hello-world"
 
@@ -148,22 +143,20 @@ class JavaSpringServiceLibVirtIntegrationTest
 
         override fun machineExists(name: String) = libvirt.list().contains(name)
 
-        /** A domain left behind keeps its disk image and its name. */
+        /** A domain left behind keeps its disk image and name. */
         override fun destroyMachine(name: String) = libvirt.destroy(name)
 
         /**
-         * The tenant whose environment was given object storage, or null for a test that needed
-         * none - only the one deploying a database registers an aws provider.
+         * The tenant whose environment got object storage, or null for a test that needed none.
+         * Only the test deploying a database registers an aws provider.
          */
         private var tenantWithObjectStorage: String? = null
 
         /**
-         * Runs after every test, passed or failed: an environment gets a bucket while an object
-         * storage provider is registered, and a bucket left behind is paid for.
+         * Runs after every test, passed or failed: a bucket left behind is paid for.
          *
-         * The tenant goes first and the bucket second: the environment's diff runs every few
-         * seconds under test and re-creates a bucket that is missing, so deleting one under a live
-         * environment deletes nothing for longer than a moment.
+         * The tenant goes first and the bucket second, because the environment's diff re-creates a
+         * missing bucket every few seconds.
          */
         @AfterEach
         fun deleteTenantAndItsObjectStorage() {
@@ -178,22 +171,19 @@ class JavaSpringServiceLibVirtIntegrationTest
 
         /**
          * The whole setup the example is written for: a postgres instance holding the database it
-         * expects, an application linked to it, and the visit count it keeps in there.
+         * expects, an application linked to it, and the visit count it keeps there.
          *
-         * The database goes up first - a link is resolved when the application's roles are
-         * applied, so the instance has to be deployed and reachable by then. The application is
-         * then handed the connection and the database's own admin user, and nothing about either
-         * is typed into its configuration: the variable names come from the link, and the example
-         * reads exactly those.
+         * The database goes up first, because a link is resolved when the application's roles are
+         * applied. The application is then handed the endpoint and the database's admin user;
+         * nothing of either is typed into its configuration, because the variable names come from
+         * the link.
          *
-         * The count is the point. It is not a counter in the process: the rows are in the
-         * database, so it keeps rising across calls, and the instance can be asked how many
-         * visits it holds.
+         * The count is the point: the rows are in the database, not in the process, so the
+         * instance can be asked how many visits it holds.
          */
         @Test
         fun `an application linked to a database keeps its visits in it`() {
-            // the linked database is a postgresql-standalone instance, and one of those always
-            // backs up - so this test needs the object storage its repository lives in
+            // a postgresql-standalone instance always backs up, so this test needs object storage
             assumeTrue(BackupRepository.CONFIGURED, BackupRepository.REQUIREMENT)
 
             val registered = registerTenant()
@@ -201,13 +191,12 @@ class JavaSpringServiceLibVirtIntegrationTest
             val api = tenantApi(registered)
 
             seedProvider(adminApi())
-            // not in seedProvider: the java-spring service the base deploys backs up to nothing,
-            // and an environment given a bucket it never writes to is one to pay for and clean up
+            // not in seedProvider: the base's java-spring service backs up to nothing, and an
+            // unused bucket is one to pay for and clean up
             BackupRepository.seedProvider(adminApi())
             seedServerTypes(adminApi())
 
-            // the example reads BLCKS_DATABASE1_*, so the instance carries that name and the
-            // database inside it is the one the example connects to
+            // the example reads BLCKS_DATABASE1_*, so the instance carries that name
             val database =
                 api
                     .post(
@@ -235,9 +224,8 @@ class JavaSpringServiceLibVirtIntegrationTest
             val deployedDatabase = deploy(api, registered.tenant, database, environment)
             val databaseAddress = deployedDatabase.server.ipAddressV4.shouldNotBeNull()
 
-            // The password belongs to the environment's own cluster rather than to the service, so
-            // it exists only once a deployment has made that pair - which is why it is read here
-            // and not beside the database that was configured above.
+            // The password belongs to the environment's cluster, not to the service, so it exists
+            // only once a deployment has made that pair.
             val adminPassword =
                 api
                     .get("/api/v1/services/postgresql-standalone/${database["id"].asText()}")
@@ -285,25 +273,21 @@ class JavaSpringServiceLibVirtIntegrationTest
             val deployed = deploy(api, registered.tenant, service)
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
-            // spring only finishes booting once liquibase has created its table in the linked
-            // database, so answering at all is already the connection having been made
+            // spring finishes booting only once liquibase created its table in the linked
+            // database, so any answer proves the connection was made
             await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
                 runCatching { httpGet("http://$address:8080/") }.getOrNull()?.statusCode() == 200
             }
 
-            // the application reports the backend it got, and the database of the link is the one
-            // it names - the example works this out from the datasource it was configured with
+            // the application reports the backend it got, worked out from its datasource
             val report = report(address)
             val storage = report["storage"]
             storage["kind"].asText() shouldBe "database"
             storage["details"]["database"].asText() shouldBe DATABASE
 
-            // And it is this instance it keeps them in, rather than a database of some kind. The
-            // example describes the datasource spring built, so the address, the port and the user
-            // in it are the ones the link handed over: the machine the database was deployed onto
-            // above, the port the type publishes, and the admin user blcks made for the database.
-            // A backend that says it is neither persistent nor shared is the in-memory counter,
-            // which is what the application falls back to when no link reached it.
+            // And it is this instance: the reported datasource carries the address, port and user
+            // the link handed over. A backend that is neither persistent nor shared is the
+            // in-memory counter the application falls back to when no link reached it.
             storage["name"].asText() shouldBe "PostgreSQL"
             storage["persistent"].asBoolean() shouldBe true
             storage["shared"].asBoolean() shouldBe true
@@ -313,8 +297,8 @@ class JavaSpringServiceLibVirtIntegrationTest
             // the table the count is read back out of at the end of this test
             storage["details"]["table"].asText() shouldBe VISITS_TABLE
 
-            // the environment is part of that report, and the password the link handed over is
-            // masked in it: this page has no authentication
+            // the report names the environment, with the link's password masked: the page has no
+            // authentication
             report["environment"]["link"].map { it["name"].asText() } shouldContain
                 "BLCKS_DATABASE1_HELLO_WORLD_PASSWORD"
             report.toString() shouldNotContain adminPassword
@@ -323,23 +307,21 @@ class JavaSpringServiceLibVirtIntegrationTest
             val second = visits(address)
             second shouldBe first + 1
 
-            // and they are rows in the deployed instance, not a number in the application: the
-            // database answers with the same count, reached with the credentials the link gave
+            // rows in the deployed instance, not a number in the application: the database
+            // answers with the same count, reached with the secrets the link gave
             connect(databaseAddress, adminPassword).use { connection ->
                 connection.query("SELECT count(*) FROM $VISITS_TABLE") shouldBe "$second"
             }
 
             verifyShipped(deployed.deployment, deployed.server)
 
-            // and the machine reported what it has installed: one SBOM in each format, posted with
-            // the api secret of its server after the machine installed its updates
+            // and the server reported one SBOM in each format, with its api secret
             verifySbomReported(deployed.server, serverSyftReportsRepository)
 
             api.verifyNoActivityLogErrors()
 
-            // The way back: the delete takes the application off its machine and the deployment
-            // is history once it did. The database it was linked to is not the application's -
-            // the link's data stays where the link put it, visits included.
+            // The delete takes the application off its server. The linked database is not the
+            // application's, so its data stays, visits included.
             deleteDeployment(api, deployed)
             awaitApplicationGone(address)
             connect(databaseAddress, adminPassword).use { connection ->
@@ -389,9 +371,9 @@ class JavaSpringServiceLibVirtIntegrationTest
         }
 
         /**
-         * What this type's rollout shipped, in the two stores: spring logged its start-up to the
-         * journal of the unit the java_service role installed, and the shipper sampled the machine
-         * beside it. The application keeps no exporter of its own, so the readings are the host's.
+         * What this type's deployment shipped, in the two stores: spring logged its start-up to the
+         * journal of the unit the java_service role installed, and the shipper sampled the server.
+         * The application keeps no exporter, so the readings are the host's.
          */
         private fun verifyShipped(
             deployment: DeploymentEntity,
@@ -400,15 +382,13 @@ class JavaSpringServiceLibVirtIntegrationTest
             logStore.verifyLogsShipped(
                 deployment,
                 server,
-                // the unit the java_service role installs is named after the deployment, so it
-                // carries the environment as well as the service
+                // the unit is named after the deployment: environment as well as service
                 unit = "${ModelConstants.serviceResourceName(deployment)}.service",
             )
 
             metricsStore.verifyHostMetricsShipped(deployment, server)
 
-            // the storage roots are what the filesystem series are about, which is what says a
-            // machine is filling up
+            // the filesystem series are about the storage roots, which say a server is filling up
             metricsStore.labelValues("host_filesystem_free_bytes", server, "mountpoint").shouldContain("/")
         }
     }

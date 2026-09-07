@@ -57,12 +57,11 @@ class ActivityLogsRepository(
     val dsl: DSLContext,
 ) {
     /**
-     * Appends a log entry and returns its id. Deliberately does not return the [ActivityLogEntity]:
-     * hydrating it would require a read-back, and the caller's permissions may not cover the entry
-     * it just wrote - readers go through [get]/[list] with their own permissions instead.
+     * Appends a log entry and returns its id, not the [ActivityLogEntity]: hydrating it needs a
+     * read-back, and the caller's permissions may not cover what it just wrote. Readers go through
+     * [get] and [list] with their own permissions.
      *
-     * Passing [parent] hangs the entry under an existing one, so a multi-step operation reads as a
-     * tree instead of a run of unrelated lines.
+     * [parent] hangs the entry under an existing one, so a multi-step operation reads as a tree.
      */
     fun log(
         entity: Entity<*>,
@@ -134,20 +133,16 @@ class ActivityLogsRepository(
         ?.toActivityLogEntity()
 
     /**
-     * A page of root entries, each immediately followed by its sub-entries. [total] counts roots,
-     * so a page holds [pageSize] trees rather than [pageSize] lines.
+     * A page of root entries, each followed by its sub-entries. [total] counts roots, so a page
+     * holds [pageSize] trees rather than [pageSize] lines.
      *
-     * [id] and [since] match anywhere in a tree, not only on its root. An operation logs its start
-     * against the entity it was requested on and its steps against whatever they touch, so matching
-     * roots alone would drop an entry from the log of the entity it was recorded against as soon as
-     * someone wrapped it in a scope. Visibility stays a property of the root: a caller who may read
-     * the root reads its whole tree.
+     * [id] and [since] match anywhere in a tree. An operation logs its start against the entity it
+     * was requested on and its steps against whatever they touch, so matching roots alone would
+     * drop entries once someone wrapped them in a scope. Visibility stays a property of the root.
      *
-     * [environment] narrows the match to entries recorded in one environment, which is how a
-     * reader of a service that runs in several asks for the log of one of them. It narrows and does
-     * not replace [id]: an entry has to match both, so a service's own lines - a create, an update,
-     * anything the service has without an environment - are not in that log, because they did not
-     * happen in an environment.
+     * [environment] narrows the match to entries recorded in one environment, which is how a reader
+     * asks for the log of one environment of a service. It narrows rather than replaces [id], so a
+     * service's own lines, which happened in no environment, are not in that log.
      */
     fun list(
         permissions: ResourcePermissions,
@@ -234,9 +229,8 @@ class ActivityLogsRepository(
         ?: DSL.noCondition()
 
     /**
-     * Each root followed by its own sub-tree, so a reader can indent by walking the list once. The
-     * walk starts at the roots, so an entry the permissions filtered out takes its sub-tree with it
-     * rather than leaving the children behind without a parent to nest under.
+     * Each root followed by its own sub-tree, so a reader indents by walking the list once. The
+     * walk starts at the roots, so an entry the permissions filtered out takes its sub-tree with it.
      */
     private fun flatten(
         roots: List<ActivityLogEntity>,

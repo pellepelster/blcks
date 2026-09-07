@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.RestController
 /**
  * The only endpoints an unauthenticated caller can make this application do lasting work with, so
  * the only ones that count what a caller has done ([RegistrationRateLimiter]). The count is taken
- * before the work, from the peer address the servlet container reports - which is the caller's own
- * only because the application is configured to read the address the proxy forwards
+ * before the work, from the peer address the servlet container reports, which is the caller's own
+ * because the application reads the address the proxy forwards
  * (`server.forward-headers-strategy`).
  */
 @RestController
@@ -65,12 +65,10 @@ class RegisterController(
     }
 
     /**
-     * Sends the activation email again to an address that is still waiting for one.
+     * Sends the activation email again to an address still waiting for one.
      *
-     * Answers 202 and an empty body whatever was found - the address is unknown, its user has
-     * activated already, the email went out, the mail server refused it. The endpoint is public
-     * and unauthenticated, so an answer that differed would tell anyone who asked which addresses
-     * have an account here and which of them have used it.
+     * Answers 202 and an empty body whatever was found. The endpoint is public, so a different
+     * answer would tell anyone which addresses have an account here.
      */
     @Operation(operationId = "resendActivationEmail")
     @PostMapping(value = ["/register/resend"])

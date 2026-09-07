@@ -16,9 +16,8 @@ data class ServiceResponse(
     val updated: Instant?,
     /**
      * What each environment this service runs in reports, by environment name; empty for a service
-     * that runs nowhere. The service's own status and health are a constant - the jobs behind them
-     * answer `ok` and `healthy` for every service whatever runs - so this is what a reader is shown
-     * instead. See [ServiceEnvironmentStatusResponse].
+     * that runs nowhere. The service's own status and health are constant, so a reader is shown
+     * this instead. See [ServiceEnvironmentStatusResponse].
      */
     val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */

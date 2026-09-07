@@ -57,9 +57,8 @@ open class Provisioner(
         }
 
     /**
-     * [changed] is filled as the run's diffs complete, so a resource diffed after one of its
-     * parents sees that the parent is not staying as it is. A lookup answers for the resource it
-     * stands for, which is how a dependent names a parent it only holds a lookup to.
+     * [changed] is filled as the run's diffs complete, so a resource diffed after a parent sees
+     * that the parent is not staying as it is. A lookup answers for the resource it stands for.
      */
     private fun diffContext(changed: Set<BaseInfrastructureResource<*>>): ProvisionerDiffContext {
         val lookupContext = lookupContext()
@@ -360,22 +359,18 @@ open class Provisioner(
     }
 
     /**
-     * Takes down everything the groups hold, dependents before what they depend on - the reverse
-     * of the order [apply] creates in, so a dns record goes before the machine it points at.
+     * Takes down everything the groups hold, dependents before what they depend on, the reverse of
+     * [apply], so a dns record goes before the machine it points at.
      *
-     * A resource that is not there is skipped, not failed: a destroy is repeated until it went
-     * through, so what an earlier run removed must not fail the next. A provisioner whose
-     * resources leave nothing a lookup finds is asked anyway
-     * (see [de.solidblocks.cloud.api.DestroyableResourceProvisioner.destroysWithoutLookup]).
+     * A resource that is not there is skipped rather than failed, because a destroy is repeated
+     * until it goes through. A provisioner whose resources leave nothing a lookup finds is asked
+     * anyway (see [de.solidblocks.cloud.api.DestroyableResourceProvisioner.destroysWithoutLookup]).
      *
-     * A resource whose provisioner cannot destroy (see [ProvisionersRegistry.supportsDestroy])
-     * goes with what it depends on when that is destroyed in this run - a database goes with the
-     * roles of its instance - and is otherwise skipped and named in [skipped], so the caller can
-     * say what stays behind instead of retrying forever against a gap no retry closes.
+     * A resource whose provisioner cannot destroy (see [ProvisionersRegistry.supportsDestroy]) goes
+     * with what it depends on when that is destroyed in this run, and is otherwise skipped and
+     * named in [skipped], so the caller can say what stays behind.
      *
-     * Only a removal that was attempted and did not go through is an error, and it stops the
-     * run: what depends on the resource that stayed is gone by then, and what it depends on is
-     * left for the next attempt.
+     * Only a removal that was attempted and did not go through is an error, and it stops the run.
      */
     fun destroy(
         resourceGroups: List<ResourceGroup>,

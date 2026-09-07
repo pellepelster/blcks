@@ -5,13 +5,12 @@ import { type Messages } from '../i18n';
 
 /**
  * One tab of a deployment's view: where it sits, what it is called, what renders it, and which
- * deployments have it at all.
+ * deployments have it.
  *
- * The registrations below are the one list: the view's tab bar is drawn from it and the routes
- * under `/deployments/:id` are built from it, so a tab cannot exist in the bar without a route or
- * the other way round. What a tab depends on is asked in [appliesTo] and nowhere else - a
- * capability for a tab that needs one, the service type for a tab that renders that type's own
- * thing - which keeps the condition out of the shared template.
+ * The registrations below are the one list: the view's tab bar and the routes under
+ * `/deployments/:id` are both built from it, so a tab cannot be in the bar without a route or the
+ * other way round. What a tab depends on is asked in [appliesTo] alone, which keeps the condition
+ * out of the shared template.
  */
 export interface DeploymentTabRegistration {
   /** The segment under `/deployments/:id`; also what the tab bar links to. */

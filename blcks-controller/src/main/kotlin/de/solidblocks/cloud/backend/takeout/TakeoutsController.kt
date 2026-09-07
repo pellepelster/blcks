@@ -38,11 +38,9 @@ class TakeoutsController(
     private val takeoutService: TakeoutService,
 ) {
     /**
-     * Exports either a whole service - the deployment it runs in the named environment, or
-     * in its only one - or the one deployment named, which is what a deployment page asks
-     * for. Exactly one of the two: naming both would leave which one wins to the reader of
-     * this code rather than to the caller. An environment next to a deployment is refused
-     * for the same reason, the deployment already fixes it.
+     * Exports either a whole service - the deployment it runs in the named environment, or in its
+     * only one - or the deployment named, which a deployment page asks for. Exactly one of the
+     * two, and an environment beside a deployment is refused, because the deployment fixes it.
      */
     @Operation(operationId = "createTakeout")
     @PostMapping(value = ["/takeouts"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -78,9 +76,8 @@ class TakeoutsController(
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'$value' is not a valid id")
 
     /**
-     * Every takeout the caller may see, or those of one [service] or one [deployment].
-     * A service's list spans all of its deployments, so a redeploy does not hide the
-     * exports taken before it; [deployment] narrows that to a single rollout.
+     * Every takeout the caller may see, or those of one [service] or one [deployment]. A service's
+     * list spans all its deployments, so a redeploy hides no earlier export.
      */
     @Operation(operationId = "listTakeouts")
     @GetMapping(value = ["/takeouts"])
@@ -111,9 +108,9 @@ class TakeoutsController(
         ).let { it.toResponse(takeoutService.expiresAt(it)) }
 
     /**
-     * Streams the archive out of the blob store, answering a `Range` request with the
-     * requested slice - a takeout is as large as the service's data, so an interrupted
-     * download must be resumable rather than restarted (see blobDownload).
+     * Streams the archive out of the blob store, answering a `Range` request with the requested
+     * slice: a takeout is as large as the service's data, so an interrupted download is resumed
+     * rather than restarted (see blobDownload).
      */
     @Operation(operationId = "downloadTakeout")
     @GetMapping(value = ["/takeouts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
@@ -159,9 +156,9 @@ class TakeoutsController(
     }
 
     /**
-     * Only reached when there is no archive to send. Not-yet is a conflict the caller can
-     * retry out of; gone is permanent. A `finished` takeout lands here only when its file
-     * is missing from disk, which is the same answer as expired from the caller's side.
+     * Only reached when there is no archive to send. Not yet is a conflict the caller can retry out
+     * of; gone is permanent. A `finished` takeout lands here only when its file is missing, which
+     * reads as expired from the caller's side.
      */
     private fun status(takeout: TakeoutEntity) =
         when (takeout.status.status) {

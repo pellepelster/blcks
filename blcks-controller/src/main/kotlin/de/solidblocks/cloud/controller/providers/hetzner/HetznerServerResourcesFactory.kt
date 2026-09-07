@@ -19,11 +19,11 @@ import de.solidblocks.ssh.SshHostKeys
 import org.springframework.stereotype.Component
 
 /**
- * A hetzner server and the public key uploaded beside it: hetzner installs keys only at creation,
- * so the key has to exist before the machine and is named after it.
+ * A hetzner server and the public key uploaded beside it. Hetzner installs keys at creation only,
+ * so the key exists before the machine and is named after it.
  *
- * The server type's name is the hetzner one (`cx23`); its cpu and memory are what the size means
- * at hetzner, not something to be asked for separately.
+ * The server type's name is the hetzner one (`cx23`), and its cpu and memory are what that size
+ * means at hetzner.
  */
 @Component
 class HetznerServerResourcesFactory(
@@ -84,9 +84,8 @@ class HetznerServerResourcesFactory(
     override val hostsDns = true
 
     /**
-     * An A record in the zone, holding whatever public address the machine has. Hetzner serves the
-     * dns of a zone under the same token the machines come from, so nothing else has to be
-     * registered for a service to be reachable by name.
+     * An A record in the zone, holding whatever public address the machine has. Hetzner serves a
+     * zone's dns under the token the machines come from, so nothing else has to be registered.
      */
     override fun dnsRecordResources(
         zone: String,

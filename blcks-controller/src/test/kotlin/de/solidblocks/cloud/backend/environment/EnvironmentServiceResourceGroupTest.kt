@@ -22,8 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired
 
 /**
  * The network an environment provisions as its own resource group. It comes from the providers of
- * the environment's servers, so it is only there once a server sits on a provider that has
- * networks. The resources are only built here, never applied.
+ * its servers, so it appears once a server sits on a provider that has networks. The resources are
+ * built here, never applied.
  */
 @BackendServiceTest
 @DisableJobs
@@ -127,10 +127,9 @@ class EnvironmentServiceResourceGroupTest
         }
 
         /**
-         * Registering the account is what names the bucket, and every environment of the
-         * installation is named one before any apply has made it. The health check reads the
-         * provisioned one so that window reports nothing: an environment on its way to a bucket is
-         * not an environment that lost one.
+         * Registering the account names the bucket, so every environment is named one before an
+         * apply made it. The health check reads the provisioned one, so that window reports
+         * nothing: an environment on its way to a bucket has not lost one.
          */
         @Test
         fun `an environment whose bucket is not provisioned yet has none to lose`(modelTestbed: ModelTestbed) {
@@ -142,9 +141,9 @@ class EnvironmentServiceResourceGroupTest
         }
 
         /**
-         * The writer's key is what the apply leaves behind with the bucket, and it outlives a
-         * bucket deleted from the account - which is what makes its absence the one signal that
-         * separates an environment that never had a bucket from one whose bucket went missing.
+         * The apply leaves the writer's key behind with the bucket, and it outlives a bucket
+         * deleted from the account, so its absence separates an environment that never had a bucket
+         * from one whose bucket went missing.
          */
         @Test
         fun `an environment that was provisioned with a bucket keeps reporting it`(modelTestbed: ModelTestbed) {

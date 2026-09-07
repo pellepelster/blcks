@@ -42,18 +42,15 @@ import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 /**
- * Uploads and downloads of the files a service owns. Generic across service types: what a type
- * accepts is whatever its editor declares as an artifact option, so a new type needs no endpoint
- * of its own.
+ * Uploads and downloads of the files a service owns. Generic across service types: a type accepts
+ * whatever its editor declares as an artifact option, so a new type needs no endpoint of its own.
  *
- * An upload does not touch the service's configuration - it stores a generation and hands it
- * back. Which generation a service *uses* is a configuration value the editor saves separately,
- * so uploading is never the same act as switching over to it.
+ * An upload stores a generation and hands it back without touching the configuration. Which
+ * generation a service uses is a configuration value the editor saves separately.
  *
- * The activity log entries for an artifact are written here and not in [ArtifactService], which
- * owns the entity: that service is in `blcks-core`, which does not see [ActivityLogService]. This
- * is the only place that stores or removes an artifact, so the entries are still written where the
- * row is made.
+ * The activity log entries are written here rather than in [ArtifactService], which owns the entity
+ * but sits in `blcks-core` and does not see [ActivityLogService]. This is the only place that
+ * stores or removes an artifact.
  */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -148,8 +145,8 @@ class ArtifactsController(
 
     /**
      * Streams the stored bytes, answering a `Range` request with the requested slice so an
-     * interrupted download of a large artifact can be resumed (see blobDownload). The blob
-     * store is the only thing that knows where the bytes are; this only hands its streams on.
+     * interrupted download can be resumed (see blobDownload). Only the blob store knows where the
+     * bytes are; this hands its streams on.
      */
     @Operation(operationId = "downloadArtifact")
     @GetMapping(value = ["/artifacts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
@@ -230,9 +227,8 @@ class ArtifactsController(
     ) = serviceService.get(id, permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     /**
-     * The artifact option [service]'s type declares under [name]. Uploading to an artifact the
-     * type does not take is refused: the endpoint is generic, but what a service holds is still
-     * whatever its manager says it holds.
+     * The artifact option [service]'s type declares under [name]. Uploading to an artifact the type
+     * does not take is refused: the endpoint is generic, but its manager says what a service holds.
      */
     private fun declaredOption(
         service: ServiceEntity,

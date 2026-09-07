@@ -41,9 +41,9 @@ import java.util.UUID
 import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
 /**
- * The java-spring endpoints, next to the other service types under `/services`. A java-spring
- * service is its name and nothing else, so there is no update path - the name is immutable, and
- * a service is deleted through the generic services endpoint.
+ * The java-spring endpoints, beside the other service types under `/services`. A java-spring service
+ * is its name and nothing else, so there is no update path and it is deleted through the generic
+ * services endpoint.
  */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -69,11 +69,9 @@ class JavaSpringController(
     }
 
     /**
-     * The service, with its configuration as of [version] - the newest when it is left out.
-     *
-     * Only the stored configuration is versioned. Name, status, health and `updated` describe
-     * the service as it is now, so this is what the editor wrote at that version, not a full
-     * snapshot of the service at the time (see `ServiceService.getConfiguration`).
+     * The service, with its configuration at [version], or the newest when it is left out. Only the
+     * stored configuration is versioned; name, status, health and `updated` describe the service
+     * now (see `ServiceService.getConfiguration`).
      */
     @Operation(operationId = "getJavaSpringService")
     @GetMapping(value = ["/services/java-spring/{id}"])
@@ -173,9 +171,9 @@ class JavaSpringController(
     private fun ServiceEntity.capabilities() = serviceManagerRegistry.capabilities(type).capabilitiesToResponse()
 
     /**
-     * Where the service is reached, one entry per environment it runs in now. The address itself
-     * is the service manager's to decide - it is the same rule that decides what the machine was
-     * told to serve - so this only names the rollouts and asks for each.
+     * Where the service is reached, one entry per environment it runs in. The service manager
+     * decides the address, by the same rule that decides what the server serves, so this only names
+     * the deployments and asks for each.
      */
     private fun ServiceEntity.endpoints(permissions: ResourcePermissions) =
         deploymentService

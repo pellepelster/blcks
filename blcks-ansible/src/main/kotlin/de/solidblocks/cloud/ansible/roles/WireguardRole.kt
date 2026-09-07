@@ -18,14 +18,13 @@ data class WireguardPeer(
 /**
  * Runs a wireguard server on the machine, with one peer per connect device of its tenant.
  *
- * The peers are the whole list, not a change to it: whatever is not here is gone from the machine
- * after the run, which is what makes removing a device take effect. They are passed as JSON because
- * a role variable can only be a string.
+ * The peers are the whole list, not a change to it, so whatever is not here is gone after the run,
+ * which is what makes removing a device take effect. They are passed as JSON, because a role
+ * variable can only be a string.
  *
- * [peers] is sorted by public key, so the same set of devices always renders the same variable.
- * That matters more than it looks: the variable is part of the fingerprint [RoleMarkers] takes, and
- * a list that read differently on each query would never match the one a machine carries and would
- * apply the roles again on every diff.
+ * [peers] is sorted by public key, so one set of devices always renders one variable. The variable
+ * is part of the fingerprint [RoleMarkers] takes, and a list that read differently on each query
+ * would apply the roles again on every diff.
  */
 data class WireguardRole(
     val privateKey: String,

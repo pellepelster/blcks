@@ -3,16 +3,15 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { Translations } from '../../i18n';
 
 /**
- * Shell for a multi step wizard: the step rail on the left and a card holding the
- * current step's body plus the Back/Continue footer on the right. Projected content
- * fills what differs per wizard:
+ * The shell of a multi step wizard: the step rail on the left, and a card with the current step's
+ * body and the Back and Continue footer on the right. Projected content fills what differs:
  *
  * - default - the current step's body, inside the card
- * - `[submit]` - the final step's submit button (the shell renders the translated
- *   continue label for every earlier step)
+ * - `[submit]` - the final step's submit button; the shell renders the continue label for the
+ *   earlier steps
  *
- * The hosting wizard owns the step state and validation; the shell only renders it
- * and reports navigation through [stepSelected] / [next] / [previous].
+ * The hosting wizard owns the step state and the validation; the shell renders it and reports
+ * navigation through [stepSelected], [next] and [previous].
  */
 @Component({
   selector: 'blcks-wizard-shell',

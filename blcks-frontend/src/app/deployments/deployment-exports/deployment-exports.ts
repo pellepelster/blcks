@@ -36,31 +36,25 @@ const PENDING = ['created', 'running'];
 const POLL_INTERVAL_MS = 5000;
 
 /**
- * Whose archives are listed, and what a new one is taken of. A deployment page names the
- * deployment it is about; a service page names the service and lets the reader pick the
- * environment, because a service runs in more than one at once and each of those holds its
- * own data.
+ * Whose archives are listed, and what a new one is taken of. A deployment page names the deployment
+ * it is about; a service page names the service and lets the reader pick the environment, because a
+ * service runs in more than one at once and each holds its own data.
  */
 export type ExportsSource =
   | { readonly kind: 'deployment'; readonly deploymentId: string }
   | { readonly kind: 'service'; readonly serviceId: string };
 
 /**
- * The "Exports" tab: request a takeout of what a service holds, and download the archive once
- * it is ready. Producing one is asynchronous, so the table refreshes itself while an export is
- * on its way.
+ * The "Exports" tab: request a takeout of what a service holds, and download the archive once it is
+ * ready. Producing one is asynchronous, so the table refreshes itself while an export runs.
  *
- * Nothing here is specific to a service type - a takeout is requested, polled and downloaded
- * through the same endpoints whatever produced it, and only [description] says what a tenant is
- * exporting.
+ * Nothing here is specific to a service type: a takeout is requested, polled and downloaded through
+ * the same endpoints whatever produced it, and only [description] says what is exported.
  *
- * What differs is [source]. A deployment page lists that one rollout's archives and exports it
- * again; a service page lists every archive the service ever produced - a redeploy does not hide
- * the older ones - and names the environment each came from in its own column. Because that list
- * spans environments while an export is always of one, the environment is asked for by the button
- * itself: its menu names the environments the service runs in, and choosing one is what starts
- * the export. The table below keeps the whole history in view, unfiltered by that choice - a
- * control standing beside the button would read as filtering it.
+ * [source] is what differs. A deployment page lists that deployment's archives and exports it
+ * again; a service page lists every archive the service produced and names the environment each
+ * came from. That list spans environments while an export is of one, so the button's own menu asks
+ * for the environment, and the table keeps the whole history in view.
  */
 @Component({
   selector: 'blcks-deployment-exports',
@@ -115,10 +109,9 @@ export class DeploymentExports implements OnInit {
   });
 
   /**
-   * Whether the deployment about to be exported already has an export on its way, which is
-   * what withdraws the button. A deployment holds one export slot at a time, so a service
-   * page reads this for the deployment it would export next rather than across the whole
-   * list - an export running in one environment must not block requesting one in another.
+   * Whether the deployment about to be exported already has an export running, which withdraws the
+   * button. A deployment holds one export slot, so a service page reads this for the deployment it
+   * would export next: an export in one environment must not block one in another.
    */
   protected readonly pending = computed(() =>
     this.takeouts().some(

@@ -100,8 +100,8 @@ class DeploymentMetricsServiceTest {
 
     /**
      * The store answers a point per step from the start it was given, so asked from the first
-     * bucket to the last its points fall on the grid's buckets exactly - and none is asked for
-     * a bucket that has not begun.
+     * bucket to the last its points fall on the grid exactly, and none falls in a bucket that has
+     * not begun.
      */
     @Test
     fun `every chart is asked for from the first bucket's start to the last's`() {
@@ -214,9 +214,8 @@ class DeploymentMetricsServiceTest {
     }
 
     /**
-     * What a process holds is a different problem from what the kernel is caching for it, and the
-     * cache is given back the moment anything asks - so the two are separate bands rather than one
-     * "used" line covering both.
+     * What a process holds is a different problem from what the kernel caches for it, and the cache
+     * is given back on demand, so the two are separate bands rather than one "used" line.
      */
     @Test
     fun `the memory chart carries a band per part, in the order they stack`() {
@@ -235,9 +234,8 @@ class DeploymentMetricsServiceTest {
     }
 
     /**
-     * procfs defines used as what is left when free, buffers and cached come off the total, so the
-     * three are shares of one whole. Shmem is already inside Cached, so a band for it would count
-     * the same pages twice.
+     * procfs defines used as the total minus free, buffers and cached, so the three are shares of
+     * one whole. Shmem is already inside Cached, so a band for it would count the same pages twice.
      */
     @Test
     fun `every memory band is a share of the machine's total`() {
@@ -255,10 +253,9 @@ class DeploymentMetricsServiceTest {
     }
 
     /**
-     * The shipper labels every reading with the deployment that installed it, so a machine carries
-     * one series per deployment it has ever run - the same reading under a label that changed. A
-     * query that does not aggregate answers a window spanning a redeployment twice: two lines for
-     * one filesystem, or, where the lines stack, every part counted twice while both reported.
+     * The shipper labels every reading with the deployment that installed it, so a server carries
+     * one series per deployment it has run. A query that does not aggregate answers a window
+     * spanning a redeployment twice.
      */
     @Test
     fun `every machine query aggregates away the deployment a reading was labelled with`() {

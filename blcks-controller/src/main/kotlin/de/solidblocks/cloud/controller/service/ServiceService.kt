@@ -165,20 +165,16 @@ class ServiceService(
      * Mints the next generation of every secret the type keeps for the service in [environment],
      * and writes a configuration version that carries them.
      *
-     * The version bump is the whole of what makes the rotation reachable. A deployment pins the
-     * generations it rolled out with, so the running one keeps answering with the secrets its
-     * machine was given - which is what stops a rotation from reporting a healthy service broken.
-     * What rolls the new secrets out is the deployment of the version written here, and a redeploy
-     * of the version already running is refused, so without a version of its own a rotation would
-     * have no way to reach the machine at all.
+     * The version bump is what makes the rotation reachable. A deployment pins the generations it
+     * was made with, so the running one keeps answering with the secrets its server was given. The
+     * deployment of the version written here rolls the new ones out, and a redeploy of the running
+     * version is refused, so without its own version a rotation would never reach the server.
      *
-     * The document is the current one, written again: nothing about the configuration changed, and
-     * a version is what a deployment can be pinned to. The references of that version are recorded
-     * like any other version's, so a deployment of it finds the artifact and the links the one
-     * before it had.
+     * The document is the current one written again: nothing about the configuration changed, and
+     * a version is what a deployment pins. Its references are recorded like any other version's.
      *
-     * Rotating an environment the service has never run in is refused rather than quietly minting
-     * secrets for a pair that does not exist. Null when [permissions] cannot see the service.
+     * Rotating an environment the service never ran in is refused. Null when [permissions] cannot
+     * see the service.
      */
     @Transactional
     fun rotateSecrets(
@@ -252,8 +248,8 @@ class ServiceService(
 
     /**
      * The repository settles what a soft delete implies - an active deployment or a link refuses
-     * it, the domains it served are unassigned - and answers which; each answer is its own error
-     * here. The type's manager then brings up to date what it derived from those assignments.
+     * it, the domains it served are unassigned - and answers which, and each answer is its own
+     * error here. The type's manager then updates what it derived from those assignments.
      */
     fun delete(
         id: ServiceId,

@@ -47,21 +47,19 @@ fun launchChromium(
     )
 
 /**
- * The account flows every journey starts with: register, activate, log in. They are
- * shared because they are a precondition of the suite rather than the subject of any
- * one test - only [RegistrationE2ETest] asserts on them.
+ * The account flows every journey starts with: register, activate, log in. Shared because they are
+ * a precondition of the suite; only [RegistrationE2ETest] asserts on them.
  *
- * Each step is screenshotted through [screenshots], so a failure is diagnosable after
- * the browser is gone.
+ * Each step is screenshotted through [screenshots], so a failure is diagnosable after the browser
+ * is gone.
  */
 class AppFlows(
     private val screenshots: Screenshots,
     private val mailpit: Mailpit = Mailpit(),
 ) {
     /**
-     * From the home page, register at /registration, then open the Keycloak
-     * action link from the registration email and complete the required actions:
-     * set [password] and, through the token itself, verify the email.
+     * From the home page, register at /registration, then open the Keycloak action link from the
+     * email and complete the required actions: set [password] and verify the address.
      */
     fun registerAndActivate(
         page: Page,
@@ -150,10 +148,9 @@ class AppFlows(
     }
 
     /**
-     * Fills the Keycloak update-password form (new password + confirmation),
-     * submits it, and clicks through any trailing "proceed" confirmations until
-     * none remain or the flow redirects back to the app. [step] names the flow the
-     * form belongs to, so its screenshots can be told apart.
+     * Fills the Keycloak update-password form, submits it, and clicks through the trailing
+     * confirmations until none remain or the flow redirects back. [step] names the flow, so the
+     * screenshots can be told apart.
      */
     fun submitNewPassword(
         page: Page,
@@ -179,13 +176,11 @@ class AppFlows(
     }
 
     /**
-     * Approves a device sign-in in the browser, which is the half of `blcks login` a person does.
+     * Approves a device sign-in in the browser, the half of `blcks login` a person does.
      *
-     * The CLI prints [verificationUri] and waits; opening it leads through as many as three pages -
-     * a confirmation of the code, the login form, and a grant page - and which of them appear
-     * depends on whether the browser already has a session and on how the client is configured. So
-     * each is clicked through when it is there rather than assumed, and every step is
-     * screenshotted: when this fails, the page it stopped on is the only evidence left.
+     * The CLI prints [verificationUri] and waits. Opening it leads through up to three pages - the
+     * code confirmation, the login form and a grant page - and which appear depends on the session
+     * and the client. Each is clicked through when it is there, and every step is screenshotted.
      */
     fun approveDeviceLogin(
         page: Page,
@@ -203,13 +198,11 @@ class AppFlows(
             submitCredentials(page, username, password)
         }
 
-        // Matched by what the control is rather than by how it is written: the themed page renders
-        // a button and keycloakify's fallback an input, and this flow should not care which of them
-        // a given build of the login theme happens to serve.
+        // Matched by what the control is, not how it is written: the themed page renders a button
+        // and keycloakify's fallback an input.
         //
-        // The page arrives from the login POST, so it is waited for rather than assumed to be
-        // there: clicking on a timeout that was quietly swallowed turned into a device sign-in that
-        // was never approved, and that only surfaced a minute later as a polling timeout.
+        // The page arrives from the login POST, so it is waited for: a swallowed timeout turned
+        // into a device sign-in that was never approved, surfacing a minute later.
         val grant =
             page
                 .getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(GRANT_ACCEPT))

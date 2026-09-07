@@ -1,10 +1,10 @@
 package de.solidblocks.provisioner.ansible
 
 /**
- * What became of the deployment's previous provisioning run, as far as the recorded ansible events
- * tell. Resolved by whoever builds the provisioner - this module cannot read the events itself -
- * and the whole reason the roles can diff at all: ansible has no plan mode, so the diff is about
- * whether the last application went through, not about the machine's state.
+ * What became of the deployment's previous provisioning run, as the recorded ansible events tell.
+ * Resolved by whoever builds the provisioner, because this module cannot read the events. It is
+ * what lets the roles diff at all: ansible has no plan mode, so the diff is about whether the last
+ * application went through rather than about the machine's state.
  */
 enum class PreviousRun {
     /** No run was ever recorded: the roles were never applied. */

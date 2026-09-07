@@ -4,10 +4,9 @@ import java.net.InetAddress
 import java.net.URI
 
 /**
- * Whether the host names this machine. `localhost` by name, or an address literal in 127.0.0.0/8
- * or ::1 - a literal is decided without a lookup, and any other hostname is left alone rather
- * than resolved: this runs while the application starts, and a deployed host's name must not turn
- * that into a dns query.
+ * Whether the host names this machine: `localhost` by name, or a literal in 127.0.0.0/8 or ::1. A
+ * literal is decided without a lookup, and any other hostname is left alone rather than resolved,
+ * because this runs while the application starts and must not make a dns query.
  */
 fun String.isLoopbackHost(): Boolean {
     if (equals("localhost", ignoreCase = true)) return true
@@ -20,11 +19,10 @@ fun String.isLoopbackHost(): Boolean {
 
 /**
  * The url with its host swapped for [primaryIpAddress] when it points at loopback, unchanged
- * otherwise. An unparseable or hostless url is returned as it is: it is not this function's job
- * to reject one, and what is configured with it is where a bad address shows up.
+ * otherwise. An unparseable or hostless url is returned as it is.
  *
- * This is what a machine handed the controller's own address needs: a loopback url names the
- * controller's machine, so the machine given it would talk to itself.
+ * A machine handed the controller's address needs this: a loopback url names the controller's own
+ * machine, so the machine given it would talk to itself.
  */
 fun String.replaceLoopbackUrlHost(): String =
     runCatching {
@@ -36,9 +34,8 @@ fun String.replaceLoopbackUrlHost(): String =
     }.getOrDefault(this)
 
 /**
- * The same replacement for an authority - a host with an optional port, which is how
- * `solidblocks.addresses.base-address` carries it. The port survives; only the host, which named
- * this machine, is replaced.
+ * The same replacement for an authority, a host with an optional port, which is how
+ * `solidblocks.addresses.base-address` carries it. The port survives.
  */
 fun String.replaceLoopbackAuthority(): String {
     val (host, port) = splitAuthority()
@@ -54,9 +51,8 @@ fun String.replaceLoopbackAuthority(): String {
 private val IP_LITERAL = Regex("^[0-9.]+$|^[0-9a-fA-F:]+$")
 
 /**
- * The host and the port of an authority, and a null port when it carries none. A bracketed ipv6
- * literal ends at its bracket; a bare one has more than one colon and therefore no port, which is
- * what tells the two apart without parsing the address itself.
+ * The host and the port of an authority, with a null port when it carries none. A bracketed ipv6
+ * literal ends at its bracket; a bare one has more than one colon and therefore no port.
  */
 private fun String.splitAuthority(): Pair<String, String?> {
     if (startsWith("[")) {

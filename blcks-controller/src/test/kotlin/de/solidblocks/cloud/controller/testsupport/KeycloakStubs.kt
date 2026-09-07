@@ -8,10 +8,8 @@ import java.util.UUID
 
 /**
  * Lets a registration run against the mocked [KeycloakManager] the test context supplies: creating
- * the user and the group are the only calls the path makes, and it only needs their ids back.
- *
- * Returns the subject the user was created with, which is what a token has to carry for the jwt
- * converter to resolve that user again.
+ * the user and the group are the only calls the path makes, and it needs their ids back. Returns
+ * the subject the user was created with, which a token has to carry for the jwt converter.
  */
 fun KeycloakManager.stubRegistration(subject: String = UUID.randomUUID().toString()): String {
     `when`(createUser(anyArg(), anyArg(), anyArg())).thenReturn(subject)

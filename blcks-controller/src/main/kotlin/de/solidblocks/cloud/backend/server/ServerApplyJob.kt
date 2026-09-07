@@ -16,8 +16,8 @@ import java.util.UUID
 
 /**
  * Applies the machine a server provisions, scheduled as a one-shot by [ServerDiffJob]. The applied
- * addresses reach the entity through the machine resource's own callback, so nothing is written
- * back here beyond the status.
+ * addresses reach the entity through the machine resource's callback, so only the status is
+ * written back here.
  */
 class ServerApplyJob(
     applicationContext: ApplicationContext,
@@ -32,12 +32,11 @@ class ServerApplyJob(
         ServerStatus.error,
     ) {
     /**
-     * When this run read the world. Stamped onto the server after a successful apply, as what the
-     * machine's connect peer list is known to be at least as new as.
+     * When this run read the world, stamped onto the server after a successful apply as what its
+     * connect peer list is at least as new as.
      *
-     * The start, not the end: the peers are read here, so a device enrolled while the run was
-     * already going is not in what it applied, and stamping the end would claim it was. A job
-     * instance serves a single fire, so this needs no synchronization.
+     * The start, not the end: a device enrolled during the run is not in what it applied. One job
+     * instance per fire, so this needs no locking.
      */
     private var startedAt: Instant? = null
 
@@ -50,9 +49,8 @@ class ServerApplyJob(
     }
 
     /**
-     * A server whose delete was asked for is [ServerDestroyJob]'s from then on. An apply that still
-     * fires on it - queued before the request, or left over by a stop that timed out - would build
-     * the machine the destroy is taking down, so it removes itself instead.
+     * A server with a delete request belongs to [ServerDestroyJob]. An apply that still fires on it
+     * would build the machine the destroy is taking down, so it removes itself.
      */
     override fun isRetired(entity: EnvironmentServerEntity) = entity.deletionRequested != null
 
@@ -64,9 +62,9 @@ class ServerApplyJob(
     override fun entityId(uuid: UUID) = ServerId(uuid)
 
     /**
-     * The deployments on this server are gated on it being ok, so a successful apply is what
-     * unblocks them; scheduling their applies here saves them waiting for the next diff tick.
-     * Deferred past the unlock so the ok status is written before their parent gate reads it.
+     * The deployments on this server are gated on it being ok, so a successful apply unblocks them
+     * and scheduling their applies here saves a diff tick. Deferred past the unlock, so the ok
+     * status is written before their parent gate reads it.
      */
     override fun afterApply(entity: EnvironmentServerEntity) {
         // Only a run that got here applied cleanly, so this is the point at which the machine is

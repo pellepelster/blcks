@@ -37,12 +37,11 @@ abstract class BasePostgresqlProvisioner(
     }
 
     /**
-     * The same, once the cluster answers. Applying is what happens right after the role installed
-     * the instance, and a cluster still starting is not a resource that failed.
+     * The same, once the cluster answers. An apply runs right after the role installed the
+     * instance, and a cluster still starting is not a failed resource.
      *
-     * Only reaching the cluster is retried, never [block]: a statement that the server refuses is
-     * refused for a reason, and retrying it for five minutes would turn a wrong name into a
-     * timeout rather than into what the server said about it.
+     * Only reaching the cluster is retried, never [block]: a refused statement is refused for a
+     * reason, and retrying would turn a wrong name into a timeout.
      */
     protected suspend fun <T> awaitSuperUser(
         instance: PostgresqlInstance,

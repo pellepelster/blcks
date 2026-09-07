@@ -15,13 +15,12 @@ import { en, type Messages } from './messages.en';
 const CATALOGS: Record<Locale, Messages> = { en, de };
 
 /**
- * Holds the active locale and the catalog that goes with it. Components expose the
- * catalog as `protected readonly t = inject(Translations).messages;` and read it in
- * the template (`{{ t().domains.view.subtitle }}`) - a signal read, so switching the
- * locale re-renders in place.
+ * Holds the active locale and its catalog. A component exposes the catalog as
+ * `protected readonly t = inject(Translations).messages;` and reads it in the template
+ * (`{{ t().domains.view.subtitle }}`), which is a signal read, so a locale switch re-renders.
  *
- * Do not wrap this in a pure pipe: pure pipes memoize on their argument, so a static
- * key would keep returning the previous locale's text after a switch.
+ * Do not wrap this in a pure pipe: a pure pipe memoizes on its argument, so a static key would
+ * keep returning the previous locale's text.
  */
 @Injectable({ providedIn: 'root' })
 export class Translations {

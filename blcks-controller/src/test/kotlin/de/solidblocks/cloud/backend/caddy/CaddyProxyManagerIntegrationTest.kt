@@ -56,13 +56,13 @@ private const val APPLICATION_PORT = 18099
 private const val MANAGEMENT_PORT = 18098
 
 /**
- * End to end: on startup [CaddyProxyManager] registers `api.<root-domain>` in a real
- * Caddy, and a request carrying that host name is proxied through to this application.
+ * End to end: on startup [CaddyProxyManager] registers `api.<root-domain>` in a real Caddy, and a
+ * request carrying that host name is proxied to this application.
  *
- * Name resolution is deliberately not exercised - mapping the host name to an address is
- * DNS/infra configuration, not application behavior. The request is sent to Caddy
- * directly with an explicit `Host` header, which is exactly what Caddy's host matcher
- * routes on (a raw socket is used because the JDK http clients block that header).
+ * Name resolution is not exercised, because mapping a host name to an address is dns configuration
+ * rather than application behaviour. The request goes to Caddy with an explicit `Host` header,
+ * which is what its host matcher routes on; a raw socket is used because the JDK clients block
+ * that header.
  */
 @TestcontainersExtension
 @ActiveProfiles(TEST_PROFILE)

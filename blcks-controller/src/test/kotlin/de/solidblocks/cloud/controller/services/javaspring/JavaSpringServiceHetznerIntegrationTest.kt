@@ -47,16 +47,14 @@ import java.time.Duration.ofSeconds
 
 /**
  * The java-spring path on the hetzner cloud provider, with a real server in the project
- * `HCLOUD_TOKEN` opens, and a real log store at the end of it: the machine's shipper writes to
- * the VictoriaLogs at [INGEST_URL] with the ingest account, and the test reads the application's
- * journal back through [QUERY_URL] - the loopback port of the same instance, tunnelled here with
- * `mise env:dev:logs:ui`. `mise dev:controller:test:integration:hetzner` sets all of it from the
- * dev stack's terraform outputs.
+ * `HCLOUD_TOKEN` opens and a real log store: the shipper writes to the VictoriaLogs at
+ * [INGEST_URL], and the test reads the journal back through [QUERY_URL], the loopback port of the
+ * same instance tunnelled with `mise env:dev:logs:ui`.
+ * `mise dev:controller:test:integration:hetzner` sets all of it from the dev stack.
  *
- * The same token holds the dns of [DNS_ZONE], which is the root domain of this run: the rollout
- * publishes the service's own name in that zone, and the test dials the application under that
- * name over https - so what it checks is the whole chain, from the record at hetzner through the
- * certificate caddy was issued to the application behind it.
+ * The same token holds the dns of [DNS_ZONE], the root domain of this run. The deployment
+ * publishes the service's name there and the test dials it over https, so the whole chain is
+ * checked: the record at hetzner, the certificate caddy was issued, and the application.
  *
  * Tagged `integration`: it bills a server, asks a public certificate authority for a certificate,
  * and skips rather than fails without the variables.
@@ -105,9 +103,8 @@ class JavaSpringServiceHetznerIntegrationTest
             private val QUERY_URL: String = System.getenv("BLCKS_TEST_VICTORIALOGS_QUERY_URL") ?: "http://localhost:9429"
 
             /**
-             * The zone the rollout publishes its names in, and the root domain of this run.
-             * `HCLOUD_TOKEN` has to hold it: the dns of a zone comes from the same api the
-             * machines do.
+             * The zone the deployment publishes its names in, and the root domain of this run.
+             * `HCLOUD_TOKEN` has to hold it, because dns and machines come from one api.
              */
             private val DNS_ZONE: String = System.getenv("BLCKS_TEST_DNS_ZONE") ?: "blcks-test.de"
 
@@ -171,9 +168,8 @@ class JavaSpringServiceHetznerIntegrationTest
         }
 
         /**
-         * The name the rollout published. It outlives the machine - a record is not deleted with
-         * the server it points at - so a run that left one behind would point a name in a real
-         * zone at an address that is handed to somebody else.
+         * The name the deployment published. A record is not deleted with the server it points at,
+         * so one left behind would point a real name at somebody else's address.
          */
         override fun destroyDeploymentResources(deployment: DeploymentEntity) {
             val recordName = ModelConstants.serviceDomainName(deployment) ?: return
@@ -181,11 +177,9 @@ class JavaSpringServiceHetznerIntegrationTest
         }
 
         /**
-         * The vector_service role shipped the application's journal: spring logged its start-up to
-         * the unit's journal, the shipper wrote it with the token the controller minted for this
-         * machine, and the store filed it under the tenant that token names - not the root tenant
-         * the platform's own writers use, and not under any tenant the machine could have asked
-         * for, which is what the token is for.
+         * The vector_service role shipped the application's journal: spring logged its start-up,
+         * the shipper wrote it with the token the controller minted for this server, and the store
+         * filed it under the tenant that token names rather than one the server asked for.
          */
         override fun verifyDeployed(
             api: ApiClient,
@@ -203,14 +197,12 @@ class JavaSpringServiceHetznerIntegrationTest
         }
 
         /**
-         * The service answers on the name it was given, over https, with a certificate a public
-         * certificate authority issued for exactly that name.
+         * The service answers on its own name, over https, with a certificate a public certificate
+         * authority issued for that name.
          *
-         * Everything this checks had to happen in order: the deployment's group published an A
-         * record in the zone holding the machine's address, its roles waited for that record,
-         * caddy asked Let's Encrypt for a certificate and was answered on the name, and it
-         * forwards to the application on the port the service declared. The body is the example's
-         * own, so the answer came from the application and not from caddy.
+         * All of it had to happen in order: the deployment published an A record with the server's
+         * address, its roles waited for it, caddy was issued a certificate on the name, and it
+         * forwards to the declared port. The body is the example's, so the application answered.
          */
         private fun verifyServedUnderItsOwnName(
             deployment: DeploymentEntity,

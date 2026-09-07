@@ -47,8 +47,8 @@ import org.springframework.beans.factory.annotation.Autowired
 
 /**
  * What a deployment of a postgresql-standalone service provisions: the storage roots, the instance
- * itself and the shipper reading its journal, applied over a lookup of the machine. The machine
- * belongs to the server entity's own resource group; here it is only referenced.
+ * and the shipper reading its journal, applied over a lookup of the machine. The machine belongs
+ * to the server's own resource group and is only referenced here.
  */
 @BackendServiceTest
 @DisableJobs
@@ -68,8 +68,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
             }
 
         /**
-         * What the roles block resolves: the machine it applies to, and the bucket the instance
-         * backs up into. A null [bucket] is an environment whose bucket is gone from the account.
+         * What the roles block resolves: the machine it applies to and the bucket the instance
+         * backs up into. A null [bucket] is an environment whose bucket is gone.
          */
         private fun rolesContext(
             bucket: String?,
@@ -89,15 +89,14 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * What the diff compares: the markers an apply wrote against the ones the roles it would
-         * apply now come to. The group is built afresh for each, and anything in it that is new
-         * on every build - the machine's logs token is minted per call - would make the two
-         * differ and the roles be applied again on every diff, forever.
+         * What the diff compares: the markers an apply wrote against the ones the roles would come
+         * to now. The group is built afresh for each, so anything new on every build - a logs
+         * token minted per call - would apply the roles again on every diff.
          */
         @Test
         fun `the roles fingerprint the same however often the group is built`(modelTestbed: ModelTestbed) {
             val fixture = postgresFixture(modelTestbed)
-            // the fixture's document names no version, and a manager refuses to read one without
+            // the fixture's document names no version, which a manager refuses to read
             val version =
                 modelTestbed.servicesRepository
                     .update(fixture.service.id, mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"), adminPermissions())!!
@@ -147,36 +146,31 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .shouldBeInstanceOf<AnsibleRoles>()
             val applied = roles.roles(rolesContext(ModelConstants.environmentResourceName(fixture.environment)))
 
-            // the machine's base packages belong to the server's own group, not to a deployment:
-            // a service rollout does not upgrade the machine
+            // base packages belong to the server's group: a deployment does not upgrade the server
             applied.filterIsInstance<CommonRole>().shouldBeEmpty()
-            // the storage roots have to be there before the cluster is initialised below them.
-            // The server's group prepares them too; this one is what orders them before the
-            // cluster, because ordering only holds inside a group
+            // the roots have to be there before the cluster is initialised below them. The
+            // server's group prepares them too, but ordering holds inside a group only.
             val storage = applied.filterIsInstance<StorageRole>().single()
             storage.volumeDevice shouldBe "/dev/vdb"
             val postgres = applied.filterIsInstance<PostgresStandaloneRole>().single()
             applied.indexOf(storage) shouldBeLessThan applied.indexOf(postgres)
 
-            // the instance is named after the service, so a replacement machine comes up with the
-            // cluster the clients already know, and its data lives on the storage that survives
-            // the machine. Qualified by the environment, because the unit, the directory and the
-            // pgBackRest stanza it names are shared per machine; joined by "_", because systemd
-            // reads a "-" in a template unit's instance name as "/"
+            // named after the service, so a replacement server comes up with the cluster the
+            // clients know. Qualified by the environment, because the unit, the directory and the
+            // stanza are shared per server; joined by "_", because systemd reads "-" as "/".
             postgres.id shouldBe ModelConstants.postgresInstanceResourceName(deployment)
             postgres.id shouldBe "${fixture.environment.resourceId}_${fixture.service.resourceId}"
             postgres.baseDataDir shouldBe
                 ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY)
             postgres.password shouldBe "instance-secret"
-            // the log lives on the storage that survives the machine, beside the cluster
-            // directory rather than inside it - that one is 0700, and the shipper is not postgres
+            // on the storage that survives the server, beside the cluster directory rather than
+            // inside it: that one is 0700 and the shipper is not postgres
             postgres.logDir shouldBe "${postgres.baseDataDir}/${postgres.id}/logs"
             postgres.port shouldBe PostgresqlStandaloneService.PORT
             // the version the deployment pinned, not the role's own default
             postgres.version shouldBe 17
 
-            // the machine is looked up by the name the provider knows it under, which is made of
-            // resource ids - the same name the server's own group provisioned it with
+            // looked up by the name the provider knows it under, which is made of resource ids
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()
                 .name shouldBe ModelConstants.serverResourceName(fixture.server)
@@ -186,9 +180,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * The role a deployment of the fixture's service installs. The superuser password the
-         * manager mints on create has to be there already: the fixture's service was written by
-         * the repository, which knows nothing about service types.
+         * The role a deployment of the fixture's service installs. The superuser password has to
+         * be there already: the repository wrote the fixture and knows nothing about types.
          */
         private fun postgresRole(
             deployment: DeploymentEntity,
@@ -205,9 +198,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
         /**
          * The fixture's service with everything a deployment of this type needs: the superuser
-         * password the manager mints on create - the fixture's service was written by the
-         * repository, which knows nothing about service types - and the environment's repository,
-         * which an instance of this type always has.
+         * password, which the repository that wrote the fixture knows nothing about, and the
+         * environment's backup repository.
          */
         private fun postgresFixture(modelTestbed: ModelTestbed): ModelTestbed.ServiceFixture {
             val fixture = modelTestbed.serviceFixture()
@@ -238,11 +230,9 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * An environment that cannot back up is caught by the rollout, not by the deploy request:
-         * the run fails, the instance keeps the configuration it has, and the next reconcile cycle
-         * tries again - by which time the environment's own apply may have put the repository
-         * back. An installation with no aws account registered has no writer for a bucket at all,
-         * which is the same missing repository.
+         * An environment that cannot back up is caught by the run, not by the deploy request: the
+         * run fails, the instance keeps its configuration, and the next reconcile cycle tries
+         * again. An installation with no aws account has no writer, which is the same loss.
          */
         @Test
         fun `building the roles fails when the environment lost its repository`(modelTestbed: ModelTestbed) {
@@ -255,10 +245,9 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * The writer key stays on the environment after the bucket it was made for is deleted from
-         * the account, so the roles resolve the bucket rather than name it: one that is not there
-         * resolves to nothing and fails the run, instead of rolling out an instance that writes
-         * its backups nowhere.
+         * The writer key stays on the environment after its bucket is deleted, so the roles resolve
+         * the bucket rather than name it: a missing one fails the run instead of deploying an
+         * instance that backs up nowhere.
          */
         @Test
         fun `building the roles fails when the bucket is gone from the account`(modelTestbed: ModelTestbed) {
@@ -282,8 +271,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * The environment's own bucket and its own writer, not the account credential the
-         * controller creates buckets with - that one never reaches a tenant's machine.
+         * The environment's own bucket and writer, not the account secret the controller creates
+         * buckets with, which never reaches a tenant's server.
          */
         @Test
         fun `an instance backs up to the bucket of its environment`(modelTestbed: ModelTestbed) {
@@ -296,11 +285,10 @@ class PostgresqlStandaloneServiceResourceGroupTest
             pgbackrest.keySecret shouldBe "bucket-writer-secret"
             pgbackrest.cipherPass shouldBe "repository-passphrase"
             pgbackrest.region shouldBe awsConfiguration.region
-            // the region's own endpoint: the global one answers a bucket elsewhere with a redirect
+            // the region's endpoint: the global one redirects for a bucket elsewhere
             pgbackrest.endpoint shouldBe "s3.${awsConfiguration.region}.amazonaws.com"
-            // the tenant tree, so the instances sharing this bucket cannot write into each
-            // other's repository; the major version is last because a backup restores only
-            // into the version it was taken from
+            // the tenant tree, so instances sharing this bucket cannot write into each other's
+            // repository. The major version is last, because a backup restores only into it.
             pgbackrest.repoPath shouldBe
                 "/tenants/${fixture.tenant.resourceId.id}/environments/${fixture.environment.resourceId.id}" +
                 "/services/${fixture.service.resourceId.id}/pgbackrest/17"
@@ -332,11 +320,10 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     .filterIsInstance<VectorServiceRole>()
                     .single()
 
-            // the instance is named for its tenant and environment as well as its service, and
-            // joined by "_" - systemd would read a "-" in a template unit's instance name as "/"
+            // named for tenant, environment and service, joined by "_": systemd reads "-" as "/"
             vector.units shouldBe listOf("postgresql@16-${ModelConstants.postgresInstanceResourceName(deployment)}.service")
-            // the journal holds what systemd says around a start; everything the server itself
-            // says goes to its own log, which is the file the shipper is given
+            // the journal holds what systemd says around a start; the cluster writes its own log,
+            // which is the file the shipper is given
             val postgres =
                 postgresqlStandaloneService
                     .createResourceGroup(deployment)
@@ -359,8 +346,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
 
         /**
          * Each database brings an owner role named after it, and each user a role and a grant on
-         * the database it names. Everything inside the cluster waits for the roles that installed
-         * it - there is nothing to connect to before that.
+         * the database it names. Everything inside the cluster waits for the role that installed it.
          */
         @Test
         fun `the databases and users the configuration names are provisioned inside the instance`(modelTestbed: ModelTestbed) {
@@ -402,15 +388,15 @@ class PostgresqlStandaloneServiceResourceGroupTest
             val resources = postgresqlStandaloneService.createResourceGroup(deployment).resources
             val roles = resources.filterIsInstance<AnsibleRoles>().single()
 
-            // the database's own role owns it, the admin user blcks creates with it comes beside
-            // that, and the configured user owns nothing
+            // the database's own role owns it, the admin user blcks creates comes beside it, and
+            // the configured user owns nothing
             resources.filterIsInstance<PostgresqlUser>().map { it.name } shouldBe listOf("orders", "orders_admin", "reporting")
             val database = resources.filterIsInstance<PostgresqlDatabase>().single()
             database.name shouldBe "orders"
             database.owner.name shouldBe "orders"
 
-            // the admin user is given everything inside its own database, which is what a link
-            // hands over - the tenant never configured it
+            // the admin user gets everything inside its own database, which is what a link hands
+            // over; the tenant never configured it
             val adminGrant = resources.filterIsInstance<PostgresqlDatabaseGrant>().single { it.user.name == "orders_admin" }
             adminGrant.database shouldBe database
             adminGrant.admin shouldBe true
@@ -440,8 +426,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * A PostgreSQL role belongs to the cluster, so a name two databases list is one role
-         * holding a grant on each - not two roles that would each be applied.
+         * A PostgreSQL role belongs to the cluster, so a name two databases list is one role with a
+         * grant on each, not two roles.
          */
         @Test
         fun `a user two databases share is one role with a grant on each`(modelTestbed: ModelTestbed) {
@@ -485,8 +471,8 @@ class PostgresqlStandaloneServiceResourceGroupTest
         }
 
         /**
-         * The instance's own readings, beside the machine's: the queries name this machine, leave
-         * the databases every cluster is created with out, and read the window they were handed.
+         * The instance's own readings, beside the server's: the queries name this server, leave out
+         * the databases every cluster is created with, and read the window they were handed.
          */
         @Test
         fun `the instance contributes its own charts, scoped to its machine`() {
@@ -504,7 +490,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
                     PostgresqlStandaloneService.DEADLOCKS_CHART,
                     PostgresqlStandaloneService.TEMP_FILES_CHART,
                 )
-            // a reading of the instance is a level over time, so every one of them is a line
+            // a reading of the instance is a level over time, so each is a line
             charts.map { it.style }.toSet() shouldBe setOf(MetricChartStyle.line)
 
             charts.flatMap { it.lines(context) }.map { it.query }.forEach { query ->

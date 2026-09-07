@@ -28,14 +28,13 @@ const MEMORY_CHART = 'memory';
 
 /**
  * The colour of a cpu mode. Seven modes is more than {@link SERIES_COLORS} carries, so these come
- * from the categorical palette, which is sized for exactly this.
+ * from the categorical palette.
  *
- * Warm for time the machine chose to spend (`user`, `nice`), cool for time it was made to
- * (`system`, `irq`, `soft_irq`), and red for time it was kept from spending at all - `io_wait`
- * waiting on a disk, `steal` taken by another tenant of the host.
+ * Warm for time the server chose to spend (`user`, `nice`), cool for time it was made to
+ * (`system`, `irq`, `soft_irq`), and red for time it could not spend at all (`io_wait`, `steal`).
  *
- * Keyed by the names the shipper emits, which are snake_case and not the ones `/proc/stat` uses:
- * `io_wait`, not `iowait`. A mode under any other name still draws, in the unknown colour.
+ * Keyed by the snake_case names the shipper emits, not the `/proc/stat` ones: `io_wait`, not
+ * `iowait`. A mode under any other name draws in the unknown colour.
  */
 const CPU_MODE_COLORS: Record<string, string> = {
   user: CATEGORICAL_COLORS.blue,
@@ -60,11 +59,10 @@ const MEMORY_PART_COLORS: Record<string, string> = {
 };
 
 /**
- * The palette of a chart whose lines are a fixed, named set of parts, keyed by the name the
- * machine reports rather than by position - a part that reported nothing in this window drops out
- * of the answer, and cycling by index would then hand its colour to the next one and repaint the
- * whole chart. Every other chart's lines are whatever the machine happens to have (a mountpoint,
- * a database) and cycle {@link SERIES_COLORS}.
+ * The palette of a chart whose lines are a fixed, named set of parts, keyed by the name the server
+ * reports rather than by position: a part that reported nothing drops out of the answer, and
+ * cycling by index would hand its colour to the next one. Every other chart's lines are whatever
+ * the server happens to have and cycle {@link SERIES_COLORS}.
  */
 const PART_COLORS: Record<string, Record<string, string>> = {
   [CPU_CHART]: CPU_MODE_COLORS,
@@ -78,10 +76,9 @@ const NO_READING = '-';
 const FULL_PERCENT = 100;
 
 /**
- * Which machine is measured, and by whose choice. A deployment page names the deployment it is
- * about and reads the service type off it; a service page names the service and its type, and
- * lets the reader pick the environment, because a service can run in more than one at once and
- * those are different machines reporting different readings.
+ * Which server is measured, and by whose choice. A deployment page names the deployment and reads
+ * the service type off it; a service page names the service and its type and lets the reader pick
+ * the environment, because a service can run in several at once on different servers.
  */
 export type MetricsSource =
   | { readonly kind: 'deployment'; readonly deploymentId: string; readonly serviceType: string }
@@ -101,17 +98,15 @@ export interface MetricsChart {
 }
 
 /**
- * What the machine of a deployment is doing: how hot, how full, how busy, and whatever the
- * service type adds beside that.
+ * What the server of a deployment is doing: how hot, how full, how busy, and whatever the service
+ * type adds.
  *
- * Which charts exist and which windows are offered are the type's to state, so they are read from
- * its metric config before anything is drawn; the data that follows carries readings and chart ids
- * alone, and is joined to that config here. A chart the config declares but the machine has no
- * readings for still appears - empty is an answer.
+ * The type states which charts exist and which windows are offered, so its metric config is read
+ * before anything is drawn and the data that follows carries readings and chart ids alone. A chart
+ * the config declares but the server has no readings for still appears.
  *
- * Which machine is read comes from [source]: a deployment page hands it the deployment, a service
- * page hands it the service. Only the second offers the environment picker - a deployment runs in
- * exactly one environment, and its page already says which in the header.
+ * [source] says which server is read: a deployment page hands over the deployment, a service page
+ * the service. Only the second offers the environment picker.
  */
 @Component({
   selector: 'blcks-deployment-metrics',

@@ -14,10 +14,9 @@ object HttpCheck {
     val OK_STATUS = 200..299
 
     /**
-     * Asks `/` on the forwarded [localPort] and answers whether the status is in [OK_STATUS]. A
-     * status outside that range - a 503 from an application that took itself out of service, a 500
-     * from one that cannot serve - reads as unhealthy, because the console shows this result as the
-     * health of the application and not as the liveness of its process.
+     * Asks `/` on the forwarded [localPort] and answers whether the status is in [OK_STATUS].
+     * Anything else reads as unhealthy, because the console shows this as the health of the
+     * application rather than the liveness of its process.
      */
     fun checkLocal(localPort: Int): Boolean {
         val connection = URI("http://localhost:$localPort/").toURL().openConnection() as HttpURLConnection

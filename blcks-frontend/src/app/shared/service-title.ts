@@ -3,14 +3,13 @@ import { serviceTypeLabel } from './service-type-label.pipe';
 
 /**
  * The heading of a service view: what kind of thing this is, what it is called, and which
- * configuration version it currently is - "PostgreSQL service orders version 3".
+ * configuration version it is - "PostgreSQL service orders version 3".
  *
- * The type is named the way a reader knows it rather than by the id that addresses the route, and
- * the version is the service's own, not anything the type happens to number (a postgresql-standalone
- * service carries a PostgreSQL major version too, which is not this).
+ * The type is named as a reader knows it rather than by the id that addresses the route, and the
+ * version is the service's own, not the PostgreSQL major version an instance also carries.
  *
- * A view that has not read its version yet is titled by the name alone: half a sentence, with the
- * version missing from the middle of it, reads as a fault rather than as something still loading.
+ * A view that has not read its version is titled by the name alone, because half a sentence reads
+ * as a fault rather than as something loading.
  */
 export function serviceTitle(
   translations: Translations,

@@ -8,10 +8,9 @@ import de.solidblocks.provisioner.postgresql.user.PostgresqlUser
 /**
  * A database in [instance], owned by [owner].
  *
- * The owner is the role itself rather than a lookup for it, and so is the dependency: a resource
- * group resolves a lookup to the resource that produces its type and **ignores the name** while
- * doing so, so with more than one role in the group a lookup would bind to whichever role came
- * first. Naming the role is the only edge that says what it means.
+ * The owner is the role itself rather than a lookup, and so is the dependency: a resource group
+ * resolves a lookup by type and ignores the name, so with several roles in the group a lookup would
+ * bind to whichever came first.
  */
 class PostgresqlDatabase(
     name: String,

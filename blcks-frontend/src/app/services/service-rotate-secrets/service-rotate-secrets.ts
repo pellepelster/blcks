@@ -28,16 +28,13 @@ export interface RotateChoice {
  * The "Rotate secrets…" action of a service view, one button of the view's action bar
  * (FRONTEND.md, "A view's actions sit in one button bar").
  *
- * The environment is asked for by the button itself, because the secrets are per environment: a
- * service holds its own set in each environment it runs in, and rotating production must not touch
- * staging. An environment the service has never run in is shown and withdrawn, with the reason -
- * hiding it would leave the reader looking for it.
+ * The button asks for the environment itself, because the secrets are per environment and rotating
+ * production must not touch staging. An environment the service never ran in is shown and
+ * withdrawn with the reason, because hiding it would leave the reader looking.
  *
- * Rotating rolls nothing out. A deployment keeps the secrets it was deployed with, so the service
- * goes on running and answering as before, and the version the rotation writes is what has to be
- * deployed to put the new secrets in place. The dialog says so, because a reader who stops after
- * this button would otherwise believe the rotation is complete. The menu, the read behind it and
- * the dialog are {@link EnvironmentActionMenu}'s.
+ * Rotating deploys nothing: a deployment keeps the secrets it was made with, and the version the
+ * rotation writes has to be deployed to put the new ones in place. The dialog says so.
+ * {@link EnvironmentActionMenu} owns the menu, the read behind it and the dialog.
  */
 @Component({
   selector: 'blcks-service-rotate-secrets',

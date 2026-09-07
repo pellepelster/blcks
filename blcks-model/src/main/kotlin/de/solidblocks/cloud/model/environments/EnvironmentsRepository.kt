@@ -76,15 +76,13 @@ class EnvironmentsRepository(
         }
 
     /**
-     * Records that a tenant asked for the environment to be deleted; the reconcile loop does the
-     * rest and sets `deleted` when it is done. Refused while the environment still holds a machine
-     * or a deployed service: both would go with the environment, so each is deleted first - a
-     * deployment before its machine, a machine before its environment.
+     * Records that a tenant asked for the environment to be deleted; the reconcile loop sets
+     * `deleted` when it is done. Refused while the environment holds a server or a deployed
+     * service: a deployment goes before its server, a server before its environment.
      *
-     * The environment row is taken `FOR UPDATE` and held until commit. That is what a server or a
-     * deployment arriving in this environment waits on: both reference it, and such an insert
-     * holds its target `FOR KEY SHARE`, which only `FOR UPDATE` conflicts with. So neither can
-     * land between the checks and the write.
+     * The environment row is taken `FOR UPDATE` until commit. A server or deployment arriving here
+     * waits on that, because its insert holds the target `FOR KEY SHARE`, which only `FOR UPDATE`
+     * conflicts with.
      */
     @Transactional
     fun requestDeletion(
@@ -125,10 +123,9 @@ class EnvironmentsRepository(
     }
 
     /**
-     * Records that the destroy went through: everything the environment held is gone and the row
-     * is history from here on. Only an environment whose deletion was requested and is not yet
-     * marked deleted takes it, so a second run of the destroy job moves nothing. Returns whether
-     * the row was marked.
+     * Records that the destroy went through and the row is history. Only an environment with a
+     * deletion request that is not yet deleted takes it, so a second destroy run moves nothing.
+     * Returns whether the row was marked.
      */
     fun markDeleted(id: EnvironmentId): Boolean {
         val now = modelNow()

@@ -9,13 +9,12 @@ import de.solidblocks.cloud.model.references.ServiceEntityReference
 import java.time.Instant
 
 /**
- * A stored file, and everything about it except its bytes - those live in the blob store,
- * addressed by [type], [scope] and [generation] (see the backend `ArtifactService`), so
- * nothing here locates them by a stored path.
+ * A stored file, and everything about it except its bytes. Those live in the blob store, addressed
+ * by [type], [scope] and [generation] (see the backend `ArtifactService`), so no stored path
+ * locates them.
  *
- * A row never changes after it is written: uploading again allocates the next
- * [generation], which is what lets a deployment pin one and keep resolving to the bytes
- * it rolled out.
+ * A row never changes after it is written: uploading again allocates the next [generation], so a
+ * deployment can pin one and keep resolving to the bytes it was made with.
  */
 data class ArtifactEntity(
     override val id: ArtifactId,

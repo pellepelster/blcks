@@ -6,10 +6,10 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.springframework.stereotype.Service
 
 /**
- * Registers the local libvirt host as a provider. Unlike a cloud provider there is nothing to
- * authenticate with - the controller talks to the local libvirt socket - so this stores no secret
- * and [ProviderCredentialsService][de.solidblocks.cloud.controller.providers.ProviderCredentialsService]
- * resolves no credentials for it.
+ * Registers the local libvirt host as a provider. There is nothing to authenticate with, because
+ * the controller talks to the local libvirt socket, so this stores no secret and
+ * [ProviderCredentialsService][de.solidblocks.cloud.controller.providers.ProviderCredentialsService]
+ * resolves none for it.
  */
 @Service
 class LibvirtProviderService(

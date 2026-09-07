@@ -24,13 +24,12 @@ private data class StoredContent(
 )
 
 /**
- * Files belonging to an entity: the row inventory in [ArtifactsRepository] and the bytes in
- * [BinaryStorage], kept in step. The only code that addresses an artifact's blob.
+ * Files belonging to an entity: the rows in [ArtifactsRepository] and the bytes in [BinaryStorage],
+ * kept in step. The only code that addresses an artifact's blob.
  *
- * The blob's address is derived - `<scope>/artifacts/<name>/<generation>/<filename>` under the
- * owning tenant - so no path is ever stored in the database, and because a generation is only
- * ever allocated once, a blob is never overwritten: uploading `app.jar` twice writes two
- * blobs, and a deployment that pinned the first keeps resolving to the bytes it rolled out.
+ * The address is derived - `<scope>/artifacts/<name>/<generation>/<filename>` under the owning
+ * tenant - so no path is stored in the database. A generation is allocated once, so a blob is never
+ * overwritten: uploading `app.jar` twice writes two blobs, and a deployment keeps the one it pinned.
  */
 open class ArtifactService(
     private val repository: ArtifactsRepository,
@@ -41,16 +40,12 @@ open class ArtifactService(
     /**
      * Stores [open]'s content as the next generation of [type] for [scope].
      *
-     * [open] is opened twice: once to size and digest the content, once to write it. The
-     * generation is only known after the row is inserted, and the row needs the size and
-     * digest, so one of the two has to go first - and reading the source twice is cheaper
-     * than either buffering it or writing the blob somewhere it would have to be moved
-     * from afterwards. Callers hand over a re-openable source (an uploaded file Spring has
-     * already spooled to disk, a temp file), never a live socket.
+     * [open] is opened twice: once to size and digest the content, once to write it. The generation
+     * is known only after the row is inserted, and the row needs the size and digest, so reading
+     * twice is cheaper than buffering. Callers hand over a re-openable source, never a live socket.
      *
-     * Transactional, and the blob is written before the commit: a failed write rolls the row
-     * back, so a row never survives pointing at bytes that are not there. The reverse - bytes
-     * with no row, if the commit itself fails - is harmless, since nothing can address them.
+     * Transactional, and the blob is written before the commit, so a row never points at bytes that
+     * are not there. Bytes with no row are harmless, because nothing can address them.
      */
     @Transactional
     open fun <ID : EntityId> store(
@@ -91,8 +86,8 @@ open class ArtifactService(
     open fun open(artifact: ArtifactEntity): InputStream? = storage.open(blobPath(artifact))
 
     /**
-     * At most [length] bytes of the artifact from [offset], for a download being resumed. The
-     * range is clamped to the stored bytes (see [BinaryStorage.openRange]).
+     * At most [length] bytes of the artifact from [offset], for a resumed download. Clamped to the
+     * stored bytes (see [BinaryStorage.openRange]).
      */
     open fun openRange(
         artifact: ArtifactEntity,
@@ -117,10 +112,7 @@ open class ArtifactService(
         permissions: ResourcePermissions,
     ) = repository.get(id, permissions)
 
-    /**
-     * Whether a configuration version of the owning service references [artifact], which is what
-     * stops it being deleted.
-     */
+    /** Whether a configuration version references [artifact], which stops it being deleted. */
     open fun isReferenced(artifact: ArtifactEntity) = repository.isReferenced(artifact.id)
 
     /** Every artifact of [service] some configuration version references, in one query. */
@@ -128,8 +120,8 @@ open class ArtifactService(
 
     /**
      * Removes the artifact and its blob; refused while a configuration version references it. The
-     * row goes first: a failure between the two leaves bytes nothing can address, which the tenant
-     * wipe collects, whereas the other order would leave a row pointing at nothing.
+     * row goes first, so a failure between the two leaves bytes nothing can address, which the
+     * tenant wipe collects.
      */
     @Transactional
     open fun delete(artifact: ArtifactEntity): Boolean {
@@ -150,9 +142,8 @@ open class ArtifactService(
         .forEach { delete(it) }
 
     /**
-     * `<tenant>/services/<service>/artifacts/<name>/<generation>/<filename>`. The generation
-     * is what makes the address unique; the filename is the last segment so a download and a
-     * directory listing both show what was uploaded.
+     * `<tenant>/services/<service>/artifacts/<name>/<generation>/<filename>`. The generation makes
+     * the address unique; the filename is last, so a download shows what was uploaded.
      */
     private fun blobPath(artifact: ArtifactEntity): BlobPath =
         BlobPath(
@@ -185,9 +176,8 @@ open class ArtifactService(
     }
 
     /**
-     * Browsers send what the user picked, which may carry a directory part on some clients.
-     * Reduce it to a bare name and let [BlobPath] reject what it will not carry, so a
-     * traversal attempt fails here rather than escaping the tenant's directory.
+     * Browsers send what the user picked, which may carry a directory part. Reduced to a bare name,
+     * and [BlobPath] rejects the rest, so a traversal fails here.
      */
     private fun sanitizeFilename(filename: String): String {
         val name =

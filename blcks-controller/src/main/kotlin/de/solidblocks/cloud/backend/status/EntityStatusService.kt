@@ -18,10 +18,9 @@ import org.springframework.stereotype.Component
 import kotlin.reflect.KClass
 
 /**
- * The one service touching [EntityStatusRepository] for every entity type - the CLAUDE.md rule that
- * a service owns exactly one repository does not apply here, because status is the entity-agnostic
- * concern. What keeps it honest instead is [HasEntityStatus]: the entity decides which enum its
- * status is written and read as, so no caller can record a value another one cannot parse back.
+ * The one service touching [EntityStatusRepository] for every entity type, because status is the
+ * entity-agnostic concern. [HasEntityStatus] keeps it honest: the entity decides which enum its
+ * status is written and read as, so no caller records a value another cannot parse.
  */
 @Component
 class EntityStatusService(
@@ -49,17 +48,17 @@ class EntityStatusService(
     fun latestRaw(id: EntityId) = repository.latest(id.uuid)
 
     /**
-     * Records the status and, when it actually changed, appends an activity log entry.
+     * Records the status and, when it changed, appends an activity log entry.
      *
-     * The first status of an entity is skipped: [cleanupEphemeralData] wipes the table on every
-     * boot, so without that rule a restart would log a fake change for every entity in the estate.
+     * The first status of an entity is skipped, because [cleanupEphemeralData] wipes the table on
+     * every boot and a restart would otherwise log a change for every entity.
      *
-     * The status is written before the log so that an entity type [ActivityLogService]
-     * cannot attribute (see `Entity.expand`) fails the log rather than the status update.
+     * The status is written before the log, so an entity type [ActivityLogService] cannot attribute
+     * (see `Entity.expand`) fails the log rather than the status update.
      *
-     * Takes the entity rather than an [EntityId] on purpose - the log entry needs it both
-     * for the message and to resolve the resource levels it hangs off, and its [HasEntityStatus]
-     * binding is what stops another entity's status from being written here.
+     * Takes the entity rather than an [EntityId]: the log entry needs it for the message and for
+     * the resource levels it hangs off, and its [HasEntityStatus] binding stops another entity's
+     * status being written here.
      */
     fun <E, S> updateStatus(
         entity: E,

@@ -9,10 +9,9 @@ import de.solidblocks.storage.BlobPath
 /**
  * Where a takeout's archive lives: `tenants/<tenant>/takeouts/<takeout id>.zip`.
  *
- * Derived rather than stored, so the row can never point somewhere the bytes are not - and
- * because it is below the tenant's own directory, the tenant wipe takes the archives with it.
- * The rendered path is what `takeouts.path` has always held, so archives written before this
- * went through [de.solidblocks.storage.BinaryStorage] are still found here.
+ * Derived rather than stored, so the row cannot point where the bytes are not, and below the
+ * tenant's own directory, so the tenant wipe takes the archives with it. The rendered path is what
+ * `takeouts.path` always held, so older archives are still found here.
  */
 fun takeoutBlobPath(
     tenant: TenantResourceId,

@@ -24,14 +24,13 @@ export interface ServiceLinkValue {
  * Control for a `servicelink` option: the services the edited one is linked to, each with the
  * variable groups it hands over.
  *
- * The linked services render as rows, one per target, listing the variables it contributes.
- * Adding a link opens an inline dialog: pick a service of the option's `targetTypes`, then tick
- * the groups it offers - loaded from the link-variables endpoint once a service is picked, so the
- * names the application will see are shown before anything is saved. The control's value is the
- * list of `{ service, groups }` entries; it holds ids and group ids only, never a value.
+ * The linked services render as rows, one per target, listing the variables it contributes. Adding
+ * a link opens an inline dialog: pick a service of the option's `targetTypes`, then tick the groups
+ * it offers, loaded from the link-variables endpoint, so the names the application sees are shown
+ * before anything is saved. The value is a list of `{ service, groups }` entries and holds ids only.
  *
- * Needs the service to exist, because a service cannot link to itself and the picker has to
- * leave it out - without a service id it says so, like the artifact control.
+ * It needs the service to exist, because a service cannot link to itself and the picker leaves it
+ * out. Without a service id it says so, like the artifact control.
  */
 @Component({
   selector: 'blcks-service-link-select',

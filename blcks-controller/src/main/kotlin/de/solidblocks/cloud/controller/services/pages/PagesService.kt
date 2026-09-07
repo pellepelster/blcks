@@ -100,10 +100,9 @@ class PagesService(
         )
 
     /**
-     * A page publishes to one bucket per environment, and a bucket name has to lead back to
-     * exactly one page, so every bucket the new page would claim has to be free. Checking the
-     * claim rather than the name alone also catches the page of another tenant whose name
-     * happens to render the same bucket (see [pageForBucket]).
+     * A page publishes to one bucket per environment, and a bucket name has to lead back to one
+     * page, so every bucket the new page would claim has to be free. Checking the claim rather than
+     * the name also catches another tenant's page that renders the same bucket (see [pageForBucket]).
      */
     override fun validateOnCreate(
         tenant: TenantEntityReference,
@@ -124,8 +123,8 @@ class PagesService(
     }
 
     /**
-     * The environment is deliberately not required to have a deployment: a domain is assigned
-     * before the first rollout, and answers with the maintenance page until there is one.
+     * The environment need not have a deployment: a domain is assigned before the first one, and
+     * answers with the maintenance page until then.
      */
     override fun validateOnUpdate(
         existing: ServiceEntity,
@@ -204,8 +203,7 @@ class PagesService(
 
     /**
      * The key pair that publishes to this environment's bucket. One environment's content is not
-     * the other's, so neither is the key that writes it: a key handed out for staging cannot
-     * publish over what production serves.
+     * the other's, so a key handed out for staging cannot publish over what production serves.
      */
     override fun secrets(
         serviceEnvironment: ServiceEnvironmentEntity,
@@ -214,16 +212,13 @@ class PagesService(
 
     /**
      * Rotating takes the retired key out of use at once, because the publish endpoint reads the
-     * active generation (see [credentials]) - so a `hugo deploy` still configured with the old key
-     * stops publishing, and a key that leaked stops working without waiting for a deployment.
+     * active generation (see [credentials]). A leaked key stops working without a deployment.
      */
     override val supportsSecretRotation = true
 
     /**
-     * Mints the key pair once per environment the page is deployed into.
-     *
-     * Each half on its own, so a pair that somehow holds one of them keeps it rather than failing
-     * the deployment on the active-generation index.
+     * Mints the key pair once per environment the page is deployed into. Each half on its own, so a
+     * pair holding one of them keeps it rather than failing on the active-generation index.
      */
     override fun beforeDeploy(
         serviceEnvironment: ServiceEnvironmentEntity,
@@ -304,13 +299,12 @@ class PagesService(
     }
 
     /**
-     * The keys that publish to one environment's bucket. Null while the page has never been
-     * deployed into that environment - there is no bucket to publish to yet either.
+     * The keys that publish to one environment's bucket. Null while the page was never deployed
+     * there, which is also when there is no bucket.
      *
-     * The active generation, and deliberately not the one a deployment pinned: a page is published
-     * through the controller's own S3 endpoint rather than onto a machine, so there is no rolled
-     * out copy of the key for a pinned generation to agree with. A rotation therefore takes the
-     * retired key out of use at once, which is what rotating a publishing credential is for.
+     * The active generation, not the one a deployment pinned: a page is published through the
+     * controller's own S3 endpoint, not onto a server, so no deployed copy of the key exists. A
+     * rotation therefore takes the retired key out of use at once.
      */
     fun credentials(id: ServiceEnvironmentId): PageCredentials? {
         val accessKey = secretService.get(SecretType.PagesAccessKey, id) ?: return null
@@ -350,10 +344,9 @@ class PagesService(
     }
 
     /**
-     * A bucket is `<tenant>-<environment>-<page>`, and all three names may hold a dash, so the
-     * split cannot be read off the string. Every dash is tried as the end of the tenant name;
-     * what follows is matched against that tenant's environments and pages by name rather than
-     * split again, which is what keeps the second boundary unambiguous.
+     * A bucket is `<tenant>-<environment>-<page>` and all three names may hold a dash, so the split
+     * cannot be read off the string. Every dash is tried as the end of the tenant name, and what
+     * follows is matched against that tenant's environments and pages rather than split again.
      */
     private fun pagesClaimingBucket(bucket: String): List<PageBucket> =
         bucket.indices
@@ -395,8 +388,8 @@ class PagesService(
     }
 
     /**
-     * A page owns no machine: its content is published to the environment's bucket and served
-     * from there by the ingress, so a deployment of it provisions nothing of its own.
+     * A page owns no server: its content is published to the environment's bucket and served from
+     * there by the ingress, so a deployment provisions nothing of its own.
      */
     override val requiresServer = false
 
@@ -456,9 +449,8 @@ class PagesService(
         private const val LIST_PAGE_SIZE = 1000
 
         /**
-         * The bucket a page publishes to. It names the environment as well as the page: each
-         * environment holds its own content, and a client publishing to one must not be able
-         * to reach another's by leaving a name out.
+         * The bucket a page publishes to. It names the environment as well as the page, so a client
+         * publishing to one cannot reach another's content by leaving a name out.
          */
         fun bucket(
             tenantName: String,

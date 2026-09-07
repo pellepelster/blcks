@@ -90,14 +90,13 @@ import java.nio.file.Files
 )
 class BackendServiceTestConfiguration {
     /**
-     * Stops this context's jobs before the testbed empties the schema, and so before every test
-     * and after the last one of a class.
+     * Stops this context's jobs before the testbed empties the schema, so before every test and
+     * after the last one of a class.
      *
      * A backend context is a writer of its own: its scheduler runs jobs for every entity the
-     * database holds - including the ones a run that ended badly left behind, which the jobs
-     * created at boot pick up before the first test starts. Left running, they write rows into a
-     * schema that is being emptied, which fails the wipe, and a failed wipe rolls all of itself
-     * back and leaves the next run the same populated database. See [BeforeSchemaCleanup].
+     * database holds, including what an earlier run left behind. Left running, they write into a
+     * schema being emptied, which fails the wipe, and a failed wipe rolls itself back and leaves
+     * the next run the same populated database. See [BeforeSchemaCleanup].
      */
     @Bean
     fun jobsBeforeSchemaCleanup(jobManager: JobManager) = BeforeSchemaCleanup { jobManager.cancelAndRemoveAllJobs() }

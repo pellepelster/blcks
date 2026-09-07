@@ -15,13 +15,12 @@ export interface LoadedService<T extends ViewableService = ViewableService> {
 }
 
 /**
- * The service behind `/services/<type>/:id`, read once for the view shell and every tab under
- * it, so a tab renders what the view already holds instead of asking for the same service again
- * on every tab click. Provided by the shell; the type's own endpoint comes from the
- * {@link ServiceTypeView} its route provides.
+ * The service behind `/services/<type>/:id`, read once for the view shell and every tab under it,
+ * so a tab renders what the view holds rather than asking again. Provided by the shell; the type's
+ * endpoint comes from the {@link ServiceTypeView} its route provides.
  *
- * The three requests share one state: a tab that rendered the service while the status call
- * failed would show a summary that is missing rather than a service that could not be read.
+ * The three requests share one state: a tab that rendered the service while the status call failed
+ * would show a missing summary rather than a service that could not be read.
  */
 @Injectable()
 export class ServiceStore<T extends ViewableService = ViewableService> {

@@ -255,13 +255,12 @@ export class ServiceView {
   }
 
   /**
-   * An artifact renders as the two things that identify what the service ran: the file it
-   * was uploaded as, and the checksum of its bytes - a filename is reused across builds,
-   * a digest is not. Both read `-` until the generations are listed, and when the stored
-   * id matches none of them.
+   * An artifact renders as the two things that identify what the service ran: the file name it was
+   * uploaded as, and the checksum of its bytes, because a name is reused across builds and a digest
+   * is not. Both read `-` until the generations are listed, and when no id matches.
    *
-   * Not the generation number: it counts uploads of the file, which says nothing about
-   * which configuration version is being read and only invites confusion with it.
+   * Not the generation number, which counts uploads and invites confusion with the configuration
+   * version.
    */
   private artifactEntries(option: ArtifactConfigurationOption, value: unknown): ViewEntry[] {
     const selected = typeof value === 'string' ? value : '';

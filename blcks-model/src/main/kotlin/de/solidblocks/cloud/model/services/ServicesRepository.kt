@@ -162,10 +162,9 @@ class ServicesRepository(
     ) = list(permissions, SERVICES.TENANT.eq(id.uuid))
 
     /**
-     * The service's stored configuration at [version] - the newest when it is null. Reading a
-     * version is what lets a deployment resolve the configuration it pinned rather than whatever
-     * the service points at now. Every version stores a full document, so this is an exact read,
-     * and every service has at least version 0.
+     * The service's stored configuration at [version], or the newest when it is null. A deployment
+     * reads the version it pinned rather than what the service points at now. Every version stores
+     * a full document, and every service has at least version 0.
      */
     fun getConfiguration(
         id: ServiceId,
@@ -205,9 +204,9 @@ class ServicesRepository(
     )
 
     /**
-     * Updates a service in place: when [configuration] is provided, stores a new (config-versioned)
-     * configuration for it. The name is immutable - it is set on create only. Returns the updated
-     * service with the written configuration version, or null when [id] is not a current service.
+     * Updates a service in place, storing a new configuration version when [configuration] is
+     * given. The name is set on create and never changes. Returns the updated service with the
+     * written version, or null when [id] is not a current service.
      */
     @Transactional
     fun update(
@@ -233,17 +232,15 @@ class ServicesRepository(
     }
 
     /**
-     * Soft-deletes the service, and holds what a soft delete implies: no foreign key can see
-     * `deleted`, so the relationship tables are settled here rather than by a constraint.
+     * Soft-deletes the service. No foreign key can see `deleted`, so the relationship tables are
+     * settled here rather than by a constraint.
      *
-     * A link is what another service was configured with, so a linked service is refused. A domain
-     * is the tenant's and merely served by the service, so its assignment is dropped. An active
-     * deployment refuses, as before. Callers (see `ServiceService.delete`) map each answer to a
-     * user-facing error; this is the permission-independent safety net.
+     * A linked service is refused, because another service was configured with it. A domain
+     * assignment is dropped, because the domain is the tenant's. An active deployment refuses.
+     * Callers map each answer to a user-facing error; this is the safety net.
      *
      * The row is taken `FOR UPDATE` before the checks. A link being written holds its target
-     * `FOR KEY SHARE` (see [lockCurrent]), and only `FOR UPDATE` waits on that - the update below
-     * would not, and the two could then each pass their check and both commit.
+     * `FOR KEY SHARE` (see [lockCurrent]), which only `FOR UPDATE` waits on.
      */
     @Transactional
     fun markDeleted(
@@ -278,11 +275,10 @@ class ServicesRepository(
     }
 
     /**
-     * Holds the current service [id] open until the caller's transaction ends, and says whether
-     * it is one. `FOR KEY SHARE` is the lock a foreign key takes on a referenced row; a
-     * [markDeleted] arriving meanwhile waits on its `FOR UPDATE` and then finds what was written.
-     * A row already deleted is not current, so the caller writes nothing against it. Without the
-     * lock the check and the write are two moments, and a delete fits between them.
+     * Holds the current service [id] open until the caller's transaction ends, and says whether it
+     * is one. `FOR KEY SHARE` is the lock a foreign key takes, so a [markDeleted] arriving
+     * meanwhile waits on its `FOR UPDATE`. Without the lock, a delete fits between the check and
+     * the write.
      */
     fun lockCurrent(
         id: ServiceId,

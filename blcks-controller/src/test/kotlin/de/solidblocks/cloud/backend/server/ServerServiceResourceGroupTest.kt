@@ -25,10 +25,10 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
 /**
- * The machine a server provisions as its own resource group. The fixture's server type sits on the
- * libvirt provider, so that is the machine that comes out; which resources each provider
- * contributes is [ServerResourcesFactory][de.solidblocks.cloud.controller.providers.ServerResourcesFactory]'s
- * own business and covered beside it. The resources are only built here, never applied.
+ * The machine a server provisions as its own resource group. The fixture's server type sits on
+ * libvirt, so that is the machine that comes out; what each provider contributes is
+ * [ServerResourcesFactory][de.solidblocks.cloud.controller.providers.ServerResourcesFactory]'s
+ * business. The resources are built here, never applied.
  */
 @BackendServiceTest
 @DisableJobs

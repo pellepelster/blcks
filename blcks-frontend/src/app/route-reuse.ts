@@ -1,15 +1,14 @@
 import { ActivatedRouteSnapshot, BaseRouteReuseStrategy } from '@angular/router';
 
 /**
- * Recreates a routed component when the route's parameters change, instead of reusing it.
+ * Recreates a routed component when the route's parameters change rather than reusing it.
  *
- * Angular's default reuses a component whenever the route config is the same, so navigating
- * from `/deployments/A` to `/deployments/B` - browser back and forward do exactly this -
- * keeps the instance that read `snapshot.paramMap.get('id')` once and leaves the first
- * entity on screen under the second one's url.
+ * Angular's default reuses a component whenever the route config is the same, so navigating from
+ * `/deployments/A` to `/deployments/B`, which browser back and forward do, keeps the instance that
+ * read `snapshot.paramMap.get('id')` once and leaves the first entity under the second one's url.
  *
- * A component that wants to follow a parameter without being recreated reads the parameter
- * stream rather than the snapshot; recreating it is still correct, only less efficient.
+ * A component that follows a parameter without being recreated reads the parameter stream rather
+ * than the snapshot; recreating it is still correct, only less efficient.
  */
 export class ParamAwareRouteReuseStrategy extends BaseRouteReuseStrategy {
   override shouldReuseRoute(future: ActivatedRouteSnapshot, curr: ActivatedRouteSnapshot): boolean {

@@ -21,12 +21,12 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
 /**
- * What a deployment carries beside its configuration version: the generation of each secret it
- * rolled out with.
+ * What a deployment carries beside its configuration version: the generation of each secret it was
+ * made with.
  *
- * The type under test is `pages`, because it keeps two secrets of its own and needs no machine, so
- * a deployment of it can be created in a unit test. What is asserted is not about pages: it is that
- * a rotation leaves a deployment that was made before it reading what it was given.
+ * The type under test is `pages`, because it keeps two secrets and needs no server, so a deployment
+ * of it can be created in a unit test. What is asserted is that a rotation leaves an earlier
+ * deployment reading what it was given.
  */
 @BackendServiceTest
 @DisableJobs
@@ -75,9 +75,8 @@ class DeploymentSecretServiceTest
         }
 
         /**
-         * The point of the whole thing. Before pinning, a rotation reached every reader of the
-         * running deployment at once - the probe logged in with a password the machine had never
-         * been told, and reported the service unhealthy for holding the one it was given.
+         * The point of the pin. Without it a rotation reached every reader of the running
+         * deployment at once: the probe logged in with a password the server was never told.
          */
         @Test
         fun `a rotation leaves the deployment made before it reading what it rolled out with`(modelTestbed: ModelTestbed) {
@@ -126,10 +125,9 @@ class DeploymentSecretServiceTest
         }
 
         /**
-         * The other half of the rule above: a deployment that pinned a generation reads that
-         * generation only. Answering the active one instead would give a probe, an export or a
-         * linked service the value a rotation minted after this deployment rolled out - the secret
-         * the running instance was never given, which is what the pin exists to prevent.
+         * The other half of the rule: a deployment that pinned a generation reads that one only.
+         * The active generation would give a probe, an export or a linked service a secret the
+         * running instance was never given.
          */
         @Test
         fun `a pinned generation that resolves to nothing reads no secret`(modelTestbed: ModelTestbed) {

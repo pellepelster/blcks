@@ -13,9 +13,8 @@ import org.springframework.stereotype.Service
 
 /**
  * Registers an AWS account as a provider and hands out what a provisioning run of it needs. The
- * account credential it stores is the one the controller creates buckets and IAM users with; the
- * credentials a tenant's own workload uses are the ones an apply puts on the environment, and
- * never these.
+ * account secret stored here is the one the controller creates buckets and IAM users with; a
+ * tenant's own workload uses what an apply puts on the environment.
  */
 @Service
 class AwsProviderService(

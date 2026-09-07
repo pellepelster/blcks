@@ -1,14 +1,12 @@
 package de.solidblocks.cloud.backend.metrics
 
 /**
- * The buckets a `User-Agent` header is summarised into. Vendor level for the crawlers
- * (every Anthropic agent is one bucket, whatever its version or product), coarse for
- * everything else - the point is a readable distribution, not a parsed agent.
+ * The buckets a `User-Agent` header is summarised into: vendor level for the crawlers, coarse for
+ * everything else. The point is a readable distribution, not a parsed agent.
  *
- * Deliberately not a user agent parsing library: the traffic that dominates these logs
- * is AI crawlers and scanners, which the common libraries either miss entirely or file
- * under the browser whose string they imitate. A rule list is also cheap to extend when
- * the next crawler shows up, which happens far more often than a library releases.
+ * Not a user agent parsing library: this traffic is dominated by AI crawlers and scanners, which
+ * the common libraries miss or file under the browser they imitate. A rule list is also cheap to
+ * extend when the next crawler shows up.
  */
 enum class UserAgentGroup(
     val key: String,
@@ -38,10 +36,9 @@ enum class UserAgentGroup(
 /**
  * Maps a raw `User-Agent` onto its [UserAgentGroup].
  *
- * The rule order carries the whole design: bots are matched before browsers, because
- * most of them append their name to a full `Mozilla/… Chrome/… Safari/…` string and
- * would otherwise be counted as the browser they imitate. Within the bots, the specific
- * vendors come before the generic buckets for the same reason.
+ * The rule order carries the design: bots are matched before browsers, because most append their
+ * name to a full `Mozilla/… Chrome/… Safari/…` string. Within the bots, the specific vendors come
+ * before the generic buckets.
  */
 object UserAgentClassifier {
     private val RULES: List<Pair<UserAgentGroup, Regex>> =

@@ -30,11 +30,9 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * What a machine reports of the packages it has: one SBOM in each format, posted with the api
- * secret of its server.
- *
- * The report is made on the machine rather than by the control node, so wiremock is reached over
- * the libvirt bridge and not over the loopback the ansible callback uses.
+ * What a machine reports of the packages it has: one SBOM in each format, posted with the api secret
+ * of its server. The report is made on the machine, so wiremock is reached over the libvirt bridge
+ * rather than the loopback the ansible callback uses.
  */
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
@@ -93,11 +91,9 @@ class AnsibleSyftReportTest {
         val document = SbomParser.parse(spdx.bodyAsString).shouldBeInstanceOf<Sbom.Spdx>()
         document.document.packages.map { it.name } shouldContain "bash"
 
-        // The scan reads the whole machine, not its package database alone, so a package says
-        // more than its name and version: the package URL names the distribution, which is read
-        // from /etc/os-release, and the license comes from the copyright file under
-        // /usr/share/doc. Neither is below /var/lib/dpkg, and a scan of that alone reported both
-        // of these empty.
+        // The scan reads the whole machine, not the package database alone: the package URL names
+        // the distribution from /etc/os-release and the license comes from /usr/share/doc. Neither
+        // is below /var/lib/dpkg, and a scan of that alone reported both empty.
         val component = bom.bom.allComponents.first { it.name == "bash" }
         component.purl.shouldNotBeNull().value shouldStartWith "pkg:deb/debian/bash@"
         component.licenses.shouldNotBeEmpty()

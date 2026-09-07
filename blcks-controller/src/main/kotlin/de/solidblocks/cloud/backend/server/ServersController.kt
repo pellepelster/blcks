@@ -46,18 +46,16 @@ class ServersController(
     ): List<ServerResponse> = serverService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
 
     /**
-     * The packages the machines have installed, as their newest SBOMs report them.
+     * The packages the servers have installed, as their newest SBOMs report them.
      *
-     * [server] narrows the list to one machine, which is what a machine's own SBOM tab asks for;
-     * left out, the list covers every machine the caller can see and each row says which machine
-     * it came from. Either way only the newest report of a machine is read - what an older one
-     * said is history, and a reader asking what is installed wants what is installed now.
+     * [server] narrows the list to one server, which its own SBOM tab asks for; left out, the list
+     * covers every server the caller can see and each row names its own. Only the newest report of
+     * a server is read either way.
      *
      * [search] keeps the packages whose name, version or package URL contain it, ignoring case.
      * [page] is 0-based and [pageSize] is held to [ServerSbomService.MAX_PAGE_SIZE].
      *
-     * Mapped before `/servers/{id}` although both could match `/servers/sbom`: a literal segment
-     * is more specific than a template, so Spring picks this one.
+     * Mapped before `/servers/{id}`, because a literal segment is more specific than a template.
      */
     @Operation(operationId = "listServerSbom")
     @GetMapping(value = ["/servers/sbom"])
@@ -77,11 +75,9 @@ class ServersController(
             ).toResponse()
 
     /**
-     * The machines a SBOM read covers: the one [server] names, or every machine of the workspace.
-     *
-     * A machine the caller cannot see is a machine that does not exist to them, so an id that
-     * resolves to nothing is a 404 rather than an empty page - an empty page would say the machine
-     * has reported nothing, which is not what happened.
+     * The servers a SBOM read covers: the one [server] names, or every server of the workspace. An
+     * id that resolves to nothing is a 404, not an empty page, which would claim the server
+     * reported nothing.
      */
     private fun sbomServers(
         principal: SolidblocksJwtPrincipal,
@@ -120,9 +116,8 @@ class ServersController(
             .toResponse()
 
     /**
-     * Asks for the machine to be destroyed, and answers the server with the request recorded. A
-     * machine still running a deployed service is refused as a validation error: the deployment
-     * goes first.
+     * Asks for the server to be destroyed, and answers it with the request recorded. A server still
+     * running a deployed service is refused as a validation error: the deployment goes first.
      */
     @Operation(operationId = "requestServerDeletion")
     @DeleteMapping(value = ["/servers/{id}"])

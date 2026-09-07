@@ -31,17 +31,15 @@ interface EnvironmentChip {
  * The environments `<td>` of a service list row: one chip per environment the service runs in,
  * coloured by what the deployment there reports.
  *
- * It replaces the status and health columns, which showed the service entity's own pair - written
- * `ok` and `healthy` for every service whatever runs (see `ServiceDiffJob` and
- * `ServiceHealthCheckJob`), so they said the same thing about a broken service and a service
- * deployed nowhere.
+ * It replaces the status and health columns, which showed the service entity's own pair, written
+ * `ok` and `healthy` for every service (see `ServiceDiffJob` and `ServiceHealthCheckJob`), so a
+ * broken service and one deployed nowhere read alike.
  *
  * A row has no space for the environment, version, status and health of every environment, so the
- * chip carries the worse of the two tones and names the environment, and its title says which
- * values it stands for. The service's own page lists them in full and links each deployment.
+ * chip carries the worse of the two tones and its title says which values it stands for. The
+ * service's own page lists them in full.
  *
- * An attribute selector on purpose, like the cells beside it: the `<td>` stays a direct child of
- * its `<tr>`, so bootstrap's cell rules still reach it.
+ * An attribute selector, like the cells beside it, so bootstrap's cell rules reach the `<td>`.
  */
 @Component({
   selector: 'td[blcksServiceEnvironmentsCell]',

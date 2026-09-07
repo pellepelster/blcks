@@ -7,15 +7,14 @@ import { JavaSpringList } from './java-spring-list/java-spring-list';
 import { JavaSpringTypeView } from './java-spring-type-view';
 import { JavaSpringVersion } from './java-spring-version/java-spring-version';
 
-// Type-scoped section under /services/java-spring: the list, and the shared service view at
+// The type-scoped section under /services/java-spring: the list, and the shared service view at
 // /services/java-spring/:id, whose tabs are registered in service-tabs.ts.
 //
-// The single service sits outside the SectionOutlet, whose container centres a page inside a
-// fixed width: one of its tabs is the application's log, which reads far better when the lines
-// have the whole window and stop wrapping.
+// The single service sits outside the SectionOutlet, whose container centres a page in a fixed
+// width: its log tab reads better when the lines have the whole window.
 //
-// An older configuration version is its own page rather than a tab of the view: the summary
-// panel above the tabs describes the service now, and none of it holds for an old version.
+// An older configuration version is its own page rather than a tab, because the summary panel
+// above the tabs describes the service now.
 export const javaSpringRoutes: Routes = [
   {
     path: '',

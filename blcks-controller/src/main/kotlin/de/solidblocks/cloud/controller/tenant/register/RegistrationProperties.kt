@@ -6,12 +6,12 @@ import java.time.Duration
 
 /**
  * What the public sign-up endpoints allow. The defaults are the whole configuration: nothing in
- * `application.yml` sets them, and an environment that has to differ overrides
+ * `application.yml` sets them, and an environment that differs overrides
  * `solidblocks.registration.*` in its own profile.
  *
- * The numbers are meant to be invisible to a person and low enough that the two things a
- * registration costs - a Keycloak user and an email - cannot be spent in bulk. A person who
- * mistypes their address registers again; nobody registers five accounts an hour from one machine.
+ * The numbers are invisible to a person and low enough that a Keycloak user and an email cannot be
+ * spent in bulk. Somebody who mistypes an address registers again; nobody registers five accounts
+ * an hour from one machine.
  */
 @ConfigurationProperties(prefix = "solidblocks.registration")
 data class RegistrationProperties(
@@ -37,9 +37,8 @@ data class RegistrationProperties(
         val resendPerEmail: RateLimit = RateLimit(capacity = 3, window = Duration.ofHours(1)),
         /**
          * Every caller of both endpoints together. The per-address limits do nothing against a
-         * flood spread over many addresses, and what such a flood costs is not this application's
-         * cpu but Keycloak's outbound mail, from which an address blocked for sending recovers
-         * slowly. Sized well above what the sign-up page really sees.
+         * flood spread over many addresses, which costs Keycloak's outbound mail rather than cpu.
+         * Sized well above what the sign-up page sees.
          */
         val global: RateLimit = RateLimit(capacity = 100, window = Duration.ofHours(1)),
     )

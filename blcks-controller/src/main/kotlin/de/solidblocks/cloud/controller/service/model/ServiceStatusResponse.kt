@@ -11,11 +11,10 @@ import java.time.Instant
 /**
  * What a service is doing, environment by environment.
  *
- * A service entity carries a status and a health of its own, and neither says anything: the jobs
- * behind them report `ok` and `healthy` for every service whatever is running - see
- * `ServiceDiffJob` and `ServiceHealthCheckJob`. What a reader means by "is my service alright" is
- * what its deployments report, and a deployment is always of one environment, so that is what is
- * answered here. Nothing else exposes the service's own pair, so it cannot be shown by mistake.
+ * A service entity carries a status and a health that say nothing: the jobs behind them report `ok`
+ * and `healthy` for every service (see `ServiceDiffJob` and `ServiceHealthCheckJob`). What a reader
+ * wants is what the deployments report, and a deployment is always of one environment. Nothing else
+ * exposes the service's own pair.
  */
 data class ServiceStatusResponse(
     /** One entry per environment the service currently runs in, by environment name. Empty while it runs nowhere. */
@@ -32,10 +31,9 @@ data class ServiceEnvironmentStatusResponse(
     val status: DeploymentStatus,
     val statusTone: StatusTone,
     /**
-     * `healthy`, `unhealthy` or `unknown`, and `not_checked` for a type that has no health check
-     * at all (see [HEALTH_NOT_CHECKED]). Also `unknown` for a reading that went stale: health rows
-     * are never wiped and carry no expiry, so a check that stopped running would otherwise leave
-     * its last answer standing for good.
+     * `healthy`, `unhealthy` or `unknown`, and `not_checked` for a type with no health check (see
+     * [HEALTH_NOT_CHECKED]). Also `unknown` for a stale reading: health rows carry no expiry, so a
+     * check that stopped would otherwise leave its last answer standing.
      */
     val health: String,
     /** When that health was read; null while nothing has ever read one for this deployment. */

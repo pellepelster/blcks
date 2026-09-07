@@ -46,9 +46,8 @@ class TenantService(
     companion object {
         /**
          * The prefix blcks keeps for itself. A tenant name becomes a dns label under the root
-         * domain (`<page name>.<tenant name>.<root domain>`) and the first segment of bucket and
-         * network names, which is where the hosts and the buckets of blcks itself already are,
-         * so a tenant that starts with this prefix can make a name that belongs to blcks.
+         * domain and the first segment of bucket and network names, where the hosts and buckets of
+         * blcks itself are, so this prefix would let a tenant mint a name that belongs to blcks.
          */
         const val RESERVED_NAME_PREFIX = "blcks"
     }
@@ -56,18 +55,15 @@ class TenantService(
     fun validate(name: String) = validateName(name)
 
     /**
-     * Whether [name] is still free to take. It must not start with [RESERVED_NAME_PREFIX], and
-     * beyond being unique it must not be another tenant's name cut at a dash, nor have one as
-     * its own prefix: a page's data lives in a `<tenant name>-<page name>` bucket, so `acme`
-     * and `acme-my` can mint the very same bucket name from two different pages (`acme` +
-     * `my-site`, `acme-my` + `site`) and nothing in the name says which of them owns it (see
-     * `PagesService.pageForBucket`). Keeping the names free of one another as prefixes is what
-     * keeps that bucket name decodable - and it is checked here, where one of the two names
-     * does not exist yet, because by the time both pages exist there is no fair way to pick a
-     * loser.
+     * Whether [name] is still free. It must not start with [RESERVED_NAME_PREFIX], and beyond being
+     * unique it must not be another tenant's name cut at a dash, nor have one as its prefix.
      *
-     * Only names taken from here on are constrained; a pair that predates the rule stays
-     * as it is, and the resolver refuses to resolve what it cannot tell apart.
+     * A page's data lives in a `<tenant name>-<page name>` bucket, so `acme` and `acme-my` can mint
+     * one bucket name from two pages and nothing says which owns it (see
+     * `PagesService.pageForBucket`). Checked here, where one of the two names does not exist yet.
+     *
+     * Only names taken from here on are constrained; an older pair stays as it is, and the resolver
+     * refuses what it cannot tell apart.
      */
     fun validateAvailability(name: String): List<ErrorMessage> =
         when {
@@ -114,18 +110,14 @@ class TenantService(
     ): TenantEntity? = repository.get(name, permissions)
 
     /**
-     * Admin wipe: removes the tenant and everything below it - first every
-     * [TenantDataManager]'s data (page storage, Keycloak, …), then the database rows
-     * (atomically, see [TenantPurgeRepository]) and the entities' scheduled jobs.
+     * Admin wipe: removes the tenant and everything below it - every [TenantDataManager]'s data
+     * first, then the database rows (atomically, see [TenantPurgeRepository]) and the jobs.
      *
-     * The external resources go first because the rows are what a retry would need
-     * to find them again: deleting the rows while data is still out there strands it
-     * for good. So anything that cannot be removed fails the whole wipe, leaving the
-     * tenant intact and re-runnable, and the rows are only dropped once every manager
-     * reports its side gone.
+     * The external resources go first, because a retry needs the rows to find them again. Anything
+     * that cannot be removed fails the whole wipe, leaving the tenant intact and re-runnable.
      *
-     * Returns false when no tenant [name] exists; the name-keyed cleanups still run
-     * then, so re-running completes a wipe that failed after the external part.
+     * Returns false when no tenant [name] exists; the name-keyed cleanups still run, so re-running
+     * completes a wipe that failed after the external part.
      */
     fun delete(name: TenantName): Boolean {
         val tenant = repository.get(name, adminPermissions())

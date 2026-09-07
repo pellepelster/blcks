@@ -18,15 +18,15 @@ interface BackupRow {
 }
 
 /**
- * "Backups" tab: what the instance has in its backup repository, as `pgbackrest info` reported it.
+ * The "Backups" tab: what the instance has in its backup repository, as `pgbackrest info` reported
+ * it.
  *
- * The reading is the machine's, not the database's - the repository is written by the machine and
- * read back over an ssh session, which the backend caches for a minute. Nothing here starts or
- * restores a backup; this says what is there to restore from.
+ * The reading is the server's, not the database's: the repository is written on the server and read
+ * back over an ssh session, which the backend caches for a minute. Nothing here starts or restores
+ * a backup.
  *
  * The three states are the host's, like the endpoints tab beside it: a service view reads one
- * environment at a time and lets the reader pick, a deployment view names its own environment and
- * offers no choice.
+ * environment at a time, a deployment view names its own.
  */
 @Component({
   selector: 'blcks-postgresql-standalone-backups',

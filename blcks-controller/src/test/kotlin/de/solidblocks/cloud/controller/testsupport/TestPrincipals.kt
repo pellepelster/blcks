@@ -5,14 +5,13 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import java.util.UUID
 
 /**
- * The principal the filter chain hands a controller once it has decoded a bearer token, for tests
- * that call controllers directly. Building it here skips the decoder and
- * [de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter], so a test using it
- * covers what the controller does with an identity, never how that identity was established - see
- * `IntegrationAuth` for the variant that mints a real signed token instead.
+ * The principal the filter chain hands a controller once it decoded a bearer token, for a test that
+ * calls controllers directly. It skips the decoder and
+ * [de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter], so such a test
+ * covers what the controller does with an identity, not how it was established; see
+ * `IntegrationAuth` for a real signed token.
  *
- * [subject] defaults to a fresh one; pass it when the test needs the user row and the token to
- * agree, which is what the converter checks.
+ * [subject] defaults to a fresh one; pass it when the user row and the token have to agree.
  */
 fun tenantPrincipal(
     tenant: TenantEntity,

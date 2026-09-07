@@ -33,8 +33,8 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
 /**
- * Owns takeout requests and the archives they produce. The export itself runs in
- * [TakeoutJob], one job per takeout, so a slow export never blocks a request.
+ * Owns takeout requests and the archives they produce. The export runs in [TakeoutJob], one job per
+ * takeout, so a slow export never blocks a request.
  */
 @Service
 class TakeoutService(
@@ -50,13 +50,11 @@ class TakeoutService(
     private val logger = KotlinLogging.logger {}
 
     /**
-     * Requests a takeout of what [service] currently has deployed, or hands back the one
-     * already in flight for it. A service that was never deployed has no data to export,
-     * and a service the caller cannot see is indistinguishable from that.
+     * Requests a takeout of what [service] has deployed, or hands back the one in flight. A service
+     * that was never deployed has nothing to export, and one the caller cannot see reads the same.
      *
-     * [environmentName] may be left out when the service runs in exactly one environment;
-     * where it runs in several, each holds data of its own, so naming one is required
-     * rather than guessed at, as `ConnectService.connect` does.
+     * [environmentName] may be left out when the service runs in exactly one environment; with
+     * several it is required, as in `ConnectService.connect`.
      */
     fun request(
         service: ServiceId,
@@ -93,12 +91,10 @@ class TakeoutService(
     }
 
     /**
-     * Requests a takeout of [deployment], or hands back the one already in flight for it.
+     * Requests a takeout of [deployment], or hands back the one in flight.
      *
-     * Deliberately **not** transactional: the race between two requests is resolved by
-     * the pending index rejecting the second insert, and catching that inside a
-     * transaction would leave it rollback-only, so the compensating re-read could not
-     * commit.
+     * Not transactional: the pending index rejects the second of two racing inserts, and catching
+     * that inside a transaction would leave it rollback-only, so the re-read could not commit.
      */
     fun request(
         deployment: DeploymentId,
@@ -203,9 +199,8 @@ class TakeoutService(
             ?.plus(takeoutConfiguration.retentionDays.toLong(), ChronoUnit.DAYS)
 
     /**
-     * The archive of a finished takeout, or null when there is nothing to download -
-     * including a row that claims a file the disk no longer has, which is drift worth
-     * treating as gone rather than as an error.
+     * The archive of a finished takeout, or null when there is nothing to download, including a row
+     * that claims a file the disk no longer has.
      */
     fun download(
         id: TakeoutId,
@@ -232,10 +227,9 @@ class TakeoutService(
     ): InputStream? = storage.openRange(takeoutBlobPath(takeout), offset, length)
 
     /**
-     * Housekeeping the per-takeout jobs cannot do: deleting archives nobody may download
-     * any more, and reclaiming takeouts whose worker died. The reclaim is not optional -
-     * the pending index means one stranded `running` row would block its deployment from
-     * ever requesting another takeout.
+     * Housekeeping the per-takeout jobs cannot do: deleting archives nobody may download, and
+     * reclaiming takeouts whose worker died. Without the reclaim, the pending index would let one
+     * stranded `running` row block its deployment forever.
      */
     @Scheduled(
         initialDelayString = "\${solidblocks.takeout.sweep-interval-seconds:300}",
@@ -250,9 +244,8 @@ class TakeoutService(
     }
 
     /**
-     * The cutoffs are parameters rather than read inside, so a caller - a test, or an
-     * operator draining archives early - can sweep to a different line than the
-     * configured one.
+     * The cutoffs are parameters rather than read inside, so a test or an operator draining
+     * archives early can sweep to a different line.
      */
     fun sweep(
         expireBefore: OffsetDateTime = modelNow().minusDays(takeoutConfiguration.retentionDays.toLong()),
@@ -290,10 +283,7 @@ class TakeoutService(
         }
     }
 
-    /**
-     * Quartz keeps its jobs in memory, so takeouts left pending by a restart would never
-     * run again without this.
-     */
+    /** Quartz keeps its jobs in memory, so takeouts left pending by a restart need this. */
     @PostConstruct
     fun createJobs() =
         jobManager.createJobsForExisting(

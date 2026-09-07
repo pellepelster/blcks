@@ -11,10 +11,9 @@ import de.solidblocks.cloud.model.status.HasEntityStatus
 import java.time.Instant
 
 /**
- * A server is in exactly one of three assignment states, each modeled as its own
- * subtype: unassigned ([ServerEntity]), assigned to a tenant ([TenantServerEntity])
- * or assigned to an environment ([EnvironmentServerEntity], tenant implied via the
- * environment).
+ * A server is in one of three assignment states, each its own subtype: unassigned
+ * ([ServerEntity]), assigned to a tenant ([TenantServerEntity]) or assigned to an environment
+ * ([EnvironmentServerEntity], whose tenant comes through the environment).
  */
 sealed interface BaseServerEntity : NamedResourceEntity<ServerId, ServerResourceId, ServerName> {
     val serverType: ServerTypeEntityReference

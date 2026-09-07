@@ -1,11 +1,10 @@
 package de.solidblocks.cloud.backend.deployment
 
 /**
- * The level of a log record, as a reader thinks of it. The vocabulary only: which words and
- * which syslog numbers stand for which level. Where to look for one is
- * [DeploymentLogsService]'s business, because it is the shipper's field names that say where.
+ * The level of a log record, as a reader thinks of it: the vocabulary alone, which words and syslog
+ * numbers stand for which level. Where to look for one is [DeploymentLogsService]'s business.
  *
- * Entry names go over the API as-is, so they keep their lowercase casing.
+ * Entry names go over the API as they are, so they stay lowercase.
  */
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class LogLevel {

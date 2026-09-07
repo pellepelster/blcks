@@ -7,25 +7,23 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 
 /**
- * Selects `application-test.yml`, which overlays the application's own `application.yml` rather
- * than replacing it - a test therefore runs against the real configuration with only the local
- * database and a few test-only values swapped in.
+ * Selects `application-test.yml`, which overlays `application.yml` rather than replacing it, so a
+ * test runs against the real configuration with the local database and a few test values swapped
+ * in.
  *
- * That file lives in `src/test/resources` and must stay the only one: spring loads the first
- * `application-test.yml` on the classpath, so a second copy under `src/main/resources` is not
- * merged but silently ignored, and whatever it configures never reaches a test.
+ * That file lives in `src/test/resources` and has to stay the only one: spring loads the first
+ * `application-test.yml` on the classpath and ignores a second copy without a word.
  */
 const val TEST_PROFILE = "test"
 
 /**
  * The context nearly every service and controller test wants: the backend beans against the local
- * test database, with each test starting from empty tables.
+ * test database, each test starting from empty tables.
  *
- * The scheduler runs unless the test says otherwise, and its jobs are stopped before every wipe -
- * no test keeps another one's jobs, and none of them outlive the class that started them (see the
- * `BeforeSchemaCleanup` bean of [BackendServiceTestConfiguration]). Combine with `@DisableJobs`
- * when the test only inspects what was scheduled rather than letting it run, which is what most of
- * them do.
+ * The scheduler runs unless the test says otherwise, and its jobs are stopped before every wipe, so
+ * no test keeps another's jobs (see the `BeforeSchemaCleanup` bean of
+ * [BackendServiceTestConfiguration]). Combine with `@DisableJobs` when the test only inspects what
+ * was scheduled.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)

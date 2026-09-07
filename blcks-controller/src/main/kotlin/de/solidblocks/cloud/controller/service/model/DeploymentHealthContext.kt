@@ -9,18 +9,15 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * What a [de.solidblocks.cloud.controller.service.ServiceManager] is handed to answer whether its
- * deployment is healthy. The job opens the session and closes it again, the same way
- * [de.solidblocks.cloud.backend.takeout.TakeoutJob] opens the archive a takeout writes into: a
- * manager says what a healthy instance answers, and knows nothing about how the machine is
- * reached.
+ * deployment is healthy. The job opens and closes the session, so a manager says what a healthy
+ * instance answers and knows nothing about how the machine is reached.
  *
- * The session opens at the first [forwardPort] or [command] and not before, so a type that probes
- * something other than its machine pays for no connection.
+ * The session opens at the first [forwardPort] or [command], so a type that probes something else
+ * pays for no connection.
  *
- * A probe runs inside the job's own group, and a deployment that is superseded waits for this run
- * to stop before it takes over (see [de.solidblocks.cloud.controller.jobs.JobManager
- * .stopAndDeleteAllJobsForEntity]). Keep the timeouts short, and call [checkInterrupted] between
- * probes, or a health check delays a rollout.
+ * A probe runs inside the job's own group, and a superseding deployment waits for it to stop (see
+ * [de.solidblocks.cloud.controller.jobs.JobManager.stopAndDeleteAllJobsForEntity]). Keep the
+ * timeouts short and call [checkInterrupted] between probes.
  *
  * Not thread safe: a health check runs its probes one after the other.
  */
@@ -28,20 +25,15 @@ interface DeploymentHealthContext {
     val deployment: DeploymentEntity
 
     /**
-     * The configuration of the version this deployment rolled out, which is not the newest version
-     * of the service. A probe reads what is deployed, not what somebody has configured since.
+     * The configuration of the version this deployment pinned, not the newest one: a probe reads
+     * what is deployed.
      */
     val configuration: Map<String, Any>
 
     /**
-     * The value of [type] as this deployment rolled it out: the generation the deployment pinned,
-     * and not whichever one is active now.
-     *
-     * A probe reads what is deployed, the same way [configuration] is the version that was rolled
-     * out and not the newest one. A manager that read the secret itself would take the active
-     * generation, and a rotation would then make every running deployment report unhealthy for
-     * answering with the secret it was actually given - which is why the probe asks here rather
-     * than reaching for a secret service of its own.
+     * The value of [type] at the generation this deployment pinned, not the active one, the same
+     * way [configuration] is the pinned version. A manager reading the secret itself would take
+     * the active generation, and a rotation would then report every running deployment unhealthy.
      *
      * Null when the pair has no such secret.
      */
@@ -51,9 +43,8 @@ interface DeploymentHealthContext {
     ): String?
 
     /**
-     * Runs [block] with a local port that reaches [remotePort] on the deployment's machine. What
-     * the block opens is a normal local connection, so a probe can be a jdbc connection, an http
-     * request, or anything else that speaks the protocol of the service.
+     * Runs [block] with a local port that reaches [remotePort] on the deployment's machine. The
+     * block opens a normal local connection, so a probe can be jdbc, http or anything else.
      */
     fun <T> forwardPort(
         remotePort: Int,
@@ -79,14 +70,11 @@ interface DeploymentHealthContext {
 }
 
 /**
- * The machine of the deployment cannot be reached at all: it has no address yet, no login, or the
- * ssh session does not open.
+ * The deployment's machine cannot be reached: no address yet, no login, or no ssh session.
  *
- * Reported apart from a failed probe because it says nothing about the deployment. Whether the
- * machine answers is the question
- * [de.solidblocks.cloud.backend.server.ServerHealthCheckJob] answers, so the health check of the
- * deployment records [de.solidblocks.cloud.api.health.HealthStatus.unknown] and leaves the machine
- * to its owner.
+ * Reported apart from a failed probe, because it says nothing about the deployment.
+ * [de.solidblocks.cloud.backend.server.ServerHealthCheckJob] answers for the machine, so the
+ * deployment records [de.solidblocks.cloud.api.health.HealthStatus.unknown].
  */
 class DeploymentUnreachableException(
     message: String,

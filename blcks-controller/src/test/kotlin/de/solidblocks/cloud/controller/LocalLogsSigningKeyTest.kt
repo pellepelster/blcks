@@ -7,11 +7,10 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * The local stack carries the two halves of one key in two files: the controller's local profile
+ * The local stack keeps the two halves of one key in two files: the controller's local profile
  * signs a machine's write token with the private half, and the vmauth in front of the local log
  * store verifies it with the public half. Halves that drift apart cost every locally deployed
- * service its logs without saying so - the shipper's rejected writes are its own business, and
- * the deployment log view has nothing to show but an empty page.
+ * service its logs in silence, because the shipper's rejected writes are its own business.
  */
 class LocalLogsSigningKeyTest {
     @Test

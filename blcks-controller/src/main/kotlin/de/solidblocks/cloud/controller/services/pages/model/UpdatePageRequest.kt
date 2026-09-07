@@ -9,10 +9,9 @@ data class PageDomainRequest(
 )
 
 /**
- * The custom domains serving the page. The list is the complete set: a domain that is
- * assigned today and not in it is unassigned, and one listed against another environment
- * moves there. The page name is immutable - it is set on create only and not part of the
- * update contract.
+ * The custom domains serving the page, as the complete set: a domain assigned today and not in the
+ * list is unassigned, and one listed against another environment moves there. The page name is set
+ * on create and is not part of the update contract.
  */
 data class UpdatePageRequest(
     val domains: List<PageDomainRequest>,

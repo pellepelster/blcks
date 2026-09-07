@@ -31,8 +31,7 @@ data class DeploymentMetricsLine(
 
 /**
  * The charts of one deployment over one window, on the grid every chart shares. [buckets] are
- * bucket starts, aligned to the epoch on step boundaries - the same grid a page's metrics are on,
- * so the two kinds of tab label their axes alike.
+ * bucket starts aligned to the epoch, the same grid a page's metrics use.
  */
 data class DeploymentMetrics(
     val range: MetricsRange,
@@ -41,16 +40,14 @@ data class DeploymentMetrics(
 )
 
 /**
- * What the machine of a deployment is doing: how hot, how full, how busy - and whatever the
- * service type running on it adds through [ServiceManager.metricCharts], which is how a postgres
- * instance can chart what only it knows.
+ * What the server of a deployment is doing: how hot, how full, how busy, plus whatever the service
+ * type adds through [ServiceManager.metricCharts].
  *
- * The readings are the ones the machine's shipper writes - see the `vector_service` role - so a
- * deployment whose machine predates that shipper has none, and answers a window of empty charts
- * rather than an error.
+ * The readings come from the server's shipper (see the `vector_service` role), so a deployment
+ * whose server predates it answers empty charts rather than an error.
  *
- * Every chart is asked for on the same [TimeSeriesGrid], so the buckets line up across them by
- * construction and the view can render one axis for all of them.
+ * Every chart is asked for on the same [TimeSeriesGrid], so the buckets line up and the view
+ * renders one axis for all of them.
  */
 @Service
 class DeploymentMetricsService(
@@ -111,8 +108,8 @@ class DeploymentMetricsService(
 
     /**
      * A series on the shared grid. A point is filed under the bucket it falls in, and a bucket the
-     * store answered nothing for stays null - a gap in a machine's readings is the machine having
-     * been down or not yet shipping, which a zero would misreport as idle.
+     * store answered nothing for stays null: a gap means the server was down or not yet shipping,
+     * which a zero would misreport as idle.
      */
     private fun MetricSeries.toLine(
         line: MetricLineDefinition,
@@ -125,9 +122,9 @@ class DeploymentMetricsService(
 
     companion object {
         /**
-         * Shortest window a rate is computed over: four samples at the interval the `vector_service`
-         * role defaults to, so a counter still has something to differentiate on the 15 minute view.
-         * It costs nothing where the buckets are already wider - the window is the bucket then.
+         * Shortest window a rate is computed over: four samples at the `vector_service` default
+         * interval, so a counter still has something to differentiate on the 15 minute view. Where
+         * the buckets are wider, the window is the bucket.
          */
         val MIN_RATE_WINDOW: Duration = Duration.ofMinutes(2)
     }

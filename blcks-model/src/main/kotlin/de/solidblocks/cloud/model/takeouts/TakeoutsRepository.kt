@@ -41,15 +41,13 @@ class TakeoutsRepository(
     private val entityStatusRepository: EntityStatusRepository,
 ) : BaseRepository<TakeoutEntity, TakeoutId>(dsl) {
     /**
-     * Throws when the deployment already has an unfinished takeout -
-     * `idx_takeouts_deployment_pending` is what enforces that, so two racing requests
-     * cannot both insert. Callers turn the violation into "here is the pending one".
+     * Throws when the deployment already has an unfinished takeout, which
+     * `idx_takeouts_deployment_pending` enforces, so two racing requests cannot both insert.
+     * Callers turn the violation into the pending takeout.
      *
-     * Only the active deployment holds data to export, and one whose undeploy was asked for is
-     * about to lose it, so both are refused. The deployment row is held `FOR KEY SHARE` - the lock
-     * the insert takes through its foreign key anyway - which a deletion request's `FOR UPDATE`
-     * waits on, so the request cannot land between the check and the insert. `TakeoutService`
-     * refuses first with its own error; this is the safety net.
+     * Only an active deployment holds data to export, and one with an undeploy request is about to
+     * lose it, so both are refused. The deployment row is held `FOR KEY SHARE`, which a deletion
+     * request's `FOR UPDATE` waits on. `TakeoutService` refuses first; this is the safety net.
      */
     @Transactional
     fun create(
@@ -97,9 +95,8 @@ class TakeoutsRepository(
     }
 
     /**
-     * The one query; every accessor below narrows it with a filter. The deployment's tenant
-     * is the tenant of its service and environment alike (see DeploymentsRepository.list),
-     * so a takeout is read under that one tenant.
+     * The one query; every accessor below narrows it with a filter. A deployment's tenant is the
+     * tenant of its service and environment alike, so a takeout is read under that one tenant.
      */
     override fun list(
         permissions: ResourcePermissions,
@@ -158,9 +155,8 @@ class TakeoutsRepository(
     ) = list(permissions, DEPLOYMENTS.SERVICE.eq(service.uuid))
 
     /**
-     * The deployment's unfinished takeout, if it has one; at most one by index. Read off
-     * `pending` rather than the status: it is the column the index enforces, so a row that
-     * still holds the slot is found even if its status row went missing.
+     * The deployment's unfinished takeout, if it has one; at most one by index. Read off `pending`
+     * rather than the status, because that is the column the index enforces.
      */
     fun pending(
         deployment: DeploymentId,
@@ -232,13 +228,12 @@ class TakeoutsRepository(
         }
 
     /**
-     * Compare-and-set, now spanning two tables: the takeout's own columns and its status row in
-     * the append-only `entity_status`, which cannot carry the conditional update a status column
-     * allowed. `for update` on the takeout row is what replaces it - two workers queue on the
-     * row, and the loser reads the status the winner just wrote and gets false back.
+     * Compare-and-set over two tables: the takeout's own columns and its row in the append-only
+     * `entity_status`, which carries no conditional update. `for update` on the takeout row
+     * replaces it, so two workers queue and the loser reads what the winner wrote.
      *
      * The callers are annotated rather than this method: a private call inside the bean does not
-     * pass the proxy, so the transaction the lock is held in has to be opened one level up.
+     * pass the proxy, so the transaction is opened one level up.
      */
     private fun transition(
         id: TakeoutId,

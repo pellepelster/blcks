@@ -12,13 +12,12 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * The database half of a registration: the tenant and its first user, created together so a
- * failure leaves neither behind. [RegistrationService] compensates the Keycloak half around it.
+ * The database half of a registration: the tenant and its first user, created together so a failure
+ * leaves neither behind. [RegistrationService] compensates the Keycloak half.
  *
- * The entry for the user is written here and not in [UserService], which is the service that owns
- * the user: [ActivityLogService] resolves the acting user through [UserService], so a user service
- * that writes entries makes a cycle that the container cannot build. This is the only place that
- * makes a user row, so the entry is still written where the row is made.
+ * The activity log entry is written here rather than in [UserService], which owns the user:
+ * [ActivityLogService] resolves the acting user through [UserService], so a user service that wrote
+ * entries would be a cycle. This is the only place that makes a user row.
  */
 @Component
 class TenantProvisioner(

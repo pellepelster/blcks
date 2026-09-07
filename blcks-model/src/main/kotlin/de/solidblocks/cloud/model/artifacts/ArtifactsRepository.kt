@@ -30,18 +30,16 @@ import org.springframework.transaction.annotation.Transactional
 
 /**
  * Artifact rows. Unlike [de.solidblocks.cloud.model.secrets.SecretsRepository], artifacts are
- * surfaced by user-driven queries - they are listed and downloaded through the API - so every
- * read carries [ResourcePermissions] like the other entity repositories.
+ * listed and downloaded through the API, so every read carries [ResourcePermissions].
  */
 @Repository
 class ArtifactsRepository(
     dsl: DSLContext,
 ) : BaseRepository<ArtifactEntity, ArtifactId>(dsl) {
     /**
-     * Inserts the next generation of [type] for [scope]. The generation is read and written
-     * in one transaction, with `idx_artifacts_scope_generation` as the backstop: two
-     * concurrent uploads cannot end up sharing a generation, and with it a blob path - the
-     * loser's insert fails instead.
+     * Inserts the next generation of [type] for [scope]. The generation is read and written in one
+     * transaction, with `idx_artifacts_scope_generation` as the backstop, so two concurrent uploads
+     * cannot share a generation and a blob path.
      */
     @Transactional
     fun <ID : EntityId> create(
@@ -87,10 +85,9 @@ class ArtifactsRepository(
     }
 
     /**
-     * The one query; every accessor below narrows it with a filter. An artifact belongs to
-     * its scope entity's tenant, which is reached through the service's resource group -
-     * the same path [de.solidblocks.cloud.model.services.ServicesRepository] reads a service
-     * under.
+     * The one query; every accessor below narrows it with a filter. An artifact belongs to its
+     * scope entity's tenant, reached through the service's resource group, the path
+     * [de.solidblocks.cloud.model.services.ServicesRepository] reads a service under.
      */
     override fun list(
         permissions: ResourcePermissions,
@@ -145,10 +142,9 @@ class ArtifactsRepository(
     ) = list(type, scope, permissions).firstOrNull()
 
     /**
-     * Whether a configuration version of its service still references [id]; deleting one that is
-     * referenced is refused. Answered from the link table rather than from the configuration
-     * documents themselves: which json key holds an artifact is a service type's business, and
-     * this layer has no way to know it.
+     * Whether a configuration version of its service still references [id], which refuses a delete.
+     * Answered from the link table, because which json key holds an artifact is a service type's
+     * business.
      */
     fun isReferenced(id: ArtifactId) = dsl.fetchExists(SERVICE_ARTIFACTS, SERVICE_ARTIFACTS.ARTIFACT.eq(id.uuid))
 
@@ -166,10 +162,9 @@ class ArtifactsRepository(
             .toSet()
 
     /**
-     * Deletes the row outright - there is no soft delete, because the blob goes with it and
-     * a row pointing at bytes that are gone is worse than no row. Refuses while a configuration
-     * version references it; `fk_service_artifacts_artifact` would reject it anyway, this just
-     * says why.
+     * Deletes the row outright. There is no soft delete, because the blob goes with it and a row
+     * pointing at bytes that are gone is worse than no row. Refuses while a configuration version
+     * references it; `fk_service_artifacts_artifact` would reject it anyway, this says why.
      */
     @Transactional
     fun delete(id: ArtifactId): Boolean {

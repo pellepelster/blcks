@@ -9,10 +9,9 @@ import java.security.PublicKey
 /**
  * Accepts [expected] and nothing else, and keeps what it turned down.
  *
- * The library's own required-key verifier answers yes or no, and the session that fails after a no
- * carries no trace of why. A caller that probes machines on a timer has to tell "did not answer"
- * from "answered as somebody else", so the key that was offered is kept here for [SSHClient] to
- * report with. See [HostKeyMismatchException].
+ * The library's own required-key verifier answers yes or no, and the failed session says nothing
+ * about why. A caller probing on a timer has to tell no answer from a wrong answer, so the key that
+ * was offered is kept here for [SSHClient]. See [HostKeyMismatchException].
  */
 internal class RecordingPinnedKeyVerifier(
     private val expected: PublicKey,

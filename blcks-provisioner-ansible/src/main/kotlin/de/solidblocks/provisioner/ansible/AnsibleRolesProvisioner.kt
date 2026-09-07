@@ -37,11 +37,10 @@ import kotlin.reflect.KClass
 /**
  * Applies roles and reports what ansible did back to the controller.
  *
- * Where to report and what to file it under are the run's properties, not the resource's or this
- * provisioner's: one provisioning run covers a whole resource group, every event it produces
- * belongs to the same deployment, and the callback authenticates as that deployment's machine. So
- * both arrive as run attributes on the contexts - [AnsibleRun] for the reporting, [PreviousRun]
- * for the diff - and a resource says only which roles to apply.
+ * Where to report and what to file it under belong to the run, not to a resource: one run covers a
+ * whole resource group and every event belongs to the same deployment. Both arrive as run
+ * attributes on the contexts - [AnsibleRun] for the reporting, [PreviousRun] for the diff - and a
+ * resource says only which roles to apply.
  */
 @Component
 class AnsibleRolesProvisioner(
@@ -59,25 +58,21 @@ class AnsibleRolesProvisioner(
     ): AnsibleRolesRuntime? = null
 
     /**
-     * Ansible-playbook has no plan mode, so the machine's state cannot be diffed - but what was
-     * applied to the machine last can be read back off it. Every run writes a marker per role,
-     * holding a fingerprint of the role and its inputs (see [RoleMarkers]); this compares the
-     * markers the machine carries against the ones the roles about to be applied would leave.
+     * ansible-playbook has no plan mode, so the machine's state cannot be diffed, but what was
+     * applied last can be read back off it. Every run writes a marker per role holding a
+     * fingerprint of the role and its inputs (see [RoleMarkers]); this compares the markers the
+     * machine carries against the ones the roles would leave.
      *
-     * That is what answers a machine which was deleted and created again: it carries no markers,
-     * however cleanly the roles ran on the machine before it. It also answers a role whose inputs
-     * changed - a rotated password, a new port - which no record of runs can.
+     * That answers a machine which was deleted and created again, and a role whose inputs changed
+     * - a rotated password, a new port - which no record of runs can.
      *
-     * A machine that cannot be asked - no address yet, ssh not answering - says nothing either
-     * way, and the recorded run decides instead, as it did before there were markers: a clean run
-     * is up to date, a failed one has changes so it is retried rather than papered over, no run at
-     * all means the roles are missing outright. A failed run has changes whatever the markers say,
-     * because the markers a failed run left are the ones of the run before it.
+     * A machine that cannot be asked says nothing either way, and the recorded run decides: a
+     * clean run is up to date, a failed one has changes and is retried, no run means the roles are
+     * missing. A failed run has changes whatever the markers say, because they are the ones of the
+     * run before it.
      *
-     * A machine that answers as somebody else is the one case that is neither: falling back to the
-     * recorded run would report the roles up to date on the strength of a run against a machine
-     * that is gone, and nothing downstream would ever say why the deployment stopped moving. That
-     * is an error, and it names the machine standing in the way.
+     * A machine that answers as somebody else is an error: falling back to the recorded run would
+     * report the roles up to date on the strength of a run against a machine that is gone.
      */
     override suspend fun diff(
         resource: AnsibleRoles,
@@ -130,8 +125,8 @@ class AnsibleRolesProvisioner(
         }
 
     /**
-     * What the machine says about the roles applied to it, or why that could not be settled -
-     * which is not the same as a machine that answered with nothing.
+     * What the machine says about the roles applied to it, or why that could not be settled, which
+     * is not the same as a machine that answered with nothing.
      */
     private suspend fun markerOutcome(
         resource: AnsibleRoles,
@@ -176,8 +171,7 @@ class AnsibleRolesProvisioner(
 
     /**
      * Where this deployment's markers live on the machine. Several deployments can apply roles to
-     * one machine, so the deployment the run belongs to is the scope; a run with nobody to answer
-     * to has only the resource to name itself by.
+     * one machine, so the deployment is the scope; a run without one names itself by its resource.
      */
     private fun markerScope(
         resource: AnsibleRoles,
@@ -226,14 +220,12 @@ class AnsibleRolesProvisioner(
     override val destroysWithoutLookup = true
 
     /**
-     * Takes the roles off the machine again (see [Ansible.removeRoles]) and removes the markers
-     * they were recorded under, so a later diff reads them as missing rather than as applied.
+     * Takes the roles off the machine (see [Ansible.removeRoles]) and removes their markers, so a
+     * later diff reads them as missing.
      *
-     * A machine that is gone took the roles with it: that is a removal that went through. A lookup
-     * that carries no resource cannot remove anything, and fails rather than report a removal
-     * that never ran. Everything else that keeps the run from reaching the machine - roles that
-     * cannot be assembled, a machine that does not answer - fails too, and is retried by the next
-     * run.
+     * A machine that is gone took the roles with it, which is a removal that went through.
+     * Everything else that keeps the run from reaching the machine fails and is retried by the
+     * next run.
      */
     override suspend fun destroy(
         lookup: AnsibleRolesLookup,
@@ -287,16 +279,12 @@ class AnsibleRolesProvisioner(
         }
     }
 
-    /**
-     * Every playbook line under the machine it ran against: several servers apply roles at once,
-     * and the run is only findable in the log if its lines say which.
-     */
+    /** Every playbook line under the machine it ran against, because several servers apply at once. */
     private fun playbookLog(resource: AnsibleRoles): (String) -> Unit = { line -> logger.info { "[${resource.server.name}] $line" } }
 
     /**
-     * Opens the machine for a run, the same way for an apply and a removal: its address, a wait
-     * for ssh, and the key on disk for as long as [block] runs. [block]'s own result is the run's;
-     * an exception it did not catch is a failure that names the machine.
+     * Opens the machine for a run, the same way for an apply and a removal: its address, a wait for
+     * ssh, and the key on disk while [block] runs. An uncaught exception names the machine.
      */
     private fun <T> onMachine(
         resource: AnsibleRoles,

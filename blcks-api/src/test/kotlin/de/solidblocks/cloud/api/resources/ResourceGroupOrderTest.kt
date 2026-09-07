@@ -6,12 +6,11 @@ import org.junit.jupiter.api.Test
 
 /**
  * What decides the order a group is diffed and applied in: a resource comes after everything it
- * depends on, whether it named that dependency directly or through a lookup.
+ * depends on, named directly or through a lookup.
  *
- * The lookup case is the one worth pinning down. A lookup is a vertex of its own - it is not the
- * resource it stands for - so the edge only exists because the lookup is resolved against the
- * group. Everything applied on a machine depends on it that way, so if that resolution missed, a
- * machine would be diffed after the things that are meant to sit on it.
+ * The lookup case is the one worth pinning down. A lookup is a vertex of its own, so the edge
+ * exists only because the lookup resolves against the group. Everything applied on a machine
+ * depends on it that way, and a missed resolution would diff the machine last.
  */
 class ResourceGroupOrderTest {
     private class MachineRuntime : BaseInfrastructureResourceRuntime()

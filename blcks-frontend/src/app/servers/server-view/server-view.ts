@@ -7,17 +7,16 @@ import { EntityOverviewPanel, formatDisk, formatMemory, RequestState } from '../
 import { ServerStore } from '../server-store';
 
 /**
- * Read-only shell for one machine, like the domain view: title, what the machine is, then a
- * secondary navigation whose tabs are child routes - `sbom` is what it has installed, and
- * `activity-log` is what blcks did to it (see servers.routes.ts).
+ * A read-only shell for one server, like the domain view: title, what the server is, then a
+ * secondary navigation whose tabs are child routes - `sbom` is what it has installed,
+ * `activity-log` what blcks did to it (see servers.routes.ts).
  *
- * The {@link EntityOverviewPanel} carries what the machine is doing - what the diff and apply jobs
- * last recorded, and whether it answered its last health check. It shows no dates: a server sends
- * none over the wire, and the panel leaves that line out rather than rendering it empty. The shape
- * of the machine stays in the header's subtitle.
+ * The {@link EntityOverviewPanel} carries what the server is doing: what the diff and apply jobs
+ * last recorded, and its last health check. It shows no dates, because a server sends none. The
+ * shape of the machine stays in the header's subtitle.
  *
- * The server is read once by {@link ServerStore}, which this component provides, so the tabs below
- * render from what this shell already loaded.
+ * {@link ServerStore}, which this component provides, reads the server once, so the tabs render
+ * from what the shell loaded.
  */
 @Component({
   selector: 'blcks-server-view',

@@ -24,10 +24,9 @@ class EntityHealthRepository(
         "latest_health",
     ) {
     /**
-     * Maps the [latestFields] of a joined [record] to a [HealthEntity], falling back to
-     * the default `unknown` health when the LEFT JOIN produced no matching row. The fallback is
-     * deterministic (entity-derived id, epoch timestamp) so re-reads of the same entity compare
-     * equal - the guarantee `ModelConstants.modelNow` exists for.
+     * Maps the [latestFields] of a joined [record] to a [HealthEntity], falling back to `unknown`
+     * when the LEFT JOIN found no row. The fallback is deterministic - entity-derived id, epoch
+     * timestamp - so re-reads of one entity compare equal.
      */
     fun toHealthOrDefault(
         record: Record,
@@ -69,9 +68,8 @@ class EntityHealthRepository(
         }
 
     /**
-     * Whether [id] was healthy at least once. A child's health check waits for this instead of the
-     * parent's current health: while the parent comes up for the first time the child cannot answer
-     * yet, and probing it then records an unhealthy that says nothing about the child.
+     * Whether [id] was healthy at least once. A child's health check waits for this rather than the
+     * parent's current health, because a child cannot answer while its parent first comes up.
      */
     fun wasEverHealthy(id: EntityId) = wasEverHealthy(id.uuid)
 

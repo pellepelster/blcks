@@ -1,12 +1,11 @@
 package de.solidblocks.base
 
 /**
- * The cadences of one entity type's recurring jobs. Every type owning jobs configures its own
- * under `solidblocks.<type>`, so a slow diff on one type does not force the same interval on
- * the rest.
+ * The cadences of one entity type's recurring jobs. Every type with jobs configures its own under
+ * `solidblocks.<type>`, so a slow diff on one type does not set the interval for the rest.
  *
- * A type without a health check job - deployments - still inherits the health check intervals;
- * one shape for every type is worth more than the two properties it leaves unread.
+ * A type without a health check job still inherits the health check intervals; one shape for every
+ * type is worth the two unread properties.
  */
 open class JobConfiguration(
     /** Seconds between diffs of an entity against its provider. */

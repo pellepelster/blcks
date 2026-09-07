@@ -20,14 +20,12 @@ enum class StorageType(
 }
 
 /**
- * The vocabulary the storage layout is spelled in: the directory names, and the one renderer
- * of a tenant scoped path. It lives here because the blob store and `ModelConstants` both have
- * to name the same directories, and two implementations of one layout can disagree - which puts
- * a reader at a path the writer never wrote to.
+ * The vocabulary the storage layout is spelled in: the directory names, and the one renderer of a
+ * tenant scoped path. Here, because the blob store and `ModelConstants` both name the same
+ * directories and two implementations of one layout can disagree.
  *
- * The two storage roots are rendered here as well, because an ansible role has to be given the
- * root it prepares and cannot reach `ModelConstants`. Everything below a root is assembled in
- * `ModelConstants` alone; this object only names the parts those paths are assembled from.
+ * The two storage roots are rendered here as well, because an ansible role is given the root it
+ * prepares and cannot reach `ModelConstants`. Everything below a root is assembled there.
  */
 object StorageConstants {
     /** Mount point of every storage type: `/storage/<type>`. */
@@ -58,9 +56,8 @@ object StorageConstants {
     const val S3_UPLOADS_DIRECTORY = "uploads"
 
     /**
-     * An entity's uploaded artifacts, below its own directory - deliberately outside
-     * [SERVICE_S3_DIRECTORY], so nothing here is ever served without going through the
-     * authenticated API.
+     * An entity's uploaded artifacts, below its own directory and outside [SERVICE_S3_DIRECTORY],
+     * so nothing here is served without the authenticated API.
      */
     const val ARTIFACTS_DIRECTORY = "artifacts"
 
@@ -83,9 +80,8 @@ object StorageConstants {
     const val VICTORIALOGS_DIRECTORY = "victorialogs"
 
     /**
-     * The platform's own static files, which the ingress caddy serves at
-     * `static.<root domain>`. Belongs to no tenant, and is filled by the
-     * `blcks_static` ansible role rather than by a running service.
+     * The platform's own static files, which the ingress caddy serves at `static.<root domain>`.
+     * Belongs to no tenant, and the `blcks_static` ansible role fills it.
      */
     const val STATIC_DIRECTORY = "static"
 
@@ -109,9 +105,9 @@ object StorageConstants {
         }
 
     /**
-     * A tenant scoped path as its segments: the tenant, then a `<kind>/<resource id>` pair per
-     * owning entity, then whatever hangs below. The single rendering of the tenant tree - the
-     * blob store addresses files with it, and a machine path is this below a storage root.
+     * A tenant scoped path as its segments: the tenant, a `<kind>/<resource id>` pair per owning
+     * entity, then whatever hangs below. The one rendering of the tenant tree: the blob store
+     * addresses files with it, and a server path is this below a storage root.
      */
     fun tenantPath(
         tenant: TenantResourceId,

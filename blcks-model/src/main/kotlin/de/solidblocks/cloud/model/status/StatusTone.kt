@@ -8,12 +8,11 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * The coarse classification every entity-specific status enum maps onto. Statuses differ per
- * entity, but the handful of things that have to reason about one without knowing the entity -
- * job gating, activity log severity, the color the frontend paints - only ever need this.
+ * entity, but what has to reason about one without knowing the entity - job gating, activity log
+ * severity, the colour the frontend paints - needs only this.
  *
- * [pending] and [working] are deliberately apart: a diff that found changes leaves work that has
- * to be done, an apply that is running is work being done right now. Telling them apart is the
- * whole point of a tone, since nothing outside the entity knows its status vocabulary.
+ * [pending] and [working] are apart: a diff that found changes leaves work to do, an apply that
+ * runs is work being done now.
  */
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class StatusTone {
@@ -38,9 +37,9 @@ interface EntityStatusValue {
 }
 
 /**
- * Binds an entity to the one status enum ever written for it. `entity_status` is a single table
- * keyed by a bare uuid, so nothing at the storage layer stops a writer from recording a value the
- * reader cannot parse back - this typing is the only thing that keeps the two ends in agreement.
+ * Binds an entity to the one status enum written for it. `entity_status` is a single table keyed by
+ * a bare uuid, so nothing at the storage layer stops a writer recording a value the reader cannot
+ * parse; this typing is what keeps the two ends in agreement.
  */
 interface HasEntityStatus<S> where S : Enum<S>, S : EntityStatusValue {
     val statusType: KClass<S>
@@ -56,8 +55,8 @@ fun <S> statusValueOf(
 
 /**
  * A parent reference paired with its status enum. A job gates on a parent whose entity type it has
- * no static handle on, so the enum has to travel with the reference; [statusOf] keeps the type
- * parameter from leaking to the call site.
+ * no static handle on, so the enum travels with the reference; [statusOf] keeps the type parameter
+ * off the call site.
  */
 class ParentStatusReference<S>(
     val reference: NamedResourceEntityReference<*, *, *>,

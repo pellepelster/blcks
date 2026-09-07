@@ -95,9 +95,9 @@ class DeploymentServiceTest
         ) { executableJarBytes(marker).inputStream() }
 
         /**
-         * A java-spring service with an application selected, which is a type that runs on a
-         * server of its own - so the first deployment of it has to name a server type. It keeps
-         * the artifact, because every version this service is deployed at has to carry one.
+         * A java-spring service with an application selected. The type runs on a server of its own,
+         * so its first deployment names a server type. It keeps the artifact, because every version
+         * it is deployed at carries one.
          */
         private data class Deployable(
             val service: ServiceId,
@@ -130,8 +130,8 @@ class DeploymentServiceTest
 
         /**
          * Goes through ServiceService, not the repository: writing the configuration and linking
-         * the artifacts it references is one transaction there, and the link is what the test is
-         * about. Returns the version it wrote, so no test hard-codes the version sequence.
+         * the artifacts it references is one transaction there. Returns the version it wrote, so
+         * no test hard-codes the sequence.
          */
         private fun writeConfiguration(
             service: ServiceId,
@@ -147,10 +147,9 @@ class DeploymentServiceTest
         }
 
         /**
-         * A new configuration version straight through the repository: the tests below need the
-         * version to differ (an environment refuses the version it already runs), not the managers'
-         * update hooks - PagesService deploys from its own, which would be the redeployment under
-         * test.
+         * A new configuration version straight through the repository. The tests below need the
+         * version to differ, not the managers' update hooks: PagesService deploys from its own,
+         * which would be the redeployment under test.
          */
         private fun bumpVersion(service: ServiceId): Int {
             servicesRepository.update(service, mapOf("image" to randomName("nginx")), adminPermissions())
@@ -453,9 +452,8 @@ class DeploymentServiceTest
         }
 
         /**
-         * The machine is the pair's, so a redeployment reads it back rather than inheriting it from
-         * the deployment it supersedes. That is what makes the pin the only answer to which machine
-         * a service runs on in an environment.
+         * The server belongs to the pair, so a redeployment reads it back rather than inheriting it
+         * from the deployment it supersedes.
          */
         @Test
         fun `a redeployment lands on the machine the pair is pinned to`(modelTestbed: ModelTestbed) {
@@ -578,9 +576,9 @@ class DeploymentServiceTest
         }
 
         /**
-         * The version is the whole of what a deployment says: version 1 was saved with one jar and
-         * one setting, version 2 with another, and deploying version 1 resolves to version 1's pair
-         * - not to whatever the service points at now. The deployment row itself names no artifact.
+         * The version is all a deployment says: version 1 was saved with one jar and setting,
+         * version 2 with another, and deploying version 1 resolves to version 1's pair. The
+         * deployment row names no artifact.
          */
         @Test
         fun `the version a deployment pins determines the artifact it runs`(modelTestbed: ModelTestbed) {
@@ -607,9 +605,8 @@ class DeploymentServiceTest
         }
 
         /**
-         * Saving a version is what protects its jar, not deploying one - so both saved jars survive
-         * here, while one that was only ever uploaded stays free to go. Every saved version keeps
-         * its jar alive, which is the deliberate cost of the link table.
+         * Saving a version protects its jar, not deploying one, so both saved jars survive here
+         * while one that was only uploaded stays free to go.
          */
         @Test
         fun `a jar a saved version references cannot be deleted`(modelTestbed: ModelTestbed) {
@@ -797,9 +794,8 @@ class DeploymentServiceTest
         }
 
         /**
-         * A postgres instance in the same resource group, which is what a java-spring service is
-         * allowed to link to. Deployed only when [serverType] is given, so a test can also have a
-         * target that exists but runs nowhere.
+         * A postgres instance in the same resource group, which a java-spring service may link to.
+         * Deployed only when [serverType] is given, so a target can exist and run nowhere.
          */
         private fun linkTarget(
             resourceGroup: ResourceGroupId,

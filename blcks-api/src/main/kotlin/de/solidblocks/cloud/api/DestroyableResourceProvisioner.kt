@@ -4,11 +4,10 @@ import de.solidblocks.cloud.api.resources.BaseResourceLookup
 
 interface DestroyableResourceProvisioner<LookupType : BaseResourceLookup<*>> {
     /**
-     * Whether [destroy] is to be asked even when the lookup resolves to nothing. False by default:
-     * what is not there needs no removal, and a destroy over a whole group skips it. True for a
-     * provisioner whose resources leave no state a lookup can find - roles applied to a machine -
-     * so its [destroy] is the only thing that can say whether there is something to remove, and
-     * has to answer true for a machine that carries nothing of it.
+     * Whether [destroy] is asked even when the lookup resolves to nothing. False by default,
+     * because what is not there needs no removal. True for a provisioner whose resources leave no
+     * state a lookup finds, such as roles on a machine: its [destroy] is then the only thing that
+     * can say whether there is something to remove.
      */
     val destroysWithoutLookup: Boolean get() = false
 

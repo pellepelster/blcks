@@ -38,11 +38,11 @@ import java.net.URI
 import java.util.concurrent.TimeUnit
 
 /**
- * Owns the Caddy configuration for the blcks hosts. Caddy serves one config document, so it is always
- * rebuilt as a whole and pushed with `updateApps`. Unless `solidblocks.ssl-disable` is set the hosts
- * are served over https with certificates obtained from Let's Encrypt.
+ * Owns the Caddy configuration for the blcks hosts. Caddy serves one config document, so it is
+ * rebuilt as a whole and pushed with `updateApps`. Unless `solidblocks.ssl-disable` is set, the
+ * hosts are served over https with Let's Encrypt certificates.
  *
- * Caddy being unavailable is logged, not fatal: the backend stays usable on its own port, and local
+ * An unavailable Caddy is logged, not fatal: the backend stays usable on its own port, and local
  * development may run without the Caddy container.
  */
 @Component
@@ -66,10 +66,9 @@ class CaddyProxyManager(
     @Value("\${caddy.access-log-file:/var/log/caddy/access.log}")
     private val accessLogFile: String,
     /**
-     * Directory the platform's own static files are served from, as seen *inside Caddy*. An
-     * environment fills it with the `blcks_static` ansible role and mounts it into the Caddy
-     * container at the same path, so the default is what a deployed environment serves (see
-     * doc/architecture/STORAGE.md).
+     * Directory the platform's own static files are served from, as seen *inside Caddy*. The
+     * `blcks_static` ansible role fills it and mounts it at the same path, so the default is what
+     * a deployed environment serves (see doc/architecture/STORAGE.md).
      */
     @Value("\${solidblocks.static-dir:/storage/volume/data/static}")
     private val staticDir: String,
@@ -91,10 +90,7 @@ class CaddyProxyManager(
 
     val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
 
-    /**
-     * A signed upload is not replayed against the redirect an http endpoint would answer with, so this
-     * has to carry https right away.
-     */
+    /** A signed upload is not replayed against an http redirect, so this carries https already. */
     val s3Endpoint: String get() = "${baseConfiguration.scheme()}://$s3Host"
 
     fun pageHost(
@@ -103,10 +99,9 @@ class CaddyProxyManager(
     ) = "$pageName.$tenantName.${baseConfiguration.rootDomain}"
 
     /**
-     * Directory the page's uploaded files live in, as seen by Caddy. The layout below the root
-     * is the one the storage backend writes (see PageBucketPathResolver); both views only differ
-     * in their root ([S3Properties.dataDirWeb] vs `dataDir`), which is why the root is the only
-     * thing passed in here.
+     * Directory the page's uploaded files live in, as seen by Caddy. The layout below the root is
+     * what the storage backend writes (see PageBucketPathResolver); only the root differs
+     * ([S3Properties.dataDirWeb] vs `dataDir`), so it is the only parameter.
      */
     fun pageRoot(
         tenantResourceId: TenantResourceId,
@@ -130,10 +125,9 @@ class CaddyProxyManager(
     }
 
     /**
-     * Periodic self-healing push: covers the startup race (caddy not yet up when
-     * the [reconcileOnStartup] push ran) and a restarted caddy, which boots from
-     * its default Caddyfile and has lost every pushed site. The push is
-     * idempotent, so repeating it is cheap; logging only reports changes.
+     * Periodic self-healing push: covers caddy not yet up during [reconcileOnStartup], and a
+     * restarted caddy, which boots from its default Caddyfile. The push is idempotent; logging
+     * reports changes only.
      */
     @Scheduled(
         initialDelayString = "\${caddy.reconcile-interval-seconds:30}",
@@ -156,8 +150,7 @@ class CaddyProxyManager(
         val config = config(pages)
         try {
             caddyManager.updateApps(config)
-            // logging sits next to apps rather than inside it, so updateApps does not
-            // carry it and the access log would silently never be configured
+            // logging sits beside apps, so updateApps does not carry it
             caddyManager.updateLogging(config)
             if (lastAttemptFailed || config != lastPushed) {
                 logger.info { "configured caddy at '${caddyManager.adminUrl}' for '$apiHost', '$idpHost' and ${pages.size} page(s)" }
@@ -168,8 +161,7 @@ class CaddyProxyManager(
             logger.warn(e) { "caddy at '${caddyManager.adminUrl}' rejected the configuration" }
             lastAttemptFailed = true
         } catch (e: Exception) {
-            // expected while caddy is still starting; only the first failure warns,
-            // the periodic reconcile keeps retrying quietly
+            // expected while caddy starts; only the first failure warns, the reconcile retries
             val message =
                 { "caddy at '${caddyManager.adminUrl}' is not reachable (${e.message}), retrying periodically" }
             if (lastAttemptFailed) logger.debug(message) else logger.warn(message)
@@ -192,11 +184,10 @@ class CaddyProxyManager(
                     rollKeep = ACCESS_LOG_ROLL_KEEP,
                     rollKeepDays = ACCESS_LOG_ROLL_KEEP_DAYS,
                 )
-                // client addresses are personal data: truncating them as they are encoded
-                // keeps full addresses off disk entirely, rather than scrubbing them later
+                // client addresses are personal data; truncated as they are encoded, so a full
+                // address never reaches the disk
                 maskIpAddresses(ipv4Cidr = IP_LOG_MASK_V4, ipv6Cidr = IP_LOG_MASK_V6)
-                // the s3 host answers presigned urls, which carry their credentials in the
-                // query string - logging those verbatim would write working keys to disk
+                // presigned urls carry their secret in the query string
                 deleteQueryParameters(*REDACTED_QUERY_PARAMETERS)
             }
 
@@ -204,18 +195,15 @@ class CaddyProxyManager(
                 enableAccessLog()
 
                 if (baseConfiguration.sslDisable) {
-                    // no certificate can be issued for a domain without public dns, and
-                    // caddy would otherwise redirect every request to https
+                    // no certificate without public dns, and caddy would redirect to https
                     listen(":80")
                     disableAutomaticHttps()
                 } else {
                     listen(":80", ":443")
 
-                    // this server answers both ports, so caddy adds no redirects of its
-                    // own: without this route the host routes below would serve plain
-                    // http just as well as https. It comes first and is terminal, so
-                    // nothing is ever served over http (the acme http challenge is
-                    // answered by caddy before the routes and is not affected).
+                    // this server answers both ports, so caddy adds no redirect of its own.
+                    // First and terminal, so nothing is served over http. Caddy answers the acme
+                    // http challenge before the routes, so it is not affected.
                     route {
                         protocol("http")
                         redirect("https://{http.request.host}{http.request.uri}")
@@ -223,9 +211,8 @@ class CaddyProxyManager(
                     }
                 }
 
-                // no active health checks on the routes proxying to this application:
-                // it pushes this config, so it is up, and a dial failure still routes
-                // into the maintenance error page below
+                // no active health checks: this application pushes the config, so it is up, and
+                // a dial failure still routes into the maintenance page below
                 route {
                     host(apiHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
@@ -236,26 +223,19 @@ class CaddyProxyManager(
                 route {
                     host(s3Host)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
-                    // the S3 API is mounted under /s3 in the application, but clients
-                    // address buckets at the root of this host
+                    // the S3 API is under /s3, but clients address buckets at the host root
                     rewrite("$S3_PATH_PREFIX{http.request.uri}")
                     reverseProxy(upstream())
                     terminal()
                 }
 
                 // Keycloak's administrative surface is not served to the internet: the admin
-                // console and rest api, and the master realm the admin account lives in. Whoever
-                // holds the admin password would otherwise administer every realm from anywhere,
-                // and the login form is an online target for guessing it.
+                // console, the admin rest api, and the master realm the admin account lives in.
                 //
                 // First and terminal, so it is answered before the proxy route below. The realms
-                // the platform actually uses are untouched: the console and the cli log in through
-                // `realms/blcks`, and the controller reaches keycloak on the container network
-                // rather than through this host at all.
-                //
-                // The one caller that needs what this blocks is the terraform config stack, which
-                // manages the realm and its clients. It reaches keycloak through an ssh tunnel to
-                // this machine instead - see `mise env:dev:keycloak:tunnel`.
+                // the platform uses are untouched; the controller reaches keycloak on the
+                // container network. The terraform config stack uses an ssh tunnel instead - see
+                // `mise env:dev:keycloak:tunnel`.
                 route {
                     host(idpHost)
                     path(*KEYCLOAK_ADMIN_PATHS)
@@ -274,16 +254,14 @@ class CaddyProxyManager(
                 route {
                     host(consoleHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
-                    // the console is mounted under /console in the application, but
-                    // browsers address it at the root of this host
+                    // the console is under /console, but browsers address it at the host root
                     rewrite("$CONSOLE_PATH{http.request.uri}")
                     reverseProxy(upstream())
                     terminal()
                 }
 
-                // the platform's own static files. Files only: an empty index name list stops
-                // caddy from answering a directory with an index document, and without `browse`
-                // it lists no directory either, so anything but an existing file answers 404.
+                // the platform's own static files. Files only: an empty index name list and no
+                // `browse`, so anything but an existing file answers 404.
                 route {
                     host(staticHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
@@ -291,10 +269,8 @@ class CaddyProxyManager(
                     terminal()
                 }
 
-                // nothing is served at the bare root domain, so it sends visitors to the
-                // console. Temporary on purpose: a permanent redirect is cached by
-                // browsers until it expires, which would keep sending people away from a
-                // landing page put here later.
+                // nothing is served at the bare root domain, so it redirects to the console.
+                // Temporary, because browsers cache a permanent redirect past a later change.
                 route {
                     host(baseConfiguration.rootDomain)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
@@ -303,8 +279,8 @@ class CaddyProxyManager(
                 }
 
                 pages.forEach { page ->
-                    // the page host serves the tenant's default environment; every other
-                    // environment is reached through the domains assigned to it
+                    // the page host serves the default environment; the others are reached
+                    // through the domains assigned to them
                     val hosts =
                         if (page.default) {
                             listOf(pageHost(page.tenantName, page.pageName)) + page.domains
@@ -312,8 +288,8 @@ class CaddyProxyManager(
                             page.domains
                         }
 
-                    // one route per host, all carrying the same fields: the host name alone
-                    // does not identify the page and environment behind it
+                    // one route per host, all with the same fields: a host name alone does not
+                    // identify the page and environment behind it
                     hosts.forEach { name ->
                         route {
                             host(name)
@@ -329,9 +305,8 @@ class CaddyProxyManager(
                                     indexNames = listOf("index.html"),
                                 )
                             } else {
-                                // a domain is assigned before the first rollout, so the name
-                                // resolves and its certificate is issued while there is still
-                                // nothing to serve
+                                // a domain is assigned before the first deployment, so the name
+                                // resolves while there is nothing to serve
                                 rewrite("/maintenance.html")
                                 fileServer(root = errorPagesRoot, statusCode = 503)
                             }
@@ -340,9 +315,8 @@ class CaddyProxyManager(
                     }
                 }
 
-                // an unhealthy or unreachable upstream surfaces as a proxy error;
-                // serve the maintenance page instead of a bare error. Other error
-                // statuses (e.g. a page's 404) keep caddy's default handling.
+                // an unreachable upstream surfaces as a proxy error and gets the maintenance
+                // page; other statuses keep caddy's default handling
                 errors {
                     route {
                         expression("{http.error.status_code} in [502, 503, 504]")
@@ -355,8 +329,8 @@ class CaddyProxyManager(
         }
 
     /**
-     * With KC_HEALTH_ENABLED keycloak serves readiness on its management port. An unready keycloak is
-     * marked unhealthy, so idp requests fail fast into the maintenance error route.
+     * With KC_HEALTH_ENABLED keycloak serves readiness on its management port. An unready keycloak
+     * is unhealthy, so idp requests fail fast into the maintenance route.
      */
     private fun keycloakHealthCheck() =
         CaddyActiveHealthCheck(
@@ -382,16 +356,10 @@ class CaddyProxyManager(
         const val FORBIDDEN = 403
 
         /**
-         * The paths of keycloak's administrative surface, refused on the idp host.
-         *
-         * The admin prefix and everything below it is the admin console and the admin rest api.
-         * The master realm prefix is the realm the admin account lives in, so its token endpoint -
-         * the one a password grant for that account goes through - and its account console are
-         * refused with it. Each prefix is listed twice, bare and with a wildcard, because caddy
-         * matches a path exactly.
-         *
-         * The realms the platform serves are not affected: the blcks realm keeps answering logins,
-         * tokens and the jwks the api validates against.
+         * The paths of keycloak's administrative surface, refused on the idp host: the admin
+         * console and rest api, and the master realm the admin account lives in with its token
+         * endpoint. Each prefix is listed bare and with a wildcard, because caddy matches a path
+         * exactly. The blcks realm is not affected.
          */
         val KEYCLOAK_ADMIN_PATHS = arrayOf("/admin", "/admin/*", "/realms/master", "/realms/master/*")
 
@@ -421,9 +389,8 @@ class CaddyProxyManager(
     }
 
     /**
-     * One page as one environment serves it. A page runs in more than one environment, each
-     * with its own content and its own domains, so the entry - not the service - is what a
-     * route is built from.
+     * One page as one environment serves it. A page runs in more than one environment, each with
+     * its own content and domains, so a route is built from the entry, not the service.
      */
     data class Page(
         val tenantName: String,
@@ -437,22 +404,19 @@ class CaddyProxyManager(
         /** Whether the tenant's default environment, whose content the page host serves. */
         val default: Boolean,
         /**
-         * Whether the environment runs the page. An assignment is made before the first
-         * rollout, so a host can exist with nothing behind it yet; it then answers with the
-         * maintenance page rather than with a directory that was never written.
+         * Whether the environment runs the page. A domain is assigned before the first
+         * deployment, so a host with nothing behind it answers with the maintenance page.
          */
         val deployed: Boolean,
         val logFields: Map<String, String> = emptyMap(),
     )
 
     /**
-     * An entry per page and environment that has something to serve: one the page is deployed
-     * in, one a domain is assigned to, and the tenant's default environment, which is where the
-     * page host points.
+     * An entry per page and environment that has something to serve: one the page is deployed in,
+     * one a domain is assigned to, and the tenant's default environment.
      */
     fun pages(): List<Page> {
-        // one query for all of them: pages() runs on every reconcile, so a lookup per
-        // page would scale the reconcile with the number of hosted pages
+        // one query for all: pages() runs on every reconcile
         val activeDeployments =
             deploymentService
                 .listActive(adminPermissions())
@@ -492,11 +456,10 @@ class CaddyProxyManager(
     }
 
     /**
-     * Stamped onto every access log record the page produces so they can be attributed without
-     * resolving the host name. The environment is always known - it is what the entry is - while
-     * the deployment only exists once the page has been rolled out there. The deployment is the
-     * one active when the configuration was built, so it can trail a fresh rollout by up to one
-     * reconcile interval.
+     * Stamped onto every access log record of the page, so it is attributed without resolving the
+     * host name. The environment is always known; the deployment exists only once the page is
+     * deployed there, and is the one active when the configuration was built - so it can trail a
+     * new deployment by up to one reconcile interval.
      */
     private fun logFields(
         service: ServiceEntity,

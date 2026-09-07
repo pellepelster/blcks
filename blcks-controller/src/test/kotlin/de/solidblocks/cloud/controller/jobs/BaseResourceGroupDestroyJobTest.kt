@@ -33,10 +33,9 @@ import org.springframework.context.annotation.Import
 import java.util.UUID
 
 /**
- * What the destroy job does with its group - through a real context-built [ProvisionerFactory],
- * as [BaseResourceGroupApplyJobTest] does. Two mock provisioners: [Resource2Provisioner] can
- * destroy, [Resource1Provisioner] cannot, which is the gap the job has to report rather than
- * retry.
+ * What the destroy job does with its group, through a real context-built [ProvisionerFactory] as
+ * [BaseResourceGroupApplyJobTest] does. Two mock provisioners: [Resource2Provisioner] can destroy
+ * and [Resource1Provisioner] cannot, which is the gap the job reports rather than retries.
  */
 @BackendServiceTest
 @DisableJobs

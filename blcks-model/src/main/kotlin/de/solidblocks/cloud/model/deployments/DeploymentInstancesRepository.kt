@@ -22,24 +22,21 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * The rollouts of a deployment on its machines: one row for each machine the deployment reached.
+ * One row for each server a deployment reached.
  *
- * An instance is written by [DeploymentsRepository.create] from the placement slots of the pair,
- * and it is never moved afterwards - a superseded deployment keeps its instances as the record of
- * where it ran.
+ * [DeploymentsRepository.create] writes an instance from the placement slots of the pair and never
+ * moves it, so a superseded deployment keeps the record of where it ran.
  *
- * The repository takes no permissions. An instance is read through its deployment, which is
- * permission-checked by [DeploymentsRepository].
+ * The repository takes no permissions: an instance is read through its deployment, which
+ * [DeploymentsRepository] permission-checks.
  */
 @Repository
 class DeploymentInstancesRepository(
     private val dsl: DSLContext,
 ) {
     /**
-     * Records that [deployment] rolled out to [server] as the slot [role]/[index].
-     *
-     * The resource id minted here is the identity of the ansible runs on that machine, so each
-     * machine of a deployment has its own run history.
+     * Records that [deployment] reached [server] as the slot [role]/[index]. The resource id minted
+     * here identifies the ansible runs on that server, so each server has its own run history.
      */
     @Transactional
     fun create(

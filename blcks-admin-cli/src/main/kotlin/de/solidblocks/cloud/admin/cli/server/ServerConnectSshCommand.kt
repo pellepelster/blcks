@@ -10,11 +10,11 @@ import de.solidblocks.cloud.admin.cli.callApi
 
 /**
  * Opens a shell on a server with the key the controller holds for it. The key and the ssh config
- * live in a temporary directory for exactly as long as the ssh process runs; the command's exit
- * code is ssh's own. [launch] runs the process and is only swapped out by tests.
+ * live in a temporary directory while the ssh process runs, and the command's exit code is ssh's
+ * own. [launch] runs the process and is swapped out by tests alone.
  *
  * ssh inherits this process' terminal, and without one it reads an immediate end of input and
- * exits before anything is shown - so [hasTerminal] refuses up front and says why instead.
+ * exits, so [hasTerminal] refuses up front and says why.
  */
 class ServerConnectSshCommand(
     private val launch: (List<String>) -> Int = ::runInheritingTerminal,

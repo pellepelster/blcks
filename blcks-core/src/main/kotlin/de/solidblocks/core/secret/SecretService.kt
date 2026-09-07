@@ -50,9 +50,8 @@ class SecretService(
     ): List<SecretEntity> = repository.listGenerations(type, scope)
 
     /**
-     * The number of the active generation, or null when the secret does not exist. No plaintext:
-     * a caller that only records which generation is current - a deployment pinning what it rolls
-     * out - has no business decrypting it.
+     * The number of the active generation, or null when the secret does not exist. No plaintext,
+     * because a caller that only records which generation is current need not decrypt it.
      */
     fun <ID : EntityId> activeGeneration(
         type: SecretType<ID>,
@@ -60,10 +59,9 @@ class SecretService(
     ): Int? = repository.get(type, scope)?.generation
 
     /**
-     * Re-encrypts all secrets still on an older key version with the active key, including
-     * retired generations so data encrypted with historic secret values stays decryptable.
-     * A secret that cannot be re-encrypted (missing key version, corrupt ciphertext) is
-     * logged and skipped so a single bad row does not block application startup.
+     * Re-encrypts every secret still on an older key version with the active key, retired
+     * generations included, so data encrypted with a historic value stays decryptable. A secret
+     * that cannot be re-encrypted is logged and skipped, so one bad row does not block startup.
      */
     @EventListener(ApplicationReadyEvent::class)
     fun rotateSecretKeys() {

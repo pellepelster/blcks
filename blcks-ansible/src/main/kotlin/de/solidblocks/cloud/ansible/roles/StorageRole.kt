@@ -4,22 +4,20 @@ import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 
 /**
- * Prepares the machine's storage roots - `data` and `backup` below each - and mounts
- * [volumeDevice] at the volume root. The role requires a device: a machine's storage is not
- * optional, and a root that is silently a directory on the local disk is the failure this
- * prevents.
+ * Prepares the machine's storage roots, `data` and `backup` below each, and mounts [volumeDevice]
+ * at the volume root. The role requires a device, so a root cannot silently be a directory on the
+ * local disk.
  *
- * A device path is assigned when the volume is created, so whoever builds the resource group
- * cannot state one; it is resolved from the machine when the roles are assembled.
+ * A device path is assigned when the volume is created, so it is resolved from the machine when the
+ * roles are assembled rather than stated by whoever builds the resource group.
  *
- * [volumeDir] and [localDir] are the roots of the storage layout, and the role declares no
- * default for either - a default is a path built inside the role, and the machine's roots would
- * then be spelled once there and once in the constants every other path is derived from. They
- * come from `StorageConstants`, so a caller states one only to mean something else on purpose.
+ * [volumeDir] and [localDir] are the roots of the storage layout, and the role declares no default
+ * for either, so the roots are spelled in `StorageConstants` alone. A caller states one only to
+ * mean something else.
  *
  * [localSnapshot] is the migration switch for a machine whose local storage is ephemeral: it copies
- * the local root onto the volume before the machine goes away, and a later run without it restores
- * that snapshot into the empty local root of the replacement.
+ * the local root onto the volume, and a later run without it restores the snapshot on the
+ * replacement.
  */
 data class StorageRole(
     val volumeDevice: String,

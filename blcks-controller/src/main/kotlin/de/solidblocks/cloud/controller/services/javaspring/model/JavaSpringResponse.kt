@@ -36,26 +36,23 @@ data class JavaSpringResponse(
     val links: List<ServiceLinkResponse>,
     /**
      * What each environment this service runs in reports, by environment name; empty for a service
-     * that runs nowhere. The service's own status and health are a constant - the jobs behind them
-     * answer `ok` and `healthy` for every service whatever runs - so this is what a reader is shown
-     * instead. See [ServiceEnvironmentStatusResponse].
+     * that runs nowhere. The service's own status and health are constant, so a reader is shown
+     * this instead. See [ServiceEnvironmentStatusResponse].
      */
     val environmentStatus: List<ServiceEnvironmentStatusResponse>,
     /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
     val capabilities: ServiceCapabilitiesResponse,
     /**
-     * Where the application is reached, one entry per environment it runs in. A service can run in
-     * several at once, and each is a machine of its own with an address of its own. Empty while the
-     * service is deployed nowhere.
+     * Where the application is reached, one entry per environment it runs in, because each is a
+     * server of its own. Empty while the service is deployed nowhere.
      */
     val endpoints: List<JavaSpringEndpointResponse>,
 )
 
 /**
- * One environment the application runs in, and the address it answers at there.
- *
- * [url] is null while the rollout has no address to name: a service with no public port is served
- * by nothing, and a machine that has not reported its address yet cannot be reached either.
+ * One environment the application runs in, and the address it answers at. [url] is null while there
+ * is no address to name: a service with no public port is served by nothing, and a server that has
+ * not reported its address cannot be reached.
  */
 data class JavaSpringEndpointResponse(
     val environmentId: String,

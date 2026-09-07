@@ -34,10 +34,9 @@ data class DeploymentServiceResponse(
     val name: String,
     val type: String,
     /**
-     * What the type of this service can do - whether it exports what it holds, whether it needs a
-     * machine. Answered here rather than by a list of type names the frontend keeps: only the
-     * type's manager knows, and a copy of that goes stale the first time a type gains or loses
-     * one of them.
+     * What the type of this service can do: whether it exports what it holds, whether it needs a
+     * server. Answered here rather than from a list of type names the frontend keeps, because only
+     * the type's manager knows and a copy goes stale.
      */
     val capabilities: ServiceCapabilitiesResponse,
 )

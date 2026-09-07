@@ -7,14 +7,13 @@ import { injectServiceStore } from '../../services/service-store';
 /**
  * Where the page is reachable, one group per environment.
  *
- * Grouped and not one flat list, because an address does not reach "the page": it reaches one
- * environment's content. The page's own host serves the tenant's default environment, and every
- * other environment is reached through the domains connected to it - see `CaddyProxyManager`,
- * which routes exactly that way. A list that mixed them would invite a reader to try a staging
- * address and be served production.
+ * Grouped rather than flat, because an address reaches one environment's content. The page's own
+ * host serves the default environment, and every other one is reached through its connected
+ * domains - see `CaddyProxyManager`. A mixed list would invite a reader to try a staging address
+ * and be served production.
  *
- * An environment with no address at all is still listed: its bucket can be published to, and
- * saying so is what tells the reader a domain is what is missing.
+ * An environment with no address is still listed, because its bucket takes a publish and saying so
+ * tells the reader a domain is missing.
  */
 @Component({
   selector: 'blcks-page-endpoints',

@@ -4,10 +4,9 @@ import de.solidblocks.cloud.controller.services.pages.model.PageMetrics
 import java.time.Instant
 
 /**
- * Request counts for a page over a selectable window, bucketed so the number of columns
- * stays between 24 and 30. [series] always carries all four status classes in `2xx` to
- * `5xx` order - a class without traffic is a run of zeros - and every `values` list is
- * aligned to [buckets] index by index.
+ * Request counts for a page over a selectable window, bucketed so the number of columns stays
+ * between 24 and 30. [series] carries all four status classes in `2xx` to `5xx` order, a class
+ * without traffic as a run of zeros, and every `values` list is aligned to [buckets].
  */
 data class PageMetricsResponse(
     /** The window that was served: `24h`, `7d` or `30d`. */

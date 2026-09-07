@@ -29,11 +29,10 @@ import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
 
 /**
- * Walks the whole java-spring path over http, with the archive the example project in
- * `contrib/examples/java-spring` produces: create the service, upload its distribution, select it
- * and deploy it. Everything around that - the tenant, the provider, the machine and what it takes
- * for it to come up - is [ServiceDeploymentIntegrationTestBase]'s, and what differs per provider
- * is left to the subclass.
+ * Walks the whole java-spring path over http with the archive `contrib/examples/java-spring`
+ * produces: create the service, upload its distribution, select it and deploy it. The tenant, the
+ * provider and the machine are [ServiceDeploymentIntegrationTestBase]'s, and what differs per
+ * provider is the subclass's.
  */
 abstract class JavaSpringServiceIntegrationTestBase(
     port: Int,
@@ -61,10 +60,9 @@ abstract class JavaSpringServiceIntegrationTestBase(
     }
 
     /**
-     * Runs once the application answers, for what only this provider's setup can verify.
-     *
-     * Takes the tenant's client as well as the deployment: what a provider verifies here includes
-     * what the api reports about the rollout, the activity log among it.
+     * Runs once the application answers, for what only this provider's setup can verify. Takes the
+     * tenant's client as well as the deployment, because a provider also verifies what the api
+     * reports, the activity log included.
      */
     protected open fun verifyDeployed(
         api: ApiClient,

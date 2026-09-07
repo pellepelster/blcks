@@ -9,15 +9,13 @@ import org.springframework.context.annotation.Configuration
 import java.time.Duration
 
 /**
- * The controller's local caches. Caffeine is what a cache in this application is built with - one
- * process holds them, they are lost on a restart, and nothing outside the jvm reads them (see
- * doc/architecture/CODE.md).
+ * The controller's local caches, built with Caffeine: one process holds them, a restart loses them,
+ * and nothing outside the jvm reads them (see doc/architecture/CODE.md).
  *
- * Every cache is declared here rather than by the code that uses it, with the one thing a reader
- * of `@Cacheable("...")` cannot see from the call site: how long an entry is worth answering with,
- * and how many of them are kept. A name that is not declared here is a typo rather than a cache
- * with unstated behaviour, which is why [SimpleCacheManager] is used and not the dynamic
- * `CaffeineCacheManager`.
+ * Every cache is declared here rather than at the call site, with what a reader of
+ * `@Cacheable("...")` cannot see there: how long an entry is worth answering with, and how many are
+ * kept. A name not declared here is a typo rather than a cache with unstated behaviour, which is
+ * why [SimpleCacheManager] is used and not `CaffeineCacheManager`.
  */
 @Configuration
 @EnableCaching
@@ -32,11 +30,10 @@ class CacheConfiguration {
                     // shows up while a reader is still looking, and long enough that the tab of a
                     // service running in several environments costs one session per machine.
                     cache(POSTGRESQL_BACKUPS, Duration.ofSeconds(60), maximumSize = 1_000),
-                    // The packages of one stored SBOM, which is a document of megabytes and is
-                    // read again for every keystroke in the search box. A report never changes,
-                    // so the entry can only go stale by being evicted; the lifetime is there to
-                    // give the heap back once nobody is looking at that machine any more, and the
-                    // size is small because one entry holds every package of a machine.
+                    // The packages of one stored SBOM, a document of megabytes read again for
+                    // every keystroke in the search box. A report never changes, so the lifetime
+                    // only gives the heap back, and the size is small because one entry holds
+                    // every package of a server.
                     cache(SBOM_SNAPSHOTS, Duration.ofMinutes(10), maximumSize = 64),
                 ),
             )

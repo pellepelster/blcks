@@ -34,14 +34,14 @@ import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
 import { ServiceTypeLabelPipe } from '../../shared';
 
 /**
- * Generic, config-driven service editor. It loads the service together with the
- * matching {@link ServiceFrontendConfiguration}, builds a reactive form from the type's
- * `editor` definition (one stacked section per `editor.sections` container) and
- * pre-fills it from the service's stored configuration. Container and option
- * rendering is shared with the create wizard (see {@link ConfigContainer}).
+ * A config-driven service editor. It loads the service with its
+ * {@link ServiceFrontendConfiguration}, builds a reactive form from the type's `editor` definition,
+ * one stacked section per `editor.sections` container, and pre-fills it from the stored
+ * configuration. Container and option rendering is shared with the create wizard (see
+ * {@link ConfigContainer}).
  *
- * Designed to be hosted by type-specific editors (e.g. the pages `PageEditor`), which scope it
- * with [expectedType] and hand it the [load] and [save] their type needs.
+ * Hosted by a type-specific editor, which scopes it with [expectedType] and hands it the [load]
+ * and [save] its type needs.
  */
 @Component({
   selector: 'blcks-service-editor',
@@ -75,10 +75,9 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   readonly save = input.required<ServiceSaver>();
 
   /**
-   * Full configuration json assembled so far, exposed to custom controls via
-   * {@link DynamicFormModel}. Assembled when it is read, not on every keystroke: only a
-   * custom control asks for it, and a form without one would otherwise rebuild the whole
-   * json on every character typed. {@link formRevision} is what makes it recompute - a
+   * The configuration json assembled so far, given to custom controls through
+   * {@link DynamicFormModel}. Assembled when it is read rather than on every keystroke, because
+   * only a custom control asks for it. {@link formRevision} makes it recompute, because a
    * FormGroup's value is not a signal.
    */
   readonly model = computed<Record<string, unknown>>(() => {
@@ -155,10 +154,8 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   }
 
   /**
-   * The service this editor is about. Leaving the editor, by saving or by cancelling, returns
-   * here: what the reader was working on is what they should be looking at afterwards. The type
-   * comes from the host or from the route it was reached through, and is what the view is
-   * addressed by.
+   * The service this editor is about, and where saving or cancelling returns to. The type comes
+   * from the host or from the route it was reached through, and is what the view is addressed by.
    */
   protected readonly serviceRoute = computed(() => {
     // the loaded service names its own type; before it lands, the host or the route says which

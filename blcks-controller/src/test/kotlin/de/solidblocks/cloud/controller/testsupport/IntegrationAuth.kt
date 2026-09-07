@@ -18,15 +18,13 @@ import java.util.UUID
 /**
  * Signed tokens for tests that go over real HTTP, without a keycloak.
  *
- * The application's own [de.solidblocks.cloud.backend.security.SecurityConfig] decoder is left
- * exactly as it runs in production - signature, issuer and audience are all still checked. Only
- * the source of the keys changes: this serves a JWK set from a local http server and the test
- * points `spring.security.oauth2.resourceserver.jwt.jwk-set-uri` at it, so a token signed here
- * validates the same way a keycloak-issued one does.
+ * The application's own [de.solidblocks.cloud.backend.security.SecurityConfig] decoder runs as it
+ * does in production, so signature, issuer and audience are all still checked. Only the key source
+ * changes: this serves a JWK set from a local http server the test points
+ * `spring.security.oauth2.resourceserver.jwt.jwk-set-uri` at.
  *
- * Issuer and audience have to match the `KeycloakProperties` bean the test context supplies (see
- * `BackendServiceTestConfiguration`), which is why they are derived from the same values rather
- * than hard-coded next to it.
+ * Issuer and audience are derived from the `KeycloakProperties` bean the test context supplies
+ * (see `BackendServiceTestConfiguration`) rather than hard-coded.
  */
 object IntegrationAuth {
     /** Matches `application-local.yml`, so admin calls use the token the local stack uses. */
@@ -59,9 +57,9 @@ object IntegrationAuth {
     fun jwkSetUri(): String = "http://127.0.0.1:${server.address.port}/jwks"
 
     /**
-     * A token the converter will resolve to [tenantName]. [subject] has to be the `sub` the user
-     * was provisioned with - the converter looks the user up by it and checks that it belongs to
-     * the tenant the groups name, so a mismatch is a 401 rather than a wrong-tenant request.
+     * A token the converter resolves to [tenantName]. [subject] has to be the `sub` the user was
+     * provisioned with: the converter looks the user up by it and checks the tenant, so a mismatch
+     * is a 401.
      */
     fun tenantToken(
         subject: String,

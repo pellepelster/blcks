@@ -4,12 +4,10 @@ import { Pipe, PipeTransform } from '@angular/core';
 const EMPTY_VALUE = '-';
 
 /**
- * Formats a timestamp in the browser's locale and local timezone (via
- * `toLocaleString`, which honours the runtime's default locale). Falls back to the
- * raw value when it isn't a parseable date, and to `-` for nullish input - the way an
- * empty value reads everywhere else in the console, so a caller does not append its own.
- * Reusable across list tables; pass `Intl.DateTimeFormatOptions` to tune the output,
- * e.g. `{{ value | localDateTime: { dateStyle: 'short' } }}`.
+ * Formats a timestamp in the browser's locale and timezone with `toLocaleString`. Falls back to the
+ * raw value when it is not a parseable date, and to `-` for nullish input, the way an empty value
+ * reads everywhere else. Pass `Intl.DateTimeFormatOptions` to tune the output, such as
+ * `{{ value | localDateTime: { dateStyle: 'short' } }}`.
  */
 @Pipe({ name: 'localDateTime' })
 export class LocalDateTimePipe implements PipeTransform {

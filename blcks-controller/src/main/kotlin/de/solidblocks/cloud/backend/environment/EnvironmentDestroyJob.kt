@@ -14,15 +14,13 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Destroys what an environment provisions - its network, its bucket - once its delete was asked
- * for, and marks the environment deleted when everything that could go is gone. Scheduled by
- * [EnvironmentService.requestDeletion] in place of the diff, apply and health check jobs, and again
- * after a restart for an environment still mid-way; it recurs until the destroy went through and
- * retires itself once the row says it did.
+ * Destroys what an environment provisions, its network and its bucket, once its delete was asked
+ * for, and marks the environment deleted when everything that could go is gone.
+ * [EnvironmentService.requestDeletion] schedules it in place of the other jobs, and a restart
+ * schedules it again. It recurs until the destroy went through and then retires itself.
  *
- * The servers and deployments the environment held are gone by now - the repository refuses the
- * request while either is still there - so this only has to take down what the environment itself
- * provisions.
+ * The servers and deployments are gone by now, because the repository refuses the request while
+ * either is there.
  */
 @Component
 class EnvironmentDestroyJob(

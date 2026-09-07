@@ -7,13 +7,13 @@ import { EntityOverviewPanel, RequestState } from '../../shared';
 import { DomainStore } from '../domain-store';
 
 /**
- * Read-only shell for a domain, like the pages view: title, the shared
- * {@link EntityOverviewPanel} summary card, then a secondary navigation whose
- * tabs are child routes - `configuration` hosts the domain's settings,
- * `verify` the DNS verification (see domains.routes.ts).
+ * A read-only shell for a domain, like the pages view: title, the shared
+ * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are child
+ * routes - `configuration` for the settings, `verify` for the dns verification (see
+ * domains.routes.ts).
  *
- * The domain is read once by {@link DomainStore}, which this component provides, so the tabs
- * below render from what this shell already loaded.
+ * {@link DomainStore}, which this component provides, reads the domain once, so the tabs render
+ * from what the shell loaded.
  */
 @Component({
   selector: 'blcks-domain-view',

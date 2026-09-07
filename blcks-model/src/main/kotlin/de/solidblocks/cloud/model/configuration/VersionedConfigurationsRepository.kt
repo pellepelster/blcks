@@ -14,16 +14,14 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
- * Storage for an entity's versioned configuration documents: one table per owning entity kind,
- * each row a full jsonb document at a version. The concrete subclass binds its table and columns
- * (see `ServiceConfigurationsRepository`); a second owner is a constructor call away, which is the
- * intended generalization - of the code, not the table. One table per owner is what lets the owner
- * column be a real foreign key and the `(owner, version)` pair a referencable primary key, which
- * the generic `configuration_values` store this replaced could never offer.
+ * Storage for an entity's versioned configuration documents: one table per owning entity kind, each
+ * row a full jsonb document at a version. The subclass binds its table and columns (see
+ * `ServiceConfigurationsRepository`), so a second owner is a constructor call away. One table per
+ * owner makes the owner column a real foreign key and `(owner, version)` a referencable primary
+ * key, which the generic `configuration_values` store this replaced could not offer.
  *
- * Deliberately storage only: version *allocation* belongs to the owner's row (e.g.
- * `services.version`), whose row lock serializes concurrent writers - so there is no counter and
- * no lock here, and [write] takes the version it is handed.
+ * Storage only: version allocation belongs to the owner's row, whose row lock serializes concurrent
+ * writers, so there is no counter here and [write] takes the version it is handed.
  */
 abstract class VersionedConfigurationsRepository<R : Record, ID : EntityId>(
     protected val dsl: DSLContext,
