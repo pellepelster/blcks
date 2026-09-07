@@ -9,7 +9,7 @@ import {
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, RequestState } from '../../shared';
+import { EntityOverviewPanel, OverviewField, RequestState } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 import { DeploymentDelete } from '../deployment-delete/deployment-delete';
 import { deploymentTabsFor } from '../deployment-tabs';
@@ -31,6 +31,7 @@ import { deploymentTabsFor } from '../deployment-tabs';
     RouterOutlet,
     PageHeader,
     EntityOverviewPanel,
+    OverviewField,
     DeploymentDelete,
     RequestState,
   ],

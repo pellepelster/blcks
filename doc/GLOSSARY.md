@@ -451,3 +451,4 @@ files; write **pages** for the service type that serves them.
 | credentials      | secret      | A stored, encrypted value is a secret.                  |
 | connection       | endpoint    | An address at which a service is reached is an endpoint.|
 | bucket path      | blob path   | A file in the binary storage has a blob path.           |
+| workspace        | account     | A tenant reads "account"; the code writes "tenant".     |

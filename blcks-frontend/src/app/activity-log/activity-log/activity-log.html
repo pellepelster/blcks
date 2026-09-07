@@ -1,5 +1,5 @@
 <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-  <!-- Only a service hosts a picker; the workspace page and a deployment read one log. -->
+  <!-- Only a service hosts a picker; the tenant page and a deployment read one log. -->
   @if (picksEnvironment()) {
     <blcks-environment-picker
       [choices]="environments()"

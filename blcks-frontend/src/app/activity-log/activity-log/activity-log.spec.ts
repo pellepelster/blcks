@@ -141,7 +141,7 @@ describe('ActivityLog', () => {
   });
 
   // The scope is what a tab is for: the same table, narrowed to the resource it is a tab of.
-  it('reads the whole workspace when no scope is given', () => {
+  it('reads the whole tenant when no scope is given', () => {
     const { listTenantActivityLog, listActivityLog } = configure(() => of(page([])));
     create();
     expect(listTenantActivityLog).toHaveBeenCalledWith(0, 50);

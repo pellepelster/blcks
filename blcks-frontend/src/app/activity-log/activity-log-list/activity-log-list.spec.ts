@@ -7,7 +7,7 @@ import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api
 import { Translations } from '../../i18n';
 
 // What the table itself does is ActivityLog's, and tested there. This is the page around
-// it: its header, and the scope it asks for - none, which is the whole workspace.
+// it: its header, and the scope it asks for - none, which is the whole tenant.
 describe('ActivityLogList', () => {
   beforeEach(() => vi.useFakeTimers());
 
@@ -53,14 +53,14 @@ describe('ActivityLogList', () => {
     return fixture;
   }
 
-  it('reads the whole workspace rather than one resource', () => {
+  it('reads the whole tenant rather than one resource', () => {
     const { listTenantActivityLog, listActivityLog } = configure();
     create();
     expect(listTenantActivityLog).toHaveBeenCalledWith(0, 50);
     expect(listActivityLog).not.toHaveBeenCalled();
   });
 
-  it('shows the entries the workspace log answers with', () => {
+  it('shows the entries the tenant log answers with', () => {
     configure();
     expect((create().nativeElement as HTMLElement).textContent).toContain('server created');
   });
@@ -69,7 +69,7 @@ describe('ActivityLogList', () => {
   it('describes what the page shows rather than counting its rows', () => {
     configure();
     const subtitle = (create().nativeElement as HTMLElement).querySelector('.page-subtitle');
-    expect(subtitle?.textContent).toContain('Follow what changed in this workspace');
+    expect(subtitle?.textContent).toContain('Follow what changed in this account');
     expect(subtitle?.textContent).not.toContain('137');
   });
 
@@ -80,7 +80,7 @@ describe('ActivityLogList', () => {
     const el = create().nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('Protokoll');
     expect(el.querySelector('.page-subtitle')?.textContent).toContain(
-      'Verfolge, was sich in diesem Workspace',
+      'Verfolge, was sich in diesem Konto',
     );
   });
 });

@@ -7,7 +7,7 @@
     @if (deployment.value(); as d) {
       <blcks-page-header
         [title]="d.service.name + ' v' + d.version"
-        [subtitle]="t().deployments.view.subtitle + ' · ' + d.environment.name"
+        [subtitle]="t().deployments.view.subtitle"
       >
         <!-- Once asked for, the removal is the reconcile loop's; the bar says so instead of
            offering to ask again. A superseded or deleted deployment holds nothing to delete. -->
@@ -28,7 +28,12 @@
         [status]="d.status"
         [statusTone]="d.statusTone"
         [health]="d.health"
-      />
+      >
+        <blcks-overview-field
+          [label]="t().common.column.environment"
+          [value]="d.environment.name"
+        />
+      </blcks-entity-overview-panel>
 
       <!-- what a deployment's view holds is stated once, in deployment-tabs.ts -->
       <nav class="nav nav-underline tab-nav">

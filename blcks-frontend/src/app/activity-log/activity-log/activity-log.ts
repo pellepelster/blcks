@@ -27,7 +27,7 @@ const FIRST_RUN = Symbol('first run');
  *
  * The scope is [entityId]: that resource and everything filed under it, which is how the backend
  * stores a row - a deployment's line carries its service, so a service reads its deployments'
- * lines as its own. Left out, the whole workspace is read.
+ * lines as its own. Left out, the whole tenant is read.
  *
  * A page holds `PAGE_SIZE` root entries, each followed by its sub-entries, so a multi-step
  * operation reads as one block.
@@ -45,8 +45,8 @@ export class ActivityLog {
   protected readonly t = inject(Translations).messages;
 
   /**
-   * The resource whose log is read. Left out, the whole workspace is read, which is what the
-   * workspace-wide page wants; a tab passes the service or the deployment it is the tab of.
+   * The resource whose log is read. Left out, the whole tenant is read, which is what the
+   * tenant-wide page wants; a tab passes the service or the deployment it is the tab of.
    */
   readonly entityId = input<string>();
 
@@ -140,8 +140,8 @@ export class ActivityLog {
   }
 
   /**
-   * The scoped endpoint when there is a scope, the workspace-wide one when there is not. The
-   * chosen environment narrows the scoped read; the workspace-wide one takes no environment,
+   * The scoped endpoint when there is a scope, the tenant-wide one when there is not. The
+   * chosen environment narrows the scoped read; the tenant-wide one takes no environment,
    * because nothing there offers one to pick.
    */
   private read() {

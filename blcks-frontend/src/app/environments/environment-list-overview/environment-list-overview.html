@@ -1,0 +1,36 @@
+<blcks-resource-list-section
+  [title]="t().environments.listOverview.title"
+  [subtitle]="subtitle()"
+  [loading]="environments.loading()"
+  [error]="environments.error()"
+  [empty]="environments.value().length === 0"
+  [errorText]="t().environments.listOverview.errorText"
+  [emptyText]="t().environments.listOverview.emptyText"
+>
+  <a sectionAction routerLink="/environments/add" class="btn btn-sm btn-primary">
+    + {{ t().environments.listOverview.action }}
+  </a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (environment of environments.value(); track environment.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/environments', environment.id]"
+          >
+            {{ environment.name }}
+          </a>
+        </td>
+        <td blcksStatusCell [status]="environment.status" [tone]="environment.statusTone"></td>
+        <td blcksHealthCell [health]="environment.health"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-section>
