@@ -1,60 +1,69 @@
-<div class="page page-narrow">
-  <form [formGroup]="form" (ngSubmit)="submit()" class="mb-3" novalidate>
-    <h1 class="mb-3">{{ t().register.title }}</h1>
+<div class="card register-card">
+  <div class="card-body">
+    <h1 class="card-title h2 mb-3">{{ t().register.title }}</h1>
 
-    @if (success(); as result) {
-      @if (result.activationEmailSent) {
-        <div class="alert alert-success" role="alert">
-          {{ registered(result.name, result.email) }}
-        </div>
-      } @else {
-        <div class="alert alert-warning" role="alert">
-          {{ mailPending(result.name, result.email) }}
-        </div>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (success(); as result) {
+        @if (result.activationEmailSent) {
+          <div class="alert alert-success" role="alert">
+            {{ registered(result.name, result.email) }}
+          </div>
+        } @else {
+          <div class="alert alert-warning" role="alert">
+            {{ mailPending(result.name, result.email) }}
+          </div>
+        }
+
+        @if (resent()) {
+          <div class="alert alert-info" role="alert">{{ t().register.resent }}</div>
+        }
+
+        <p class="mb-3">
+          {{ t().register.noMail }}
+          <button
+            type="button"
+            class="btn btn-link px-1"
+            [disabled]="resending()"
+            (click)="resend(result.email)"
+          >
+            {{ resending() ? t().register.resending : t().register.resend }}
+          </button>
+        </p>
       }
 
-      @if (resent()) {
-        <div class="alert alert-info" role="alert">{{ t().register.resent }}</div>
-      }
+      <blcks-form-errors [errors]="errors()" />
 
-      <p class="mb-3">
-        {{ t().register.noMail }}
-        <button
-          type="button"
-          class="btn btn-link px-1"
-          [disabled]="resending()"
-          (click)="resend(result.email)"
-        >
-          {{ resending() ? t().register.resending : t().register.resend }}
-        </button>
+      <p class="form-text mt-0 mb-3">
+        {{ t().register.nameHint }}
+        <code>*.{{ addressName() }}.{{ addressRootDomain() }}</code>
       </p>
-    }
 
-    <blcks-form-errors [errors]="errors()" />
+      <div class="mb-3">
+        <blcks-input
+          [label]="t().register.name"
+          field="name"
+          formControlName="name"
+          [errors]="errors()"
+        />
+      </div>
 
-    <div class="mb-3">
-      <blcks-input
-        [label]="t().register.name"
-        field="name"
-        formControlName="name"
-        [errors]="errors()"
-      />
+      <div class="mb-3">
+        <blcks-input
+          [label]="t().register.email"
+          field="email"
+          type="email"
+          formControlName="email"
+          [errors]="errors()"
+        />
+      </div>
+
+      <button type="submit" class="btn btn-primary w-100" [disabled]="submitting()">
+        {{ submitting() ? t().register.submitting : t().register.submit }}
+      </button>
+    </form>
+
+    <div class="text-center">
+      <a routerLink="/" class="btn btn-link">{{ t().register.back }}</a>
     </div>
-
-    <div class="mb-3">
-      <blcks-input
-        [label]="t().register.email"
-        field="email"
-        type="email"
-        formControlName="email"
-        [errors]="errors()"
-      />
-    </div>
-
-    <button type="submit" class="btn btn-primary" [disabled]="submitting()">
-      {{ submitting() ? t().register.submitting : t().register.submit }}
-    </button>
-  </form>
-
-  <a routerLink="/" class="btn btn-link px-0">{{ t().register.back }}</a>
+  </div>
 </div>

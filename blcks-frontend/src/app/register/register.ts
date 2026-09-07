@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -7,22 +8,38 @@ import { ErrorMessageResponse, RegisterControllerService, RegisterResponse } fro
 import { FormErrors, toErrorMessages } from '../form-errors/form-errors';
 import { Input } from '../dynamic-form';
 import { Translations } from '../i18n';
+import { Info } from '../info';
 
 @Component({
   selector: 'blcks-register',
   imports: [ReactiveFormsModule, Input, RouterLink, FormErrors],
   templateUrl: './register.html',
+  styleUrl: './register.css',
 })
 export class Register {
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
   private readonly fb = inject(FormBuilder);
   private readonly registerService = inject(RegisterControllerService);
+  private readonly info = inject(Info);
 
   protected readonly form = this.fb.nonNullable.group({
     name: ['', Validators.required],
     email: ['', Validators.required],
   });
+
+  private readonly enteredName = toSignal(this.form.controls.name.valueChanges, {
+    initialValue: '',
+  });
+
+  /**
+   * The address the account gets, `<name>.<root-domain>`. Either half falls back to the literal
+   * placeholder it stands for - the name until the field is filled, the root domain until the
+   * info endpoint answers - so the sentence reads as a shape rather than as a broken address.
+   */
+  protected readonly addressName = computed(() => this.enteredName().trim() || '<name>');
+
+  protected readonly addressRootDomain = computed(() => this.info.rootDomain() ?? '<root_domain>');
 
   protected readonly submitting = signal(false);
   protected readonly success = signal<RegisterResponse | null>(null);
