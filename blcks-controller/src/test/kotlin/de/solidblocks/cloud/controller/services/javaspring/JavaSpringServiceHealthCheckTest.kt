@@ -42,9 +42,9 @@ class JavaSpringServiceHealthCheckTest
         private fun configuration(vararg ports: JavaSpringPort) =
             mapOf<String, Any>(JavaSpringServiceConfig.PORTS to JavaSpringServiceConfig.portAttributes(ports.toList()))
 
-        /** Answers 404 at `/`, which is what a spring application that maps nothing answers. */
+        /** Answers [status] at `/`, the path the probe asks for. */
         private fun <T> withHttpServer(
-            status: Int = 404,
+            status: Int = 200,
             block: (port: Int) -> T,
         ): T {
             val server = HttpServer.create(InetSocketAddress("localhost", 0), 0)
@@ -65,7 +65,7 @@ class JavaSpringServiceHealthCheckTest
         private fun closedPort(): Int = ServerSocket(0).use { it.localPort }
 
         @Test
-        fun `an application that answers http is healthy, whatever status it answers with`(modelTestbed: ModelTestbed) {
+        fun `an application that answers an ok status is healthy`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
 
             withHttpServer { port ->
@@ -79,6 +79,28 @@ class JavaSpringServiceHealthCheckTest
                 javaSpringService.healthCheck(context) shouldBe HealthStatus.healthy
                 // the port the application declares is the one the check asks for
                 context.forwarded shouldContainExactly listOf(8080)
+            }
+        }
+
+        /**
+         * A 503 is an application that took itself out of service, and a 404 is one that maps
+         * nothing at `/` - neither can be shown as a healthy application.
+         */
+        @Test
+        fun `an application that answers a status outside the ok range is unhealthy`(modelTestbed: ModelTestbed) {
+            val deployment = deployment(modelTestbed)
+
+            listOf(404, 500, 503).forEach { status ->
+                withHttpServer(status) { port ->
+                    val context =
+                        FakeDeploymentHealthContext(
+                            deployment,
+                            configuration(JavaSpringPort(8080, "http")),
+                            forwardTo = { port },
+                        )
+
+                    javaSpringService.healthCheck(context) shouldBe HealthStatus.unhealthy
+                }
             }
         }
 

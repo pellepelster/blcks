@@ -52,6 +52,9 @@ Key behaviours:
   a `..`, which name a file outside `/opt/<id>` in `ExecStart`.
 - The unit sets `UMask=0027`, so other accounts on the machine cannot read the
   files that the application writes while it runs.
+- The unit sets `SuccessExitStatus=143`. A jvm that is asked to stop runs its
+  shutdown hooks and then exits with 128+15, so without it a stopped service
+  would read as `failed (Result: exit-code)`.
 - A changed jar, zip, unit or properties file restarts the running service; an
   unchanged re-run changes nothing.
 - Both paths are controller-local: the files are uploaded from the machine
@@ -63,5 +66,29 @@ Key behaviours:
   name is capped at 32 characters) and unique. `java_service_name` is what a
   human reads instead: the unit's description and the comment on the account,
   so `systemctl status` and `getent passwd` say which service an id belongs to.
+
+## Undeploy
+
+Set `java_service_undeploy: true` to tell the role the service must be absent.
+The role then installs and converges nothing. It:
+
+- Removes the caddy site of the service and reloads caddy, whatever
+  `java_service_domain` holds. The name stops answering before the application
+  it forwards to goes down.
+- Stops `<java_service_id>.service` and disables it. A stop alone would leave
+  the unit wanted by `multi-user.target`, and the next boot would start the
+  service again.
+
+Only this service is touched. Each task names this service's own unit and its
+own site file, and nothing the host shares - the JRE, caddy, the caddy
+configuration - is removed, so the other services on the machine keep running.
+
+What stays: the application below `/opt/<id>`, its configuration, the account
+the service runs as and the unit file. A run with `java_service_undeploy` back
+to `false` converges and starts the service again from what is still there.
+
+Neither `java_service_jar_file` nor `java_service_zip` is read on this path, and
+the usual rule that exactly one of them must be set is not asserted: a caller
+reconciling toward absent no longer holds the artifact.
 
 See `meta/argument_specs.yml` for all variables.

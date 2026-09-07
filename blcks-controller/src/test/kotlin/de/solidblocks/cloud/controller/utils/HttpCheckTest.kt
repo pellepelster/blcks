@@ -8,11 +8,11 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 
 /**
- * The probe a health check forwards a port to: whether anything answers http there.
+ * The probe a health check forwards a port to: whether an ok status answers http there.
  *
  * The servers below are real ones on a loopback port the kernel picks, because what is under test
- * is what an http exchange does - a status that is not 2xx still proves the application answered,
- * and nothing listening has to read as unhealthy rather than as an error.
+ * is what an http exchange does - a status that is not 2xx has to read as unhealthy, and nothing
+ * listening has to read as unhealthy rather than as an error.
  */
 class HttpCheckTest {
     @Test
@@ -22,21 +22,38 @@ class HttpCheckTest {
         }
     }
 
-    /**
-     * The probe asks whether the application is there, not whether it is happy: an application
-     * that answers 500 on `/` - or 404, having no route for it - is running.
-     */
+    /** The upper end of the ok range answers for the whole range. */
     @Test
-    fun `a port that answers with an error status is healthy`() {
-        withHttpServer(500) { port ->
+    fun `a port that answers the last ok status is healthy`() {
+        withHttpServer(299) { port ->
             HttpCheck.checkLocal(port) shouldBe true
         }
     }
 
+    /**
+     * The probe asks whether the application serves, not only whether its process is there: an
+     * application that answers 500 on `/` runs, but it cannot serve.
+     */
     @Test
-    fun `a port that answers 404 is healthy`() {
+    fun `a port that answers with an error status is unhealthy`() {
+        withHttpServer(500) { port ->
+            HttpCheck.checkLocal(port) shouldBe false
+        }
+    }
+
+    /** An application that takes itself out of service says so, and the probe has to believe it. */
+    @Test
+    fun `a port that answers 503 is unhealthy`() {
+        withHttpServer(503) { port ->
+            HttpCheck.checkLocal(port) shouldBe false
+        }
+    }
+
+    /** An application that maps nothing at `/` cannot be told apart from a broken one. */
+    @Test
+    fun `a port that answers 404 is unhealthy`() {
         withHttpServer(404) { port ->
-            HttpCheck.checkLocal(port) shouldBe true
+            HttpCheck.checkLocal(port) shouldBe false
         }
     }
 

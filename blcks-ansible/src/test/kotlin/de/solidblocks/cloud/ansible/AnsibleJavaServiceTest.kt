@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.RoleFile
+import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.infra.test.examples.JavaSpringExample
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.longs.shouldBeGreaterThan
@@ -28,7 +29,7 @@ class AnsibleJavaServiceTest {
 
     private fun apply(
         vm: LibvirtWrapper.LibVirtVm,
-        role: JavaServiceRole,
+        role: TypedRole,
     ) {
         Ansible().applyRoles(
             Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
@@ -106,6 +107,37 @@ class AnsibleJavaServiceTest {
         ssh(vm, "ps -o user= -C java") shouldBe "visits"
     }
 
+    /**
+     * The undeploy stops the service and keeps everything it needs to run again: the caller that
+     * asks for it holds no artifact any more, so the role must take the service off the machine
+     * without one and start it again from what is still there.
+     */
+    @Test
+    fun `an undeploy stops and disables the service, and a later deploy starts it again`(vm: LibvirtWrapper.LibVirtVm) {
+        val role = JavaServiceRole("visits", jar = RoleFile.of(example.jar))
+        apply(vm, role)
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+
+        // `is-active` and `is-enabled` answer non-zero for a service that is neither, and the
+        // ssh helper asserts the exit code, so the state is read rather than exited on
+        apply(vm, role.undeployed())
+
+        ssh(vm, "systemctl is-active visits.service || true") shouldBe "inactive"
+        // stopped alone would leave the unit wanted by multi-user.target, and the next boot
+        // would start the service again
+        ssh(vm, "systemctl is-enabled visits.service || true") shouldBe "disabled"
+        ssh(vm, "ps -o user= -C java || true") shouldBe ""
+        // what makes the service startable again is still there: the application, its
+        // configuration and the unit
+        ssh(vm, "sudo test -f /opt/visits/service.jar && echo kept") shouldBe "kept"
+        ssh(vm, "sudo test -f /opt/visits/config/environment && echo kept") shouldBe "kept"
+
+        apply(vm, role)
+
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+        ssh(vm, "systemctl is-enabled visits.service") shouldBe "enabled"
+    }
+
     @Test
     fun `the structured logging switch reaches the application, and taking it back removes it`(vm: LibvirtWrapper.LibVirtVm) {
         val properties = "/opt/visits/config/application.properties"
@@ -131,29 +163,29 @@ class AnsibleJavaServiceTest {
     }
 
     /**
-     * What a delete of the deployment comes to on the machine: the service stops, and its unit,
-     * its directory and its account go with it. The runtime stays for whatever runs next.
+     * What a delete of the deployment comes to on the machine, driven the way the destroy job
+     * drives it: [Ansible.removeRoles] rather than a role told by hand to be absent. It reads
+     * [JavaServiceRole.removalVars], so the role's own undeploy path is what runs - the service
+     * stops and what it needs to run again stays.
+     *
+     * The undeploy itself is covered above; what this adds is that the removal plumbing reaches it.
      */
     @Test
-    fun `taking the service away stops it and removes what it installed`(vm: LibvirtWrapper.LibVirtVm) {
+    fun `removeRoles drives the role's undeploy`(vm: LibvirtWrapper.LibVirtVm) {
         val role = JavaServiceRole("visits", jar = RoleFile.of(example.jar))
         apply(vm, role)
         awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
 
         Ansible().removeRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role))
 
-        // not "inactive": systemd forgets the unit once its file is gone and answers for a unit
-        // it does not know - whatever it says, it is not running it
-        ssh(vm, "systemctl is-active visits.service || true") shouldNotBe "active"
-        ssh(vm, "systemctl list-units --all --plain --no-legend visits.service | wc -l") shouldBe "0"
-        ssh(vm, "test -e /etc/systemd/system/visits.service && echo yes || echo no") shouldBe "no"
-        ssh(vm, "test -e /opt/visits && echo yes || echo no") shouldBe "no"
-        ssh(vm, "getent passwd visits || echo gone") shouldBe "gone"
-        ssh(vm, "getent group visits || echo gone") shouldBe "gone"
-        ssh(vm, "ps -o user= -C java || echo none") shouldBe "none"
-        ssh(vm, "command -v java > /dev/null && echo kept") shouldBe "kept"
+        ssh(vm, "systemctl is-active visits.service || true") shouldBe "inactive"
+        ssh(vm, "systemctl is-enabled visits.service || true") shouldBe "disabled"
+        // kept, so a later deploy starts the service again from what is still there
+        ssh(vm, "test -e /opt/visits && echo kept || echo gone") shouldBe "kept"
+        ssh(vm, "getent passwd visits > /dev/null && echo kept || echo gone") shouldBe "kept"
 
-        // taking it away twice takes nothing twice
+        // removing twice removes nothing twice
         Ansible().removeRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role))
+        ssh(vm, "systemctl is-active visits.service || true") shouldBe "inactive"
     }
 }

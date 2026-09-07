@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.ansible
 
+import de.solidblocks.cloud.ansible.roles.JavaServiceRole
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.provisioner.libvirt.LibvirtWrapper
@@ -37,6 +38,16 @@ fun ssh(
  * of one instance beside another needs it. What [Ansible.removeRoles] runs for a removal.
  */
 fun PostgresStandaloneRole.undeployed(): TypedRole =
+    object : TypedRole {
+        override val name = this@undeployed.name
+        override val vars = this@undeployed.removalVars
+    }
+
+/**
+ * The same service, told it must be absent - applied as a role of its own, the way a test that
+ * undeploys one service beside another needs it. What [Ansible.removeRoles] runs for a removal.
+ */
+fun JavaServiceRole.undeployed(): TypedRole =
     object : TypedRole {
         override val name = this@undeployed.name
         override val vars = this@undeployed.removalVars

@@ -86,10 +86,10 @@
 # the install and converge below runs.
 - name: Remove the Vector shipper
   ansible.builtin.include_tasks: absent.yml
-  when: vector_service_state == 'absent'
+  when: vector_service_undeploy | bool
 
 - name: Install Vector
-  when: vector_service_state == 'present'
+  when: not (vector_service_undeploy | bool)
   become: true
   block:
     - name: Ensure the apt keyring directory exists

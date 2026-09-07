@@ -10,8 +10,9 @@ import de.solidblocks.cloud.controller.services.model.ServiceLinkRequest
  *
  * A null artifact clears the selection, leaving the service with no jar. Null ports leave the
  * stored ones untouched - a caller selecting a jar need not repeat them - while a posted list
- * replaces them whole, an empty list included. A null logging switch leaves the stored one alone
- * for the same reason.
+ * replaces them whole. A posted list holds exactly one port: an empty list and a second port are
+ * both refused, so a service always declares the one port it is reached on. A null logging switch
+ * leaves the stored one alone for the same reason as the ports.
  */
 data class UpdateJavaSpringRequest(
     val artifact: String?,

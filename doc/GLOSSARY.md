@@ -51,7 +51,8 @@ environment, and it serves the files of that bucket on the domains that are assi
 to that environment.
 
 **java-spring** - The service type for Spring Boot applications. The service runs
-the jar or the distribution archive that the tenant uploads.
+the jar or the distribution archive that the tenant uploads. The service declares
+one port, which is the port that the application listens on.
 
 **postgresql-standalone** - The service type for PostgreSQL databases. The
 service runs one instance on the machine of its deployment.

@@ -12,22 +12,19 @@
       the java_service role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
-# Checked whatever the state: the id names the systemd unit, the user and group
-# and the /opt directory, and a removal takes those away by it.
-- name: Ensure the java_service id {{ java_service_id }} is usable
+# The id names the unit an undeploy stops, so it is asserted whatever the role is
+# told to do.
+- name: Ensure the id of {{ java_service_id }} is usable
   ansible.builtin.assert:
     that:
+      # the id names the systemd unit, the user and group and the /opt directory
       - java_service_id is match('^[a-z0-9][a-z0-9-]*\Z')
     fail_msg: java_service_id must be a lowercase name ([a-z0-9-])
 
-# The same role told the service must be absent: it takes the service off the
-# machine, and none of the install and converge below runs.
-- name: Remove the {{ java_service_id }} service
-  ansible.builtin.include_tasks: absent.yml
-  when: java_service_state == 'absent'
-
+# Only for a converge: an undeploy reads neither artifact, so a caller that no
+# longer holds one can still take the service off the machine.
 - name: Ensure the java_service settings for {{ java_service_id }} are usable
-  when: java_service_state == 'present'
+  when: not (java_service_undeploy | bool)
   ansible.builtin.assert:
     that:
       - (java_service_jar_file | length > 0) != (java_service_zip | length > 0)
@@ -48,7 +45,7 @@
 # never be listened on.
 - name: Ensure the domain settings of {{ java_service_id }} are usable
   when:
-    - java_service_state == 'present'
+    - not (java_service_undeploy | bool)
     - java_service_domain | length > 0
   ansible.builtin.assert:
     that:
@@ -62,9 +59,10 @@
       email address
 
 # The Kotlin role wrapper can only pass string variables, so a caller from there
-# hands the map over as JSON; a playbook passes a plain map.
+# hands the map over as JSON; a playbook passes a plain map. Only a converge
+# writes the environment file, so an undeploy states no environment at all.
 - name: Normalize the environment
-  when: java_service_state == 'present'
+  when: not (java_service_undeploy | bool)
   ansible.builtin.set_fact:
     java_service_environment_normalized: >-
       {{ (java_service_environment | from_json) if java_service_environment is string
@@ -73,7 +71,7 @@
 # An environment file is one name=value per line, and systemd refuses the whole
 # file - so the service does not start - when a line is not one.
 - name: Ensure every environment variable has a usable name and a one-line value
-  when: java_service_state == 'present'
+  when: not (java_service_undeploy | bool)
   ansible.builtin.assert:
     that:
       - item.key is match('^[A-Za-z_][A-Za-z0-9_]*\Z')
@@ -87,7 +85,7 @@
     label: "{{ item.key }}"
 
 - name: Set up the {{ java_service_id }} service
-  when: java_service_state == 'present'
+  when: not (java_service_undeploy | bool)
   become: true
   block:
     # fresh cloud images ship without apt package lists, so installing
@@ -237,7 +235,7 @@
 # other.
 - name: Serve {{ java_service_id }} on {{ java_service_domain }}
   when:
-    - java_service_state == 'present'
+    - not (java_service_undeploy | bool)
     - java_service_domain | length > 0
   become: true
   block:
@@ -291,11 +289,10 @@
 
 # The same rule the properties file and the environment file follow: a site is
 # taken away again when the service has no domain, instead of being left behind.
-# Only for a present service: a removal takes the site with everything else.
+# An undeploy takes it away whatever the domain says: the name must not answer
+# for a service that is about to be stopped.
 - name: Stop serving {{ java_service_id }} on a domain
-  when:
-    - java_service_state == 'present'
-    - java_service_domain | length == 0
+  when: java_service_domain | length == 0 or java_service_undeploy | bool
   become: true
   block:
     - name: Remove the caddy site of {{ java_service_id }}
@@ -311,3 +308,32 @@
       ansible.builtin.systemd:
         name: caddy.service
         state: reloaded
+
+# --- the service told it must be absent --------------------------------------
+#
+# Last, after the caddy site above is gone: the name stops answering before the
+# application it forwards to goes down. Only this service's unit is named here,
+# so the other services on the machine keep running.
+#
+# What stays: the application below /opt/<id>, its configuration, the account it
+# runs as and the unit file. A run with java_service_undeploy back to false
+# converges and starts the service again from what is still there.
+- name: Undeploy {{ java_service_id }}
+  when: java_service_undeploy | bool
+  become: true
+  block:
+    # A service whose deploy never got as far as its unit has nothing for
+    # systemd to stop, and naming a unit that does not exist fails the run.
+    - name: Check whether {{ java_service_id }} got as far as its systemd unit
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ java_service_id }}.service"
+      register: java_service_undeploy_unit
+
+    # Disabled as well as stopped: a stop alone leaves the unit wanted by
+    # multi-user.target, and the next boot would start the service again.
+    - name: Stop and disable {{ java_service_id }}
+      when: java_service_undeploy_unit.stat.exists
+      ansible.builtin.systemd:
+        name: "{{ java_service_id }}.service"
+        enabled: false
+        state: stopped

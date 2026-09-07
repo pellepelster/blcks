@@ -22,6 +22,28 @@ solidblocks:
   s3:
     data-dir: build/s3-data
     data-dir-web: /srv/pages
+  # Every caller of a local backend is 127.0.0.1 - the e2e suite, the seed, and whoever is
+  # clicking through the console - so they share one bucket, and the deployed numbers (see
+  # RegistrationProperties) would stop a test run halfway. High enough here that nothing a
+  # person or the suite does reaches it; the limits themselves are covered by RateLimiterTest,
+  # RegistrationRateLimiterTest and RegisterControllerTest.
+  registration:
+    rate-limit:
+      register:
+        capacity: 1000
+        window: 1h
+      register-per-email:
+        capacity: 1000
+        window: 1h
+      resend:
+        capacity: 1000
+        window: 1h
+      resend-per-email:
+        capacity: 1000
+        window: 1h
+      global:
+        capacity: 10000
+        window: 1h
 
 # The local stack's keycloak bootstrap admin (see environments/local/docker-compose.core.yml).
 keycloak:

@@ -7,6 +7,19 @@ argument_specs:
         id, deploys either a standalone jar or an application zip below
         C(/opt/<id>), and runs it as a systemd service under that user.
     options:
+      java_service_undeploy:
+        type: bool
+        default: false
+        description: >-
+          Whether the service must be absent. The role then installs and
+          converges nothing: it stops the systemd unit, disables it so it does
+          not come back at boot, and takes the service's caddy site away and
+          reloads caddy, whatever C(java_service_domain) holds. Nothing else on
+          the host is touched, so the other services on the machine keep running.
+          The application below C(/opt/<id>), its configuration, its account and
+          the unit file all stay: a run with this back to false starts the
+          service again. C(java_service_jar_file) and C(java_service_zip) are not
+          read, so a caller that no longer holds the artifact can still undeploy.
       java_service_id:
         type: str
         required: true
@@ -15,18 +28,6 @@ argument_specs:
           service runs as, and the C(/opt/<id>) directory holding the
           application. Keep it short: it names a linux account, which is
           capped at 32 characters.
-      java_service_state:
-        type: str
-        default: present
-        choices:
-          - present
-          - absent
-        description: >-
-          C(present) installs and runs the service. C(absent) takes it off the
-          machine again - the unit, C(/opt/<id>), the account and the caddy site
-          - and reads nothing but C(java_service_id) and the caddy paths. The
-          java runtime and caddy stay: another service on the machine may use
-          them.
       java_service_name:
         type: str
         default: ""
@@ -97,7 +98,8 @@ argument_specs:
           installed, gets the site C(<domain> { reverse_proxy 127.0.0.1:<port> })
           below C(java_service_caddy_sites_dir), and forwards to the application,
           which keeps its own port. Empty installs no caddy, and takes the site of
-          this service away again if there was one.
+          this service away again if there was one. Not read when
+          C(java_service_undeploy) is true, which takes the site away either way.
       java_service_port:
         type: int
         default: 8080

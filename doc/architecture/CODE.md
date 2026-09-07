@@ -118,6 +118,23 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - A cache holds what one process may answer with for a moment - the result of an expensive read (`pgbackrest info` is an
   ssh session per call). Anything another node has to see, or that must survive a restart, is a row.
 
+### Rate limiting
+
+- **A limit is a `RateLimiter`** (`backend/ratelimit`), a Caffeine map of buckets that each hold a `RateLimit` capacity
+  and refill over its window. It is per process and is lost on a restart, which the endpoint that uses it must be able
+  to accept - a brake on bulk, not an audited quota.
+- **Only the unauthenticated endpoints are limited.** Today that is sign-up and the resend of its email, through
+  `RegistrationRateLimiter`; an authenticated caller is held back by what their tenant may hold, not by a rate.
+- **Count per caller, per subject and globally.** Each stops a different abuse, and a request spends one of each: many
+  accounts from one machine, one address mailed from many machines, and a flood that stays under both.
+- **Keys are hashed** with `RateLimitKeys`. A client address and an email address are PII, so nothing but that digest
+  reaches the map or a log line. The refusal log names the limit, never who reached it.
+- **A refused request answers 429** with `Retry-After`, through `RateLimitedException` and its handler in
+  `ApiExceptionHandler`. The body is a `ValidationErrorResponse` with the `RATE_LIMITED` code, like every other refusal.
+- The address a limit counts per is `HttpServletRequest.remoteAddr`, which is the caller's own only because
+  `server.forward-headers-strategy: native` makes tomcat read what caddy forwards - and only from a peer in
+  `server.tomcat.remoteip.internal-proxies`.
+
 ### Frontend patterns
 
 - Reusable UI shells live in `blcks-frontend/src/app/shared`, imported via its index; each gets a dev-only story page

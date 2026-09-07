@@ -233,6 +233,56 @@ class ConfigurationOptionValidationTest {
         errors.first().field shouldBe "ports[0].port"
     }
 
+    /** An unbounded list is what a list is by default: neither end says anything about the count. */
+    @Test
+    fun `a list option without bounds takes any number of items`() {
+        ports.validate(emptyList<Any>()).shouldBeEmpty()
+        ports
+            .validate(List(5) { mapOf("port" to "${8080 + it}", "protocol" to "tcp") })
+            .shouldBeEmpty()
+    }
+
+    private val onePort =
+        ListConfigurationOption(
+            "ports",
+            options = listOf(NumberConfigurationOption("port", required = true)),
+            minItems = 1,
+            maxItems = 1,
+        )
+
+    @Test
+    fun `a bounded list option accepts a count inside its bounds`() {
+        onePort.validate(listOf(mapOf("port" to "8080"))).shouldBeEmpty()
+    }
+
+    /**
+     * The empty list is the case the minimum exists for, and an empty value is where the base
+     * class stops for every other option - so it is checked here rather than left to `required`.
+     */
+    @Test
+    fun `a bounded list option reports a list holding too few items`() {
+        val errors = onePort.validate(emptyList<Any>())
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.MIN
+        errors.first().field shouldBe "ports"
+        errors.first().message shouldContain "at least 1 entry"
+    }
+
+    @Test
+    fun `a bounded list option reports a list holding too many items`() {
+        val errors = onePort.validate(listOf(mapOf("port" to "8080"), mapOf("port" to "9090")))
+        errors shouldHaveSize 1
+        errors.first().code shouldBe ErrorCodes.MAX
+        errors.first().field shouldBe "ports"
+        errors.first().message shouldContain "at most 1 entry"
+    }
+
+    /** Absent is not empty: a minimum says how many entries a posted list holds, not that one was posted. */
+    @Test
+    fun `a bounded list option leaves an absent value to required`() {
+        onePort.validate(null).shouldBeEmpty()
+    }
+
     private val databases =
         ListConfigurationOption(
             "databases",

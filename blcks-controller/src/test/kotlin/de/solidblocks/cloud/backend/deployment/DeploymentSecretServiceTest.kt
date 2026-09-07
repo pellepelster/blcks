@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.model.deployments.DeploymentSecretsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -35,6 +36,7 @@ class DeploymentSecretServiceTest
         private val deploymentService: DeploymentService,
         private val deploymentSecretService: DeploymentSecretService,
         private val secretService: SecretService,
+        private val deploymentSecretsRepository: DeploymentSecretsRepository,
         private val servicesRepository: ServicesRepository,
         private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     ) {
@@ -121,6 +123,31 @@ class DeploymentSecretServiceTest
                 SecretType.ServicePostgresqlSuperuserPassword,
                 pair(fixture),
             ) shouldBe "not-a-pages-secret"
+        }
+
+        /**
+         * The other half of the rule above: a deployment that pinned a generation reads that
+         * generation only. Answering the active one instead would give a probe, an export or a
+         * linked service the value a rotation minted after this deployment rolled out - the secret
+         * the running instance was never given, which is what the pin exists to prevent.
+         */
+        @Test
+        fun `a pinned generation that resolves to nothing reads no secret`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            secretService.create(SecretType.ServicePostgresqlSuperuserPassword, pair(fixture), "the-active-value")
+
+            // a generation this secret is not at, as a secret whose pinned generation is gone
+            deploymentSecretsRepository.pin(
+                deployment.id,
+                mapOf(SecretType.ServicePostgresqlSuperuserPassword.secretName to 7),
+            )
+
+            deploymentSecretService.generation(deployment.id, SecretType.ServicePostgresqlSuperuserPassword) shouldBe 7
+            deploymentSecretService
+                .secret(deployment.id, SecretType.ServicePostgresqlSuperuserPassword, pair(fixture))
+                .shouldBeNull()
+            secretService.get(SecretType.ServicePostgresqlSuperuserPassword, pair(fixture)) shouldBe "the-active-value"
         }
 
         /** A resource of a deployment names the pinned generation, so an apply writes what it pinned. */

@@ -1,4 +1,9 @@
 ---
+# Whether the service must be absent instead of converged. The unit is stopped and
+# disabled, and the caddy site is taken away. Nothing else is removed - the
+# application below /opt/<id>, its configuration and its account stay - so a run
+# with this back to false starts the service again.
+java_service_undeploy: false
 # What the service is called where a human reads it: the unit's description and
 # the comment on the account it runs as. Everything a machine keys off - the unit
 # file, the user, the directory - stays the id, which is short and unique.
@@ -43,9 +48,5 @@ java_service_acme_email: ""
 java_service_caddy_config: /etc/caddy/Caddyfile
 # Directory that holds one site file for each service on the machine.
 java_service_caddy_sites_dir: /etc/caddy/conf.d
-# "present" installs and runs the service; "absent" takes it off the machine
-# again - the unit, /opt/<id>, the account and the caddy site (see tasks/absent.yml).
-# The java runtime and caddy stay: another service on the machine may use them.
-java_service_state: present
 # Required, no default (see meta/argument_specs.yml):
 #   java_service_id   name of the service, its user/group and its /opt directory

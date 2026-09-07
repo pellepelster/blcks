@@ -135,7 +135,15 @@ export const de: Messages = {
   },
   register: {
     title: 'Registrieren',
-    success: '{name} ({email}) wurde registriert.',
+    success:
+      '{name} ({email}) wurde registriert. Folge dem Link in der E-Mail, um dein Passwort zu setzen.',
+    mailPending:
+      '{name} ({email}) wurde registriert, aber die E-Mail mit dem Aktivierungslink konnte nicht gesendet werden. Fordere sie unten erneut an.',
+    noMail: 'Keine E-Mail bekommen? Fordere sie erneut an:',
+    resend: 'E-Mail erneut senden',
+    resending: 'Wird gesendet…',
+    resent: 'Wenn die Adresse darauf wartet, ist der Aktivierungslink unterwegs.',
+    resendFailed: 'Die E-Mail konnte nicht angefordert werden.',
     name: 'Name',
     email: 'E-Mail',
     submit: 'Registrieren',
@@ -742,6 +750,8 @@ export const de: Messages = {
     noCustomControl: 'Für "{type}" ist kein Bedienelement registriert.',
     noItems: 'Noch keine Elemente.',
     invalidItem: 'Unvollständig - entfernen oder erneut hinzufügen.',
+    atMaxItems: 'Es können nicht mehr als {count} hinzugefügt werden.',
+    belowMinItems: 'Mindestens {count} müssen in der Liste sein, damit gespeichert werden kann.',
     removeEntry: 'Eintrag entfernen',
     removeItem: 'Element entfernen',
     artifact: {

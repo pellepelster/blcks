@@ -45,18 +45,19 @@ class ServerHealthCheckJob(
             return HealthStatus.unknown
         }
 
-        val sshKeyPair = SSHKeyUtils.loadKey(access.privateKey)
-
+        // The key is loaded inside the try as well: an unreadable key is a server that cannot be
+        // reached, which is an unhealthy server and not a failed job.
         return try {
             SSHClient(
                 access.host,
-                sshKeyPair,
+                SSHKeyUtils.loadKey(access.privateKey),
                 HostVerification.Pinned(access.hostPublicKey),
                 username = access.user,
             ).use {
                 HealthStatus.healthy
             }
         } catch (e: Exception) {
+            logger.info(e) { "${entity.logText()} is not reachable over ssh, reporting unhealthy" }
             HealthStatus.unhealthy
         }
     }

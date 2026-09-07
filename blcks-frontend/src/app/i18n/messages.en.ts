@@ -170,7 +170,17 @@ export const en = {
   },
   register: {
     title: 'Register',
-    success: 'Registered {name} ({email}).',
+    success: 'Registered {name} ({email}). Follow the link in the email to set your password.',
+    // The account is there; only the email is not. Says what to do about it rather than
+    // reading as a failure, because registering again would only find the name taken.
+    mailPending:
+      'Registered {name} ({email}), but the email with the activation link could not be sent. Ask for it again below.',
+    noMail: 'No email? Ask for it again:',
+    resend: 'Send the email again',
+    resending: 'Sending…',
+    // Says nothing about whether the address is known here, which is what the endpoint answers.
+    resent: 'If the address is waiting for it, the activation link is on its way.',
+    resendFailed: 'The email could not be requested.',
     name: 'Name',
     email: 'Email',
     submit: 'Register',
@@ -794,6 +804,13 @@ export const en = {
     noItems: 'No items yet.',
     /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
     invalidItem: 'Incomplete - remove it or add it again.',
+    /** Beside a disabled add button: the list holds as many items as the server takes. */
+    atMaxItems: 'No more than {count} can be added.',
+    /**
+     * The list holds fewer items than the server takes. Shown rather than blocking the delete
+     * button: with a maximum of one item, an item can only be replaced by removing it first.
+     */
+    belowMinItems: 'At least {count} must be in the list before this can be saved.',
     removeEntry: 'Remove entry',
     removeItem: 'Remove item',
     artifact: {

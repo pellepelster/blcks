@@ -55,9 +55,11 @@ vector_service_metrics_mountpoints:
   - /
   - /storage/local
   - /storage/volume
-# "present" installs and runs the shipper; "absent" stops it and removes its
-# configuration and its cursor (see tasks/absent.yml). The package stays.
-vector_service_state: present
+# Whether the shipper must be absent instead of converged. It is stopped and
+# disabled, and its configuration and cursor are removed (see tasks/absent.yml).
+# The package and its apt repository stay, so a later deploy installs nothing
+# twice. Named like postgres_standalone_undeploy and java_service_undeploy.
+vector_service_undeploy: false
 # Required, no default (see meta/argument_specs.yml):
 #   vector_service_units                    systemd units whose journal is shipped
 #   vector_service_tenant_resource_id       the ids every record is labelled with

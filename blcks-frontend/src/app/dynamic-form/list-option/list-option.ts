@@ -17,6 +17,11 @@ import { listItemSummary } from './list-summary';
  * database's users under the database. The dialog asks only for `option.options`, so adding
  * a database never opens a second dialog on top of the first: its users are added afterwards,
  * from the card.
+ *
+ * `option.minItems` and `option.maxItems` bound how many items the server takes. A full list
+ * does not offer the dialog, since adding could only fail. A short list keeps its delete
+ * buttons and says what it is short of instead: where the maximum is one, removing the item
+ * is the only way to replace it, and a blocked delete would leave the value unchangeable.
  */
 @Component({
   selector: 'blcks-list-option',
@@ -60,7 +65,39 @@ export class ListOption {
     return listItemSummary(option, values);
   }
 
+  /**
+   * The list holds as many items as the server takes, so the add button is not offered.
+   *
+   * `typeof`, not `!== undefined`: an unbounded end is left out of the response, but a null
+   * would compare as zero and lock a list that has no maximum at all.
+   */
+  protected atMaxItems(): boolean {
+    const max = this.option().maxItems;
+    return typeof max === 'number' && this.itemGroups().length >= max;
+  }
+
+  /** The list holds fewer than the server takes; saving it as it stands would be refused. */
+  protected belowMinItems(): boolean {
+    const min = this.option().minItems;
+    return typeof min === 'number' && this.itemGroups().length < min;
+  }
+
+  protected atMaxItemsText(): string {
+    return this.translations.format(this.t().dynamicForm.atMaxItems, {
+      count: this.option().maxItems ?? 0,
+    });
+  }
+
+  protected belowMinItemsText(): string {
+    return this.translations.format(this.t().dynamicForm.belowMinItems, {
+      count: this.option().minItems ?? 0,
+    });
+  }
+
   protected openModal(): void {
+    if (this.atMaxItems()) {
+      return;
+    }
     this.draft.set(buildListItemGroup(this.fb, this.option()));
     this.modalOpen.set(true);
   }

@@ -54,6 +54,30 @@ class Mailpit(
         error("No email with $what for '$recipient' within ${timeoutMillis}ms")
     }
 
+    /**
+     * Polls until [recipient] holds at least [count] emails, and answers how many there are then.
+     * How a resent email is told from the first one: both carry the same subject and the same kind
+     * of link, so only their number says a second one arrived.
+     */
+    fun awaitMessageCount(
+        recipient: String,
+        count: Int,
+        timeoutMillis: Long = 30_000,
+    ): Int {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            val found = messageCount(recipient)
+            if (found >= count) return found
+            Thread.sleep(1_000)
+        }
+        error("Fewer than $count emails for '$recipient' within ${timeoutMillis}ms")
+    }
+
+    private fun messageCount(recipient: String): Int {
+        val query = URLEncoder.encode("to:$recipient", StandardCharsets.UTF_8)
+        return mapper.readTree(get("/api/v1/search?query=$query")).path("messages").size()
+    }
+
     private fun findLatestMessageId(
         recipient: String,
         subject: String?,

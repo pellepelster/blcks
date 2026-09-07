@@ -128,7 +128,7 @@ data class VectorServiceRole(
     override val volatileVars = setOf("vector_service_victorialogs_token")
 
     /** The same role told the shipper must be absent: it stops shipping and drops its cursor. */
-    override val removalVars: Map<String, String> = vars + ("vector_service_state" to "absent")
+    override val removalVars: Map<String, String> = vars + ("vector_service_undeploy" to "true")
 
     companion object {
         /** Often enough to see a machine fill up or run hot, rarely enough to stay cheap. */
