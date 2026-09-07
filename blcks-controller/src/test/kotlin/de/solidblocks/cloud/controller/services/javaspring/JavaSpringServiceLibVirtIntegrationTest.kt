@@ -320,12 +320,20 @@ class JavaSpringServiceLibVirtIntegrationTest
 
             api.verifyNoActivityLogErrors()
 
+            // What the database holds when the delete starts, and not the count read above: the
+            // health check asks the application for its root, which the example answers with a
+            // visit of its own, so the count moves on for as long as the deployment is healthy.
+            val beforeDelete =
+                connect(databaseAddress, adminPassword).use { connection ->
+                    connection.query("SELECT count(*) FROM $VISITS_TABLE")
+                }
+
             // The delete takes the application off its server. The linked database is not the
             // application's, so its data stays, visits included.
             deleteDeployment(api, deployed)
             awaitApplicationGone(address)
             connect(databaseAddress, adminPassword).use { connection ->
-                connection.query("SELECT count(*) FROM $VISITS_TABLE") shouldBe "$second"
+                connection.query("SELECT count(*) FROM $VISITS_TABLE") shouldBe beforeDelete
             }
         }
 
