@@ -311,4 +311,26 @@ class ServerServiceTest
                 .single()
                 .serverType.provider.type shouldBe "libvirt"
         }
+
+        /**
+         * A destroyed machine has no status, no health and nothing left to report, so the console
+         * does not list it. One that is only being destroyed is still there and stays listed.
+         */
+        @Test
+        fun `list leaves out a destroyed machine and keeps one that is being destroyed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val gone = serverService.create(fixture.tenant.id, "web-gone", serverType.id, fixture.tenant.permissions)
+            val going = serverService.create(fixture.tenant.id, "web-going", serverType.id, fixture.tenant.permissions)
+
+            serverService.requestDeletion(gone.server.id, adminPermissions()).shouldNotBeNull()
+            serverService.markDeleted(gone.server.shouldBeInstanceOf<EnvironmentServerEntity>(), emptyList())
+            serverService.requestDeletion(going.server.id, adminPermissions()).shouldNotBeNull()
+
+            serverService.list(fixture.tenant.id, fixture.tenant.permissions).map { it.server.id } shouldBe
+                listOf(going.server.id)
+
+            // the row of the destroyed machine stays: its slot and its activity log point back to it
+            serverService.get(gone.server.id, adminPermissions()).shouldNotBeNull()
+        }
     }

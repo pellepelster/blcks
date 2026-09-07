@@ -78,7 +78,7 @@ class EnvironmentsRepositoryTest
             repository.requestDeletion(fixture.environment.id, adminPermissions()) shouldBe EnvironmentDeletionResult.HasDeployments
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            modelTestbed.deploymentsRepository.markDeleted(deployment.id) shouldBe true
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
 
             repository.requestDeletion(fixture.environment.id, adminPermissions()) shouldBe EnvironmentDeletionResult.Requested
         }
@@ -102,11 +102,12 @@ class EnvironmentsRepositoryTest
             modelTestbed.serversRepository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe
                 de.solidblocks.cloud.model.servers.ServerDeletionResult.HasDeployments
 
+            // the undeploy asks for the machine it leaves behind, so the order holds itself
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            modelTestbed.deploymentsRepository.markDeleted(deployment.id) shouldBe true
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id).servers shouldBe listOf(fixture.server.id)
 
             modelTestbed.serversRepository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe
-                de.solidblocks.cloud.model.servers.ServerDeletionResult.Requested
+                de.solidblocks.cloud.model.servers.ServerDeletionResult.AlreadyRequested
             modelTestbed.serversRepository.markDeleted(fixture.server.id) shouldBe true
 
             repository.requestDeletion(fixture.environment.id, adminPermissions()) shouldBe EnvironmentDeletionResult.Requested

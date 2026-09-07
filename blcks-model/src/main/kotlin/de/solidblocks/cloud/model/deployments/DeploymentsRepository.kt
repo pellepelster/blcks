@@ -21,6 +21,7 @@ import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
@@ -31,6 +32,8 @@ import de.solidblocks.cloud.model.references.DeploymentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.servers.ServerDeletionResult
+import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServersRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -51,6 +54,7 @@ class DeploymentsRepository(
     private val services: ServicesRepository,
     private val placement: ServiceEnvironmentServersRepository,
     private val instances: DeploymentInstancesRepository,
+    private val servers: ServersRepository,
 ) : BaseRepository<DeploymentEntity, DeploymentId>(dsl) {
     /**
      * Creates a deployment of [service] into [environment] at [version].
@@ -60,8 +64,10 @@ class DeploymentsRepository(
      * never read back, so a superseded deployment still says which server it used. An unpinned
      * pair deploys onto no server; a missing pair is refused.
      *
-     * Refused too while the active deployment's undeploy was asked for, because superseding it
-     * would strand the request. `DeploymentService` refuses that first; this is the safety net.
+     * Refused while the active deployment's undeploy was asked for, because superseding it would
+     * strand the request, and while a machine of the pair is being destroyed, because the rollout
+     * would land on a machine that is going. The two cover the undeploy from the request until the
+     * machine is gone. `DeploymentService` refuses both first; these are the safety net.
      */
     @Transactional
     fun create(
@@ -120,6 +126,30 @@ class DeploymentsRepository(
             "deployment ${active?.id} is being undeployed and cannot be superseded"
         }
 
+        // The machines of the slots, held until commit so a delete request cannot land on one
+        // meanwhile - `ServersRepository.requestDeletion` takes the same rows FOR UPDATE, and
+        // `markDeleted` reaches them through it. After the deployment, which is the order those
+        // two take, so the two transactions cannot deadlock.
+        //
+        // Only a machine that is going is refused: one that is already destroyed leaves its slot
+        // vacant, which is the state a deployment after an undeploy starts from and brings a new
+        // machine for. So the pair is refused from the delete request until the machine is gone.
+        val going =
+            if (slots.isEmpty()) {
+                emptyList()
+            } else {
+                dsl
+                    .selectFrom(SERVERS)
+                    .where(SERVERS.ID.`in`(slots.map { it.server.id.uuid }))
+                    .forShare()
+                    .fetch()
+                    .filter { it.deletionRequested != null && it.deleted == null }
+            }
+
+        check(going.isEmpty()) {
+            "server ${going.first().id} of service ${service.uuid} in environment ${environment.uuid} is being destroyed"
+        }
+
         val id = DeploymentId(newId())
 
         // Supersede the currently active deployment before inserting the new one, so
@@ -159,7 +189,12 @@ class DeploymentsRepository(
 
         // One instance for each machine the pair is placed on. The rollout reaches the machines the
         // pair already has, so the placement is read and never decided here.
-        slots.forEach { instances.create(id, it.server.id, it.role, it.index) }
+        //
+        // A vacant slot has no machine to reach: its machine was destroyed by an undeploy and the
+        // next one is not placed yet, so an instance for it would record a rollout on a machine
+        // that is gone. `ServiceEnvironmentEntity.server` reads the placement the same way, and
+        // `DeploymentService` fills the slot before it gets here.
+        slots.filterNot { it.vacant }.forEach { instances.create(id, it.server.id, it.role, it.index) }
 
         return checkNotNull(get(id, permissions)) {
             "created deployment ${id.uuid} is not visible with the given permissions"
@@ -442,20 +477,46 @@ class DeploymentsRepository(
     }
 
     /**
-     * Records that the undeploy is complete and the row is history. Only a deployment with a
-     * deletion request that is not yet deleted takes it, so a second destroy run does not move the
-     * timestamp. Returns whether the row was marked.
+     * Records that the undeploy is complete and the row is history, and asks for the machines it
+     * leaves behind. Only a deployment with a deletion request that is not yet deleted takes it,
+     * so a second destroy run does not move the timestamp.
+     *
+     * A machine is made for a deployment and named after it, so it goes when nothing is deployed
+     * on it any more: every machine of this deployment's instances that no other active deployment
+     * uses gets its own delete request here. [ServersRepository.requestDeletion] does the counting,
+     * and the deployment is no longer active by then, so it does not hold its own machine back.
+     *
+     * One transaction, because the two writes are one step of the undeploy. A [create] that read
+     * the pair between them would find the machine untouched and land a rollout on one that is
+     * about to be destroyed.
+     *
+     * The lock order is the deployment and then its machines, which is the order [create] takes.
      */
-    fun markDeleted(id: DeploymentId): Boolean {
+    @Transactional
+    fun markDeleted(id: DeploymentId): DeploymentDeletionCompletion {
         val now = modelNow()
-        return dsl
-            .update(DEPLOYMENTS)
-            .set(DEPLOYMENTS.DELETED, now)
-            .set(DEPLOYMENTS.UPDATED, now)
-            .where(DEPLOYMENTS.ID.eq(id.uuid))
-            .and(DEPLOYMENTS.DELETION_REQUESTED.isNotNull)
-            .and(DEPLOYMENTS.DELETED.isNull)
-            .execute() == 1
+        val marked =
+            dsl
+                .update(DEPLOYMENTS)
+                .set(DEPLOYMENTS.DELETED, now)
+                .set(DEPLOYMENTS.UPDATED, now)
+                .where(DEPLOYMENTS.ID.eq(id.uuid))
+                .and(DEPLOYMENTS.DELETION_REQUESTED.isNotNull)
+                .and(DEPLOYMENTS.DELETED.isNull)
+                .execute() == 1
+
+        if (!marked) {
+            return DeploymentDeletionCompletion.NOT_MARKED
+        }
+
+        val requested =
+            instances
+                .list(id)
+                .map { it.server.id }
+                .distinct()
+                .filter { servers.requestDeletion(it) == ServerDeletionResult.Requested }
+
+        return DeploymentDeletionCompletion(marked = true, servers = requested)
     }
 
     companion object {

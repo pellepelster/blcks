@@ -150,12 +150,22 @@ environment again. That deployment is a first deployment again: it names a serve
 type and brings a machine. It waits for the machine of the deleted deployment to
 be destroyed, because the two would carry the same name.
 
-**delete request** - A tenant's request to remove a deployment, a server or an
+**delete request** - A request to remove a deployment, a server or an
 environment, recorded on the row itself so it survives a restart. The entity's
 diff, apply and health check jobs stop and its destroy job takes over; the
 destroy job repeats until every resource it can remove is gone and then records
 that the delete is complete. An entity whose delete was requested is still
-active - it holds its resources until the destroy is through.
+active - it holds its resources until the destroy is through. At the start,
+blcks makes a destroy job for each entity whose delete was requested and is not
+yet complete.
+
+A tenant makes the request for a deployment, for a server of its own, or for an
+environment. blcks makes it for the machine that an undeploy leaves without a
+deployment, in the same transaction that records the delete of the deployment.
+
+While a deployment of a service in an environment is deleted, blcks refuses a new
+deployment of that service in that environment. The refusal starts with the delete
+request and ends when the machine is gone.
 
 **delete order** - A deployment goes before the server it runs on, and a server
 before its environment. A server delete is refused while a service is deployed

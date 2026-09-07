@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -60,11 +61,18 @@ class ServersRepositoryTest
                 .deletionRequested
                 .shouldBeNull()
 
-            // a deployment that is itself deleted holds nothing on the machine any more
+            // a deployment that is itself deleted holds nothing on the machine any more, and the
+            // undeploy asks for the machine in the transaction that closes it, so nobody asks again
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            modelTestbed.deploymentsRepository.markDeleted(deployment.id) shouldBe true
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id).servers shouldContainExactly
+                listOf(fixture.server.id)
 
-            repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.Requested
+            repository
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldNotBeNull()
+            repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.AlreadyRequested
         }
 
         @Test
