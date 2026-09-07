@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.testsupport.ApiClient
 import de.solidblocks.cloud.controller.testsupport.ServiceDeploymentIntegrationTestBase
+import de.solidblocks.cloud.controller.testsupport.verifyNoActivityLogErrors
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -131,5 +132,22 @@ abstract class JavaSpringServiceIntegrationTestBase(
         awaitDeploymentHealthy(deployed)
 
         verifyDeployed(api, deployed.deployment, deployed.server)
+
+        // And the way back: the delete takes the application off the machine again, and the
+        // deployment is history once it did. The activity log is not asserted after it: stopping
+        // the application is an induced failure, and health and provisioner transitions that
+        // follow one are recorded as errors - see [verifyNoActivityLogErrors].
+        deleteDeployment(api, deployed)
+        awaitApplicationGone(address)
+    }
+
+    /**
+     * The application no longer answers on its port: the java_service role stopped its unit and
+     * took it away, so the port is closed - a connection is refused, not answered with an error.
+     */
+    protected fun awaitApplicationGone(address: String) {
+        await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+            runCatching { httpGet("http://$address:8080/") }.isFailure
+        }
     }
 }

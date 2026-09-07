@@ -126,13 +126,30 @@ replace. It is what the service runs now.
 stays as history, and nothing reconciles it again.
 
 **undeploy** - Remove the active deployment of a service from an environment. The
-deployment's own reconcile loop destroys its resources; the server stays. While
-the undeploy runs, the deployment takes no takeout, and no new deployment
-supersedes it.
+console shows this action as "Delete". The request stops the deployment's diff,
+apply and health check jobs and starts its destroy job, which removes the
+resources of the deployment: the provider resources go, and the roles the
+deployment applied to its server are run in their removal mode - a java service
+is stopped and taken off the machine, a PostgreSQL instance is stopped after a
+final backup and keeps its data. The server stays. A resource that no provisioner
+can destroy stays behind, and the activity log names it. While the undeploy runs,
+the deployment takes no takeout, and no new deployment supersedes it.
 
 **deleted deployment** - A deployment whose undeploy is complete. It stays as
 history, like a superseded deployment, and the service can be deployed into the
 environment again.
+
+**delete request** - A tenant's request to remove a deployment, a server or an
+environment, recorded on the row itself so it survives a restart. The entity's
+diff, apply and health check jobs stop and its destroy job takes over; the
+destroy job repeats until every resource it can remove is gone and then records
+that the delete is complete. An entity whose delete was requested is still
+active - it holds its resources until the destroy is through.
+
+**delete order** - A deployment goes before the server it runs on, and a server
+before its environment. A server delete is refused while a service is deployed
+on it; an environment delete is refused while it holds a server or a deployed
+service. Each refusal names what has to go first.
 
 **server** - A machine at a provider. A service environment owns the servers its
 service runs on, one for each placement slot, and a server belongs to one service

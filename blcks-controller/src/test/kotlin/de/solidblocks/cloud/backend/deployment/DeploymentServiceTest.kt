@@ -8,6 +8,7 @@ import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.executableJarBytes
@@ -57,6 +58,7 @@ class DeploymentServiceTest
         private val scheduler: Scheduler,
         private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
         private val secretService: SecretService,
+        private val activityLogService: ActivityLogService,
     ) {
         data class Fixture(
             val tenant: TenantId,
@@ -179,6 +181,77 @@ class DeploymentServiceTest
             deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull().deletionRequested shouldBe
                 requested.deletionRequested
             deploymentService.requestDeletion(DeploymentId(UUID.randomUUID()), adminPermissions()).shouldBeNull()
+        }
+
+        /** From the request on, the destroy is what reconciles the deployment; nothing else may. */
+        @Test
+        fun `requestDeletion hands the deployment from its diff job to the destroy job`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            scheduler.hasJob("DeploymentDiffJob", deployment) shouldBe true
+
+            deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull()
+
+            scheduler.hasJob("DeploymentDiffJob", deployment) shouldBe false
+            scheduler.hasJob("DeploymentHealthCheckJob", deployment) shouldBe false
+            scheduler.hasJob("DeploymentDestroyJob", deployment) shouldBe true
+        }
+
+        /** The request survives a restart, so the destroy has to come back with it. */
+        @Test
+        fun `createJobs gives a deployment being deleted its destroy job back, not its diff`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull()
+            scheduler.clear()
+
+            deploymentService.createJobs()
+
+            scheduler.hasJob("DeploymentDestroyJob", deployment) shouldBe true
+            scheduler.hasJob("DeploymentDiffJob", deployment) shouldBe false
+        }
+
+        @Test
+        fun `markDeleted closes the delete and records it, once`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            val requested = deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull()
+
+            deploymentService.markDeleted(requested, emptyList())
+
+            val deleted = deploymentService.get(deployment.id, adminPermissions()).shouldNotBeNull()
+            deleted.deleted.shouldNotBeNull()
+            deleted.isActive shouldBe false
+            // the environment is free again: a new deployment is a first one, not a supersede
+            deploymentService.listActive(fixture.service, adminPermissions()).shouldBeEmpty()
+            activityLogService
+                .logs(adminPermissions(), deployment.id)
+                .entries
+                .map { it.line }
+                .count { "deleted from" in it } shouldBe 1
+
+            // a second run of the destroy after the first went through moves nothing
+            deploymentService.markDeleted(deleted, emptyList())
+            deploymentService.get(deployment.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted.deleted
+            activityLogService
+                .logs(adminPermissions(), deployment.id)
+                .entries
+                .map { it.line }
+                .count { "deleted from" in it } shouldBe 1
+        }
+
+        @Test
+        fun `markDeleted does nothing for a deployment nobody asked to delete`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+
+            deploymentService.markDeleted(deployment, emptyList())
+
+            deploymentService
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deleted
+                .shouldBeNull()
         }
 
         @Test

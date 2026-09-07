@@ -82,7 +82,14 @@
     fail_msg: vector_service_victorialogs_token must carry the machine's write token
     quiet: true
 
+# The same role told the shipper must be absent: it stops shipping, and none of
+# the install and converge below runs.
+- name: Remove the Vector shipper
+  ansible.builtin.include_tasks: absent.yml
+  when: vector_service_state == 'absent'
+
 - name: Install Vector
+  when: vector_service_state == 'present'
   become: true
   block:
     - name: Ensure the apt keyring directory exists

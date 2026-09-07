@@ -12,10 +12,13 @@ import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -135,6 +138,8 @@ class ServersRepository(
             val ipAddressV4 = it.get(SERVERS.IP_ADDRESS_V4)
             val ipAddressV6 = it.get(SERVERS.IP_ADDRESS_V6)
             val tenant = it.get(TENANTS.ID)?.let { _ -> it.toTenantEntityReference() }
+            val deletionRequested = it.get(SERVERS.DELETION_REQUESTED)?.toInstant()
+            val deleted = it.get(SERVERS.DELETED)?.toInstant()
 
             when {
                 it.get(SERVERS.ENVIRONMENT) != null ->
@@ -146,14 +151,100 @@ class ServersRepository(
                         ipAddressV4,
                         ipAddressV6,
                         it.toEnvironmentEntityReference(tenant!!),
+                        deletionRequested,
+                        deleted,
                     )
 
                 it.get(SERVERS.TENANT) != null ->
-                    TenantServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6, tenant!!)
+                    TenantServerEntity(
+                        id,
+                        resourceId,
+                        name,
+                        serverType,
+                        ipAddressV4,
+                        ipAddressV6,
+                        tenant!!,
+                        deletionRequested,
+                        deleted,
+                    )
 
-                else -> ServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6)
+                else -> ServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6, deletionRequested, deleted)
             }
         }
+
+    /**
+     * Records that a tenant asked for the machine to be destroyed; the reconcile loop does the rest
+     * and sets `deleted` when it is done. Refused while a service is deployed on the machine: the
+     * rollout would go with the machine, so the deployment is deleted first.
+     *
+     * The server row is taken `FOR UPDATE` and held until commit. That is what a deployment landing
+     * on this machine waits on: `deployment_instances.server` references it, and the insert holds
+     * its target `FOR KEY SHARE`, which only `FOR UPDATE` conflicts with. So no rollout can arrive
+     * between the check and the write.
+     */
+    @Transactional
+    fun requestDeletion(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): ServerDeletionResult {
+        get(id, permissions) ?: return ServerDeletionResult.NotFound
+
+        val row =
+            dsl
+                .selectFrom(SERVERS)
+                .where(SERVERS.ID.eq(id.uuid))
+                .forUpdate()
+                .fetchOne() ?: return ServerDeletionResult.NotFound
+
+        if (row.deleted != null) return ServerDeletionResult.NotActive
+        if (row.deletionRequested != null) return ServerDeletionResult.AlreadyRequested
+
+        if (dsl.fetchExists(
+                DSL
+                    .select(DEPLOYMENT_INSTANCES.DEPLOYMENT)
+                    .from(DEPLOYMENT_INSTANCES)
+                    .join(DEPLOYMENTS)
+                    .on(DEPLOYMENTS.ID.eq(DEPLOYMENT_INSTANCES.DEPLOYMENT))
+                    .where(DEPLOYMENT_INSTANCES.SERVER.eq(id.uuid))
+                    .and(DeploymentsRepository.ACTIVE),
+            )
+        ) {
+            return ServerDeletionResult.HasDeployments
+        }
+
+        val now = modelNow()
+        dsl
+            .update(SERVERS)
+            .set(SERVERS.DELETION_REQUESTED, now)
+            .set(SERVERS.UPDATED, now)
+            .where(SERVERS.ID.eq(id.uuid))
+            .execute()
+
+        return ServerDeletionResult.Requested
+    }
+
+    /**
+     * Records that the destroy went through: the machine is gone and the row is history from here
+     * on. Only a server whose deletion was requested and is not yet marked deleted takes it, so a
+     * second run of the destroy job after the first went through moves nothing. Returns whether
+     * the row was marked.
+     */
+    fun markDeleted(id: ServerId): Boolean {
+        val now = modelNow()
+        return dsl
+            .update(SERVERS)
+            .set(SERVERS.DELETED, now)
+            .set(SERVERS.UPDATED, now)
+            .where(SERVERS.ID.eq(id.uuid))
+            .and(SERVERS.DELETION_REQUESTED.isNotNull)
+            .and(SERVERS.DELETED.isNull)
+            .execute() == 1
+    }
+
+    companion object {
+        /** A server that still has its machine: not destroyed. One merely requested is still active. */
+        val ACTIVE: Condition = SERVERS.DELETED.isNull
+    }
 
     @Transactional
     fun updateIpAddresses(

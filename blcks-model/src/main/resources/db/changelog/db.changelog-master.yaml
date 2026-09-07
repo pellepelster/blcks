@@ -269,6 +269,18 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: fk_environments_tenant
                     references: tenants(id)
+              # Deleted by its own reconcile loop, like a deployment: the request has to survive
+              # the restart that empties entity_status, so both ends are columns of the row.
+              - column:
+                  name: deletion_requested
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: timestamptz
+                  constraints:
+                    nullable: true
               - column:
                   name: created
                   type: timestamptz
@@ -682,6 +694,18 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_servers_environment
                     references: environments(id)
+              # Deleted by its own reconcile loop, like a deployment: the request has to survive
+              # the restart that empties entity_status, so both ends are columns of the row.
+              - column:
+                  name: deletion_requested
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: timestamptz
+                  constraints:
+                    nullable: true
               - column:
                   name: created
                   type: timestamptz
@@ -750,6 +774,10 @@ databaseChangeLog:
             sql: >-
               CREATE UNIQUE INDEX idx_servers_tenant_name
               ON servers (tenant, name) WHERE tenant IS NOT NULL
+        - sql:
+            sql: >-
+              ALTER TABLE servers ADD CONSTRAINT check_servers_deleted_requested
+              CHECK (deleted IS NULL OR deletion_requested IS NOT NULL)
 
         # A service as it exists in one environment: the pair a deployment targets. A deployment is
         # one rollout and the next supersedes it, but what the pair holds has to outlive that - the

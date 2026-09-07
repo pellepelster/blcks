@@ -9,10 +9,15 @@ import kotlinx.serialization.json.Json
  * cleanly - see [RoleMarkers].
  *
  * [markers] travels as one json object because a role var is a string; the role parses it.
+ *
+ * [absent] removes the whole scope instead, as the last role of a run that took the roles off the
+ * machine: the markers are then what a later diff would read as "still applied", and they go only
+ * once every removal before them went through.
  */
 data class RoleMarkersRole(
     val scope: String,
     val markers: Map<String, String>,
+    val absent: Boolean = false,
 ) : TypedRole {
     init {
         RoleMarkers.dir(scope)
@@ -31,5 +36,6 @@ data class RoleMarkersRole(
         mapOf(
             "role_markers_scope" to scope,
             "role_markers" to Json.encodeToString(markers),
+            "role_markers_state" to if (absent) "absent" else "present",
         )
 }

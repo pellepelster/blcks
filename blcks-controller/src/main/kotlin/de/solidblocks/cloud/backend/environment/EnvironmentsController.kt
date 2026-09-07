@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -70,4 +71,28 @@ class EnvironmentsController(
                 publicDefault = false,
                 permissions = principal.permissions(),
             ).toResponse()
+
+    /**
+     * Asks for the environment to be deleted, and answers it with the request recorded. An
+     * environment goes last: while it still holds a server or a deployed service the refusal comes
+     * back as a validation error naming which.
+     */
+    @Operation(operationId = "requestEnvironmentDeletion")
+    @DeleteMapping(value = ["/environments/{id}"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "Deletion requested"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The environment still holds servers or deployed services, or is already deleted",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun requestDeletion(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): EnvironmentResponse =
+        (
+            environmentService.requestDeletion(EnvironmentId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
 }

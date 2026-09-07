@@ -129,4 +129,31 @@ class AnsibleJavaServiceTest {
         awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "sudo cat $properties") shouldNotContain "logging.structured.format.console"
     }
+
+    /**
+     * What a delete of the deployment comes to on the machine: the service stops, and its unit,
+     * its directory and its account go with it. The runtime stays for whatever runs next.
+     */
+    @Test
+    fun `taking the service away stops it and removes what it installed`(vm: LibvirtWrapper.LibVirtVm) {
+        val role = JavaServiceRole("visits", jar = RoleFile.of(example.jar))
+        apply(vm, role)
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+
+        Ansible().removeRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role))
+
+        // not "inactive": systemd forgets the unit once its file is gone and answers for a unit
+        // it does not know - whatever it says, it is not running it
+        ssh(vm, "systemctl is-active visits.service || true") shouldNotBe "active"
+        ssh(vm, "systemctl list-units --all --plain --no-legend visits.service | wc -l") shouldBe "0"
+        ssh(vm, "test -e /etc/systemd/system/visits.service && echo yes || echo no") shouldBe "no"
+        ssh(vm, "test -e /opt/visits && echo yes || echo no") shouldBe "no"
+        ssh(vm, "getent passwd visits || echo gone") shouldBe "gone"
+        ssh(vm, "getent group visits || echo gone") shouldBe "gone"
+        ssh(vm, "ps -o user= -C java || echo none") shouldBe "none"
+        ssh(vm, "command -v java > /dev/null && echo kept") shouldBe "kept"
+
+        // taking it away twice takes nothing twice
+        Ansible().removeRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role))
+    }
 }

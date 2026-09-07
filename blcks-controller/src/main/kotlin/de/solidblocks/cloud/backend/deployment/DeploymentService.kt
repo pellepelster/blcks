@@ -10,6 +10,7 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.ansible.AnsibleEventsService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -344,10 +345,17 @@ class DeploymentService(
     }
 
     /**
-     * Records the tenant's request to undeploy the deployment, and answers the row as it is now.
+     * Records the tenant's request to delete the deployment, and answers the row as it is now.
      * Null when [permissions] cannot see it. Each refusal of the repository is its own error;
      * asking twice is not one - the request stands, and the reader is told so by the row it gets
-     * back. The reconcile loop takes it from here; nothing is scheduled by this call.
+     * back.
+     *
+     * Once recorded, the deployment changes hands: its diff, apply and health check jobs are
+     * stopped and [DeploymentDestroyJob] is scheduled in their place. The stop is best effort - a
+     * run that outlives the drain is left to retire itself on its next fire (see
+     * [DeploymentDiffJob.isRetired]), and the destroy takes the apply's lock so the two never run
+     * beside each other on one machine. The request is committed before any of this, so a failed
+     * stop cannot lose it.
      */
     fun requestDeletion(
         id: DeploymentId,
@@ -377,7 +385,43 @@ class DeploymentService(
                 "in ${deployment.environment.logText()}",
         )
 
+        if (!jobManager.stopAndDeleteAllJobsForEntity(deployment)) {
+            logger.warn { "a job of ${deployment.logText()} outlived the stop, it retires itself on its next run" }
+        }
+        jobManager.createAndScheduleJob(deployment, DeploymentDestroyJob::class.java, deploymentsConfiguration.diffCheckInterval)
+
         return deploymentsRepository.get(id, permissions)
+    }
+
+    /**
+     * Records that the delete went through: called by [DeploymentDestroyJob] once every resource
+     * it could remove is gone. [skipped] names what it could not remove - a resource of a type no
+     * provisioner takes down - so the log says what stays behind rather than reporting a clean
+     * removal that was not one. The deployment is history from here on, and the destroy job
+     * retires itself on its next fire.
+     */
+    fun markDeleted(
+        deployment: DeploymentEntity,
+        skipped: List<BaseInfrastructureResource<*>>,
+    ) {
+        if (!deploymentsRepository.markDeleted(deployment.id)) {
+            logger.warn { "${deployment.logText()} was not marked deleted, it is not being deleted or is deleted already" }
+            return
+        }
+
+        if (skipped.isNotEmpty()) {
+            activityLogService.log(
+                deployment,
+                ActivityLogSeverity.warning,
+                "left behind, no provisioner destroys them: ${skipped.joinToString { it.logText() }}",
+            )
+        }
+
+        activityLogService.log(
+            deployment,
+            ActivityLogSeverity.info,
+            "deployment of service '${deployment.service.name.name}' deleted from ${deployment.environment.logText()}",
+        )
     }
 
     private fun refuse(
@@ -415,7 +459,8 @@ class DeploymentService(
     /**
      * Only the active deployments get their jobs back after a restart - a superseded one is
      * history, and the unique index over the active row makes this one job per service and
-     * environment.
+     * environment. A deployment whose delete was asked for is still active, and gets the destroy
+     * job back instead; see [createJobs].
      */
     @PostConstruct
     fun createJobs() =
@@ -427,6 +472,14 @@ class DeploymentService(
 
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }
+
+        // Being deleted is what the deployment does now: reconciling it would put back what the
+        // destroy removes, and a health check of it would only record that it is going away.
+        if (deployment.deletionRequested != null) {
+            jobManager.createAndScheduleJob(deployment, DeploymentDestroyJob::class.java, deploymentsConfiguration.diffCheckInterval)
+            return
+        }
+
         jobManager.createAndScheduleJob(deployment, DeploymentDiffJob::class.java, deploymentsConfiguration.diffCheckInterval)
 
         // Only for a type that can answer: a health check job of a type without one would run

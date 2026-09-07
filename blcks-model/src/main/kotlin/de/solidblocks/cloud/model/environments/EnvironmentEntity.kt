@@ -24,9 +24,21 @@ data class EnvironmentEntity(
     val tenant: TenantEntityReference,
     val publicDefault: Boolean,
     val created: Instant,
+    /**
+     * When a tenant asked for the environment to be deleted; null while nobody did. The
+     * environment's own reconcile loop then destroys what it holds and sets [deleted] once every
+     * resource is gone. An environment whose delete was asked for is still active - it holds its
+     * resources until the destroy is through.
+     */
+    val deletionRequested: Instant? = null,
+    /** When the destroy was complete; null before. An environment with it set is history. */
+    val deleted: Instant? = null,
 ) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName>,
     HasEntityStatus<EnvironmentStatus> {
     override val statusType get() = EnvironmentStatus::class
+
+    /** Not deleted: an environment the tenant still has. */
+    val isActive get() = deleted == null
 
     override fun logText() = "environment '${name.name}'"
 

@@ -135,6 +135,13 @@ data class PostgresStandaloneRole(
             }
         }
 
+    /**
+     * The same role told the instance must be absent: it stops and disables the instance and takes
+     * a final backup, and keeps the data directory and the repository - see the role's
+     * `undeploy.yml`. A removal is not a drop.
+     */
+    override val removalVars: Map<String, String> = vars + ("postgres_standalone_undeploy" to "true")
+
     companion object {
         /** What the exporter's own package listens on. */
         const val DEFAULT_EXPORTER_PORT = 9187

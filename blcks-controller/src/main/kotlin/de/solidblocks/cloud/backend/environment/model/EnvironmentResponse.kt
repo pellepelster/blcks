@@ -16,6 +16,10 @@ data class EnvironmentResponse(
     /** `healthy`, `unhealthy` or `unknown`. */
     val health: String,
     val created: Instant,
+    /** When the tenant asked to delete it; null while nobody did. */
+    val deletionRequested: Instant?,
+    /** When the delete was complete; an environment with it set is history. */
+    val deleted: Instant?,
 )
 
 fun EnvironmentEntity.toResponse() =
@@ -28,4 +32,6 @@ fun EnvironmentEntity.toResponse() =
         statusTone = status.status.tone,
         health = health.status.name,
         created = created,
+        deletionRequested = deletionRequested,
+        deleted = deleted,
     )

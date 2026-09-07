@@ -346,7 +346,12 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // the api secret of its server after the machine installed its updates
             verifySbomReported(deployed.server, serverSyftReportsRepository)
 
+            // Asserted before the delete, not after: taking the instance down stops what the
+            // health check probes and what the provisioners reconcile, and both record that as an
+            // error transition - the induced failure this assertion is documented to precede.
             api.verifyNoActivityLogErrors()
+
+            deleteAndAwaitStopped(api, deployed, address, password)
         }
 
         /**
@@ -448,6 +453,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                     connect(rebuilt, password).use { it.query("SELECT marker FROM $RESTORE_TABLE") == marker }
                 }.getOrDefault(false)
             }
+
+            // no log assertion after this one: the machine's death above is in the log for good
+            deleteAndAwaitStopped(api, deployed, rebuilt, password)
         }
 
         /**
@@ -543,6 +551,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             verifyShipped(deployed)
             api.verifyNoActivityLogErrors()
+
+            // The way back. The databases and their roles are the instance's, and a delete keeps
+            // the instance's data: they are neither dropped nor reported as left behind. The log
+            // is asserted above rather than here - stopping the instance is an induced failure.
+            deleteAndAwaitStopped(api, deployed, address, superuserPassword)
         }
 
         /**
@@ -670,6 +683,27 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             verifyShipped(deployed)
             api.verifyNoActivityLogErrors()
+
+            deleteAndAwaitStopped(api, deployed, address, superuserPassword)
+        }
+
+        /**
+         * The delete, the way the console asks for it, and what it comes to on the machine: the
+         * instance is stopped and disabled, so it no longer accepts a connection. Its data stays -
+         * the role backs the instance up one last time and keeps the data directory - so nothing
+         * asks the machine whether the instance is gone.
+         */
+        private fun deleteAndAwaitStopped(
+            api: ApiClient,
+            deployed: Deployed,
+            address: String,
+            password: String,
+        ) {
+            deleteDeployment(api, deployed)
+
+            await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
+                !runCatching { connect(address, password).use { true } }.getOrDefault(false)
+            }
         }
 
         private fun takeoutStatus(

@@ -50,6 +50,12 @@ class DeploymentHealthCheckJob(
         DeploymentHealthCheckJob::class,
         jobConfiguration,
     ) {
+    /**
+     * Stopped with the diff and apply when the delete is asked for; this is the backstop for a
+     * stop that missed it, so a deployment being taken down is not probed until the next restart.
+     */
+    override fun isRetired(entity: DeploymentEntity) = entity.deletionRequested != null
+
     override fun healthCheck(
         entity: DeploymentEntity,
         jobData: JobDataMap,

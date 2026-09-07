@@ -12,11 +12,24 @@
       the java_service role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
-- name: Ensure the java_service settings for {{ java_service_id }} are usable
+# Checked whatever the state: the id names the systemd unit, the user and group
+# and the /opt directory, and a removal takes those away by it.
+- name: Ensure the java_service id {{ java_service_id }} is usable
   ansible.builtin.assert:
     that:
-      # the id names the systemd unit, the user and group and the /opt directory
       - java_service_id is match('^[a-z0-9][a-z0-9-]*\Z')
+    fail_msg: java_service_id must be a lowercase name ([a-z0-9-])
+
+# The same role told the service must be absent: it takes the service off the
+# machine, and none of the install and converge below runs.
+- name: Remove the {{ java_service_id }} service
+  ansible.builtin.include_tasks: absent.yml
+  when: java_service_state == 'absent'
+
+- name: Ensure the java_service settings for {{ java_service_id }} are usable
+  when: java_service_state == 'present'
+  ansible.builtin.assert:
+    that:
       - (java_service_jar_file | length > 0) != (java_service_zip | length > 0)
       - java_service_zip | length == 0 or java_service_zip_bin | length > 0
       # ExecStart takes this path unchanged, so it must name one file below
@@ -26,8 +39,7 @@
         java_service_zip_bin is match('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\Z')
       - '".." not in java_service_zip_bin.split("/")'
     fail_msg: >-
-      java_service_id must be a lowercase name ([a-z0-9-]), exactly one of
-      java_service_jar_file and java_service_zip must be set, and
+      exactly one of java_service_jar_file and java_service_zip must be set, and
       java_service_zip needs java_service_zip_bin as a path of [A-Za-z0-9._-]
       names below the zip root, without a leading slash and without '..'
 
@@ -35,7 +47,9 @@
 # would be read as caddy syntax rather than refused; a port outside the range can
 # never be listened on.
 - name: Ensure the domain settings of {{ java_service_id }} are usable
-  when: java_service_domain | length > 0
+  when:
+    - java_service_state == 'present'
+    - java_service_domain | length > 0
   ansible.builtin.assert:
     that:
       - java_service_domain is match('^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\Z')
@@ -50,6 +64,7 @@
 # The Kotlin role wrapper can only pass string variables, so a caller from there
 # hands the map over as JSON; a playbook passes a plain map.
 - name: Normalize the environment
+  when: java_service_state == 'present'
   ansible.builtin.set_fact:
     java_service_environment_normalized: >-
       {{ (java_service_environment | from_json) if java_service_environment is string
@@ -58,6 +73,7 @@
 # An environment file is one name=value per line, and systemd refuses the whole
 # file - so the service does not start - when a line is not one.
 - name: Ensure every environment variable has a usable name and a one-line value
+  when: java_service_state == 'present'
   ansible.builtin.assert:
     that:
       - item.key is match('^[A-Za-z_][A-Za-z0-9_]*\Z')
@@ -71,6 +87,7 @@
     label: "{{ item.key }}"
 
 - name: Set up the {{ java_service_id }} service
+  when: java_service_state == 'present'
   become: true
   block:
     # fresh cloud images ship without apt package lists, so installing
@@ -219,7 +236,9 @@
 # configuration only collects them - two services never write one file over each
 # other.
 - name: Serve {{ java_service_id }} on {{ java_service_domain }}
-  when: java_service_domain | length > 0
+  when:
+    - java_service_state == 'present'
+    - java_service_domain | length > 0
   become: true
   block:
     # trixie has caddy in main, so there is no third-party apt repository to add
@@ -272,8 +291,11 @@
 
 # The same rule the properties file and the environment file follow: a site is
 # taken away again when the service has no domain, instead of being left behind.
+# Only for a present service: a removal takes the site with everything else.
 - name: Stop serving {{ java_service_id }} on a domain
-  when: java_service_domain | length == 0
+  when:
+    - java_service_state == 'present'
+    - java_service_domain | length == 0
   become: true
   block:
     - name: Remove the caddy site of {{ java_service_id }}

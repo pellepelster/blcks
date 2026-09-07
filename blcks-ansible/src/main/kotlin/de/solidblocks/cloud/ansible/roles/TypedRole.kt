@@ -30,6 +30,16 @@ interface TypedRole {
     val gathersFacts: Boolean get() = true
 
     /**
+     * The vars of a run of this role that takes away what it installed - the same role, told to
+     * remove rather than install, so what it removes is named the way it was installed. Null for a
+     * role that leaves what it installed on the machine: the storage role mounts the machine's own
+     * volume, which is not a deployment's to unmount. See [de.solidblocks.cloud.ansible.Ansible.removeRoles].
+     *
+     * A removal carries no [files]: it names what it takes away, it does not carry it.
+     */
+    val removalVars: Map<String, String>? get() = null
+
+    /**
      * Content the role needs on the control node, keyed by the var naming it: the file is staged
      * in the run's working directory and the var is set to its path there. Lets a role take bytes
      * that have no filesystem path of their own (an artifact in the blob storage) without the

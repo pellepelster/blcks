@@ -15,6 +15,18 @@ argument_specs:
           service runs as, and the C(/opt/<id>) directory holding the
           application. Keep it short: it names a linux account, which is
           capped at 32 characters.
+      java_service_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: >-
+          C(present) installs and runs the service. C(absent) takes it off the
+          machine again - the unit, C(/opt/<id>), the account and the caddy site
+          - and reads nothing but C(java_service_id) and the caddy paths. The
+          java runtime and caddy stay: another service on the machine may use
+          them.
       java_service_name:
         type: str
         default: ""

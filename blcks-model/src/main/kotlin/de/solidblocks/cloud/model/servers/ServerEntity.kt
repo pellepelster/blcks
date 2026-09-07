@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.references.EnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.status.HasEntityStatus
+import java.time.Instant
 
 /**
  * A server is in exactly one of three assignment states, each modeled as its own
@@ -19,6 +20,19 @@ sealed interface BaseServerEntity : NamedResourceEntity<ServerId, ServerResource
     val serverType: ServerTypeEntityReference
     val ipAddressV4: String?
     val ipAddressV6: String?
+
+    /**
+     * When a tenant asked for the machine to be destroyed; null while nobody did. The server's own
+     * reconcile loop then destroys it and sets [deleted] once it is gone. A server whose delete was
+     * asked for is still active - it holds its machine until the destroy is through.
+     */
+    val deletionRequested: Instant?
+
+    /** When the destroy was complete; null before. A server with it set is history. */
+    val deleted: Instant?
+
+    /** Not deleted: a machine the environment still has. */
+    val isActive get() = deleted == null
 }
 
 data class ServerEntity(
@@ -28,6 +42,8 @@ data class ServerEntity(
     override val serverType: ServerTypeEntityReference,
     override val ipAddressV4: String?,
     override val ipAddressV6: String?,
+    override val deletionRequested: Instant? = null,
+    override val deleted: Instant? = null,
 ) : BaseServerEntity {
     /** Unassigned, assigned to a tenant or to an environment - all three are servers. */
     override fun logText() = "server '${name.name}'"
@@ -41,6 +57,8 @@ data class TenantServerEntity(
     override val ipAddressV4: String?,
     override val ipAddressV6: String?,
     val tenant: TenantEntityReference,
+    override val deletionRequested: Instant? = null,
+    override val deleted: Instant? = null,
 ) : BaseServerEntity {
     /** Unassigned, assigned to a tenant or to an environment - all three are servers. */
     override fun logText() = "server '${name.name}'"
@@ -54,6 +72,8 @@ data class EnvironmentServerEntity(
     override val ipAddressV4: String?,
     override val ipAddressV6: String?,
     val environment: EnvironmentEntityReference,
+    override val deletionRequested: Instant? = null,
+    override val deleted: Instant? = null,
 ) : BaseServerEntity,
     HasEntityStatus<ServerStatus> {
     // No status field: the diff and apply jobs write a server's status, and the deployment jobs

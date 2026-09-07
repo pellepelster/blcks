@@ -55,6 +55,9 @@ vector_service_metrics_mountpoints:
   - /
   - /storage/local
   - /storage/volume
+# "present" installs and runs the shipper; "absent" stops it and removes its
+# configuration and its cursor (see tasks/absent.yml). The package stays.
+vector_service_state: present
 # Required, no default (see meta/argument_specs.yml):
 #   vector_service_units                    systemd units whose journal is shipped
 #   vector_service_tenant_resource_id       the ids every record is labelled with

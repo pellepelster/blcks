@@ -82,6 +82,9 @@ data class JavaServiceRole(
             zip?.let { put("java_service_zip", it) }
         }
 
+    /** The same role told the service must be absent; the id is what it takes away by. */
+    override val removalVars: Map<String, String> = vars + ("java_service_state" to "absent")
+
     companion object {
         /** What a spring boot application listens on unless it was told otherwise. */
         const val DEFAULT_PORT = 8080

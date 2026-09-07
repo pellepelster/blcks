@@ -38,4 +38,13 @@ class AnsibleRolesTest {
             .single()
             .name shouldBe vm.name
     }
+
+    /** Roles leave nothing a lookup finds, so a removal works from the resource the lookup carries. */
+    @Test
+    fun `the lookup carries the resource it was made from`() {
+        val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { listOf(CommonRole()) }
+
+        resource.asLookup().resource shouldBe resource
+        AnsibleRolesLookup(resource.name).resource shouldBe null
+    }
 }

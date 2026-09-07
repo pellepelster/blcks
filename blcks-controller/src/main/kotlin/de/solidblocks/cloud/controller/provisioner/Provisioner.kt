@@ -359,6 +359,89 @@ open class Provisioner(
         }
     }
 
+    /**
+     * Takes down everything the groups hold, dependents before what they depend on - the reverse
+     * of the order [apply] creates in, so a dns record goes before the machine it points at.
+     *
+     * A resource that is not there is skipped, not failed: a destroy is repeated until it went
+     * through, so what an earlier run removed must not fail the next. A provisioner whose
+     * resources leave nothing a lookup finds is asked anyway
+     * (see [de.solidblocks.cloud.api.DestroyableResourceProvisioner.destroysWithoutLookup]).
+     *
+     * A resource whose provisioner cannot destroy (see [ProvisionersRegistry.supportsDestroy])
+     * goes with what it depends on when that is destroyed in this run - a database goes with the
+     * roles of its instance - and is otherwise skipped and named in [skipped], so the caller can
+     * say what stays behind instead of retrying forever against a gap no retry closes.
+     *
+     * Only a removal that was attempted and did not go through is an error, and it stops the
+     * run: what depends on the resource that stayed is gone by then, and what it depends on is
+     * left for the next attempt.
+     */
+    fun destroy(
+        resourceGroups: List<ResourceGroup>,
+        log: ActivityLogContext = ActivityLogContext.loggerOnly(),
+        skipped: MutableList<BaseInfrastructureResource<*>> = mutableListOf(),
+    ): Result<Unit> {
+        val lookupContext = lookupContext()
+        val destroyContext = destroyContext()
+
+        return runBlocking {
+            for (resourceGroup in resourceGroups) {
+                logger.info { "destroying ${resourceGroup.logText()}" }
+                log.info("destroying ${resourceGroup.logText()}")
+                val destroyLog = log.indent()
+
+                val resources =
+                    resourceGroup
+                        .hierarchicalResourceList()
+                        .filterIsInstance<BaseInfrastructureResource<*>>()
+                        .reversed()
+                val destroyed = resources.filter { registry.supportsDestroy(it) }.toSet()
+
+                for (resource in resources) {
+                    if (!registry.supportsDestroy(resource)) {
+                        // Decided from the plan rather than from what went through: dependents go
+                        // first, so whether the carrier is really gone is only known later - and a
+                        // carrier that stays fails the run, which is retried anyway.
+                        val carrier =
+                            resource
+                                .recursiveDependsOn()
+                                .filterIsInstance<BaseInfrastructureResource<*>>()
+                                .firstOrNull { it in destroyed }
+                        if (carrier != null) {
+                            destroyLog.info("${resource.logText()} goes with ${carrier.logText()}")
+                        } else {
+                            destroyLog.warning("${resource.logText()} cannot be destroyed and stays behind")
+                            skipped.add(resource)
+                        }
+                        continue
+                    }
+
+                    if (!registry.destroysWithoutLookup(resource) && registry.lookup(resource.asLookup(), lookupContext) == null) {
+                        destroyLog.info("${resource.logText()} is already gone")
+                        continue
+                    }
+
+                    destroyLog.info("destroying ${resource.logText()}")
+                    val destroyed =
+                        try {
+                            registry.destroy(resource.asLookup(), destroyContext)
+                        } catch (e: Exception) {
+                            logger.error(e) { "destroying ${resource.logText()} failed" }
+                            false
+                        }
+
+                    if (!destroyed) {
+                        destroyLog.error("destroying ${resource.logText()} failed")
+                        return@runBlocking Error<Unit>("destroying ${resource.logText()} failed")
+                    }
+                }
+            }
+
+            Success(Unit)
+        }
+    }
+
     /** Nothing in the backend waits on endpoints; overridden in tests to exercise the failure path. */
     open suspend fun waitForEndpoint(
         it: Endpoint,

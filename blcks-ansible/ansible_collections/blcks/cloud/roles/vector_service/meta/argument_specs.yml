@@ -14,6 +14,16 @@ argument_specs:
         host's C(journalctl), which a container would have to bind mount along
         with the libraries it links.
     options:
+      vector_service_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: >-
+          C(present) installs and runs the shipper. C(absent) stops it and
+          removes its configuration and C(vector_service_data_dir), and reads
+          nothing else; the package and its apt repository stay on the machine.
       vector_service_units:
         # Declared as "raw" because the role also accepts the JSON encoded form
         # the Kotlin role wrapper produces; the entries are validated in tasks.

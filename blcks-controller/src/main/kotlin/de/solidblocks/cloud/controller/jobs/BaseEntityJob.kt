@@ -90,6 +90,16 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             return
         }
 
+        if (isRetired(entity)) {
+            // Same as a row that is gone: the entity is still there, but this job is no longer
+            // what reconciles it. A stop that missed a job - a drain that timed out, a restart
+            // between the flag and the stop - would otherwise fire it against the entity until
+            // the next restart. Removing itself is the backstop that stop cannot give.
+            logger.info { "${entity.logText()} is retired for ${javaClass.simpleName}, removing its job" }
+            context.scheduler.deleteJob(context.jobDetail.key)
+            return
+        }
+
         logger.info { "starting job for ${entity.logText()}" }
 
         val parent = parentEntity(entity)
@@ -198,6 +208,14 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         logger.info { "parent ${parent.logText()} of ${entity.logText()} is not healthy ($health), skipping job" }
         return false
     }
+
+    /**
+     * Whether [entity] has moved on from what this job does - a deployment whose delete was asked
+     * for is retired for its diff and apply, a deployment whose delete is complete for its
+     * destroy. A job that fires on a retired entity removes itself from the scheduler before it
+     * takes a lock or reads a status; see [execute]. The default retires nothing.
+     */
+    open fun isRetired(entity: T): Boolean = false
 
     /**
      * What this run excludes other runs from. The entity by default; a job that works on a machine

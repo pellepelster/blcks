@@ -33,16 +33,13 @@ fun ssh(
 }
 
 /**
- * The same role, told the instance must be absent.
- *
- * The var is set here rather than on [PostgresStandaloneRole], because the caller that will ask for
- * an undeploy - the deployment's reconcile toward absent - is not built yet. What the role does
- * with the var is what the tests using this are about.
+ * The same role, told the instance must be absent - applied as a role of its own, the way a test
+ * of one instance beside another needs it. What [Ansible.removeRoles] runs for a removal.
  */
 fun PostgresStandaloneRole.undeployed(): TypedRole =
     object : TypedRole {
         override val name = this@undeployed.name
-        override val vars = this@undeployed.vars + ("postgres_standalone_undeploy" to "true")
+        override val vars = this@undeployed.removalVars
     }
 
 fun generateRandomString(length: Int = 12): String {

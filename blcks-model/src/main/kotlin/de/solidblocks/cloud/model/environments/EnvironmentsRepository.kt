@@ -10,9 +10,13 @@ import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
@@ -66,8 +70,82 @@ class EnvironmentsRepository(
                 health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
                 status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!, EnvironmentStatus.unknown),
                 created = it.get(ENVIRONMENTS.CREATED)!!.toInstant(),
+                deletionRequested = it.get(ENVIRONMENTS.DELETION_REQUESTED)?.toInstant(),
+                deleted = it.get(ENVIRONMENTS.DELETED)?.toInstant(),
             )
         }
+
+    /**
+     * Records that a tenant asked for the environment to be deleted; the reconcile loop does the
+     * rest and sets `deleted` when it is done. Refused while the environment still holds a machine
+     * or a deployed service: both would go with the environment, so each is deleted first - a
+     * deployment before its machine, a machine before its environment.
+     *
+     * The environment row is taken `FOR UPDATE` and held until commit. That is what a server or a
+     * deployment arriving in this environment waits on: both reference it, and such an insert
+     * holds its target `FOR KEY SHARE`, which only `FOR UPDATE` conflicts with. So neither can
+     * land between the checks and the write.
+     */
+    @Transactional
+    fun requestDeletion(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): EnvironmentDeletionResult {
+        get(id, permissions) ?: return EnvironmentDeletionResult.NotFound
+
+        val row =
+            dsl
+                .selectFrom(ENVIRONMENTS)
+                .where(ENVIRONMENTS.ID.eq(id.uuid))
+                .forUpdate()
+                .fetchOne() ?: return EnvironmentDeletionResult.NotFound
+
+        if (row.deleted != null) return EnvironmentDeletionResult.NotActive
+        if (row.deletionRequested != null) return EnvironmentDeletionResult.AlreadyRequested
+
+        // A machine that is being destroyed still counts: it is there until its own destroy is
+        // through, and the environment's resources are what it stands on.
+        if (dsl.fetchExists(SERVERS, SERVERS.ENVIRONMENT.eq(id.uuid).and(ServersRepository.ACTIVE))) {
+            return EnvironmentDeletionResult.HasServers
+        }
+
+        if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.ENVIRONMENT.eq(id.uuid).and(DeploymentsRepository.ACTIVE))) {
+            return EnvironmentDeletionResult.HasDeployments
+        }
+
+        val now = modelNow()
+        dsl
+            .update(ENVIRONMENTS)
+            .set(ENVIRONMENTS.DELETION_REQUESTED, now)
+            .set(ENVIRONMENTS.UPDATED, now)
+            .where(ENVIRONMENTS.ID.eq(id.uuid))
+            .execute()
+
+        return EnvironmentDeletionResult.Requested
+    }
+
+    /**
+     * Records that the destroy went through: everything the environment held is gone and the row
+     * is history from here on. Only an environment whose deletion was requested and is not yet
+     * marked deleted takes it, so a second run of the destroy job moves nothing. Returns whether
+     * the row was marked.
+     */
+    fun markDeleted(id: EnvironmentId): Boolean {
+        val now = modelNow()
+        return dsl
+            .update(ENVIRONMENTS)
+            .set(ENVIRONMENTS.DELETED, now)
+            .set(ENVIRONMENTS.UPDATED, now)
+            .where(ENVIRONMENTS.ID.eq(id.uuid))
+            .and(ENVIRONMENTS.DELETION_REQUESTED.isNotNull)
+            .and(ENVIRONMENTS.DELETED.isNull)
+            .execute() == 1
+    }
+
+    companion object {
+        /** An environment that still holds its resources: not deleted. One merely requested is still active. */
+        val ACTIVE: Condition = ENVIRONMENTS.DELETED.isNull
+    }
 
     @Transactional
     fun create(

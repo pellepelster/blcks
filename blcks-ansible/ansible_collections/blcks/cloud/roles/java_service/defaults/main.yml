@@ -43,5 +43,9 @@ java_service_acme_email: ""
 java_service_caddy_config: /etc/caddy/Caddyfile
 # Directory that holds one site file for each service on the machine.
 java_service_caddy_sites_dir: /etc/caddy/conf.d
+# "present" installs and runs the service; "absent" takes it off the machine
+# again - the unit, /opt/<id>, the account and the caddy site (see tasks/absent.yml).
+# The java runtime and caddy stay: another service on the machine may use them.
+java_service_state: present
 # Required, no default (see meta/argument_specs.yml):
 #   java_service_id   name of the service, its user/group and its /opt directory

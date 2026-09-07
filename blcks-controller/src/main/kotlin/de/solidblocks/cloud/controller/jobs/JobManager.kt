@@ -175,6 +175,9 @@ class JobManager(
      * jobs no longer guard themselves against outliving their entity - a stopped job cannot race
      * with the commit that retired it.
      *
+     * The group is left unpaused either way, which is what lets the caller schedule into it
+     * again right afterwards; see the resume below for why that is not automatic.
+     *
      * Must not be called from inside a job of [entity]'s own group: the drain would be waiting for
      * its own caller and could only time out.
      */
@@ -197,6 +200,13 @@ class JobManager(
             val running = scheduler.currentlyExecutingJobs.filter { it.jobDetail.key.group == group }
             if (running.isEmpty()) {
                 deleteAllJobsInGroup(group)
+                // The pause is remembered against the group, not against the jobs that were in
+                // it: quartz stores every trigger scheduled into a paused job group as paused,
+                // so whatever is scheduled next would be created and never fire. The group is
+                // empty by now, so resuming starts nothing - it hands the name back. A group
+                // holds a whole service/environment pair (see [Constants.jobGroupName]), so what
+                // comes next is the deployment that supersedes this one, or its destroy job.
+                scheduler.resumeJobs(GroupMatcher.jobGroupEquals(group))
                 return true
             }
 

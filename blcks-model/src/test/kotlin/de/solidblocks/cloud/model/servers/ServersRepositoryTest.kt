@@ -27,6 +27,72 @@ class ServersRepositoryTest
         private val repository: ServersRepository,
     ) {
         @Test
+        fun `requestDeletion records the request and keeps the server active until it is done`(modelTestbed: ModelTestbed) {
+            val server = modelTestbed.serviceFixture().server
+
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.Requested
+
+            val requested = repository.get(server.id, adminPermissions()).shouldNotBeNull()
+            requested.deletionRequested.shouldNotBeNull()
+            requested.deleted.shouldBeNull()
+            // it still holds its machine, so it is still a machine of the environment
+            requested.isActive shouldBe true
+            // asking again is not an error; the request stands
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.AlreadyRequested
+        }
+
+        /** The rollout would go with the machine, so the deployment is deleted first. */
+        @Test
+        fun `requestDeletion refuses while a service is deployed on the server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+
+            repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.HasDeployments
+            repository
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldBeNull()
+
+            // a deployment that is itself deleted holds nothing on the machine any more
+            modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id) shouldBe true
+
+            repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.Requested
+        }
+
+        @Test
+        fun `markDeleted closes a requested delete once, and only a requested one`(modelTestbed: ModelTestbed) {
+            val server = modelTestbed.serviceFixture().server
+
+            // nobody asked: a destroy firing on a server not being deleted marks nothing
+            repository.markDeleted(server.id) shouldBe false
+            repository
+                .get(server.id, adminPermissions())
+                .shouldNotBeNull()
+                .deleted
+                .shouldBeNull()
+
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.Requested
+            repository.markDeleted(server.id) shouldBe true
+
+            val deleted = repository.get(server.id, adminPermissions()).shouldNotBeNull()
+            deleted.deleted.shouldNotBeNull()
+            deleted.isActive shouldBe false
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.NotActive
+
+            // a second run of the destroy after the first went through moves nothing
+            repository.markDeleted(server.id) shouldBe false
+            repository.get(server.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted.deleted
+        }
+
+        @Test
         fun `create persists an unassigned server, retrievable by id`(modelTestbed: ModelTestbed) {
             val serverType = modelTestbed.serverTypeFixture().serverType
 
