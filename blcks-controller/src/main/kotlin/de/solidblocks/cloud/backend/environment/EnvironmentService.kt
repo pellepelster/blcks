@@ -14,10 +14,12 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.providers.aws.AwsProviderService
 import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ResourceLabels
+import de.solidblocks.cloud.model.environments.EnvironmentDeletionResult
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -351,6 +353,14 @@ class EnvironmentService(
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
+
+        // Being deleted is what the environment does now: reconciling it would create again what
+        // the destroy removes, and a health check would only record that it is going away.
+        if (entity.deletionRequested != null) {
+            jobManager.createAndScheduleJob(entity, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
+            return
+        }
+
         jobManager.createAndScheduleJob(entity, EnvironmentDiffJob::class.java, environmentsConfiguration.diffCheckInterval)
         jobManager.createAndScheduleJob(
             entity,
@@ -358,4 +368,84 @@ class EnvironmentService(
             environmentsConfiguration.healthCheckInterval,
         )
     }
+
+    /**
+     * Records the tenant's request to delete the environment, and answers the row as it is now.
+     * Null when [permissions] cannot see it. Each refusal of the repository is its own error;
+     * asking twice is not one - the request stands, and the reader is told so by the row it gets
+     * back.
+     *
+     * An environment is the last thing to go: every server in it and every service deployed into
+     * it has to be deleted first, which is what the repository refuses on. Once recorded, the
+     * environment changes hands - its diff and health check jobs are stopped and
+     * [EnvironmentDestroyJob] is scheduled in their place. The stop is best effort; the jobs'
+     * own [EnvironmentDiffJob.isRetired] gate is the backstop.
+     */
+    fun requestDeletion(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): EnvironmentEntity? {
+        val environment = repository.get(id, permissions) ?: return null
+
+        when (repository.requestDeletion(id, permissions)) {
+            EnvironmentDeletionResult.NotFound -> return null
+            EnvironmentDeletionResult.NotActive ->
+                refuse(ErrorCodes.REJECTED, "${environment.logText()} is already deleted, there is nothing to destroy")
+            EnvironmentDeletionResult.HasServers ->
+                refuse(
+                    ErrorCodes.REJECTED,
+                    "${environment.logText()} still has servers; delete them before the environment",
+                )
+            EnvironmentDeletionResult.HasDeployments ->
+                refuse(
+                    ErrorCodes.REJECTED,
+                    "${environment.logText()} still has deployed services; delete them before the environment",
+                )
+            EnvironmentDeletionResult.AlreadyRequested -> return environment
+            EnvironmentDeletionResult.Requested -> {}
+        }
+
+        activityLogService.log(
+            environment,
+            ActivityLogSeverity.warning,
+            "delete requested for ${environment.logText()}",
+        )
+
+        if (!jobManager.stopAndDeleteAllJobsForEntity(environment)) {
+            logger.warn { "a job of ${environment.logText()} outlived the stop, it retires itself on its next run" }
+        }
+        jobManager.createAndScheduleJob(environment, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
+
+        return repository.get(id, permissions)
+    }
+
+    /**
+     * Records that the delete went through: called by [EnvironmentDestroyJob] once every resource
+     * it could remove is gone. [skipped] names what it could not remove, so the log says what
+     * stays behind rather than reporting a clean removal that was not one.
+     */
+    fun markDeleted(
+        environment: EnvironmentEntity,
+        skipped: List<BaseInfrastructureResource<*>>,
+    ) {
+        if (!repository.markDeleted(environment.id)) {
+            logger.warn { "${environment.logText()} was not marked deleted, it is not being deleted or is deleted already" }
+            return
+        }
+
+        if (skipped.isNotEmpty()) {
+            activityLogService.log(
+                environment,
+                ActivityLogSeverity.warning,
+                "left behind, no provisioner destroys them: ${skipped.joinToString { it.logText() }}",
+            )
+        }
+
+        activityLogService.log(environment, ActivityLogSeverity.info, "${environment.logText()} deleted")
+    }
+
+    private fun refuse(
+        code: ErrorCodes,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 }

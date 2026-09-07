@@ -447,6 +447,24 @@ class DeploymentsRepository(
         return DeploymentDeletionResult.Requested
     }
 
+    /**
+     * Records that the undeploy is complete: every resource the deployment held is gone, and the
+     * row is history from here on. Only a deployment whose deletion was requested and is not yet
+     * marked deleted takes it - the destroy job is what calls this, and a second run of it after
+     * the first went through must not move the timestamp. Returns whether the row was marked.
+     */
+    fun markDeleted(id: DeploymentId): Boolean {
+        val now = modelNow()
+        return dsl
+            .update(DEPLOYMENTS)
+            .set(DEPLOYMENTS.DELETED, now)
+            .set(DEPLOYMENTS.UPDATED, now)
+            .where(DEPLOYMENTS.ID.eq(id.uuid))
+            .and(DEPLOYMENTS.DELETION_REQUESTED.isNotNull)
+            .and(DEPLOYMENTS.DELETED.isNull)
+            .execute() == 1
+    }
+
     companion object {
         /**
          * The deployment a service runs in an environment now: not superseded by a newer one, and

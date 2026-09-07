@@ -14,6 +14,16 @@ argument_specs:
         host's C(journalctl), which a container would have to bind mount along
         with the libraries it links.
     options:
+      vector_service_undeploy:
+        type: bool
+        default: false
+        description: >-
+          Whether the shipper must be absent instead of converged. It is stopped
+          and disabled, and its configuration and C(vector_service_data_dir) are
+          removed - the cursor goes with the deployment whose journal it followed,
+          so a later shipper does not resume from where that one got to. The
+          package and its apt repository stay on the machine. Nothing else in this
+          role is read on that path.
       vector_service_units:
         # Declared as "raw" because the role also accepts the JSON encoded form
         # the Kotlin role wrapper produces; the entries are validated in tasks.

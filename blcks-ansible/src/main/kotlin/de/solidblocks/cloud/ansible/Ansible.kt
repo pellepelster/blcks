@@ -45,6 +45,52 @@ class Ansible(
         val applied =
             roles + listOfNotNull(markerScope?.let { RoleMarkersRole(it, RoleMarkers.of(roles)) })
 
+        run(vm, applied, httpNotifyUrl, httpNotifyToken, eventMetadata, log)
+    }
+
+    /**
+     * Takes [roles] off [vm] again: every role that has [TypedRole.removalVars] runs with those,
+     * in the reverse of the order [applyRoles] installs in, so what was installed on top of
+     * something goes before it. A role without them is left as it is - it belongs to the
+     * machine, not to whoever applied it.
+     *
+     * The markers of [markerScope] go last, only once every removal before them went through: a
+     * run that failed half way leaves them, and a later diff still reads the roles as applied
+     * rather than as gone. Null removes the roles and touches no markers.
+     */
+    fun removeRoles(
+        vm: Host,
+        roles: List<TypedRole>,
+        httpNotifyUrl: String? = null,
+        httpNotifyToken: String? = null,
+        eventMetadata: Map<String, String> = emptyMap(),
+        markerScope: String? = null,
+        log: (String) -> Unit = ::println,
+    ) {
+        val removed =
+            roles.reversed().mapNotNull { role -> role.removalVars?.let { RemovalRole(role, it) } } +
+                listOfNotNull(markerScope?.let { RoleMarkersRole(it, emptyMap(), absent = true) })
+
+        run(vm, removed, httpNotifyUrl, httpNotifyToken, eventMetadata, log)
+    }
+
+    /** [role] told to remove: its removal vars, its need for facts, and none of its files. */
+    private class RemovalRole(
+        role: TypedRole,
+        override val vars: Map<String, String>,
+    ) : TypedRole {
+        override val name = role.name
+        override val gathersFacts = role.gathersFacts
+    }
+
+    private fun run(
+        vm: Host,
+        applied: List<TypedRole>,
+        httpNotifyUrl: String?,
+        httpNotifyToken: String?,
+        eventMetadata: Map<String, String>,
+        log: (String) -> Unit,
+    ) {
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
 
         try {

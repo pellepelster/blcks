@@ -76,6 +76,35 @@ class JobManagerTest
             DrainTestJobState.started.count shouldBe 1
         }
 
+        /**
+         * The drain pauses the group to empty it, and quartz remembers that against the group
+         * rather than against the jobs: a trigger scheduled into it afterwards is stored paused
+         * and never fires. That is what a deployment's destroy job is - scheduled into the group
+         * its diff job was just drained from - and a superseding deployment's diff job too.
+         */
+        @Test
+        fun `a job scheduled after a drain of the same group still runs`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            jobManager.createAndScheduleJob(tenant, StubbornTestJob::class.java, interval = 3600)
+            jobManager.stopAndDeleteAllJobsForEntity(tenant) shouldBe true
+
+            jobManager.scheduleOneShot(tenant, CooperativeTestJob::class.java)
+
+            DrainTestJobState.awaitStarted() shouldBe true
+        }
+
+        @Test
+        fun `a job whose entity is retired removes itself without running`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            jobManager.createAndScheduleJob(tenant, RetiredTestJob::class.java, interval = 1)
+
+            await atMost Duration.ofSeconds(10) until { jobKeys(tenant).isEmpty() }
+            // the entity is there, but no longer this job's to work on
+            DrainTestJobState.started.count shouldBe 1
+            DrainTestJobState.completedNormally.get() shouldBe false
+        }
+
         @Test
         fun `draining removes the jobs so nothing fires again`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant

@@ -195,15 +195,38 @@ class DeploymentsRepositoryTest
          * first deployment, and it no longer counts as what the service runs.
          */
         @Test
+        fun `markDeleted closes a requested delete once, and only a requested one`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            // nobody asked: a destroy that fires on a deployment not being deleted marks nothing
+            repository.markDeleted(deployment.id) shouldBe false
+            repository
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deleted
+                .shouldBeNull()
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+            repository.markDeleted(deployment.id) shouldBe true
+            val deleted =
+                repository
+                    .get(deployment.id, adminPermissions())
+                    .shouldNotBeNull()
+                    .deleted
+                    .shouldNotBeNull()
+
+            // a second run after the first went through leaves the timestamp where it is
+            repository.markDeleted(deployment.id) shouldBe false
+            repository.get(deployment.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted
+        }
+
+        @Test
         fun `a deleted deployment frees its pair and is not active`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
-            modelTestbed.dsl
-                .update(DEPLOYMENTS)
-                .set(DEPLOYMENTS.DELETED, modelNow())
-                .where(DEPLOYMENTS.ID.eq(deployment.id.uuid))
-                .execute()
+            repository.markDeleted(deployment.id) shouldBe true
 
             repository.get(deployment.id, adminPermissions()).shouldNotBeNull().isActive shouldBe false
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions()).shouldBeNull()
@@ -218,11 +241,7 @@ class DeploymentsRepositoryTest
             val deployment =
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             repository.requestDeletion(deployment.id, adminPermissions())
-            modelTestbed.dsl
-                .update(DEPLOYMENTS)
-                .set(DEPLOYMENTS.DELETED, modelNow())
-                .where(DEPLOYMENTS.ID.eq(deployment.id.uuid))
-                .execute()
+            repository.markDeleted(deployment.id) shouldBe true
 
             val next = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 

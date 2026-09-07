@@ -336,6 +336,15 @@ class JavaSpringServiceLibVirtIntegrationTest
             verifySbomReported(deployed.server, serverSyftReportsRepository)
 
             api.verifyNoActivityLogErrors()
+
+            // The way back: the delete takes the application off its machine and the deployment
+            // is history once it did. The database it was linked to is not the application's -
+            // the link's data stays where the link put it, visits included.
+            deleteDeployment(api, deployed)
+            awaitApplicationGone(address)
+            connect(databaseAddress, adminPassword).use { connection ->
+                connection.query("SELECT count(*) FROM $VISITS_TABLE") shouldBe "$second"
+            }
         }
 
         /** One visit, as the example reports it in the format this test asks for. */

@@ -180,7 +180,7 @@ describe('DeploymentView', () => {
   });
 
   /** Removing a service from an environment takes its data with it, so it is confirmed first. */
-  it('asks before it undeploys, and then shows the deployment as deleting', async () => {
+  it('asks before it deletes, and then shows the deployment as deleting', async () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
     flushDeployment();
@@ -211,7 +211,7 @@ describe('DeploymentView', () => {
   });
 
   /** A refusal is the backend's to make - a takeout in flight, a service linked to this one. */
-  it('shows why an undeploy was refused and leaves the deployment alone', async () => {
+  it('shows why a delete was refused and leaves the deployment alone', async () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
     flushDeployment();
@@ -246,7 +246,7 @@ describe('DeploymentView', () => {
     expect(el.querySelector('.page-actions .btn')).not.toBeNull();
   });
 
-  it('offers no undeploy on a superseded deployment', async () => {
+  it('offers no delete on a superseded deployment', async () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
     flushDeployment(undefined, 'java-spring', { supersededBy: 'dep000000002' });

@@ -1,0 +1,34 @@
+---
+# The same role told the shipper must be absent: Vector stops shipping and its
+# configuration and its cursor go, so a shipper set up again later starts from
+# the configuration it is given then, not from what the last one left. The
+# package and its apt repository stay - they are the machine's, and a later
+# deploy onto it installs nothing twice.
+#
+# Every step is a no-op on a machine that does not carry the thing it removes.
+- name: Remove the Vector shipper
+  become: true
+  block:
+    # The systemd module fails on a unit it cannot find, and the unit comes with
+    # the package: a machine the package never reached has nothing to stop.
+    - name: Check whether Vector is installed
+      ansible.builtin.stat:
+        path: /lib/systemd/system/vector.service
+      register: vector_service_unit_file
+
+    - name: Stop and disable Vector
+      ansible.builtin.systemd:
+        name: vector.service
+        enabled: false
+        state: stopped
+      when: vector_service_unit_file.stat.exists
+
+    - name: Remove the Vector configuration
+      ansible.builtin.file:
+        path: "{{ vector_service_config_dir }}/vector.yaml"
+        state: absent
+
+    - name: Remove the Vector data directory
+      ansible.builtin.file:
+        path: "{{ vector_service_data_dir }}"
+        state: absent

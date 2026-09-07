@@ -55,3 +55,14 @@ argument_specs:
         type: str
         default: "0755"
         description: Permissions of the marker directories.
+      role_markers_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: >-
+          C(present) records the roles of this run. C(absent) removes the whole
+          scope directory instead, as the last role of a run that took the roles
+          off the host: the markers are what a later diff would read as "still
+          applied", so they go only once every removal before them went through.

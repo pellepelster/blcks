@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.server.model
 import de.solidblocks.cloud.backend.server.ServerView
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.status.StatusTone
+import java.time.Instant
 
 data class ServerResponse(
     val id: String,
@@ -23,6 +24,10 @@ data class ServerResponse(
     val statusTone: StatusTone,
     /** `healthy`, `unhealthy` or `unknown`. */
     val health: String,
+    /** When the tenant asked to destroy the machine; null while nobody did. */
+    val deletionRequested: Instant?,
+    /** When the destroy was complete; a server with it set is history. */
+    val deleted: Instant?,
 )
 
 fun ServerView.toResponse() =
@@ -42,4 +47,6 @@ fun ServerView.toResponse() =
         status = status,
         statusTone = status.tone,
         health = health.name,
+        deletionRequested = server.deletionRequested,
+        deleted = server.deleted,
     )

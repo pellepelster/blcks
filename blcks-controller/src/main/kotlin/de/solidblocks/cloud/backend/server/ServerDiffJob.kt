@@ -34,6 +34,13 @@ class ServerDiffJob(
     ) {
     override fun createResourceGroup(entity: EnvironmentServerEntity) = service.createResourceGroup(entity)
 
+    /**
+     * A server whose delete was asked for is [ServerDestroyJob]'s from then on: a diff of it would
+     * find the machine the destroy removed missing and build it again.
+     * [ServerService.requestDeletion] stops this job; this is the backstop for a stop that missed it.
+     */
+    override fun isRetired(entity: EnvironmentServerEntity) = entity.deletionRequested != null
+
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
     override fun credentials(entity: EnvironmentServerEntity) =

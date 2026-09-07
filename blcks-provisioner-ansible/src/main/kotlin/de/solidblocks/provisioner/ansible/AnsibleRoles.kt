@@ -47,7 +47,8 @@ class AnsibleRoles(
 ) : BaseInfrastructureResource<AnsibleRolesRuntime>("${server.name}-$scope-ansible-roles", dependsOn + server) {
     override val lookupType = AnsibleRolesLookup::class
 
-    override fun asLookup() = AnsibleRolesLookup(name)
+    /** Carries this resource, which is what a removal of the roles works from. */
+    override fun asLookup() = AnsibleRolesLookup(name, this)
 
     override fun logText() = "ansible roles '$name'"
 

@@ -7,6 +7,9 @@ role_markers_owner: root
 role_markers_group: root
 role_markers_file_mode: "0644"
 role_markers_dir_mode: "0755"
+# "present" records the run's roles; "absent" removes the whole scope, as the
+# last role of a run that took the roles off the host.
+role_markers_state: present
 # Required, no default (see meta/argument_specs.yml):
 #   role_markers_scope  the segment below role_markers_dir this run's markers live in
 #   role_markers        json object of role name to fingerprint

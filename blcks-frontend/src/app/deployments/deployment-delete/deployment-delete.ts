@@ -7,7 +7,7 @@ import { Translations } from '../../i18n';
 import { Modal } from '../../shared';
 
 /**
- * The "Undeploy…" action of a deployment view, one button of the view's action bar. The ellipsis
+ * The "Delete…" action of a deployment view, one button of the view's action bar. The ellipsis
  * is meant: the button opens a confirmation that says what is about to go - the service in this
  * environment, and the data it holds there - and asks for nothing until the reader confirms it.
  *
@@ -16,13 +16,13 @@ import { Modal } from '../../shared';
  * [requested] hands it to the host so the view reads what was written rather than asking again.
  */
 @Component({
-  selector: 'blcks-deployment-undeploy',
+  selector: 'blcks-deployment-delete',
   imports: [Modal],
-  templateUrl: './deployment-undeploy.html',
+  templateUrl: './deployment-delete.html',
   // the dialog is `position: fixed` and leaves the action bar's flex box
   host: { class: 'btn-group' },
 })
-export class DeploymentUndeploy {
+export class DeploymentDelete {
   protected readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
@@ -38,7 +38,7 @@ export class DeploymentUndeploy {
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
   protected readonly title = computed(() =>
-    this.translations.format(this.t().deployments.undeploy.title, {
+    this.translations.format(this.t().deployments.delete.title, {
       service: this.deployment().service.name,
       environment: this.deployment().environment.name,
     }),
@@ -72,7 +72,7 @@ export class DeploymentUndeploy {
       },
       error: (error: HttpErrorResponse) => {
         this.submitting.set(false);
-        this.errors.set(toErrorMessages(error, this.t().deployments.undeploy.failed));
+        this.errors.set(toErrorMessages(error, this.t().deployments.delete.failed));
       },
     });
   }

@@ -334,4 +334,54 @@ class AnsibleRolesProvisionerTest {
                 .shouldBeNull()
         }
     }
+
+    /** The lookup finds nothing, so a destroy over a group has to ask rather than skip. */
+    @Test
+    fun `is asked to destroy without a lookup`() {
+        AnsibleRolesProvisioner(Ansible(), unreachable).destroysWithoutLookup shouldBe true
+    }
+
+    @Test
+    fun `a lookup that carries no resource cannot be destroyed`() {
+        runBlocking {
+            val destroyed =
+                AnsibleRolesProvisioner(Ansible(), unreachable)
+                    .destroy(AnsibleRolesLookup("server1-machine-ansible-roles"), TestProvisionerContext(emptyList()))
+
+            destroyed shouldBe false
+        }
+    }
+
+    /** A machine that is gone took the roles with it: nothing is left to take off, and no run is needed. */
+    @Test
+    fun `destroying the roles of a machine that is gone is a removal that went through`() {
+        runBlocking {
+            var assembled = false
+            val resource =
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") {
+                    assembled = true
+                    applied
+                }
+            val context = TestProvisionerContext(listOf(VmLookup(null), Secrets))
+
+            val destroyed = AnsibleRolesProvisioner(Ansible(), unreachable).destroy(resource.asLookup(), context)
+
+            destroyed shouldBe true
+            // there is no machine to run against, so the roles are never even assembled
+            assembled shouldBe false
+        }
+    }
+
+    @Test
+    fun `roles that cannot be assembled fail the destroy`() {
+        runBlocking {
+            val resource =
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") {
+                    throw RuntimeException("no storage volume to mount")
+                }
+            val context = TestProvisionerContext(listOf(VmLookup(LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)), Secrets))
+
+            AnsibleRolesProvisioner(Ansible(), unreachable).destroy(resource.asLookup(), context) shouldBe false
+        }
+    }
 }

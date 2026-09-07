@@ -37,6 +37,14 @@ class DeploymentDiffJob(
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
+    /**
+     * A deployment whose delete was asked for is [DeploymentDestroyJob]'s from then on: a diff of
+     * it would find everything the destroy removed missing and schedule an apply to put it back.
+     * [DeploymentService.requestDeletion] stops this job; this is the backstop for a stop that
+     * missed it.
+     */
+    override fun isRetired(entity: DeploymentEntity) = entity.deletionRequested != null
+
     /** No provisioning onto a machine the server has not reconciled yet; serverless stays ungated. */
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = entity.server?.asStatusParent()
 

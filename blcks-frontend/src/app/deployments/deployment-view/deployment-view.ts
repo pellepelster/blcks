@@ -11,7 +11,7 @@ import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel, RequestState } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
-import { DeploymentUndeploy } from '../deployment-undeploy/deployment-undeploy';
+import { DeploymentDelete } from '../deployment-delete/deployment-delete';
 import { deploymentTabsFor } from '../deployment-tabs';
 
 /**
@@ -19,7 +19,7 @@ import { deploymentTabsFor } from '../deployment-tabs';
  * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are child
  * routes. Which tabs a deployment carries is stated once, in deployment-tabs.ts, and both the bar
  * and the routes are built from it. A deployment carries its own status and health, so there is no
- * second request for them. The action bar holds the undeploy, and says "deleting" or "deleted"
+ * second request for them. The action bar holds the delete, and says "deleting" or "deleted"
  * once that is what the deployment is.
  */
 @Component({
@@ -30,7 +30,7 @@ import { deploymentTabsFor } from '../deployment-tabs';
     RouterOutlet,
     PageHeader,
     EntityOverviewPanel,
-    DeploymentUndeploy,
+    DeploymentDelete,
     RequestState,
   ],
   templateUrl: './deployment-view.html',

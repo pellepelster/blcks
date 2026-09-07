@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
 import de.solidblocks.cloud.backend.server.model.ServerResponse
@@ -13,9 +14,14 @@ import de.solidblocks.cloud.backend.syft.model.ServerSbomPackagePageResponse
 import de.solidblocks.cloud.backend.syft.model.toResponse
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -112,6 +118,34 @@ class ServersController(
         serverService
             .create(principal.tenant, request.name, ServerTypeId(request.serverType), principal.permissions())
             .toResponse()
+
+    /**
+     * Asks for the machine to be destroyed, and answers the server with the request recorded. A
+     * machine still running a deployed service is refused as a validation error: the deployment
+     * goes first.
+     */
+    @Operation(operationId = "requestServerDeletion")
+    @DeleteMapping(value = ["/servers/{id}"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "Deletion requested"),
+        ApiResponse(
+            responseCode = "400",
+            description = "A service is still deployed on the server, or it is already deleted",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun requestDeletion(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ServerResponse {
+        serverService.requestDeletion(ServerId(id), principal.permissions())
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return (
+            serverService.get(ServerId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
+    }
 
     @Operation(operationId = "listServerTypes")
     @GetMapping(value = ["/server-types"])

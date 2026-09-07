@@ -210,15 +210,15 @@ export const de: Messages = {
     },
   },
   deployments: {
-    undeploy: {
-      action: 'Undeploy…',
-      title: '{service} aus {environment} entfernen',
+    delete: {
+      action: 'Löschen…',
+      title: '{service} aus {environment} löschen',
       intro:
-        'Das entfernt den Service aus der Umgebung. Das Entfernen läuft im Hintergrund; das Rollout wird bis dahin als „wird gelöscht“ angezeigt.',
-      data: 'Die Daten, die der Service in dieser Umgebung hält, werden mit entfernt. Exportiere sie vorher, wenn du sie behalten willst.',
-      submit: 'Entfernen',
-      submitting: 'Wird entfernt…',
-      failed: 'Konnte nicht entfernen.',
+        'Das löscht den Service aus der Umgebung. Das Löschen läuft im Hintergrund; das Deployment wird bis dahin als „wird gelöscht“ angezeigt.',
+      data: 'Die Daten, die der Service in dieser Umgebung hält, werden mit gelöscht. Exportiere sie vorher, wenn du sie behalten willst.',
+      submit: 'Löschen',
+      submitting: 'Wird gelöscht…',
+      failed: 'Konnte nicht löschen.',
       deleting: 'wird gelöscht',
       deleted: 'gelöscht',
     },

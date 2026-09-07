@@ -2,8 +2,10 @@ package de.solidblocks.provisioner.ansible
 
 import de.solidblocks.cloud.ansible.Ansible
 import de.solidblocks.cloud.ansible.roles.RoleMarkers
+import de.solidblocks.cloud.api.DestroyableResourceProvisioner
 import de.solidblocks.cloud.api.Error
 import de.solidblocks.cloud.api.ProvisionerApplyContext
+import de.solidblocks.cloud.api.ProvisionerDestroyContext
 import de.solidblocks.cloud.api.ProvisionerDiffContext
 import de.solidblocks.cloud.api.ProvisionerLookupContext
 import de.solidblocks.cloud.api.ProvisionerRunContext
@@ -18,6 +20,7 @@ import de.solidblocks.cloud.api.diff.ResourceDiffStatus.has_changes
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.missing
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
 import de.solidblocks.cloud.api.ensureLookup
+import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.net.InetSocketAddress
@@ -45,7 +48,8 @@ class AnsibleRolesProvisioner(
     private val ansible: Ansible,
     private val markerReader: RoleMarkerReader,
 ) : ResourceLookupProvider<AnsibleRolesLookup, AnsibleRolesRuntime>,
-    ResourceProvisioner<AnsibleRoles, AnsibleRolesRuntime, AnsibleRolesLookup> {
+    ResourceProvisioner<AnsibleRoles, AnsibleRolesRuntime, AnsibleRolesLookup>,
+    DestroyableResourceProvisioner<AnsibleRolesLookup> {
     private val logger = KotlinLogging.logger {}
 
     // Role application leaves no queryable state behind; null keeps the registry contract intact.
@@ -192,9 +196,116 @@ class AnsibleRolesProvisioner(
                 .getOrElse { return Error("assembling the roles for ${resource.server.logText()} failed: ${it.message}") }
 
         val serverRuntime = context.ensureLookup(resource.server)
-        val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
         val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
         val sshHostPublicKey = context.ensureLookup(resource.sshHostPublicKey)
+        val run = context.attribute<AnsibleRun>()
+
+        return onMachine(resource, serverRuntime, sshPrivateKey.value, sshHostPublicKey.value) { host ->
+            try {
+                logger.info { "applying roles ${roles.map { it.name }} to ${resource.server.logText()} (${host.host})" }
+                ansible.applyRoles(
+                    host,
+                    roles,
+                    httpNotifyUrl = run?.notifyUrl,
+                    httpNotifyToken = run?.notifyToken,
+                    eventMetadata = run?.eventMetadata().orEmpty(),
+                    // recorded on the machine as the last thing this run does, so the next diff can
+                    // read back what was applied to it
+                    markerScope = markerScope(resource, context),
+                    log = playbookLog(resource),
+                )
+
+                Success(AnsibleRolesRuntime(roles.map { it.name }))
+            } catch (e: Exception) {
+                Error("applying roles to ${resource.server.logText()} failed: ${e.message}")
+            }
+        }
+    }
+
+    /** Roles leave nothing a lookup finds, so whether there is something to take off is [destroy]'s to say. */
+    override val destroysWithoutLookup = true
+
+    /**
+     * Takes the roles off the machine again (see [Ansible.removeRoles]) and removes the markers
+     * they were recorded under, so a later diff reads them as missing rather than as applied.
+     *
+     * A machine that is gone took the roles with it: that is a removal that went through. A lookup
+     * that carries no resource cannot remove anything, and fails rather than report a removal
+     * that never ran. Everything else that keeps the run from reaching the machine - roles that
+     * cannot be assembled, a machine that does not answer - fails too, and is retried by the next
+     * run.
+     */
+    override suspend fun destroy(
+        lookup: AnsibleRolesLookup,
+        context: ProvisionerDestroyContext,
+    ): Boolean {
+        val resource = lookup.resource
+        if (resource == null) {
+            logger.error { "${lookup.logText()} carries no resource, so there is nothing to remove the roles from" }
+            return false
+        }
+
+        val serverRuntime = context.lookup(resource.server)
+        if (serverRuntime == null) {
+            logger.info { "${resource.server.logText()} is gone and took ${lookup.logText()} with it" }
+            return true
+        }
+
+        val roles =
+            runCatching { resource.roles(context) }
+                .getOrElse {
+                    logger.error(it) { "assembling the roles for ${resource.server.logText()} failed" }
+                    return false
+                }
+
+        val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
+        val sshHostPublicKey = context.ensureLookup(resource.sshHostPublicKey)
+        val run = context.attribute<AnsibleRun>()
+
+        val result =
+            onMachine(resource, serverRuntime, sshPrivateKey.value, sshHostPublicKey.value) { host ->
+                logger.info { "removing roles ${roles.map { it.name }} from ${resource.server.logText()} (${host.host})" }
+                ansible.removeRoles(
+                    host,
+                    roles,
+                    httpNotifyUrl = run?.notifyUrl,
+                    httpNotifyToken = run?.notifyToken,
+                    eventMetadata = run?.eventMetadata().orEmpty(),
+                    markerScope = markerScope(resource, context),
+                    log = playbookLog(resource),
+                )
+                Success(Unit)
+            }
+
+        return when (result) {
+            is Error<Unit> -> {
+                logger.error { "removing roles from ${resource.server.logText()} failed: ${result.error}" }
+                false
+            }
+
+            is Success<Unit> -> true
+        }
+    }
+
+    /**
+     * Every playbook line under the machine it ran against: several servers apply roles at once,
+     * and the run is only findable in the log if its lines say which.
+     */
+    private fun playbookLog(resource: AnsibleRoles): (String) -> Unit = { line -> logger.info { "[${resource.server.name}] $line" } }
+
+    /**
+     * Opens the machine for a run, the same way for an apply and a removal: its address, a wait
+     * for ssh, and the key on disk for as long as [block] runs. [block]'s own result is the run's;
+     * an exception it did not catch is a failure that names the machine.
+     */
+    private fun <T> onMachine(
+        resource: AnsibleRoles,
+        serverRuntime: ServerResourceRuntime,
+        sshPrivateKey: String,
+        sshHostPublicKey: String,
+        block: (Ansible.Host) -> Result<T>,
+    ): Result<T> {
+        val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
 
         // A machine that was just created answers on its address long before sshd does, and
         // ansible has no wait of its own: it reports the host unreachable and the whole apply
@@ -213,28 +324,10 @@ class AnsibleRolesProvisioner(
             )
 
         return try {
-            keyFile.writeText(sshPrivateKey.value)
-
-            val run = context.attribute<AnsibleRun>()
-
-            logger.info { "applying roles ${roles.map { it.name }} to ${resource.server.logText()} ($ip)" }
-            ansible.applyRoles(
-                Ansible.Host(ip, resource.user ?: serverRuntime.sshUser, keyFile, sshHostPublicKey.value),
-                roles,
-                httpNotifyUrl = run?.notifyUrl,
-                httpNotifyToken = run?.notifyToken,
-                eventMetadata = run?.eventMetadata().orEmpty(),
-                // recorded on the machine as the last thing this run does, so the next diff can
-                // read back what was applied to it
-                markerScope = markerScope(resource, context),
-                // Every playbook line under the machine it ran against: several servers apply
-                // roles at once, and the run is only findable in the log if its lines say which.
-                log = { line -> logger.info { "[${resource.server.name}] $line" } },
-            )
-
-            Success(AnsibleRolesRuntime(roles.map { it.name }))
+            keyFile.writeText(sshPrivateKey)
+            block(Ansible.Host(ip, resource.user ?: serverRuntime.sshUser, keyFile, sshHostPublicKey))
         } catch (e: Exception) {
-            Error("applying roles to ${resource.server.logText()} failed: ${e.message}")
+            Error("run against ${resource.server.logText()} failed: ${e.message}")
         } finally {
             keyFile.deleteIfExists()
         }

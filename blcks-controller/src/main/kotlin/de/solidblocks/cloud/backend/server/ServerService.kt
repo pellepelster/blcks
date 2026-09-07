@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksApiAddresses
 import de.solidblocks.base.SolidblocksServersConfiguration
@@ -14,6 +16,7 @@ import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
 import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -25,6 +28,7 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
@@ -38,6 +42,7 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
+import de.solidblocks.cloud.model.servers.ServerDeletionResult
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
@@ -300,6 +305,14 @@ class ServerService(
 
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
+
+        // Being deleted is what the server does now: reconciling it would build the machine the
+        // destroy removes, and a health check would only record that it is going away.
+        if (entity.deletionRequested != null) {
+            jobManager.createAndScheduleJob(entity, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
+            return
+        }
+
         jobManager.createAndScheduleJob(entity, ServerDiffJob::class.java, serversConfiguration.diffCheckInterval)
         jobManager.createAndScheduleJob(
             entity,
@@ -307,6 +320,79 @@ class ServerService(
             serversConfiguration.healthCheckInterval,
         )
     }
+
+    /**
+     * Records the tenant's request to destroy the machine, and answers the row as it is now. Null
+     * when [permissions] cannot see it. Each refusal of the repository is its own error; asking
+     * twice is not one - the request stands, and the reader is told so by the row it gets back.
+     *
+     * Refused while a service is deployed on the machine: the rollout would go with it, so the
+     * deployment is deleted first. Once recorded, the server changes hands - its diff, apply and
+     * health check jobs are stopped and [ServerDestroyJob] is scheduled in their place. The stop
+     * is best effort; the jobs' own [ServerDiffJob.isRetired] gate is the backstop.
+     */
+    fun requestDeletion(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): BaseServerEntity? {
+        val server = repository.get(id, permissions) ?: return null
+
+        when (repository.requestDeletion(id, permissions)) {
+            ServerDeletionResult.NotFound -> return null
+            ServerDeletionResult.NotActive ->
+                refuse(ErrorCodes.REJECTED, "${server.logText()} is already deleted, there is nothing to destroy")
+            ServerDeletionResult.HasDeployments ->
+                refuse(
+                    ErrorCodes.REJECTED,
+                    "${server.logText()} still runs a deployed service; delete the deployment before the server",
+                )
+            ServerDeletionResult.AlreadyRequested -> return server
+            ServerDeletionResult.Requested -> {}
+        }
+
+        activityLogService.log(server, ActivityLogSeverity.warning, "delete requested for ${server.logText()}")
+
+        // Only an environment server carries jobs; an unassigned or tenant-assigned one has none
+        // to hand over, and nothing reconciles it either.
+        (repository.get(id, permissions) as? EnvironmentServerEntity)?.let {
+            if (!jobManager.stopAndDeleteAllJobsForEntity(it)) {
+                logger.warn { "a job of ${it.logText()} outlived the stop, it retires itself on its next run" }
+            }
+            jobManager.createAndScheduleJob(it, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
+        }
+
+        return repository.get(id, permissions)
+    }
+
+    /**
+     * Records that the destroy went through: called by [ServerDestroyJob] once every resource it
+     * could remove is gone. [skipped] names what it could not remove, so the log says what stays
+     * behind rather than reporting a clean removal that was not one.
+     */
+    fun markDeleted(
+        server: EnvironmentServerEntity,
+        skipped: List<BaseInfrastructureResource<*>>,
+    ) {
+        if (!repository.markDeleted(server.id)) {
+            logger.warn { "${server.logText()} was not marked deleted, it is not being deleted or is deleted already" }
+            return
+        }
+
+        if (skipped.isNotEmpty()) {
+            activityLogService.log(
+                server,
+                ActivityLogSeverity.warning,
+                "left behind, no provisioner destroys them: ${skipped.joinToString { it.logText() }}",
+            )
+        }
+
+        activityLogService.log(server, ActivityLogSeverity.info, "${server.logText()} deleted")
+    }
+
+    private fun refuse(
+        code: ErrorCodes,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 
     /**
      * What the machine and everything made beside it is labeled with at the provider.

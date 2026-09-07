@@ -82,6 +82,16 @@ data class JavaServiceRole(
             zip?.let { put("java_service_zip", it) }
         }
 
+    /**
+     * The same role told the service must be absent: it stops and disables the unit and takes the
+     * caddy site away, and keeps what the service needs to run again - the application, its
+     * configuration and its account - so a later deploy starts it from what is still there.
+     *
+     * The artifact goes with the switch rather than beside it: a caller reconciling toward absent
+     * no longer holds one, and the role's undeploy path reads neither jar nor zip.
+     */
+    override val removalVars: Map<String, String> = vars + ("java_service_undeploy" to "true")
+
     companion object {
         /** What a spring boot application listens on unless it was told otherwise. */
         const val DEFAULT_PORT = 8080

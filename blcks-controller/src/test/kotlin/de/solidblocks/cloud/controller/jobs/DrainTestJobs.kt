@@ -70,6 +70,27 @@ class CooperativeTestJob(
     override fun entityId(uuid: UUID) = TenantId(uuid)
 }
 
+/** Retires every entity, to pin down what a job of a retired entity does with itself. */
+class RetiredTestJob(
+    applicationContext: ApplicationContext,
+    repository: TenantsRepository,
+) : BaseEntityJob<TenantEntity, TenantId>(applicationContext, repository, RetiredTestJob::class) {
+    override fun isRetired(entity: TenantEntity) = true
+
+    override fun executeForEntity(
+        entity: TenantEntity,
+        jobData: JobDataMap,
+    ): Boolean {
+        DrainTestJobState.started.countDown()
+        DrainTestJobState.completedNormally.set(true)
+        return true
+    }
+
+    override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
+
+    override fun entityId(uuid: UUID) = TenantId(uuid)
+}
+
 /** Never checks, so an interrupt cannot land: what the drain reports as a timeout. */
 class StubbornTestJob(
     applicationContext: ApplicationContext,

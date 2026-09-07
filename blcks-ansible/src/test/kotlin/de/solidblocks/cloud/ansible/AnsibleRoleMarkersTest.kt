@@ -146,4 +146,28 @@ class AnsibleRoleMarkersTest {
     fun `a machine no run ever touched answers with no markers`(vm: LibvirtWrapper.LibVirtVm) {
         markers(vm) shouldBe emptyMap()
     }
+
+    /**
+     * A run that took the roles off the machine takes their markers too, so the next diff reads
+     * them as missing rather than as applied - and only this scope's: another deployment's
+     * markers on the same machine are its own.
+     */
+    @Test
+    fun `removing the roles takes the scope's markers with them`(testbed: LibVirtVmTestbed) {
+        val vm = testbed.createVM(dataDisk = 1)
+        apply(vm, listOf(storage), scope = "deployment1")
+        apply(vm, listOf(storage), scope = "deployment2")
+
+        Ansible().removeRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
+            listOf(storage),
+            markerScope = "deployment1",
+        )
+
+        markers(vm, "deployment1") shouldBe emptyMap()
+        ssh(vm, "test -e /var/lib/blcks/roles/deployment1 && echo yes || echo no") shouldBe "no"
+        markers(vm, "deployment2") shouldBe RoleMarkers.of(listOf(storage))
+        // the storage role has no removal: the volume is the machine's, and stays mounted
+        ssh(vm, "findmnt -n -o TARGET /storage/volume || echo unmounted") shouldBe "/storage/volume"
+    }
 }

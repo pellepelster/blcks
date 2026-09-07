@@ -161,4 +161,31 @@ class AnsibleJavaServiceTest {
         awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "sudo cat $properties") shouldNotContain "logging.structured.format.console"
     }
+
+    /**
+     * What a delete of the deployment comes to on the machine, driven the way the destroy job
+     * drives it: [Ansible.removeRoles] rather than a role told by hand to be absent. It reads
+     * [JavaServiceRole.removalVars], so the role's own undeploy path is what runs - the service
+     * stops and what it needs to run again stays.
+     *
+     * The undeploy itself is covered above; what this adds is that the removal plumbing reaches it.
+     */
+    @Test
+    fun `removeRoles drives the role's undeploy`(vm: LibvirtWrapper.LibVirtVm) {
+        val role = JavaServiceRole("visits", jar = RoleFile.of(example.jar))
+        apply(vm, role)
+        awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
+
+        Ansible().removeRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role))
+
+        ssh(vm, "systemctl is-active visits.service || true") shouldBe "inactive"
+        ssh(vm, "systemctl is-enabled visits.service || true") shouldBe "disabled"
+        // kept, so a later deploy starts the service again from what is still there
+        ssh(vm, "test -e /opt/visits && echo kept || echo gone") shouldBe "kept"
+        ssh(vm, "getent passwd visits > /dev/null && echo kept || echo gone") shouldBe "kept"
+
+        // removing twice removes nothing twice
+        Ansible().removeRoles(Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey), listOf(role))
+        ssh(vm, "systemctl is-active visits.service || true") shouldBe "inactive"
+    }
 }

@@ -96,6 +96,17 @@ class ProvisionersRegistry(
         context: ProvisionerDiffContext,
     ): Result<ResourceDiff> = provisioner(resource).diff(resource as BaseInfrastructureResource<BaseInfrastructureResourceRuntime>, context)
 
+    /**
+     * Whether the provisioner of [resource] can take it down again. A destroy that runs over a
+     * whole group asks this first: a resource nobody can remove is a known gap to report, not a
+     * failed removal to retry.
+     */
+    fun supportsDestroy(resource: BaseResource): Boolean = provisioner(resource) is DestroyableResourceProvisioner<*>
+
+    /** See [DestroyableResourceProvisioner.destroysWithoutLookup]; false for a provisioner that cannot destroy at all. */
+    fun destroysWithoutLookup(resource: BaseResource): Boolean =
+        (provisioner(resource) as? DestroyableResourceProvisioner<*>)?.destroysWithoutLookup == true
+
     @Suppress("UNCHECKED_CAST")
     suspend fun <LookupType : BaseResourceLookup<*>> destroy(
         lookup: LookupType,

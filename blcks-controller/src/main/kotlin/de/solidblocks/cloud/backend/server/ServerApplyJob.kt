@@ -49,6 +49,13 @@ class ServerApplyJob(
         return service.createResourceGroup(entity)
     }
 
+    /**
+     * A server whose delete was asked for is [ServerDestroyJob]'s from then on. An apply that still
+     * fires on it - queued before the request, or left over by a stop that timed out - would build
+     * the machine the destroy is taking down, so it removes itself instead.
+     */
+    override fun isRetired(entity: EnvironmentServerEntity) = entity.deletionRequested != null
+
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
     override fun credentials(entity: EnvironmentServerEntity) =

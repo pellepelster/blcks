@@ -343,6 +343,34 @@ abstract class ServiceDeploymentIntegrationTestBase(
     }
 
     /**
+     * Asks for the deployment to be deleted, the way the console's Delete does, and waits until
+     * the controller says the delete went through: `deleted` set on the row, which the destroy
+     * job sets once every resource it could take down is gone. Returns the row as it is then.
+     *
+     * What the machine no longer answers with is the caller's to assert - it differs per service
+     * type - and so is the activity log: a test that induced a failure earlier cannot assert an
+     * empty one afterwards. The machine itself stays: it is the pair's, not the deployment's.
+     */
+    protected fun deleteDeployment(
+        api: ApiClient,
+        deployed: Deployed,
+    ): JsonNode {
+        val id = deployed.response["id"].asText()
+
+        val requested = api.delete("/api/v1/deployments/$id").successful().json()
+        requested.hasNonNull("deletionRequested") shouldBe true
+        requested.hasNonNull("deleted") shouldBe false
+
+        // The destroy job runs on the diff interval and takes as long as taking the roles off
+        // the machine does - a postgres instance backs itself up one last time before it is
+        // done, which is a full backup to the environment's bucket.
+        return await
+            .atMost(ofMinutes(10))
+            .pollInterval(ofSeconds(5))
+            .until({ api.get("/api/v1/deployments/$id").successful().json() }, { it.hasNonNull("deleted") })
+    }
+
+    /**
      * Waits for the deployment's own health check to report healthy, which is the whole chain the
      * check hangs off: the job was scheduled because the type declares a check, the machine had
      * been healthy at least once so the parent gate let it run, the context opened an ssh session
