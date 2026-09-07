@@ -1,4 +1,11 @@
 # {{ ansible_managed }}
+{% if java_service_jmx_exporter_enabled | bool %}
+# What attaches the JMX exporter to the application. Set here and not in ExecStart
+# because a zip starts through the script of the application, which this role does not
+# write: JAVA_TOOL_OPTIONS reaches the jar and that script alike. The agent listens on
+# the loopback, because the only reader is the shipper on this machine.
+JAVA_TOOL_OPTIONS="-javaagent:{{ java_service_jmx_exporter_jar }}=127.0.0.1:{{ java_service_metrics_port }}:{{ java_service_jmx_exporter_config }}"
+{% endif %}
 {% for key, value in (java_service_environment_normalized | dictsort) %}
 {{ key }}="{{ value | string | replace('\\', '\\\\') | replace('"', '\\"') }}"
 {% endfor %}

@@ -148,7 +148,16 @@ interface ServiceManager {
         configuration: Map<String, Any>,
     ): List<ServiceConnectPort> = emptyList()
 
-    fun metricCharts(): List<MetricChartDefinition> = emptyList()
+    /**
+     * The charts this type adds to a deployment's metrics tab, beside the ones every server has.
+     *
+     * [configuration] is the configuration of the deployment the charts are read for, at the
+     * version that deployment pinned, so a type whose readings depend on a setting can answer for
+     * the deployment in hand - a chart nothing fills is worse than no chart. Null asks what the
+     * type offers in general, which is what the type-wide endpoint has to answer: it names no
+     * deployment. A type whose charts do not depend on a setting ignores it.
+     */
+    fun metricCharts(configuration: Map<String, Any>?): List<MetricChartDefinition> = emptyList()
 
     fun metricRanges(): List<MetricsRange> = MetricsRange.entries
 

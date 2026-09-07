@@ -478,7 +478,7 @@ class PostgresqlStandaloneServiceResourceGroupTest
         fun `the instance contributes its own charts, scoped to its machine`() {
             val context = MetricsQueryContext(ServerResourceId("srv000000001"), "{}", "120s")
 
-            val charts = postgresqlStandaloneService.metricCharts()
+            val charts = postgresqlStandaloneService.metricCharts(null)
 
             charts.map { it.id } shouldBe
                 listOf(

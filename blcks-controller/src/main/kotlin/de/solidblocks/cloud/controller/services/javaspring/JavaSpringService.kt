@@ -29,6 +29,11 @@ import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.service.model.DropdownChoice
 import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
+import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
+import de.solidblocks.cloud.controller.service.model.MetricChartStyle
+import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
+import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
+import de.solidblocks.cloud.controller.service.model.MetricsUnit
 import de.solidblocks.cloud.controller.service.model.NumberConfigurationOption
 import de.solidblocks.cloud.controller.service.model.RangeValidator
 import de.solidblocks.cloud.controller.service.model.RequiredValidator
@@ -42,7 +47,9 @@ import de.solidblocks.cloud.controller.service.model.validate
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPort
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.ARTIFACT
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.JMX_EXPORTER
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.LINKS
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.METRICS
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.PORTS
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.PUBLIC
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.STRUCTURED_LOGGING
@@ -134,6 +141,21 @@ class JavaSpringService(
                     "the level, logger and stack trace as fields of their own.",
         )
 
+    /**
+     * Not required, so nothing selected is the empty value and installs no exporter at all. A
+     * dropdown rather than a switch: a second way of exporting can be added as a further choice.
+     */
+    private val metricsOption =
+        ChoiceConfigurationOption.dropdown(
+            METRICS,
+            choices = listOf(DropdownChoice("Prometheus JMX exporter", JMX_EXPORTER)),
+            title = "JVM metrics",
+            description =
+                "Export what the java virtual machine is doing - heap, garbage collection, threads and " +
+                    "classes - so the metrics tab can draw it. The exporter runs inside the application " +
+                    "and answers on the machine itself, where only the shipper reads it.",
+        )
+
     private val linksOption =
         ServiceLinkConfigurationOption(
             attribute = LINKS,
@@ -169,11 +191,13 @@ class JavaSpringService(
                         title = "Ports",
                         options = listOf(portsOption),
                     ),
+                    // logging and metrics in one container: both say what the machine reports
+                    // about the application rather than how it runs
                     ConfigurationOptionContainer(
-                        id = "logging",
+                        id = "observability",
                         type = ConfigurationOptionContainerType.vertical,
-                        title = "Logging",
-                        options = listOf(structuredLoggingOption),
+                        title = "Observability",
+                        options = listOf(structuredLoggingOption, metricsOption),
                     ),
                     ConfigurationOptionContainer(
                         id = "links",
@@ -245,6 +269,77 @@ class JavaSpringService(
         }
     }
 
+    /**
+     * What the java virtual machine of this deployment is doing, beside what its machine is doing.
+     *
+     * Only for a deployment that runs the exporter: the readings come from an agent the service
+     * has to ask for, and a chart that can never fill says less than no chart at all. A null
+     * [configuration] asks what the type offers in general, which is nothing of its own - whether
+     * there is anything to draw is a question about one deployment.
+     *
+     * Every query averages. The shipper labels a reading with the deployment that installed it, so
+     * a server holds one reading per deployment it has run and a window over a redeployment would
+     * otherwise answer twice. The series are those of the Prometheus JMX exporter.
+     */
+    override fun metricCharts(configuration: Map<String, Any>?): List<MetricChartDefinition> {
+        if (configuration == null || JavaSpringServiceConfig.from(configuration).metrics != JMX_EXPORTER) {
+            return emptyList()
+        }
+
+        return listOf(
+            MetricChartDefinition(HEAP_CHART, "Heap memory", MetricsUnit.bytes, MetricChartStyle.line) { context ->
+                // committed beside used: what the application holds says little without how much
+                // the machine has already given it, which is what it grows into before it grows
+                listOf(
+                    MetricLineDefinition("""avg(jvm_memory_used_bytes${scoped(context, HEAP_AREA)})""", name = USED_LINE),
+                    MetricLineDefinition("""avg(jvm_memory_committed_bytes${scoped(context, HEAP_AREA)})""", name = COMMITTED_LINE),
+                )
+            },
+            MetricChartDefinition(NON_HEAP_CHART, "Non-heap memory", MetricsUnit.bytes, MetricChartStyle.line) { context ->
+                // A line per pool, and the pools named rather than the heap ones excluded: what a
+                // heap pool is called depends on the collector the application runs, while these
+                // four are the same whichever it is.
+                listOf(
+                    MetricLineDefinition(
+                        """avg by ($POOL_LABEL) (jvm_memory_pool_used_bytes${scoped(context, NON_HEAP_POOLS)})""",
+                        label = POOL_LABEL,
+                    ),
+                )
+            },
+            MetricChartDefinition(GC_CHART, "Garbage collection", MetricsUnit.milliseconds_per_second, MetricChartStyle.line) { context ->
+                // How much of every second the collector took, per collector: a young collection
+                // and an old one are different problems with different answers. The exporter
+                // counts seconds, and the chart reads milliseconds.
+                listOf(
+                    MetricLineDefinition(
+                        """1000 * avg by ($COLLECTOR_LABEL) """ +
+                            """(rate(jvm_gc_collection_seconds_sum${scoped(context)}[${context.window}]))""",
+                        label = COLLECTOR_LABEL,
+                    ),
+                )
+            },
+            MetricChartDefinition(THREADS_CHART, "Threads", MetricsUnit.count, MetricChartStyle.line) { context ->
+                listOf(
+                    MetricLineDefinition("""avg(jvm_threads_current${scoped(context)})""", name = LIVE_LINE),
+                    MetricLineDefinition("""avg(jvm_threads_daemon${scoped(context)})""", name = DAEMON_LINE),
+                )
+            },
+            MetricChartDefinition(CLASSES_CHART, "Loaded classes", MetricsUnit.count, MetricChartStyle.line) { context ->
+                listOf(MetricLineDefinition("""avg(jvm_classes_currently_loaded${scoped(context)})""", name = LOADED_LINE))
+            },
+        )
+    }
+
+    /**
+     * The selector of a reading of this deployment's machine, with whatever else names the reading
+     * asked for. Written here rather than taken from [MetricsQueryContext.of], which carries the
+     * server alone and cannot be added to.
+     */
+    private fun scoped(
+        context: MetricsQueryContext,
+        vararg filters: String,
+    ) = (listOf("""server_resource_id="${context.server.id}"""") + filters).joinToString(",", "{", "}")
+
     override fun createResourceGroup(deployment: DeploymentEntity): ResourceGroup {
         val groupName = ModelConstants.resourceGroupName(deployment)
 
@@ -287,6 +382,7 @@ class JavaSpringService(
                 dependsOn = dnsRecords.toSet(),
             ) {
                 val structuredLogging = structuredLogging(deployment)
+                val javaService = javaServiceRole(deployment, structuredLogging, servedDomain, httpPort)
 
                 listOfNotNull(
                     // The server's own group applies this too, but each group is reconciled by
@@ -294,8 +390,10 @@ class JavaSpringService(
                     // so the roots are mounted before the service writes below them. The role is
                     // idempotent, so applying it twice costs nothing.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
-                    javaServiceRole(deployment, structuredLogging, servedDomain, httpPort),
-                    vectorServiceRole(deployment, server.resourceId, structuredLogging),
+                    javaService,
+                    // the shipper reads whatever the application exports, and the application is
+                    // what says where: one url, from the role that installed the exporter
+                    vectorServiceRole(deployment, server.resourceId, structuredLogging, javaService?.metricsUrl),
                 )
             }
 
@@ -306,6 +404,7 @@ class JavaSpringService(
         deployment: DeploymentEntity,
         serverResourceId: ServerResourceId,
         structuredLogging: Boolean,
+        metricsUrl: String?,
     ): VectorServiceRole {
         val service = deployment.service
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
@@ -324,6 +423,9 @@ class JavaSpringService(
             structuredLogging = structuredLogging,
             // where the server's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
+            // the exporter of the application, read beside the readings of the machine; empty
+            // when no exporter runs, and the shipper then scrapes nothing
+            scrapeEndpoints = listOfNotNull(metricsUrl),
         )
     }
 
@@ -365,12 +467,22 @@ class JavaSpringService(
 
         val environment = serviceLinkService.variables(deployment, config.links, permissions)
 
+        // No exporter when nothing on this installation collects metrics: nobody would read what
+        // it answers, and the agent would sit in the application for nothing.
+        val metricsPort =
+            if (config.metrics == JMX_EXPORTER && victoriaLogsProperties.effectiveMetricsIngestUrl != null) {
+                JavaServiceRole.DEFAULT_METRICS_PORT
+            } else {
+                null
+            }
+
         return when (fileType) {
             is JavaSpringFileType.Jar ->
                 JavaServiceRole(
                     ModelConstants.serviceResourceName(deployment),
                     jar = file,
                     structuredLogging = structuredLogging,
+                    metricsPort = metricsPort,
                     environment = environment,
                     domain = domain,
                     port = httpPort ?: DEFAULT_PORT,
@@ -383,6 +495,7 @@ class JavaSpringService(
                     zip = file,
                     zipBin = fileType.bin,
                     structuredLogging = structuredLogging,
+                    metricsPort = metricsPort,
                     environment = environment,
                     domain = domain,
                     port = httpPort ?: DEFAULT_PORT,
@@ -446,7 +559,10 @@ class JavaSpringService(
                     )
             }
 
-        return if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
+        val withLogging = if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
+
+        // nothing selected: a service is born exporting nothing, and the exporter is asked for
+        return if (withLogging.containsKey(METRICS)) withLogging else withLogging + (METRICS to "")
     }
 
     /**
@@ -463,7 +579,8 @@ class JavaSpringService(
     ): List<ErrorMessage> {
         val config = JavaSpringServiceConfig.from(configuration)
         return frontendConfiguration.editor.validate(configuration, portsOption) +
-            duplicatePorts(config) + publicPorts(config) +
+            frontendConfiguration.editor.validate(configuration, metricsOption) +
+            duplicatePorts(config) + publicPorts(config) + exporterPort(config) +
             validateSelectedArtifact(existing, config) +
             (frontendConfiguration.editor.validate(configuration, linksOption).ifEmpty { validateLinks(existing, config) })
     }
@@ -540,6 +657,24 @@ class JavaSpringService(
         return validateSelectedArtifact(service, config) +
             serviceLinkService.validatePlacement(service, config.links, placement, linksOption.attribute, permissions)
     }
+
+    /**
+     * The exporter listens on the machine beside the application, so the two cannot share a port.
+     * Reported here rather than left to the role: the reader is told which port to move while the
+     * editor is open, instead of the deployment failing when it is applied.
+     */
+    private fun exporterPort(config: JavaSpringServiceConfig): List<ErrorMessage> =
+        if (config.metrics != JMX_EXPORTER) {
+            emptyList()
+        } else {
+            config.ports.filter { it.port == JavaServiceRole.DEFAULT_METRICS_PORT }.map {
+                ErrorMessage(
+                    ErrorCodes.INVALID_VALUE,
+                    portsOption.attribute,
+                    "port ${it.port} is where the JVM metrics exporter answers, so the application cannot listen on it",
+                )
+            }
+        }
 
     /**
      * A service is served under one domain, and one domain reaches one port, so a second public
@@ -628,5 +763,35 @@ class JavaSpringService(
         const val DEFAULT_PROTOCOL = "http"
 
         const val MAX_JAR_SIZE_BYTES = 512L * 1024 * 1024
+
+        // --- the charts of the java virtual machine, and what names their lines ---------------
+
+        const val HEAP_CHART = "java-spring-heap"
+        const val NON_HEAP_CHART = "java-spring-non-heap"
+        const val GC_CHART = "java-spring-gc"
+        const val THREADS_CHART = "java-spring-threads"
+        const val CLASSES_CHART = "java-spring-classes"
+
+        const val USED_LINE = "used"
+        const val COMMITTED_LINE = "committed"
+        const val LIVE_LINE = "live"
+        const val DAEMON_LINE = "daemon"
+        const val LOADED_LINE = "loaded"
+
+        /** What the exporter calls the memory pool a reading is about. */
+        const val POOL_LABEL = "pool"
+
+        /** What the exporter calls the collector a reading is about. */
+        const val COLLECTOR_LABEL = "gc"
+
+        /** The half of the memory the objects of the application are in. */
+        const val HEAP_AREA = """area="heap""""
+
+        /**
+         * The pools that are not the heap: the class metadata and the compiled code the machine
+         * keeps beside the objects. Named rather than the heap pools excluded, because what a heap
+         * pool is called depends on the collector, and these four do not.
+         */
+        const val NON_HEAP_POOLS = """pool=~"Metaspace|Compressed Class Space|CodeHeap.*""""
     }
 }

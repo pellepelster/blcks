@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+#
+# An empty list of rules on purpose. The agent always answers the readings of the java
+# virtual machine itself - jvm_memory_*, jvm_gc_*, jvm_threads_* and jvm_classes_* - and
+# the rules only say which further MBeans of the application to read beside them.
+#
+# A configuration that gives no rules at all is not the same thing: the agent then reads
+# every MBean the application has, which was 203 of 301 readings on an idle java 25
+# process. That is three times the data for readings no chart shows, and an application
+# with many MBeans makes it much more. The empty list keeps the readings to the machine
+# ones the metrics tab draws.
+rules: []

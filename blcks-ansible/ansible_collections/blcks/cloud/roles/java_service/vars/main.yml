@@ -1,0 +1,17 @@
+---
+# Where the JMX exporter javaagent comes from. Maven Central keeps every release under its
+# own version, so only java_service_jmx_exporter_version changes when the agent moves.
+# Kept out of defaults/main.yml because a caller must not point the download somewhere
+# else: the digest beside the version is what makes the file the one this role expects.
+java_service_jmx_exporter_url: >-
+  https://repo1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/{{
+  java_service_jmx_exporter_version }}/jmx_prometheus_javaagent-{{
+  java_service_jmx_exporter_version }}.jar
+
+# Where the agent and its configuration go on the machine. Below /opt/<id>, with the
+# application they belong to, so an undeploy that removes the directory removes them too.
+java_service_jmx_exporter_jar: "/opt/{{ java_service_id }}/jmx-exporter.jar"
+java_service_jmx_exporter_config: "/opt/{{ java_service_id }}/config/jmx-exporter.yaml"
+
+# Whether the JMX exporter must run for this service.
+java_service_jmx_exporter_enabled: "{{ java_service_metrics == 'jmx_exporter' }}"

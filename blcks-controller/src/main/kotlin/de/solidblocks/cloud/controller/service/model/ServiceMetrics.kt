@@ -11,6 +11,9 @@ data class MetricsQueryContext(
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class MetricsUnit {
     percent,
+
+    /** An amount of memory or storage as it stands, which the console renders as KB, MB or GB. */
+    bytes,
     bytes_per_second,
     count,
     per_second,

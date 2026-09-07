@@ -77,6 +77,48 @@ argument_specs:
           C(/opt/<id>/config/application.properties) - which spring boot reads from
           the service's working directory. The file is written whatever this is set
           to, so turning it off takes the property away again.
+      java_service_metrics:
+        type: str
+        default: ""
+        choices:
+          - ""
+          - jmx_exporter
+        description:
+          - What the application exports for a scraper to read. Empty exports
+            nothing, and takes an exporter this role installed before off the
+            machine again.
+          - C(jmx_exporter) attaches the Prometheus JMX exporter to the application
+            as a javaagent. It answers the readings of the java virtual machine
+            itself - heap, garbage collection, threads and classes - as prometheus
+            text on C(127.0.0.1:java_service_metrics_port).
+          - The agent is attached through C(JAVA_TOOL_OPTIONS) in the environment
+            file, not through C(ExecStart), because a zip starts through the script
+            of the application and this role does not write that script. The
+            environment must not set C(JAVA_TOOL_OPTIONS) itself.
+          - Nothing reads the port from outside this machine. Give the url
+            C(http://localhost:<port>/metrics) to C(vector_service_scrape_endpoints)
+            of the shipper for the readings to reach the metrics store.
+      java_service_metrics_port:
+        type: int
+        default: 9404
+        description: >-
+          Port the JMX exporter answers on, read only when java_service_metrics is
+          C(jmx_exporter). The exporter listens on the loopback, so this port is
+          shared only with the other services on the same machine.
+      java_service_jmx_exporter_version:
+        type: str
+        default: "1.0.1"
+        description: >-
+          Release of the JMX exporter javaagent. Debian packages no JMX exporter, so
+          the jar comes from the release of the project rather than from apt. Change
+          it together with java_service_jmx_exporter_checksum.
+      java_service_jmx_exporter_checksum:
+        type: str
+        default: "sha256:7d61f737fd661610ccc14aea79764faa1ea94a340cbc8f0029b3d2edea3d80c1"
+        description: >-
+          Digest of the javaagent named by java_service_jmx_exporter_version, in the
+          C(<algorithm>:<digest>) form C(get_url) reads. A file with a different
+          digest is refused, so the machine only runs the release this role expects.
       java_service_environment:
         # raw rather than dict: the role also accepts the JSON encoded form the
         # Kotlin role wrapper produces, and normalizes it in tasks

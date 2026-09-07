@@ -32,6 +32,11 @@ data class JavaSpringResponse(
      * attribute like [artifact].
      */
     val structuredLogging: Boolean,
+    /**
+     * What the application is set to export for the shipper to read, or empty for nothing; a flat
+     * configuration attribute like [artifact].
+     */
+    val metrics: String,
     /** The services this one is linked to, and the variable groups each hands over; a flat configuration attribute like [artifact]. */
     val links: List<ServiceLinkResponse>,
     /**
@@ -80,6 +85,7 @@ fun ServiceEntity.toResponse(
         artifact = config.artifact?.uuid?.toString(),
         ports = config.ports.map { JavaSpringPortResponse(it.port, it.protocol, it.public) },
         structuredLogging = config.structuredLogging,
+        metrics = config.metrics,
         links = config.links.map { ServiceLinkResponse(it.target.uuid.toString(), it.groups.toList()) },
         capabilities = capabilities,
         environmentStatus = environmentStatus,

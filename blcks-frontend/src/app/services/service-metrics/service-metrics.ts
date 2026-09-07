@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import {
@@ -12,23 +12,16 @@ import {
  * the same {@link DeploymentMetrics} the deployment's own page shows, reached here because the
  * question is about the service.
  *
- * All this adds is the route's service and the type whose metric config is read, and it offers the
- * environment as a choice, because a service can run in several at once.
+ * All this adds is the route's service, and it offers the environment as a choice, because a
+ * service can run in several at once.
  */
 @Component({
   selector: 'blcks-service-metrics',
   imports: [DeploymentMetrics],
-  template: `<blcks-deployment-metrics [source]="source()" />`,
+  template: `<blcks-deployment-metrics [source]="source" />`,
 })
 export class ServiceMetrics {
-  /** The type whose metric config is read; each type's tab knows its own. */
-  readonly serviceType = input.required<string>();
-
   private readonly serviceId = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
-  protected readonly source = computed<MetricsSource>(() => ({
-    kind: 'service',
-    serviceId: this.serviceId,
-    serviceType: this.serviceType(),
-  }));
+  protected readonly source: MetricsSource = { kind: 'service', serviceId: this.serviceId };
 }

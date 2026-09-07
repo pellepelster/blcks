@@ -8,7 +8,8 @@ import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
  * The editor for services of type `java-spring`: it hosts the generic {@link ServiceEditor} scoped
  * to the type, reading and saving through the java-spring endpoints.
  *
- * The jar selection, the ports, the logging switch and the links are editable; the name is not. The
+ * The jar selection, the ports, the logging switch, what the application exports and the links are
+ * editable; the name is not. The
  * jar's bytes never travel through here: the artifact control uploads them itself, and saving
  * records which stored generation the service runs.
  */
@@ -28,6 +29,10 @@ export class JavaSpringEditor {
       artifact: (configuration['artifact'] as string) || undefined,
       ports: toPortRequests(configuration['ports']),
       structuredLogging: configuration['structuredLogging'] === true,
+      // The empty string is a real answer here - it says export nothing - so it is posted rather
+      // than dropped. Sent as undefined it would leave the stored setting alone, and the exporter
+      // could be turned on but never off again.
+      metrics: (configuration['metrics'] as string | undefined) ?? '',
       links: toLinkRequests(configuration['links']),
     });
 }

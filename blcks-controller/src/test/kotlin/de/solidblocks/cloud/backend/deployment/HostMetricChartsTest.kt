@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.deployment
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.MetricsUnit
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -19,7 +20,7 @@ class HostMetricChartsTest {
     fun `a type that runs on a machine has the machine's charts, then its own`() {
         val manager = mock(ServiceManager::class.java)
         `when`(manager.requiresServer).thenReturn(true)
-        `when`(manager.metricCharts()).thenReturn(own)
+        `when`(manager.metricCharts(null)).thenReturn(own)
 
         HostMetricCharts.chartsOf(manager).map { it.id } shouldBe
             listOf(
@@ -36,7 +37,7 @@ class HostMetricChartsTest {
     fun `a type that runs on no server has only its own charts`() {
         val manager = mock(ServiceManager::class.java)
         `when`(manager.requiresServer).thenReturn(false)
-        `when`(manager.metricCharts()).thenReturn(own)
+        `when`(manager.metricCharts(null)).thenReturn(own)
 
         HostMetricCharts.chartsOf(manager).map { it.id } shouldBe listOf("connections")
     }
@@ -45,5 +46,21 @@ class HostMetricChartsTest {
     @Test
     fun `a type nothing is registered for keeps the machine's charts`() {
         HostMetricCharts.chartsOf(null) shouldBe HostMetricCharts.charts
+    }
+
+    /**
+     * The deployment's own configuration decides, so a type that only reports something once it
+     * was turned on is asked about the deployment in hand rather than about the type.
+     */
+    @Test
+    fun `the configuration of a deployment reaches the type`() {
+        val configuration = mapOf<String, Any>("metrics" to "jmx_exporter")
+        val manager = mock(ServiceManager::class.java)
+        `when`(manager.requiresServer).thenReturn(true)
+        `when`(manager.metricCharts(configuration)).thenReturn(own)
+
+        HostMetricCharts.chartsOf(manager, configuration).map { it.id } shouldContain "connections"
+        // the same type, asked with no deployment in hand, reports what it offers in general
+        HostMetricCharts.chartsOf(manager).map { it.id } shouldBe HostMetricCharts.charts.map { it.id }
     }
 }

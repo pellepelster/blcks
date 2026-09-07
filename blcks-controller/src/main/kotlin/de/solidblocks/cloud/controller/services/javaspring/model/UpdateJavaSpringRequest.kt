@@ -15,6 +15,12 @@ data class UpdateJavaSpringRequest(
     val artifact: String?,
     val ports: List<JavaSpringPortRequest>?,
     val structuredLogging: Boolean?,
+    /**
+     * What the application exports for the shipper to read: the empty string for nothing, or
+     * `jmx_exporter` for the readings of the java virtual machine. Null leaves the stored setting
+     * alone, like the ports.
+     */
+    val metrics: String?,
     /** Like ports: null leaves the stored links alone, a posted list replaces them whole. */
     val links: List<ServiceLinkRequest>?,
 )

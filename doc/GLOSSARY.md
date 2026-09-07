@@ -388,10 +388,24 @@ makes it, and a diff job starts that job.
 **role** - An ansible role in the `blcks.cloud` collection. A role receives
 absolute paths that are complete, and it joins no path parts of its own.
 
-## Logs, health and status
+## Logs, metrics, health and status
 
 **log store** - The VictoriaLogs store of an environment. Machines send their
 journals to it, and the console reads them back.
+
+**metrics store** - The VictoriaMetrics store of an environment. Machines send
+their readings to it, and the console reads them back for the metrics tab. An
+installation that has no metrics store collects no readings, and the controller
+then installs no exporter.
+
+**exporter** - A program that gives the readings of one thing as prometheus
+text, for a scraper to read. blcks installs an exporter beside a database, and
+attaches one to a java application as a javaagent. An exporter listens on the
+loopback, because the only reader is the shipper on the same machine.
+
+**scrape endpoint** - The address a shipper reads an exporter at. The service
+that installs the exporter states the address, and the shipper reads it as often
+as it samples the machine.
 
 **logs tenant** - The account and project pair that the log store files records
 under. The root pair is `0/0`, and only the platform writes to it.

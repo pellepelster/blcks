@@ -25,6 +25,20 @@ java_service_zip_bin: ""
 # from its working directory. The file is written either way, so turning this off
 # takes the property away again.
 java_service_structured_logging: false
+# What the application exports for the shipper to read. Empty exports nothing, which is
+# what a caller that collects no metrics gets. "jmx_exporter" attaches the Prometheus JMX
+# exporter to the application as a javaagent; it answers the readings of the java virtual
+# machine itself - heap, garbage collection, threads and classes - on the loopback.
+java_service_metrics: ""
+# Port the JMX exporter answers on. Read only when java_service_metrics is jmx_exporter.
+# The exporter listens on the loopback, so the port is shared only with the other services
+# on this machine.
+java_service_metrics_port: 9404
+# Release of the JMX exporter javaagent, and the digest the download must have. Debian
+# packages no JMX exporter, so the jar comes from the release of the project, and get_url
+# refuses a file with a different digest. Change the two together.
+java_service_jmx_exporter_version: "1.0.1"
+java_service_jmx_exporter_checksum: "sha256:7d61f737fd661610ccc14aea79764faa1ea94a340cbc8f0029b3d2edea3d80c1"
 # Environment variables the application starts with, a map of name to value. Rendered
 # into /opt/<id>/config/environment, which the unit reads as its EnvironmentFile. The
 # file is written either way, so a variable taken out here is taken off the machine.

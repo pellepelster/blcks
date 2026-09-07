@@ -674,6 +674,10 @@ export const de: Messages = {
         used: 'belegt',
         received: 'empfangen',
         transmitted: 'gesendet',
+        committed: 'zugeteilt',
+        live: 'aktiv',
+        daemon: 'Daemon',
+        loaded: 'geladen',
       },
     },
     deploy: {

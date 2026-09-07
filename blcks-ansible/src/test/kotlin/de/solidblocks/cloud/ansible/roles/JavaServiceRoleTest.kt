@@ -3,6 +3,7 @@ package de.solidblocks.cloud.ansible.roles
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.maps.shouldContainKey
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
@@ -94,5 +95,39 @@ class JavaServiceRoleTest {
     fun `refuses an environment variable the unit could not carry`() {
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, environment = mapOf("1BAD" to "x")) }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, environment = mapOf("KEY" to "a\nb")) }
+    }
+
+    @Test
+    fun `states the exporter either way, so a service that stops exporting loses the agent`() {
+        val none = JavaServiceRole("abc123", jar = jar)
+        none.vars shouldContain ("java_service_metrics" to "")
+        // the port is stated whatever the first says, because the role reads it only when told to
+        none.vars shouldContain ("java_service_metrics_port" to "${JavaServiceRole.DEFAULT_METRICS_PORT}")
+        none.metricsUrl.shouldBeNull()
+
+        val exporting = JavaServiceRole("abc123", jar = jar, metricsPort = 9404)
+        exporting.vars shouldContain ("java_service_metrics" to JavaServiceRole.METRICS_JMX_EXPORTER)
+        exporting.vars shouldContain ("java_service_metrics_port" to "9404")
+    }
+
+    /** What the shipper is given: the loopback, because that is where the exporter listens. */
+    @Test
+    fun `names the exporter on the loopback, for the shipper on the same machine to read`() {
+        JavaServiceRole("abc123", jar = jar, metricsPort = 9404).metricsUrl shouldBe "http://localhost:9404/metrics"
+    }
+
+    @Test
+    fun `refuses an exporter that could not come up beside the application`() {
+        // both bind on this machine, and the second one would not come up
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, port = 9404, metricsPort = 9404) }
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, metricsPort = 0) }
+        shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, metricsPort = 70000) }
+        // the role writes this variable itself to attach the agent
+        shouldThrow<IllegalArgumentException> {
+            JavaServiceRole("abc123", jar = jar, metricsPort = 9404, environment = mapOf("JAVA_TOOL_OPTIONS" to "-Xmx1g"))
+        }
+        // and leaves it alone when no exporter is attached
+        JavaServiceRole("abc123", jar = jar, environment = mapOf("JAVA_TOOL_OPTIONS" to "-Xmx1g")).vars shouldContain
+            ("java_service_metrics" to "")
     }
 }

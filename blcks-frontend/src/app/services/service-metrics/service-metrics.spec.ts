@@ -89,7 +89,7 @@ function metrics(values: (number | null)[]) {
 @Component({
   selector: 'blcks-test-host',
   imports: [ServiceMetrics],
-  template: `<blcks-service-metrics serviceType="postgresql-standalone" />`,
+  template: `<blcks-service-metrics />`,
 })
 class TestHost {}
 
@@ -114,12 +114,13 @@ describe('ServiceMetrics', () => {
   function render(values: (number | null)[] = [10, 20]) {
     const fixture = TestBed.createComponent(TestHost);
     fixture.detectChanges();
-    // the config first: what the type can show, and over which windows
-    httpTesting
-      .expectOne((req) => req.url.endsWith('/services/postgresql-standalone/metric/config'))
-      .flush(CONFIG);
-    fixture.detectChanges();
+    // the environments first: they name the machine, and what can be drawn is read for that
+    // machine rather than for the type
     httpTesting.expectOne((req) => req.url.endsWith('/deployments')).flush(DEPLOYMENTS);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metric/config'))
+      .flush(CONFIG);
     fixture.detectChanges();
     httpTesting
       .expectOne((req) => req.url.includes('/deployments/dep-dev/metrics'))
@@ -156,6 +157,9 @@ describe('ServiceMetrics', () => {
     fixture.detectChanges();
 
     httpTesting.expectOne((req) => req.url.includes('/deployments/dep-prod/metrics'));
+    // another environment is another machine, set up in its own way, so what it can draw is
+    // asked about again rather than carried over
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-prod/metric/config'));
   });
 
   it('offers the windows the config lists and asks for the one that was picked', () => {
@@ -180,10 +184,6 @@ describe('ServiceMetrics', () => {
   // request, and saying the first when the second happened sends the reader after a ghost
   it('says the environments could not be loaded rather than that nothing is deployed', () => {
     const fixture = TestBed.createComponent(TestHost);
-    fixture.detectChanges();
-    httpTesting
-      .expectOne((req) => req.url.endsWith('/services/postgresql-standalone/metric/config'))
-      .flush(CONFIG);
     fixture.detectChanges();
     httpTesting
       .expectOne((req) => req.url.endsWith('/deployments'))

@@ -20,6 +20,14 @@ data class JavaSpringServiceConfig(
     val artifact: ArtifactId?,
     val ports: List<JavaSpringPort>,
     val structuredLogging: Boolean,
+    /**
+     * What the application exports for the shipper to read, or empty for nothing at all.
+     * [JMX_EXPORTER] is the only one offered so far.
+     *
+     * A string rather than a flag, so a second way of exporting - the metrics of spring boot
+     * itself, an OpenTelemetry agent - can be offered later without changing what is stored.
+     */
+    val metrics: String,
     val links: List<ServiceLinkConfiguration>,
 ) {
     fun toConfiguration(): Map<String, Any> =
@@ -27,6 +35,7 @@ data class JavaSpringServiceConfig(
             ARTIFACT to (artifact?.uuid?.toString() ?: ""),
             PORTS to portAttributes(ports),
             STRUCTURED_LOGGING to structuredLogging,
+            METRICS to metrics,
             LINKS to linkAttributes(links),
         )
 
@@ -40,6 +49,11 @@ data class JavaSpringServiceConfig(
 
         const val STRUCTURED_LOGGING = "structuredLogging"
 
+        const val METRICS = "metrics"
+
+        /** The Prometheus JMX exporter, attached to the application as a javaagent. */
+        const val JMX_EXPORTER = "jmx_exporter"
+
         const val LINKS = "links"
 
         fun from(configuration: Map<String, Any?>) =
@@ -47,6 +61,7 @@ data class JavaSpringServiceConfig(
                 artifact = artifactOf(configuration[ARTIFACT]),
                 ports = portsOf(configuration[PORTS]),
                 structuredLogging = configuration[STRUCTURED_LOGGING] == true,
+                metrics = metricsOf(configuration[METRICS]),
                 links = linksOf(configuration[LINKS]),
             )
 
@@ -68,6 +83,13 @@ data class JavaSpringServiceConfig(
                 ?.takeIf { it.isNotBlank() }
                 ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                 ?.let { ArtifactId(it) }
+
+        /**
+         * Read the same lenient way as the rest: anything but an exporter this controller knows
+         * reads as nothing selected, so a document written by a later version - or by hand - takes
+         * no exporter rather than one nobody can install.
+         */
+        private fun metricsOf(value: Any?): String = (value as? String)?.takeIf { it == JMX_EXPORTER }.orEmpty()
 
         private fun portsOf(value: Any?): List<JavaSpringPort> =
             (value as? List<*>).orEmpty().mapNotNull { entry ->

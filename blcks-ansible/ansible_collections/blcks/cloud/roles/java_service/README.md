@@ -24,6 +24,34 @@ jar and a zip start script, and the unit itself knows nothing about it. The file
 is written whatever the switch is set to, so turning it off takes the property
 away again instead of leaving it behind.
 
+`java_service_metrics` says what the application exports for a scraper to read.
+Empty exports nothing. `jmx_exporter` attaches the Prometheus JMX exporter to the
+application as a javaagent, which answers the readings of the java virtual
+machine itself - heap, garbage collection, threads and classes - as prometheus
+text on `127.0.0.1:<java_service_metrics_port>`.
+
+Debian packages no JMX exporter, so the role downloads the jar from the release
+of the project and refuses a file whose digest is not
+`java_service_jmx_exporter_checksum`. The agent is attached through
+`JAVA_TOOL_OPTIONS` in `/opt/<id>/config/environment`, not through `ExecStart`: a
+zip starts through the script of the application, which this role does not write,
+and `JAVA_TOOL_OPTIONS` reaches the jar and that script alike. Thus the
+environment must not set `JAVA_TOOL_OPTIONS` itself, and the role refuses a run
+that does. The jvm writes one `Picked up JAVA_TOOL_OPTIONS:` line to its error
+output when it starts.
+
+The configuration in `/opt/<id>/config/jmx-exporter.yaml` gives an empty list of
+rules. The agent then answers the readings of the java virtual machine only. A
+configuration with no rules at all is not the same thing: the agent would read
+every MBean of the application beside them, which is much more data for readings
+no chart shows.
+
+The exporter listens on the loopback, because the only reader is the shipper on
+the same machine. Give `http://localhost:<port>/metrics` to
+`vector_service_scrape_endpoints` for the readings to reach the metrics store.
+An empty `java_service_metrics` removes the agent and its configuration again,
+the same rule the properties file follows.
+
 `java_service_domain` puts caddy in front of the application: caddy is installed,
 gets one site file of its own below `java_service_caddy_sites_dir`
 (`/etc/caddy/conf.d/<id>.caddy`) and forwards the domain to
@@ -55,8 +83,8 @@ Key behaviours:
 - The unit sets `SuccessExitStatus=143`. A jvm that is asked to stop runs its
   shutdown hooks and then exits with 128+15, so without it a stopped service
   would read as `failed (Result: exit-code)`.
-- A changed jar, zip, unit or properties file restarts the running service; an
-  unchanged re-run changes nothing.
+- A changed jar, zip, unit, properties file, environment file or JMX exporter
+  restarts the running service; an unchanged re-run changes nothing.
 - Both paths are controller-local: the files are uploaded from the machine
   running ansible.
 - A changed site file reloads caddy rather than restarting it, so the

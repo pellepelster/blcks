@@ -716,6 +716,10 @@ export const en = {
         used: 'used',
         received: 'received',
         transmitted: 'transmitted',
+        committed: 'committed',
+        live: 'live',
+        daemon: 'daemon',
+        loaded: 'loaded',
       },
     },
     deploy: {

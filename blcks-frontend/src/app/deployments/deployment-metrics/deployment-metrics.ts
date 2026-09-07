@@ -5,7 +5,6 @@ import {
   DeploymentsControllerService,
   ServiceMetricsChartResponse,
   ServiceMetricsConfigResponse,
-  ServicesControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
@@ -76,13 +75,16 @@ const NO_READING = '-';
 const FULL_PERCENT = 100;
 
 /**
- * Which server is measured, and by whose choice. A deployment page names the deployment and reads
- * the service type off it; a service page names the service and its type and lets the reader pick
- * the environment, because a service can run in several at once on different servers.
+ * Which server is measured, and by whose choice. A deployment page names the deployment; a service
+ * page names the service and lets the reader pick the environment, because a service can run in
+ * several at once on different servers.
+ *
+ * Neither carries the service type. What can be drawn is read for the deployment, which says both
+ * what type it is and how it was set up.
  */
 export type MetricsSource =
-  | { readonly kind: 'deployment'; readonly deploymentId: string; readonly serviceType: string }
-  | { readonly kind: 'service'; readonly serviceId: string; readonly serviceType: string };
+  | { readonly kind: 'deployment'; readonly deploymentId: string }
+  | { readonly kind: 'service'; readonly serviceId: string };
 
 /** One chart as the view renders it: its title, its lines and how a value reads. */
 export interface MetricsChart {
@@ -119,7 +121,6 @@ export class DeploymentMetrics implements OnInit {
   readonly source = input.required<MetricsSource>();
 
   private readonly deploymentsService = inject(DeploymentsControllerService);
-  private readonly servicesService = inject(ServicesControllerService);
 
   protected readonly config = signal<ServiceMetricsConfigResponse | null>(null);
   protected readonly choices = signal<ServiceEnvironment[]>([]);
@@ -204,28 +205,46 @@ export class DeploymentMetrics implements OnInit {
   ngOnInit(): void {
     const source = this.source();
     if (source.kind === 'service') {
-      this.loadConfig(source.serviceType, () => this.loadEnvironments());
+      // The environment picker names the machine, and what can be drawn is read for that machine.
+      // So the environments come first here, and the config follows once one is chosen.
+      this.loadEnvironments();
       return;
     }
-    // A deployment does not say what it can measure; the service type it runs does. The host
-    // knows that type from the deployment its shell already read, so nothing is read twice.
-    this.loadConfig(source.serviceType, () => this.loaded.set(true));
+    this.loadConfig(source.deploymentId);
   }
 
   protected onEnvironmentChange(environmentId: string): void {
     this.selectedEnvironment.set(environmentId);
+    // another environment is another machine, set up in its own way, so what it can draw is asked
+    // about again
+    const deploymentId = this.deploymentId();
+    if (deploymentId) {
+      this.loadConfig(deploymentId);
+    }
   }
 
   protected onRangeChange(range: string): void {
     this.range.set(range);
   }
 
-  private loadConfig(serviceType: string, then: () => void): void {
-    this.servicesService.getServiceMetricsConfig(serviceType).subscribe({
+  /**
+   * What this machine can draw, and over which windows. Asked about the deployment rather than
+   * about its service type: a type reports some of its charts only when the deployment was set up
+   * for them - the readings of a java virtual machine need an exporter the service has to ask for
+   * - and a chart nothing can ever fill says less than no chart at all.
+   */
+  private loadConfig(deploymentId: string): void {
+    this.deploymentsService.getDeploymentMetricsConfig(deploymentId).subscribe({
       next: (config) => {
         this.config.set(config);
-        this.range.set(config.ranges[0]?.key ?? null);
-        then();
+        // The window the reader picked is kept while the new machine still offers it, so moving
+        // to another environment does not throw that choice away.
+        const offered = config.ranges.map((range) => range.key);
+        const current = this.range();
+        if (current === null || !offered.includes(current)) {
+          this.range.set(offered[0] ?? null);
+        }
+        this.loaded.set(true);
       },
       error: () => {
         this.loadError.set(true);
@@ -243,6 +262,12 @@ export class DeploymentMetrics implements OnInit {
       next: (choices) => {
         this.choices.set(choices);
         this.selectedEnvironment.set(choices[0]?.environmentId ?? null);
+        const deploymentId = this.deploymentId();
+        if (deploymentId) {
+          this.loadConfig(deploymentId);
+          return;
+        }
+        // the service runs nowhere, so there is no machine to ask about
         this.loaded.set(true);
       },
       error: () => {
@@ -316,6 +341,8 @@ function formatValue(unit: ServiceMetricsChartResponse['unit'], value: number): 
   switch (unit) {
     case 'percent':
       return formatPercent(value / 100);
+    case 'bytes':
+      return formatBytes(value);
     case 'bytes_per_second':
       return `${formatBytes(value)}/s`;
     case 'milliseconds_per_second':
