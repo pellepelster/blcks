@@ -31,6 +31,8 @@ data class ServiceEnvironmentServerEntity(
     val index: Int,
     /** When the machine in the slot was destroyed; null while the slot has a machine. */
     val serverDeleted: Instant?,
+    /** When the destroy of the machine in the slot was asked for; null while none was. */
+    val serverDeletionRequested: Instant?,
     val created: Instant,
     val updated: Instant?,
 ) : Entity<ServiceEnvironmentServerId> {
@@ -40,6 +42,13 @@ data class ServiceEnvironmentServerEntity(
      * connect devices of the pair already trust.
      */
     val vacant: Boolean get() = serverDeleted != null
+
+    /**
+     * Whether the machine in the slot is on its way out. The slot is not vacant yet - the machine
+     * is still there - but a deployment onto it is refused until the destroy went through, so a
+     * caller that offers a deployment has to tell this apart from a slot that is simply taken.
+     */
+    val deleting: Boolean get() = !vacant && serverDeletionRequested != null
 
     override fun logText() = "server '${server.name.name}' as slot $role/$index"
 }

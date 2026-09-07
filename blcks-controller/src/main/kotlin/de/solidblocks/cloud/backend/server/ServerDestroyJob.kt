@@ -19,8 +19,7 @@ import java.util.UUID
  * and a restart schedules it again. It recurs until the destroy went through and then retires
  * itself.
  *
- * The deployments that ran on the machine are gone by now, because the repository refuses the
- * request while one is active.
+ * Every run asks again whether a service still runs on the machine, see [destroyAllowed].
  */
 @Component
 class ServerDestroyJob(
@@ -39,6 +38,25 @@ class ServerDestroyJob(
 
     /** Done once the row says so; a run that fires after that has nothing left to do. */
     override fun isRetired(entity: EnvironmentServerEntity) = entity.deleted != null
+
+    /**
+     * Holds the destroy back while a service still runs on the machine.
+     * [de.solidblocks.cloud.model.servers.ServersRepository.requestDeletion] refuses a request
+     * under an active deployment, but that is one check at request time and this job runs from then
+     * until the machine is gone; a deployment that landed in between would have its machine taken
+     * apart underneath it.
+     *
+     * Skips rather than retires: the machine is still meant to go, so the run after that deployment
+     * is deleted takes it.
+     */
+    override fun destroyAllowed(entity: EnvironmentServerEntity): Boolean {
+        if (!service.hasActiveDeployments(entity.id)) {
+            return true
+        }
+
+        logger.warn { "not destroying ${entity.logText()}, a service is still deployed on it" }
+        return false
+    }
 
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 

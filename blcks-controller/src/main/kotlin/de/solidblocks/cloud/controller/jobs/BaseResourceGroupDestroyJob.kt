@@ -59,6 +59,18 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
     private val activityLogService = applicationContext.getBean(ActivityLogService::class.java)
 
     /**
+     * Whether the destroy may take the entity apart now. False leaves it as it is: nothing is
+     * removed, [afterDestroy] is not called, the status it had is written back unchanged - an
+     * entity with none reads as ok, having had nothing done to it - and the job stays scheduled to
+     * ask again on its next run. So a subclass answers false for a condition that clears on its
+     * own, never for one that needs a hand.
+     *
+     * A subclass says why in its own log and not in the activity log: this is asked every interval,
+     * and one entry per ask would bury what the entity actually did.
+     */
+    open fun destroyAllowed(entity: T): Boolean = true
+
+    /**
      * Called once every resource that could be destroyed is gone; [skipped] names the ones that
      * could not be, so a subclass can record what stays behind. Not called for a run that failed.
      */
@@ -86,6 +98,11 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
         jobData: JobDataMap,
     ): S {
         logger.info { "running destroy for ${entity.logText()}" }
+
+        // Before the resource group is built, so a run that may not destroy costs no provider call.
+        if (!destroyAllowed(entity)) {
+            return currentStatus ?: okStatus
+        }
 
         val resourceGroup = createResourceGroup(entity)
         if (resourceGroup == null) {

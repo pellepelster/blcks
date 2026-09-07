@@ -51,7 +51,13 @@ class ServicesControllerStatusTest
         private val environmentStatusService: ServiceEnvironmentStatusService,
     ) {
         private val controller =
-            ServicesController(serviceService, serviceLinkService, serviceManagerRegistry, environmentStatusService)
+            ServicesController(
+                serviceService,
+                serviceLinkService,
+                serviceManagerRegistry,
+                environmentStatusService,
+                deploymentService,
+            )
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")

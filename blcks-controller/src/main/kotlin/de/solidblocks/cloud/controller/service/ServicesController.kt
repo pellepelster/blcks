@@ -2,18 +2,21 @@ package de.solidblocks.cloud.controller.service
 
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.deployment.HostMetricCharts
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkGroupResponse
 import de.solidblocks.cloud.controller.service.model.ServiceMetricsConfigResponse
+import de.solidblocks.cloud.controller.service.model.ServicePlacementResponse
 import de.solidblocks.cloud.controller.service.model.ServiceResponse
 import de.solidblocks.cloud.controller.service.model.ServiceSecretRotationResponse
 import de.solidblocks.cloud.controller.service.model.ServiceStatusResponse
 import de.solidblocks.cloud.controller.service.model.ServiceVersionResponse
 import de.solidblocks.cloud.controller.service.model.ValidateWizardStepRequest
 import de.solidblocks.cloud.controller.service.model.metricsConfigResponse
+import de.solidblocks.cloud.controller.service.model.toPlacementResponse
 import de.solidblocks.cloud.controller.service.model.toResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -41,6 +44,7 @@ class ServicesController(
     private val serviceLinkService: ServiceLinkService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val environmentStatusService: ServiceEnvironmentStatusService,
+    private val deploymentService: DeploymentService,
 ) {
     @Operation(operationId = "validateWizardStep")
     @PostMapping(value = ["/services/wizard/validate-step"], consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -97,6 +101,29 @@ class ServicesController(
             serviceService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         return ServiceStatusResponse(environmentStatusService.forService(service.id, permissions))
+    }
+
+    /**
+     * Where the service stands in every environment it was deployed into: the machine the pair in
+     * each holds, or none while it waits for one.
+     *
+     * What the deploy dialog asks for follows from this. A deployment lands on the machine the pair
+     * has, so a server type is asked for only where there is none - an environment the service
+     * never ran in, which has no entry, or one whose machine an undeploy destroyed. An environment
+     * whose machine is still being destroyed takes neither: see
+     * [ServicePlacementResponse.serverDeleting].
+     */
+    @Operation(operationId = "getServicePlacement")
+    @GetMapping(value = ["/services/{id}/placement"])
+    fun placement(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): List<ServicePlacementResponse> {
+        val permissions = principal.permissions()
+        val service =
+            serviceService.get(ServiceId(id), permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return deploymentService.serviceEnvironments(service.id, permissions).map { it.toPlacementResponse() }
     }
 
     @Operation(operationId = "getServiceVersions")

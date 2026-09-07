@@ -143,6 +143,7 @@ class ServiceEnvironmentServersRepository(
                     role = it.get(SERVICE_ENVIRONMENT_SERVERS.ROLE)!!,
                     index = it.get(SERVICE_ENVIRONMENT_SERVERS.INDEX)!!,
                     serverDeleted = it.get(SERVERS.DELETED)?.toInstant(),
+                    serverDeletionRequested = it.get(SERVERS.DELETION_REQUESTED)?.toInstant(),
                     created = it.get(SERVICE_ENVIRONMENT_SERVERS.CREATED)!!.toInstant(),
                     updated = it.get(SERVICE_ENVIRONMENT_SERVERS.UPDATED)?.toInstant(),
                 )

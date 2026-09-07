@@ -349,6 +349,46 @@ class ServerService(
     }
 
     /**
+     * Whether a service still runs on the machine; see [ServersRepository.hasActiveDeployments].
+     * [ServerDestroyJob] asks before every run, because the check
+     * [ServersRepository.requestDeletion] makes is one check at request time.
+     */
+    fun hasActiveDeployments(id: ServerId) = repository.hasActiveDeployments(id)
+
+    /**
+     * Asks for a machine whose last deployment is gone to be destroyed, from inside a job of that
+     * same machine. Answers whether the request was recorded now.
+     *
+     * A machine is made for a deployment and named after it, so one the pair no longer deploys onto
+     * runs nothing and is only billed. [DeploymentService.markDeleted] asks in the transaction that
+     * deletes the deployment, so this is the backstop for a machine that lost its request anyway -
+     * a row from before that guarantee, or a request refused while another deployment still held
+     * the machine.
+     *
+     * Only a machine a pair's slot holds: a server made by hand belongs to whoever made it and is
+     * never reaped.
+     *
+     * [requestDeletion] cannot be used here, because it drains the machine's job group and a job
+     * cannot wait for its own group to empty. So the destroy job is scheduled beside the caller and
+     * [ServerDiffJob.isRetired] removes the diff on its next fire.
+     */
+    fun requestDeletionOfOrphaned(server: EnvironmentServerEntity): Boolean {
+        if (serviceEnvironmentServersRepository.getByServer(server.id) == null) return false
+        if (repository.hasActiveDeployments(server.id)) return false
+
+        if (repository.requestDeletion(server.id, adminPermissions()) != ServerDeletionResult.Requested) return false
+
+        activityLogService.log(
+            server,
+            ActivityLogSeverity.warning,
+            "delete requested for ${server.logText()}, the last deployment on it is gone",
+        )
+        jobManager.createAndScheduleJob(server, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
+
+        return true
+    }
+
+    /**
      * Records that the destroy went through. Called by [ServerDestroyJob] when every resource it
      * could remove is gone. [skipped] names what stays behind, so the log does not report a clean
      * removal that was not one.

@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.status.ParentStatusReference
+import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -46,6 +47,28 @@ class ServerDiffJob(
         applicationContext.getBean(ProviderCredentialsService::class.java).forServer(entity.id)
 
     override fun entityId(uuid: UUID) = ServerId(uuid)
+
+    /**
+     * Asks for the machine to be destroyed, rather than diffing it, once the last deployment on it
+     * is gone - a machine of a pair runs nothing without one and is only billed, and a diff would
+     * keep it in shape forever. See [ServerService.requestDeletionOfOrphaned] for which machines
+     * this reaches and why it does not go through [ServerService.requestDeletion].
+     *
+     * The request retires this job, so the next fire removes it and leaves the machine to
+     * [ServerDestroyJob]. The status it found is written back unchanged, because it did not diff; a
+     * machine with none reads as idle until the destroy records its own.
+     */
+    override fun entityStatus(
+        entity: EnvironmentServerEntity,
+        currentStatus: ServerStatus?,
+        jobData: JobDataMap,
+    ): ServerStatus {
+        if (service.requestDeletionOfOrphaned(entity)) {
+            return currentStatus ?: ServerStatus.idle
+        }
+
+        return super.entityStatus(entity, currentStatus, jobData)
+    }
 
     /**
      * Applies only what was not applied before: a server with no status yet, or one still pending

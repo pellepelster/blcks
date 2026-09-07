@@ -67,6 +67,62 @@ class ServersRepositoryTest
             repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.Requested
         }
 
+        /**
+         * The one answer both the request and every destroy run read, so the two cannot disagree
+         * about what holds a machine.
+         */
+        @Test
+        fun `hasActiveDeployments counts only what still runs on the machine`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            // nothing ever landed there
+            repository.hasActiveDeployments(fixture.server.id) shouldBe false
+
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+            repository.hasActiveDeployments(fixture.server.id) shouldBe true
+
+            // one being undeployed still holds it: the destroy that frees the machine runs on it
+            modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
+            repository.hasActiveDeployments(fixture.server.id) shouldBe true
+
+            // deleted, so its instance row is only the record of where it ran
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id) shouldBe true
+            repository.hasActiveDeployments(fixture.server.id) shouldBe false
+        }
+
+        /** A superseded deployment left its instance behind and holds nothing; the one after it does. */
+        @Test
+        fun `hasActiveDeployments follows the machine to the deployment that superseded`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val first =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+            modelTestbed.deploymentsRepository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = 0,
+            )
+
+            modelTestbed.deploymentsRepository
+                .get(first.id, adminPermissions())
+                .shouldNotBeNull()
+                .supersededBy
+                .shouldNotBeNull()
+
+            repository.hasActiveDeployments(fixture.server.id) shouldBe true
+        }
+
         @Test
         fun `markDeleted closes a requested delete once, and only a requested one`(modelTestbed: ModelTestbed) {
             val server = modelTestbed.serviceFixture().server

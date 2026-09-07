@@ -194,18 +194,7 @@ class ServersRepository(
         if (row.deleted != null) return ServerDeletionResult.NotActive
         if (row.deletionRequested != null) return ServerDeletionResult.AlreadyRequested
 
-        if (dsl.fetchExists(
-                DSL
-                    .select(DEPLOYMENT_INSTANCES.DEPLOYMENT)
-                    .from(DEPLOYMENT_INSTANCES)
-                    .join(DEPLOYMENTS)
-                    .on(DEPLOYMENTS.ID.eq(DEPLOYMENT_INSTANCES.DEPLOYMENT))
-                    .where(DEPLOYMENT_INSTANCES.SERVER.eq(id.uuid))
-                    .and(DeploymentsRepository.ACTIVE),
-            )
-        ) {
-            return ServerDeletionResult.HasDeployments
-        }
+        if (hasActiveDeployments(id)) return ServerDeletionResult.HasDeployments
 
         val now = modelNow()
         dsl
@@ -217,6 +206,27 @@ class ServersRepository(
 
         return ServerDeletionResult.Requested
     }
+
+    /**
+     * Whether a service still runs on the machine.
+     *
+     * Asked once before a destroy is requested, and again before every destroy run - a deployment
+     * can land on the machine after the request, so the request-time answer does not hold. Both
+     * callers read it here, so the two cannot disagree on what holds a machine.
+     *
+     * Counts only [DeploymentsRepository.ACTIVE] deployments: a superseded or deleted one left its
+     * instance row behind as the record of where it ran, and holds nothing.
+     */
+    fun hasActiveDeployments(id: ServerId): Boolean =
+        dsl.fetchExists(
+            DSL
+                .select(DEPLOYMENT_INSTANCES.DEPLOYMENT)
+                .from(DEPLOYMENT_INSTANCES)
+                .join(DEPLOYMENTS)
+                .on(DEPLOYMENTS.ID.eq(DEPLOYMENT_INSTANCES.DEPLOYMENT))
+                .where(DEPLOYMENT_INSTANCES.SERVER.eq(id.uuid))
+                .and(DeploymentsRepository.ACTIVE),
+        )
 
     /**
      * Records that the destroy went through and the row is history. Only a server with a deletion

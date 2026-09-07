@@ -311,4 +311,57 @@ class ServerServiceTest
                 .single()
                 .serverType.provider.type shouldBe "libvirt"
         }
+
+        /**
+         * A machine is made for a deployment, so one whose pair no longer deploys onto it runs
+         * nothing and is only billed. The backstop for a request that never reached the row.
+         */
+        @Test
+        fun `requestDeletionOfOrphaned asks for the machine of a pair whose last deployment is gone`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            serverService.requestDeletionOfOrphaned(fixture.server) shouldBe true
+
+            serverService
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .server.deletionRequested
+                .shouldNotBeNull()
+
+            // the request stands, so a second run of the diff does not ask again
+            serverService.requestDeletionOfOrphaned(fixture.server) shouldBe false
+        }
+
+        @Test
+        fun `requestDeletionOfOrphaned leaves a machine a service still runs on`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            modelTestbed.deploymentsRepository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = 0,
+            )
+
+            serverService.requestDeletionOfOrphaned(fixture.server) shouldBe false
+
+            serverService
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .server.deletionRequested
+                .shouldBeNull()
+        }
+
+        /** A server made by hand belongs to whoever made it, so nothing reaps it. */
+        @Test
+        fun `requestDeletionOfOrphaned leaves a server no pair placed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+
+            serverService.requestDeletionOfOrphaned(fixture.server) shouldBe false
+
+            serverService
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .server.deletionRequested
+                .shouldBeNull()
+        }
     }

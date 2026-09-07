@@ -30,6 +30,7 @@ import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -37,6 +38,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
+import de.solidblocks.cloud.model.services.ServiceEntity
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -130,6 +132,16 @@ class DeploymentService(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
     ): ServiceEnvironmentEntity? = serviceEnvironmentsRepository.get(service, environment, permissions)
+
+    /**
+     * Every environment the service was deployed into, with the placement each pair holds. A pair
+     * with no machine is in the list: it ran there, and its slot waits for the machine the next
+     * deployment brings.
+     */
+    fun serviceEnvironments(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<ServiceEnvironmentEntity> = serviceEnvironmentsRepository.list(service, permissions)
 
     /** The deployment by its resource id; null when [permissions] cannot see it. */
     fun get(
@@ -230,23 +242,10 @@ class DeploymentService(
 
         // An undeploy takes the machine with it, and the pair keeps its slot until the machine is
         // gone. Deploying meanwhile would land on a machine that is being destroyed, so the tenant
-        // waits for it; the next deployment then brings a machine of its own.
-        pair
-            ?.server
-            ?.let { serverService.get(it.id, permissions)?.server }
-            ?.takeIf { it.deletionRequested != null }
-            ?.let { going ->
-                throw ValidationErrorsException(
-                    listOf(
-                        ErrorMessage(
-                            ErrorCodes.SERVER_DELETING,
-                            "",
-                            "the server '${going.name.name}' of service '${entity.name.name}' in environment " +
-                                "'${environmentEntity.name.name}' is still being destroyed; deploy again once it is gone",
-                        ),
-                    ),
-                )
-            }
+        // waits for it; the next deployment then brings a machine of its own. Before anything is
+        // made, so the refusal a tenant actually hits costs no server; the one after the instance
+        // rows is what makes it hold.
+        pair?.server?.let { refuseWhileServerIsDestroyed(it.id, entity, environmentEntity, permissions) }
 
         // Where this deployment lands, answered before anything is made, so a refusal costs no
         // server.
@@ -322,6 +321,14 @@ class DeploymentService(
         manager?.beforeDeploy(serviceEnvironment, configuration, permissions)
 
         val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion)
+
+        // The instance rows are in, and they are what an undeploy of this machine waits on:
+        // `deployment_instances.server` holds the machine `FOR KEY SHARE`, and the `FOR UPDATE` of
+        // [de.solidblocks.cloud.model.servers.ServersRepository.requestDeletion] conflicts with it.
+        // So a destroy asked for after the check above either lost that race - it blocks until this
+        // commits and is then refused, because the deployment is active by then - or won it and is
+        // read here, under read committed. Either way the two cannot both go through.
+        pinnedServer?.let { refuseWhileServerIsDestroyed(it.id, entity, environmentEntity, permissions) }
 
         // Beside the pinned configuration version, the generation each of the pair's secrets is
         // at now. Readers use these, so a rotation does not change what this deployment runs with.
@@ -401,8 +408,12 @@ class DeploymentService(
      * it could remove is gone. [skipped] names what stays behind, so the log does not report a
      * clean removal that was not one. The destroy job then retires itself.
      *
-     * The machines of the pair go with it, see [deleteServers].
+     * The machines of the pair go with it, see [deleteServers]. Both in one transaction: a
+     * deployment marked deleted whose machines nobody asked about would leave them running with
+     * nothing on them, and no later run would notice - the destroy job retires on `deleted`. Rolled
+     * back together, the destroy job stays and its next run does the pair again.
      */
+    @Transactional
     fun markDeleted(
         deployment: DeploymentEntity,
         skipped: List<BaseInfrastructureResource<*>>,
@@ -439,8 +450,12 @@ class DeploymentService(
      * deployment after a delete asks for a server type again, like the first one did.
      *
      * Called after the deployment is marked deleted, because the destroy that precedes it runs on
-     * these machines. A refusal is logged and not thrown: the delete of the deployment went
-     * through, and the tenant can still delete the machine itself.
+     * these machines, and in the same transaction, so a failure here does not leave a deleted
+     * deployment whose machine nobody asked about - see [markDeleted].
+     *
+     * A refusal is logged and not thrown: it means another deployment landed on the machine, which
+     * is then that deployment's to delete. [ServerService.requestDeletionOfOrphaned] is the
+     * backstop for a machine that ends up with no request at all.
      */
     private fun deleteServers(deployment: DeploymentEntity) {
         val pair =
@@ -456,6 +471,36 @@ class DeploymentService(
                 }
             }
         }
+    }
+
+    /**
+     * Refuses the deployment while the machine the pair is placed on is being destroyed. An
+     * undeploy takes the machine, so a deployment that landed on one going away would run on a
+     * machine whose resources are being removed, under a name the machine still holds. The tenant
+     * waits, and the deployment after that brings a machine of its own.
+     *
+     * Called twice by [create], early and again once the instance rows are in; the call sites say
+     * what each of the two is for.
+     */
+    private fun refuseWhileServerIsDestroyed(
+        server: ServerId,
+        service: ServiceEntity,
+        environment: EnvironmentEntity,
+        permissions: ResourcePermissions,
+    ) {
+        val going =
+            serverService.get(server, permissions)?.server?.takeIf { it.deletionRequested != null } ?: return
+
+        throw ValidationErrorsException(
+            listOf(
+                ErrorMessage(
+                    ErrorCodes.SERVER_DELETING,
+                    "",
+                    "the server '${going.name.name}' of service '${service.name.name}' in environment " +
+                        "'${environment.name.name}' is still being destroyed; deploy again once it is gone",
+                ),
+            ),
+        )
     }
 
     private fun refuse(

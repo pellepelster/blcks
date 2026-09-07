@@ -949,6 +949,7 @@ class LogTextTest {
                             role = "default",
                             index = 0,
                             serverDeleted = null,
+                            serverDeletionRequested = null,
                             created = TIMESTAMP,
                             updated = null,
                         ),
