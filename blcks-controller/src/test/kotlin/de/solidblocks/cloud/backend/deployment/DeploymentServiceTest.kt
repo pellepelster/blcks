@@ -23,6 +23,7 @@ import de.solidblocks.cloud.controller.testsupport.seedBackupRepository
 import de.solidblocks.cloud.controller.utils.EntityNotFoundException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.artifacts.ArtifactType
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -237,6 +238,117 @@ class DeploymentServiceTest
                 .entries
                 .map { it.line }
                 .count { "deleted from" in it } shouldBe 1
+        }
+
+        /**
+         * The machine is made for a deployment and named after it, so the delete takes it with it:
+         * a service deleted from an environment leaves none behind to pay for.
+         */
+        @Test
+        fun `markDeleted asks for the machine of the pair to be destroyed`(modelTestbed: ModelTestbed) {
+            val deployable = deployable(modelTestbed)
+            val deployment = deployed(deployable)
+            val requested = deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull()
+
+            deploymentService.markDeleted(requested, emptyList())
+
+            modelTestbed.serversRepository
+                .get(deployment.server.shouldNotBeNull().id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldNotBeNull()
+        }
+
+        /**
+         * The slot waits for the machine of the next deployment, and the name of the machine is
+         * only free once it is destroyed, so the tenant waits for the destroy rather than for a
+         * deployment that could not be provisioned.
+         */
+        @Test
+        fun `a deployment while the machine of the pair is being destroyed is refused`(modelTestbed: ModelTestbed) {
+            val deployable = deployable(modelTestbed)
+            val deployment = deployed(deployable)
+            deploymentService.markDeleted(
+                deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull(),
+                emptyList(),
+            )
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(
+                        deployable.service,
+                        deployable.environment,
+                        null,
+                        adminPermissions(),
+                        deployable.serverType,
+                    )
+                }
+
+            error.errors.map { it.code } shouldBe listOf(ErrorCodes.SERVER_DELETING)
+        }
+
+        /**
+         * A deployment after a delete is a first deployment again: it names a server type and
+         * brings a machine, which takes the slot of the destroyed one over - so the wireguard
+         * identity the pair's connect devices trust stays, and the name of the machine is made
+         * again.
+         */
+        @Test
+        fun `a deployment after the delete brings a new machine into the slot the pair kept`(modelTestbed: ModelTestbed) {
+            val deployable = deployable(modelTestbed)
+            val first = deployed(deployable)
+            val slot =
+                serviceEnvironmentsRepository
+                    .get(deployable.service, deployable.environment, adminPermissions())
+                    .shouldNotBeNull()
+                    .servers
+                    .single()
+            val identity = secretService.get(SecretType.ServerWireguardPublicKey, slot.id).shouldNotBeNull()
+            destroy(modelTestbed, first)
+
+            val second =
+                deploymentService.create(
+                    deployable.service,
+                    deployable.environment,
+                    null,
+                    adminPermissions(),
+                    deployable.serverType,
+                )
+
+            val machine = second.server.shouldNotBeNull()
+            machine.id shouldNotBe first.server!!.id
+            machine.name shouldBe first.server!!.name
+            val filled =
+                serviceEnvironmentsRepository
+                    .get(deployable.service, deployable.environment, adminPermissions())
+                    .shouldNotBeNull()
+                    .servers
+                    .single()
+            filled.id shouldBe slot.id
+            filled.server.id shouldBe machine.id
+            secretService.get(SecretType.ServerWireguardPublicKey, slot.id) shouldBe identity
+        }
+
+        /** The first deployment of the pair, on a machine of the named type. */
+        private fun deployed(deployable: Deployable) =
+            deploymentService.create(
+                deployable.service,
+                deployable.environment,
+                null,
+                adminPermissions(),
+                deployable.serverType,
+            )
+
+        /** Deletes the deployment and destroys its machine, the way the two destroy jobs record it. */
+        private fun destroy(
+            modelTestbed: ModelTestbed,
+            deployment: DeploymentEntity,
+        ) {
+            deploymentService.markDeleted(
+                deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull(),
+                emptyList(),
+            )
+            modelTestbed.serversRepository.markDeleted(deployment.server.shouldNotBeNull().id) shouldBe true
         }
 
         @Test

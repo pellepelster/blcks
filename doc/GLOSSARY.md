@@ -112,6 +112,11 @@ machine plays. A slot has a role and an index, and the name of its machine is ma
 from them. A slot outlives a rollout, so a redeploy lands on the machines the pair
 already has. A server fills one slot.
 
+**vacant slot** - A placement slot whose machine was destroyed. The pair does not
+run on it, so the next deployment names a server type and brings a machine, which
+takes the slot over. The slot keeps its wireguard identity, so the connect devices
+that trust it keep working.
+
 **deployment** - One rollout of a service into an environment. A deployment holds
 the configuration version to roll out. It records the machines it ran on as its
 deployment instances, which it reads from the placement of its service environment.
@@ -132,13 +137,18 @@ apply and health check jobs and starts its destroy job, which removes the
 resources of the deployment: the provider resources go, and the roles the
 deployment applied to its server are run in their removal mode - a java service
 is stopped and taken off the machine, a PostgreSQL instance is stopped after a
-final backup and keeps its data. The server stays. A resource that no provisioner
-can destroy stays behind, and the activity log names it. While the undeploy runs,
-the deployment takes no takeout, and no new deployment supersedes it.
+final backup and keeps its data. The machine goes too: it was made for the
+deployment and is named after it, so the delete of the deployment asks for the
+delete of the machines of the pair, and leaves the slots vacant. A resource that
+no provisioner can destroy stays behind, and the activity log names it. While the
+undeploy runs, the deployment takes no takeout, and no new deployment supersedes
+it.
 
 **deleted deployment** - A deployment whose undeploy is complete. It stays as
 history, like a superseded deployment, and the service can be deployed into the
-environment again.
+environment again. That deployment is a first deployment again: it names a server
+type and brings a machine. It waits for the machine of the deleted deployment to
+be destroyed, because the two would carry the same name.
 
 **delete request** - A tenant's request to remove a deployment, a server or an
 environment, recorded on the row itself so it survives a restart. The entity's
@@ -150,7 +160,9 @@ active - it holds its resources until the destroy is through.
 **delete order** - A deployment goes before the server it runs on, and a server
 before its environment. A server delete is refused while a service is deployed
 on it; an environment delete is refused while it holds a server or a deployed
-service. Each refusal names what has to go first.
+service. Each refusal names what has to go first. An undeploy keeps the order by
+itself: it asks for the delete of the machine only after the deployment is
+deleted.
 
 **server** - A machine at a provider. A service environment owns the servers its
 service runs on, one for each placement slot, and a server belongs to one service

@@ -246,7 +246,7 @@ export const en = {
       action: 'Delete…',
       title: 'Delete {service} from {environment}',
       intro:
-        'This removes the service from the environment. The removal runs in the background; the deployment shows as deleting until it is done.',
+        'This removes the service from the environment and destroys the machine it runs on. The removal runs in the background; the deployment shows as deleting until it is done.',
       data: 'The data the service holds in this environment is removed with it. Export it first if you want to keep it.',
       submit: 'Delete',
       submitting: 'Deleting…',

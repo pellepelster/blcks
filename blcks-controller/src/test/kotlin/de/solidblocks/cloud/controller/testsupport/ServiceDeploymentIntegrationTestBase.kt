@@ -329,10 +329,11 @@ abstract class ServiceDeploymentIntegrationTestBase(
     /**
      * Asks for the deployment to be deleted, the way the console's Delete does, and waits for
      * `deleted` on the row, which the destroy job sets once every resource it could take down is
-     * gone. Returns the row as it is then.
+     * gone. The machine goes with it, so this waits for the machine to be destroyed as well.
+     * Returns the deployment row as it is then.
      *
      * What the machine no longer answers with is the caller's to assert, and so is the activity
-     * log. The machine stays: it belongs to the pair, not the deployment.
+     * log.
      */
     protected fun deleteDeployment(
         api: ApiClient,
@@ -346,10 +347,21 @@ abstract class ServiceDeploymentIntegrationTestBase(
 
         // the destroy job runs on the diff interval and takes as long as removing the roles - a
         // postgres instance takes a last full backup first
-        return await
-            .atMost(ofMinutes(10))
+        val deleted =
+            await
+                .atMost(ofMinutes(10))
+                .pollInterval(ofSeconds(5))
+                .until({ api.get("/api/v1/deployments/$id").successful().json() }, { it.hasNonNull("deleted") })
+
+        // and the machine the deployment brought: the delete of the deployment asks for it, and
+        // the server's own destroy job takes it down
+        val server = deployed.server.id.uuid
+        await
+            .atMost(ofMinutes(5))
             .pollInterval(ofSeconds(5))
-            .until({ api.get("/api/v1/deployments/$id").successful().json() }, { it.hasNonNull("deleted") })
+            .until({ api.get("/api/v1/servers/$server").successful().json() }, { it.hasNonNull("deleted") })
+
+        return deleted
     }
 
     /**
