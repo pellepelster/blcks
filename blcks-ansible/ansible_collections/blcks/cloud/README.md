@@ -36,6 +36,18 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
 - `http_notify` (callback) - posts play events to an HTTP endpoint, so a
   driving process can follow a run's progress.
 
+## Requirements
+
+The roles use three collections that are not part of `ansible-core`:
+`ansible.posix` and `community.general` (the `storage` role), and
+`community.postgresql` (the `postgres_standalone` role). `galaxy.yml` states them
+as dependencies without a version. [`requirements.yml`](../../../requirements.yml)
+pins the version of each one, and the controller image installs the collection set
+from that file - see `blcks-controller/Dockerfile`, which also pins the
+`ansible-core` the roles run on.
+
+Add a new dependency to both files.
+
 ## Usage
 
 Build and install the collection from this directory:

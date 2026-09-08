@@ -1,0 +1,22 @@
+---
+# The collections the roles in this collection reach for outside `ansible.builtin`,
+# pinned so the runtime an image installs is the runtime the roles were verified
+# against. `galaxy.yml` states the same dependencies without a version, because a
+# collection published to galaxy must not force a version on whoever installs it;
+# this file is what the controller image installs (see blcks-controller/Dockerfile).
+#
+# Keep in step with `galaxy.yml` - a dependency added there belongs here as well.
+collections:
+  # `storage`: mount
+  - name: ansible.posix
+    version: 2.2.2
+  # `storage`: filesystem
+  - name: community.general
+    version: 13.4.0
+  # `postgres_standalone`: postgresql_query, postgresql_user.
+  #
+  # Held on the 3.x line: that is what the role's tests run against, and 4.x is a
+  # major step for the two modules the role uses. Moving to it is its own change,
+  # verified against `AnsiblePostgresStandaloneTest`.
+  - name: community.postgresql
+    version: 3.14.3
