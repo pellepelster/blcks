@@ -3,6 +3,7 @@ package de.solidblocks.cloud.model.servers
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -75,12 +76,13 @@ class EnvironmentServersRepositoryTest
             val serverType = modelTestbed.serverTypeFixture().serverType
             val fixture = modelTestbed.tenantFixture()
             val otherEnvironment =
-                modelTestbed.environmentsRepository.create(
-                    tenant = fixture.tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = fixture.tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             val server = repository.create(serverType.id, name = "web-1", fixture.environment.id, adminPermissions())
             repository.create(serverType.id, name = "web-2", otherEnvironment.id, adminPermissions())
@@ -119,12 +121,13 @@ class EnvironmentServersRepositoryTest
             val serverType = modelTestbed.serverTypeFixture().serverType
             val fixture = modelTestbed.tenantFixture()
             val otherEnvironment =
-                modelTestbed.environmentsRepository.create(
-                    fixture.tenant.id,
-                    randomName("env"),
-                    false,
-                    adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        fixture.tenant.id,
+                        randomName("env"),
+                        false,
+                        adminPermissions(),
+                    ).created()
 
             repository.create(serverType.id, name = "web-1", fixture.environment.id, adminPermissions())
             // the same name under another parent is a different server

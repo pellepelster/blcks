@@ -172,7 +172,7 @@ class ServicesRepositoryTest
         @Test
         fun `markDeleted drops the domains the service served`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            val domain = modelTestbed.domainsRepository.create(fixture.tenant.id, "example.com", adminPermissions())
+            val domain = modelTestbed.domainsRepository.create(fixture.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
             modelTestbed.domainsRepository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
 
             repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted

@@ -291,15 +291,12 @@ databaseChangeLog:
                   type: timestamptz
                   constraints:
                     nullable: true
-        - createIndex:
-            columns:
-              - column:
-                  name: tenant
-              - column:
-                  name: name
-            indexName: idx_environments_tenant_name
-            tableName: environments
-            unique: true
+        # Partial, like idx_servers_tenant_name and idx_services_resource_group_name: a deleted
+        # environment holds nothing and gives its name back, so the next one may take it.
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_environments_tenant_name
+              ON environments (tenant, name) WHERE deleted IS NULL
         - createIndex:
             columns:
               - column:

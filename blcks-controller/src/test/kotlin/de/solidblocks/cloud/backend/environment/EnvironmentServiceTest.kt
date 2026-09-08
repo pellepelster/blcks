@@ -5,12 +5,14 @@ import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithRotatedKeys
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
+import de.solidblocks.cloud.model.environments.MAX_ENVIRONMENTS_PER_TENANT
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -190,6 +192,38 @@ class EnvironmentServiceTest
                     )
                 }
             invalidName.errors.single().code shouldBe ErrorCodes.LIMIT_REACHED
+        }
+
+        @Test
+        fun `a deleted environment frees its name and its slot for the next one`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val name = randomName("environment")
+
+            val first =
+                environmentService.create(tenant.id, name, publicDefault = false, permissions = adminPermissions())
+            repeat(MAX_ENVIRONMENTS_PER_TENANT - 1) {
+                environmentService.create(
+                    tenant = tenant.id,
+                    name = randomName("environment"),
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            }
+
+            environmentService.requestDeletion(first.id, adminPermissions()).shouldNotBeNull()
+            environmentService.markDeleted(first, emptyList())
+
+            // the tenant is back under its limit and the name is free, so the console can make the
+            // environment again under the name the tenant knows it by
+            val second =
+                environmentService.create(tenant.id, name, publicDefault = false, permissions = adminPermissions())
+            second.id shouldNotBe first.id
+
+            // and the deleted one is gone from what the console lists
+            environmentService.list(tenant.id, adminPermissions()).let { listed ->
+                listed shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+                listed.map { it.id } shouldNotContain first.id
+            }
         }
 
         @Test

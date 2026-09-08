@@ -19,9 +19,11 @@ import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ResourceLabels
+import de.solidblocks.cloud.model.environments.EnvironmentCreationResult
 import de.solidblocks.cloud.model.environments.EnvironmentDeletionResult
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
+import de.solidblocks.cloud.model.environments.MAX_ENVIRONMENTS_PER_TENANT
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -44,12 +46,6 @@ import java.time.temporal.ChronoUnit
 
 private const val CA_VALIDITY_DAYS = 10L * 365
 
-/**
- * How many environments one tenant may hold, its default counted. Every environment carries a
- * bucket, a network and jobs of its own. Hardcoded: there is no per-tenant plan to read it from.
- */
-const val MAX_ENVIRONMENTS_PER_TENANT = 3
-
 @Service
 class EnvironmentService(
     private val repository: EnvironmentsRepository,
@@ -70,11 +66,16 @@ class EnvironmentService(
      * [MAX_ENVIRONMENTS_PER_TENANT], a valid name, and free among the tenant's own.
      *
      * The limit is reported alone and names no field: a full tenant takes no environment whatever
-     * it is called, and the console renders an unbound error above the form. This is the only
-     * place the limit is enforced.
+     * it is called, and the console renders an unbound error above the form.
+     *
+     * A read, so it answers the caller before anything is made or generated, but not the decision:
+     * a concurrent create can take the last slot or the name between this and the insert.
+     * [EnvironmentsRepository.create] holds both under a lock and has the last word; [create] maps
+     * its refusals to the same two errors, so which of the two answered is not visible.
      *
      * The tenant-wide checks read with admin permissions: a name or a slot is taken by an
-     * environment the caller cannot see just as much as by one it can.
+     * environment the caller cannot see just as much as by one it can. Deleted environments are
+     * not in the list: they hold nothing, so they take neither a slot nor a name.
      */
     private fun validateCreate(
         tenant: TenantId,
@@ -83,14 +84,7 @@ class EnvironmentService(
         val existing = repository.list(tenant, adminPermissions())
 
         if (existing.size >= MAX_ENVIRONMENTS_PER_TENANT) {
-            return listOf(
-                ErrorMessage(
-                    ErrorCodes.LIMIT_REACHED,
-                    "",
-                    "an organization can have at most $MAX_ENVIRONMENTS_PER_TENANT environments, " +
-                        "delete one before you add another",
-                ),
-            )
+            return listOf(limitReached())
         }
 
         val errors = validateName(name)
@@ -99,11 +93,23 @@ class EnvironmentService(
         }
 
         return if (existing.any { it.name.name == name }) {
-            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an environment with this name already exists"))
+            listOf(nameTaken())
         } else {
             emptyList()
         }
     }
+
+    /** The one wording for a full tenant, whether [validateCreate] read it or the create decided it. */
+    private fun limitReached() =
+        ErrorMessage(
+            ErrorCodes.LIMIT_REACHED,
+            "",
+            "an organization can have at most $MAX_ENVIRONMENTS_PER_TENANT environments, " +
+                "delete one before you add another",
+        )
+
+    /** The one wording for a name the tenant already uses; see [limitReached]. */
+    private fun nameTaken() = ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an environment with this name already exists")
 
     @Transactional
     fun create(
@@ -114,15 +120,31 @@ class EnvironmentService(
     ): EnvironmentEntity {
         validateCreate(tenant, name).throwIfInvalid()
 
-        val environment =
-            repository.create(
-                tenant = tenant,
-                name = name,
-                publicDefault = publicDefault,
-                permissions = permissions,
-            )
-
+        // Generated before the row is claimed. The create holds a lock on the tenant until this
+        // transaction commits, and generating two root cas is the slowest step here; under the
+        // lock it would be time every other create of the tenant waits out.
         val sshKey = SSHKeyUtils.ED25519.generate().toPem()
+        val caValidUntil = Instant.now().plus(CA_VALIDITY_DAYS, ChronoUnit.DAYS)
+        val clientRootCa = CaUtils.generateRootCa("$name client root ca", caValidUntil)
+        val serverRootCa = CaUtils.generateRootCa("$name server root ca", caValidUntil)
+
+        // The decision, not the read above: the repository holds the name and the limit against a
+        // create that ran beside this one. Throwing rolls the transaction back, so a refusal here
+        // leaves no environment, no secret and no job behind.
+        val environment =
+            when (
+                val result =
+                    repository.create(
+                        tenant = tenant,
+                        name = name,
+                        publicDefault = publicDefault,
+                        permissions = permissions,
+                    )
+            ) {
+                is EnvironmentCreationResult.Created -> result.environment
+                EnvironmentCreationResult.LimitReached -> throw ValidationErrorsException(listOf(limitReached()))
+                EnvironmentCreationResult.NameTaken -> throw ValidationErrorsException(listOf(nameTaken()))
+            }
 
         secretService.create(
             SecretType.EnvironmentSshPrivateKey,
@@ -134,13 +156,10 @@ class EnvironmentService(
             environment.id,
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
-        val caValidUntil = Instant.now().plus(CA_VALIDITY_DAYS, ChronoUnit.DAYS)
 
-        val clientRootCa = CaUtils.generateRootCa("${environment.name.name} client root ca", caValidUntil)
         secretService.create(SecretType.EnvironmentClientCaPrivateKey, environment.id, clientRootCa.privateKeyPem)
         secretService.create(SecretType.EnvironmentClientCaCertificate, environment.id, clientRootCa.certificatePem)
 
-        val serverRootCa = CaUtils.generateRootCa("${environment.name.name} server root ca", caValidUntil)
         secretService.create(SecretType.EnvironmentServerCaPrivateKey, environment.id, serverRootCa.privateKeyPem)
         secretService.create(SecretType.EnvironmentServerCaCertificate, environment.id, serverRootCa.certificatePem)
         secretService.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, RandomSecrets.hexKey())
@@ -335,7 +354,7 @@ class EnvironmentService(
     fun scheduleDiff(environment: EnvironmentEntity) = jobManager.scheduleOneShot(environment, EnvironmentDiffJob::class.java)
 
     @PostConstruct
-    fun createJobs() = jobManager.createJobsForExisting("environment", { repository.list(adminPermissions()) }, ::createJobs)
+    fun createJobs() = jobManager.createJobsForExisting("environment", { repository.listActive(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
