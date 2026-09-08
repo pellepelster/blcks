@@ -10,6 +10,7 @@ import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.DeploymentUnreachableException
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.status.ParentStatusReference
@@ -29,6 +30,9 @@ import java.util.UUID
  * [de.solidblocks.cloud.backend.server.ServerHealthCheckJob]'s question. This job runs only after
  * that check reported the machine healthy once (see [BaseHealthCheckJob.parentHealthAllowsRun]),
  * so a machine still being provisioned does not make its deployment look broken.
+ *
+ * The machine answers minutes before the rollout onto it is complete, so the deployment's own first
+ * rollout is a gate of this job as well, see [skip].
  *
  * Only a type that declares a health check gets this job, see
  * [de.solidblocks.cloud.controller.service.ServiceManager.supportsHealthCheck].
@@ -54,6 +58,24 @@ class DeploymentHealthCheckJob(
      * stop that missed it, so a deployment being taken down is not probed until the next restart.
      */
     override fun isDeletionRequested(entity: DeploymentEntity) = entity.deletionRequested != null
+
+    /**
+     * Stands aside until the first rollout of this deployment is complete. The machine answers ssh
+     * long before ansible installed what the probe looks for, thus a check that runs in that time
+     * records an unhealthy that tells nothing about the service. It also moves the job to the
+     * faster failed cadence, and writes an error to the activity log of a rollout that is correct.
+     *
+     * [DeploymentStatus.idle] is that point: the diff found nothing to do, or an apply just
+     * finished. The gate asks if the deployment was ever in that status, not if it is in it now.
+     * After the first rollout the readings must continue, thus a subsequent apply or a diff that
+     * fails does not remove the health of a service that runs. This is the same shape as the parent
+     * gate above.
+     *
+     * A redeploy is a new deployment with a timeline of its own, thus it waits for its own first
+     * rollout. This is correct, because a redeploy gets a new machine.
+     */
+    override fun skip(entity: DeploymentEntity) =
+        "the first rollout is not complete".takeUnless { entityStatusService.wasEver(entity, DeploymentStatus.idle) }
 
     override fun healthCheck(
         entity: DeploymentEntity,

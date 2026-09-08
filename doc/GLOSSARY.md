@@ -411,13 +411,19 @@ as it samples the machine.
 under. The root pair is `0/0`, and only the platform writes to it.
 
 **health** - Whether an entity answers now. The values are `healthy`, `unhealthy`
-and `unknown`; `not_checked` for a service type that takes no readings.
+and `unknown`; `not_checked` for a service type that takes no readings. A
+deployment gets no reading before its first rollout is complete: the machine
+answers before what runs on it is installed, thus a reading taken in that time
+tells nothing. Until then the health of the deployment is `unknown`, and the
+status says that the rollout is in progress.
 
 **status** - What the last reconcile of an entity found: `pending` when there is
 work to do, `working` while it is done, `error` when it failed, `unknown` before
 the first reconcile. When there is nothing to do a deployment and a server say
 `idle`; the other entities say `ok`. A status says whether work is going on; the
-health says whether the entity answers.
+health says whether the entity answers. A status is kept across a restart of the
+controller, and it is written again only when it changes, thus the record of an
+entity shows when it reached each status.
 
 **activity log** - The record of what changed for an entity. The console shows
 it for the workspace, for a service, and for a deployment. A tenant reads it.

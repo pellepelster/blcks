@@ -1,13 +1,17 @@
 package de.solidblocks.cloud.controller.jobs
 
+import de.solidblocks.base.SolidblocksJobsConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
-import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
+import de.solidblocks.cloud.model.status.StatusEntity
+import de.solidblocks.cloud.model.status.StatusTone
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
+import java.time.Duration
+import java.time.Instant
 import kotlin.reflect.KClass
 
 /**
@@ -30,7 +34,7 @@ abstract class BaseEntityStatusJob<T, ID, S>(
     private val runningStatus: S? = null,
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName)
     where T : Entity<ID>, T : HasEntityStatus<S>, ID : EntityId, S : Enum<S>, S : EntityStatusValue {
-    protected val entityStatusService = applicationContext.getBean(EntityStatusService::class.java)
+    private val jobsConfiguration = applicationContext.getBean(SolidblocksJobsConfiguration::class.java)
 
     // Fails the Spring context rather than the first fire, which used to pass silently until then.
     init {
@@ -46,10 +50,17 @@ abstract class BaseEntityStatusJob<T, ID, S>(
         entity: T,
         jobData: JobDataMap,
     ): Boolean {
-        val current = entityStatusService.latest(entity)?.status
-        if (current != null && current !in runOnStatuses) {
+        val latestBefore = entityStatusService.latest(entity)
+        val current = latestBefore?.status
+        val abandoned = latestBefore != null && isAbandoned(latestBefore)
+
+        if (current != null && current !in runOnStatuses && !abandoned) {
             logger.debug { "not running for ${entity.logText()}, it is '$current'" }
             return true
+        }
+
+        if (abandoned) {
+            logger.info { "picking up ${entity.logText()}, left at '$current' by a run that never finished" }
         }
 
         checkInterrupted("status")
@@ -73,8 +84,13 @@ abstract class BaseEntityStatusJob<T, ID, S>(
         // Read again, because the work can take minutes. An entity that moved to a status this job
         // does not run on belongs to whoever moved it, and writing this run's result would undo the
         // move. It cannot trip on this job's own [runningStatus], which init requires in the gate.
-        val latest = entityStatusService.latest(entity)?.status
-        if (latest != null && latest !in runOnStatuses) {
+        //
+        // The abandoned status this run picked up is still the newest row for a job that records no
+        // running status of its own, so it is excluded here too - a run must not discard its own
+        // result over the row it was started to replace.
+        val latestAfter = entityStatusService.latest(entity)
+        val latest = latestAfter?.status
+        if (latest != null && latest !in runOnStatuses && !isAbandoned(latestAfter)) {
             logger.info { "discarding '$status' for ${entity.logText()}, it moved to '$latest' while the job ran" }
             // Including the follow-up the run handed over - a diff that is not recorded must not
             // schedule the apply it would have asked for.
@@ -90,6 +106,25 @@ abstract class BaseEntityStatusJob<T, ID, S>(
 
         return !status.isError
     }
+
+    /**
+     * Whether [status] is what a run that never finished left behind: a working tone older than the
+     * lock such a run holds.
+     *
+     * This is the gate that keeps a durable status honest. `runningStatus` is recorded while a run
+     * works, and the one-shot apply jobs are the ones that record it. Quartz state does not survive
+     * a restart and a diff job excludes the working status by construction, so a controller killed
+     * mid-apply would leave its entity at `working` with nothing left to run on it. `entity_status`
+     * used to be wiped on boot, which cleared that; now the run itself is judged instead, which also
+     * covers a run abandoned without a restart.
+     *
+     * [SolidblocksJobsConfiguration.lockDuration] is the threshold, because it has to outlast the
+     * longest run it guards: past it shedlock would already let a second run take the work, so no
+     * live run stands behind a row that old.
+     */
+    private fun isAbandoned(status: StatusEntity<S>): Boolean =
+        status.status.tone == StatusTone.working &&
+            Duration.between(status.timestamp, Instant.now()) > jobsConfiguration.lockDuration
 
     /**
      * [currentStatus] is what the entity read before this run started, null when it had no status

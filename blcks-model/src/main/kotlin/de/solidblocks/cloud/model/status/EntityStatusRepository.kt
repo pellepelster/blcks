@@ -4,7 +4,6 @@ import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.StatusId
 import de.solidblocks.cloud.model.db.tables.records.EntityStatusRecord
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
-import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -55,25 +54,30 @@ class EntityStatusRepository(
         )
     }
 
+    /**
+     * Appends a status row. The table is durable: it is never cleared on boot, so a status read
+     * after a restart is the one the estate was left in, and a timeline can be asked what an entity
+     * ever reached (see [wasEver]).
+     *
+     * Append only where the value changed, which is `EntityStatusService.updateStatus`'s job: a
+     * diff runs every few seconds and a row for every run would grow the table without bound.
+     */
     fun <S> updateStatus(
         id: EntityId,
         status: S,
     ) where S : Enum<S>, S : EntityStatusValue = insert(id, status.name)
 
     /**
-     * Clears the table on boot: a status is an observation a job re-records on its next run, so an
-     * old one would report the estate as it was before the restart.
+     * Whether [id] ever recorded [status], anywhere in its timeline. The gate a job waits on when
+     * it needs a step to have happened once rather than to be the state now; [EntityHealthRepository]
+     * has the same shape in `wasEverHealthy`.
      *
-     * A takeout is the only exception. Its status is the outcome of a one-shot export that no job
-     * recomputes, and the sweeps read it back long after a boot. Named here rather than left to
-     * each writer, because forgetting it at a call site would lose the history silently.
+     * Only meaningful because the table survives a restart, see the note on [updateStatus].
      */
-    fun cleanupEphemeralData() {
-        dsl
-            .deleteFrom(ENTITY_STATUS)
-            .where(ENTITY_STATUS.ENTITY.notIn(dsl.select(TAKEOUTS.ID).from(TAKEOUTS)))
-            .execute()
-    }
+    fun <S> wasEver(
+        id: EntityId,
+        status: S,
+    ): Boolean where S : Enum<S>, S : EntityStatusValue = hasValue(id.uuid, status.name)
 
     fun latest(
         id: UUID,

@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.Constants.jobName
+import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
@@ -17,13 +18,17 @@ import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServicesRepository
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -98,6 +103,7 @@ class DeploymentHealthCheckJobTest
         private val servicesRepository: ServicesRepository,
         private val manager: HealthTestServiceManager,
         private val scheduler: Scheduler,
+        private val entityStatusService: EntityStatusService,
     ) {
         @BeforeEach
         fun resetManager() = manager.reset()
@@ -172,6 +178,65 @@ class DeploymentHealthCheckJobTest
             job.healthCheck(fixture.deployment, JobDataMap())
 
             manager.seenConfigurations.last()["probe"] shouldBe "deployed"
+        }
+
+        @Test
+        fun `a deployment that was never rolled out is not probed`(modelTestbed: ModelTestbed) {
+            val fixture = deploy(modelTestbed)
+
+            // The machine answers long before the rollout onto it is complete, thus a reading taken
+            // now tells nothing about the service.
+            job.skip(fixture.deployment).shouldNotBeNull()
+        }
+
+        @Test
+        fun `a deployment is probed once its first rollout is complete`(modelTestbed: ModelTestbed) {
+            val fixture = deploy(modelTestbed)
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.idle)
+
+            job.skip(fixture.deployment).shouldBeNull()
+        }
+
+        @Test
+        fun `a deployment that rolled out once stays probed whatever its status does after`(modelTestbed: ModelTestbed) {
+            val fixture = deploy(modelTestbed)
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.idle)
+
+            // A subsequent rollout, and a diff that fails, must not take the health of a service
+            // that runs away.
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.working)
+            job.skip(fixture.deployment).shouldBeNull()
+
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.error)
+            job.skip(fixture.deployment).shouldBeNull()
+        }
+
+        @Test
+        fun `a status short of a complete rollout does not open the gate`(modelTestbed: ModelTestbed) {
+            val fixture = deploy(modelTestbed)
+
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.pending)
+            job.skip(fixture.deployment).shouldNotBeNull()
+
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.working)
+            job.skip(fixture.deployment).shouldNotBeNull()
+
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.error)
+            job.skip(fixture.deployment).shouldNotBeNull()
+        }
+
+        @Test
+        fun `a redeploy waits for a rollout of its own`(modelTestbed: ModelTestbed) {
+            val fixture = deploy(modelTestbed)
+            entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.idle)
+
+            // a redeploy rolls out a version the environment does not run yet
+            servicesRepository.update(fixture.service, mapOf("probe" to "next"), adminPermissions())
+            val redeployed = deploymentService.create(fixture.service, fixture.deployment.environment.id, null, adminPermissions())
+
+            // A redeploy is a new deployment with a timeline of its own, and it gets a new machine.
+            redeployed.id shouldNotBe fixture.deployment.id
+            job.skip(redeployed).shouldNotBeNull()
         }
 
         @Test

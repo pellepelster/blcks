@@ -8,7 +8,6 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -115,14 +114,29 @@ class StatusRepositoriesTest
         }
 
         @Test
-        fun `cleanupEphemeralData removes all status rows but leaves health untouched`() {
+        fun `wasEver stays true once an entity recorded a status, whatever came after`() {
             val id = AnyEntityId(UUID.randomUUID())
-            healthRepository.updateStatus(id, HealthStatus.healthy)
+
+            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe false
+
+            statusRepository.updateStatus(id, ServiceStatus.error)
+            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe false
+
+            statusRepository.updateStatus(id, ServiceStatus.ok)
+            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe true
+
+            // the gate is the timeline, not the status now: a value that came and went stays true
+            statusRepository.updateStatus(id, ServiceStatus.error)
+            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe true
+        }
+
+        @Test
+        fun `wasEver answers for the entity that recorded the status only`() {
+            val id = AnyEntityId(UUID.randomUUID())
+            val other = AnyEntityId(UUID.randomUUID())
+
             statusRepository.updateStatus(id, ServiceStatus.ok)
 
-            statusRepository.cleanupEphemeralData()
-
-            statusRepository.latest(id.uuid).shouldBeNull()
-            healthRepository.latest(id).shouldNotBeNull()
+            statusRepository.wasEver(other, ServiceStatus.ok) shouldBe false
         }
     }

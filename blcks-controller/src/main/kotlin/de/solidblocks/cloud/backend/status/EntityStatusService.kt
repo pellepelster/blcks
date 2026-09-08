@@ -10,10 +10,6 @@ import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.status.statusValueOf
-import de.solidblocks.core.utils.isOpenApiProfile
-import io.github.oshai.kotlinlogging.KotlinLogging
-import jakarta.annotation.PostConstruct
-import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
 import kotlin.reflect.KClass
 
@@ -21,15 +17,15 @@ import kotlin.reflect.KClass
  * The one service touching [EntityStatusRepository] for every entity type, because status is the
  * entity-agnostic concern. [HasEntityStatus] keeps it honest: the entity decides which enum its
  * status is written and read as, so no caller records a value another cannot parse.
+ *
+ * A status is durable: it is not cleared on boot, so it reads back after a restart as the estate
+ * was left in, and [wasEver] can ask what an entity reached at some point.
  */
 @Component
 class EntityStatusService(
     val repository: EntityStatusRepository,
     private val activityLogService: ActivityLogService,
-    private val environment: Environment,
 ) {
-    private val logger = KotlinLogging.logger {}
-
     fun <E, S> latest(entity: E): StatusEntity<S>?
         where E : Entity<*>, E : HasEntityStatus<S>, S : Enum<S>, S : EntityStatusValue =
         latest(entity.id, entity.statusType)
@@ -48,10 +44,31 @@ class EntityStatusService(
     fun latestRaw(id: EntityId) = repository.latest(id.uuid)
 
     /**
+     * Whether [entity] ever reached [status]. What a job gates on when it needs a step to have
+     * happened once rather than to be the state now - [de.solidblocks.cloud.backend.health.EntityHealthService.wasEverHealthy]
+     * is the same gate on health.
+     *
+     * Takes the entity rather than an [EntityId], so its [HasEntityStatus] binding stops a caller
+     * asking about a value the entity never writes.
+     */
+    fun <E, S> wasEver(
+        entity: E,
+        status: S,
+    ): Boolean where E : Entity<*>, E : HasEntityStatus<S>, S : Enum<S>, S : EntityStatusValue = repository.wasEver(entity.id, status)
+
+    /**
      * Records the status and, when it changed, appends an activity log entry.
      *
-     * The first status of an entity is skipped, because [cleanupEphemeralData] wipes the table on
-     * every boot and a restart would otherwise log a change for every entity.
+     * A status the entity already reads is not written again. A diff runs every few seconds, and a
+     * row per run would grow `entity_status` without bound now that nothing clears it on boot. The
+     * timeline is a record of what the entity went through, so the timestamp of a row is when the
+     * entity reached that status, not when it was last observed in it. Nothing measures how old a
+     * status is - unlike health, whose staleness `ServiceEnvironmentStatusService` reads from the
+     * timestamp of the last reading, so health keeps a row per check.
+     *
+     * The first status of an entity is skipped for the log, because it is the entity being reported
+     * on for the first time rather than a change. A status that really changed while the controller
+     * was down is logged, because the status from before the restart is still there to compare with.
      *
      * The status is written before the log, so an entity type [ActivityLogService] cannot attribute
      * (see `Entity.expand`) fails the log rather than the status update.
@@ -65,9 +82,13 @@ class EntityStatusService(
         status: S,
     ) where E : Entity<*>, E : HasEntityStatus<S>, S : Enum<S>, S : EntityStatusValue {
         val previous = latest(entity)?.status
+        if (previous == status) {
+            return
+        }
+
         repository.updateStatus(entity.id, status)
 
-        if (previous == null || previous.tone == StatusTone.unknown || previous == status) {
+        if (previous == null || previous.tone == StatusTone.unknown) {
             return
         }
 
@@ -83,15 +104,5 @@ class EntityStatusService(
             // an idle server is a server nothing is provisioning, not one that does nothing
             "provisioner for ${entity.logText()} status changed from $previous to $status",
         )
-    }
-
-    @PostConstruct
-    fun cleanupEphemeralData() {
-        if (environment.isOpenApiProfile()) {
-            return
-        }
-
-        logger.info { "cleaning up all status information" }
-        repository.cleanupEphemeralData()
     }
 }

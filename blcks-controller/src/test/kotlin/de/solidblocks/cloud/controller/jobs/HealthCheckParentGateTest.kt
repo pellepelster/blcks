@@ -2,14 +2,17 @@ package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.deployment.DeploymentDiffJob
+import de.solidblocks.cloud.backend.deployment.DeploymentHealthCheckJob
 import de.solidblocks.cloud.backend.domain.DomainHealthCheckJob
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentHealthCheckJob
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerHealthCheckJob
+import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.service.ServiceHealthCheckJob
 import de.solidblocks.cloud.controller.tenant.TenantHealthCheckJob
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -31,8 +34,10 @@ class HealthCheckParentGateTest
         private val serviceHealthCheckJob: ServiceHealthCheckJob,
         private val domainHealthCheckJob: DomainHealthCheckJob,
         private val deploymentDiffJob: DeploymentDiffJob,
+        private val deploymentHealthCheckJob: DeploymentHealthCheckJob,
         private val domainService: DomainService,
         private val entityHealthService: EntityHealthService,
+        private val entityStatusService: EntityStatusService,
     ) {
         @Test
         fun `every health check waits for the entity above it`(modelTestbed: ModelTestbed) {
@@ -76,6 +81,28 @@ class HealthCheckParentGateTest
             // a parent that fails later says nothing about the entity, so the check goes on
             entityHealthService.updateStatus(fixture.environment.id, HealthStatus.unhealthy)
             serverHealthCheckJob.parentHealthAllowsRun(fixture.server, parent) shouldBe true
+        }
+
+        @Test
+        fun `the health check of a deployment also waits for its own first rollout`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+
+            // The parent gate is the machine, which answers before the rollout onto it is complete.
+            entityHealthService.updateStatus(fixture.server.id, HealthStatus.healthy)
+            val parent = deploymentHealthCheckJob.parentEntity(deployment).shouldNotBeNull().reference
+            deploymentHealthCheckJob.parentHealthAllowsRun(deployment, parent) shouldBe true
+
+            deploymentHealthCheckJob.skip(deployment).shouldNotBeNull()
+
+            entityStatusService.updateStatus(deployment, DeploymentStatus.idle)
+            deploymentHealthCheckJob.skip(deployment).shouldBeNull()
         }
 
         @Test

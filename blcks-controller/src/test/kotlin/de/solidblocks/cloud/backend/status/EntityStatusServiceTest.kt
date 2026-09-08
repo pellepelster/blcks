@@ -12,6 +12,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -69,6 +70,47 @@ class EntityStatusServiceTest
             entityStatusService.updateStatus(tenant, TenantStatus.ok)
 
             statusChanges(tenant).shouldBeEmpty()
+        }
+
+        @Test
+        fun `an unchanged status writes no new row`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            val first = entityStatusService.latest(tenant).shouldNotBeNull()
+
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+
+            // A diff runs every few seconds; a row per run would grow the table without bound now
+            // that nothing clears it on boot. The row id says whether one was appended.
+            entityStatusService.latest(tenant).shouldNotBeNull().id shouldBe first.id
+        }
+
+        @Test
+        fun `a changed status writes a new row`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            val first = entityStatusService.latest(tenant).shouldNotBeNull()
+
+            entityStatusService.updateStatus(tenant, TenantStatus.error)
+
+            val latest = entityStatusService.latest(tenant).shouldNotBeNull()
+            latest.id shouldNotBe first.id
+            latest.status shouldBe TenantStatus.error
+        }
+
+        @Test
+        fun `wasEver answers from the timeline, not from the status now`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.wasEver(tenant, TenantStatus.ok) shouldBe false
+
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.error)
+
+            entityStatusService.wasEver(tenant, TenantStatus.ok) shouldBe true
+            entityStatusService.wasEver(tenant, TenantStatus.pending) shouldBe false
         }
 
         @Test
