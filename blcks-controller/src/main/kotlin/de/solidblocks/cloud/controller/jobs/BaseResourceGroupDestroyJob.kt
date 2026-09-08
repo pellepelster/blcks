@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.base.entities.ResourceEntity
 import de.solidblocks.cloud.api.Error
+import de.solidblocks.cloud.api.RunCancellation
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
@@ -98,18 +99,24 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
         val log = ActivityLogContext(activityLogService, entity)
         val skipped = mutableListOf<BaseInfrastructureResource<*>>()
 
-        provisionerFactory.provisioner(credentials(entity), ansibleTarget(entity)).use { provisioner ->
-            when (val result = provisioner.destroy(listOf(resourceGroup), log, skipped)) {
-                is Error<Unit> -> {
-                    logger.error { "destroy failed for ${entity.logText()}: ${result.error}" }
-                    return errorStatus
-                }
+        // See [BaseResourceGroupApplyJob]: the run gives up when this job is asked to stop.
+        provisionerFactory
+            .provisioner(credentials(entity), ansibleTarget(entity), listOf(RunCancellation { isInterrupted }))
+            .use { provisioner ->
+                when (val result = provisioner.destroy(listOf(resourceGroup), log, skipped)) {
+                    is Error<Unit> -> {
+                        // A run this job called off failed because it was called off, so it is
+                        // reported as interrupted rather than written up as an error.
+                        checkInterrupted("destroy")
+                        logger.error { "destroy failed for ${entity.logText()}: ${result.error}" }
+                        return errorStatus
+                    }
 
-                is Success<Unit> -> {
-                    logger.info { "destroy finished for ${entity.logText()}" }
+                    is Success<Unit> -> {
+                        logger.info { "destroy finished for ${entity.logText()}" }
+                    }
                 }
             }
-        }
 
         checkInterrupted("afterDestroy")
         afterDestroy(entity, skipped)

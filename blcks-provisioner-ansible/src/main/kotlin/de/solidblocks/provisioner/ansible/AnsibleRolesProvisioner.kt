@@ -12,6 +12,7 @@ import de.solidblocks.cloud.api.ProvisionerRunContext
 import de.solidblocks.cloud.api.ResourceLookupProvider
 import de.solidblocks.cloud.api.ResourceProvisioner
 import de.solidblocks.cloud.api.Result
+import de.solidblocks.cloud.api.RunCancellation
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.attribute
 import de.solidblocks.cloud.api.diff.ResourceDiff
@@ -193,8 +194,9 @@ class AnsibleRolesProvisioner(
         val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
         val sshHostPublicKey = context.ensureLookup(resource.sshHostPublicKey)
         val run = context.attribute<AnsibleRun>()
+        val isCancelled = context.cancellation()
 
-        return onMachine(resource, serverRuntime, sshPrivateKey.value, sshHostPublicKey.value) { host ->
+        return onMachine(resource, serverRuntime, sshPrivateKey.value, sshHostPublicKey.value, isCancelled) { host ->
             try {
                 logger.info { "applying roles ${roles.map { it.name }} to ${resource.server.logText()} (${host.host})" }
                 ansible.applyRoles(
@@ -206,6 +208,7 @@ class AnsibleRolesProvisioner(
                     // recorded on the machine as the last thing this run does, so the next diff can
                     // read back what was applied to it
                     markerScope = markerScope(resource, context),
+                    isCancelled = isCancelled,
                     log = playbookLog(resource),
                 )
 
@@ -253,9 +256,10 @@ class AnsibleRolesProvisioner(
         val sshPrivateKey = context.ensureLookup(resource.sshPrivateKey)
         val sshHostPublicKey = context.ensureLookup(resource.sshHostPublicKey)
         val run = context.attribute<AnsibleRun>()
+        val isCancelled = context.cancellation()
 
         val result =
-            onMachine(resource, serverRuntime, sshPrivateKey.value, sshHostPublicKey.value) { host ->
+            onMachine(resource, serverRuntime, sshPrivateKey.value, sshHostPublicKey.value, isCancelled) { host ->
                 logger.info { "removing roles ${roles.map { it.name }} from ${resource.server.logText()} (${host.host})" }
                 ansible.removeRoles(
                     host,
@@ -264,6 +268,7 @@ class AnsibleRolesProvisioner(
                     httpNotifyToken = run?.notifyToken,
                     eventMetadata = run?.eventMetadata().orEmpty(),
                     markerScope = markerScope(resource, context),
+                    isCancelled = isCancelled,
                     log = playbookLog(resource),
                 )
                 Success(Unit)
@@ -291,6 +296,7 @@ class AnsibleRolesProvisioner(
         serverRuntime: ServerResourceRuntime,
         sshPrivateKey: String,
         sshHostPublicKey: String,
+        isCancelled: () -> Boolean,
         block: (Ansible.Host) -> Result<T>,
     ): Result<T> {
         val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
@@ -298,7 +304,7 @@ class AnsibleRolesProvisioner(
         // A machine that was just created answers on its address long before sshd does, and
         // ansible has no wait of its own: it reports the host unreachable and the whole apply
         // fails. Nothing retries that - the roles diff as up-to-date - so the wait belongs here.
-        if (!awaitSsh(ip, serverRuntime.sshPort, resource.server.logText())) {
+        if (!awaitSsh(ip, serverRuntime.sshPort, resource.server.logText(), isCancelled)) {
             return Error("${resource.server.logText()} did not accept ssh on port ${serverRuntime.sshPort} within $SSH_WAIT")
         }
 
@@ -321,16 +327,22 @@ class AnsibleRolesProvisioner(
         }
     }
 
-    /** Polls until the machine accepts a tcp connection on its ssh port, or [SSH_WAIT] passes. */
+    /**
+     * Polls until the machine accepts a tcp connection on its ssh port, or [SSH_WAIT] passes.
+     *
+     * Gives up as soon as [isCancelled] answers true: a machine that never answers would otherwise
+     * hold the run for five minutes after its owner stopped waiting for it.
+     */
     private fun awaitSsh(
         host: String,
         port: Int,
         logText: String,
+        isCancelled: () -> Boolean,
     ): Boolean {
         val deadline = Instant.now().plus(SSH_WAIT)
         var reported = false
 
-        while (Instant.now().isBefore(deadline)) {
+        while (Instant.now().isBefore(deadline) && !isCancelled()) {
             val reachable =
                 runCatching {
                     Socket().use { it.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS) }
@@ -346,6 +358,15 @@ class AnsibleRolesProvisioner(
         }
 
         return false
+    }
+
+    /**
+     * The run's cancellation signal, as a plain predicate. A run that carries none is never
+     * cancelled, which is what a caller with nobody to ask wants.
+     */
+    private fun ProvisionerRunContext.cancellation(): () -> Boolean {
+        val cancellation = attribute<RunCancellation>()
+        return { cancellation?.isCancelled() == true }
     }
 
     override val supportedLookupType: KClass<*> = AnsibleRolesLookup::class
