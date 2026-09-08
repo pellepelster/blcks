@@ -21,7 +21,7 @@ const GO_OS: Record<CliPlatformId, string> = {
 /** The order the platforms are offered in. */
 const PLATFORM_IDS: readonly CliPlatformId[] = ['linux', 'macos', 'windows'];
 
-/** Both architectures, so the page can offer the one the reader did not select. */
+/** Both architectures, for the switch that selects the binary the page offers. */
 const ARCHS: readonly CliArch[] = ['amd64', 'arm64'];
 
 /** Where the binaries sit below the static host. Written by `mise run dev:cli:build`. */
@@ -58,15 +58,13 @@ export interface CliDownload {
   readonly url: string;
 }
 
-/** One operating system's section: every download it has, and its install commands. */
+/** One operating system's tab: the binary it offers, and the commands that install it. */
 export interface CliPlatform {
   readonly id: CliPlatformId;
   readonly heading: string;
-  /** Both architectures, in {@link ARCHS} order. */
-  readonly downloads: readonly CliDownload[];
-  /** The download the install commands are written for: the selected architecture. */
-  readonly selected: CliDownload;
-  /** Commands that download the binary and put it on the path, ready to copy and run. */
+  /** The one binary the tab offers: this operating system, the selected architecture. */
+  readonly binary: CliDownload;
+  /** Commands that download that binary and put it on the path, ready to copy and run. */
   readonly install: string;
   /** What the terminal bar calls the shell the commands are for. */
   readonly shell: string;
@@ -82,8 +80,9 @@ export interface CliPlatform {
  * commands from one place, so the address a reader downloads from and the address the
  * commands fetch cannot drift apart.
  *
- * The commands are written for one architecture at a time, which {@link arch} selects, so
- * every command on the page can be copied and run as it stands.
+ * One architecture is offered at a time, which {@link arch} selects: it moves the download
+ * link and the commands together, so the link a reader follows and the address the commands
+ * fetch are always the same binary, and every command can be copied and run as it stands.
  *
  * One operating system's instructions are shown at a time, on a tab. The page opens on the tab
  * for the reader's own machine ({@link detectPlatform}), so the usual reader has nothing to
@@ -115,15 +114,13 @@ export class Cli {
     const selectedArch = this.arch();
 
     return PLATFORM_IDS.map((id) => {
-      const downloads = ARCHS.map((arch) => download(id, arch));
-      const selected = downloads.find((entry) => entry.arch === selectedArch) ?? downloads[0];
+      const binary = download(id, selectedArch);
 
       return {
         id,
         heading: messages.platforms[id],
-        downloads,
-        selected,
-        install: installCommands(id, selected),
+        binary,
+        install: installCommands(id, binary),
         shell: id === 'windows' ? 'powershell' : 'bash',
       };
     });

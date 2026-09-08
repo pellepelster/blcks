@@ -37,8 +37,19 @@ describe('Cli', () => {
       .textContent!.trim();
   }
 
+  function selectArch(name: string): void {
+    Array.from(element().querySelectorAll('button'))
+      .find((button) => button.textContent!.trim() === name)!
+      .click();
+    fixture.detectChanges();
+  }
+
   function downloadLinks(): HTMLAnchorElement[] {
     return Array.from(element().querySelectorAll('a[download]'));
+  }
+
+  function downloadLink(): HTMLAnchorElement {
+    return element().querySelector('a[download]')!;
   }
 
   function snippet(): string {
@@ -53,10 +64,21 @@ describe('Cli', () => {
     });
   }
 
-  // One link per operating system and architecture, which is what `mise run dev:cli:build`
-  // builds. A missing one would leave a machine with nothing to download.
+  /** Reads something off both architectures of each tab: every binary the page can offer. */
+  function acrossTabsAndArchs<T>(read: () => T): T[] {
+    return acrossTabs(() =>
+      ['amd64', 'arm64'].map((arch) => {
+        selectArch(arch);
+        return read();
+      }),
+    );
+  }
+
+  // A tab offers one binary, so it takes both the tab and the architecture switch to reach
+  // all six `mise run dev:cli:build` builds. An unreachable one would leave a machine with
+  // nothing to download.
   it('offers every binary the build produces', () => {
-    expect(acrossTabs(() => downloadLinks().map((link) => link.textContent!.trim()))).toEqual([
+    expect(acrossTabsAndArchs(() => downloadLink().textContent!.trim())).toEqual([
       'blcks-cli-linux-amd64',
       'blcks-cli-linux-arm64',
       'blcks-cli-darwin-amd64',
@@ -71,7 +93,7 @@ describe('Cli', () => {
   it('builds the addresses from the environment download base', () => {
     const base = environment.cliDownloadBaseUrl;
 
-    expect(acrossTabs(() => downloadLinks().map((link) => link.getAttribute('href')))).toEqual([
+    expect(acrossTabsAndArchs(() => downloadLink().getAttribute('href'))).toEqual([
       `${base}/cli/blcks-cli-linux-amd64`,
       `${base}/cli/blcks-cli-linux-arm64`,
       `${base}/cli/blcks-cli-darwin-amd64`,
@@ -115,24 +137,27 @@ describe('Cli', () => {
     expect(snippet()).toContain('blcks-cli-darwin-amd64');
   });
 
-  // amd64 is offered first because most machines are amd64; an arm reader picks the other and
-  // every command on the page follows, so nothing has to be edited by hand after a copy. The
-  // choice is the machine's, not the tab's, so it holds when another tab is opened.
-  it('rewrites the commands for the selected architecture, on every tab', () => {
-    openTab('Linux');
-    Array.from(element().querySelectorAll('button'))
-      .find((button) => button.textContent!.trim() === 'arm64')!
-      .click();
-    fixture.detectChanges();
+  // amd64 is offered first because most machines are amd64; an arm reader throws the switch
+  // and the link and the commands move together, so the file that is downloaded and the file
+  // the commands install cannot be two different ones. The choice is the machine's, not the
+  // tab's, so it holds when another tab is opened.
+  it('moves the download link and the commands together, on every tab', () => {
+    const base = environment.cliDownloadBaseUrl;
 
+    openTab('Linux');
+    expect(downloadLink().textContent!.trim()).toBe('blcks-cli-linux-amd64');
+
+    selectArch('arm64');
+    expect(downloadLink().getAttribute('href')).toBe(`${base}/cli/blcks-cli-linux-arm64`);
     expect(snippet()).toContain('blcks-cli-linux-arm64');
     expect(snippet()).not.toContain('blcks-cli-linux-amd64');
 
-    openTab('Windows');
-    expect(snippet()).toContain('blcks-cli-windows-arm64.exe');
+    // one binary per tab: the reader is not asked to pick their architecture twice
+    expect(downloadLinks()).toHaveLength(1);
 
-    // the links are not a choice of one: both architectures stay downloadable
-    expect(downloadLinks()).toHaveLength(2);
+    openTab('Windows');
+    expect(downloadLink().textContent!.trim()).toBe('blcks-cli-windows-arm64.exe');
+    expect(snippet()).toContain('blcks-cli-windows-arm64.exe');
   });
 
   // Only the open tab can be reached with the tab key, which is the tabs pattern; without the
