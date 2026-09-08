@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.base.entities.ResourceEntity
 import de.solidblocks.cloud.api.Error
+import de.solidblocks.cloud.api.RunCancellation
 import de.solidblocks.cloud.api.Success
 import de.solidblocks.cloud.api.diff.ResourceDiff
 import de.solidblocks.cloud.api.diff.ResourceDiffStatus.up_to_date
@@ -83,40 +84,53 @@ abstract class BaseResourceGroupApplyJob<T, ID, RESOURCE, S>(
 
         checkInterrupted("diff")
 
-        provisionerFactory.provisioner(credentials(entity), ansibleTarget(entity), runAttributes(entity)).use { provisioner ->
-            val resourceGroupDiffs =
-                when (val result = provisioner.diff(listOf(resourceGroup))) {
-                    is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
-                        logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
-                        return errorStatus
-                    }
-
-                    is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
-                }
-
-            for (resourceGroupDiff in resourceGroupDiffs) {
-                // Between groups, never inside one: a half-applied group is what the next run
-                // reconciles, an interrupted single resource is not.
-                checkInterrupted("apply")
-
-                if (resourceGroupDiff.value.any { it.status != up_to_date }) {
-                    // The diff-driven overload, not the bare resource list: it destroys a resource
-                    // whose change needs a re-create, refuses a group holding a duplicate, and
-                    // skips what is up to date. The bare list would re-apply everything.
-                    val result = provisioner.apply(mapOf(resourceGroupDiff.key to resourceGroupDiff.value))
-                    when (result) {
-                        is Error<Unit> -> {
-                            logger.error { "apply failed for ${entity.logText()}: ${result.error}" }
+        // The run is handed this job's interrupt, so a provisioner that would otherwise wait
+        // minutes - an ansible playbook, a machine that never answers - gives up when the job is
+        // asked to stop. Between groups is too coarse for that; see [checkInterrupted] below.
+        provisionerFactory
+            .provisioner(
+                credentials(entity),
+                ansibleTarget(entity),
+                runAttributes(entity) + RunCancellation { isInterrupted },
+            ).use { provisioner ->
+                val resourceGroupDiffs =
+                    when (val result = provisioner.diff(listOf(resourceGroup))) {
+                        is Error<Map<ResourceGroup, List<ResourceDiff>>> -> {
+                            // A run this job called off failed because it was called off, so it is
+                            // reported as interrupted rather than written up as an error.
+                            checkInterrupted("diff")
+                            logger.error { "failed to create diff for ${entity.logText()}: ${result.error}" }
                             return errorStatus
                         }
 
-                        is Success<Unit> -> {
-                            logger.info { "apply finished for ${entity.logText()}" }
+                        is Success<Map<ResourceGroup, List<ResourceDiff>>> -> result.data
+                    }
+
+                for (resourceGroupDiff in resourceGroupDiffs) {
+                    // Between groups, never inside one: a half-applied group is what the next run
+                    // reconciles, an interrupted single resource is not.
+                    checkInterrupted("apply")
+
+                    if (resourceGroupDiff.value.any { it.status != up_to_date }) {
+                        // The diff-driven overload, not the bare resource list: it destroys a resource
+                        // whose change needs a re-create, refuses a group holding a duplicate, and
+                        // skips what is up to date. The bare list would re-apply everything.
+                        val result = provisioner.apply(mapOf(resourceGroupDiff.key to resourceGroupDiff.value))
+                        when (result) {
+                            is Error<Unit> -> {
+                                // See the diff above: an apply that was called off is not a failure.
+                                checkInterrupted("apply")
+                                logger.error { "apply failed for ${entity.logText()}: ${result.error}" }
+                                return errorStatus
+                            }
+
+                            is Success<Unit> -> {
+                                logger.info { "apply finished for ${entity.logText()}" }
+                            }
                         }
                     }
                 }
             }
-        }
 
         checkInterrupted("afterApply")
         afterApply(entity)

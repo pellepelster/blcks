@@ -29,6 +29,10 @@ class Ansible(
     /**
      * [markerScope] is where this run records what it applied, so a later diff reads it back off
      * the machine (see [RoleMarkers]). Null applies the roles and records nothing.
+     *
+     * [isCancelled] is read while the playbook runs, so a caller drained in seconds does not wait
+     * out a run that takes minutes; the process and its children are killed and
+     * [de.solidblocks.utils.ProcessCancelledException] raised.
      */
     fun applyRoles(
         vm: Host,
@@ -37,13 +41,14 @@ class Ansible(
         httpNotifyToken: String? = null,
         eventMetadata: Map<String, String> = emptyMap(),
         markerScope: String? = null,
+        isCancelled: () -> Boolean = { false },
         log: (String) -> Unit = ::println,
     ) {
         // last, so the markers are only written once every role before them ran through
         val applied =
             roles + listOfNotNull(markerScope?.let { RoleMarkersRole(it, RoleMarkers.of(roles)) })
 
-        run(vm, applied, httpNotifyUrl, httpNotifyToken, eventMetadata, log)
+        run(vm, applied, httpNotifyUrl, httpNotifyToken, eventMetadata, isCancelled, log)
     }
 
     /**
@@ -61,13 +66,14 @@ class Ansible(
         httpNotifyToken: String? = null,
         eventMetadata: Map<String, String> = emptyMap(),
         markerScope: String? = null,
+        isCancelled: () -> Boolean = { false },
         log: (String) -> Unit = ::println,
     ) {
         val removed =
             roles.reversed().mapNotNull { role -> role.removalVars?.let { RemovalRole(role, it) } } +
                 listOfNotNull(markerScope?.let { RoleMarkersRole(it, emptyMap(), absent = true) })
 
-        run(vm, removed, httpNotifyUrl, httpNotifyToken, eventMetadata, log)
+        run(vm, removed, httpNotifyUrl, httpNotifyToken, eventMetadata, isCancelled, log)
     }
 
     /** [role] told to remove: its removal vars, its need for facts, and none of its files. */
@@ -85,6 +91,7 @@ class Ansible(
         httpNotifyUrl: String?,
         httpNotifyToken: String?,
         eventMetadata: Map<String, String>,
+        isCancelled: () -> Boolean,
         log: (String) -> Unit,
     ) {
         val workdir = Files.createTempDirectory("blcks-ansible-").toFile()
@@ -142,7 +149,7 @@ class Ansible(
                 }.render(),
             )
 
-            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl, httpNotifyToken, eventMetadata, log)
+            runPlaybook(inventoryFile, playbookFile, httpNotifyUrl, httpNotifyToken, eventMetadata, isCancelled, log)
         } finally {
             workdir.deleteRecursively()
         }
@@ -154,6 +161,7 @@ class Ansible(
         httpNotifyUrl: String?,
         httpNotifyToken: String?,
         eventMetadata: Map<String, String>,
+        isCancelled: () -> Boolean,
         log: (String) -> Unit,
     ) {
         val environment =
@@ -188,6 +196,7 @@ class Ansible(
                     ),
                 directory = collectionsRoot.toFile(),
                 environment = environment,
+                isCancelled = isCancelled,
                 log = log,
             )
         if (result.exitCode != 0) {

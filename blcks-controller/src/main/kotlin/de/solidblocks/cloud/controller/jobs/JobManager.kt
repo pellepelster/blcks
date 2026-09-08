@@ -233,12 +233,14 @@ class JobManager(
         try {
             scheduler.clear()
 
-            scheduler.currentlyExecutingJobs.forEach {
-                runCatching { scheduler.interrupt(it.fireInstanceId) }
-            }
-
             val deadline = Instant.now().plus(timeout)
             while (scheduler.currentlyExecutingJobs.isNotEmpty()) {
+                // Re-interrupted every round, so a run the worker pool started just after the
+                // standby is caught too - the same reason stopAndDeleteAllJobsForEntity does it.
+                scheduler.currentlyExecutingJobs.forEach {
+                    runCatching { scheduler.interrupt(it.fireInstanceId) }
+                }
+
                 if (Instant.now().isAfter(deadline)) {
                     throw IllegalStateException(
                         "jobs still running after $timeout: ${scheduler.currentlyExecutingJobs.joinToString {
