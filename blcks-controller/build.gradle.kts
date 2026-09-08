@@ -5,7 +5,9 @@ plugins {
     alias(libs.plugins.spring.boot)
     id("io.spring.dependency-management") version "1.1.7"
     id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
-    id("com.bmuschko.docker-spring-boot-application") version "9.4.0"
+    // the standard gradle packaging plugin: `distZip` bundles the start scripts, the
+    // application jar and its runtime dependencies into one archive - the image takes it
+    application
 }
 
 // blcks-hetzner-cloud's wire model is compiled against the serialization runtime ktor 3.1.2
@@ -145,6 +147,46 @@ tasks.register("generate") {
     dependsOn("generateOpenApiDocs")
 }
 
+application {
+    mainClass = "de.solidblocks.cloud.backend.SolidblocksApplicationKt"
+}
+
+// The deliverable is always `dist.zip`, whatever the module is versioned - the same
+// name the example service under contrib/examples uses. Dropping the version also
+// takes it off the archive's single root directory, so the image has a stable path.
+tasks.named<Zip>("distZip") {
+    archiveFileName = "dist.zip"
+    archiveVersion = ""
+}
+
+// Spring Boot keeps `developmentOnly` dependencies (devtools) on the runtime classpath, so
+// `bootRun` has them, and drops them again from `bootJar`. The distribution takes the runtime
+// classpath as it is, so it has to drop them too: devtools in a deployed image brings its
+// restart class loader and the property defaults that turn caching off. Spring Boot's
+// `productionRuntimeClasspath` is the same classpath without them.
+val developmentOnlyFiles =
+    configurations.named("runtimeClasspath").get().minus(
+        configurations.named("productionRuntimeClasspath").get(),
+    )
+
+distributions {
+    main {
+        contents {
+            exclude { it.file in developmentOnlyFiles.files }
+        }
+    }
+}
+
+tasks.named<CreateStartScripts>("startScripts") {
+    classpath = files(tasks.named("jar")) + configurations.named("productionRuntimeClasspath").get()
+}
+
+// The image takes the zip, so the three other archives the `application` and spring boot
+// plugins register would only add hundreds of megabytes to every `assemble`.
+listOf("distTar", "bootDistZip", "bootDistTar").forEach { archive ->
+    tasks.named(archive) { enabled = false }
+}
+
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     systemProperty("spring.profiles.active", "local")
 }
@@ -168,38 +210,60 @@ tasks.named("forkedSpringBootRun") {
     )
 }
 
-docker {
-    springBootApplication {
-        // The project's own base image (blcks-base-image), not a vendor JRE image: it
-        // carries the unprivileged account every container in a deployed environment
-        // runs as, and the JRE. Built by `mise dev:base:build`, which
-        // `mise dev:controller:build` runs first.
-        baseImage.set("blcks-base:latest")
-        ports.set(listOf(8080))
-        images.set(setOf("blcks-controller:latest"))
-    }
-}
+// The image the controller runs as. The image itself is described by the Dockerfile
+// beside this file - what goes in, and why, is stated there.
+val controllerImage = "blcks-controller:latest"
 
-// The plugin generates the Dockerfile and has no option for USER, so the instruction is
-// appended to what it generated. USER is metadata rather than a build step, so it applies
-// to the image however late it is added, and the base image sets the same account anyway -
-// this states it where the image that runs is defined.
-tasks.named<com.bmuschko.gradle.docker.tasks.image.Dockerfile>("dockerCreateDockerfile") {
-    instruction("USER 10000:10000")
-}
+// The requirements file of the bundled ansible collection: the versions of the
+// collections its roles reach for outside `ansible.builtin`, which the image installs.
+val ansibleRequirements = rootProject.layout.projectDirectory.file("blcks-ansible/requirements.yml")
 
-// Image builds are named `dockerBuild` across the build (see CLAUDE.md), so the entry
-// point does not depend on which plugin happens to provide the underlying task - the
-// bmuschko plugin registers its own `dockerBuildImage`. It packages what `assemble`
-// produced, so it always builds that first.
-tasks.register("dockerBuild") {
+// Builds the image from the Dockerfile. The distribution archive and the ansible
+// requirements are copied into a build context of their own, so the context stays the
+// two files the Dockerfile reads rather than the whole module directory.
+//
+// Image builds are named `dockerBuild` across the build (see CLAUDE.md). The image
+// packages what `assemble` produced, so it always builds that first.
+tasks.register<Exec>("dockerBuild") {
     group = "docker"
     description = "Builds the blcks-controller image."
-    dependsOn("assemble", "dockerBuildImage")
+    dependsOn("assemble")
+    // `docker build` resolves the base image from the local daemon, so the image this
+    // one is built on has to have been built before it.
+    dependsOn(":blcks-base-image:dockerBuild")
+
+    val distZip = tasks.named<Zip>("distZip")
+    val contextDir = layout.buildDirectory.dir("docker")
+
+    inputs.file(distZip.flatMap { it.archiveFile })
+    inputs.file("Dockerfile")
+    inputs.file(ansibleRequirements)
+    outputs.dir(contextDir)
+
+    doFirst {
+        val dir = contextDir.get().asFile
+        // Emptied rather than written over: everything the daemon is sent has to be
+        // something this task put there, not what an earlier build left behind.
+        delete(dir)
+        dir.mkdirs()
+        copy {
+            from(distZip)
+            from("Dockerfile")
+            from(ansibleRequirements)
+            into(dir)
+        }
+    }
+
+    commandLine(
+        "docker",
+        "build",
+        "--tag",
+        controllerImage,
+        contextDir.get().asFile.absolutePath,
+    )
 }
 
-tasks.getByName("dockerBuildImage").dependsOn("assemble")
-
-// `docker build` resolves the base image from the local daemon, so the image this
-// one is built on has to have been built before it.
-tasks.getByName("dockerBuildImage").dependsOn(":blcks-base-image:dockerBuild")
+// `dockerBuild` is deliberately not wired into `assemble`, like the other image builds
+// in this repository: shelling out to `docker build` on every IDE build makes editing
+// crawl. Image builds are always explicit, and always come from mise -
+// `mise dev:controller:build`.

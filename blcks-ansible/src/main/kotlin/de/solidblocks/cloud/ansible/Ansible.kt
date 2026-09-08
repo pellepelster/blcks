@@ -15,6 +15,18 @@ import kotlin.io.path.absolutePathString
 class Ansible(
     private val collectionsRoot: Path = BundledAnsibleCollections.root,
 ) {
+    companion object {
+        /**
+         * Ansible's own default collection path, restated because naming
+         * `ANSIBLE_COLLECTIONS_PATH` replaces the default rather than adding to it. The roles in
+         * the bundled collection reach for `ansible.posix`, `community.general` and
+         * `community.postgresql`, which are installed here rather than bundled - see
+         * `blcks-ansible/requirements.yml` and the controller Dockerfile.
+         */
+        private val SYSTEM_COLLECTIONS_PATHS =
+            listOf("~/.ansible/collections", "/usr/share/ansible/collections")
+    }
+
     data class Host(
         val host: String,
         val user: String,
@@ -166,7 +178,11 @@ class Ansible(
     ) {
         val environment =
             buildMap {
-                put("ANSIBLE_COLLECTIONS_PATH", collectionsRoot.absolutePathString())
+                put(
+                    "ANSIBLE_COLLECTIONS_PATH",
+                    (listOf(collectionsRoot.absolutePathString()) + SYSTEM_COLLECTIONS_PATHS)
+                        .joinToString(":"),
+                )
                 // The inventory pins the machine's identity in a known_hosts file of its own,
                 // so the check is what makes the run reach the machine it meant to reach.
                 put("ANSIBLE_HOST_KEY_CHECKING", "true")
