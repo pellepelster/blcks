@@ -70,6 +70,13 @@ abstract class JavaSpringServiceIntegrationTestBase(
     ) {
     }
 
+    /**
+     * What this provider's setup pins on the service beside the distribution. Empty by default; a
+     * provider whose [verifyDeployed] asserts what an exporter shipped turns that exporter on here,
+     * because the deployment pins the configuration it is given and nothing enables it later.
+     */
+    protected open fun serviceConfiguration(): Map<String, Any> = emptyMap()
+
     @Test
     fun `a java-spring service is created, given its distribution and deployed`() {
         val registered = registerTenant()
@@ -103,8 +110,10 @@ abstract class JavaSpringServiceIntegrationTestBase(
         // a distribution archive is accepted, so this is also the layout check
         val updated =
             api
-                .put("/api/v1/services/java-spring/$serviceId", mapOf("artifact" to uploaded["id"].asText()))
-                .successful()
+                .put(
+                    "/api/v1/services/java-spring/$serviceId",
+                    mapOf("artifact" to uploaded["id"].asText()) + serviceConfiguration(),
+                ).successful()
                 .json()
         updated["artifact"].asText() shouldBe uploaded["id"].asText()
 

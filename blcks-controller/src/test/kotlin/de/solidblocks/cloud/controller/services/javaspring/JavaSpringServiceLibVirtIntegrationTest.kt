@@ -373,6 +373,13 @@ class JavaSpringServiceLibVirtIntegrationTest
                 }
             }
 
+        /**
+         * The readings of the java virtual machine, which [verifyShipped] asserts reached the
+         * metric store. Without it the deployment runs no exporter and no `jvm_*` series is ever
+         * written.
+         */
+        override fun serviceConfiguration() = mapOf<String, Any>("metrics" to JavaSpringServiceConfig.JMX_EXPORTER)
+
         /** Everything this provider's setup can verify once the application answers. */
         override fun verifyDeployed(
             api: ApiClient,
