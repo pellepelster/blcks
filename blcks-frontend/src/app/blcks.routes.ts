@@ -69,5 +69,10 @@ export const routes: Routes = [
     loadChildren: () =>
       import('./activity-log/activity-log.routes').then((m) => m.activityLogRoutes),
   },
+  {
+    path: 'cli',
+    canActivate: [authGuard],
+    loadComponent: () => import('./cli/cli').then((m) => m.Cli),
+  },
   ...storyRoutes,
 ];

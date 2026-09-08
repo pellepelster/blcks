@@ -95,6 +95,11 @@ request must name a file. Each run makes the directory on the machine the same a
 `mise env:dev:ansible:run`. Keep nothing but the static files in that directory,
 because the playbook deletes all other content.
 
+`static/cli/` holds the CLI binaries the console's CLI page links to. They are build
+output, not tracked content: `mise dev:cli:build` writes them, and both
+`mise env:dev:ansible:run` and `mise env:prod:ansible:run` run that task first, so the
+playbook never installs a static directory that has no binaries in it.
+
 ## Destroying one
 
 ```sh

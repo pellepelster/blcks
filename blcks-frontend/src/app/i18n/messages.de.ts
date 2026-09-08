@@ -116,6 +116,7 @@ export const de: Messages = {
     javaSpring: 'Java Spring',
     postgresql: 'PostgreSQL',
     activityLog: 'Protokoll',
+    cli: 'CLI',
     logout: 'Abmelden',
   },
   landing: {
@@ -179,6 +180,23 @@ export const de: Messages = {
     },
     server: {
       subtitle: 'Was sich an diesem Server geändert hat, neueste zuerst.',
+    },
+  },
+  cli: {
+    title: 'CLI',
+    subtitle: 'das Kommandozeilenwerkzeug, das einen Service auf seiner Maschine erreicht',
+    intro:
+      'Die CLI öffnet einen Port auf deiner Maschine und schickt, was dort ankommt, durch einen Tunnel zu der Maschine, auf der der Service läuft. Lade die Datei für deine Maschine herunter, installiere sie und melde dich damit an.',
+    archLabel: 'Architektur',
+    downloadHint: 'Lade die Datei für deine Maschine herunter:',
+    downloadLabel: '{file} herunterladen',
+    installHint: 'Dann installiere sie:',
+    copyInstall: 'die Installationsbefehle',
+    windowsPathHint: 'Nimm dieses Verzeichnis in deinen PATH auf und öffne ein neues Terminal.',
+    platforms: {
+      linux: 'Linux',
+      macos: 'macOS',
+      windows: 'Windows',
     },
   },
   environments: {

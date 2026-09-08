@@ -2,5 +2,15 @@
   "/api": {
     "target": "http://localhost:8080",
     "secure": false
+  },
+  "/cli-download": {
+    "target": "http://localhost:8888",
+    "secure": false,
+    "headers": {
+      "Host": "static.blcks.local"
+    },
+    "pathRewrite": {
+      "^/cli-download": ""
+    }
   }
 }

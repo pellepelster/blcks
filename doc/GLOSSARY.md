@@ -245,6 +245,10 @@ and each service domain are below it.
 machine. The CLI opens a local port and sends what it receives through a tunnel to
 the machine.
 
+**CLI** - The `blcks-cli` command line tool. A tenant uses it to connect. Write
+**admin CLI** for the tool of an operator. The console holds a page that gives the
+binary for each operating system, which caddy serves as a static file.
+
 **connect device** - One machine that a tenant connects from. The device makes its
 own key and sends only the public half. blcks installs the device as a peer on the
 machines of that tenant. A device keeps its address for as long as it is enrolled.

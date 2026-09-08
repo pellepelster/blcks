@@ -145,6 +145,7 @@ export const en = {
     javaSpring: 'Java Spring',
     postgresql: 'PostgreSQL',
     activityLog: 'Activity log',
+    cli: 'CLI',
     logout: 'Log out',
   },
   landing: {
@@ -218,6 +219,28 @@ export const en = {
     },
     server: {
       subtitle: 'What changed on this server, newest first.',
+    },
+  },
+  cli: {
+    title: 'CLI',
+    subtitle: 'the command line tool that reaches a service on its own machine',
+    /** What the tool is for, before the reader decides to download it. */
+    intro:
+      'The CLI opens a port on your machine and sends what it receives through a tunnel to the machine the service runs on. Download the binary for your machine, install it, and log in with it.',
+    archLabel: 'Architecture',
+    /** Above the download links; the commands below them are for the selected architecture. */
+    downloadHint: 'Download the binary for your machine:',
+    /** The link's aria-label; {file} is the file name ("blcks-cli-linux-amd64"). */
+    downloadLabel: 'Download {file}',
+    installHint: 'Then install it:',
+    /** Names the copied thing for the copy button ("Copy the install commands"). */
+    copyInstall: 'the install commands',
+    windowsPathHint: 'Add that directory to your PATH, then open a new terminal.',
+    /** The operating systems the CLI is built for, as a reader knows them. */
+    platforms: {
+      linux: 'Linux',
+      macos: 'macOS',
+      windows: 'Windows',
     },
   },
   environments: {
