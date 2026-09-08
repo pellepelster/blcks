@@ -44,7 +44,11 @@ func newLoginCommand(opts *options) *cobra.Command {
 			if authorization.VerificationURIComplete == "" {
 				fmt.Fprintf(out, "and enter the code %s\n", authorization.UserCode)
 			} else {
-				fmt.Fprintf(out, "and check that it shows the code %s\n", authorization.UserCode)
+				// The url already carries the code, so the provider does not ask for it and
+				// does not have to show it either - keycloak sends the url straight to the
+				// sign-in page. The code is still printed, because it is what to type if the
+				// url is opened without its query, and what identifies the request.
+				fmt.Fprintf(out, "and approve the sign-in, entering the code %s if you are asked for it\n", authorization.UserCode)
 			}
 			fmt.Fprintln(out, "waiting for the sign-in to be approved...")
 
