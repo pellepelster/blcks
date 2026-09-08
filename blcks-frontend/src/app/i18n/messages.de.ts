@@ -144,6 +144,7 @@ export const de: Messages = {
     resent: 'Wenn die Adresse darauf wartet, ist der Aktivierungslink unterwegs.',
     resendFailed: 'Die E-Mail konnte nicht angefordert werden.',
     name: 'Name',
+    nameHint: 'Der Name bestimmt die Adresse aller Services, die keine eigene Domain verwenden:',
     email: 'E-Mail',
     submit: 'Registrieren',
     submitting: 'Wird gesendet…',

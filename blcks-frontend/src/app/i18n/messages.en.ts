@@ -172,9 +172,12 @@ export const en = {
     resend: 'Send the email again',
     resending: 'Sending…',
     // Says nothing about whether the address is known here, which is what the endpoint answers.
-    resent: 'If the address is waiting for it, the activation link is on its way.',
+    resent: 'The activation link is on its way.',
     resendFailed: 'The email could not be requested.',
     name: 'Name',
+    // The address itself is rendered next to this in the template, so that the code
+    // styling and the `<name>`/`<root_domain>` placeholders stay out of the catalogs.
+    nameHint: 'The name determines the address for all services that do not use a custom domain:',
     email: 'Email',
     submit: 'Register',
     submitting: 'Submitting…',

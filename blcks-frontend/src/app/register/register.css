@@ -1,0 +1,15 @@
+/* Fill the scroll pane so the card centers in the viewport, not in the content,
+   the same way the landing page centers its cards. */
+:host {
+  display: flex;
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 28px;
+}
+
+/* Same width as a landing card, so both anonymous pages read as one set. */
+.register-card {
+  width: 24rem;
+  max-width: 100%;
+}
