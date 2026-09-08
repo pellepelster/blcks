@@ -93,6 +93,11 @@ Only files are served: caddy answers no index document and lists no directory, s
 request must name a file. A file removed from `static/` is not removed from the
 machine; delete it there when it must stop being served.
 
+`static/cli/` holds the CLI binaries the console's CLI page links to. They are build
+output, not tracked content: `mise dev:cli:build` writes them, and both
+`mise env:dev:ansible:run` and `mise env:prod:ansible:run` run that task first, so the
+playbook never installs a static directory that has no binaries in it.
+
 ## Destroying one
 
 ```sh

@@ -11,6 +11,11 @@ node_modules/
 blcks-frontend/dist/
 blcks-frontend/.angular/
 
+# The connect CLI binaries `mise run dev:cli:build` publishes for the static host.
+# Build output, not tracked content: the console links to them under
+# static.<root domain>/cli, and the blcks_static ansible role installs them.
+/static/cli/
+
 # Generated OpenAPI clients (regenerated from the backend spec by `mise run dev:generate`)
 blcks-frontend/src/app/api/
 # Contents only, so the generator's own ignore file - which is what keeps the docs and

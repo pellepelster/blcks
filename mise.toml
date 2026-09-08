@@ -273,24 +273,33 @@ dir = "{{config_root}}/blcks-cli"
 run = "go build -o build/blcks-cli ."
 
 [tasks."dev:cli:build"]
-description = "Build the connect CLI for linux, macOS and windows"
+description = "Build the connect CLI for linux, macOS and windows, and publish it to the static directory"
 dir = "{{config_root}}/blcks-cli"
 env = { CGO_ENABLED = "0" }
 run = '''
 set -eu
+
+# The console links to these files under static.<root domain>/cli, so the build
+# also publishes them into the repository's static directory. The blcks_static
+# ansible role installs that directory on the controller, and it deletes what the
+# directory does not hold - so a playbook run that is not preceded by this task
+# would take the binaries off the controller.
+publish_dir="../static/cli"
+mkdir -p "$publish_dir"
 
 for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
   os="${target%/*}"
   arch="${target#*/}"
 
   # windows does not run a file that has no .exe extension
-  artifact="build/blcks-cli-$os-$arch"
+  name="blcks-cli-$os-$arch"
   if [ "$os" = "windows" ]; then
-    artifact="$artifact.exe"
+    name="$name.exe"
   fi
 
-  GOOS="$os" GOARCH="$arch" go build -o "$artifact" .
-  echo "built $artifact"
+  GOOS="$os" GOARCH="$arch" go build -o "build/$name" .
+  cp "build/$name" "$publish_dir/$name"
+  echo "built build/$name and published it to static/cli/$name"
 done
 '''
 
@@ -706,6 +715,10 @@ run = "ssh -F output/environments/prod/ssh/config -N -L 18081:127.0.0.1:18081 bl
 
 [tasks."env:dev:ansible:run"]
 description = "Run the ansible playbook against the dev environment"
+# The playbook installs the repository's static directory, which holds the CLI
+# binaries the console links to, and the blcks_static role deletes what that
+# directory does not hold. Building them first keeps them on the controller.
+depends = ["dev:cli:build"]
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
@@ -716,6 +729,9 @@ ansible-playbook \
 
 [tasks."env:prod:ansible:run"]
 description = "Run the ansible playbook against the prod environment"
+# See env:dev:ansible:run - the CLI binaries have to exist before the playbook
+# installs the static directory.
+depends = ["dev:cli:build"]
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \

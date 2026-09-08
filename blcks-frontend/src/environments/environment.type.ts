@@ -11,6 +11,17 @@ export interface Environment {
    * host serves only static files.
    */
   apiBaseUrl: string;
+  /**
+   * Base url the CLI page builds its download links from, without a trailing
+   * slash. The binaries live under `<base>/cli/<file>` on the static host, which
+   * is `https://static.<root domain>` for deployed builds.
+   *
+   * Local development uses the relative `/cli-download` instead, because
+   * `static.blcks.local` resolves nowhere: the dev-server proxy forwards that
+   * prefix to the local caddy with the host header the static route matches on
+   * (see `proxy.conf.json`).
+   */
+  cliDownloadBaseUrl: string;
   keycloak: {
     url: string;
     realm: string;
