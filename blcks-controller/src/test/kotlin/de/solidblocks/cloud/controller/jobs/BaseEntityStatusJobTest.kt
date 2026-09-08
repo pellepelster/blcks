@@ -1,8 +1,11 @@
 package de.solidblocks.cloud.controller.jobs
 
+import de.solidblocks.base.SolidblocksJobsConfiguration
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.tenants.TenantEntity
@@ -12,6 +15,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.quartz.JobDataMap
 import org.springframework.beans.factory.annotation.Autowired
@@ -30,7 +34,21 @@ class BaseEntityStatusJobTest
         private val applicationContext: ApplicationContext,
         private val tenantsRepository: TenantsRepository,
         private val entityStatusService: EntityStatusService,
+        private val jobsConfiguration: SolidblocksJobsConfiguration,
+        private val dsl: DSLContext,
     ) {
+        /**
+         * Makes the newest status of [entity] as old as a run that never finished leaves it. There
+         * is no clock to move, thus the row is aged in place.
+         */
+        private fun abandon(entity: TenantEntity) {
+            dsl
+                .update(ENTITY_STATUS)
+                .set(ENTITY_STATUS.TIMESTAMP, modelNow().minusSeconds(jobsConfiguration.lockDuration.seconds + 60))
+                .where(ENTITY_STATUS.ENTITY.eq(entity.id.uuid))
+                .execute()
+        }
+
         /** Reports [result], and records what the entity looked like from inside the run. */
         private inner class TestStatusJob(
             private val result: TenantStatus,
@@ -140,6 +158,36 @@ class BaseEntityStatusJobTest
 
             job.ran shouldBe true
             entityStatusService.latest(tenant)?.status shouldBe TenantStatus.working
+        }
+
+        @Test
+        fun `a working status left behind by a run that never finished is picked up`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            entityStatusService.updateStatus(tenant, TenantStatus.working)
+            abandon(tenant)
+
+            val job = TestStatusJob(TenantStatus.ok, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working)
+            job.executeForEntity(tenant, JobDataMap()) shouldBe true
+
+            job.ran shouldBe true
+            job.handedCurrentStatus shouldBe TenantStatus.working
+            // The abandoned row is still the newest one while a job with no running status of its
+            // own works, thus the run must not discard its own result over it.
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.ok
+        }
+
+        @Test
+        fun `an old status that is not a working one is left alone`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            entityStatusService.updateStatus(tenant, TenantStatus.pending)
+            abandon(tenant)
+
+            val job = TestStatusJob(TenantStatus.ok, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.pending)
+            job.executeForEntity(tenant, JobDataMap()) shouldBe true
+
+            // Only a working status says a run was in flight; the age of any other one says nothing.
+            job.ran shouldBe false
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.pending
         }
 
         @Test

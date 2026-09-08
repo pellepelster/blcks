@@ -9,7 +9,6 @@ import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -208,19 +207,5 @@ class TakeoutsRepositoryTest
             repository.list(adminPermissions()).shouldBeEmpty()
             // the status rows go with the takeout: nothing keys them to a tenant afterwards
             entityStatusRepository.latest(takeout.id.uuid).shouldBeNull()
-        }
-
-        @Test
-        fun `the boot wipe of the status table leaves a takeout's status in place`(modelTestbed: ModelTestbed) {
-            val (fixture, deployment) = deployment(modelTestbed)
-            val takeout = repository.create(deployment.id, adminPermissions())
-            entityStatusRepository.updateStatus(fixture.service.id, ServiceStatus.ok)
-
-            // A takeout's status is the outcome of one export, which no job re-records; the
-            // service's is an observation its next diff writes again.
-            entityStatusRepository.cleanupEphemeralData()
-
-            repository.get(takeout.id, adminPermissions())!!.status.status shouldBe TakeoutStatus.created
-            entityStatusRepository.latest(fixture.service.id.uuid).shouldBeNull()
         }
     }

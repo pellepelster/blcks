@@ -59,7 +59,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         }
     }
 
-    private val entityStatusService = applicationContext.getBean(EntityStatusService::class.java)
+    protected val entityStatusService = applicationContext.getBean(EntityStatusService::class.java)
 
     private val entityHealthService = applicationContext.getBean(EntityHealthService::class.java)
 

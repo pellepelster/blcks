@@ -368,11 +368,11 @@ abstract class ServiceDeploymentIntegrationTestBase(
 
     /**
      * Waits for the deployment's health check to report healthy, which covers the whole chain: the
-     * type declares a check, the parent gate let it run, the context opened an ssh session, and
-     * the probe reached the service through a forwarded port.
+     * type declares a check, the parent gate and the rollout gate let it run, the context opened an
+     * ssh session, and the probe reached the service through a forwarded port.
      *
-     * Not immediate after the service answers: the check runs on its own interval and backs off to
-     * the failed interval after a run that found the service booting.
+     * Not immediate after the service answers: the check starts when the first rollout is complete
+     * and runs on its own interval after that.
      */
     protected fun awaitDeploymentHealthy(deployed: Deployed) {
         await atMost ofMinutes(3) withPollInterval ofSeconds(5) until {
