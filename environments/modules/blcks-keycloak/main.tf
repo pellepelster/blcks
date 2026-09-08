@@ -7,6 +7,14 @@ resource "keycloak_realm" "blcks" {
   display_name      = "Solidblocks"
   display_name_html = "Solidblocks"
 
+  # Solidblocks-branded login theme, shipped as a provider JAR in the custom Keycloak
+  # image (blcks-keycloak-theme.jar). The theme is set on the realm, not on the clients:
+  # a client login theme applies only to the pages that Keycloak shows in a client
+  # context. The OAuth 2.0 Device Authorization Grant (RFC 8628) shows its user-code and
+  # completion pages before the client is known, thus a client-only theme lets these
+  # pages fall back to the built-in Keycloak theme.
+  login_theme = "blcks-keycloak"
+
   # Solidblocks-branded HTML email theme, shipped as a provider JAR in the custom
   # Keycloak image (blcks-email-theme.jar), mirroring the login theme activation.
   email_theme = "blcks-keycloak"
@@ -52,9 +60,6 @@ resource "keycloak_openid_client" "frontend" {
 
   access_type = "PUBLIC"
 
-  # Use the custom blcks login theme baked into the Keycloak image.
-  login_theme = "blcks-keycloak"
-
   standard_flow_enabled        = true
   implicit_flow_enabled        = false
   direct_access_grants_enabled = false
@@ -78,8 +83,6 @@ resource "keycloak_openid_client" "cli" {
   enabled   = true
 
   access_type = "PUBLIC"
-
-  login_theme = "blcks-keycloak"
 
   standard_flow_enabled        = false
   implicit_flow_enabled        = false
