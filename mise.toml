@@ -163,7 +163,7 @@ description = "Run the unit tests of all modules"
 run = "./gradlew test"
 
 [tasks."dev:controller:test:integration"]
-description = "Run all tests including the integration-tagged ones"
+description = "Run all tests including the integration-tagged ones, but not the hetzner ones"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
 
@@ -181,6 +181,7 @@ run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtInt
 description = "Run the hetzner java-spring integration test against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled)"
 env = {
     TEST_INCLUDE_INTEGRATION = "1",
+    TEST_INCLUDE_HETZNER = "1",
     HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
     BLCKS_TEST_DNS_ZONE = "blcks-test.de" }
 run = '''
