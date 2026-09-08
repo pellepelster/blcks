@@ -5,7 +5,15 @@
     [errorText]="t().domains.view.errorText"
   >
     @if (domain.value(); as d) {
-      <blcks-page-header [title]="d.name" [subtitle]="t().domains.view.subtitle" />
+      <blcks-page-header [title]="d.name" [subtitle]="t().domains.view.subtitle">
+        <div
+          class="btn-group btn-group-sm"
+          role="group"
+          [attr.aria-label]="t().domains.view.actions"
+        >
+          <blcks-domain-delete [domain]="d" />
+        </div>
+      </blcks-page-header>
 
       <blcks-entity-overview-panel
         [name]="d.name"

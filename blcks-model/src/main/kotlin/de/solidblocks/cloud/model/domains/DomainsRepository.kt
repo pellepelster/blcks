@@ -11,6 +11,8 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
@@ -207,6 +209,51 @@ class DomainsRepository(
             .execute()
 
         return get(id, permissions)
+    }
+
+    /**
+     * Deletes the domain outright, which is what gives its name back: `idx_domains_name` claims a
+     * name once, so a soft delete would keep a mistyped domain claimed for every tenant forever. A
+     * domain owns no provisioned infrastructure, so nothing has to be destroyed before the row
+     * goes.
+     *
+     * Refuses while a service serves it, and answers with the assignment so the caller can name
+     * what blocks the delete. `fk_service_domains_domain_tenant` cascades, so without the refusal
+     * the assignment would be removed under a running service rather than the delete failing.
+     *
+     * The `FOR UPDATE` is what makes the check hold: an [assign] inserting into `service_domains`
+     * takes the foreign key's `FOR KEY SHARE` lock on this same row, so it either waits here or is
+     * already visible to the check below. Without it an assignment fits between the check and the
+     * delete.
+     */
+    @Transactional
+    fun delete(
+        id: DomainId,
+        permissions: ResourcePermissions,
+    ): DomainDeleteResult {
+        // through get, so a domain outside these permissions is not deleted by naming its id
+        get(id, permissions) ?: return DomainDeleteResult.NotFound
+
+        dsl
+            .selectFrom(DOMAINS)
+            .where(DOMAINS.ID.eq(id.uuid))
+            .forUpdate()
+            .fetchOne() ?: return DomainDeleteResult.NotFound
+
+        // re-read under the lock: the assignment the refusal names is the one that blocks it
+        val domain = get(id, permissions) ?: return DomainDeleteResult.NotFound
+        domain.assignment?.let { return DomainDeleteResult.Assigned(it) }
+
+        // no foreign key reaches these two, so the rows are removed by what they key on, the way
+        // TenantPurgeRepository does it
+        dsl.deleteFrom(ENTITY_STATUS).where(ENTITY_STATUS.ENTITY.eq(id.uuid)).execute()
+        dsl.deleteFrom(ENTITY_HEALTH).where(ENTITY_HEALTH.ENTITY.eq(id.uuid)).execute()
+
+        return if (dsl.deleteFrom(DOMAINS).where(DOMAINS.ID.eq(id.uuid)).execute() == 1) {
+            DomainDeleteResult.Deleted
+        } else {
+            DomainDeleteResult.NotFound
+        }
     }
 
     // Domain names are globally unique (idx_domains_name), so singleOrNull never

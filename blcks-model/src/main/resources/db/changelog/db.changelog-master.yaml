@@ -1344,13 +1344,13 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_activity_log_server
                     references: servers(id)
+              # No inline foreign key: the constraint is added below, because a domain is
+              # deleted outright and this reference has to give way rather than block it.
               - column:
                   name: domain
                   type: uuid
                   constraints:
                     nullable: true
-                    foreignKeyName: fk_activity_log_domain
-                    references: domains(id)
               - column:
                   name: actor
                   type: uuid
@@ -1389,6 +1389,16 @@ databaseChangeLog:
                   type: uuid
                   constraints:
                     nullable: false
+        # SET NULL rather than CASCADE: a domain is the one resource that is deleted outright,
+        # and the line that says it was deleted is the one a reader looks for afterwards. The
+        # entry keeps its tenant, so it stays where the account's history is read.
+        - addForeignKeyConstraint:
+            baseTableName: activity_log
+            baseColumnNames: domain
+            referencedTableName: domains
+            referencedColumnNames: id
+            constraintName: fk_activity_log_domain
+            onDelete: SET NULL
         - createIndex:
             columns:
               - column:

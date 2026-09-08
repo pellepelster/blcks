@@ -342,6 +342,7 @@ export const de: Messages = {
       count: plural({ one: '{count} Domain', other: '{count} Domains' }),
     },
     view: {
+      actions: 'Domain-Aktionen',
       subtitle: 'Verweist auf einen Service in einer Umgebung.',
       errorText: 'Die Domain konnte nicht geladen werden.',
       tab: {
@@ -358,6 +359,16 @@ export const de: Messages = {
       submitting: 'Wird hinzugefügt…',
       invalidFormat: "Muss ein Domainname wie 'example.com' sein.",
       failed: 'Die Domain konnte nicht hinzugefügt werden.',
+    },
+    delete: {
+      action: 'Löschen…',
+      title: '{domain} löschen',
+      intro:
+        'Das entfernt die Domain aus Ihrem Konto. Dienste bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
+      name: 'Der Name wird wieder frei, und danach kann ihn jeder registrieren. Fügen Sie ihn erneut hinzu, um ihn zurückzubekommen, sofern er noch frei ist.',
+      submit: 'Löschen',
+      submitting: 'Wird gelöscht…',
+      failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
       errorText: 'Die Domain konnte nicht geladen werden.',

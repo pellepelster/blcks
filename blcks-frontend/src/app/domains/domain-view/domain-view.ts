@@ -4,10 +4,11 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel, RequestState } from '../../shared';
+import { DomainDelete } from '../domain-delete/domain-delete';
 import { DomainStore } from '../domain-store';
 
 /**
- * A read-only shell for a domain, like the pages view: title, the shared
+ * The shell of a domain: title, its one action, the shared
  * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are child
  * routes - `configuration` for the settings, `verify` for the dns verification (see
  * domains.routes.ts).
@@ -24,6 +25,7 @@ import { DomainStore } from '../domain-store';
     PageHeader,
     EntityOverviewPanel,
     RequestState,
+    DomainDelete,
   ],
   templateUrl: './domain-view.html',
   providers: [DomainStore],
