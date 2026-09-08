@@ -5,6 +5,7 @@ import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -134,12 +135,13 @@ class TenantsRepositoryTest
             val resourceGroup =
                 modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
             val environment =
-                modelTestbed.environmentsRepository.create(
-                    tenant = tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             val loaded = repository.get(tenant.id, adminPermissions())!!
 
@@ -158,12 +160,13 @@ class TenantsRepositoryTest
             val resourceGroupB =
                 modelTestbed.resourceGroupsRepository.create(tenantB.id, randomName("resource-group"), adminPermissions())
             val environmentB =
-                modelTestbed.environmentsRepository.create(
-                    tenant = tenantB.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = tenantB.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             val loaded = repository.list(adminPermissions()).associateBy { it.id }
 
@@ -179,18 +182,20 @@ class TenantsRepositoryTest
             val visibleGroup = modelTestbed.resourceGroupsRepository.create(tenant.id, "group-a", adminPermissions())
             modelTestbed.resourceGroupsRepository.create(tenant.id, "group-b", adminPermissions())
             val visibleEnvironment =
-                modelTestbed.environmentsRepository.create(
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = tenant.id,
+                        name = "env-a",
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
+            modelTestbed.environmentsRepository
+                .create(
                     tenant = tenant.id,
-                    name = "env-a",
+                    name = "env-b",
                     publicDefault = false,
                     permissions = adminPermissions(),
-                )
-            modelTestbed.environmentsRepository.create(
-                tenant = tenant.id,
-                name = "env-b",
-                publicDefault = false,
-                permissions = adminPermissions(),
-            )
+                ).created()
 
             val loaded = repository.get(tenant.id, "srn:*:acme:group-a:env-a:*".parsePermissions())!!
 

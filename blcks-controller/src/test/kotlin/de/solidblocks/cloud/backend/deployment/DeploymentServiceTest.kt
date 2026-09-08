@@ -25,6 +25,7 @@ import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -655,12 +656,13 @@ class DeploymentServiceTest
         fun `create leaves the diff job of the same service in another environment alone`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
             val other =
-                modelTestbed.environmentsRepository.create(
-                    tenant = fixture.tenant,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = fixture.tenant,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
             val elsewhere = deploymentService.create(fixture.service, other.id, null, adminPermissions())
 
             deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
@@ -828,7 +830,7 @@ class DeploymentServiceTest
         fun `the same version can be deployed to another environment`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
             val other =
-                modelTestbed.environmentsRepository.create(fixture.tenant, randomName("env"), false, adminPermissions())
+                modelTestbed.environmentsRepository.create(fixture.tenant, randomName("env"), false, adminPermissions()).created()
             deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
             deploymentService.create(fixture.service, other.id, null, adminPermissions()).version shouldBe 0

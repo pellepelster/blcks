@@ -164,7 +164,7 @@ class TenantPurgeRepositoryTest
             val gone = modelTestbed.servicesRepository.create(fixture.resourceGroup.id, randomName("gone"), "docker", adminPermissions())
             modelTestbed.servicesRepository.markDeleted(gone.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
 
-            val domain = modelTestbed.domainsRepository.create(tenant.id, "estate.example.com", adminPermissions())
+            val domain = modelTestbed.domainsRepository.create(tenant.id, "estate.example.com", adminPermissions()).shouldNotBeNull()
             modelTestbed.domainsRepository.assign(domain.id, service.id, environment.id, adminPermissions())
 
             val deployment =
@@ -214,7 +214,7 @@ class TenantPurgeRepositoryTest
         fun `purge leaves another tenant's estate alone`(modelTestbed: ModelTestbed) {
             val gone = modelTestbed.serviceFixture()
             val kept = modelTestbed.serviceFixture()
-            val keptDomain = modelTestbed.domainsRepository.create(kept.tenant.id, "kept.example.com", adminPermissions())
+            val keptDomain = modelTestbed.domainsRepository.create(kept.tenant.id, "kept.example.com", adminPermissions()).shouldNotBeNull()
             val keptDevice = modelTestbed.connectDevicesRepository.ensure(kept.tenant.id, "laptop", "public-key", adminPermissions())
             modelTestbed.connectDevicesRepository.ensure(gone.tenant.id, "laptop", "public-key", adminPermissions())
 

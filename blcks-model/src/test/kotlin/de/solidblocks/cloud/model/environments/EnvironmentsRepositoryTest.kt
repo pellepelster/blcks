@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -21,6 +22,7 @@ import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -143,12 +145,13 @@ class EnvironmentsRepositoryTest
         fun `get surfaces the latest health and status, defaulting to unknown`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val environment =
-                repository.create(
-                    tenant = tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                repository
+                    .create(
+                        tenant = tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             repository.get(environment.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.unknown
@@ -181,17 +184,81 @@ class EnvironmentsRepositoryTest
             val name = randomName("environment")
 
             val created =
-                repository.create(
-                    tenant = tenant.id,
-                    name = name,
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                repository
+                    .create(
+                        tenant = tenant.id,
+                        name = name,
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             created.name shouldBe EnvironmentName(name)
             created.tenant.id shouldBe tenant.id
 
             repository.get(tenant.id, EnvironmentName(name), adminPermissions())?.id shouldBe created.id
+        }
+
+        @Test
+        fun `create refuses a name another environment of the tenant holds`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val name = randomName("environment")
+
+            repository.create(tenant.id, name, false, adminPermissions()).created()
+
+            // the same answer a create gets that read the name as free a moment earlier: the count
+            // and the name are read under a lock on the tenant, so the second cannot overtake
+            repository.create(tenant.id, name, false, adminPermissions()) shouldBe EnvironmentCreationResult.NameTaken
+
+            repository.list(tenant.id, adminPermissions()) shouldHaveSize 1
+        }
+
+        @Test
+        fun `create refuses once the tenant holds as many environments as it may`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+
+            repeat(MAX_ENVIRONMENTS_PER_TENANT) {
+                repository.create(tenant.id, randomName("environment"), false, adminPermissions()).created()
+            }
+
+            repository.create(tenant.id, randomName("environment"), false, adminPermissions()) shouldBe
+                EnvironmentCreationResult.LimitReached
+
+            repository.list(tenant.id, adminPermissions()) shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+        }
+
+        @Test
+        fun `a deleted environment gives back its name and its slot`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val name = randomName("environment")
+
+            val first = repository.create(tenant.id, name, false, adminPermissions()).created()
+            repeat(MAX_ENVIRONMENTS_PER_TENANT - 1) {
+                repository.create(tenant.id, randomName("environment"), false, adminPermissions()).created()
+            }
+            repository.create(tenant.id, name, false, adminPermissions()) shouldBe EnvironmentCreationResult.LimitReached
+
+            // asked for, but not through: it holds its bucket and its network until the destroy is
+            // done, so it holds its name and its slot too
+            repository.requestDeletion(first.id, adminPermissions()) shouldBe EnvironmentDeletionResult.Requested
+            repository.create(tenant.id, name, false, adminPermissions()) shouldBe EnvironmentCreationResult.LimitReached
+
+            repository.markDeleted(first.id) shouldBe true
+
+            val second = repository.create(tenant.id, name, false, adminPermissions()).created()
+            second.id shouldNotBe first.id
+            second.name shouldBe EnvironmentName(name)
+
+            // the name reaches the environment that holds it now, not both that carry it
+            repository.get(tenant.id, EnvironmentName(name), adminPermissions())?.id shouldBe second.id
+            repository.get(EnvironmentName(name), adminPermissions())?.id shouldBe second.id
+
+            // and the deleted one is out of the list, but still reachable by id for its destroy
+            repository.list(tenant.id, adminPermissions()) shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+            repository
+                .get(first.id, adminPermissions())
+                .shouldNotBeNull()
+                .deleted
+                .shouldNotBeNull()
         }
 
         @Test
@@ -211,8 +278,8 @@ class EnvironmentsRepositoryTest
         @Test
         fun `create assigns every environment its own logs project`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val first = repository.create(tenant.id, randomName("environment"), false, adminPermissions())
-            val second = repository.create(tenant.id, randomName("environment"), false, adminPermissions())
+            val first = repository.create(tenant.id, randomName("environment"), false, adminPermissions()).created()
+            val second = repository.create(tenant.id, randomName("environment"), false, adminPermissions()).created()
 
             first.logsProjectId.value shouldBeGreaterThanOrEqual 1
             second.logsProjectId.value shouldBeGreaterThan first.logsProjectId.value
@@ -225,7 +292,7 @@ class EnvironmentsRepositoryTest
         @Test
         fun `the schema rejects the root logs project`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val environment = repository.create(tenant.id, randomName("environment"), false, adminPermissions())
+            val environment = repository.create(tenant.id, randomName("environment"), false, adminPermissions()).created()
 
             shouldThrow<DataAccessException> {
                 dsl
@@ -268,18 +335,20 @@ class EnvironmentsRepositoryTest
             val tenantB = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val sharedName = "shared-env"
             val environmentA =
-                repository.create(
-                    tenant = tenantA.id,
+                repository
+                    .create(
+                        tenant = tenantA.id,
+                        name = sharedName,
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
+            repository
+                .create(
+                    tenant = tenantB.id,
                     name = sharedName,
                     publicDefault = false,
                     permissions = adminPermissions(),
-                )
-            repository.create(
-                tenant = tenantB.id,
-                name = sharedName,
-                publicDefault = false,
-                permissions = adminPermissions(),
-            )
+                ).created()
 
             shouldThrow<IllegalStateException> {
                 repository.get(EnvironmentName(sharedName), adminPermissions())
@@ -311,18 +380,20 @@ class EnvironmentsRepositoryTest
             val acme = modelTestbed.tenantsRepository.create("acme", adminPermissions())
             val globex = modelTestbed.tenantsRepository.create("globex", adminPermissions())
             val acmeProd =
-                repository.create(
-                    tenant = acme.id,
+                repository
+                    .create(
+                        tenant = acme.id,
+                        name = "prod",
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
+            repository
+                .create(
+                    tenant = globex.id,
                     name = "prod",
                     publicDefault = false,
                     permissions = adminPermissions(),
-                )
-            repository.create(
-                tenant = globex.id,
-                name = "prod",
-                publicDefault = false,
-                permissions = adminPermissions(),
-            )
+                ).created()
 
             repository.list("srn:*:acme:*:prod:*".parsePermissions()).map { it.id } shouldBe listOf(acmeProd.id)
         }
@@ -341,10 +412,11 @@ class EnvironmentsRepositoryTest
         private fun createEnvironment(
             tenant: TenantId,
             publicDefault: Boolean,
-        ) = repository.create(
-            tenant = tenant,
-            name = randomName("environment"),
-            publicDefault = publicDefault,
-            permissions = adminPermissions(),
-        )
+        ) = repository
+            .create(
+                tenant = tenant,
+                name = randomName("environment"),
+                publicDefault = publicDefault,
+                permissions = adminPermissions(),
+            ).created()
     }

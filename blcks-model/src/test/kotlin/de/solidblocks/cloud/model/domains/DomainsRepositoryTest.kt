@@ -6,12 +6,14 @@ import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
 import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -35,7 +37,7 @@ class DomainsRepositoryTest
         fun `create persists a domain retrievable by id and by name`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            val created = repository.create(tenant.id, "example.com", adminPermissions())
+            val created = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
             created.id.uuid.version() shouldBe 7
             created.name shouldBe DomainName("example.com")
@@ -72,11 +74,14 @@ class DomainsRepositoryTest
             val tenant1 = modelTestbed.tenantFixture().tenant
             val tenant2 = modelTestbed.tenantFixture().tenant
 
-            repository.create(tenant1.id, "example.com", adminPermissions())
+            repository.create(tenant1.id, "example.com", adminPermissions()).shouldNotBeNull()
 
-            shouldThrow<DataIntegrityViolationException> {
-                repository.create(tenant2.id, "example.com", adminPermissions())
-            }
+            // idx_domains_name is what decides, and it is only consulted on the insert, so this is
+            // the same answer a request gets that read the name as free a moment earlier
+            repository.create(tenant2.id, "example.com", adminPermissions()).shouldBeNull()
+
+            // and nothing of the losing create is left behind
+            repository.list(tenant2.id, adminPermissions()).shouldBeEmpty()
         }
 
         @Test
@@ -84,7 +89,7 @@ class DomainsRepositoryTest
             val tenant1 = modelTestbed.tenantFixture().tenant
             val tenant2 = modelTestbed.tenantFixture().tenant
 
-            val created = repository.create(tenant1.id, "one.example.com", adminPermissions())
+            val created = repository.create(tenant1.id, "one.example.com", adminPermissions()).shouldNotBeNull()
 
             shouldThrow<DuplicateKeyException> {
                 repository.create(tenant2.id, "two.example.com", adminPermissions(), resourceId = created.resourceId)
@@ -120,7 +125,7 @@ class DomainsRepositoryTest
         @Test
         fun `a domain reads back the status that was written for it`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            val domain = repository.create(tenant.id, "example.com", adminPermissions())
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
             repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.unknown
 
@@ -132,7 +137,7 @@ class DomainsRepositoryTest
         @Test
         fun `a status from another entity's vocabulary reads back as unknown`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
-            val domain = repository.create(tenant.id, "example.com", adminPermissions())
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
             // Only reachable by writing past the HasEntityStatus binding, as a rename across a
             // deploy would: the row must degrade rather than take the whole list query down.
@@ -144,7 +149,7 @@ class DomainsRepositoryTest
         @Test
         fun `assign serves a domain on a service and environment of its own tenant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
             val assigned = repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())!!
             assigned.assignment
@@ -164,7 +169,7 @@ class DomainsRepositoryTest
         @Test
         fun `assign refuses a deleted service`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
             modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
 
             shouldThrow<IllegalStateException> {
@@ -178,13 +183,14 @@ class DomainsRepositoryTest
         fun `assign replaces the assignment a domain already has`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val staging =
-                modelTestbed.environmentsRepository.create(
-                    tenant = fixture.tenant.id,
-                    name = "staging",
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
-            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = fixture.tenant.id,
+                        name = "staging",
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
             repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
             val moved = repository.assign(domain.id, fixture.service.id, staging.id, adminPermissions())!!
@@ -200,7 +206,7 @@ class DomainsRepositoryTest
         fun `assign refuses a service of another tenant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val other = modelTestbed.tenantFixture()
-            val domain = repository.create(other.tenant.id, "example.com", adminPermissions())
+            val domain = repository.create(other.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
             shouldThrow<IllegalStateException> {
                 repository.assign(domain.id, fixture.service.id, other.environment.id, adminPermissions())
@@ -232,7 +238,7 @@ class DomainsRepositoryTest
         fun `assign refuses an environment of another tenant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val other = modelTestbed.tenantFixture()
-            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
             shouldThrow<IllegalStateException> {
                 repository.assign(domain.id, fixture.service.id, other.environment.id, adminPermissions())

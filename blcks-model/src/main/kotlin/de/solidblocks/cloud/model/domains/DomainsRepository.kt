@@ -41,27 +41,44 @@ class DomainsRepository(
     val entityStatusRepository: EntityStatusRepository,
     private val services: ServicesRepository,
 ) : BaseNamedRepository<DomainEntity, DomainId, DomainName>(dsl) {
+    /**
+     * Claims [name] for [tenant], or answers null when another tenant already holds it.
+     *
+     * Null is the race the caller's own check cannot close: `idx_domains_name` is what makes a name
+     * claimed once, and it is only consulted on the insert. The conflict is taken on that index
+     * alone, so a `resource_id` collision still raises - a repeated resource id is a broken
+     * generator, not a name a tenant may be told about.
+     *
+     * Doing nothing rather than catching the rejection keeps this usable inside a caller's
+     * transaction: a rejected insert would leave that transaction rollback-only, so the caller
+     * could not answer from it.
+     */
     @Transactional
     fun create(
         tenant: TenantId,
         name: String,
         permissions: ResourcePermissions,
         resourceId: DomainResourceId = DomainResourceId(newResourceId()),
-    ): DomainEntity {
+    ): DomainEntity? {
         DomainName.requireValidDomain(name)
 
         val id = DomainId(newId())
 
-        dsl
-            .insertInto(DOMAINS)
-            .columns(
-                DOMAINS.ID,
-                DOMAINS.NAME,
-                DOMAINS.RESOURCE_ID,
-                DOMAINS.TENANT,
-                DOMAINS.CREATED,
-            ).values(id.uuid, name, resourceId.id, tenant.uuid, modelNow())
-            .execute()
+        val inserted =
+            dsl
+                .insertInto(DOMAINS)
+                .columns(
+                    DOMAINS.ID,
+                    DOMAINS.NAME,
+                    DOMAINS.RESOURCE_ID,
+                    DOMAINS.TENANT,
+                    DOMAINS.CREATED,
+                ).values(id.uuid, name, resourceId.id, tenant.uuid, modelNow())
+                .onConflict(DOMAINS.NAME)
+                .doNothing()
+                .execute()
+
+        if (inserted == 0) return null
 
         return checkNotNull(get(id, permissions)) {
             "created domain ${id.uuid} is not visible with the given permissions"

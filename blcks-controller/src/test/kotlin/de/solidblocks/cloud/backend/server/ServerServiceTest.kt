@@ -21,6 +21,7 @@ import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -224,12 +225,13 @@ class ServerServiceTest
                     adminPermissions(),
                 )
             val otherEnvironment =
-                modelTestbed.environmentsRepository.create(
-                    tenant = fixture.tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = fixture.tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             // the pair the machine is created for; its wireguard identity is scoped to it
             val serviceEnvironment =

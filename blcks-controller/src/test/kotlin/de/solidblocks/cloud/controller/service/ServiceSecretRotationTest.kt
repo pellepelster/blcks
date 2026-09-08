@@ -10,6 +10,7 @@ import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -139,15 +140,16 @@ class ServiceSecretRotationTest
         fun `rotate leaves the other environments of the service alone`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
             val other =
-                modelTestbed.environmentsRepository.create(
-                    tenant =
-                        servicesRepository
-                            .get(fixture.service, adminPermissions())!!
-                            .resourceGroup.tenant.id,
-                    name = randomName("staging"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant =
+                            servicesRepository
+                                .get(fixture.service, adminPermissions())!!
+                                .resourceGroup.tenant.id,
+                        name = randomName("staging"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
             deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
             deploymentService.create(fixture.service, other.id, null, adminPermissions())
             val otherPair = deploymentService.serviceEnvironment(fixture.service, other.id, adminPermissions()).shouldNotBeNull()

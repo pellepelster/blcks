@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
@@ -94,7 +95,7 @@ class ActivityLogsRepositoryTest
         @Test
         fun `log of a domain entity records its tenant and the domain itself`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val domain = modelTestbed.domainsRepository.create(tenant.id, "log.example.com", adminPermissions())
+            val domain = modelTestbed.domainsRepository.create(tenant.id, "log.example.com", adminPermissions()).shouldNotBeNull()
 
             val id = repository.log(domain, ActivityLogSeverity.info, "domain created", actor = null)
 
@@ -195,12 +196,13 @@ class ActivityLogsRepositoryTest
         fun `list narrows the entries to one environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val other =
-                modelTestbed.environmentsRepository.create(
-                    tenant = fixture.tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = fixture.tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
             // the pair is what a deployment targets, and the first deployment of one makes it
             modelTestbed.serviceEnvironmentsRepository.create(fixture.service.id, other.id, adminPermissions())
             val here = deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)

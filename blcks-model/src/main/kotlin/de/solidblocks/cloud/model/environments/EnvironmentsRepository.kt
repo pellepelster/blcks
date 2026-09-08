@@ -26,6 +26,13 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
+/**
+ * How many environments one tenant may hold at a time, its default counted. Every environment
+ * carries a bucket, a network and jobs of its own. Hardcoded: there is no per-tenant plan to read
+ * it from. A deleted environment does not count; it holds none of that any more.
+ */
+const val MAX_ENVIRONMENTS_PER_TENANT = 3
+
 @Repository
 class EnvironmentsRepository(
     dsl: DSLContext,
@@ -144,14 +151,56 @@ class EnvironmentsRepository(
         val ACTIVE: Condition = ENVIRONMENTS.DELETED.isNull
     }
 
+    /**
+     * Adds an environment to [tenant], or says why it added none.
+     *
+     * The two refusals are decided here rather than by a caller's own read, because only a read
+     * that cannot be overtaken can decide them. The tenant row is taken `FOR NO KEY UPDATE` first,
+     * which orders the creates of one tenant against each other, so the count and the name below
+     * are read from a state no concurrent create can still change.
+     *
+     * `FOR NO KEY UPDATE` and not `FOR UPDATE`: every insert of a row that references the tenant
+     * takes `FOR KEY SHARE` on it to hold its foreign key, and `FOR UPDATE` conflicts with that, so
+     * it would stop every other write of the tenant for as long as this transaction runs. `FOR NO
+     * KEY UPDATE` conflicts only with itself and above, which is exactly the pair of creates that
+     * has to be ordered.
+     *
+     * Both refusals count only environments that are not deleted: a deleted one holds no resources,
+     * so it takes neither a slot nor its name with it. `idx_environments_tenant_name` is partial
+     * over the same condition and is the backstop under the lock.
+     */
     @Transactional
     fun create(
         tenant: TenantId,
         name: String,
         publicDefault: Boolean,
         permissions: ResourcePermissions,
-    ): EnvironmentEntity {
+    ): EnvironmentCreationResult {
         EntityName.requireValid(name)
+
+        dsl
+            .selectFrom(TENANTS)
+            .where(TENANTS.ID.eq(tenant.uuid))
+            .forNoKeyUpdate()
+            .fetchOne()
+
+        // Reported before the name: a full tenant takes no environment whatever it is called.
+        val held =
+            dsl.fetchCount(ENVIRONMENTS, ENVIRONMENTS.TENANT.eq(tenant.uuid).and(ACTIVE))
+        if (held >= MAX_ENVIRONMENTS_PER_TENANT) {
+            return EnvironmentCreationResult.LimitReached
+        }
+
+        if (dsl.fetchExists(
+                ENVIRONMENTS,
+                ENVIRONMENTS.TENANT
+                    .eq(tenant.uuid)
+                    .and(ENVIRONMENTS.NAME.eq(name))
+                    .and(ACTIVE),
+            )
+        ) {
+            return EnvironmentCreationResult.NameTaken
+        }
 
         val id = EnvironmentId(newId())
 
@@ -181,9 +230,11 @@ class EnvironmentsRepository(
                 tenant.uuid,
             ).execute()
 
-        return checkNotNull(get(id, permissions)) {
-            "created environment ${id.uuid} is not visible with the given permissions"
-        }
+        return EnvironmentCreationResult.Created(
+            checkNotNull(get(id, permissions)) {
+                "created environment ${id.uuid} is not visible with the given permissions"
+            },
+        )
     }
 
     override fun get(
@@ -191,21 +242,46 @@ class EnvironmentsRepository(
         permissions: ResourcePermissions,
     ): EnvironmentEntity? = list(permissions, ENVIRONMENTS.ID.eq(id.uuid)).singleOrNull()
 
+    /**
+     * A name reaches one environment at a time, so a lookup by name reads only those that are not
+     * deleted: a deleted environment gives its name back, and the one that took it is meant here.
+     * Without the condition the two would both match, and this would report the name as ambiguous.
+     */
     override fun get(
         name: EnvironmentName,
         permissions: ResourcePermissions,
-    ): EnvironmentEntity? = list(permissions, ENVIRONMENTS.NAME.eq(name.name)).singleByName(name)
+    ): EnvironmentEntity? = list(permissions, ENVIRONMENTS.NAME.eq(name.name).and(ACTIVE)).singleByName(name)
 
+    /**
+     * The environments the tenant holds now. Deleted ones are left out: they hold no bucket, no
+     * network and no jobs, so nothing that reads this list - the console, the proxy configuration,
+     * the environment limit - has anything to do with them.
+     *
+     * [get] by id is the way to reach a deleted environment; the destroy that closes one needs it.
+     */
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ) = list(permissions, ENVIRONMENTS.TENANT.eq(tenant.uuid))
+    ) = list(permissions, ENVIRONMENTS.TENANT.eq(tenant.uuid).and(ACTIVE))
 
+    /**
+     * Every environment that still holds its resources, across all tenants. What the jobs are built
+     * from after a restart: a deleted environment has nothing left to reconcile.
+     */
+    fun listActive(permissions: ResourcePermissions) = list(permissions, ACTIVE)
+
+    /** The tenant's environment of that name; see [get] by name for why deleted ones are skipped. */
     fun get(
         tenant: TenantId,
         name: EnvironmentName,
         permissions: ResourcePermissions,
-    ) = list(permissions, ENVIRONMENTS.NAME.eq(name.name).and(ENVIRONMENTS.TENANT.eq(tenant.uuid))).singleOrNull()
+    ) = list(
+        permissions,
+        ENVIRONMENTS.NAME
+            .eq(name.name)
+            .and(ENVIRONMENTS.TENANT.eq(tenant.uuid))
+            .and(ACTIVE),
+    ).singleOrNull()
 
     fun get(
         resourceId: EnvironmentResourceId,

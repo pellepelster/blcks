@@ -31,6 +31,7 @@ import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.references.TenantEntityReference
@@ -208,12 +209,13 @@ class ServiceServiceTest
             val tenant = provisionTenant()
             val service = createPage(serviceService, tenant, "svc-a")
             val environment =
-                modelTestbed.environmentsRepository.create(
-                    tenant = tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
             modelTestbed.serviceEnvironmentsRepository.create(service.id, environment.id, adminPermissions())
             modelTestbed.deploymentsRepository.create(service.id, environment.id, adminPermissions(), version = 0)
 

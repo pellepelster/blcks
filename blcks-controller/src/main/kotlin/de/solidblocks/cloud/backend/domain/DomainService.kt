@@ -46,14 +46,13 @@ class DomainService(
         validate(canonicalName).throwIfInvalid()
 
         // Uniqueness is global across all tenants, only meaningful once the input is well-formed.
+        // Read first for the message, but the index behind the create is what decides: between this
+        // read and the insert another tenant can claim the name, and the repository answers null.
         if (repository.existsAnywhere(DomainName(canonicalName))) {
-            throw ValidationErrorsException(
-                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is already registered")),
-            )
+            nameTaken()
         }
 
-        return repository
-            .create(tenant, canonicalName, permissions)
+        return (repository.create(tenant, canonicalName, permissions) ?: nameTaken())
             .also {
                 activityLogService.log(
                     it,
@@ -62,6 +61,16 @@ class DomainService(
                 )
             }.also { createJobs(it) }
     }
+
+    /**
+     * The one answer for a name another tenant holds, whether the read above found it or the
+     * create lost the race. Nothing of the domain is made on this path: the throw leaves the
+     * caller's transaction to roll back, so no activity log and no jobs.
+     */
+    private fun nameTaken(): Nothing =
+        throw ValidationErrorsException(
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is already registered")),
+        )
 
     @PostConstruct
     fun createJobs() = jobManager.createJobsForExisting("domain", { repository.list(adminPermissions()) }, ::createJobs)
