@@ -394,17 +394,16 @@ class DeploymentsRepository(
     fun activeDeployments(
         server: ServerId,
         permissions: ResourcePermissions,
-    ) = list(
-        permissions,
-        ACTIVE.and(
-            DEPLOYMENTS.ID.`in`(
-                DSL
-                    .select(DEPLOYMENT_INSTANCES.DEPLOYMENT)
-                    .from(DEPLOYMENT_INSTANCES)
-                    .where(DEPLOYMENT_INSTANCES.SERVER.eq(server.uuid)),
-            ),
-        ),
-    )
+    ) = list(permissions, ACTIVE.and(onServer(server)))
+
+    /**
+     * The deployments on [server] whose delete was asked for and has not gone through yet: the ones
+     * a destroy job is still working on. Empty once the last one is marked deleted.
+     */
+    fun destroyingDeployments(
+        server: ServerId,
+        permissions: ResourcePermissions,
+    ) = list(permissions, DESTROYING.and(onServer(server)))
 
     fun activeDeployments(permissions: ResourcePermissions) = listActive(null, null, permissions)
 
@@ -525,5 +524,20 @@ class DeploymentsRepository(
          * merely requested for deletion is still active and holds its resources.
          */
         val ACTIVE: Condition = DEPLOYMENTS.SUPERSEDED_BY.isNull.and(DEPLOYMENTS.DELETED.isNull)
+
+        /**
+         * The deployment a destroy job still has work on: the delete was asked for, and the row is
+         * not marked deleted yet. The same window in which the destroy job runs and is not retired.
+         */
+        val DESTROYING: Condition = ACTIVE.and(DEPLOYMENTS.DELETION_REQUESTED.isNotNull)
+
+        /** The deployments that placed an instance on [server]. */
+        private fun onServer(server: ServerId): Condition =
+            DEPLOYMENTS.ID.`in`(
+                DSL
+                    .select(DEPLOYMENT_INSTANCES.DEPLOYMENT)
+                    .from(DEPLOYMENT_INSTANCES)
+                    .where(DEPLOYMENT_INSTANCES.SERVER.eq(server.uuid)),
+            )
     }
 }

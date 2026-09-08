@@ -73,6 +73,36 @@ class DeploymentsRepositoryTest
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.AlreadyRequested
         }
 
+        /**
+         * The window the server's diff and apply stand aside for: open from the delete request
+         * until the row is marked deleted, which is exactly when the destroy job has work.
+         */
+        @Test
+        fun `destroyingDeployments names the deployments a destroy is taking off the server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val server = fixture.server.id
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            // nothing asked for yet, so nothing is going
+            repository.destroyingDeployments(server, adminPermissions()).shouldBeEmpty()
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+            repository.destroyingDeployments(server, adminPermissions()).map { it.id } shouldContainExactly listOf(deployment.id)
+
+            repository.markDeleted(deployment.id).marked shouldBe true
+            repository.destroyingDeployments(server, adminPermissions()).shouldBeEmpty()
+        }
+
+        @Test
+        fun `destroyingDeployments leaves out a deployment of another server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+
+            repository.destroyingDeployments(other.server.id, adminPermissions()).shouldBeEmpty()
+        }
+
         @Test
         fun `requestDeletion refuses a superseded deployment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()

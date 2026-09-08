@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
@@ -39,6 +40,19 @@ class ServerDiffJob(
      * job; this is the backstop.
      */
     override fun isRetired(entity: EnvironmentServerEntity) = entity.deletionRequested != null
+
+    /**
+     * A destroy taking a deployment off this machine locks on the machine, and so does this job.
+     * Both tick at the diff interval, so a diff that fires inside the destroy's window would win
+     * the lock every time and starve it. The diff has nothing to add while a deployment is going
+     * anyway, and resumes on the tick after the last one is gone.
+     */
+    override fun standAsideReason(entity: EnvironmentServerEntity) =
+        applicationContext
+            .getBean(DeploymentService::class.java)
+            .destroying(entity.id)
+            .takeIf { it.isNotEmpty() }
+            ?.let { "a deployment is being taken off the machine (${it.joinToString { deployment -> deployment.logText() }})" }
 
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
