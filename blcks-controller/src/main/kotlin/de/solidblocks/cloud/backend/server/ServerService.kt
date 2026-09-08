@@ -289,6 +289,9 @@ class ServerService(
         secretService.create(SecretType.ServerApiSecret, server.id, RandomSecrets.urlSafeToken())
 
         createJobs(server)
+        // The recurring diff carries a phase of its own, so the first diff of a new server is asked
+        // for here rather than waited for; see JobManager.createAndScheduleJob.
+        jobManager.scheduleOneShot(server, ServerDiffJob::class.java)
         environmentService.scheduleDiff(resolvedEnvironment)
 
         // nothing has run against it yet, so it has no status and no health reading
@@ -377,7 +380,7 @@ class ServerService(
         if (!jobManager.stopAndDeleteAllJobsForEntity(server)) {
             logger.warn { "a job of ${server.logText()} outlived the stop, it retires itself on its next run" }
         }
-        jobManager.createAndScheduleJob(server, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
+        jobManager.createAndScheduleJobNow(server, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
     }
 
     /**

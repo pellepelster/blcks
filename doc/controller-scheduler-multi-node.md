@@ -17,6 +17,15 @@ comes from the controller review of 2026-09-01, where the lock timeout of
 - **ShedLock is a mutex inside one process.** It keeps the diff job and the
   apply job of one entity apart, because both use the entity id as the lock
   name. The health check uses a name of its own.
+- **A recurring trigger has a phase of its own.** Every entity of a type shares
+  one interval, so the jobs built in one loop would fire together and stay in
+  step. `JobManager.createAndScheduleJob` moves the first fire by an offset in
+  `[0, interval * solidblocks.jobs.jitter-factor)`, which
+  `SolidblocksJobsConfiguration.jitterMillis` computes from the entity id and
+  the job name. The offset is computed, not drawn at random, so an entity keeps
+  its place when the jobs are built again. A caller that must not wait for the
+  phase uses `JobManager.scheduleOneShot` or
+  `JobManager.createAndScheduleJobNow`.
 - **The drain of an entity is local.**
   `JobManager.stopAndDeleteAllJobsForEntity` reads
   `Scheduler.currentlyExecutingJobs` and calls `Scheduler.interrupt`. Quartz
@@ -84,9 +93,10 @@ Set `spring.quartz.job-store-type=jdbc` and
 
 - a liquibase changeset for the `QRTZ_*` tables,
 - clocks in sync between the nodes, which Quartz requires,
-- a misfire instruction on the repeating triggers. The default fires every
-  missed run, so a node that is down for minutes produces a burst at recovery.
-  `withMisfireHandlingInstructionNextWithRemainingCount` skips them.
+- a misfire instruction on the repeating triggers. This is done:
+  `JobManager` builds every repeating schedule with
+  `withMisfireHandlingInstructionNextWithRemainingCount`, because the default
+  fires every missed run and puts the phased triggers back on one tick.
 - `requestRecovery(false)`. Every job is a reconcile loop, and the next tick is
   the recovery.
 

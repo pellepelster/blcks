@@ -23,6 +23,10 @@ solidblocks:
   # calls set their own token, which has a higher precedence than this one.
   admin:
     token: test-admin-token
+  jobs:
+    # No phase under test: a test that waits for the first fire of a recurring job would have to
+    # wait for the jitter as well, and one that counts fires wants them where it put them.
+    jitter-factor: 0.0
   # every entity type's jobs run at the same fast cadence under test
   tenants:
     diff-check-interval: 5

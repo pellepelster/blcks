@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.jobs
 
+import de.solidblocks.base.SolidblocksJobsConfiguration
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.deployment.DeploymentDiffJob
 import de.solidblocks.cloud.backend.status.EntityStatusService
@@ -11,12 +12,14 @@ import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.quartz.Scheduler
+import org.quartz.TriggerKey
 import org.quartz.impl.matchers.GroupMatcher
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Duration
@@ -33,7 +36,17 @@ class JobManagerTest
         private val scheduler: Scheduler,
         private val entityStatusService: EntityStatusService,
         private val tenantPurgeRepository: TenantPurgeRepository,
+        private val dslContext: org.jooq.DSLContext,
+        private val springEnvironment: org.springframework.core.env.Environment,
     ) {
+        /**
+         * The jitter is off under test (see `application-test.yml`), so the tests that measure a
+         * phase build a manager of their own on the shared scheduler rather than a second spring
+         * context. Half the interval makes a collision between two entities unlikely enough.
+         */
+        private val jittered =
+            JobManager(scheduler, dslContext, springEnvironment, SolidblocksJobsConfiguration(jitterFactor = 0.5))
+
         @BeforeEach
         fun resetJobState() = DrainTestJobState.reset()
 
@@ -186,6 +199,48 @@ class JobManagerTest
             entityStatusService.latestRaw(tenant.id).shouldBeNull()
             DrainTestJobState.completedNormally.get() shouldBe false
         }
+
+        @Test
+        fun `two entities on one interval do not fire together`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val other = modelTestbed.tenantFixture().tenant
+
+            jittered.createAndScheduleJob(tenant, CooperativeTestJob::class.java, interval = 3600)
+            jittered.createAndScheduleJob(other, CooperativeTestJob::class.java, interval = 3600)
+
+            nextFireTime(tenant, CooperativeTestJob::class.java) shouldNotBe nextFireTime(other, CooperativeTestJob::class.java)
+        }
+
+        @Test
+        fun `an entity keeps its phase when its jobs are built again`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            jittered.createAndScheduleJob(tenant, CooperativeTestJob::class.java, interval = 3600)
+            val first = nextFireTime(tenant, CooperativeTestJob::class.java)
+
+            // What a restart does: the same job is scheduled again, and the fire must not move
+            // further away every round.
+            jittered.createAndScheduleJob(tenant, CooperativeTestJob::class.java, interval = 3600)
+
+            nextFireTime(tenant, CooperativeTestJob::class.java) shouldBe first
+        }
+
+        @Test
+        fun `a job asked for now fires without waiting for its phase`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            jittered.createAndScheduleJobNow(tenant, CooperativeTestJob::class.java, interval = 3600)
+
+            DrainTestJobState.awaitStarted() shouldBe true
+            jobManager.stopAndDeleteAllJobsForEntity(tenant) shouldBe true
+        }
+
+        private fun nextFireTime(
+            entity: TenantEntity,
+            jobClazz: Class<*>,
+        ) = scheduler
+            .getTrigger(TriggerKey.triggerKey(jobClazz.simpleName, jobGroupName(entity)))
+            .nextFireTime
 
         private fun Set<org.quartz.JobKey>.shouldNotBeEmptyGroup() {
             (this.size > 0) shouldBe true

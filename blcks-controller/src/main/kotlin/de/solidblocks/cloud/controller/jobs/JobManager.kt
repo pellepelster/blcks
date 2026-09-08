@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.jobs
 
+import de.solidblocks.base.SolidblocksJobsConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
@@ -34,6 +35,7 @@ class JobManager(
     val scheduler: Scheduler,
     val dslContext: DSLContext,
     private val environment: Environment,
+    private val jobsConfiguration: SolidblocksJobsConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -86,6 +88,10 @@ class JobManager(
     /**
      * Schedules [jobClazz] for [entity] on a repeating [interval], creating the job if the entity
      * has none. Every recurring job goes through here, diff jobs included.
+     *
+     * The first fire is moved by a phase of this job's own, so the recurring jobs of all entities
+     * do not run together; see [jitterMillis]. A caller that needs work done now schedules a
+     * one-shot with [scheduleOneShot], which carries no phase.
      */
     fun <T : Entity<ID>, ID : EntityId> createAndScheduleJob(
         entity: T,
@@ -97,16 +103,64 @@ class JobManager(
                 TriggerBuilder
                     .newTrigger()
                     .withIdentity(jobName(jobClazz), jobGroupName(entity))
-                    .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
+                    .startAt(Date.from(Instant.now().plusMillis(jitterMillis(entity, jobClazz, interval))))
+                    .withSchedule(repeatingSchedule(interval))
 
             scheduler.scheduleJobs(mapOf(ensureJob(jobClazz, entity) to setOf(trigger.build())), true)
         }
     }
 
     /**
+     * The repeating schedule every recurring trigger of this manager is built from.
+     *
+     * A fire missed while the worker threads are busy is dropped, and the trigger continues at its
+     * own cadence. The default policy fires the missed run as soon as a thread is free. Every
+     * trigger that waited would then fire together, and the stall would undo the phase that
+     * [jitterMillis] gives them.
+     */
+    private fun repeatingSchedule(interval: Int) =
+        simpleSchedule()
+            .repeatForever()
+            .withIntervalInSeconds(interval)
+            .withMisfireHandlingInstructionNextWithRemainingCount()
+
+    /**
+     * How far into the interval this job of this entity fires, from
+     * [SolidblocksJobsConfiguration.jitterMillis].
+     *
+     * The seed is the entity id and the job name: an entity's diff job and its health check job
+     * share an interval and are scheduled one after the other, so a seed of the entity alone would
+     * leave the two on the same tick. The id is used rather than the group, which a deployment
+     * shares with the ones it supersedes (see [jobGroupName]).
+     */
+    private fun jitterMillis(
+        entity: Entity<*>,
+        jobClazz: Class<out Job>,
+        interval: Int,
+    ) = jobsConfiguration.jitterMillis("${entity.id.uuid}-${jobName(jobClazz)}", interval)
+
+    /**
+     * Schedules [jobClazz] for [entity] on a repeating [interval] and runs it once now.
+     *
+     * For the paths a user waits on - an entity that was just created, a delete request that hands
+     * the entity to its destroy job - where the phase [createAndScheduleJob] gives the recurring
+     * trigger would hold the first run back by a part of the interval. Rebuilding the jobs of the
+     * entities that already exist uses [createAndScheduleJob] instead, because spreading those
+     * first fires is the point.
+     */
+    fun <T : Entity<ID>, ID : EntityId> createAndScheduleJobNow(
+        entity: T,
+        jobClazz: Class<out BaseEntityJob<T, ID>>,
+        interval: Int,
+    ) {
+        createAndScheduleJob(entity, jobClazz, interval)
+        scheduleOneShot(entity, jobClazz)
+    }
+
+    /**
      * Points the repeating trigger of [jobClazz] for [entity] at a new [interval], with the next
-     * fire one interval away. A no-op when there is no such trigger or it already runs at that
-     * cadence, so a caller may invoke it after every run.
+     * fire one interval and this job's phase away. A no-op when there is no such trigger or it
+     * already runs at that cadence, so a caller may invoke it after every run.
      */
     fun <T : Entity<ID>, ID : EntityId> rescheduleJob(
         entity: T,
@@ -125,8 +179,11 @@ class JobManager(
             TriggerBuilder
                 .newTrigger()
                 .withIdentity(triggerKey)
-                .startAt(Date.from(Instant.now().plusSeconds(interval.toLong())))
-                .withSchedule(simpleSchedule().repeatForever().withIntervalInSeconds(interval))
+                .startAt(
+                    Date.from(
+                        Instant.now().plusSeconds(interval.toLong()).plusMillis(jitterMillis(entity, jobClazz, interval)),
+                    ),
+                ).withSchedule(repeatingSchedule(interval))
                 .build(),
         )
     }
@@ -275,6 +332,11 @@ class JobManager(
         }
     }
 
+    /**
+     * Runs [jobClazz] for [entity] once, as soon as a worker thread is free. Carries the highest
+     * priority and no phase, so it is what a caller uses to have work done now rather than at the
+     * next fire of the recurring job; see [createAndScheduleJob].
+     */
     fun <T : Entity<ID>, ID : EntityId> scheduleOneShot(
         entity: T,
         jobClazz: Class<out Job>,
