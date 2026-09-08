@@ -27,10 +27,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
 /**
  * Stateless OAuth2 resource server. The public endpoints - service info, the whoami probe and the
- * two of sign-up - are open; every other one needs a Keycloak-issued JWT or the admin API token
- * (see [AdminApiTokenAuthenticationFilter]). The ansible events endpoint takes only a server's api
- * secret (see [ServerApiTokenAuthenticationFilter]). The OpenAPI docs are open so the frontend
- * codegen can fetch the spec.
+ * two of sign-up - are open; every other one needs a Keycloak-issued JWT. The admin api takes only
+ * the admin API token (see [AdminApiTokenAuthenticationFilter]), the ansible events endpoint only a
+ * server's api secret (see [ServerApiTokenAuthenticationFilter]); each of those two filters
+ * authenticates its own paths alone, so neither token is an authenticated caller anywhere else. The
+ * OpenAPI docs are open so the frontend codegen can fetch the spec.
  */
 @Configuration
 @EnableWebSecurity
@@ -72,7 +73,9 @@ class SecurityConfig(
                     // pattern matches the bare trailing slash as neither of the other two.
                     .requestMatchers("/console", "/console/", "/console/**")
                     .permitAll()
-                    .requestMatchers("/api/v1/admin/**")
+                    // the paths the admin token opens, and the whole of them: the filter
+                    // authenticates no other path, this rule admits no other caller
+                    .requestMatchers(AdminApiTokenAuthenticationFilter.ADMIN_PATHS)
                     .hasRole("ADMIN")
                     // the paths a machine reaches with the api secret of its server, and the whole
                     // of them: the filter authenticates no other path, this rule admits no other
