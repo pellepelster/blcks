@@ -17,6 +17,9 @@ describe('Translations', () => {
     return TestBed.inject(Translations);
   }
 
+  // The catalogs load on demand, so the active one has to be in before a test reads it -
+  // in the app the initializer awaits this before the first render.
+  beforeEach(() => translations().setLocale('en'));
   afterEach(() => translations().setLocale('en'));
 
   it('serves the English catalog by default', () => {
@@ -25,37 +28,37 @@ describe('Translations', () => {
     );
   });
 
-  it('serves the German catalog after switching the locale', () => {
-    translations().setLocale('de');
+  it('serves the German catalog after switching the locale', async () => {
+    await translations().setLocale('de');
     expect(translations().messages().domains.view.subtitle).toBe(
       'Verweist auf einen Service in einer Umgebung.',
     );
   });
 
-  it('keeps the document language attribute in sync with the locale', () => {
-    translations().setLocale('de');
+  it('keeps the document language attribute in sync with the locale', async () => {
+    await translations().setLocale('de');
     expect(document.documentElement.lang).toBe('de');
-    translations().setLocale('en');
+    await translations().setLocale('en');
     expect(document.documentElement.lang).toBe('en');
   });
 
-  it('formats plurals in the active locale', () => {
+  it('formats plurals in the active locale', async () => {
     const service = translations();
     expect(service.plural(service.messages().domains.listOverview.count, 2)).toBe('2 domains');
-    service.setLocale('de');
+    await service.setLocale('de');
     expect(service.plural(service.messages().domains.listOverview.count, 2)).toBe('2 Domains');
   });
 
-  it('resolves the startup locale from the Keycloak locale claim', () => {
-    translations().initialize('de-AT');
+  it('resolves the startup locale from the Keycloak locale claim', async () => {
+    await translations().initialize('de-AT');
     expect(translations().locale()).toBe('de');
   });
 
-  it('remembers a chosen locale but not one merely applied', () => {
-    translations().setLocale('de');
+  it('remembers a chosen locale but not one merely applied', async () => {
+    await translations().setLocale('de');
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
 
-    translations().choose('de');
+    await translations().choose('de');
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('de');
     localStorage.removeItem(LOCALE_STORAGE_KEY);
   });
@@ -68,7 +71,7 @@ describe('Translations', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Serves one service');
 
-    translations().setLocale('de');
+    await translations().setLocale('de');
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Verweist auf');

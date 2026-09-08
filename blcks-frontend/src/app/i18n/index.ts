@@ -22,5 +22,4 @@ export {
   type MessageParams,
   type PluralForms,
 } from './message-format';
-export { en, type Messages } from './messages.en';
-export { de } from './messages.de';
+export type { Messages } from './messages.en';

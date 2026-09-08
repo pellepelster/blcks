@@ -45,8 +45,11 @@ describe('LocaleSwitcher', () => {
     expect(button(fixture).getAttribute('data-locale')).toBe('en');
   });
 
-  it('remembers the pick, so it survives a reload', () => {
-    button(create()).click();
+  it('remembers the pick, so it survives a reload', async () => {
+    const fixture = create();
+    button(fixture).click();
+    await fixture.whenStable();
+
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('de');
   });
 });

@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { DomainsControllerService, DropdownChoice } from '../api';
+import { DomainsControllerService } from '../api/api/domains-controller.service';
+import { DropdownChoice } from '../api/model/dropdown-choice';
 // the helper is imported from its own file, not the dynamic-form barrel: these sources are
 // registered in blcks.config.ts, so a value taken from the barrel would pull every form
 // control into the initial bundle

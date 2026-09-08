@@ -1,7 +1,7 @@
 import { InjectionToken, Provider, Type } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
-import { DropdownChoice } from '../../api';
+import { DropdownChoice } from '../../api/model/dropdown-choice';
 
 /**
  * Supplies the pickable entities for an `entitylist` option: `name` is the

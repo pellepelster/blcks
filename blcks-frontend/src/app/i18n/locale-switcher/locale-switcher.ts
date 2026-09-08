@@ -38,6 +38,6 @@ export class LocaleSwitcher {
   }
 
   protected toggle(): void {
-    this.translations.choose(this.other());
+    void this.translations.choose(this.other());
   }
 }
