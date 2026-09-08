@@ -64,6 +64,20 @@ argument_specs:
         description: >-
           Directory the generated configuration is written to. Holds no state, so
           it does not belong on a data volume.
+      vector_controller_container_uid:
+        type: str
+        default: "10000"
+        description:
+          - Account the container runs as, and owner of the checkpoint directory.
+          - "Has to be the account caddy runs as: caddy creates its access log
+            C(0600), so a shipper on any other account cannot read the files it
+            exists to follow."
+      vector_controller_container_gid:
+        type: str
+        default: "10000"
+        description: >-
+          Group of vector_controller_container_uid, and the group the generated
+          configuration is readable by.
       vector_controller_stream_fields:
         type: list
         elements: str

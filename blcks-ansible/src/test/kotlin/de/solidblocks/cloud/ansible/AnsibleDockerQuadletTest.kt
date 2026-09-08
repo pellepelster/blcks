@@ -39,11 +39,16 @@ class AnsibleDockerQuadletTest {
     // Quadlets need podman 4.4 and Debian 12 ships 4.3, so these need Debian 13.
     private fun quadletVm(testbed: LibVirtVmTestbed) = testbed.createVM(image = "debian-13")
 
+    // Listens on 8080 rather than its default 80: the role runs containers as an
+    // unprivileged account, and whether a privileged port can be bound without
+    // NET_BIND_SERVICE is then a property of the container runtime's default
+    // sysctls, which is not what these tests are about.
     private val whoami =
         DockerQuadletContainer(
             name = "whoami",
             image = "docker.io/traefik/whoami:v1.10.4",
-            ports = listOf("8080:80"),
+            ports = listOf("8080:8080"),
+            command = "--port 8080",
             environment = mapOf("WHOAMI_NAME" to "hello-from-quadlet"),
         )
 
@@ -79,6 +84,51 @@ class AnsibleDockerQuadletTest {
 
         // the unit carries the environment, secrets included, so only root may read it
         ssh(vm, "sudo stat -c '%a %U' /etc/containers/systemd/whoami.container") shouldBe "600 root"
+    }
+
+    @Test
+    fun `runs the container unprivileged`(testbed: LibVirtVmTestbed) {
+        val vm = quadletVm(testbed)
+
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
+            listOf(DockerQuadletRole(listOf(whoami))),
+            notifyUrl,
+        )
+
+        // it still answers, so the defaults did not cost it anything it needed
+        get(vm.ip).statusCode() shouldBe 200
+
+        ssh(vm, "sudo podman inspect -f '{{.Config.User}}' whoami") shouldBe "10000:10000"
+        // the effective set is what a compromised process could act with
+        ssh(vm, "sudo podman inspect -f '{{.EffectiveCaps}}' whoami") shouldBe "[]"
+        ssh(vm, "sudo podman inspect -f '{{.HostConfig.SecurityOpt}}' whoami") shouldContain
+            "no-new-privileges"
+    }
+
+    @Test
+    fun `runs a container with the privileges it asks for`(testbed: LibVirtVmTestbed) {
+        val vm = quadletVm(testbed)
+
+        // NET_BIND_SERVICE is what a container binding a privileged port needs; a
+        // read-only container is the other half of what the deployed stack asks for.
+        val privileged =
+            whoami.copy(
+                capabilities = listOf("NET_BIND_SERVICE"),
+                readOnly = true,
+            )
+
+        Ansible().applyRoles(
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
+            listOf(DockerQuadletRole(listOf(privileged))),
+            notifyUrl,
+        )
+
+        get(vm.ip).statusCode() shouldBe 200
+
+        ssh(vm, "sudo podman inspect -f '{{.EffectiveCaps}}' whoami") shouldContain
+            "CAP_NET_BIND_SERVICE"
+        ssh(vm, "sudo podman inspect -f '{{.HostConfig.ReadonlyRootfs}}' whoami") shouldBe "true"
     }
 
     @Test

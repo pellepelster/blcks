@@ -5,6 +5,29 @@ Description={{ container.name }} container
 [Container]
 ContainerName={{ container.name }}
 Image={{ container.image }}
+{% set user = container.user | default(docker_quadlet_user) %}
+{% if user | length > 0 %}
+{# numeric uid:gid, not a name: the account has to exist inside the image for a
+   name to resolve, and most of these images carry none #}
+User={{ user }}
+{% endif %}
+{% if docker_quadlet_drop_capabilities | length > 0 %}
+DropCapability={{ docker_quadlet_drop_capabilities }}
+{% endif %}
+{% for capability in container.capabilities | default([]) %}
+AddCapability={{ capability }}
+{% endfor %}
+{% if container.read_only | default(false) %}
+ReadOnly=true
+{% endif %}
+{% for path in container.tmpfs | default([]) %}
+Tmpfs={{ path }}
+{% endfor %}
+{% if docker_quadlet_no_new_privileges %}
+{# quadlet's own NoNewPrivileges= key needs podman 5.0, and this role supports
+   4.4; the podman argument means the same thing on every version it supports #}
+PodmanArgs=--security-opt=no-new-privileges
+{% endif %}
 {% for port in container.ports | default([]) %}
 PublishPort={{ port }}
 {% endfor %}

@@ -314,8 +314,15 @@ dir = "{{config_root}}/blcks-cli"
 env = { BLCKS_ENV = "local" }
 run = 'go run . "$@"'
 
+[tasks."dev:base:build"]
+description = "Build the blcks-base image every image blcks builds is based on"
+run = "./gradlew :blcks-base-image:dockerBuild"
+
 [tasks."dev:controller:build"]
 description = "Build the blcks-controller image"
+# the base image carries the account the controller runs as and the JRE, and
+# `docker build` resolves it from the local daemon, so it has to exist first
+depends = ["dev:base:build"]
 run = "./gradlew :blcks-controller:dockerBuild"
 
 [tasks."dev:controller:publish:dev"]

@@ -52,24 +52,43 @@
       ansible.builtin.file:
         path: "{{ victorialogs_base_data_dir }}/data"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ victorialogs_container_uid }}"
+        group: "{{ victorialogs_container_gid }}"
         mode: "0750"
 
+    # Logs written while the container still ran as root. --from limits the change
+    # to those files, so this reports unchanged on every run after the first.
+    - name: Hand the stored logs written as root to the container account
+      ansible.builtin.command:
+        argv:
+          - chown
+          - --recursive
+          - --changes
+          - --no-dereference
+          - --from=0:0
+          - "{{ victorialogs_container_uid }}:{{ victorialogs_container_gid }}"
+          - "{{ victorialogs_base_data_dir }}/data"
+      register: victorialogs_storage_ownership
+      changed_when: victorialogs_storage_ownership.stdout | length > 0
+
+    # Group readable by the container account, which has to traverse the directory
+    # to read the configuration mounted out of it.
     - name: Ensure the configuration directory exists
       ansible.builtin.file:
         path: "{{ victorialogs_config_dir }}"
         state: directory
         owner: root
-        group: root
+        group: "{{ victorialogs_container_gid }}"
         mode: "0750"
 
+    # Mounted read only into vmauth, which no longer runs as root: the group is the
+    # container account, so 0640 still keeps the passwords off every other reader.
     - name: Install the vmauth configuration
       ansible.builtin.template:
         src: auth.yml.j2
         dest: "{{ victorialogs_config_dir }}/auth.yml"
         owner: root
-        group: root
+        group: "{{ victorialogs_container_gid }}"
         mode: "0640"
       # the rendered file carries every user's password
       no_log: true
@@ -82,12 +101,28 @@
       ansible.builtin.file:
         path: "{{ victorialogs_base_data_dir }}/caddy/{{ item }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ victorialogs_container_uid }}"
+        group: "{{ victorialogs_container_gid }}"
         mode: "0750"
       loop:
         - data
         - config
+
+    # The certificate and the account at the authority, written while caddy still
+    # ran as root. Losing them would mean a fresh account and the authority's rate
+    # limits, so they are handed over rather than recreated.
+    - name: Hand the caddy state written as root to the container account
+      ansible.builtin.command:
+        argv:
+          - chown
+          - --recursive
+          - --changes
+          - --no-dereference
+          - --from=0:0
+          - "{{ victorialogs_container_uid }}:{{ victorialogs_container_gid }}"
+          - "{{ victorialogs_base_data_dir }}/caddy"
+      register: victorialogs_caddy_ownership
+      changed_when: victorialogs_caddy_ownership.stdout | length > 0
 
     - name: Install the caddy configuration
       ansible.builtin.template:
@@ -106,6 +141,9 @@
     name: blcks.cloud.docker_quadlet
   vars:
     docker_quadlet_network: "{{ victorialogs_network }}"
+    # Unprivileged, with no capabilities and no way to gain one. Only caddy is an
+    # exception, and it says why below.
+    docker_quadlet_user: "{{ victorialogs_container_uid }}:{{ victorialogs_container_gid }}"
     docker_quadlet_containers:
       # published on the loopback next to the podman network: that port skips
       # vmauth and is unauthenticated, so an ssh tunnel to this host is what gates
@@ -132,6 +170,8 @@
           }}
         volumes:
           - "{{ victorialogs_base_data_dir }}/data:/victoria-logs-data"
+        # the storage path is the only thing it writes, and that is a bind mount
+        read_only: true
 
       # no host port: vmauth speaks plain http, and only caddy reaches it, over
       # the podman network
@@ -140,6 +180,8 @@
         command: "-auth.config=/etc/vmauth/auth.yml"
         volumes:
           - "{{ victorialogs_config_dir }}/auth.yml:/etc/vmauth/auth.yml:ro"
+        # writes nothing: it proxies, and its configuration is mounted read only
+        read_only: true
 
       # what the network sees: TLS on the VictoriaLogs port, proxied to vmauth.
       # Port 80 is for the certificate authority's http challenge and nothing else
@@ -153,6 +195,13 @@
           - "{{ victorialogs_config_dir }}/Caddyfile:/etc/caddy/Caddyfile:ro"
           - "{{ victorialogs_base_data_dir }}/caddy/data:/data"
           - "{{ victorialogs_base_data_dir }}/caddy/config:/config"
+        # /usr/bin/caddy carries cap_net_bind_service=ep, and a binary whose file
+        # capability is outside the capability set does not exec at all; port 80 for
+        # the authority's http challenge needs the capability anyway.
+        capabilities:
+          - NET_BIND_SERVICE
+        # its certificates and its auto-saved config are bind mounts
+        read_only: true
 
 # The quadlet unit does not change when a file mounted into it does, so a changed
 # user list would otherwise only take effect on the next unrelated restart. Runs

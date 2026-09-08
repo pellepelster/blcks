@@ -40,6 +40,10 @@ victorialogs_tls_internal: false
 # gates it. It exists because the vmui is not usable through vmauth, whose users
 # are scoped to the /select and /insert paths.
 victorialogs_loopback_port: 9429
+# The account the containers run as, and the owner of everything mounted into
+# them. Keep in step with docker_quadlet_user, which puts them on this uid.
+victorialogs_container_uid: "10000"
+victorialogs_container_gid: "10000"
 # Directory holding the generated vmauth configuration. On the root disk rather
 # than the data volume: it is rendered from the inventory on every run and holds
 # no state.

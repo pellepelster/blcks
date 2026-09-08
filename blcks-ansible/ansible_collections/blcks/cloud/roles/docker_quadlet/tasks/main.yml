@@ -46,6 +46,32 @@
   loop_control:
     label: "{{ item.key }}"
 
+# Both end up in the unit file verbatim, and the generator discards every unit on
+# the host over one line it cannot parse (see above). A name here would also have
+# to resolve inside the image, which for most of these images it would not.
+- name: Ensure every container account is a numeric uid and gid
+  ansible.builtin.assert:
+    that:
+      - item is match('^[0-9]+:[0-9]+\Z')
+    fail_msg: >-
+      a container account must be numeric "uid:gid" (found "{{ item }}")
+    quiet: true
+  loop: >-
+    {{ docker_quadlet_containers_normalized
+       | map(attribute='user', default=docker_quadlet_user) | select('string')
+       | reject('equalto', '') | list }}
+
+- name: Ensure every added capability is a capability name
+  ansible.builtin.assert:
+    that:
+      - item is match('^[A-Z_]+\Z')
+    fail_msg: >-
+      a capability must be a bare name such as NET_BIND_SERVICE (found "{{ item }}")
+    quiet: true
+  loop: >-
+    {{ docker_quadlet_containers_normalized
+       | map(attribute='capabilities', default=[]) | flatten }}
+
 - name: Ensure the network has a usable name
   ansible.builtin.assert:
     that:

@@ -26,6 +26,40 @@ surfaces as a failed task instead of a service that never comes up. With
 changed under an unchanged tag (e.g. a moved `latest`); otherwise the newer
 image sits idle until something else restarts the service.
 
+## Container privileges
+
+By default a container runs as uid and gid 10000 with every capability dropped
+and no way to gain one back (`no-new-privileges`). Nothing here needs to be root
+inside the container, and root inside a rootful podman container is one
+namespace away from root on the host.
+
+The account is numeric on purpose: `User=` needs an account that exists inside
+the image, and most images carry none but root. 10000 is the account the images
+blcks builds create (`blcks-base-image`), and the number the bind mounted
+directories on the host are owned by. **A directory bind mounted into a
+container has to be owned by that uid**, or the container cannot write it - the
+role does not chown anything, the role that owns the directory does.
+
+One uid for every container is what makes the mounts they share work: the
+controller writes the tenant directories caddy serves, and caddy writes the
+access log the log shipper reads. Caddy creates that log file `0600`, so a
+shipper running as any other account could not read it.
+
+Per container, `user` overrides the account, `capabilities` adds capabilities
+back after the drop, and `read_only` mounts the container's own filesystem read
+only, with `tmpfs` for the paths it still writes.
+
+Two things to know before hardening a container:
+
+- **A binary carrying a file capability will not start once that capability is
+  outside the capability set.** `caddy` has `cap_net_bind_service=ep`, and with
+  `DropCapability=ALL` alone the container dies with
+  `exec /usr/bin/caddy: operation not permitted` - not a bind error later, a
+  failure to `exec` at all. `capabilities: [NET_BIND_SERVICE]` is what fixes it.
+  `no-new-privileges` is not the cause and can stay on.
+- **An image whose files belong to group 0 needs group 0.** Keycloak's image
+  owns `/opt/keycloak` as `1000:0` with group write, so it runs as `10000:0`.
+
 ## Shared network
 
 Set `docker_quadlet_network` and the role writes a `<name>.network` quadlet
