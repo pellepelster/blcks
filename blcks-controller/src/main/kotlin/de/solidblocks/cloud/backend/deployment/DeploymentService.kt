@@ -532,6 +532,13 @@ class DeploymentService(
     }
 
     /**
+     * The deployments on [server] a destroy job is still taking down. [DeploymentDestroyJob] locks
+     * on the machine, so the server's own diff and apply stand aside while this is not empty; see
+     * [de.solidblocks.cloud.backend.server.ServerDiffJob].
+     */
+    fun destroying(server: ServerId) = deploymentsRepository.destroyingDeployments(server, adminPermissions())
+
+    /**
      * Whether the last provisioning run of the deployment went through, judged by its ansible
      * events. Null when none was recorded.
      */
