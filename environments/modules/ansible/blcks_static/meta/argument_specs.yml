@@ -8,9 +8,11 @@ argument_specs:
       - The controller serves that directory at C(static.<root domain>) through
         caddy, which mounts it read only. The controller must be told the same
         path through C(solidblocks.static-dir).
-      - The role only creates and updates. A file removed from the source is not
-        removed from the machine, so it keeps being served until it is deleted
-        by hand.
+      - The role makes the directory on the controller the same as the source.
+        It installs the new and the changed files. It also deletes the files and
+        the directories that the source does not contain. Keep nothing but the
+        static files in C(blcks_static_dir), because the role deletes all other
+        content.
     options:
       blcks_static_src:
         type: str

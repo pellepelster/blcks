@@ -90,8 +90,10 @@ there - the controller builds the route from `solidblocks.static-dir`, whose def
 that same path. Put a new file there and run `mise env:dev:ansible:run`.
 
 Only files are served: caddy answers no index document and lists no directory, so a
-request must name a file. A file removed from `static/` is not removed from the
-machine; delete it there when it must stop being served.
+request must name a file. Each run makes the directory on the machine the same as
+`static/`, so a file deleted from `static/` stops being served after the next
+`mise env:dev:ansible:run`. Keep nothing but the static files in that directory,
+because the playbook deletes all other content.
 
 ## Destroying one
 

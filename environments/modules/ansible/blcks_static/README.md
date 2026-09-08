@@ -13,7 +13,13 @@ Key behaviours:
   so a request that names no file gets a 404.
 - Everything is owned by `root` and world readable (`0644`, directories `0755`),
   because caddy only reads it.
-- Create and update only. A file removed from the source stays on the machine and
-  keeps being served; deletion is a manual operation.
+- Each run makes the directory the same as the source. The role installs the new
+  and the changed files. It also deletes the files and the directories that the
+  source does not contain, so a file deleted from the source stops being served
+  after the next run of the playbook.
+- Keep nothing but the static files in the directory. The role deletes all other
+  content, because it compares the full directory tree with the source.
+- The source is read on the control node, the installed files on the controller.
+  The role compares the two by the path of each entry relative to its own root.
 
 See `meta/argument_specs.yml` for all variables.

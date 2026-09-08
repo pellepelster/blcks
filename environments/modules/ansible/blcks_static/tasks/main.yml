@@ -19,3 +19,41 @@
     group: root
     mode: "0644"
     directory_mode: "0755"
+
+# The copy above only creates and updates, so a file dropped from the source
+# would keep being served. The tasks below list both sides and delete the
+# difference, which makes the directory a mirror of the source. `hidden` is on
+# for both listings, because a dot file left out of both would never show up as
+# a difference and would never be deleted.
+- name: List the entries in the source
+  delegate_to: localhost
+  become: false
+  ansible.builtin.find:
+    paths: "{{ blcks_static_src }}"
+    recurse: true
+    hidden: true
+    file_type: any
+  register: blcks_static_source_entries
+
+- name: List the entries installed on the controller
+  become: true
+  ansible.builtin.find:
+    paths: "{{ blcks_static_dir }}"
+    recurse: true
+    hidden: true
+    file_type: any
+  register: blcks_static_installed_entries
+
+# The two sides are compared by the path of each entry relative to its own root.
+# A directory that is gone from the source is deleted with everything below it,
+# so its files are in the loop too. To delete a path twice is not an error.
+- name: Delete the entries that are no longer in the source
+  become: true
+  ansible.builtin.file:
+    path: "{{ blcks_static_dir }}/{{ item }}"
+    state: absent
+  loop: >-
+    {{ blcks_static_installed_entries.files
+       | map(attribute='path') | map('relpath', blcks_static_dir) | list
+       | difference(blcks_static_source_entries.files
+                    | map(attribute='path') | map('relpath', blcks_static_src) | list) }}
