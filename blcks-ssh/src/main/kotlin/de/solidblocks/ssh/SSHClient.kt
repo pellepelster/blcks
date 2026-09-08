@@ -149,6 +149,13 @@ class SSHClient(
                 it.auth().verify(verifyTimeout)
             }
         } catch (e: Exception) {
+            // The client was started above, and a constructor that throws leaves no instance to
+            // call [close] on, so stopping it is this block's job. What a client outliving its
+            // failed connect leaves behind is an nio reader on a channel group nobody reaps, which
+            // surfaces later, on a thread nobody is waiting on, as an `IllegalStateException:
+            // Executor has been shut down`. An unreachable machine is health checked every few
+            // seconds, so this is the common path rather than the rare one.
+            runCatching { client.close(false).await(closeTimeout) }
             // The verifier ran and turned the key down, so whatever the library raised on the way
             // out, the reason is the identity - say so in the type. See [HostKeyMismatchException].
             pinnedVerifier?.presentedKey?.let { throw HostKeyMismatchException(host, it) }
@@ -281,13 +288,19 @@ class SSHClient(
     /**
      * The counterpart of the `start()` the client was created with, and it waits.
      *
-     * `close()` hands back a future rather than doing the work, which leaves the nio reader
-     * finishing a read whose executor is gone - an `IllegalStateException: Executor has been shut
-     * down` on a thread nobody waits on. `stop()` is `close(true).await(...)` and leaves nothing.
+     * Both halves are awaited, because a bare `close()` hands back a future rather than doing the
+     * work and leaves a client nothing ever reaps.
+     *
+     * The client is closed gracefully on top of that: closing it immediately tears the nio channel
+     * group down under reads the kernel has already been given, and their completions then land on
+     * a pool that is gone - an `IllegalStateException: Executor has been shut down` on a thread
+     * nobody waits on. A graceful close lets those finish first. The session is not closed that
+     * way, because it is ours to drop and waiting on a machine that has gone would cost the caller
+     * the timeout.
      */
     override fun close() {
         session.close(true).await(closeTimeout)
-        client.stop()
+        client.close(false).await(closeTimeout)
     }
 
     companion object {
