@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.spring.boot)
     id("io.spring.dependency-management") version "1.1.7"
     id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
+    // the standard gradle packaging plugin: `distZip` bundles the start scripts, the
+    // application jar and its runtime dependencies into one archive - the image takes it
+    application
 }
 
 // blcks-hetzner-cloud's wire model is compiled against the serialization runtime ktor 3.1.2
@@ -144,6 +147,46 @@ tasks.register("generate") {
     dependsOn("generateOpenApiDocs")
 }
 
+application {
+    mainClass = "de.solidblocks.cloud.backend.SolidblocksApplicationKt"
+}
+
+// The deliverable is always `dist.zip`, whatever the module is versioned - the same
+// name the example service under contrib/examples uses. Dropping the version also
+// takes it off the archive's single root directory, so the image has a stable path.
+tasks.named<Zip>("distZip") {
+    archiveFileName = "dist.zip"
+    archiveVersion = ""
+}
+
+// Spring Boot keeps `developmentOnly` dependencies (devtools) on the runtime classpath, so
+// `bootRun` has them, and drops them again from `bootJar`. The distribution takes the runtime
+// classpath as it is, so it has to drop them too: devtools in a deployed image brings its
+// restart class loader and the property defaults that turn caching off. Spring Boot's
+// `productionRuntimeClasspath` is the same classpath without them.
+val developmentOnlyFiles =
+    configurations.named("runtimeClasspath").get().minus(
+        configurations.named("productionRuntimeClasspath").get(),
+    )
+
+distributions {
+    main {
+        contents {
+            exclude { it.file in developmentOnlyFiles.files }
+        }
+    }
+}
+
+tasks.named<CreateStartScripts>("startScripts") {
+    classpath = files(tasks.named("jar")) + configurations.named("productionRuntimeClasspath").get()
+}
+
+// The image takes the zip, so the three other archives the `application` and spring boot
+// plugins register would only add hundreds of megabytes to every `assemble`.
+listOf("distTar", "bootDistZip", "bootDistTar").forEach { archive ->
+    tasks.named(archive) { enabled = false }
+}
+
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     systemProperty("spring.profiles.active", "local")
 }
@@ -175,7 +218,7 @@ val controllerImage = "blcks-controller:latest"
 // collections its roles reach for outside `ansible.builtin`, which the image installs.
 val ansibleRequirements = rootProject.layout.projectDirectory.file("blcks-ansible/requirements.yml")
 
-// Builds the image from the Dockerfile. The application jar and the ansible
+// Builds the image from the Dockerfile. The distribution archive and the ansible
 // requirements are copied into a build context of their own, so the context stays the
 // two files the Dockerfile reads rather than the whole module directory.
 //
@@ -189,10 +232,10 @@ tasks.register<Exec>("dockerBuild") {
     // one is built on has to have been built before it.
     dependsOn(":blcks-base-image:dockerBuild")
 
-    val bootJar = tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar")
+    val distZip = tasks.named<Zip>("distZip")
     val contextDir = layout.buildDirectory.dir("docker")
 
-    inputs.file(bootJar.flatMap { it.archiveFile })
+    inputs.file(distZip.flatMap { it.archiveFile })
     inputs.file("Dockerfile")
     inputs.file(ansibleRequirements)
     outputs.dir(contextDir)
@@ -204,7 +247,7 @@ tasks.register<Exec>("dockerBuild") {
         delete(dir)
         dir.mkdirs()
         copy {
-            from(bootJar) { rename { "blcks-controller.jar" } }
+            from(distZip)
             from("Dockerfile")
             from(ansibleRequirements)
             into(dir)

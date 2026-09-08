@@ -27,7 +27,7 @@ USER root
 # inventory names (`ansible_python_interpreter`).
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes \
-        openssh-client python3 python3-venv \
+        openssh-client python3 python3-venv unzip \
     && rm -rf /var/lib/apt/lists/*
 
 # In an environment of its own rather than in Debian's python: the pinned version
@@ -52,9 +52,14 @@ RUN ansible-galaxy collection install \
 # runtime, which falls back to `/` when it does not read the passwd entry.
 ENV HOME=/home/blcks
 
-# The application, as the single self-contained archive `bootJar` already produces -
-# nothing to unpack, and no build step of its own.
-COPY blcks-controller.jar /app/blcks-controller.jar
+# The application, as the distribution `distZip` produces: the start script in `bin/`
+# and the runtime jars in `lib/`.
+#
+# The archive is mounted rather than copied, because a `COPY` would keep it in a layer
+# of its own beside the files unpacked from it - the same hundred megabytes twice.
+RUN --mount=type=bind,source=dist.zip,target=/tmp/dist.zip \
+    unzip -q /tmp/dist.zip -d /tmp \
+    && mv /tmp/dist /app
 
 EXPOSE 8080
 
@@ -62,4 +67,4 @@ EXPOSE 8080
 # container is unprivileged even when the image does not say so.
 USER 10000:10000
 
-ENTRYPOINT ["java", "-jar", "/app/blcks-controller.jar"]
+ENTRYPOINT ["/app/bin/blcks-controller"]
