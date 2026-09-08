@@ -13,6 +13,7 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateDomainName
+import de.solidblocks.cloud.model.domains.DomainDeleteResult
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -123,6 +124,54 @@ class DomainService(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
     ): DomainEntity? = repository.assign(id, service, environment, permissions)
+
+    /**
+     * Deletes the domain and gives its name back, so a mistyped domain is not claimed for every
+     * tenant forever. Refuses while a service serves it: the message names that service and the
+     * environment it serves it in, because taking the domain off that service is what the reader
+     * has to do first.
+     *
+     * Answers false when the domain is not there, or not visible with [permissions].
+     *
+     * The activity log entry is written before the row goes. `fk_activity_log_domain` sets the
+     * reference to null on the delete, so the line stays readable under the tenant; a refusal
+     * rolls the entry back with the rest of the transaction.
+     */
+    @Transactional
+    fun delete(
+        id: DomainId,
+        permissions: ResourcePermissions,
+    ): Boolean {
+        val domain = repository.get(id, permissions) ?: return false
+
+        // A deletion starts a loss, so it is a warning and not information.
+        activityLogService.log(domain, ActivityLogSeverity.warning, "${domain.logText()} deleted")
+
+        when (val result = repository.delete(id, permissions)) {
+            DomainDeleteResult.NotFound -> return false
+            is DomainDeleteResult.Assigned ->
+                refuse(
+                    ErrorCodes.DOMAIN_IN_USE,
+                    "${domain.logText()} cannot be deleted because service " +
+                        "'${result.assignment.service.name.name}' serves it in environment " +
+                        "'${result.assignment.environment.name.name}'",
+                )
+            DomainDeleteResult.Deleted -> {}
+        }
+
+        // Waits for a run in flight: the health check writes for an entity that is now gone. A job
+        // that outlives the wait retires itself on its next fire, because its entity is not there.
+        if (!jobManager.stopAndDeleteAllJobsForEntity(domain)) {
+            logger.warn { "a job of ${domain.logText()} outlived the stop, it retires itself on its next run" }
+        }
+
+        return true
+    }
+
+    private fun refuse(
+        code: ErrorCodes,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 
     /** Takes the domain off the service and environment it was assigned to. */
     @Transactional

@@ -388,6 +388,7 @@ export const en = {
       count: plural({ one: '{count} domain', other: '{count} domains' }),
     },
     view: {
+      actions: 'Domain actions',
       subtitle: 'Serves one service in one environment.',
       errorText: 'Could not load the domain.',
       tab: {
@@ -403,6 +404,16 @@ export const en = {
       submitting: 'Adding…',
       invalidFormat: "Must be a domain name like 'example.com'.",
       failed: 'Could not add the domain.',
+    },
+    delete: {
+      action: 'Delete…',
+      title: 'Delete {domain}',
+      intro:
+        'This removes the domain from your account. Services are not changed, but nothing is served on this address any more.',
+      name: 'The name becomes free again, and anyone can register it afterwards. Add it again to get it back, if it is still free.',
+      submit: 'Delete',
+      submitting: 'Deleting…',
+      failed: 'Could not delete the domain.',
     },
     configuration: {
       errorText: 'Could not load the domain.',

@@ -82,7 +82,7 @@ bar, in the summary panel, or in a tab.
 | order                                  | navigation first (older version `←`), then edit, then deploy; edit is the one `btn-primary`, the rest are `btn-outline-secondary`   |
 | an action that is a component          | its host is a nested `btn-group` (`host: { class: 'btn-group' }`), so bootstrap joins its borders; `blcks-service-deploy` does this |
 | an action that is not always available | guard the button, not the group; the group stays where it is                                                                        |
-| a view without actions                 | projects nothing (`deployment-view`, `domain-view`)                                                                                 |
+| a view without actions                 | projects nothing (`server-view`, `environment-view`)                                                                                 |
 | a tab's own controls                   | are not entity actions and stay in the tab: the metrics window picker, the log refresh button                                       |
 
 A version page (`java-spring-version`) follows the same rule: its group holds the

@@ -17,11 +17,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
@@ -62,6 +64,31 @@ class DomainsController(
     ): DomainResponse =
         domainService.get(DomainId(id), principal.permissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    /**
+     * Deletes the domain, which gives its name back to every tenant. A domain a service still
+     * serves is refused as a validation error naming that service; taking the domain off the
+     * service goes first.
+     */
+    @Operation(operationId = "deleteDomain")
+    @DeleteMapping(value = ["/domains/{id}"])
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponses(
+        ApiResponse(responseCode = "204", description = "Domain deleted"),
+        ApiResponse(
+            responseCode = "400",
+            description = "A service still serves the domain",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun delete(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ) {
+        if (!domainService.delete(DomainId(id), principal.permissions())) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
+    }
 
     @Operation(operationId = "getDomainVerification")
     @GetMapping(value = ["/domains/{id}/verify"])

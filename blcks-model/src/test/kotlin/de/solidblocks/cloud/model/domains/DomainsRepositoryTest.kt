@@ -18,6 +18,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -144,6 +145,67 @@ class DomainsRepositoryTest
             entityStatusRepository.updateStatus(domain.id, TenantStatus.pending)
 
             repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.unknown
+        }
+
+        @Test
+        fun `delete removes the domain and gives its name back`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val other = modelTestbed.tenantFixture().tenant
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+
+            repository.delete(domain.id, adminPermissions()) shouldBe DomainDeleteResult.Deleted
+
+            repository.get(domain.id, adminPermissions()).shouldBeNull()
+            repository.existsAnywhere(DomainName("example.com")) shouldBe false
+            // the point of the hard delete: the name is claimable again, by anyone
+            repository.create(other.id, "example.com", adminPermissions()).shouldNotBeNull()
+        }
+
+        @Test
+        fun `delete takes the status and health rows with it`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+            entityStatusRepository.updateStatus(domain.id, DomainStatus.ok)
+
+            repository.delete(domain.id, adminPermissions()) shouldBe DomainDeleteResult.Deleted
+
+            // no foreign key reaches these, so only the delete itself can remove them
+            entityStatusRepository.latest(domain.id.uuid).shouldBeNull()
+        }
+
+        @Test
+        fun `delete refuses a domain a service serves and names the assignment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+            repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+
+            val result = repository.delete(domain.id, adminPermissions())
+
+            result.shouldBeInstanceOf<DomainDeleteResult.Assigned>()
+            result.assignment.service.id shouldBe fixture.service.id
+            result.assignment.environment.id shouldBe fixture.environment.id
+            repository.get(domain.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        @Test
+        fun `delete accepts the domain once it is unassigned`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+            repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+            repository.unassign(domain.id, adminPermissions())
+
+            repository.delete(domain.id, adminPermissions()) shouldBe DomainDeleteResult.Deleted
+        }
+
+        @Test
+        fun `delete answers not found for a domain outside the permissions`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val other = modelTestbed.tenantFixture().tenant
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+
+            repository.delete(domain.id, tenantPermissions(other.name)) shouldBe DomainDeleteResult.NotFound
+
+            repository.get(domain.id, adminPermissions()).shouldNotBeNull()
         }
 
         @Test
