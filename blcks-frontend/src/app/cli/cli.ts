@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 
 import { environment } from '../../environments/environment';
 import { Translations } from '../i18n';
@@ -26,6 +26,30 @@ const ARCHS: readonly CliArch[] = ['amd64', 'arm64'];
 
 /** Where the binaries sit below the static host. Written by `mise run dev:cli:build`. */
 const CLI_PATH = 'cli';
+
+/** The tab a reader whose machine cannot be read opens on. Most readers are on linux. */
+const DEFAULT_PLATFORM: CliPlatformId = 'linux';
+
+/**
+ * What {@link detectPlatform} reads off the browser. `navigator` satisfies it; a test can pass
+ * any of the three fields on their own, which is how each step is covered.
+ */
+export interface PlatformSource {
+  /** User-Agent Client Hints. Chromium only, and the one field that is not a guess. */
+  readonly userAgentData?: { readonly platform?: string };
+  /** Deprecated, and still answered by every engine: `Win32`, `MacIntel`, `Linux x86_64`. */
+  readonly platform?: string;
+  /** The last resort, because a user agent string is the one thing that is written to lie. */
+  readonly userAgent?: string;
+}
+
+/** What each operating system looks like in the fields above, most reliable field first. */
+const PLATFORM_PATTERNS: readonly (readonly [CliPlatformId, RegExp])[] = [
+  ['windows', /windows|win32|win64/i],
+  ['macos', /macos|mac os x|macintel|macintosh/i],
+  // after macos: a mac's user agent string says "like Mac OS X", never "linux"
+  ['linux', /linux|x11/i],
+];
 
 /** One downloadable binary: the file as it is served, and the address it is served under. */
 export interface CliDownload {
@@ -60,6 +84,11 @@ export interface CliPlatform {
  *
  * The commands are written for one architecture at a time, which {@link arch} selects, so
  * every command on the page can be copied and run as it stands.
+ *
+ * One operating system's instructions are shown at a time, on a tab. The page opens on the tab
+ * for the reader's own machine ({@link detectPlatform}), so the usual reader has nothing to
+ * select; the architecture holds across the tabs, because it is a property of the machine and
+ * not of the tab.
  */
 @Component({
   selector: 'blcks-cli',
@@ -68,12 +97,18 @@ export interface CliPlatform {
 })
 export class Cli {
   private readonly translations = inject(Translations);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly t = this.translations.messages;
 
   protected readonly archs = ARCHS;
 
   /** The architecture the install commands are written for. Most machines are amd64. */
   protected readonly arch = signal<CliArch>('amd64');
+
+  /** The operating system whose tab is open; the reader's own where it can be read. */
+  protected readonly platform = signal<CliPlatformId>(
+    detectPlatform(navigator) ?? DEFAULT_PLATFORM,
+  );
 
   protected readonly platforms = computed<CliPlatform[]>(() => {
     const messages = this.t().cli;
@@ -93,6 +128,49 @@ export class Cli {
       };
     });
   });
+
+  /** The one platform the panel renders. {@link PLATFORM_IDS} always holds the selection. */
+  protected readonly selectedPlatform = computed<CliPlatform>(() =>
+    this.platforms().find((entry) => entry.id === this.platform())!,
+  );
+
+  /** Opens a tab and moves the focus onto it, which is what a tab bar does with a click too. */
+  protected selectPlatform(id: CliPlatformId): void {
+    this.platform.set(id);
+    this.host.nativeElement.querySelector<HTMLElement>(`#cli-tab-${id}`)?.focus();
+  }
+
+  /**
+   * Arrow keys walk the tab bar and wrap round, Home and End go to its ends - the keys the
+   * aria tabs pattern asks for. Only the open tab is reachable with tab, so without this the
+   * other two could not be reached from the keyboard at all.
+   */
+  protected onTabKeydown(event: KeyboardEvent): void {
+    const last = PLATFORM_IDS.length - 1;
+    const current = PLATFORM_IDS.indexOf(this.platform());
+    let next: number;
+
+    switch (event.key) {
+      case 'ArrowLeft':
+        next = current === 0 ? last : current - 1;
+        break;
+      case 'ArrowRight':
+        next = current === last ? 0 : current + 1;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = last;
+        break;
+      default:
+        return;
+    }
+
+    // the arrow keys would otherwise scroll the page out from under the tab bar
+    event.preventDefault();
+    this.selectPlatform(PLATFORM_IDS[next]);
+  }
 
   /** "Download blcks-cli-linux-amd64", for the copy button and the link's aria-label. */
   protected downloadLabel(file: string): string {
@@ -128,4 +206,40 @@ function installCommands(id: CliPlatformId, binary: CliDownload): string {
     `chmod +x ${binary.file}`,
     `sudo mv ${binary.file} /usr/local/bin/blcks`,
   ].join('\n');
+}
+
+/**
+ * The operating system the browser runs on, or null where none of the three the CLI is built
+ * for can be read off it.
+ *
+ * Three steps, most reliable first, because no one field is answered by every browser:
+ *
+ * 1. `navigator.userAgentData.platform`, the User-Agent Client Hints field. Chromium only, and
+ *    the one of the three that is a stated platform rather than a string to search.
+ * 2. `navigator.platform`. Deprecated, and still answered by firefox and safari, which have no
+ *    userAgentData. `Win32`, `MacIntel`, `Linux x86_64`.
+ * 3. `navigator.userAgent`. Last, because it is the field that is rewritten - by the reader, by
+ *    an extension, by a browser that wants a site meant for another one.
+ *
+ * macOS is tested before linux: a mac's user agent string says "like Mac OS X" and never says
+ * linux, but a "X11" or "Linux" reading must not win over a mac reading in an earlier field.
+ *
+ * The architecture is not detected with it. It cannot be: `navigator.platform` says `MacIntel`
+ * on every mac, apple silicon included, and the client hint that would answer it is asked for
+ * asynchronously and by chromium alone. Both architectures stay one click apart on the page.
+ */
+export function detectPlatform(source: PlatformSource | undefined): CliPlatformId | null {
+  const readings = [source?.userAgentData?.platform, source?.platform, source?.userAgent];
+
+  for (const reading of readings) {
+    if (!reading) {
+      continue;
+    }
+    const match = PLATFORM_PATTERNS.find(([, pattern]) => pattern.test(reading));
+    if (match) {
+      return match[0];
+    }
+  }
+
+  return null;
 }

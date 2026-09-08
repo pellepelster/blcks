@@ -228,6 +228,8 @@ export const en = {
     intro:
       'The CLI opens a port on your machine and sends what it receives through a tunnel to the machine the service runs on. Download the binary for your machine, install it, and log in with it.',
     archLabel: 'Architecture',
+    /** Names the tab bar that selects the operating system the instructions are for. */
+    platformLabel: 'Operating system',
     /** Above the download links; the commands below them are for the selected architecture. */
     downloadHint: 'Download the binary for your machine:',
     /** The link's aria-label; {file} is the file name ("blcks-cli-linux-amd64"). */

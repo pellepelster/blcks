@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { Cli } from './cli';
+import { Cli, detectPlatform } from './cli';
 import { environment } from '../../environments/environment';
 
 describe('Cli', () => {
@@ -20,20 +20,43 @@ describe('Cli', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function tabs(): HTMLButtonElement[] {
+    return Array.from(element().querySelectorAll('[role="tab"]'));
+  }
+
+  function openTab(name: string): void {
+    tabs()
+      .find((tab) => tab.textContent!.trim() === name)!
+      .click();
+    fixture.detectChanges();
+  }
+
+  function openTabName(): string {
+    return tabs()
+      .find((tab) => tab.getAttribute('aria-selected') === 'true')!
+      .textContent!.trim();
+  }
+
   function downloadLinks(): HTMLAnchorElement[] {
     return Array.from(element().querySelectorAll('a[download]'));
   }
 
-  function snippets(): string[] {
-    return Array.from(element().querySelectorAll('.terminal__body pre')).map(
-      (node) => node.textContent!,
-    );
+  function snippet(): string {
+    return element().querySelector('.terminal__body pre')!.textContent!;
+  }
+
+  /** Reads something off each operating system's tab in turn, in tab order. */
+  function acrossTabs<T>(read: () => T[]): T[] {
+    return ['Linux', 'macOS', 'Windows'].flatMap((name) => {
+      openTab(name);
+      return read();
+    });
   }
 
   // One link per operating system and architecture, which is what `mise run dev:cli:build`
   // builds. A missing one would leave a machine with nothing to download.
   it('offers every binary the build produces', () => {
-    expect(downloadLinks().map((link) => link.textContent!.trim())).toEqual([
+    expect(acrossTabs(() => downloadLinks().map((link) => link.textContent!.trim()))).toEqual([
       'blcks-cli-linux-amd64',
       'blcks-cli-linux-arm64',
       'blcks-cli-darwin-amd64',
@@ -48,7 +71,7 @@ describe('Cli', () => {
   it('builds the addresses from the environment download base', () => {
     const base = environment.cliDownloadBaseUrl;
 
-    expect(downloadLinks().map((link) => link.getAttribute('href'))).toEqual([
+    expect(acrossTabs(() => downloadLinks().map((link) => link.getAttribute('href')))).toEqual([
       `${base}/cli/blcks-cli-linux-amd64`,
       `${base}/cli/blcks-cli-linux-arm64`,
       `${base}/cli/blcks-cli-darwin-amd64`,
@@ -61,8 +84,8 @@ describe('Cli', () => {
   // The commands are meant to be copied and run as they stand, so they carry the same address
   // the links do, and they end with the binary on the path under the name it is called by.
   it('installs the binary under the name the CLI is called by', () => {
-    const [linux, macos, windows] = snippets();
     const base = environment.cliDownloadBaseUrl;
+    const [linux, macos, windows] = acrossTabs(() => [snippet()]);
 
     expect(linux).toContain(`curl -fLO ${base}/cli/blcks-cli-linux-amd64`);
     expect(linux).toContain('chmod +x blcks-cli-linux-amd64');
@@ -78,21 +101,115 @@ describe('Cli', () => {
     expect(windows).not.toContain('chmod');
   });
 
+  // A reader reads one machine's instructions. The other two are off the page rather than
+  // below it, so nothing that is not for this machine can be copied by accident.
+  it('shows one operating system at a time', () => {
+    openTab('macOS');
+
+    expect(element().querySelectorAll('[role="tabpanel"]')).toHaveLength(1);
+    expect(tabs().map((tab) => tab.getAttribute('aria-selected'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    expect(snippet()).toContain('blcks-cli-darwin-amd64');
+  });
+
   // amd64 is offered first because most machines are amd64; an arm reader picks the other and
-  // every command on the page follows, so nothing has to be edited by hand after a copy.
-  it('rewrites the commands for the selected architecture', () => {
-    const toggle = Array.from(element().querySelectorAll('button')).find(
-      (button) => button.textContent!.trim() === 'arm64',
-    )!;
-    toggle.click();
+  // every command on the page follows, so nothing has to be edited by hand after a copy. The
+  // choice is the machine's, not the tab's, so it holds when another tab is opened.
+  it('rewrites the commands for the selected architecture, on every tab', () => {
+    openTab('Linux');
+    Array.from(element().querySelectorAll('button'))
+      .find((button) => button.textContent!.trim() === 'arm64')!
+      .click();
     fixture.detectChanges();
 
-    const [linux, , windows] = snippets();
-    expect(linux).toContain('blcks-cli-linux-arm64');
-    expect(linux).not.toContain('blcks-cli-linux-amd64');
-    expect(windows).toContain('blcks-cli-windows-arm64.exe');
+    expect(snippet()).toContain('blcks-cli-linux-arm64');
+    expect(snippet()).not.toContain('blcks-cli-linux-amd64');
+
+    openTab('Windows');
+    expect(snippet()).toContain('blcks-cli-windows-arm64.exe');
 
     // the links are not a choice of one: both architectures stay downloadable
-    expect(downloadLinks()).toHaveLength(6);
+    expect(downloadLinks()).toHaveLength(2);
+  });
+
+  // Only the open tab can be reached with the tab key, which is the tabs pattern; without the
+  // arrow keys the other two could not be reached from the keyboard at all.
+  it('walks the tab bar with the arrow keys, and wraps round', () => {
+    openTab('Linux');
+    expect(tabs().map((tab) => tab.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+
+    tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    fixture.detectChanges();
+    expect(openTabName()).toBe('macOS');
+
+    tabs()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    fixture.detectChanges();
+    expect(openTabName()).toBe('Linux');
+
+    // the first tab's left is the last tab, so the bar has no dead end
+    tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    fixture.detectChanges();
+    expect(openTabName()).toBe('Windows');
+
+    tabs()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    fixture.detectChanges();
+    expect(openTabName()).toBe('Linux');
+  });
+
+  // The usual reader has nothing to select, because the page opened on their own machine.
+  it('opens on the tab for the machine the browser runs on', () => {
+    const headings: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows' };
+    const expected = headings[detectPlatform(navigator) ?? 'linux'];
+
+    expect(openTabName()).toBe(expected);
+  });
+});
+
+describe('detectPlatform', () => {
+  // Chromium answers the client hint, and it is a stated platform rather than a string that
+  // has to be searched, so it is read before the two fields that are guesses.
+  it('reads the user agent client hint first', () => {
+    expect(
+      detectPlatform({
+        userAgentData: { platform: 'macOS' },
+        platform: 'Win32',
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      }),
+    ).toBe('macos');
+  });
+
+  // firefox and safari have no userAgentData, and both still answer navigator.platform
+  it('falls back to the platform every engine answers', () => {
+    expect(detectPlatform({ platform: 'Win32' })).toBe('windows');
+    expect(detectPlatform({ platform: 'MacIntel' })).toBe('macos');
+    expect(detectPlatform({ platform: 'Linux x86_64' })).toBe('linux');
+    expect(detectPlatform({ platform: 'Linux aarch64' })).toBe('linux');
+  });
+
+  // last, because a user agent string is the field that gets rewritten
+  it('falls back to the user agent string', () => {
+    expect(detectPlatform({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })).toBe(
+      'windows',
+    );
+    expect(detectPlatform({ userAgent: 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64)' })).toBe('linux');
+  });
+
+  // a mac says "like Mac OS X" and never says linux, but the X11 reading must not win first
+  it('does not read a mac as linux', () => {
+    expect(
+      detectPlatform({
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+      }),
+    ).toBe('macos');
+  });
+
+  // the caller opens the default tab on null; guessing wrong would be worse than not guessing
+  it('answers null where the machine cannot be read', () => {
+    expect(detectPlatform(undefined)).toBeNull();
+    expect(detectPlatform({})).toBeNull();
+    expect(detectPlatform({ platform: '', userAgent: 'Mozilla/5.0 (PlayStation 5)' })).toBeNull();
   });
 });
