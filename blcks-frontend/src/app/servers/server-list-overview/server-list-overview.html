@@ -1,0 +1,35 @@
+<blcks-resource-list-section
+  [title]="t().servers.listOverview.title"
+  [subtitle]="subtitle()"
+  [loading]="servers.loading()"
+  [error]="servers.error()"
+  [empty]="servers.value().length === 0"
+  [errorText]="t().servers.listOverview.errorText"
+  [emptyText]="t().servers.listOverview.emptyText"
+>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().servers.list.column.serverType }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (server of servers.value(); track server.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/servers', server.id]"
+          >
+            {{ server.name }}
+          </a>
+        </td>
+        <td class="font-mono text-secondary">{{ server.serverType }}</td>
+        <td blcksStatusCell [status]="server.status" [tone]="server.statusTone"></td>
+        <td blcksHealthCell [health]="server.health"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-section>

@@ -54,6 +54,18 @@
   border: 1px solid currentColor;
 }
 
+/* a service type below its parent: indented, and its marker smaller so the
+   nesting reads even when the parent is not the active item */
+.nav-sub-item {
+  padding-left: 26px;
+  font-size: 0.8rem;
+}
+
+.nav-sub-item .nav-square {
+  width: 5px;
+  height: 5px;
+}
+
 .nav-item:hover {
   background: var(--bs-secondary-bg);
   color: var(--bs-emphasis-color);

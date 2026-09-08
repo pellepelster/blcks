@@ -1,43 +1,75 @@
 ---
 argument_specs:
   main:
-    short_description: Mount a block device as the host's storage volume.
+    short_description: Prepare the host's storage roots.
     description:
       - Creates a filesystem on the given device unless it already carries one,
-        and mounts it persistently (via C(/etc/fstab)) at the mount point.
-      - An existing filesystem is never overwritten, so applying the role to a
-        host whose volume already holds data leaves that data untouched.
+        and mounts it persistently (via C(/etc/fstab)) at C(storage_volume_dir).
+      - Creates C(data) and C(backup) below each root - live data and backup
+        repositories never share a parent (see doc/architecture/STORAGE.md).
+      - An existing filesystem is never overwritten and an existing directory is
+        never replaced, so applying the role to a host whose storage already holds
+        data leaves that data untouched.
+      - Sets the facts C(storage_volume_data_dir), C(storage_volume_backup_dir),
+        C(storage_local_data_dir) and C(storage_local_backup_dir). Other roles take
+        their paths from those rather than joining C(/data) on themselves.
     options:
-      storage_device:
+      storage_volume_device:
         type: str
         required: true
         description: >-
-          Block device to mount, e.g. C(/dev/disk/by-id/scsi-0HC_Volume_123). Prefer
-          a stable by-id path over C(/dev/sdX), which may change across reboots.
-      storage_mount_point:
+          Block device to mount at C(storage_volume_dir), e.g.
+          C(/dev/disk/by-id/scsi-0HC_Volume_123); prefer a stable by-id path over
+          C(/dev/sdX), which may change across reboots. Required: a machine's volume
+          storage is not optional, and a root that is silently a directory on the
+          local disk is the failure this prevents.
+      storage_volume_dir:
         type: str
-        default: /mount/storage
-        description: Directory the device is mounted at.
-      storage_filesystem:
+        required: true
+        description: >-
+          Directory the device is mounted at. Must not lie inside
+          C(storage_local_dir) or vice versa. Required: the storage roots are the
+          caller's layout, and a role that defaults one builds a path of its own -
+          spelled a second time beside the one every other path is derived from.
+      storage_local_dir:
+        type: str
+        required: true
+        description: >-
+          Directory for data that stays on the host's local disk. Must not lie
+          inside C(storage_volume_dir) or vice versa. Required for the same reason
+          as C(storage_volume_dir).
+      storage_volume_filesystem:
         type: str
         default: ext4
         choices:
           - ext4
           - xfs
         description: Filesystem created on the device when it does not have one yet.
-      storage_mount_options:
+      storage_volume_mount_options:
         type: str
         default: defaults,noatime
         description: Mount options written to C(/etc/fstab).
       storage_owner:
         type: str
         default: root
-        description: Owner of the mount point.
+        description: Owner of the roots and the directories below them.
       storage_group:
         type: str
         default: root
-        description: Group of the mount point.
+        description: Group of the roots and the directories below them.
       storage_mode:
         type: str
         default: "0755"
-        description: Permissions of the mount point.
+        description: Permissions of the roots and the directories below them.
+      storage_local_snapshot:
+        type: bool
+        default: false
+        description: >-
+          Migration switch for hosts whose local storage is ephemeral. When
+          true, the content of C(storage_local_dir) is copied to
+          C(storage_volume_dir)/snapshot preserving file attributes, and a
+          separate checksum pass verifies the snapshot is byte identical; the
+          run fails when that snapshot directory already exists, so a snapshot
+          is never overwritten. When false and C(storage_local_dir) is empty or
+          missing, an existing snapshot is restored into it and verified the
+          same way; a local directory that holds data is never touched.

@@ -1,13 +1,12 @@
 <blcks-resource-list-page
   [title]="t().servers.list.title"
   [subtitle]="t().servers.list.subtitle"
-  [loading]="loading()"
-  [error]="loadError()"
+  [loading]="data.loading()"
+  [error]="data.error()"
   [empty]="servers().length === 0"
   [errorText]="t().servers.list.errorText"
   [emptyText]="t().servers.list.emptyText"
 >
-  <a pageAction routerLink="add" class="btn btn-primary">+ {{ t().servers.list.action }}</a>
   <thead>
     <tr>
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
@@ -17,106 +16,27 @@
       <th scope="col" class="label-mono text-end">{{ t().servers.list.column.memory }}</th>
       <th scope="col" class="label-mono text-end">{{ t().servers.list.column.disk }}</th>
       <th scope="col" class="label-mono">{{ t().servers.list.column.deployment }}</th>
-      <th scope="col" class="label-mono">
-        <span class="visually-hidden">{{ t().common.actions }}</span>
-      </th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
   </thead>
   <tbody>
     @for (server of servers(); track server.id) {
       <tr>
-        <td class="font-mono fw-semibold">{{ server.name }}</td>
+        <td>
+          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[server.id]">
+            {{ server.name }}
+          </a>
+        </td>
         <td class="font-mono text-secondary">{{ server.providerType }}</td>
         <td class="font-mono text-secondary">{{ server.serverType }}</td>
         <td class="font-mono text-end">{{ server.cpus }}</td>
         <td class="font-mono text-end">{{ formatMemory(server.memory) }}</td>
         <td class="font-mono text-end">{{ formatDisk(server) }}</td>
-        <td class="font-mono text-secondary">{{ server.deployment?.resourceId ?? '-' }}</td>
-        <td class="text-end">
-          @if (server.environmentId) {
-            @if (server.deployment) {
-              <button
-                type="button"
-                class="btn btn-sm btn-outline-secondary"
-                [disabled]="submitting()"
-                (click)="unassign(server)"
-              >
-                {{ t().servers.list.assign.unassign }}
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="btn btn-sm btn-outline-primary"
-                [disabled]="submitting()"
-                (click)="openAssign(server)"
-              >
-                {{ t().servers.list.assign.action }}
-              </button>
-            }
-          }
-        </td>
+        <td class="font-mono text-secondary">{{ deploymentLabel(server) }}</td>
+        <td blcksStatusCell [status]="server.status" [tone]="server.statusTone"></td>
+        <td blcksHealthCell [health]="server.health"></td>
       </tr>
     }
   </tbody>
 </blcks-resource-list-page>
-
-@if (assigning(); as server) {
-  <div class="modal d-block" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{{ t().servers.list.assign.title }}</h5>
-          <button
-            type="button"
-            class="btn-close"
-            (click)="cancelAssign()"
-            [attr.aria-label]="t().common.close"
-          ></button>
-        </div>
-        <div class="modal-body">
-          <blcks-form-errors [errors]="errors()" />
-          @if (candidateDeployments().length === 0) {
-            <p class="text-muted mb-0">
-              {{ withServer(t().servers.list.assign.noneAvailable, server.name) }}
-            </p>
-          } @else {
-            <p>{{ withServer(t().servers.list.assign.prompt, server.name) }}</p>
-            <div class="option-list">
-              @for (deployment of candidateDeployments(); track deployment.id) {
-                <button
-                  type="button"
-                  class="option"
-                  [class.selected]="selectedDeployment()?.id === deployment.id"
-                  (click)="selectDeployment(deployment)"
-                >
-                  <span class="fw-semibold">{{ deployment.service.name }}</span>
-                  <span class="font-mono text-secondary">{{ versionLabel(deployment) }}</span>
-                  <span class="ms-auto label-mono">{{ deployment.resourceId }}</span>
-                </button>
-              }
-            </div>
-          }
-        </div>
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            [disabled]="submitting()"
-            (click)="cancelAssign()"
-          >
-            {{ t().common.cancel }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            [disabled]="submitting() || !selectedDeployment()"
-            (click)="confirmAssign()"
-          >
-            {{ submitting() ? t().servers.list.assign.submitting : t().servers.list.assign.title }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="modal-backdrop fade show"></div>
-}

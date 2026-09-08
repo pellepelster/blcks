@@ -84,14 +84,12 @@ export class I18nStories {
   protected readonly subtitles = computed(() => {
     const messages = this.translations.messages();
     return [
-      { key: 'servers.add.subtitle', title: 'Add server', text: messages.servers.add.subtitle },
       {
         key: 'deployments.wizard.subtitle',
         title: 'New deployment',
         text: messages.deployments.wizard.subtitle,
       },
       { key: 'domains.view.subtitle', title: 'example.com', text: messages.domains.view.subtitle },
-      { key: 'pages.view.subtitle', title: 'my-site', text: messages.pages.view.subtitle },
       {
         key: 'services.wizard.subtitle',
         title: 'Create service',

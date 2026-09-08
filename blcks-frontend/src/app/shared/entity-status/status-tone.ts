@@ -3,7 +3,7 @@
  * package's components.scss): each tone has a pill class (`status-<tone>`) and a
  * text color class (`status-text-<tone>`).
  */
-export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';
+export type StatusTone = 'running' | 'provisioning' | 'degraded' | 'failed' | 'stopped';
 
 /**
  * The classification the backend ships next to a status, as `statusTone` (see
@@ -12,10 +12,17 @@ export type StatusTone = 'running' | 'provisioning' | 'failed' | 'stopped';
  * by the tone and leaves the value to the label pipe. Adding an entity status is then
  * an i18n entry, never a color decision made twice.
  */
-export type EntityStatusTone = 'ok' | 'working' | 'error' | 'unknown';
+export type EntityStatusTone = 'ok' | 'pending' | 'working' | 'error' | 'unknown';
 
+/**
+ * A status colour says whether work is going on, a health colour says whether the thing answers.
+ * So `ok` - the diff found nothing to do - is as quiet as `unknown`: painted green it read as a
+ * second health, beside the real one, saying the same thing for a different reason.
+ */
 const TONE_COLORS: Record<EntityStatusTone, StatusTone> = {
-  ok: 'running',
+  ok: 'stopped',
+  // work outstanding, nothing doing it yet - apart from the amber of work in flight
+  pending: 'degraded',
   working: 'provisioning',
   error: 'failed',
   unknown: 'stopped',
@@ -25,6 +32,8 @@ const HEALTH_TONES: Record<string, StatusTone> = {
   healthy: 'running',
   unhealthy: 'failed',
   unknown: 'stopped',
+  // the type takes no readings at all; the backend tells the two apart, see `reportedHealth`
+  not_checked: 'stopped',
   // per-DNS-entry health on the domain verify tab
   OK: 'running',
   MISSING: 'failed',

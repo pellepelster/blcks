@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.backend.resourcegroup
 
-import de.solidblocks.cloud.backend.error.throwIfInvalid
-import de.solidblocks.cloud.backend.validation.validateName
+import de.solidblocks.base.entities.ResourceGroupName
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntity
 import de.solidblocks.cloud.model.resourcegroups.ResourceGroupsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions

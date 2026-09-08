@@ -4,19 +4,49 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { PageList } from './page-list';
-import { PageResponse } from '../../api';
+import { PageResponse, ServiceEnvironmentStatusResponse } from '../../api';
+
+/**
+ * What the one environment of a deployed page reports. A page takes no health readings, so the
+ * backend reports `not_checked` rather than an `unknown` nobody will ever answer.
+ */
+const ENVIRONMENT_STATUS: ServiceEnvironmentStatusResponse[] = [
+  {
+    deployment: 'dep-1',
+    environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
+    version: 1,
+    status: 'idle',
+    statusTone: 'ok',
+    health: 'not_checked',
+    healthTimestamp: '2026-08-09T11:00:00Z',
+    statusTimestamp: '2026-08-09T11:00:00Z',
+  },
+];
 
 /** The publish coordinates and service attributes every page response carries. */
 function publish(name: string) {
   return {
     type: 'pages',
+    capabilities: {
+      requiresServer: false,
+      supportsTakeout: true,
+      supportsHealthCheck: false,
+      supportsSecretRotation: false,
+    },
+    environmentStatus: ENVIRONMENT_STATUS,
     created: '2026-08-09T10:00:00Z',
     domains: [],
-    bucket: `tenant1-${name}`,
+    environments: [
+      {
+        environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+        bucket: `tenant1-default-${name}`,
+        endpoints: ['http://my-site.tenant1.blcks.local'],
+        deployed: true,
+        accessKey: 'the-access-key',
+        secretKey: 'the-secret-key',
+      },
+    ],
     s3Endpoint: 'http://s3.blcks.local',
-    accessKey: `${name}-access-key`,
-    secretKey: `${name}-secret-key`,
-    endpoints: ['http://my-site.tenant1.blcks.local'],
   };
 }
 
@@ -42,7 +72,9 @@ describe('PageList', () => {
     httpTesting.expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages')).flush(pages);
   }
 
-  it('lists the pages returned by the API with their colored status', () => {
+  // the column names the environments the page is deployed in; a page takes no health readings,
+  // which the backend reports as `not_checked` rather than as an unknown nobody will answer
+  it('lists the pages returned by the API with the environments they run in', () => {
     const el = render(() =>
       flushList([
         {
@@ -65,8 +97,12 @@ describe('PageList', () => {
     );
     expect(el.textContent).toContain('blog');
     expect(el.textContent).toContain('docs');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
-    expect(el.querySelector('.status-text-failed')?.textContent).toContain('error');
+    const chips = [...el.querySelectorAll('.env-chips .status')];
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default', 'default']);
+    // a page takes no health readings and its rollout has nothing to do: the chip has nothing to
+    // say and is grey rather than green, and says so on hover
+    expect(chips[0].className).toContain('status-stopped');
+    expect(chips[0].getAttribute('title')).toBe('v1 · idle · not checked');
   });
 
   it('offers to add a page through the preselected service wizard', () => {

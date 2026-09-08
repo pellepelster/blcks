@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.model.resourcegroups
 
+import de.solidblocks.base.entities.ResourceGroupName
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.ResourceGroupName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName

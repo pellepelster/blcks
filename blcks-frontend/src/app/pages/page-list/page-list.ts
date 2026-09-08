@@ -1,17 +1,21 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { PagesControllerService, PageResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, loaded, ResourceListPage, StatusCell } from '../../shared';
+import { ResourceListPage, ServiceEnvironmentsCell, loaded, serviceListTitle } from '../../shared';
 
 @Component({
   selector: 'blcks-page-list',
-  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell],
+  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell],
   templateUrl: './page-list.html',
 })
 export class PageList {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
+  /** "pages services", named the way a reader knows the type. */
+  protected readonly title = computed(() => serviceListTitle(this.translations, 'pages'));
 
   protected readonly pages = loaded<PageResponse[]>(inject(PagesControllerService).listPages(), []);
 }

@@ -3,11 +3,18 @@ import { RouterLink } from '@angular/router';
 
 import { DeploymentResponse, DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, loaded, ResourceListPage, StatusCell } from '../../shared';
+import { isActiveDeployment } from '../../services/service-environments';
+import {
+  HealthCell,
+  ResourceListPage,
+  ServiceTypeLabelPipe,
+  StatusCell,
+  loaded,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-deployment-list',
-  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell],
+  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell, ServiceTypeLabelPipe],
   templateUrl: './deployment-list.html',
 })
 export class DeploymentList {
@@ -18,17 +25,11 @@ export class DeploymentList {
     [],
   );
 
-  // Only the current (non-superseded) deployment of each service, newest first.
+  /** Only the current deployment of each service, newest first. */
   protected readonly active = computed(() =>
     this.deployments
       .value()
-      .filter((deployment) => !deployment.supersededBy)
+      .filter(isActiveDeployment)
       .sort((a, b) => b.created.localeCompare(a.created)),
   );
-
-  protected serversLabel(deployment: DeploymentResponse): string {
-    return deployment.servers.length === 0
-      ? '-'
-      : deployment.servers.map((server) => server.resourceId).join(', ');
-  }
 }

@@ -2,42 +2,42 @@ package de.solidblocks.cloud.backend.takeout
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
-import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.EnvironmentName
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.LogsAccountId
+import de.solidblocks.base.entities.LogsProjectId
+import de.solidblocks.base.entities.ResourceGroupId
+import de.solidblocks.base.entities.ResourceGroupName
+import de.solidblocks.base.entities.ResourceGroupResourceId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceName
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
-import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.manifest
+import de.solidblocks.cloud.controller.services.pages.PagesService
+import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.DeploymentName
-import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.HealthId
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.ServiceName
-import de.solidblocks.cloud.model.entities.ServiceResourceId
-import de.solidblocks.cloud.model.entities.StatusId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
-import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
-import de.solidblocks.cloud.model.resourcegroups.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.detachedHealth
+import de.solidblocks.cloud.model.detachedStatus
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
+import de.solidblocks.cloud.model.environments.EnvironmentStatus
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
-import de.solidblocks.cloud.model.services.ServiceEntityReference
 import de.solidblocks.cloud.model.services.ServiceStatus
-import de.solidblocks.cloud.model.status.HealthEntity
-import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import de.solidblocks.core.secret.SecretService
@@ -61,6 +61,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
@@ -80,16 +81,18 @@ class PagesServiceTakeoutTest {
 
     private val tenantService = mock(TenantService::class.java)
 
+    private val environmentService = mock(EnvironmentService::class.java)
+
     private val service =
         PagesService(
-            mock(DeploymentService::class.java),
             mock(CaddyProxyManager::class.java),
             serviceService,
-            mock(EnvironmentService::class.java),
+            environmentService,
             tenantService,
             mock(SecretService::class.java),
             mock(DomainService::class.java),
             storage,
+            mock(ServiceEnvironmentsRepository::class.java),
         )
 
     private val target get() = directory.resolve("takeout.zip")
@@ -98,7 +101,7 @@ class PagesServiceTakeoutTest {
 
     private fun storedObject(content: String) = StoredObject(objectInfo("x")) { content.byteInputStream() }
 
-    /** The page being taken out; its bucket is `acme-blog`. */
+    /** The page being taken out; its bucket is `acme-default-blog`. */
     private val page = page("acme", "blog")
 
     /**
@@ -110,7 +113,14 @@ class PagesServiceTakeoutTest {
         hostPages(page)
     }
 
-    private fun takeOut() = service.createTakeout(deployment(page), target, adminPermissions())
+    // the manager fills an archive it is handed; the job normally opens that archive on the
+    // blob store, this test opens it on a temp file so the entries can be read back
+    private fun takeOut() = takeOut(page)
+
+    private fun takeOut(page: Page) =
+        Files.newOutputStream(target).use { out ->
+            writeTakeoutZip(out) { zip -> service.createTakeout(deployment(page), zip, adminPermissions()) }
+        }
 
     private fun entries() = ZipFile(target.toFile()).use { zip -> zip.entries().toList().map { it.name } }
 
@@ -154,7 +164,7 @@ class PagesServiceTakeoutTest {
     @Test
     fun `a page that was never published takes out an empty archive rather than failing`() {
         `when`(storage.listObjects(anyString(), isNull(), isNull(), isNull(), anyInt()))
-            .thenThrow(NoSuchBucketException("acme-blog"))
+            .thenThrow(NoSuchBucketException("acme-default-blog"))
 
         takeOut()
 
@@ -174,17 +184,18 @@ class PagesServiceTakeoutTest {
 
     @Test
     fun `a bucket a second tenant's page also claims fails the takeout instead of exporting it`() {
-        // 'acme-my-site' reads as tenant 'acme' page 'my-site' just as well as tenant
-        // 'acme-my' page 'site', and a tenant name is picked at registration - so the
-        // second one is an attacker's to choose. Exporting whichever page the name
-        // happens to resolve to first would hand one tenant's files to the other.
+        // 'acme-default-my-site' reads as tenant 'acme' environment 'default' page 'my-site'
+        // just as well as tenant 'acme-default' environment 'my' page 'site', and a tenant
+        // name is picked at registration - so the second one is an attacker's to choose.
+        // Exporting whichever page the name happens to resolve to first would hand one
+        // tenant's files to the other.
         val mine = page("acme", "my-site")
-        val theirs = page("acme-my", "site")
+        val theirs = page("acme-default", "site", environmentName = "my")
         hostPages(mine, theirs)
 
         shouldThrow<IllegalStateException> {
-            service.createTakeout(deployment(mine), target, adminPermissions())
-        }.message shouldContain "does not unambiguously own its bucket 'acme-my-site'"
+            takeOut(mine)
+        }.message shouldContain "does not unambiguously own its bucket 'acme-default-my-site'"
 
         verify(storage, never()).listObjects(anyString(), isNull(), isNull(), isNull(), anyInt())
     }
@@ -200,14 +211,18 @@ class PagesServiceTakeoutTest {
     }
 
     private fun encoded(key: String) =
-        de.solidblocks.s3.storage.FilesystemStorageBackend
+        de.solidblocks.s3.storage.BinaryStorageS3Backend
             .encodeToken(key)
 
     private fun <T> eq(value: T): T = org.mockito.ArgumentMatchers.eq(value)
 
-    /** A page service together with the tenant it belongs to - both sides of its bucket name. */
+    /**
+     * A page service together with the tenant and the environment it publishes through -
+     * the three parts of its bucket name.
+     */
     private data class Page(
         val tenant: TenantEntity,
+        val environment: EnvironmentEntity,
         val service: ServiceEntity,
     )
 
@@ -216,28 +231,48 @@ class PagesServiceTakeoutTest {
             id = TenantId(UUID.randomUUID()),
             name = TenantName(name),
             resourceId = TenantResourceId("tenant-$name"),
+            logsAccountId = LogsAccountId(1),
             health = health(),
-            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), TenantStatus.ok, NOW),
+            status = detachedStatus(TenantStatus.ok, timestamp = NOW),
             resourceGroups = emptyList(),
             environments = emptyList(),
         )
 
+    private fun environment(
+        tenant: TenantEntity,
+        name: String,
+    ) = EnvironmentEntity(
+        id = EnvironmentId(UUID.randomUUID()),
+        name = EnvironmentName(name),
+        resourceId = EnvironmentResourceId("environment1"),
+        logsProjectId = LogsProjectId(1),
+        health = health(),
+        status = detachedStatus(EnvironmentStatus.ok, timestamp = NOW),
+        tenant = tenant.toReference(),
+        publicDefault = true,
+        created = NOW,
+    )
+
     private fun page(
         tenant: TenantEntity,
         name: String,
+        environmentName: String = "default",
     ): Page {
         val id = ServiceId(UUID.randomUUID())
         return Page(
             tenant,
+            environment(tenant, environmentName),
             ServiceEntity(
                 id = id,
                 name = ServiceName(name),
                 resourceId = ServiceResourceId("service-${id.uuid}"),
                 health = health(),
-                status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), ServiceStatus.ok, NOW),
+                status = detachedStatus(ServiceStatus.ok, timestamp = NOW),
                 type = PagesService.TYPE,
+                version = 0,
                 created = NOW,
                 updated = null,
+                deleted = null,
                 resourceGroup = resourceGroup(tenant),
             ),
         )
@@ -246,7 +281,8 @@ class PagesServiceTakeoutTest {
     private fun page(
         tenantName: String,
         pageName: String,
-    ) = page(tenant(tenantName), pageName)
+        environmentName: String = "default",
+    ) = page(tenant(tenantName), pageName, environmentName)
 
     /** Makes [pages] the pages the lookups behind `pageForBucket` find. */
     private fun hostPages(vararg pages: Page) {
@@ -255,10 +291,12 @@ class PagesServiceTakeoutTest {
             `when`(tenantService.getByName(tenant.name, adminPermissions())).thenReturn(tenant)
             `when`(serviceService.listByType(tenant.id, PagesService.TYPE, tenantPermissions(tenant.name)))
                 .thenReturn(hosted.map { it.service })
+            `when`(environmentService.list(tenant.id, tenantPermissions(tenant.name)))
+                .thenReturn(hosted.map { it.environment }.distinctBy { it.name })
         }
     }
 
-    private fun health() = HealthEntity(HealthId(UUID.randomUUID()), UUID.randomUUID(), HealthStatus.healthy, NOW)
+    private fun health() = detachedHealth(timestamp = NOW)
 
     private fun resourceGroup(tenant: TenantEntity) =
         ResourceGroupEntityReference(
@@ -274,28 +312,24 @@ class PagesServiceTakeoutTest {
         return DeploymentEntity(
             id = DeploymentId(UUID.randomUUID()),
             resourceId = DeploymentResourceId("deploy000001"),
-            name = DeploymentName("deploy000001"),
             service =
                 ServiceEntityReference(
                     page.service.id,
                     page.service.resourceId,
                     page.service.name,
                     PagesService.TYPE,
+                    0,
                     resourceGroup,
                 ),
-            servers = emptyList(),
+            instances = emptyList(),
             version = 1,
             supersededBy = null,
-            environment =
-                EnvironmentEntityReference(
-                    EnvironmentId(UUID.randomUUID()),
-                    EnvironmentResourceId("environment1"),
-                    EnvironmentName("default"),
-                    tenant,
-                ),
+            environment = page.environment.toReference(),
             created = NOW,
+            deletionRequested = null,
+            deleted = null,
             health = health(),
-            status = StatusEntity(StatusId(UUID.randomUUID()), UUID.randomUUID(), DeploymentStatus.ok, NOW),
+            status = detachedStatus(DeploymentStatus.idle, timestamp = NOW),
         )
     }
 

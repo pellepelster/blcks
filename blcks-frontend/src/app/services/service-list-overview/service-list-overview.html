@@ -14,8 +14,7 @@
     <tr>
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
-      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
-      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.environments }}</th>
     </tr>
   </thead>
   <tbody>
@@ -24,14 +23,14 @@
         <td>
           <a
             class="font-mono fw-semibold text-decoration-none"
-            [routerLink]="['/', service.type, service.id]"
+            [routerLink]="['/services', service.type, service.id]"
           >
             {{ service.name }}
           </a>
         </td>
-        <td class="font-mono text-secondary">{{ service.type }}</td>
-        <td blcksStatusCell [status]="service.status" [tone]="service.statusTone"></td>
-        <td blcksHealthCell [health]="service.health"></td>
+        <td class="text-secondary">{{ service.type | serviceTypeLabel }}</td>
+        <!-- What the rollouts report, not the service entity's own pair, which is a constant. -->
+        <td blcksServiceEnvironmentsCell [environments]="service.environmentStatus"></td>
       </tr>
     }
   </tbody>

@@ -1,0 +1,56 @@
+@let oauth = kcContext.oauth;
+@let url = kcContext.url;
+
+<ng-template #headerNode>
+    {{ i18n.msgStr('oauthGrantTitle', clientName) }}
+</ng-template>
+
+<p class="text-muted mt-3">{{ i18n.msgStr('oauthGrantRequest') }}</p>
+
+<ul class="list-unstyled mb-3">
+    @for (scope of oauth.clientScopesRequested; track scope.consentScreenText) {
+        <li class="d-flex gap-2">
+            <span aria-hidden="true">&bull;</span>
+            <span>
+                {{ i18n.advancedMsgStr(scope.consentScreenText) }}
+                @if (scope.dynamicScopeParameter) {
+                    <span class="font-mono">: {{ scope.dynamicScopeParameter }}</span>
+                }
+            </span>
+        </li>
+    }
+</ul>
+
+<form
+    id="kc-oauth-grant-form"
+    method="post"
+    [action]="url?.oauthAction"
+    (submit)="isSubmitButtonDisabled.set(true)"
+>
+    <input type="hidden" name="code" [value]="oauth.code" />
+
+    <div class="d-grid gap-2">
+        <!--
+            The ids are the ones keycloak's own template uses, so anything that drove the default
+            page - a test, or a person's muscle memory for the markup - still finds them here.
+        -->
+        <button
+            name="accept"
+            id="kc-login"
+            type="submit"
+            class="btn btn-primary btn-lg"
+            [disabled]="isSubmitButtonDisabled()"
+        >
+            {{ i18n.msgStr('doYes') }}
+        </button>
+        <button
+            name="cancel"
+            id="kc-cancel"
+            type="submit"
+            class="btn btn-secondary btn-lg"
+            [disabled]="isSubmitButtonDisabled()"
+        >
+            {{ i18n.msgStr('doNo') }}
+        </button>
+    </div>
+</form>

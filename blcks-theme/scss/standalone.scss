@@ -1,4 +1,0 @@
-// Self-contained build for consumers without a Sass pipeline - e.g. static error pages served by
-// Caddy. `npm run build` compiles this to dist/blcks-theme.css.
-@use 'theme';
-@use 'components';

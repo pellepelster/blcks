@@ -1,0 +1,33 @@
+<div class="d-flex flex-column gap-3">
+  @for (group of groups(); track group.providerType) {
+    <div class="card">
+      <div class="card-header d-flex align-items-center gap-2">
+        @if (!logos.has(group.providerType)) {
+          <img
+            class="provider-logo"
+            [src]="logoUrl(group.providerType)"
+            [alt]="group.providerType + ' logo'"
+            (error)="logos.add(group.providerType)"
+          />
+        }
+        <span class="font-mono fw-semibold">{{ group.providerType }}</span>
+      </div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        @for (serverType of group.serverTypes; track serverType.id) {
+          <button
+            type="button"
+            class="btn btn-outline-primary text-start server-type-option"
+            [class.active]="selected()?.id === serverType.id"
+            (click)="serverTypeSelected.emit(serverType)"
+          >
+            <span class="font-mono fw-semibold d-block">{{ serverType.name }}</span>
+            <span class="label-mono text-secondary">
+              {{ serverType.cpus }} vCPU · {{ formatMemory(serverType.memory) }} ·
+              {{ formatDisk(serverType) }}
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+  }
+</div>

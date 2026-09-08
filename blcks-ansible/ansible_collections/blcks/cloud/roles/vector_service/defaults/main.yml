@@ -1,0 +1,74 @@
+---
+# Vector release installed from apt.vector.dev, pinned to an exact version: the
+# configuration format and the VRL dialect change between minor versions, so a
+# moved package could stop the shipper on a config it no longer understands.
+# The same release the vector_controller role runs, so both dialects agree.
+vector_service_version: 0.57.0-1
+# The apt repository the package comes from, and the key it is signed with.
+vector_service_apt_repository: https://apt.vector.dev/
+vector_service_apt_key_url: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
+vector_service_apt_keyring: /etc/apt/keyrings/vector.asc
+# Where the package expects its configuration.
+vector_service_config_dir: /etc/vector
+# Fields whose combination identifies a log stream in VictoriaLogs. The same set
+# the vector_controller role uses, so one query addresses a service's logs
+# wherever they were written; the deployment and server ids are plain fields, a
+# stream per deployment would multiply streams for nothing.
+vector_service_stream_fields:
+  - tenant_resource_id
+  - environment_resource_id
+  - service_resource_id
+  - scope
+# Value of the scope stream field; marks the records of a service's own machine.
+vector_service_scope: service
+# Log files shipped beside the journal, as absolute path patterns, e.g. a
+# database that writes its own log rather than to the journal. Empty ships the
+# journal alone.
+vector_service_log_files: []
+# How a line in those files is written: "text" is one line per record, and
+# "postgres_json" is what PostgreSQL writes with log_destination = 'jsonlog'.
+vector_service_log_files_format: text
+# Group that may read the shipped files; the vector user joins it. Empty when
+# the files are readable without one.
+vector_service_log_files_group: ""
+# The unit name put on records read from those files. Empty takes the single
+# shipped unit, which is where such a file comes from when there is only one.
+vector_service_log_files_unit: ""
+# Whether the shipped units write their log as ECS json. The shipper then reads a
+# record's message as a document rather than a line, so the level, logger and stack
+# trace the writer named arrive as fields instead of as text nothing can query.
+vector_service_structured_logging: false
+# Base url of the metric store the machine's own cpu, memory and disk go to. Empty
+# ships no metrics at all, which is what a caller that has no store configured gets.
+# The credential is the log token below: one token per machine, and vmauth routes it
+# to the right store by path.
+vector_service_metrics_url: ""
+# How often the host is sampled.
+vector_service_metrics_interval_seconds: 30
+# Filesystems whose usage is shipped. The storage roots and the root filesystem; every
+# other mount on the machine is a loop device or a tmpfs nobody watches.
+# Prometheus endpoints on this machine scraped beside the host's own readings, as
+# absolute urls - an exporter beside a database, an application's own metrics path.
+# Empty scrapes none.
+vector_service_scrape_endpoints: []
+vector_service_metrics_mountpoints:
+  - /
+  - /storage/local
+  - /storage/volume
+# Whether the shipper must be absent instead of converged. It is stopped and
+# disabled, and its configuration and cursor are removed (see tasks/absent.yml).
+# The package and its apt repository stay, so a later deploy installs nothing
+# twice. Named like postgres_standalone_undeploy and java_service_undeploy.
+vector_service_undeploy: false
+# Required, no default (see meta/argument_specs.yml):
+#   vector_service_units                    systemd units whose journal is shipped
+#   vector_service_tenant_resource_id       the ids every record is labelled with
+#   vector_service_environment_resource_id
+#   vector_service_service_resource_id
+#   vector_service_deployment_resource_id
+#   vector_service_server_resource_id
+#   vector_service_victorialogs_url         base url of the VictoriaLogs instance
+#   vector_service_victorialogs_token       the machine's own write token, minted by the
+#                                           controller for this server and its tenant
+#   vector_service_data_dir                 absolute directory for the journal cursor, derived
+#                                           by the caller (see doc/architecture/STORAGE.md)

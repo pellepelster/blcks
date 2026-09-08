@@ -24,6 +24,3 @@ therefore renders the same Bootstrap build, and the version is bumped here.
 
 Fonts (IBM Plex Sans/Mono) are not loaded by the theme - consumers self-host them via
 `@fontsource/ibm-plex-{sans,mono}` in their `angular.json` styles array.
-
-Consumers without a Sass pipeline use the compiled bundle: `npm install && npm run build` produces
-`dist/blcks-theme.css` (themed Bootstrap + components).

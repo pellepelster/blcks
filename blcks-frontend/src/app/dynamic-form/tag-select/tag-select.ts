@@ -1,6 +1,7 @@
-import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 
 import { Translations } from '../../i18n';
+import { MenuKeyboard } from '../../shared/menu-keyboard';
 import { FieldShell } from '../field-shell/field-shell';
 import { MultiChoiceControl } from '../multi-choice-control';
 
@@ -11,10 +12,11 @@ import { MultiChoiceControl } from '../multi-choice-control';
  * a choice option whose `display` is `tag`.
  */
 @Component({
-  imports: [FieldShell],
+  imports: [FieldShell, MenuKeyboard],
   selector: 'blcks-tag-select',
   templateUrl: './tag-select.html',
   styleUrl: './tag-select.css',
+  host: { '(document:click)': 'onDocumentClick($event)' },
 })
 export class TagSelect extends MultiChoiceControl {
   protected readonly t = inject(Translations).messages;
@@ -35,6 +37,9 @@ export class TagSelect extends MultiChoiceControl {
   }
 
   protected toggle(name: string): void {
+    if (this.disabled()) {
+      return;
+    }
     const picked = new Set(this.selected());
     if (picked.has(name)) {
       picked.delete(name);
@@ -49,7 +54,6 @@ export class TagSelect extends MultiChoiceControl {
     this.toggle(name);
   }
 
-  @HostListener('document:click', ['$event'])
   protected onDocumentClick(event: MouseEvent): void {
     if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
       this.open.set(false);

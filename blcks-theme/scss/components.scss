@@ -14,6 +14,24 @@
   --app-accent-glow: #{rgba($term-green, 0.6)};
 }
 
+// A menu opened by the app itself rather than by bootstrap's javascript, which is what every
+// dropdown here is: no popper runs, so nothing sets the `[data-bs-popper]` attribute the
+// stock placement rules are written against, and a shown menu would sit at its static
+// position. These place it the way popper would - under its toggle, aligned to the near edge
+// of the button it belongs to.
+.dropdown-menu.show {
+  top: 100%;
+  left: 0;
+  margin-top: 0.125rem;
+}
+
+// A button that sits at the right of its row - a tab's action, a view's action bar - opens its
+// menu against its right edge, so the menu stays inside the page.
+.dropdown-menu.show.dropdown-menu-end {
+  right: 0;
+  left: auto;
+}
+
 // Mono everywhere data lives: identifiers, metrics, regions, endpoints.
 .font-mono {
   font-family: $font-mono !important;
@@ -105,6 +123,37 @@ $status-colors: (
   100% {
     box-shadow: 0 0 0 0.7rem transparent;
   }
+}
+
+// Log levels, as the deployment log view colours them: the six the API's LogLevel
+// names, on the same choices the terminal panel below already makes for the three it
+// shows - info green, warn yellow, error red. A level is not a status, so it gets its
+// own scale rather than borrowing the status one, but it is drawn from the same palette.
+$log-level-colors: (
+  'trace': $term-gray,
+  'debug': $term-gray,
+  'info': $term-green,
+  'warn': $term-yellow,
+  'error': $term-red,
+  'fatal': $term-red,
+);
+@each $name, $c in $log-level-colors {
+  // !important like the status text utilities above, so the colour also wins inside a
+  // table cell against `.table > :not(caption) > * > *`
+  .log-level-#{$name} {
+    color: $c !important;
+  }
+}
+// fatal shares error's colour - there is no redder red - so the weight is what tells
+// the two apart, and it is the only level that gets one
+.log-level-fatal {
+  font-weight: 700;
+}
+// the two a reader turns on to look closer, dimmed so they stay out of the way when a
+// line beside them matters more
+.log-level-trace,
+.log-level-debug {
+  opacity: 0.75;
 }
 
 // Terminal / log panel - always dark, regardless of theme

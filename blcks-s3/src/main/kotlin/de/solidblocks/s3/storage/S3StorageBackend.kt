@@ -41,13 +41,6 @@ data class PartRef(
     val etag: String,
 )
 
-data class PartInfo(
-    val partNumber: Int,
-    val etag: String,
-    val size: Long,
-    val lastModified: Instant,
-)
-
 class NoSuchBucketException(
     val bucket: String,
 ) : RuntimeException("invalid bucket name '$bucket'")
@@ -65,11 +58,10 @@ class InvalidPartException(
 ) : RuntimeException(message)
 
 /**
- * Pluggable storage for the S3 compatible API. All content is streamed, implementations
- * must not buffer whole objects in memory. Buckets are provisioned on first access -
- * whether a caller may touch a bucket is decided by the [de.solidblocks.s3.S3AccessCallback],
- * not the storage. Operations throw [NoSuchBucketException] for invalid bucket names and
- * [InvalidKeyException] for unsafe keys.
+ * Pluggable storage for the S3 compatible API. All content is streamed, so an implementation must
+ * not buffer a whole object. Buckets are provisioned on first access, and
+ * [de.solidblocks.s3.S3AccessCallback] rather than the storage decides who may touch one. An
+ * invalid bucket name throws [NoSuchBucketException], an unsafe key [InvalidKeyException].
  */
 interface S3StorageBackend {
     fun putObject(
@@ -94,9 +86,6 @@ interface S3StorageBackend {
         bucket: String,
         key: String,
     )
-
-    /** Deletes the bucket with all its objects; idempotent, a missing bucket is not an error. */
-    fun deleteBucket(bucket: String)
 
     fun listObjects(
         bucket: String,
@@ -131,9 +120,4 @@ interface S3StorageBackend {
         bucket: String,
         uploadId: String,
     )
-
-    fun listParts(
-        bucket: String,
-        uploadId: String,
-    ): List<PartInfo>
 }

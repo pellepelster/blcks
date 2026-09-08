@@ -45,5 +45,7 @@ export function saveBlob(response: HttpResponse<Blob>, fallbackName: string): vo
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  // not in this task: a browser that starts the download asynchronously would find the
+  // url already revoked and abort it
+  setTimeout(() => URL.revokeObjectURL(url));
 }

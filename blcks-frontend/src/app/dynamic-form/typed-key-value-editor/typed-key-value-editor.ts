@@ -21,12 +21,10 @@ import {
 } from '../wizard-form';
 
 /**
- * Renders a typed key/value option as a stack of inline rows. Each row's key is
- * picked from the option's predefined `keys` (already-used keys are hidden from
- * other rows' dropdowns) and its value control follows the picked key's option
- * type: boolean → {@link Checkbox}, choice → {@link Select} (always a dropdown,
- * so keys should use `dropdown` choices), everything else → {@link Input}. The
- * assembled value is a json object mapping each picked key to its typed value
+ * Renders a typed key/value option as a stack of inline rows. A row's key is picked from the
+ * option's `keys`, and a key another row took is hidden. The value control follows the key's option
+ * type: boolean to {@link Checkbox}, choice to {@link Select}, which is always a dropdown, and
+ * everything else to {@link Input}. The assembled value maps each picked key to its typed value
  * (see {@link sectionToJson}).
  */
 @Component({
@@ -78,8 +76,6 @@ export class TypedKeyValueEditor {
 
   protected inputType(key: TypedKeyValueConfigurationOptionAllOfKeys): string {
     switch (key.type) {
-      case OPTION_TYPE.secret:
-        return 'password';
       case OPTION_TYPE.number:
         return 'number';
       default:

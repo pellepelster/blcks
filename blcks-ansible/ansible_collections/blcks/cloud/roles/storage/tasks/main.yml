@@ -7,41 +7,299 @@
       the storage role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
-- name: Mount {{ storage_device }} at {{ storage_mount_point }}
+# a machine's volume storage is not optional: without a device the volume root
+# would silently be a directory on the local disk, and everything written there
+# would go with the machine
+- name: Ensure a volume device was given
+  ansible.builtin.assert:
+    that:
+      - storage_volume_device is defined
+      - storage_volume_device | default('') | length > 0
+    fail_msg: >-
+      storage_volume_device is required - the machine has no volume to mount at
+      '{{ storage_volume_dir }}'
+
+# one inside the other and the volume mount would shadow local data (or the
+# local dir end up on the volume)
+- name: Ensure the local and the volume directory do not nest
+  vars:
+    storage_local_dir_normalized: "{{ storage_local_dir | regex_replace('/+$', '') ~ '/' }}"
+    storage_volume_dir_normalized: "{{ storage_volume_dir | regex_replace('/+$', '') ~ '/' }}"
+  ansible.builtin.assert:
+    that:
+      - not storage_local_dir_normalized.startswith(storage_volume_dir_normalized)
+      - not storage_volume_dir_normalized.startswith(storage_local_dir_normalized)
+    fail_msg: >-
+      storage_local_dir ('{{ storage_local_dir }}') and storage_volume_dir
+      ('{{ storage_volume_dir }}') must not lie inside each other
+
+# The layout's roots. Spelled here, in the role that creates them, so nothing
+# else joins '/data' or '/backup' onto a directory of its own (see doc/architecture/STORAGE.md).
+- name: Resolve the directories below the storage roots
+  ansible.builtin.set_fact:
+    storage_volume_data_dir: "{{ storage_volume_dir }}/data"
+    storage_volume_backup_dir: "{{ storage_volume_dir }}/backup"
+    storage_local_data_dir: "{{ storage_local_dir }}/data"
+    storage_local_backup_dir: "{{ storage_local_dir }}/backup"
+
+- name: Mount {{ storage_volume_device }} at {{ storage_volume_dir }}
   become: true
   block:
     - name: Ensure the device exists
       ansible.builtin.stat:
-        path: "{{ storage_device }}"
+        path: "{{ storage_volume_device }}"
         follow: true
-      register: storage_device_stat
+      register: storage_volume_device_stat
 
     - name: Fail when the device is missing
       ansible.builtin.assert:
         that:
-          - storage_device_stat.stat.exists
-          - storage_device_stat.stat.isblk
-        fail_msg: "'{{ storage_device }}' is not a block device on this host"
+          - storage_volume_device_stat.stat.exists
+          - storage_volume_device_stat.stat.isblk
+        fail_msg: "'{{ storage_volume_device }}' is not a block device on this host"
 
     # never reformat: a volume that already carries a filesystem holds data
-    - name: Create a {{ storage_filesystem }} filesystem when the device has none
+    - name: Create a {{ storage_volume_filesystem }} filesystem when the device has none
       community.general.filesystem:
-        fstype: "{{ storage_filesystem }}"
-        dev: "{{ storage_device }}"
+        fstype: "{{ storage_volume_filesystem }}"
+        dev: "{{ storage_volume_device }}"
         force: false
 
     - name: Mount the device and persist it in /etc/fstab
       ansible.posix.mount:
-        path: "{{ storage_mount_point }}"
-        src: "{{ storage_device }}"
-        fstype: "{{ storage_filesystem }}"
-        opts: "{{ storage_mount_options }}"
+        path: "{{ storage_volume_dir }}"
+        src: "{{ storage_volume_device }}"
+        fstype: "{{ storage_volume_filesystem }}"
+        opts: "{{ storage_volume_mount_options }}"
         state: mounted
 
     - name: Set ownership and permissions of the mount point
       ansible.builtin.file:
-        path: "{{ storage_mount_point }}"
+        path: "{{ storage_volume_dir }}"
         owner: "{{ storage_owner }}"
         group: "{{ storage_group }}"
         mode: "{{ storage_mode }}"
         state: directory
+
+    # the mount module goes by fstab bookkeeping: with the entry in place and
+    # anything mounted at the dir (e.g. a foreign filesystem shadowing it), it
+    # reports ok without mounting the volume - verify the outcome, not the
+    # module's word
+    - name: Read what is mounted at {{ storage_volume_dir }}
+      ansible.builtin.command:
+        argv:
+          - findmnt
+          - --source
+          - "{{ storage_volume_device }}"
+          - --mountpoint
+          - "{{ storage_volume_dir }}"
+      register: storage_volume_mount
+      changed_when: false
+      failed_when: false
+
+    - name: Ensure {{ storage_volume_dir }} is a mounted filesystem
+      ansible.builtin.assert:
+        that:
+          - storage_volume_mount.rc == 0
+        fail_msg: >-
+          '{{ storage_volume_dir }}' is not a mounted filesystem backed by
+          '{{ storage_volume_device }}'
+
+# migration for hosts whose local storage is ephemeral: with
+# storage_local_snapshot the local data is copied onto the volume before the
+# host goes away, and a later run without the flag restores it into the empty
+# local dir of the replacement host
+- name: Snapshot {{ storage_local_dir }} to the volume
+  become: true
+  when: storage_local_snapshot
+  block:
+    - name: Check for an existing snapshot on the volume
+      ansible.builtin.stat:
+        path: "{{ storage_volume_dir }}/snapshot"
+      register: storage_snapshot_stat
+
+    # the snapshot may be the only copy that survives the host - it is taken
+    # exactly once, onto a volume that does not hold one yet
+    - name: Fail when the volume already holds a snapshot
+      ansible.builtin.assert:
+        that:
+          - not storage_snapshot_stat.stat.exists
+        fail_msg: >-
+          '{{ storage_volume_dir }}/snapshot' already exists: refusing to
+          overwrite an existing snapshot
+
+    # fresh cloud images ship without apt package lists, so installing
+    # anything needs a cache update first
+    - name: Install rsync
+      ansible.builtin.apt:
+        name: rsync
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Copy {{ storage_local_dir }} to {{ storage_volume_dir }}/snapshot
+      ansible.builtin.command:
+        argv:
+          - rsync
+          - --archive
+          - --hard-links
+          - --acls
+          - --xattrs
+          - --numeric-ids
+          - "{{ storage_local_dir }}/"
+          - "{{ storage_volume_dir }}/snapshot/"
+      changed_when: true
+
+    # verify the outcome instead of trusting the copy's exit code: --checksum
+    # re-reads every byte on both sides, and any difference in content,
+    # attributes or file set shows up as itemized output
+    - name: Compare the snapshot against {{ storage_local_dir }}
+      ansible.builtin.command:
+        argv:
+          - rsync
+          - --archive
+          - --hard-links
+          - --acls
+          - --xattrs
+          - --numeric-ids
+          - --delete
+          - --checksum
+          - --dry-run
+          - --itemize-changes
+          - "{{ storage_local_dir }}/"
+          - "{{ storage_volume_dir }}/snapshot/"
+      register: storage_snapshot_diff
+      changed_when: false
+
+    - name: Ensure the snapshot is identical to {{ storage_local_dir }}
+      ansible.builtin.assert:
+        that:
+          - storage_snapshot_diff.stdout == ''
+        fail_msg: >-
+          the snapshot at '{{ storage_volume_dir }}/snapshot' differs from
+          '{{ storage_local_dir }}': {{ storage_snapshot_diff.stdout }}
+
+- name: Restore {{ storage_local_dir }} from the volume snapshot
+  become: true
+  when: not storage_local_snapshot
+  block:
+    - name: Check for a snapshot on the volume
+      ansible.builtin.stat:
+        path: "{{ storage_volume_dir }}/snapshot"
+      register: storage_snapshot_stat
+
+    - name: Check whether {{ storage_local_dir }} holds data
+      ansible.builtin.find:
+        paths: "{{ storage_local_dir }}"
+        hidden: true
+        file_type: any
+      register: storage_local_contents
+      when: storage_snapshot_stat.stat.exists
+
+    # only an empty (or missing) local dir is restored into: a local dir that
+    # holds data is live and must never be overwritten by an old snapshot
+    - name: Restore the snapshot into the empty {{ storage_local_dir }}
+      when: storage_snapshot_stat.stat.exists and storage_local_contents.matched == 0
+      block:
+        - name: Install rsync
+          ansible.builtin.apt:
+            name: rsync
+            state: present
+            update_cache: true
+            cache_valid_time: 3600
+
+        - name: Copy {{ storage_volume_dir }}/snapshot to {{ storage_local_dir }}
+          ansible.builtin.command:
+            argv:
+              - rsync
+              - --archive
+              - --hard-links
+              - --acls
+              - --xattrs
+              - --numeric-ids
+              - --mkpath
+              - "{{ storage_volume_dir }}/snapshot/"
+              - "{{ storage_local_dir }}/"
+          changed_when: true
+
+        - name: Compare {{ storage_local_dir }} against the snapshot
+          ansible.builtin.command:
+            argv:
+              - rsync
+              - --archive
+              - --hard-links
+              - --acls
+              - --xattrs
+              - --numeric-ids
+              - --delete
+              - --checksum
+              - --dry-run
+              - --itemize-changes
+              - "{{ storage_volume_dir }}/snapshot/"
+              - "{{ storage_local_dir }}/"
+          register: storage_restore_diff
+          changed_when: false
+
+        - name: Ensure {{ storage_local_dir }} is identical to the snapshot
+          ansible.builtin.assert:
+            that:
+              - storage_restore_diff.stdout == ''
+            fail_msg: >-
+              '{{ storage_local_dir }}' differs from the snapshot at
+              '{{ storage_volume_dir }}/snapshot': {{ storage_restore_diff.stdout }}
+
+# Created, never replaced: an existing root keeps whatever it holds. This runs
+# after the snapshot machinery on purpose - the restore only writes into a local
+# directory that is empty, and creating the skeleton first would make an empty
+# one look occupied.
+- name: Ensure the local storage root and the directories below it exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ storage_owner }}"
+    group: "{{ storage_group }}"
+    mode: "{{ storage_mode }}"
+  loop:
+    - "{{ storage_local_dir }}"
+    - "{{ storage_local_data_dir }}"
+    - "{{ storage_local_backup_dir }}"
+
+# only once the volume is verifiably mounted: created under an absent mount they
+# would live on the root disk, and the next successful mount would hide them
+- name: Ensure the directories below the volume root exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ storage_owner }}"
+    group: "{{ storage_group }}"
+    mode: "{{ storage_mode }}"
+  loop:
+    - "{{ storage_volume_data_dir }}"
+    - "{{ storage_volume_backup_dir }}"
+
+# The last word on the role: whatever happened above, the volume root is a mount
+# and not a directory on the local disk. Anything the run did to it - a mount
+# that was reported ok without taking, a filesystem unmounted underneath it -
+# shows up here rather than as data written to a disk that goes with the machine.
+- name: Read what is mounted at {{ storage_volume_dir }}
+  become: true
+  ansible.builtin.command:
+    argv:
+      - findmnt
+      - --source
+      - "{{ storage_volume_device }}"
+      - --mountpoint
+      - "{{ storage_volume_dir }}"
+  register: storage_volume_final_mount
+  changed_when: false
+  failed_when: false
+
+- name: Ensure {{ storage_volume_dir }} is a mounted path
+  ansible.builtin.assert:
+    that:
+      - storage_volume_final_mount.rc == 0
+    fail_msg: >-
+      '{{ storage_volume_dir }}' is not a mounted path backed by
+      '{{ storage_volume_device }}'

@@ -32,16 +32,13 @@ resource "random_password" "pgbackrest_cipher" {
 }
 
 locals {
-  ssh_dir           = "${var.output_dir}/ssh"
-  ansible_dir       = "${var.output_dir}/ansible"
-  private_key_file  = abspath("${local.ssh_dir}/id_ed25519")
-  known_hosts_file  = abspath("${local.ssh_dir}/known_hosts")
-  ssh_config_file   = abspath("${local.ssh_dir}/config")
-  inventory_file    = "${local.ansible_dir}/inventory.yml"
-  postgres_data_dir = "${var.storage_mount_point}/postgres"
-
-  victorialogs_data_dir = "${var.storage_mount_point}/victorialogs"
-  logs_server_type      = var.logs_server_type != "" ? var.logs_server_type : var.server_type
+  ssh_dir          = "${var.output_dir}/ssh"
+  ansible_dir      = "${var.output_dir}/ansible"
+  private_key_file = abspath("${local.ssh_dir}/id_ed25519")
+  known_hosts_file = abspath("${local.ssh_dir}/known_hosts")
+  ssh_config_file  = abspath("${local.ssh_dir}/config")
+  inventory_file   = "${local.ansible_dir}/inventory.yml"
+  logs_server_type = var.logs_server_type != "" ? var.logs_server_type : var.server_type
 }
 
 resource "tls_private_key" "ssh" {
@@ -276,7 +273,6 @@ resource "local_sensitive_file" "ansible_inventory" {
         ansible_ssh_private_key_file = local.private_key_file
         ansible_ssh_common_args      = "-F ${local.ssh_config_file}"
 
-        storage_mount_point = var.storage_mount_point
       }
     }
 
@@ -289,11 +285,10 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_device = hcloud_volume.data.linux_device
+        storage_volume_device = hcloud_volume.data.linux_device
 
         # no dash: systemd unescapes it to "/" in the postgresql@ unit instance name
         postgres_standalone_instance_id        = "blcks_${var.name}"
-        postgres_standalone_base_data_dir      = local.postgres_data_dir
         postgres_standalone_superuser_password = random_password.postgres_superuser.result
 
         postgres_standalone_pgbackrest_enabled       = true
@@ -324,12 +319,18 @@ resource "local_sensitive_file" "ansible_inventory" {
           for name, password in random_password.database : name => password.result
         }
 
-        # how the controller reaches the log store, over the private network:
-        # the shipper writes with the ingest password, the page metrics endpoint
-        # queries with the search one.
-        blcks_victorialogs_url             = var.dns_zone == "" ? "http://${local.logs_private_ipv4}:9428" : "http://logs.internal.${var.dns_zone}:9428"
+        # how the controller and every shipper reach the log store: tls on its
+        # public name, so the machines outside the private network reach it the
+        # same way. The shippers write with the ingest password, the page
+        # metrics endpoint queries with the search one.
+        blcks_victorialogs_url             = local.victorialogs_url
         blcks_victorialogs_search_password = random_password.victorialogs_search.result
         blcks_victorialogs_ingest_password = random_password.victorialogs_ingest.result
+        # the pem's body alone, on one line: it travels into a quadlet unit file,
+        # whose format is one key=value per line (see docker_quadlet)
+        blcks_victorialogs_signing_key = replace(replace(replace(
+          tls_private_key.victorialogs_signing.private_key_pem_pkcs8,
+        "-----BEGIN PRIVATE KEY-----", ""), "-----END PRIVATE KEY-----", ""), "\n", "")
       }
     }
 
@@ -343,13 +344,14 @@ resource "local_sensitive_file" "ansible_inventory" {
         }
       }
       vars = {
-        storage_device = hcloud_volume.logs_data.linux_device
+        storage_volume_device = hcloud_volume.logs_data.linux_device
 
-        victorialogs_base_data_dir = local.victorialogs_data_dir
-        # published on the private address only: VictoriaLogs has no
-        # authentication of its own, and an hcloud firewall cannot protect a port
-        # on the private network
-        victorialogs_listen_address = local.logs_private_ipv4
+        # on every address: what faces the network is caddy's tls listener,
+        # with vmauth behind it (see logs.tf for the firewall)
+        victorialogs_listen_address = "0.0.0.0"
+        victorialogs_tls_hostname   = local.logs_hostname
+        # without a zone there is no public name to issue a certificate for
+        victorialogs_tls_internal = var.dns_zone == ""
         victorialogs_users = [
           {
             username = "controller"
@@ -360,8 +362,12 @@ resource "local_sensitive_file" "ansible_inventory" {
             username = "ingestion"
             password = random_password.victorialogs_ingest.result
             paths    = ["/insert/.*"]
+            # the controller host's own writer, pinned to the root tenant
+            headers = ["AccountID: 0", "ProjectID: 0"]
           },
         ]
+        # what the machines' write tokens are verified with
+        victorialogs_jwt_public_keys = [tls_private_key.victorialogs_signing.public_key_pem]
       }
     }
   })

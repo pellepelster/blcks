@@ -1,29 +1,20 @@
 import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
 
-import { WhoamiControllerService, WhoamiResponse } from '../api';
-import { DomainListOverview } from '../domains/domain-list-overview/domain-list-overview';
+import { DeploymentListOverview } from '../deployments/deployment-list-overview/deployment-list-overview';
+import { EnvironmentListOverview } from '../environments/environment-list-overview/environment-list-overview';
+import { Whoami } from '../whoami';
 import { Translations } from '../i18n';
 import { PageHeader } from '../page-header/page-header';
 import { ServiceListOverview } from '../services/service-list-overview/service-list-overview';
 
 @Component({
   selector: 'blcks-home',
-  imports: [PageHeader, ServiceListOverview, DomainListOverview],
+  imports: [PageHeader, ServiceListOverview, DeploymentListOverview, EnvironmentListOverview],
   templateUrl: './home.html',
 })
 export class Home {
   protected readonly t = inject(Translations).messages;
-  private readonly whoamiService = inject(WhoamiControllerService);
+  private readonly whoami = inject(Whoami);
 
-  // toSignal rethrows an errored source; a rejected token must read as "no tenant",
-  // not as an uncaught error.
-  private readonly whoami = toSignal(
-    this.whoamiService
-      .whoami()
-      .pipe(catchError(() => of<WhoamiResponse>({ authenticated: false }))),
-  );
-
-  protected readonly title = computed(() => this.whoami()?.tenant ?? this.t().home.title);
+  protected readonly title = computed(() => this.whoami.tenant() ?? this.t().home.title);
 }

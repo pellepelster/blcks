@@ -30,21 +30,22 @@ import {
   formToJson,
   populateForm,
 } from '../../dynamic-form';
+import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
+import { ServiceTypeLabelPipe } from '../../shared';
 
 /**
- * Generic, config-driven service editor. It loads the service together with the
- * matching {@link ServiceFrontendConfiguration}, builds a reactive form from the type's
- * `editor` definition (one stacked section per `editor.sections` container) and
- * pre-fills it from the service's stored configuration. Container and option
- * rendering is shared with the create wizard (see {@link ConfigContainer}).
+ * A config-driven service editor. It loads the service with its
+ * {@link ServiceFrontendConfiguration}, builds a reactive form from the type's `editor` definition,
+ * one stacked section per `editor.sections` container, and pre-fills it from the stored
+ * configuration. Container and option rendering is shared with the create wizard (see
+ * {@link ConfigContainer}).
  *
- * Designed to be hosted by type-specific editors (e.g. the pages `PageEditor`):
- * scope it with [expectedType], listen to (serviceLoaded) for the loaded service,
- * and project custom components into the `[before-form]` / `[after-form]` slots.
+ * Hosted by a type-specific editor, which scopes it with [expectedType] and hands it the [load]
+ * and [save] its type needs.
  */
 @Component({
   selector: 'blcks-service-editor',
-  imports: [ConfigContainer, RouterLink, FormErrors, PageHeader],
+  imports: [ConfigContainer, RouterLink, FormErrors, PageHeader, ServiceTypeLabelPipe],
   templateUrl: './service-editor.html',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })
@@ -73,16 +74,30 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   readonly load = input.required<ServiceLoader>();
   readonly save = input.required<ServiceSaver>();
 
-  /** Emits the service once it is loaded, for the hosting editor's custom components. */
-  readonly serviceLoaded = output<EditableService>();
+  /**
+   * The configuration json assembled so far, given to custom controls through
+   * {@link DynamicFormModel}. Assembled when it is read rather than on every keystroke, because
+   * only a custom control asks for it. {@link formRevision} makes it recompute, because a
+   * FormGroup's value is not a signal.
+   */
+  readonly model = computed<Record<string, unknown>>(() => {
+    this.formRevision();
+    const form = this.form();
+    const editor = this.editor();
+    return form && editor ? formToJson(editorSections(editor), form) : {};
+  });
 
-  /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
-  readonly model = signal<Record<string, unknown>>({});
+  /** Bumped on every form change, so {@link model} is stale to no reader. */
+  private readonly formRevision = signal(0);
   /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
   readonly serviceType = computed(() => this.selected()?.type ?? '');
+  /** The edited service's id, for controls that address the service itself (e.g. uploads). */
+  readonly serviceId = computed(() => this.id);
 
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
+  /** The service or the configurations could not be read; not the same as a service that is not there. */
+  protected readonly loadError = signal(false);
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
@@ -95,16 +110,29 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   protected readonly editor = computed(() => this.selected()?.editor ?? null);
   protected readonly sections = computed(() => this.editor()?.sections ?? []);
 
+  /**
+   * The fields the form renders a control for. A backend error naming anything else - a field
+   * inside a list item, or a list as a whole - has no control to appear under, and the alert
+   * shows it instead of it being lost.
+   */
+  protected readonly inlineFields = computed(() =>
+    editorSections(this.editor() ?? { title: '', sections: [] })
+      .flatMap((section) => section.containers)
+      .flatMap((container) => container.options)
+      .filter((option) => option.type !== OPTION_TYPE.list)
+      .map((option) => option.attribute),
+  );
+
   protected sectionGroup(id: string): FormGroup {
     return this.form()?.get(id) as FormGroup;
   }
 
   ngOnInit(): void {
-    const expectedType = this.expectedType() ?? this.route.snapshot.data['serviceType'];
+    const expectedType = this.expectedType();
     resolveService(this.load(), this.id, this.serviceService, expectedType).subscribe(
       (resolved) => {
-        if (!resolved) {
-          this.notFound.set(true);
+        if (resolved.kind !== 'found') {
+          (resolved.kind === 'error' ? this.loadError : this.notFound).set(true);
           this.loading.set(false);
           return;
         }
@@ -112,19 +140,29 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
         const { service, config } = resolved;
         this.selected.set(config);
         this.serviceName.set(service.name);
-        this.serviceLoaded.emit(service);
         const sections = editorSections(config.editor);
         const form = buildForm(this.fb, sections);
         populateForm(this.fb, sections, form, service);
         this.form.set(form);
         this.loading.set(false);
 
-        const update = () => this.model.set(formToJson(sections, form));
-        update();
-        form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
+        form.valueChanges
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(() => this.formRevision.update((revision) => revision + 1));
       },
     );
   }
+
+  /**
+   * The service this editor is about, and where saving or cancelling returns to. The type comes
+   * from the host or from the route it was reached through, and is what the view is addressed by.
+   */
+  protected readonly serviceRoute = computed(() => {
+    // the loaded service names its own type; before it lands, the host or the route says which
+    const type =
+      this.serviceType() || this.expectedType() || this.route.snapshot.data['serviceType'];
+    return type ? ['/services', type, this.id] : ['/home'];
+  });
 
   /** The whole form has validation errors - guards the save. */
   protected formInvalid(): boolean {
@@ -145,7 +183,9 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     const configuration = formToJson(editorSections(editor), form);
 
     this.save()(this.id, { ...configuration }).subscribe({
-      next: () => this.router.navigate(['/home']),
+      // back to the service that was edited, so the reader sees what they changed rather than a
+      // list they have to find it in again; see FRONTEND.md, "Editing returns to what was edited"
+      next: () => this.router.navigate(this.serviceRoute()),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, this.t().services.editor.failed));
         this.submitting.set(false);

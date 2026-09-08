@@ -21,8 +21,8 @@ plugins {
     `java-library`
     `java-test-fixtures`
     id("de.solidblocks.kotlin-conventions")
-    kotlin("plugin.spring") version "2.1.21"
-    kotlin("plugin.serialization") version "2.3.0"
+    kotlin("plugin.spring")
+    kotlin("plugin.serialization")
     id("nu.studer.jooq") version "10.2.1"
 }
 
@@ -34,9 +34,21 @@ val jooqDbUrl = "jdbc:postgresql://localhost:5432/jooq"
 val jooqDbUser = "postgres"
 val jooqDbPassword = "postgres"
 
+// What the generated model is derived from, and so what decides whether either task below has
+// anything left to do. Declared on both, because neither can work it out for itself: liquibase
+// reads it, and jOOQ reads the schema liquibase wrote.
+val jooqChangelog = layout.projectDirectory.dir("src/main/resources/db/changelog")
+
+// Written when the changelog has been applied, so the task has an output to be up to date
+// against. Without one gradle reruns it on every build - "has not declared any outputs despite
+// executing actions" - and every build then needs a postgres on localhost to connect to.
+val jooqMigrationStamp = layout.buildDirectory.file("jooq/migrated")
+
 val migrateJooqDatabase by
     tasks.registering {
         description = "Applies the Liquibase changelog to the `jooq` codegen database (assumed to already exist)."
+        inputs.dir(jooqChangelog).withPathSensitivity(PathSensitivity.RELATIVE)
+        outputs.file(jooqMigrationStamp)
         doLast {
             // Instantiate the driver directly: DriverManager's caller-classloader check
             // can't see the buildscript classpath once additional plugins are applied.
@@ -55,10 +67,26 @@ val migrateJooqDatabase by
                         .update(Contexts(), LabelExpression())
                 }
             }
+
+            jooqMigrationStamp.get().asFile.apply {
+                parentFile.mkdirs()
+                writeText("applied\n")
+            }
         }
     }
 
-tasks.withType<JooqGenerate>().configureEach { dependsOn(migrateJooqDatabase) }
+tasks.withType<JooqGenerate>().configureEach {
+    dependsOn(migrateJooqDatabase)
+
+    // The plugin turns its own up-to-date check off unless it is told every input is declared,
+    // since it cannot see what the generation reads - which is the database schema, and the
+    // schema is whatever the changelog made it. Told that, the task stops rewriting all 45
+    // generated files on every build: the churn is what leaves kotlin's incremental compiler
+    // resolving half a source tree, and it is why a build could fail with unresolved references
+    // to classes whose files were sitting right there.
+    inputs.dir(jooqChangelog).withPathSensitivity(PathSensitivity.RELATIVE)
+    allInputsDeclared.set(true)
+}
 
 tasks.register("generate") {
     group = "build"
@@ -67,10 +95,10 @@ tasks.register("generate") {
 }
 
 dependencies {
-    api(platform("org.springframework.boot:spring-boot-dependencies:3.5.6"))
+    api(platform(libs.spring.boot.dependencies))
 
     api(project(":blcks-base"))
-    implementation("de.solidblocks:api:0.0.0")
+    implementation(project(":blcks-api"))
 
     api("org.jooq:jooq:3.20.3")
     api("org.springframework.boot:spring-boot-starter-jooq")
@@ -87,6 +115,8 @@ dependencies {
 
     // The test fixtures (ModelTestbed/ModelTestbedExtension) drive Spring test contexts, so
     // they need the JUnit Jupiter extension API, SpringExtension and ApplicationContext.
+    // the detached entity builders carry health and status, whose types live in the api
+    testFixturesImplementation(project(":blcks-api"))
     testFixturesImplementation("org.springframework.boot:spring-boot-starter-test")
     // ModelTestConfiguration wires the local `test` database, so every consumer of the
     // fixtures needs the driver at test runtime.

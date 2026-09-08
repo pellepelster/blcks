@@ -5,7 +5,7 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 import { loaded, LoadTarget, poll } from './load';
 
@@ -95,6 +95,27 @@ describe('poll', () => {
     vi.advanceTimersByTime(10_000);
     expect(target.error()).toBe(false);
     expect(target.value()).toBe('recovered');
+  });
+
+  it('fetches right away when refresh emits', () => {
+    let calls = 0;
+    const target = createTarget();
+    const refresh = new Subject<void>();
+    const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    runInInjectionContext(injector, () =>
+      poll(() => of(`value-${calls++}`), 10_000, target, refresh),
+    );
+
+    vi.advanceTimersByTime(0);
+    expect(target.value()).toBe('value-0');
+
+    vi.advanceTimersByTime(4_000);
+    refresh.next();
+    expect(target.value()).toBe('value-1');
+
+    // the interval keeps its own rhythm, the refresh does not reset it
+    vi.advanceTimersByTime(6_000);
+    expect(target.value()).toBe('value-2');
   });
 
   it('stops polling when the injection context is destroyed', () => {

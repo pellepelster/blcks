@@ -1,0 +1,116 @@
+@if (notDeployed()) {
+  <div class="page">
+    <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
+  </div>
+} @else {
+  <div class="page page-full">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <!-- Only a service source has an environment to choose; a deployment runs in exactly one. -->
+      @if (choice.picked(); as environmentId) {
+        <blcks-environment-picker
+          [choices]="choice.environments()"
+          [selected]="environmentId"
+          (selectedChange)="onEnvironmentChange($event)"
+        />
+      }
+      <input
+        type="search"
+        class="form-control form-control-sm w-auto flex-grow-1"
+        [value]="search()"
+        [placeholder]="t().deployments.view.logs.searchPlaceholder"
+        [attr.aria-label]="t().deployments.view.logs.searchPlaceholder"
+        (input)="onSearchInput($any($event.target).value)"
+        (keydown.enter)="onSearchSubmit()"
+      />
+      <div class="form-check form-switch mb-0">
+        <input
+          id="deployment-logs-live"
+          type="checkbox"
+          role="switch"
+          class="form-check-input"
+          [checked]="live()"
+          [disabled]="page() > 0"
+          (change)="toggleLive($any($event.target).checked)"
+        />
+        <label for="deployment-logs-live" class="form-check-label">{{
+          t().deployments.view.logs.live
+        }}</label>
+      </div>
+      <!-- A service page picks an environment instead, and reads every rollout in it. -->
+      @if (isDeployment()) {
+        <div class="form-check form-switch mb-0">
+          <input
+            id="deployment-logs-deployment-only"
+            type="checkbox"
+            role="switch"
+            class="form-check-input"
+            [checked]="deploymentOnly()"
+            (change)="toggleDeploymentOnly($any($event.target).checked)"
+          />
+          <label for="deployment-logs-deployment-only" class="form-check-label">{{
+            t().deployments.view.logs.deploymentOnly
+          }}</label>
+        </div>
+      }
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="refresh()">
+        {{ t().common.refresh }}
+      </button>
+    </div>
+
+    @if (loadError()) {
+      <div class="alert alert-danger" role="alert">{{ t().deployments.view.logs.errorText }}</div>
+    }
+
+    <!-- The alert above stands on its own when nothing was read; with lines on screen it sits
+         over them, because a live tick that failed does not take the page it failed to extend. -->
+    @if (loading()) {
+      <p class="text-muted">{{ t().common.loading }}</p>
+    } @else if (lines().length === 0) {
+      @if (!loadError()) {
+        <p class="text-muted">{{ t().deployments.view.logs.emptyText }}</p>
+      }
+    } @else {
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 align-middle">
+            <thead>
+              <tr>
+                <th scope="col" class="label-mono">{{ t().deployments.view.logs.column.time }}</th>
+                <th scope="col" class="label-mono">
+                  {{ t().deployments.view.logs.column.version }}
+                </th>
+                <th scope="col" class="label-mono">{{ t().deployments.view.logs.column.level }}</th>
+                <th scope="col" class="label-mono">
+                  {{ t().deployments.view.logs.column.message }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of lines(); track $index) {
+                <tr>
+                  <td class="font-mono text-secondary text-nowrap">
+                    {{ line.time | localDateTime }}
+                  </td>
+                  <td class="font-mono text-secondary text-nowrap">{{ line.version ?? '-' }}</td>
+                  <td class="font-mono text-uppercase text-nowrap {{ levelClass(line.level) }}">
+                    {{ line.level ?? '-' }}
+                  </td>
+                  <td class="font-mono" style="white-space: pre-wrap">{{ line.message }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+      @if (!live()) {
+        <blcks-paginator
+          class="d-block mt-3"
+          [page]="page()"
+          [pageSize]="pageData().pageSize"
+          [total]="total()"
+          (pageChange)="onPageChange($event)"
+        />
+      }
+    }
+  </div>
+}

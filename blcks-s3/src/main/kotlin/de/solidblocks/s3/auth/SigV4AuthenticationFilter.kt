@@ -13,16 +13,14 @@ import org.springframework.web.filter.OncePerRequestFilter
 import java.net.URLDecoder
 
 /**
- * Authenticates S3 API requests via [SigV4Verifier]. Unlike the fall-through token
- * filters this one is the only authentication mechanism on its filter chain, so it
- * writes the S3 XML error itself and stops the chain on failure. For the `STREAMING-*`
- * payload modes the request is wrapped so downstream code reads the de-chunked body.
+ * Authenticates S3 API requests with [SigV4Verifier]. It is the only authentication on its filter
+ * chain, so it writes the S3 XML error itself and stops the chain on failure. In the `STREAMING-*`
+ * payload modes the request is wrapped, so downstream code reads the de-chunked body.
  *
- * [proxiedPathPrefix] is the path the API is mounted under. A proxy may publish it at
- * the root of a dedicated host (`s3.example.com/<bucket>`) and prefix the path when
- * forwarding; the client then signed the path without the prefix, so it is stripped
- * before the signature is verified. Since the prefix is fixed, that mapping is
- * one-to-one: a signature over `/<bucket>` authorizes exactly `<prefix>/<bucket>`.
+ * [proxiedPathPrefix] is the path the API is mounted under. A proxy may publish it at the root of a
+ * dedicated host and prefix the path when forwarding, and the client then signed the path without
+ * the prefix, so it is stripped before verification. The prefix is fixed, so a signature over
+ * `/<bucket>` authorizes exactly `<prefix>/<bucket>`.
  */
 class SigV4AuthenticationFilter(
     private val verifier: SigV4Verifier,
@@ -69,9 +67,8 @@ class SigV4AuthenticationFilter(
     }
 
     /**
-     * The bucket the request addresses: the first path segment below the mount point.
-     * Derived from the servlet uri (not [signedUri]) - the mount prefix is always
-     * present there, whether the request was proxied or not.
+     * The bucket the request addresses: the first path segment below the mount point. Derived from
+     * the servlet uri rather than [signedUri], because the mount prefix is always there.
      */
     private fun bucket(request: HttpServletRequest): String? =
         request.requestURI

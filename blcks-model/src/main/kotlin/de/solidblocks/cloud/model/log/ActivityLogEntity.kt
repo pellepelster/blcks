@@ -1,27 +1,15 @@
 package de.solidblocks.cloud.model.log
 
-import de.solidblocks.cloud.model.entities.ActivityLogId
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.DeploymentName
-import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.entities.ServerResourceId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.ServiceName
-import de.solidblocks.cloud.model.entities.ServiceResourceId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
-import de.solidblocks.cloud.model.entities.UserId
+import de.solidblocks.base.entities.ActivityLogId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.UserId
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.DomainEntityReference
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServerEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
+import de.solidblocks.cloud.model.references.TenantEntityReference
 import java.time.Instant
 
 data class ActivityLogEntity(
@@ -29,11 +17,16 @@ data class ActivityLogEntity(
     val line: String,
     val severity: ActivityLogSeverity,
     val timestamp: Instant,
-    val tenant: NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>?,
-    val resourceGroup: NamedResourceEntityReference<ResourceGroupId, ResourceGroupResourceId, ResourceGroupName>?,
-    val environment: NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>?,
-    val service: NamedResourceEntityReference<ServiceId, ServiceResourceId, ServiceName>?,
-    val deployment: NamedResourceEntityReference<DeploymentId, DeploymentResourceId, DeploymentName>?,
-    val server: NamedResourceEntityReference<ServerId, ServerResourceId, ServerName>?,
+    /** The entry this one hangs under; null for a root entry. */
+    val parent: ActivityLogId?,
+    val tenant: TenantEntityReference?,
+    val resourceGroup: ResourceGroupEntityReference?,
+    val environment: EnvironmentEntityReference?,
+    val service: ServiceEntityReference?,
+    val deployment: DeploymentEntityReference?,
+    val server: ServerEntityReference?,
+    val domain: DomainEntityReference?,
     val actor: UserId?,
-) : Entity<ActivityLogId>
+) : Entity<ActivityLogId> {
+    override fun logText() = "activity log (${id.uuid})"
+}

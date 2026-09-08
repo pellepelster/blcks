@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.ansible.extension
 
 import de.solidblocks.cloud.ansible.generateTestId
-import de.solidblocks.provider.libvirt.LibvirtWrapper
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
 
@@ -12,10 +12,13 @@ class LibVirtVmTestbed {
 
     val libVirtWrapper = LibvirtWrapper()
 
-    fun createVM(image: String? = null): LibvirtWrapper.LibVirtVm {
+    fun createVM(
+        image: String? = null,
+        dataDisk: Int? = null,
+    ): LibvirtWrapper.LibVirtVm {
         val vmName = "test-${generateTestId(length = 12)}"
         logger.info { "creating vm '$vmName'" }
-        return createVm(vmName, image).also {
+        return createVm(vmName, image, dataDisk).also {
             logger.info { "created vm '${it.name}' (${it.ip})" }
             this.vms.add(it)
         }
@@ -46,13 +49,23 @@ class LibVirtVmTestbed {
     private fun createVm(
         name: String,
         image: String? = null,
+        dataDisk: Int? = null,
     ): LibvirtWrapper.LibVirtVm {
-        val sshKey = SSHKeyUtils.RSA.generate()
+        // ed25519, as ServerService mints for a real machine. The type matters to a client:
+        // SSHClient offers the host key algorithms that go with the key it holds, so an rsa key
+        // here could not be answered by the ed25519 host identity below.
+        val sshKey = SSHKeyUtils.ED25519.generate()
+        // The identity the domain is given at creation, as a real machine gets one: what
+        // connects to it afterwards pins this rather than trusting whatever answers.
+        val sshHostKey = SSHKeyUtils.ED25519.generate()
         return libVirtWrapper.create(
             name,
             sshPrivateKey = SSHKeyUtils.privateKeyToOpenSsh(sshKey.private),
             sshPublicKey = SSHKeyUtils.publicKeyToOpenSSH(sshKey.public),
+            sshHostPrivateKey = SSHKeyUtils.privateKeyToOpenSsh(sshHostKey.private),
+            sshHostPublicKey = SSHKeyUtils.publicKeyToOpenSSH(sshHostKey.public),
             image = image ?: LibvirtWrapper.DEFAULT_IMAGE,
+            dataDisk = dataDisk,
         )
     }
 
@@ -62,5 +75,6 @@ class LibVirtVmTestbed {
             libVirtWrapper.destroy(it.name)
             logger.info { "destroyed vm '${it.name}' (${it.ip})" }
         }
+        vms.clear()
     }
 }

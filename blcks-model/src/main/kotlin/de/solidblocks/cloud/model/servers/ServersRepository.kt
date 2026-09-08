@@ -1,29 +1,26 @@
 package de.solidblocks.cloud.model.servers
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.NamedEntityReference
-import de.solidblocks.cloud.model.entities.ResourceEntityReference
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.entities.ServerResourceId
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.ServerTypeName
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.environments.EnvironmentEntityReference
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import org.jooq.Condition
@@ -31,18 +28,17 @@ import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
- * A server is in exactly one assignment state, mapped from the mutually exclusive
- * tenant/environment columns: unassigned ([ServerEntity]), tenant-assigned
- * ([TenantServerEntity]) or environment-assigned ([EnvironmentServerEntity], the
- * tenant is resolved through the environment). Lookups apply the standard
- * [ResourcePermissions] conditions: a tenant-scoped permission sees the tenant's
- * servers including those of its environments, so unassigned servers are visible
- * to wildcard/admin permissions only.
+ * A server is in one assignment state, from the mutually exclusive tenant and environment columns:
+ * unassigned ([ServerEntity]), tenant-assigned ([TenantServerEntity]) or environment-assigned
+ * ([EnvironmentServerEntity], whose tenant comes through the environment).
  *
- * Environment-server specific operations live in [EnvironmentServersRepository],
- * which delegates to this repository.
+ * Lookups apply the usual [ResourcePermissions] conditions: a tenant-scoped permission sees the
+ * tenant's servers and those of its environments, so an unassigned server needs admin permissions.
+ * Environment-server operations live in [EnvironmentServersRepository], which delegates here.
  */
 @Repository
 class ServersRepository(
@@ -69,6 +65,7 @@ class ServersRepository(
         tenant: TenantId?,
         environment: EnvironmentId?,
         permissions: ResourcePermissions,
+        resourceId: ServerResourceId = ServerResourceId(newResourceId()),
     ): BaseServerEntity {
         EntityName.requireValid(name)
 
@@ -86,7 +83,7 @@ class ServersRepository(
                 SERVERS.CREATED,
             ).values(
                 id.uuid,
-                newResourceId(),
+                resourceId.id,
                 name,
                 serverType.uuid,
                 tenant?.uuid,
@@ -112,8 +109,6 @@ class ServersRepository(
         .on(SERVERS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
         .leftJoin(TENANTS)
         .on(TENANTS.ID.eq(DSL.coalesce(SERVERS.TENANT, ENVIRONMENTS.TENANT)))
-        .leftJoin(DEPLOYMENTS)
-        .on(SERVERS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
         .where(
             DSL
                 .noCondition()
@@ -133,20 +128,15 @@ class ServersRepository(
             val resourceId = ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!)
             val name = ServerName(it.get(SERVERS.NAME)!!)
             val serverType =
-                NamedEntityReference(
+                ServerTypeEntityReference(
                     ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
                     ServerTypeName(it.get(SERVER_TYPES.NAME)!!),
                 )
             val ipAddressV4 = it.get(SERVERS.IP_ADDRESS_V4)
             val ipAddressV6 = it.get(SERVERS.IP_ADDRESS_V6)
-            val deployment =
-                it.get(DEPLOYMENTS.ID)?.let { deploymentId ->
-                    ResourceEntityReference(
-                        DeploymentId(deploymentId),
-                        DeploymentResourceId(it.get(DEPLOYMENTS.RESOURCE_ID)!!),
-                    )
-                }
             val tenant = it.get(TENANTS.ID)?.let { _ -> it.toTenantEntityReference() }
+            val deletionRequested = it.get(SERVERS.DELETION_REQUESTED)?.toInstant()
+            val deleted = it.get(SERVERS.DELETED)?.toInstant()
 
             when {
                 it.get(SERVERS.ENVIRONMENT) != null ->
@@ -157,38 +147,110 @@ class ServersRepository(
                         serverType,
                         ipAddressV4,
                         ipAddressV6,
-                        EnvironmentEntityReference(
-                            EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
-                            EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
-                            EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                            tenant!!,
-                        ),
-                        deployment,
+                        it.toEnvironmentEntityReference(tenant!!),
+                        deletionRequested,
+                        deleted,
                     )
 
                 it.get(SERVERS.TENANT) != null ->
-                    TenantServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6, tenant!!)
+                    TenantServerEntity(
+                        id,
+                        resourceId,
+                        name,
+                        serverType,
+                        ipAddressV4,
+                        ipAddressV6,
+                        tenant!!,
+                        deletionRequested,
+                        deleted,
+                    )
 
-                else -> ServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6)
+                else -> ServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6, deletionRequested, deleted)
             }
         }
 
+    /**
+     * Records that a tenant asked for the server to be destroyed; the reconcile loop sets `deleted`
+     * when it is done. Refused while a service is deployed on it, so the deployment goes first.
+     *
+     * The server row is taken `FOR UPDATE` until commit. A deployment landing on this server waits
+     * on that: `deployment_instances.server` references it, and the insert holds its target `FOR
+     * KEY SHARE`, which only `FOR UPDATE` conflicts with.
+     */
     @Transactional
-    fun updateDeployment(
+    fun requestDeletion(
         id: ServerId,
-        deployment: DeploymentId?,
         permissions: ResourcePermissions,
-    ): BaseServerEntity? {
-        get(id, permissions) ?: return null
+    ): ServerDeletionResult {
+        get(id, permissions) ?: return ServerDeletionResult.NotFound
 
+        return requestDeletion(id)
+    }
+
+    /**
+     * [requestDeletion] without a visibility check, for a caller inside the model that reached the
+     * machine through a row it had already checked.
+     *
+     * [de.solidblocks.cloud.model.deployments.DeploymentsRepository.markDeleted] asks for the
+     * machines of a deployment whose undeploy is complete, and it reaches them through that
+     * deployment's own instances.
+     */
+    @Transactional
+    internal fun requestDeletion(id: ServerId): ServerDeletionResult {
+        val row =
+            dsl
+                .selectFrom(SERVERS)
+                .where(SERVERS.ID.eq(id.uuid))
+                .forUpdate()
+                .fetchOne() ?: return ServerDeletionResult.NotFound
+
+        if (row.deleted != null) return ServerDeletionResult.NotActive
+        if (row.deletionRequested != null) return ServerDeletionResult.AlreadyRequested
+
+        if (dsl.fetchExists(
+                DSL
+                    .select(DEPLOYMENT_INSTANCES.DEPLOYMENT)
+                    .from(DEPLOYMENT_INSTANCES)
+                    .join(DEPLOYMENTS)
+                    .on(DEPLOYMENTS.ID.eq(DEPLOYMENT_INSTANCES.DEPLOYMENT))
+                    .where(DEPLOYMENT_INSTANCES.SERVER.eq(id.uuid))
+                    .and(DeploymentsRepository.ACTIVE),
+            )
+        ) {
+            return ServerDeletionResult.HasDeployments
+        }
+
+        val now = modelNow()
         dsl
             .update(SERVERS)
-            .set(SERVERS.DEPLOYMENT, deployment?.uuid)
-            .set(SERVERS.UPDATED, modelNow())
+            .set(SERVERS.DELETION_REQUESTED, now)
+            .set(SERVERS.UPDATED, now)
             .where(SERVERS.ID.eq(id.uuid))
             .execute()
 
-        return get(id, permissions)
+        return ServerDeletionResult.Requested
+    }
+
+    /**
+     * Records that the destroy went through and the row is history. Only a server with a deletion
+     * request that is not yet deleted takes it, so a second destroy run moves nothing. Returns
+     * whether the row was marked.
+     */
+    fun markDeleted(id: ServerId): Boolean {
+        val now = modelNow()
+        return dsl
+            .update(SERVERS)
+            .set(SERVERS.DELETED, now)
+            .set(SERVERS.UPDATED, now)
+            .where(SERVERS.ID.eq(id.uuid))
+            .and(SERVERS.DELETION_REQUESTED.isNotNull)
+            .and(SERVERS.DELETED.isNull)
+            .execute() == 1
+    }
+
+    companion object {
+        /** A server that still has its machine: not destroyed. One merely requested is still active. */
+        val ACTIVE: Condition = SERVERS.DELETED.isNull
     }
 
     @Transactional
@@ -211,6 +273,35 @@ class ServersRepository(
         return get(id, permissions)
     }
 
+    /**
+     * When the server last had a connect peer list applied, or null if it never has. Not a field on
+     * the entity, like the status: it is what the apply job wrote about a reconcile.
+     */
+    fun wireguardPeersApplied(id: ServerId): Instant? =
+        dsl
+            .select(SERVERS.WIREGUARD_PEERS_APPLIED)
+            .from(SERVERS)
+            .where(SERVERS.ID.eq(id.uuid))
+            .fetchOne()
+            ?.value1()
+            ?.toInstant()
+
+    /**
+     * Records that the peer list was applied. The apply job states when its run started, not when
+     * it finished: a device enrolled during a run may not be in what that run applied.
+     */
+    @Transactional
+    fun updateWireguardPeersApplied(
+        id: ServerId,
+        applied: Instant,
+    ) {
+        dsl
+            .update(SERVERS)
+            .set(SERVERS.WIREGUARD_PEERS_APPLIED, applied.atOffset(ZoneOffset.UTC))
+            .where(SERVERS.ID.eq(id.uuid))
+            .execute()
+    }
+
     override fun get(
         id: ServerId,
         permissions: ResourcePermissions,
@@ -219,9 +310,14 @@ class ServersRepository(
     fun get(
         name: ServerName,
         permissions: ResourcePermissions,
-        // Server names have no uniqueness in the schema, so duplicates must surface as an error
-        // instead of singleOrNull's silent null.
-    ) = list(permissions, SERVERS.NAME.eq(name.name)).singleByName(name)
+        // A name is unique within its environment or tenant (idx_servers_environment_name,
+        // idx_servers_tenant_name), not across them, and an unassigned server's not at all - so
+        // a name-only lookup can match several, and that surfaces as an error rather than
+        // singleOrNull's silent null.
+        //
+        // Destroyed servers are left out, the way the indexes do: a name a destroyed server gave
+        // up is made again by the next server in its place, and the caller means that one.
+    ) = list(permissions, SERVERS.NAME.eq(name.name).and(ACTIVE)).singleByName(name)
 
     fun get(
         id: ServerResourceId,

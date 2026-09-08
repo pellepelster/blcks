@@ -1,9 +1,9 @@
 package de.solidblocks.cloud.model.secrets
 
 import de.solidblocks.base.EncryptedSecret
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.SecretId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.SecretId
 import java.time.Instant
 
 data class SecretEntity(
@@ -15,4 +15,6 @@ data class SecretEntity(
     val retired: Instant?,
     val created: Instant,
     val updated: Instant?,
-) : Entity<SecretId>
+) : Entity<SecretId> {
+    override fun logText() = "secret (${id.uuid})"
+}

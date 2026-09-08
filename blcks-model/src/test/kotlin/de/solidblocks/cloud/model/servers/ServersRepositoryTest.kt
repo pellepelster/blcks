@@ -1,13 +1,14 @@
 package de.solidblocks.cloud.model.servers
 
+import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.ServerName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
@@ -26,6 +27,79 @@ class ServersRepositoryTest
     constructor(
         private val repository: ServersRepository,
     ) {
+        @Test
+        fun `requestDeletion records the request and keeps the server active until it is done`(modelTestbed: ModelTestbed) {
+            val server = modelTestbed.serviceFixture().server
+
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.Requested
+
+            val requested = repository.get(server.id, adminPermissions()).shouldNotBeNull()
+            requested.deletionRequested.shouldNotBeNull()
+            requested.deleted.shouldBeNull()
+            // it still holds its machine, so it is still a machine of the environment
+            requested.isActive shouldBe true
+            // asking again is not an error; the request stands
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.AlreadyRequested
+        }
+
+        /** The rollout would go with the machine, so the deployment is deleted first. */
+        @Test
+        fun `requestDeletion refuses while a service is deployed on the server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+
+            repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.HasDeployments
+            repository
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldBeNull()
+
+            // a deployment that is itself deleted holds nothing on the machine any more, and the
+            // undeploy asks for the machine in the transaction that closes it, so nobody asks again
+            modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id).servers shouldContainExactly
+                listOf(fixture.server.id)
+
+            repository
+                .get(fixture.server.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldNotBeNull()
+            repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.AlreadyRequested
+        }
+
+        @Test
+        fun `markDeleted closes a requested delete once, and only a requested one`(modelTestbed: ModelTestbed) {
+            val server = modelTestbed.serviceFixture().server
+
+            // nobody asked: a destroy firing on a server not being deleted marks nothing
+            repository.markDeleted(server.id) shouldBe false
+            repository
+                .get(server.id, adminPermissions())
+                .shouldNotBeNull()
+                .deleted
+                .shouldBeNull()
+
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.Requested
+            repository.markDeleted(server.id) shouldBe true
+
+            val deleted = repository.get(server.id, adminPermissions()).shouldNotBeNull()
+            deleted.deleted.shouldNotBeNull()
+            deleted.isActive shouldBe false
+            repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.NotActive
+
+            // a second run of the destroy after the first went through moves nothing
+            repository.markDeleted(server.id) shouldBe false
+            repository.get(server.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted.deleted
+        }
+
         @Test
         fun `create persists an unassigned server, retrievable by id`(modelTestbed: ModelTestbed) {
             val serverType = modelTestbed.serverTypeFixture().serverType
@@ -109,29 +183,6 @@ class ServersRepositoryTest
                 .updateIpAddresses(created.id, null, null, adminPermissions())
                 .shouldNotBeNull()
                 .ipAddressV4
-                .shouldBeNull()
-        }
-
-        @Test
-        fun `updateDeployment assigns and clears the deployment reference on an environment server`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            val deployment =
-                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
-
-            fixture.server.deployment.shouldBeNull()
-
-            val updated =
-                repository
-                    .updateDeployment(fixture.server.id, deployment.id, adminPermissions())
-                    .shouldNotBeNull()
-                    .shouldBeInstanceOf<EnvironmentServerEntity>()
-            updated.deployment.shouldNotBeNull().id shouldBe deployment.id
-
-            repository
-                .updateDeployment(fixture.server.id, null, adminPermissions())
-                .shouldNotBeNull()
-                .shouldBeInstanceOf<EnvironmentServerEntity>()
-                .deployment
                 .shouldBeNull()
         }
 

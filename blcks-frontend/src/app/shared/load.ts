@@ -1,6 +1,6 @@
-import { signal, WritableSignal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, map, Observable, of, switchMap, timer } from 'rxjs';
+import { Signal, signal, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { catchError, EMPTY, map, merge, Observable, of, switchMap, timer } from 'rxjs';
 
 export interface LoadTarget<T> {
   readonly loading: WritableSignal<boolean>;
@@ -35,18 +35,21 @@ export function load<T>(
 }
 
 /**
- * Like {@link load}, but re-fetches every `intervalMs`: `loading` only covers the
- * initial fetch, later ticks update `value` silently. A failed tick sets `error`
- * and polling continues, so the next success clears it again. Must be called in an
- * injection context (e.g. a component constructor); polling stops on destroy.
+ * Like {@link load}, but re-fetches every `intervalMs`. `loading` covers the first fetch alone, and
+ * a later tick updates `value` silently. A failed tick sets `error` and polling continues, so the
+ * next success clears it. Call it in an injection context; polling stops on destroy.
+ *
+ * An emission on `refresh` fetches at once, for input the next tick should not make the user wait
+ * for. A fetch still in flight is dropped for it.
  */
 export function poll<T>(
   sourceFactory: () => Observable<T>,
   intervalMs: number,
   target: LoadTarget<T>,
+  refresh: Observable<unknown> = EMPTY,
 ): void {
   target.loading.set(true);
-  timer(0, intervalMs)
+  merge(timer(0, intervalMs), refresh)
     .pipe(
       switchMap(() =>
         sourceFactory().pipe(
@@ -54,6 +57,44 @@ export function poll<T>(
           catchError(() => of({ ok: false as const })),
         ),
       ),
+      takeUntilDestroyed(),
+    )
+    .subscribe((result) => {
+      if (result.ok) {
+        target.value.set(result.value);
+        target.error.set(false);
+      } else {
+        target.error.set(true);
+      }
+      target.loading.set(false);
+    });
+}
+
+/**
+ * Runs a request again for every value [key] takes and stores the newest answer alone: `switchMap`
+ * drops the one before it, so a user who changes the value twice sees what the second change asked
+ * for. A null or undefined key asks nothing.
+ *
+ * {@link load} cannot do this, because it has no cancellation and a caller that re-runs it can land
+ * an older answer on a newer one. Call it in an injection context; the requests stop on destroy.
+ */
+export function loadOn<K, T>(
+  key: Signal<K>,
+  sourceFactory: (key: NonNullable<K>) => Observable<T>,
+  target: LoadTarget<T>,
+): void {
+  toObservable(key)
+    .pipe(
+      switchMap((value) => {
+        if (value === null || value === undefined) {
+          return EMPTY;
+        }
+        target.loading.set(true);
+        return sourceFactory(value as NonNullable<K>).pipe(
+          map((result) => ({ ok: true as const, value: result })),
+          catchError(() => of({ ok: false as const })),
+        );
+      }),
       takeUntilDestroyed(),
     )
     .subscribe((result) => {

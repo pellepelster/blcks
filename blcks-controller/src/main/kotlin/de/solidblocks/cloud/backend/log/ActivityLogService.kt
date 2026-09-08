@@ -1,11 +1,12 @@
 package de.solidblocks.cloud.backend.log
 
+import de.solidblocks.base.entities.ActivityLogId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.UserId
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.entities.ActivityLogId
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.UserId
 import de.solidblocks.cloud.model.log.ActivityLogPage
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.log.ActivityLogsRepository
@@ -27,7 +28,37 @@ class ActivityLogService(
         entity: Entity<*>,
         severity: ActivityLogSeverity,
         message: String,
-    ): ActivityLogId = activityLogsRepository.log(entity, severity, message, currentActor())
+        parent: ActivityLogId? = null,
+    ): ActivityLogId = activityLogsRepository.log(entity, severity, message, currentActor(), parent)
+
+    /**
+     * Records [message] and runs [block] with a scope whose entries hang under it, so a multi-step
+     * operation reads as one tree:
+     *
+     * ```
+     * creating server
+     *   creating disk
+     *   attaching disk
+     * ```
+     *
+     * A failing block is recorded as an error sub-entry and the exception rethrown, so the tree
+     * says how far the operation got.
+     */
+    fun <T> scope(
+        entity: Entity<*>,
+        message: String,
+        parent: ActivityLogId? = null,
+        block: (ActivityLogScope) -> T,
+    ): T {
+        val scope = ActivityLogScope(this, entity, log(entity, ActivityLogSeverity.info, message, parent))
+
+        return try {
+            block(scope)
+        } catch (e: Exception) {
+            scope.log(ActivityLogSeverity.error, e.message ?: e.javaClass.simpleName)
+            throw e
+        }
+    }
 
     fun log(
         entity: Entity<*>,
@@ -35,27 +66,38 @@ class ActivityLogService(
         messageFailure: String,
         messageSuccess: String,
         block: () -> Boolean,
-    ): Boolean {
-        val actor = currentActor()
-        activityLogsRepository.log(entity, ActivityLogSeverity.info, message, actor)
+    ): Boolean =
+        scope(entity, message) { scope ->
+            val result = block.invoke()
+            if (result) {
+                scope.log(ActivityLogSeverity.info, messageSuccess)
+            } else {
+                scope.log(ActivityLogSeverity.error, messageFailure)
+            }
 
-        val result = block.invoke()
-        if (result) {
-            activityLogsRepository.log(entity, ActivityLogSeverity.info, messageSuccess, actor)
-        } else {
-            activityLogsRepository.log(entity, ActivityLogSeverity.error, messageFailure, actor)
+            result
         }
 
-        return result
-    }
-
+    /**
+     * [environment] narrows the log to one environment; see `ActivityLogsRepository.list`.
+     *
+     * [page] is 0-based and [pageSize] is held to [MAX_PAGE_SIZE], because both go to the query as
+     * its offset and limit. A value out of range raises [IllegalArgumentException], which the
+     * controller answers as 400.
+     */
     fun logs(
         permissions: ResourcePermissions,
         id: EntityId,
         page: Int = DEFAULT_PAGE,
         pageSize: Int = DEFAULT_PAGE_SIZE,
         since: Instant? = null,
-    ): ActivityLogPage = activityLogsRepository.list(permissions, id, page, pageSize, since)
+        environment: EnvironmentId? = null,
+    ): ActivityLogPage {
+        require(page >= 0) { "page must not be negative" }
+        require(pageSize in 1..MAX_PAGE_SIZE) { "page size must be between 1 and $MAX_PAGE_SIZE" }
+
+        return activityLogsRepository.list(permissions, id, page, pageSize, since, environment)
+    }
 
     private fun currentActor(): UserId? {
         val authentication = SecurityContextHolder.getContext().authentication ?: return null
@@ -65,6 +107,13 @@ class ActivityLogService(
 
     companion object {
         const val DEFAULT_PAGE = 0
+
         const val DEFAULT_PAGE_SIZE = 50
+
+        /**
+         * The most root entries one page holds. Lower than the deployment log's bound because a
+         * root entry brings its whole sub-entry tree with it, so a page is more rows than its size.
+         */
+        const val MAX_PAGE_SIZE = 200
     }
 }

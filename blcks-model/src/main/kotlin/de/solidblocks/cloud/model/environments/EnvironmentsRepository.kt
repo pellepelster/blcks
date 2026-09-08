@@ -1,17 +1,22 @@
 package de.solidblocks.cloud.model.environments
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.EnvironmentName
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.LogsProjectId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
@@ -36,10 +41,10 @@ class EnvironmentsRepository(
             ENVIRONMENTS
                 .leftJoin(TENANTS)
                 .on(ENVIRONMENTS.TENANT.eq(TENANTS.ID))
-                .leftJoin(entityHealthRepository.latestHealth)
-                .on(ENVIRONMENTS.ID.eq(entityHealthRepository.latestHealthEntity()))
-                .leftJoin(entityStatusRepository.latestStatus)
-                .on(ENVIRONMENTS.ID.eq(entityStatusRepository.latestStatusEntity())),
+                .leftJoin(entityHealthRepository.latestPerEntity(ENVIRONMENTS.ID))
+                .on(DSL.trueCondition())
+                .leftJoin(entityStatusRepository.latestPerEntity(ENVIRONMENTS.ID))
+                .on(DSL.trueCondition()),
         ).where(
             DSL
                 .noCondition()
@@ -58,14 +63,86 @@ class EnvironmentsRepository(
             EnvironmentEntity(
                 id = EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
                 resourceId = EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
+                logsProjectId = LogsProjectId(it.get(ENVIRONMENTS.LOGS_PROJECT_ID)!!),
                 name = EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
                 tenant = it.toTenantEntityReference(),
                 publicDefault = it.get(ENVIRONMENTS.PUBLIC_DEFAULT)!!,
                 health = entityHealthRepository.toHealthOrDefault(it, it.get(ENVIRONMENTS.ID)!!),
                 status = entityStatusRepository.toStatusOrDefault(it, it.get(ENVIRONMENTS.ID)!!, EnvironmentStatus.unknown),
                 created = it.get(ENVIRONMENTS.CREATED)!!.toInstant(),
+                deletionRequested = it.get(ENVIRONMENTS.DELETION_REQUESTED)?.toInstant(),
+                deleted = it.get(ENVIRONMENTS.DELETED)?.toInstant(),
             )
         }
+
+    /**
+     * Records that a tenant asked for the environment to be deleted; the reconcile loop sets
+     * `deleted` when it is done. Refused while the environment holds a server or a deployed
+     * service: a deployment goes before its server, a server before its environment.
+     *
+     * The environment row is taken `FOR UPDATE` until commit. A server or deployment arriving here
+     * waits on that, because its insert holds the target `FOR KEY SHARE`, which only `FOR UPDATE`
+     * conflicts with.
+     */
+    @Transactional
+    fun requestDeletion(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): EnvironmentDeletionResult {
+        get(id, permissions) ?: return EnvironmentDeletionResult.NotFound
+
+        val row =
+            dsl
+                .selectFrom(ENVIRONMENTS)
+                .where(ENVIRONMENTS.ID.eq(id.uuid))
+                .forUpdate()
+                .fetchOne() ?: return EnvironmentDeletionResult.NotFound
+
+        if (row.deleted != null) return EnvironmentDeletionResult.NotActive
+        if (row.deletionRequested != null) return EnvironmentDeletionResult.AlreadyRequested
+
+        // A machine that is being destroyed still counts: it is there until its own destroy is
+        // through, and the environment's resources are what it stands on.
+        if (dsl.fetchExists(SERVERS, SERVERS.ENVIRONMENT.eq(id.uuid).and(ServersRepository.ACTIVE))) {
+            return EnvironmentDeletionResult.HasServers
+        }
+
+        if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.ENVIRONMENT.eq(id.uuid).and(DeploymentsRepository.ACTIVE))) {
+            return EnvironmentDeletionResult.HasDeployments
+        }
+
+        val now = modelNow()
+        dsl
+            .update(ENVIRONMENTS)
+            .set(ENVIRONMENTS.DELETION_REQUESTED, now)
+            .set(ENVIRONMENTS.UPDATED, now)
+            .where(ENVIRONMENTS.ID.eq(id.uuid))
+            .execute()
+
+        return EnvironmentDeletionResult.Requested
+    }
+
+    /**
+     * Records that the destroy went through and the row is history. Only an environment with a
+     * deletion request that is not yet deleted takes it, so a second destroy run moves nothing.
+     * Returns whether the row was marked.
+     */
+    fun markDeleted(id: EnvironmentId): Boolean {
+        val now = modelNow()
+        return dsl
+            .update(ENVIRONMENTS)
+            .set(ENVIRONMENTS.DELETED, now)
+            .set(ENVIRONMENTS.UPDATED, now)
+            .where(ENVIRONMENTS.ID.eq(id.uuid))
+            .and(ENVIRONMENTS.DELETION_REQUESTED.isNotNull)
+            .and(ENVIRONMENTS.DELETED.isNull)
+            .execute() == 1
+    }
+
+    companion object {
+        /** An environment that still holds its resources: not deleted. One merely requested is still active. */
+        val ACTIVE: Condition = ENVIRONMENTS.DELETED.isNull
+    }
 
     @Transactional
     fun create(

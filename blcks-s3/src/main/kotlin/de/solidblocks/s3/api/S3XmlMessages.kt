@@ -85,23 +85,6 @@ data class CompleteMultipartUploadResult(
     @field:JsonProperty("ETag") val etag: String,
 )
 
-@JacksonXmlRootElement(localName = "ListPartsResult", namespace = S3_XMLNS)
-data class ListPartsResult(
-    @field:JsonProperty("Bucket") val bucket: String,
-    @field:JsonProperty("Key") val key: String,
-    @field:JsonProperty("UploadId") val uploadId: String,
-    @field:JacksonXmlElementWrapper(useWrapping = false)
-    @field:JsonProperty("Part")
-    val parts: List<Part>,
-) {
-    data class Part(
-        @field:JsonProperty("PartNumber") val partNumber: Int,
-        @field:JsonProperty("LastModified") val lastModified: String,
-        @field:JsonProperty("ETag") val etag: String,
-        @field:JsonProperty("Size") val size: Long,
-    )
-}
-
 @JacksonXmlRootElement(localName = "CompleteMultipartUpload")
 data class CompleteMultipartUploadRequest(
     @field:JacksonXmlElementWrapper(useWrapping = false)

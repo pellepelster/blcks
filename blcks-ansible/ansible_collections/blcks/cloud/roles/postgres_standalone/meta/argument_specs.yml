@@ -10,6 +10,18 @@ argument_specs:
         the role may be applied multiple times per host (with different versions
         and instance names) to run several instances side by side.
     options:
+      postgres_standalone_undeploy:
+        type: bool
+        default: false
+        description: >-
+          Whether the instance must be absent. The role then stops the instance,
+          disables it (C(start.conf) becomes C(disabled), so systemd does not
+          start it at boot and C(pg_ctlcluster) refuses to start it by hand),
+          stops its pgBackRest timers and takes a final C(--no-online) full
+          backup while it is down. Nothing else on the host is touched, so the
+          other instances keep running. The data directory, the stanza
+          configuration and the backups stay: a run with this back to false
+          starts the instance again from the data that is still there.
       postgres_standalone_version:
         type: int
         default: 18
@@ -26,6 +38,23 @@ argument_specs:
         description: >-
           Base data directory; the cluster's data directory is
           <base_data_dir>/<instance_id>/<version>.
+      postgres_standalone_log_dir:
+        type: path
+        required: true
+        description: >-
+          Directory the server writes its log to, one json document per record.
+          The caller states it, the role joins nothing to it. It must be outside
+          the cluster's data directory, which is 0700 and therefore unreadable by
+          anything but the postgres user; the role creates it group readable so a
+          log shipper reads it as a member of the postgres group.
+      postgres_standalone_track_io_timing:
+        type: bool
+        default: true
+        description: >-
+          Whether the instance times its block reads and writes
+          (C(track_io_timing)), which is what turns the I/O counters into
+          latencies. It reads the clock twice per block access; C(pg_test_timing)
+          says what that costs on a machine.
       postgres_standalone_port:
         type: int
         default: 5432
@@ -68,6 +97,26 @@ argument_specs:
           set, remote TLS connections must present a client certificate signed
           by this CA (clientcert=verify-ca) in addition to password
           authentication. Requires postgres_standalone_server_certificate.
+      postgres_standalone_exporter_enabled:
+        type: bool
+        default: false
+        description: >-
+          Run the Prometheus exporter (C(prometheus-postgres-exporter)) for this
+          instance. It answers on the loopback at
+          postgres_standalone_exporter_port and sends nothing anywhere itself; a
+          shipper on the same machine scrapes it. The role builds the connection
+          string from postgres_standalone_superuser_name,
+          postgres_standalone_superuser_password and postgres_standalone_port, so
+          the credential is stated once. At most one instance per host may enable
+          this - Debian ships one unit and one environment file for the exporter,
+          so a second instance would take the first one's readings away; the role
+          fails the run when two instances in one play enable it.
+      postgres_standalone_exporter_port:
+        type: int
+        default: 9187
+        description: >-
+          Port the exporter answers its metrics on, the one its own package
+          defaults to. It listens on 127.0.0.1 only.
       postgres_standalone_pgbackrest_enabled:
         type: bool
         default: false
@@ -125,8 +174,13 @@ argument_specs:
         description: >-
           Passphrase for the AES-256-CBC encryption of the repository. Required
           when postgres_standalone_pgbackrest_enabled is true - the repository is
-          always encrypted. Fixed for the lifetime of a repository: changing it
-          makes the existing backups unreadable.
+          always encrypted. Fixed for the lifetime of a repository: a rotated
+          passphrase starts a repository of its own, because pgBackRest neither
+          reads nor re-encrypts a repository written under the passphrase before
+          it. The instance keeps backing up and stays restorable, from the full
+          backup the role takes into the new repository; the backups of the
+          retired passphrase stay in the bucket and only that passphrase reads
+          them.
       # no static default here: the value is derived from other role variables,
       # which an argument spec default cannot reference (see defaults/main.yml)
       postgres_standalone_pgbackrest_repo_path:
@@ -135,7 +189,10 @@ argument_specs:
           Path prefix inside the bucket; defaults to
           C(/pgbackrest/<instance_id>/<version>), so several instances can share
           one bucket without sharing a repository, and an instance's major
-          version upgrade does not land in the old version's repository.
+          version upgrade does not land in the old version's repository. The
+          role appends one segment below this - a short digest of
+          postgres_standalone_pgbackrest_cipher_pass - so the repositories of two
+          passphrases of one instance never collide.
       postgres_standalone_pgbackrest_retention_full:
         type: int
         default: 2
@@ -144,9 +201,13 @@ argument_specs:
           needed to recover them are expired.
       postgres_standalone_pgbackrest_full_on_calendar:
         type: str
-        default: "*-*-* 02:00:00"
-        description: systemd OnCalendar expression for the full backup timer.
+        default: "*-*-* 02:00:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the full backup timer. Name the zone,
+          or the timer follows the local time of the machine.
       postgres_standalone_pgbackrest_incr_on_calendar:
         type: str
-        default: "*-*-* *:30:00"
-        description: systemd OnCalendar expression for the incremental backup timer.
+        default: "*-*-* *:30:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the incremental backup timer. Name the
+          zone, or the timer follows the local time of the machine.

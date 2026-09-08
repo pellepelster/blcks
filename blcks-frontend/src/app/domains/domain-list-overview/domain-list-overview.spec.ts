@@ -47,7 +47,7 @@ describe('DomainListOverview', () => {
     expect(el.textContent).toContain('Domains');
     expect(el.textContent).toContain('1 domain');
     expect(el.querySelector('a[href="/domains/1"]')?.textContent).toContain('example.com');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
     expect(el.textContent).toContain('healthy');
   });
 

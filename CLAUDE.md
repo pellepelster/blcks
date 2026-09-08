@@ -1,50 +1,46 @@
-# blcks
+# Instructions for Agents
 
-Multi-project Gradle build:
+Read this file first. It contains rules for the complete repository.
 
-- `blcks-controller` - Spring Boot (Kotlin) REST API; `dockerBuild` packages it as the `blcks-controller` image (`mise dev:controller:build`).
-- `blcks-model` - jOOQ data model/repositories; codegen applies the Liquibase changelog to the local Postgres `jooq` database (localhost:5432, provisioned by `mise env:local:clean-start`).
-- `blcks-frontend` - Angular app; API client generated from the controller's OpenAPI spec.
-- `blcks-theme` - shared infra::provision design system (npm package `blcks-theme`): design tokens, Bootstrap variable overrides and custom components, consumed by the frontend and the Keycloak theme as a `file:` dependency; `npm run build` compiles a standalone CSS bundle for static pages.
-- `blcks-keycloak` - Kotlin library for the Keycloak admin API (`KeycloakManager`, `KeycloakConfig`/`KeycloakProperties`); the controller imports `KeycloakConfig` to get the beans.
-- `blcks-keycloak-theme` - Keycloakify (Angular) login theme. `dockerBuild` bakes it into the `blcks-keycloak` image (`mise dev:keycloak:build`). Preview via `mise dev:keycloak:storybook`.
+## Prime Directives
 
-## Naming
+* Use ASD-STE100 Simplified Technical English, Issue 9 (January 2025), including its controlled dictionary, for all new
+  or changed documentation in this repository. This scope includes the docs and website.
+* Keep comments terse and condensed
+* Use canonical product, API, user-interface, and configuration terms as technical terms. For blcks terms, use the
+  canonical vocabulary in [doc/GLOSSARY.md](doc/GLOSSARY.md). Do not change code, commands, literal names, or
+  quotations.
+* The nearest applicable AGENTS.md controls path-specific guidance. Root rules still apply when nested guidance is more
+  specific.
+* Add code documentation for public APIs and important fields, functions, types, invariants, and lifecycle behavior.
+  Future maintainers must not have to infer this information from call sites.
+* Keep tests and documentation up to date when changing behavior.
+* Run verification that can find regressions in the changed area.
+* Never claim full verification when only a partial signal was run.
+* Never log PII: no raw login names, display names, email addresses, submitted auth identifiers, OAuth/OIDC provider
+  subjects, tokens, passwords, auth codes, reset links, raw IPs, or full query strings.
 
-- **Everything `blcks`**: module names/dirs `blcks-*`, npm/Angular `name` fields, generated artifacts and runtime/infra identifiers - Keycloak realm, client ids (`blcks-frontend`), theme name/image (`blcks-keycloak`), controller image (`blcks-controller`), database/datasource, compose project/network (`blcks-local`), email domain (`blcks.local`), theme assets.
-- **The one exception is the JVM package and Gradle group, which stay `de.solidblocks`** - module `blcks-model` holds sources under `src/main/kotlin/de/solidblocks/…`, and the `buildSrc` convention plugin ids stay `de.solidblocks.*-conventions`. Renaming those is a separate change; do not mix the two.
+## Tooling
 
-## Architecture
+* Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building.
+  Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean`, not `docker compose`.
+* Deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook.
+  Prerequisites and follow-up: [environments/README.md](environments/README.md).
+* Generative tasks like code generation or docker image builds must not be part of the `compileKotlin`, `assemble`,
+  `build` or `check` chain to avoid slow build. Those tasks are always explicitly from `mise`.
 
-- Every business entity (`User`, `Group`, `Environment`, `Tenant`, …) is owned by a `<Entity>Service` in `blcks-controller`. All business logic and orchestration for that entity lives in its service.
-- A `<Entity>Service` is the **only** code that talks to its own `<Entity>Repository` (the jOOQ repositories in `blcks-model`). Controllers, seeders and other callers go through the service, never the repository.
-- A `<Entity>Service` **never** uses another entity's `<Entity>Repository` directly - it depends on that entity's `<Entity>Service` instead (e.g. `EnvironmentService` calls `TenantService`, not `TenantsRepository`). This keeps each entity's invariants in one place and avoids cross-entity coupling at the data layer.
-- Secrets cross the model boundary only as `EncryptedSecret` (encrypted at rest); services own encryption, decryption and key handling - repositories never see key material or plaintext secrets.
-- Entity names (`NamedResourceEntity.name`) are immutable: they are set on create only. Repositories must never expose `name` in an update path, and update DTOs must not carry a name.
-- Classes that manage an external system (Keycloak, …) are named `<System>Manager` (e.g. `KeycloakManager`), not `*Service`. They are the only code that talks to that external system's client/SDK; services and orchestration go through the manager.
-- REST API DTOs are named `<Type>Request` (request bodies) and `<Type>Response` (responses) and live in the web layer next to their controller (e.g. `register/model/`). They are a wire-format contract, nothing more.
-- These `<Type>Request` / `<Type>Response` classes must **never** be referenced by an `<Entity>Service`, a `<System>Manager`, or the model. Controllers translate between DTOs and plain service inputs/outputs, so internal fields can't accidentally leak out through the API and domain logic stays decoupled from the wire format.
-- In `<Type>Request` classes, attributes that are required must be declared **non-optional** (non-nullable Kotlin types); only genuinely optional inputs are nullable.
+## Additional Agent Rules & Context
 
-### Frontend patterns
+* README.md - general project overview.
+* .agents/skills/** - discoverable workflow skills. Skills prefixed authling- are Authling-specific; existing generic and chatto- skills are Chatto-specific unless their text explicitly says otherwise.
+* doc/fdr/INDEX.md - blcks features behavior and rationale.
+* doc/adr/INDEX.md - blcks and explicitly repository-wide architecture decisions.
+* doc/architecture/INDEX.md - current blcks runtime inventory, split by components
+* doc/GLOSSARY.md - canonical blcks terminology.
 
-- Reusable UI shells live in `blcks-frontend/src/app/shared` and are imported via its index; each gets a dev-only story page under `/stories/*` (see `app.routes.ts`) with a Playwright spec in `e2e/`.
-- Entity view pages open with the shared overview panel (`app-entity-overview-panel`): name plus status/health as colored text (`statusColor`/`healthColor` pipes) on the first line, created/updated metadata on a second line (`-` when never updated; empty values render as `-` throughout the frontend). List pages use `app-resource-list-page`; their status/health columns use the same pipes.
+## Issues, Commits, And PRs
 
-## Code style
-
-- Don't add comments to generated code, and keep comments sparse in hand-written code - only where intent isn't obvious.
-- Formatting is enforced: `mise format` runs Spotless (ktlint, 4-space - pinned in root `.editorconfig`) over Kotlin/`*.gradle.kts` and Prettier over the Angular/TS projects. `./gradlew check` runs `spotlessCheck`, so format before committing.
-
-## Testing
-
-- JUnit 5 (Jupiter) platform - `@Test`, lifecycle annotations, Testcontainers JUnit integration.
-- Assertions: [Kotest](https://kotest.io/docs/assertions/assertions.html) (`io.kotest:kotest-assertions-core`) only - no AssertJ, JUnit `Assertions`, or `kotlin.test`.
-- Name `@Test` methods with backtick-enclosed natural language describing the behavior (e.g. `` `addUser persists the user` ``), not camelCase. Lifecycle/helper methods keep normal identifiers. (Frontend vitest/Playwright tests use natural `it('…')` descriptions.)
-- Tests that need real infrastructure beyond Postgres - Playwright e2e (`blcks-e2e`) and qemu/libvirt VM tests - are marked `@Tag("integration")` and are excluded from `test`/`check` by default (opt in with `-PincludeIntegration`; wired in `buildSrc` kotlin-conventions). **Never run integration-tagged tests to verify changes**; verify with the unit/repository/service tests instead.
-
-## Build & environment
-
-Tooling (JDK, Node, …) is managed by [mise](https://mise.jdx.dev/); activate with `eval "$(mise activate zsh)"` before running builds. Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean` - prefer these over `docker compose` directly.
-
-A Gradle task that builds a container image is named **`dockerBuild`** (per module) and always depends on `assemble` - never the other way round: `dockerBuild` is **never** hung off `compileKotlin`, `assemble`, `build` or `check`, because the IDE runs those on every build and a `docker build` in that path makes editing crawl. Image builds are always triggered explicitly from mise: a `dev:<module>:build` task runs `dockerBuild` where the module has one, and `assemble` otherwise.
+- Use Conventional Commit format for commits and PR titles, for example `fix(api): ...` or `feat(frontend)!: ...`. Only mark breaking changes when they really are breaking.
+- Always create pull requests as full, ready-for-review PRs. Create a draft PR only when the user explicitly asks for a draft.
+- PR bodies should use clean Markup and summarize changes and link relevant FDRs, ADRs, glossary terms, and issues.
+- If a PR closes an issue, include a GitHub closing keyword such as `Closes #123.` in the body.

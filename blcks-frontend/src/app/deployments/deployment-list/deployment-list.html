@@ -13,19 +13,21 @@
       <th scope="col" class="label-mono">{{ t().deployments.list.column.service }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
       <th scope="col" class="label-mono">{{ t().deployments.list.column.version }}</th>
-      <th scope="col" class="label-mono">{{ t().deployments.list.column.servers }}</th>
       <th scope="col" class="label-mono">{{ t().deployments.list.column.environment }}</th>
-      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
   </thead>
   <tbody>
     @for (deployment of active(); track deployment.id) {
       <tr>
-        <td class="fw-semibold">{{ deployment.service.name }}</td>
-        <td class="font-mono text-secondary">{{ deployment.service.type }}</td>
+        <td>
+          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[deployment.id]">
+            {{ deployment.service.name }}
+          </a>
+        </td>
+        <td class="text-secondary">{{ deployment.service.type | serviceTypeLabel }}</td>
         <td class="font-mono">v{{ deployment.version }}</td>
-        <td class="font-mono text-secondary">{{ serversLabel(deployment) }}</td>
         <td class="font-mono text-secondary">{{ deployment.environment.name }}</td>
         <td blcksStatusCell [status]="deployment.status" [tone]="deployment.statusTone"></td>
         <td blcksHealthCell [health]="deployment.health"></td>

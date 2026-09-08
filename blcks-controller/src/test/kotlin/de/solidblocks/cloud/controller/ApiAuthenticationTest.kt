@@ -1,0 +1,115 @@
+package de.solidblocks.cloud.controller
+
+import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.ApiClient
+import de.solidblocks.cloud.controller.testsupport.IntegrationAuth
+import de.solidblocks.cloud.controller.testsupport.RealSecurityTestConfiguration
+import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.provisionTenant
+import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import java.util.UUID
+
+/**
+ * What the real filter chain does with a request that should not get through. Every call goes over
+ * http against the application's own [de.solidblocks.cloud.backend.security.SecurityConfig]; the
+ * only thing standing in for keycloak is where the decoder fetches its keys (see [IntegrationAuth]).
+ */
+@SpringBootTest(
+    classes = [BackendServiceTestConfiguration::class],
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+)
+@ActiveProfiles(TEST_PROFILE)
+@Import(RealSecurityTestConfiguration::class)
+@DisableJobs
+@ExtendWith(ModelTestbedExtension::class)
+class ApiAuthenticationTest
+    @Autowired
+    constructor(
+        @param:LocalServerPort private val port: Int,
+        private val tenantProvisioner: TenantProvisioner,
+        private val tenantService: TenantService,
+    ) {
+        companion object {
+            @JvmStatic
+            @DynamicPropertySource
+            fun authProperties(registry: DynamicPropertyRegistry) {
+                registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri") { IntegrationAuth.jwkSetUri() }
+                registry.add("solidblocks.admin.token") { IntegrationAuth.ADMIN_TOKEN }
+            }
+
+            private const val ISSUER = "http://localhost:8081/realms/blcks"
+
+            private const val CLIENT_ID = "blcks-frontend"
+
+            private const val CLI_CLIENT_ID = "blcks-cli"
+        }
+
+        private fun tenantApi(): ApiClient {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val token = IntegrationAuth.tenantToken(subject, tenant.name.name, ISSUER, CLIENT_ID)
+            return ApiClient("http://localhost:$port", "Bearer $token")
+        }
+
+        @Test
+        fun `a tenant token is refused for the admin api`() {
+            tenantApi().get("/api/v1/admin/server-types").status shouldBe 403
+        }
+
+        @Test
+        fun `an unsigned token is refused`() {
+            ApiClient("http://localhost:$port", "Bearer not-a-token").get("/api/v1/environments").status shouldBe 401
+        }
+
+        @Test
+        fun `a token signed for another issuer is refused`() {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val token = IntegrationAuth.tenantToken(subject, tenant.name.name, "http://elsewhere/realms/blcks", CLIENT_ID)
+
+            ApiClient("http://localhost:$port", "Bearer $token").get("/api/v1/environments").status shouldBe 401
+        }
+
+        /**
+         * `blcks login` signs in as its own keycloak client, so its tokens name that client in
+         * `azp` rather than the console's. Without this the CLI signs in fine and is then refused
+         * by every endpoint it calls.
+         */
+        @Test
+        fun `a token minted for the cli client is accepted`() {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val token = IntegrationAuth.tenantToken(subject, tenant.name.name, ISSUER, CLI_CLIENT_ID)
+
+            ApiClient("http://localhost:$port", "Bearer $token").get("/api/v1/environments").status shouldBe 200
+        }
+
+        @Test
+        fun `a token minted for a client that is not ours is refused`() {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val token = IntegrationAuth.tenantToken(subject, tenant.name.name, ISSUER, "some-other-client")
+
+            ApiClient("http://localhost:$port", "Bearer $token").get("/api/v1/environments").status shouldBe 401
+        }
+
+        @Test
+        fun `the admin token opens the admin api`() {
+            ApiClient("http://localhost:$port", "Admin ${IntegrationAuth.ADMIN_TOKEN}")
+                .get("/api/v1/admin/server-types")
+                .status shouldBe 200
+        }
+    }

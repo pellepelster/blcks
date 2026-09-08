@@ -3,13 +3,12 @@ import { Component, computed, inject, input } from '@angular/core';
 import { Translations } from '../../i18n';
 
 /**
- * The loading / error / empty / table skeleton every resource list renders, without
- * any page chrome. Deliberately not exported from the barrel: consumers use one of
- * the shells built on it - {@link ResourceListPage} for a routed page,
- * {@link ResourceListSection} for a list embedded in another view.
+ * The loading, error, empty and table skeleton every resource list renders, without page chrome.
+ * Not exported from the barrel: a consumer uses one of the shells built on it,
+ * {@link ResourceListPage} for a routed page and {@link ResourceListSection} for an embedded list.
  *
- * - default - the `<thead>`/`<tbody>` rendered inside the shared `.card > table`
- * - `[footer]` - below the table, only in the loaded non-empty state (e.g. a paginator)
+ * - default - the `<thead>` and `<tbody>` inside the shared `.card > table`
+ * - `[footer]` - below the table, in the loaded non-empty state alone
  */
 @Component({
   selector: 'blcks-resource-list-body',

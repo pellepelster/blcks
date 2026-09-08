@@ -6,10 +6,8 @@ import org.springframework.stereotype.Component
 
 /**
  * Authenticates a request carrying the admin API token under the `Admin` scheme
- * (`Authorization: Admin <token>`).
- *
- * When the token matches, a [SolidblocksAdminAuthenticationToken] (principal
- * [SolidblocksAdminPrincipal]) is placed on the security context.
+ * (`Authorization: Admin <token>`). A matching token puts a
+ * [SolidblocksAdminAuthenticationToken] on the security context.
  */
 @Component
 class AdminApiTokenAuthenticationFilter(

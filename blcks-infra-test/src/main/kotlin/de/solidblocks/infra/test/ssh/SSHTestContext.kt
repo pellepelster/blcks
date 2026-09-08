@@ -1,0 +1,65 @@
+package de.solidblocks.infra.test.ssh
+
+import de.solidblocks.infra.test.TestContext
+import de.solidblocks.infra.test.cloudinit.cloudInitTestContext
+import de.solidblocks.infra.test.output.logInfo
+import de.solidblocks.ssh.HostVerification
+import de.solidblocks.ssh.SSHKeyUtils
+import java.nio.file.Path
+import java.security.KeyPair
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
+fun sshTestContext(
+    host: String,
+    privateKey: String,
+    username: String = "root",
+    port: Int = 22,
+    testId: String? = null,
+) = SSHTestContext(host, SSHKeyUtils.loadKey(privateKey), username, port, testId)
+
+fun sshTestContext(
+    host: String,
+    keyPair: KeyPair,
+    username: String = "root",
+    port: Int = 22,
+    testId: String? = null,
+): SSHTestContext = SSHTestContext(host, keyPair, username, port, testId)
+
+class SSHTestContext(
+    val host: String,
+    val keyPair: KeyPair,
+    val username: String = "root",
+    val port: Int = 22,
+    testId: String? = null,
+) : TestContext(testId) {
+    // The harness is pointed at a host, it does not create it, so there is no identity minted
+    // ahead of time to pin - unlike everything the controller connects to.
+    private val commandManager: SshCommandManager =
+        SshCommandManager(host, keyPair, HostVerification.Unverified, username, port)
+
+    fun cloudInit() = cloudInitTestContext(host, keyPair, username, port).also { testContexts.add(it) }
+
+    fun command(
+        command: String,
+        timeout: Duration = 1.minutes,
+    ) = commandManager.sshCommand(command, timeout)
+
+    fun fileExists(file: String) = commandManager.sshCommand("test -f $file").exitCode == 0
+
+    fun filePermissions(file: String) = commandManager.sshCommand("ls -ld $file | awk '{ print \$1; }'").stdout.trim()
+
+    fun download(file: String) = commandManager.download(file)
+
+    fun upload(
+        localFile: Path,
+        remoteFile: String,
+    ) {
+        logInfo("uploading '$localFile' to '$host:$remoteFile'")
+        commandManager.upload(localFile, remoteFile)
+    }
+
+    override fun cleanUp() {
+        commandManager.close()
+    }
+}

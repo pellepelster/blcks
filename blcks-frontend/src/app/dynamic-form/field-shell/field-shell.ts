@@ -1,8 +1,8 @@
 import { Component, input } from '@angular/core';
 
 /**
- * Label, optional description and validation feedback around a field control -
- * the chrome every {@link FieldControl} repeats. The control itself is projected:
+ * Label, optional description and validation feedback around a field control: the chrome every
+ * {@link FieldControl} repeats. The control itself is projected:
  *
  * ```html
  * <blcks-field-shell [for]="id" [label]="label()" ... >
@@ -10,8 +10,8 @@ import { Component, input } from '@angular/core';
  * </blcks-field-shell>
  * ```
  *
- * Bootstrap only reveals `.invalid-feedback` next to a sibling `.form-control`,
- * so controls that are not one (selects of cards, tag pickers) set [blockFeedback].
+ * Bootstrap reveals `.invalid-feedback` beside a sibling `.form-control` alone, so a control that
+ * is not one sets [blockFeedback].
  */
 @Component({
   selector: 'blcks-field-shell',

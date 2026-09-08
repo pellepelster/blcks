@@ -41,6 +41,24 @@ describe('ServiceListOverview', () => {
           id: '1',
           name: 'alpha',
           type: 'pages',
+          capabilities: {
+            requiresServer: false,
+            supportsTakeout: true,
+            supportsHealthCheck: false,
+            supportsSecretRotation: false,
+          },
+          environmentStatus: [
+            {
+              deployment: 'dep-1',
+              environment: { id: 'env-1', resourceId: 'env0000000001', name: 'default' },
+              version: 1,
+              status: 'idle',
+              statusTone: 'ok',
+              health: 'healthy',
+              healthTimestamp: '2026-08-09T11:00:00Z',
+              statusTimestamp: '2026-08-09T11:00:00Z',
+            },
+          ],
           status: 'ok',
           statusTone: 'ok',
           health: 'healthy',
@@ -50,6 +68,13 @@ describe('ServiceListOverview', () => {
           id: '2',
           name: 'beta',
           type: 'pages',
+          capabilities: {
+            requiresServer: false,
+            supportsTakeout: true,
+            supportsHealthCheck: false,
+            supportsSecretRotation: false,
+          },
+          environmentStatus: [],
           status: 'error',
           statusTone: 'error',
           health: 'unhealthy',
@@ -59,6 +84,11 @@ describe('ServiceListOverview', () => {
     );
     expect(el.textContent).toContain('alpha');
     expect(el.textContent).toContain('beta');
+
+    // the chips name the environments; the service entity's own pair is a constant and is gone
+    const chips = [...el.querySelectorAll('.env-chips .status')];
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
+    expect(el.textContent).toContain('Not deployed anywhere yet');
   });
 
   it('offers no delete action', () => {
@@ -68,6 +98,13 @@ describe('ServiceListOverview', () => {
           id: '1',
           name: 'alpha',
           type: 'pages',
+          capabilities: {
+            requiresServer: false,
+            supportsTakeout: true,
+            supportsHealthCheck: false,
+            supportsSecretRotation: false,
+          },
+          environmentStatus: [],
           status: 'ok',
           statusTone: 'ok',
           health: 'healthy',

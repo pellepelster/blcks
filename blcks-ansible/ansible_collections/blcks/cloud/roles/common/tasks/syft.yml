@@ -1,0 +1,125 @@
+---
+- name: Ensure the machine can report its SBOM
+  ansible.builtin.assert:
+    that:
+      - common_syft_architecture | length > 0
+      - common_syft_cyclonedx_report_endpoint_url | length > 0
+      - common_syft_spdx_report_endpoint_url | length > 0
+      - common_syft_api_token | length > 0
+    fail_msg: >-
+      the sbom report needs a syft release for {{ ansible_facts['architecture'] }},
+      both report endpoints and an api token
+
+- name: Install what the report needs
+  ansible.builtin.apt:
+    name:
+      - curl
+      - ca-certificates
+    state: present
+
+- name: Read the version of the syft the machine has
+  ansible.builtin.command: /usr/local/bin/syft --version
+  register: common_syft_installed
+  changed_when: false
+  # A machine with no syft yet is the normal first run, not a failure.
+  failed_when: false
+  check_mode: false
+
+# Debian ships no syft package, so the binary comes from the release of the project.
+# get_url refuses a file whose digest is not the pinned one, which is what says the
+# machine got the version it asked for and not something else under that name.
+- name: Install syft {{ common_syft_version }}
+  when: common_syft_version not in (common_syft_installed.stdout | default('', true))
+  block:
+    - name: Download the syft release archive
+      ansible.builtin.get_url:
+        url: "{{ common_syft_archive_url }}"
+        dest: /tmp/syft-{{ common_syft_version }}.tar.gz
+        checksum: "{{ common_syft_archive_checksum }}"
+        owner: root
+        group: root
+        mode: "0600"
+      register: common_syft_archive
+
+    - name: Unpack the syft binary
+      ansible.builtin.unarchive:
+        src: "{{ common_syft_archive.dest }}"
+        dest: /usr/local/bin
+        remote_src: true
+        include:
+          - syft
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Remove the syft release archive
+      ansible.builtin.file:
+        path: "{{ common_syft_archive.dest }}"
+        state: absent
+
+    # The checksum covers the archive. This says the binary in it is the version the
+    # role asked for, so a release re-tagged under the same version does not pass.
+    - name: Ensure the machine has syft {{ common_syft_version }}
+      ansible.builtin.command: /usr/local/bin/syft --version
+      register: common_syft_version_check
+      changed_when: false
+      failed_when: common_syft_version not in common_syft_version_check.stdout
+
+- name: Create the blcks configuration directory
+  ansible.builtin.file:
+    path: /etc/blcks
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# 0600: the file holds the api secret of the server.
+- name: Install the report configuration
+  ansible.builtin.template:
+    src: blcks-syft-report.env.j2
+    dest: /etc/blcks/syft-report.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Install the report script
+  ansible.builtin.template:
+    src: blcks-syft-report.j2
+    dest: /usr/local/bin/blcks-syft-report
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the report service
+  ansible.builtin.template:
+    src: blcks-syft-report.service.j2
+    dest: /etc/systemd/system/blcks-syft-report.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: common_syft_service
+
+- name: Create the drop-in directory of the unattended-upgrades service
+  ansible.builtin.file:
+    path: /etc/systemd/system/apt-daily-upgrade.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Report after the machine installed its updates
+  ansible.builtin.template:
+    src: apt-daily-upgrade-report.conf.j2
+    dest: /etc/systemd/system/apt-daily-upgrade.service.d/blcks-syft-report.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: common_syft_trigger
+
+# The unit is never enabled: nothing starts it but the upgrade that finished, and a
+# machine that started it at boot would report the same packages again.
+- name: Let systemd read the new units
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: common_syft_service is changed or common_syft_trigger is changed

@@ -1,6 +1,7 @@
 package de.solidblocks.keycloak
 
 import dasniko.testcontainers.keycloak.KeycloakContainer
+import de.solidblocks.base.ErrorCodes
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -170,12 +171,12 @@ class KeycloakManagerIntegrationTest {
 
     @Test
     fun `validateEmail flags a blank email`() {
-        service.validateEmail("").map { it.code } shouldContain "MISSING_EMAIL"
+        service.validateEmail("").map { it.code } shouldContain ErrorCodes.MISSING_EMAIL
     }
 
     @Test
     fun `validateEmail flags a malformed email`() {
-        service.validateEmail("not-an-email").map { it.code } shouldContain "INVALID_EMAIL"
+        service.validateEmail("not-an-email").map { it.code } shouldContain ErrorCodes.INVALID_EMAIL
     }
 
     @Test
@@ -192,14 +193,14 @@ class KeycloakManagerIntegrationTest {
     fun `validateAvailability reports USER_EXISTS for a taken email`() {
         service.createUser("someone", "taken@example.com")
 
-        service.validateAvailability("free-name", "taken@example.com").map { it.code } shouldContain "USER_EXISTS"
+        service.validateAvailability("free-name", "taken@example.com").map { it.code } shouldContain ErrorCodes.USER_EXISTS
     }
 
     @Test
     fun `validateAvailability reports NAME_TAKEN for a taken group name`() {
         service.createGroup("taken-name")
 
-        service.validateAvailability("taken-name", "free@example.com").map { it.code } shouldContain "NAME_TAKEN"
+        service.validateAvailability("taken-name", "free@example.com").map { it.code } shouldContain ErrorCodes.NAME_TAKEN
     }
 
     private fun createRealm() {

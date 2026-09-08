@@ -1,7 +1,7 @@
 package de.solidblocks.core.tenant
 
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 
 interface TenantDataManager {
     val system: String

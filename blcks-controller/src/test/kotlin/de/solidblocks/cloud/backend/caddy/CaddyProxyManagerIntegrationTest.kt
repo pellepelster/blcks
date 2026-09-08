@@ -1,14 +1,22 @@
 package de.solidblocks.cloud.backend.caddy
 
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
-import de.solidblocks.cloud.backend.register.TenantProvisioner
-import de.solidblocks.cloud.backend.service.PageCredentials
-import de.solidblocks.cloud.backend.service.PagesService
-import de.solidblocks.cloud.backend.service.ServiceService
-import de.solidblocks.cloud.backend.tenant.TenantService
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.pages.PageCredentials
+import de.solidblocks.cloud.controller.services.pages.PagesService
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.CONTAINER_PAGES_ROOT
+import de.solidblocks.cloud.controller.testsupport.CONTAINER_STATIC_ROOT
+import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.caddyContainer
+import de.solidblocks.cloud.controller.testsupport.rawHttpGet
 import de.solidblocks.cloud.model.ModelConstants
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -24,10 +32,9 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.test.context.ActiveProfiles
 import org.testcontainers.Testcontainers
-import org.testcontainers.containers.BindMode
 import org.testcontainers.containers.GenericContainer
-import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.junit.jupiter.Container
 import software.amazon.awssdk.http.ContentStreamProvider
 import software.amazon.awssdk.http.SdkHttpMethod
@@ -48,19 +55,17 @@ private const val APPLICATION_PORT = 18099
 /** Fixed management port, so parallel test JVMs do not collide on the default. */
 private const val MANAGEMENT_PORT = 18098
 
-/** Where the S3 storage root is mounted inside the caddy container. */
-private const val CONTAINER_PAGES_ROOT = "/srv/pages"
-
 /**
- * End to end: on startup [CaddyProxyManager] registers `api.<root-domain>` in a real
- * Caddy, and a request carrying that host name is proxied through to this application.
+ * End to end: on startup [CaddyProxyManager] registers `api.<root-domain>` in a real Caddy, and a
+ * request carrying that host name is proxied to this application.
  *
- * Name resolution is deliberately not exercised - mapping the host name to an address is
- * DNS/infra configuration, not application behavior. The request is sent to Caddy
- * directly with an explicit `Host` header, which is exactly what Caddy's host matcher
- * routes on (a raw socket is used because the JDK http clients block that header).
+ * Name resolution is not exercised, because mapping a host name to an address is dns configuration
+ * rather than application behaviour. The request goes to Caddy with an explicit `Host` header,
+ * which is what its host matcher routes on; a raw socket is used because the JDK clients block
+ * that header.
  */
 @TestcontainersExtension
+@ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [
         BackendServiceTestConfiguration::class,
@@ -80,10 +85,13 @@ private const val CONTAINER_PAGES_ROOT = "/srv/pages"
         "solidblocks.ssl-disable=true",
         // the application runs on the host; testcontainers exposes it to the container
         // under this alias (see exposeHostPorts below)
-        "solidblocks.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
+        "solidblocks.addresses.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
         "management.server.port=$MANAGEMENT_PORT",
         "solidblocks.s3.data-dir-web=$CONTAINER_PAGES_ROOT",
         "solidblocks.s3.data-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
+        // the static directory as caddy sees it; a deployed environment mounts the host
+        // directory at the same path, so no such override is needed there
+        "solidblocks.static-dir=$CONTAINER_STATIC_ROOT",
     ],
 )
 class CaddyProxyManagerIntegrationTest
@@ -95,6 +103,8 @@ class CaddyProxyManagerIntegrationTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
         private val pagesService: PagesService,
+        private val environmentService: de.solidblocks.cloud.backend.environment.EnvironmentService,
+        private val deploymentService: de.solidblocks.cloud.backend.deployment.DeploymentService,
     ) {
         @TestConfiguration
         @EnableWebSecurity
@@ -140,7 +150,8 @@ class CaddyProxyManagerIntegrationTest
             response shouldContain "200 OK"
             // proxied by caddy, answered by the application
             response shouldContain "Via: 1.1 Caddy"
-            response shouldContain "hello world"
+            // the info endpoint answers the configured root domain
+            response shouldContain "\"rootDomain\":\"proxy-test.local\""
         }
 
         @Test
@@ -165,19 +176,22 @@ class CaddyProxyManagerIntegrationTest
             tenantProvisioner.provision(tenantName, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(tenantName), adminPermissions())!!
             val page =
-                serviceService.createFromWizard(
+                serviceService.create(
                     tenant.id,
                     PagesService.TYPE,
                     "proxied",
                     emptyMap(),
                     ResourcePermissions.tenantPermissions(tenant.name),
                 )
-            val credentials = pagesService.credentials(page.id)!!
-            val bucket = PagesService.bucket(tenantName, page.name.name)
+            // the keys come with the deployment that puts the page into the environment
+            val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
+            deploymentService.create(page.id, environment.id, null, ResourcePermissions.tenantPermissions(tenant.name))
+            val credentials = pagesService.credentials(page.id, environment.id, adminPermissions())!!
+            val bucket = PagesService.bucket(tenantName, environment.name.name, page.name.name)
 
             val headers = signedS3Headers(caddyProxyManager.s3Host, "/$bucket", credentials)
             val response =
-                get(
+                rawHttpGet(
                     caddy.host,
                     caddy.getMappedPort(80),
                     host = caddyProxyManager.s3Host,
@@ -199,24 +213,66 @@ class CaddyProxyManagerIntegrationTest
 
             // caddy answers itself instead of proxying: no upstream response body
             response shouldNotContain "Via: 1.1 Caddy"
-            response shouldNotContain "hello world"
+            response shouldNotContain "rootDomain"
         }
 
         @Test
         fun `a page is served from its own data directory`() {
             // the storage layout the S3 backend writes, keyed by resource ids
-            val pageData = pagesRoot.resolve(ModelConstants.serviceS3DataDir("tenant-1", "service-1")).resolve("data")
+            val pageData =
+                Path.of(
+                    ModelConstants.pageDataDir(
+                        pagesRoot.toString(),
+                        TenantResourceId("tenant-1"),
+                        EnvironmentResourceId("environment-1"),
+                        ServiceResourceId("service-1"),
+                    ),
+                )
             Files.createDirectories(pageData)
             Files.writeString(pageData.resolve("index.html"), "<h1>acme blog</h1>")
 
             caddyManager.updateApps(
-                caddyProxyManager.config(listOf(CaddyProxyManager.Page("acme", "blog", "tenant-1", "service-1", emptyList()))),
+                caddyProxyManager.config(
+                    listOf(
+                        CaddyProxyManager.Page(
+                            "acme",
+                            "blog",
+                            "default",
+                            TenantResourceId("tenant-1"),
+                            EnvironmentResourceId("environment-1"),
+                            ServiceResourceId("service-1"),
+                            emptyList(),
+                            default = true,
+                            deployed = true,
+                        ),
+                    ),
+                ),
             )
 
             val response = get(caddy.host, caddy.getMappedPort(80), host = "blog.acme.proxy-test.local", path = "/")
 
             response shouldContain "200 OK"
             response shouldContain "<h1>acme blog</h1>"
+        }
+
+        @Test
+        fun `the static host serves a file, and answers a directory with a 404`() {
+            Files.writeString(staticRoot.resolve("robots.txt"), "User-agent: *")
+            // an index document in the served tree: it must stay a plain file, reachable
+            // by its own name and never answered for the directory holding it
+            val directory = staticRoot.resolve("assets")
+            Files.createDirectories(directory)
+            Files.writeString(directory.resolve("index.html"), "<h1>listing</h1>")
+
+            val file = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.staticHost, path = "/robots.txt")
+            file shouldContain "200 OK"
+            file shouldContain "User-agent: *"
+
+            // no index document, and no listing either: the directory is a 404
+            val dir = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.staticHost, path = "/assets/")
+            dir shouldContain "404"
+            dir shouldNotContain "<h1>listing</h1>"
+            dir shouldNotContain "robots.txt"
         }
 
         /** Minimal HTTP/1.1 GET over a raw socket, so the `Host` header can be set freely. */
@@ -275,6 +331,9 @@ class CaddyProxyManagerIntegrationTest
             /** S3 storage root on the host, mounted into the caddy container. */
             private val pagesRoot: Path = Files.createTempDirectory("caddy-pages")
 
+            /** The platform's static file directory on the host, mounted into the caddy container. */
+            private val staticRoot: Path = Files.createTempDirectory("caddy-static")
+
             init {
                 // exposed before the caddy container (and the application) start, so
                 // proxied requests reach the host application from the very first push
@@ -284,14 +343,6 @@ class CaddyProxyManagerIntegrationTest
             @Container
             @JvmStatic
             val caddy: GenericContainer<*> =
-                GenericContainer("caddy:latest")
-                    .withCommand(
-                        "sh",
-                        "-c",
-                        """printf "{\n\tadmin 0.0.0.0:2019 {\n\t\torigins localhost 127.0.0.1\n\t}\n}\n" > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile""",
-                    ).withExposedPorts(2019, 80)
-                    .withAccessToHost(true)
-                    .withFileSystemBind(pagesRoot.toString(), CONTAINER_PAGES_ROOT, BindMode.READ_ONLY)
-                    .waitingFor(Wait.forHttp("/config/").forPort(2019))
+                caddyContainer(pagesRoot, accessToHost = true, staticRoot = staticRoot)
         }
     }

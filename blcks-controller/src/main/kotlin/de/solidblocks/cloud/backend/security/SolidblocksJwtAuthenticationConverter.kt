@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.cloud.backend.tenant.TenantService
 import de.solidblocks.cloud.backend.user.UserService
+import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken

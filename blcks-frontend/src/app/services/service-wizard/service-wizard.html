@@ -9,7 +9,7 @@
       [subtitle]="t().services.wizard.subtitle"
     />
     <div class="card-grid">
-      @for (config of configs(); track config.type) {
+      @for (config of creatable(); track config.type) {
         <button type="button" class="card-tile type-card card" (click)="select(config)">
           <div class="type-logo">
             @if (logos.has(config.type)) {
@@ -17,12 +17,17 @@
             } @else {
               <img
                 [src]="logoUrl(config.type)"
-                [alt]="config.type + ' logo'"
+                [alt]="(config.type | serviceTypeLabel) + ' logo'"
                 (error)="logos.add(config.type)"
               />
             }
           </div>
-          <span class="type-name font-mono">{{ config.type }}</span>
+          <span class="type-text">
+            <span class="type-name">{{ config.type | serviceTypeLabel }}</span>
+            @if (config.create.description) {
+              <span class="type-description">{{ config.create.description }}</span>
+            }
+          </span>
         </button>
       }
     </div>
@@ -30,7 +35,7 @@
       × {{ t().common.cancel }}
     </button>
   } @else {
-    <blcks-page-header [title]="wizard()!.title" [subtitle]="selected()!.type">
+    <blcks-page-header [title]="wizard()!.title" [subtitle]="selected()!.type | serviceTypeLabel">
       <button type="button" routerLink="/home" class="btn btn-link px-0">
         × {{ t().common.cancel }}
       </button>
@@ -41,7 +46,7 @@
       [stepIndex]="stepIndex()"
       [isFirst]="isFirst()"
       [isLast]="isLast()"
-      [canContinue]="!stepInvalid() && !validating()"
+      [canContinue]="!validating()"
       [busy]="validating()"
       [continueLabel]="validating() ? t().common.checking : t().common.continue + ' →'"
       (stepSelected)="goTo($event)"
@@ -58,7 +63,7 @@
         submit
         type="button"
         class="btn btn-primary"
-        [disabled]="submitting() || formInvalid()"
+        [disabled]="submitting()"
         (click)="submit()"
       >
         {{ submitting() ? t().common.creating : t().services.wizard.submit }}

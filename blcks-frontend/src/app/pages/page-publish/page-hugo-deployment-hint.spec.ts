@@ -8,15 +8,37 @@ const PAGE: PageResponse = {
   id: '1',
   name: 'my-site',
   type: 'pages',
+  capabilities: {
+    requiresServer: false,
+    supportsTakeout: true,
+    supportsHealthCheck: false,
+    supportsSecretRotation: false,
+  },
+  environmentStatus: [],
   status: 'ok',
   statusTone: 'ok',
   health: 'healthy',
   created: '2026-08-09T10:00:00Z',
   domains: [],
-  bucket: 'tenant1-my-site',
+  environments: [
+    {
+      environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+      bucket: 'tenant1-default-my-site',
+      endpoints: ['http://my-site.tenant1.blcks.local'],
+      deployed: true,
+      accessKey: 'the-access-key',
+      secretKey: 'the-secret-key',
+    },
+    {
+      environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
+      bucket: 'tenant1-staging-my-site',
+      endpoints: [],
+      deployed: false,
+      accessKey: '',
+      secretKey: '',
+    },
+  ],
   s3Endpoint: 'http://s3.blcks.local',
-  accessKey: 'the-access-key',
-  secretKey: 'the-secret-key',
   endpoints: ['http://my-site.tenant1.blcks.local'],
 };
 
@@ -34,6 +56,7 @@ describe('PageHugoDeploymentHint', () => {
     await TestBed.configureTestingModule({ imports: [PageHugoDeploymentHint] }).compileComponents();
     fixture = TestBed.createComponent(PageHugoDeploymentHint);
     fixture.componentRef.setInput('page', PAGE);
+    fixture.componentRef.setInput('environmentId', 'environment-1');
     fixture.detectChanges();
   });
 
@@ -44,10 +67,29 @@ describe('PageHugoDeploymentHint', () => {
   it('renders the deployment target with the page bucket and endpoint', () => {
     const snippet = element().querySelector('.terminal__body pre')!.textContent!;
 
-    expect(snippet).toContain('s3://tenant1-my-site');
+    // the first environment is offered until the reader picks another
+    expect(snippet).toContain('s3://tenant1-default-my-site');
     expect(snippet).toContain('endpoint=http://s3.blcks.local');
+    // one hugo.toml can hold several targets, so the name is the bucket's, not a shared one
+    expect(snippet).toContain('name = "tenant1-default-my-site"');
     // the served-at address lives on the endpoints tab, not in the publish hint
     expect(element().textContent).not.toContain('Served at');
+  });
+
+  // each environment holds its own content, so the target has to say which one it publishes to.
+  // The publish tab owns that choice and hands it down, see the rule about a tab's controls.
+  it('publishes to the bucket of the environment the tab is set to', () => {
+    fixture.componentRef.setInput('environmentId', 'environment-2');
+    fixture.detectChanges();
+
+    const snippet = element().querySelector('.terminal__body pre')!.textContent!;
+    expect(snippet).toContain('s3://tenant1-staging-my-site');
+    // the target is named after the bucket, so it follows the environment too
+    expect(snippet).toContain('name = "tenant1-staging-my-site"');
+  });
+
+  it('renders no control of its own; the tab carries it', () => {
+    expect(element().querySelector('blcks-environment-picker')).toBeNull();
   });
 
   it('renders the deploy command with the page credentials', () => {
@@ -56,7 +98,7 @@ describe('PageHugoDeploymentHint', () => {
 
     expect(deploySnippet).toContain('AWS_ACCESS_KEY_ID=the-access-key');
     expect(deploySnippet).toContain('AWS_SECRET_ACCESS_KEY=the-secret-key');
-    expect(deploySnippet).toContain('hugo deploy --target blcks');
+    expect(deploySnippet).toContain('hugo deploy --target tenant1-default-my-site');
   });
 
   it('copies the rendered snippet to the clipboard', async () => {
@@ -79,6 +121,7 @@ describe('PageHugoDeploymentHint', () => {
 
     const rerendered = TestBed.createComponent(PageHugoDeploymentHint);
     rerendered.componentRef.setInput('page', PAGE);
+    rerendered.componentRef.setInput('environmentId', 'environment-1');
     rerendered.detectChanges();
     const el = rerendered.nativeElement as HTMLElement;
     const button = el.querySelector('.copy-button') as HTMLButtonElement;
@@ -87,7 +130,7 @@ describe('PageHugoDeploymentHint', () => {
 
     button.click();
 
-    expect(window.getSelection()?.toString()).toContain('s3://tenant1-my-site');
+    expect(window.getSelection()?.toString()).toContain('s3://tenant1-default-my-site');
     expect(writeText).not.toHaveBeenCalled();
   });
 });

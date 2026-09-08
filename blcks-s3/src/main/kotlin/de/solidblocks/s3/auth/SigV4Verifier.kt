@@ -13,10 +13,11 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The subset of an HTTP request SigV4 verification operates on. [rawUri] and [rawQuery]
- * must be the undecoded values from the wire ([jakarta.servlet.http.HttpServletRequest.getRequestURI]
- * and [jakarta.servlet.http.HttpServletRequest.getQueryString]) - Spring's decoded views
- * would break the signature. Header names must be lowercase.
+ * The subset of an HTTP request SigV4 verification operates on. [rawUri] and [rawQuery] are the
+ * undecoded values from the wire
+ * ([jakarta.servlet.http.HttpServletRequest.getRequestURI] and
+ * [jakarta.servlet.http.HttpServletRequest.getQueryString]), because Spring's decoded views would
+ * break the signature. Header names are lowercase.
  */
 data class SigV4Request(
     val method: String,
@@ -42,17 +43,17 @@ sealed class SigV4Result {
 }
 
 /**
- * Verifies AWS Signature Version 4 request signatures, resolving secret keys through
- * the application supplied [S3AccessCallback].
+ * Verifies AWS Signature Version 4 request signatures, resolving secret keys through the
+ * application supplied [S3AccessCallback].
  *
  * Supported subset:
- * - header based authentication only (`Authorization: AWS4-HMAC-SHA256 …`), presigned
- *   URLs (`X-Amz-Signature` query parameter) are rejected with `NotImplemented`
- * - any region/service scope the client sends is accepted, the signing key is derived
- *   from the scope in the `Credential` element
- * - the `x-amz-content-sha256` value is signed as sent but not re-verified against the
- *   actual payload bytes, and for the `STREAMING-*` modes the per chunk signatures are
- *   not verified either - request level authentication rests on the header signature
+ * - header based authentication only (`Authorization: AWS4-HMAC-SHA256 …`); a presigned URL
+ *   (`X-Amz-Signature` query parameter) is rejected with `NotImplemented`
+ * - any region and service scope the client sends is accepted, and the signing key comes from the
+ *   scope in the `Credential` element
+ * - the `x-amz-content-sha256` value is signed as sent but not re-verified against the payload,
+ *   and the `STREAMING-*` per chunk signatures are not verified, so request level authentication
+ *   rests on the header signature
  */
 class SigV4Verifier(
     private val accessCallback: S3AccessCallback,

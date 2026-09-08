@@ -1,14 +1,25 @@
 package de.solidblocks.cloud.backend.environment
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
-import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.cloud.backend.error.throwIfInvalid
-import de.solidblocks.cloud.backend.jobs.JobManager
+import de.solidblocks.base.SolidblocksEnvironmentsConfiguration
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
+import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.validation.validateName
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.providers.aws.AwsProviderService
+import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateName
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ResourceLabels
+import de.solidblocks.cloud.model.environments.EnvironmentDeletionResult
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -17,10 +28,15 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.pki.CaUtils
+import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
+import de.solidblocks.provisioner.aws.iam.AwsIamUser
+import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
+import de.solidblocks.provisioner.aws.s3.AwsS3BucketLookup
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -28,15 +44,66 @@ import java.time.temporal.ChronoUnit
 
 private const val CA_VALIDITY_DAYS = 10L * 365
 
+/**
+ * How many environments one tenant may hold, its default counted. Every environment carries a
+ * bucket, a network and jobs of its own. Hardcoded: there is no per-tenant plan to read it from.
+ */
+const val MAX_ENVIRONMENTS_PER_TENANT = 3
+
 @Service
 class EnvironmentService(
     private val repository: EnvironmentsRepository,
     private val activityLogService: ActivityLogService,
     private val secretService: SecretService,
     private val jobManager: JobManager,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val environmentsConfiguration: SolidblocksEnvironmentsConfiguration,
+    private val awsProviderService: AwsProviderService,
+    private val awsConfiguration: SolidblocksAwsConfiguration,
+    // lazy: servers are created into environments, so the server service depends on this one
+    @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    @Lazy private val serverService: ServerService,
 ) {
     private val logger = KotlinLogging.logger {}
+
+    /**
+     * Whether the tenant may take one more environment called [name]: below
+     * [MAX_ENVIRONMENTS_PER_TENANT], a valid name, and free among the tenant's own.
+     *
+     * The limit is reported alone and names no field: a full tenant takes no environment whatever
+     * it is called, and the console renders an unbound error above the form. This is the only
+     * place the limit is enforced.
+     *
+     * The tenant-wide checks read with admin permissions: a name or a slot is taken by an
+     * environment the caller cannot see just as much as by one it can.
+     */
+    private fun validateCreate(
+        tenant: TenantId,
+        name: String,
+    ): List<ErrorMessage> {
+        val existing = repository.list(tenant, adminPermissions())
+
+        if (existing.size >= MAX_ENVIRONMENTS_PER_TENANT) {
+            return listOf(
+                ErrorMessage(
+                    ErrorCodes.LIMIT_REACHED,
+                    "",
+                    "an organization can have at most $MAX_ENVIRONMENTS_PER_TENANT environments, " +
+                        "delete one before you add another",
+                ),
+            )
+        }
+
+        val errors = validateName(name)
+        if (errors.isNotEmpty()) {
+            return errors
+        }
+
+        return if (existing.any { it.name.name == name }) {
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an environment with this name already exists"))
+        } else {
+            emptyList()
+        }
+    }
 
     @Transactional
     fun create(
@@ -45,7 +112,7 @@ class EnvironmentService(
         publicDefault: Boolean,
         permissions: ResourcePermissions,
     ): EnvironmentEntity {
-        validateName(name).throwIfInvalid()
+        validateCreate(tenant, name).throwIfInvalid()
 
         val environment =
             repository.create(
@@ -76,8 +143,8 @@ class EnvironmentService(
         val serverRootCa = CaUtils.generateRootCa("${environment.name.name} server root ca", caValidUntil)
         secretService.create(SecretType.EnvironmentServerCaPrivateKey, environment.id, serverRootCa.privateKeyPem)
         secretService.create(SecretType.EnvironmentServerCaCertificate, environment.id, serverRootCa.certificatePem)
-        secretService.create(SecretType.BackupEncryptionKey, environment.id, RandomSecrets.hexKey())
-        activityLogService.log(environment, ActivityLogSeverity.info, "environment '${environment.name.name}' created")
+        secretService.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, RandomSecrets.hexKey())
+        activityLogService.log(environment, ActivityLogSeverity.info, "${environment.logText()} created")
 
         createJobs(environment)
 
@@ -85,9 +152,9 @@ class EnvironmentService(
     }
 
     /**
-     * A secret of the environment, or null when [id] is not visible with [permissions] - the
-     * visibility check is what every accessor below is for, so none of them may bypass it.
-     * [generation] selects a historic generation; the active one is used when it is null.
+     * A secret of the environment, or null when [id] is not visible with [permissions]. The
+     * accessors below exist for this check; none of them may bypass it. [generation] selects a
+     * historic generation; null takes the active one.
      */
     private fun secret(
         type: SecretType<EnvironmentId>,
@@ -137,8 +204,20 @@ class EnvironmentService(
         id: EnvironmentId,
         permissions: ResourcePermissions,
         generation: Int? = null,
-    ): String? = secret(SecretType.BackupEncryptionKey, id, permissions, generation)
+    ): String? = secret(SecretType.EnvironmentBackupEncryptionKey, id, permissions, generation)
 
+    /**
+     * Mints a new backup encryption key and retires the one before it.
+     *
+     * Retired generations are kept, because the key is the passphrase every pgBackRest repository
+     * in this environment is encrypted with. A rotation re-encrypts nothing, so an instance that
+     * takes the new key on its next deployment starts a repository of its own; its older backups
+     * are read only under the generation they were written with.
+     *
+     * That next deployment takes the first full backup into the new repository. Until it runs, a
+     * replacement server is handed the new key, finds an empty repository and comes up empty. So
+     * deploy the instances of an environment after its key is rotated.
+     */
     fun rotateBackupEncryptionKey(
         id: EnvironmentId,
         permissions: ResourcePermissions,
@@ -147,7 +226,7 @@ class EnvironmentService(
             repository.get(id, permissions)
                 ?: throw IllegalArgumentException("environment ${id.uuid} not found")
 
-        val secret = secretService.rotate(SecretType.BackupEncryptionKey, environment.id, RandomSecrets.hexKey())
+        val secret = secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, RandomSecrets.hexKey())
         activityLogService.log(
             environment,
             ActivityLogSeverity.info,
@@ -171,20 +250,180 @@ class EnvironmentService(
         permissions: ResourcePermissions,
     ) = repository.list(tenant, permissions)
 
+    /**
+     * The network the environment's servers share, one per provider they sit on, and the group the
+     * environment's diff and apply jobs reconcile. An environment has no provider of its own, so
+     * the network appears with the first server whose provider has one. Two providers of one type
+     * would want the same network under the same name, which the provisioner cannot tell apart.
+     */
+    fun createResourceGroup(environment: EnvironmentEntity): ResourceGroup {
+        val providers =
+            serverService
+                .list(environment.id, adminPermissions())
+                .map { it.serverType.provider }
+                .distinctBy { it.id }
+
+        providers.groupBy { it.type }.filterValues { it.size > 1 }.keys.firstOrNull()?.let {
+            throw IllegalStateException("${environment.logText()} has servers on more than one '$it' provider")
+        }
+
+        val name = ModelConstants.environmentResourceName(environment)
+        val labels = ResourceLabels.environment(environment)
+
+        return ResourceGroup(
+            ModelConstants.resourceGroupName(environment),
+            providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name, labels) } +
+                backupStorageResources(environment),
+        )
+    }
+
+    /**
+     * The environment's own bucket and the IAM user that writes to it; nothing when no AWS account
+     * is registered. The bucket is a dependency of the user, so the user is created after it and
+     * carries the same name - there is one writer per bucket.
+     */
+    private fun backupStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
+        val labels = ResourceLabels.environment(environment)
+        val bucket =
+            backupBucket(environment)?.let { AwsS3Bucket(it.name, awsConfiguration.region, labels = labels) }
+                ?: return emptyList()
+        val name = bucket.name
+
+        return listOf(
+            bucket,
+            AwsIamUser(
+                name,
+                AwsIamPolicies.bucketWritePolicy(bucket.arn),
+                dependsOn = setOf(bucket.asLookup()),
+                labels = labels,
+            ),
+        )
+    }
+
+    /**
+     * The bucket [environment] is named, or null when no AWS account is registered.
+     *
+     * Named is not yet made: this answers from the account alone. A deployment reads it and fails
+     * while the bucket is not there, which the next reconcile cycle recovers from. The health
+     * check reads [provisionedBackupBucket] instead, which does not report that window as a loss.
+     */
+    fun backupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
+        awsProviderService.provider()?.let { AwsS3BucketLookup(ModelConstants.environmentResourceName(environment)) }
+
+    /**
+     * The bucket [environment] was provisioned with, or null while it has none to lose.
+     *
+     * [backupBucket] names a bucket from the moment an account is registered, which is one apply
+     * before the environment has one. The writer's key is written by that apply and outlives the
+     * bucket, so its absence marks an environment that was never provisioned rather than one whose
+     * bucket went missing.
+     *
+     * For the health check, which reports the loss. A deployment reads [backupBucket] instead.
+     */
+    fun provisionedBackupBucket(environment: EnvironmentEntity): AwsS3BucketLookup? =
+        backupBucket(environment)?.takeIf {
+            secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id) != null
+        }
+
+    /**
+     * Diffs the environment now rather than at the next tick: a new server may be the first on a
+     * provider with networks, and its network should not wait an interval.
+     */
+    fun scheduleDiff(environment: EnvironmentEntity) = jobManager.scheduleOneShot(environment, EnvironmentDiffJob::class.java)
+
     @PostConstruct
     fun createJobs() = jobManager.createJobsForExisting("environment", { repository.list(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleJob(
-            entity,
-            EnvironmentDiffJob::class.java,
-            baseConfiguration.diffCheckInterval,
-        )
+
+        // While it is being deleted, a diff would create again what the destroy removes.
+        if (entity.deletionRequested != null) {
+            jobManager.createAndScheduleJob(entity, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
+            return
+        }
+
+        jobManager.createAndScheduleJob(entity, EnvironmentDiffJob::class.java, environmentsConfiguration.diffCheckInterval)
         jobManager.createAndScheduleJob(
             entity,
             EnvironmentHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            environmentsConfiguration.healthCheckInterval,
         )
     }
+
+    /**
+     * Records the request to delete the environment and answers the row as it is now. Null when
+     * [permissions] cannot see it. Asking twice is not an error; the request stands.
+     *
+     * An environment goes last: the repository refuses while it holds a server or a deployment.
+     * Once recorded, the diff and health check jobs are stopped and [EnvironmentDestroyJob] takes
+     * their place. The stop is best effort, with [EnvironmentDiffJob.isRetired] as the backstop.
+     */
+    fun requestDeletion(
+        id: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): EnvironmentEntity? {
+        val environment = repository.get(id, permissions) ?: return null
+
+        when (repository.requestDeletion(id, permissions)) {
+            EnvironmentDeletionResult.NotFound -> return null
+            EnvironmentDeletionResult.NotActive ->
+                refuse(ErrorCodes.REJECTED, "${environment.logText()} is already deleted, there is nothing to destroy")
+            EnvironmentDeletionResult.HasServers ->
+                refuse(
+                    ErrorCodes.REJECTED,
+                    "${environment.logText()} still has servers; delete them before the environment",
+                )
+            EnvironmentDeletionResult.HasDeployments ->
+                refuse(
+                    ErrorCodes.REJECTED,
+                    "${environment.logText()} still has deployed services; delete them before the environment",
+                )
+            EnvironmentDeletionResult.AlreadyRequested -> return environment
+            EnvironmentDeletionResult.Requested -> {}
+        }
+
+        activityLogService.log(
+            environment,
+            ActivityLogSeverity.warning,
+            "delete requested for ${environment.logText()}",
+        )
+
+        if (!jobManager.stopAndDeleteAllJobsForEntity(environment)) {
+            logger.warn { "a job of ${environment.logText()} outlived the stop, it retires itself on its next run" }
+        }
+        jobManager.createAndScheduleJob(environment, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
+
+        return repository.get(id, permissions)
+    }
+
+    /**
+     * Records that the delete went through. Called by [EnvironmentDestroyJob] when every resource
+     * it could remove is gone. [skipped] names what stays behind, so the log does not report a
+     * clean removal that was not one.
+     */
+    fun markDeleted(
+        environment: EnvironmentEntity,
+        skipped: List<BaseInfrastructureResource<*>>,
+    ) {
+        if (!repository.markDeleted(environment.id)) {
+            logger.warn { "${environment.logText()} was not marked deleted, it is not being deleted or is deleted already" }
+            return
+        }
+
+        if (skipped.isNotEmpty()) {
+            activityLogService.log(
+                environment,
+                ActivityLogSeverity.warning,
+                "left behind, no provisioner destroys them: ${skipped.joinToString { it.logText() }}",
+            )
+        }
+
+        activityLogService.log(environment, ActivityLogSeverity.info, "${environment.logText()} deleted")
+    }
+
+    private fun refuse(
+        code: ErrorCodes,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
 }

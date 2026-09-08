@@ -2,10 +2,13 @@ package de.solidblocks.utils
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
+import java.time.Duration
+import java.time.Instant
 
 class ProcessRunnerTest {
     @Test
@@ -75,5 +78,29 @@ class ProcessRunnerTest {
                 runProcess(listOf("sh", "-c", "sleep 10"), timeoutSeconds = 1, log = {})
             }
         exception.message shouldContain "timed out"
+    }
+
+    /**
+     * A cancelled run is killed where it stands rather than waited out: an `ansible-playbook` runs
+     * for minutes and the job driving it is drained in seconds.
+     */
+    @Test
+    fun `kills a cancelled process instead of waiting for its timeout`() {
+        val started = Instant.now()
+
+        shouldThrow<ProcessCancelledException> {
+            runProcess(listOf("sh", "-c", "sleep 60"), timeoutSeconds = 60, log = {}, isCancelled = { true })
+        }
+
+        // well inside both the sleep and the timeout, so neither of them is what ended it
+        Duration.between(started, Instant.now()) shouldBeLessThan Duration.ofSeconds(10)
+    }
+
+    @Test
+    fun `runs to the end while it is not cancelled`() {
+        val result = runProcess(listOf("sh", "-c", "echo done"), log = {}, isCancelled = { false })
+
+        result.exitCode shouldBe 0
+        result.stdout.trim() shouldBe "done"
     }
 }

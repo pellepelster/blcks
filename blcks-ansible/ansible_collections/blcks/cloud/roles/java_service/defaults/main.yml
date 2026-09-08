@@ -1,0 +1,66 @@
+---
+# Whether the service must be absent instead of converged. The unit is stopped and
+# disabled, and the caddy site is taken away. Nothing else is removed - the
+# application below /opt/<id>, its configuration and its account stay - so a run
+# with this back to false starts the service again.
+java_service_undeploy: false
+# What the service is called where a human reads it: the unit's description and
+# the comment on the account it runs as. Everything a machine keys off - the unit
+# file, the user, the directory - stays the id, which is short and unique.
+# Empty falls back to the id.
+java_service_name: ""
+# Debian OpenJDK release installed as the runtime (openjdk-<version>-jre-headless).
+java_service_java_version: "21"
+# Controller-local path of a standalone (fat) jar started with `java -jar`.
+# Exactly one of java_service_jar_file and java_service_zip must be set.
+java_service_jar_file: ""
+# Controller-local path of an application zip extracted below /opt/<id>.
+java_service_zip: ""
+# Start script inside the zip, relative to the zip root (e.g. dist/bin/my-service).
+# ExecStart takes this path unchanged, so it must be names of [A-Za-z0-9._-]
+# separated by /, without a leading slash and without '..'.
+java_service_zip_bin: ""
+# Whether the application writes its console log as ECS json instead of plain text.
+# Rendered into /opt/<id>/config/application.properties, which the application reads
+# from its working directory. The file is written either way, so turning this off
+# takes the property away again.
+java_service_structured_logging: false
+# What the application exports for the shipper to read. Empty exports nothing, which is
+# what a caller that collects no metrics gets. "jmx_exporter" attaches the Prometheus JMX
+# exporter to the application as a javaagent; it answers the readings of the java virtual
+# machine itself - heap, garbage collection, threads and classes - on the loopback.
+java_service_metrics: ""
+# Port the JMX exporter answers on. Read only when java_service_metrics is jmx_exporter.
+# The exporter listens on the loopback, so the port is shared only with the other services
+# on this machine.
+java_service_metrics_port: 9404
+# Release of the JMX exporter javaagent, and the digest the download must have. Debian
+# packages no JMX exporter, so the jar comes from the release of the project, and get_url
+# refuses a file with a different digest. Change the two together.
+java_service_jmx_exporter_version: "1.0.1"
+java_service_jmx_exporter_checksum: "sha256:7d61f737fd661610ccc14aea79764faa1ea94a340cbc8f0029b3d2edea3d80c1"
+# Environment variables the application starts with, a map of name to value. Rendered
+# into /opt/<id>/config/environment, which the unit reads as its EnvironmentFile. The
+# file is written either way, so a variable taken out here is taken off the machine.
+# A caller from the Kotlin role wrapper hands the map over JSON encoded.
+java_service_environment: {}
+# Fully qualified domain name that caddy answers for in front of the application,
+# for example app.default.acme.blcks.de. Empty installs no caddy, and takes the
+# site of this service away again if there was one.
+java_service_domain: ""
+# Port the application listens on, which caddy forwards to. Read only when
+# java_service_domain is set.
+java_service_port: 8080
+# Whether caddy gets a certificate for java_service_domain and serves it with TLS.
+# False serves plain http, for an environment whose names are not public and where
+# no certificate can be issued.
+java_service_ssl: true
+# ACME account that the certificate is issued to. Empty gets a certificate without
+# a contact address.
+java_service_acme_email: ""
+# Caddy configuration file that collects the site of each service on the machine.
+java_service_caddy_config: /etc/caddy/Caddyfile
+# Directory that holds one site file for each service on the machine.
+java_service_caddy_sites_dir: /etc/caddy/conf.d
+# Required, no default (see meta/argument_specs.yml):
+#   java_service_id   name of the service, its user/group and its /opt directory

@@ -1,0 +1,66 @@
+spring:
+  # Tests run against the local Postgres `test` database (assumed to exist; see
+  # environments/local), mirroring blcks-model. Liquibase applies the shared
+  # changelog on startup; each test wipes its own rows via the ModelTestbed.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/test
+    username: postgres
+    password: postgres
+    hikari:
+      # Every cached Spring test context keeps its own pool; the Hikari default of 10
+      # exhausts Postgres' max_connections once enough contexts have been created.
+      maximum-pool-size: 2
+
+# The application's config leaves this without a default so a real deployment cannot start
+# without one; nothing in the tests connects to keycloak.
+keycloak:
+  admin:
+    password: test
+
+solidblocks:
+  # Without a token the controller generates one and writes it to the home directory of the
+  # process user. A test must not touch the developer's files, and the tests that make admin
+  # calls set their own token, which has a higher precedence than this one.
+  admin:
+    token: test-admin-token
+  # every entity type's jobs run at the same fast cadence under test
+  tenants:
+    diff-check-interval: 5
+    health-check-interval: 5
+  environments:
+    diff-check-interval: 5
+    health-check-interval: 5
+  servers:
+    diff-check-interval: 5
+    health-check-interval: 5
+  deployments:
+    diff-check-interval: 5
+    health-check-interval: 5
+  domains:
+    diff-check-interval: 5
+    health-check-interval: 5
+  services:
+    diff-check-interval: 5
+    health-check-interval: 5
+  # No public dns and no certificate to be had for the test root domain, so caddy must not
+  # add its automatic http -> https redirect - it would answer every request with a 308
+  # instead of serving. The local profile disables it for the same reason.
+  ssl-disable: true
+  # CaddyProxyManager needs the s3 properties; service tests never touch the dir
+  s3:
+    data-dir: build/s3-data-test
+    # served from the same directory; the main value is an absolute path that only
+    # exists in a container
+    data-dir-web: build/s3-data-test
+
+# The tests model an installation that collects metrics, so what a service asks to export is
+# actually installed. The controller installs no exporter where there is no store to read it,
+# and nothing here connects to this address - it only reaches the machines as a setting.
+victorialogs:
+  metrics-url: http://localhost:8428
+
+# No actuator in tests: the main config pins it to 8090, which a locally running stack
+# already holds, and a fixed port collides between parallel test jvms anyway.
+management:
+  server:
+    port: -1

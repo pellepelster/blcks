@@ -22,6 +22,21 @@
       systemd resolve postgresql@{{ postgres_standalone_version }}-{{ postgres_standalone_instance_id }}.service
       to a path under /etc/postgresql that does not exist
 
+# initdb creates the cluster's data directory as 0700, so nothing but the postgres
+# user can even enter it - a log below it could never be read by a shipper. A
+# backup of the data directory would carry the log with it as well.
+- name: Ensure the log directory is outside the cluster's data directory
+  ansible.builtin.assert:
+    that:
+      - not postgres_standalone_log_dir.startswith(
+          postgres_standalone_base_data_dir ~ '/' ~ postgres_standalone_instance_id
+          ~ '/' ~ postgres_standalone_version ~ '/')
+    fail_msg: >-
+      postgres_standalone_log_dir must not be inside the cluster's data
+      directory: that directory is 0700, so nothing but the postgres user could
+      read a log below it, and a backup would carry the log with it
+      (found "{{ postgres_standalone_log_dir }}")
+
 - name: Ensure the TLS options are consistent
   ansible.builtin.assert:
     that:
@@ -37,8 +52,17 @@
       postgres_standalone_client_ca_certificate requires them (TLS cannot be
       enabled without a server certificate)
 
+# The same role told the instance must be absent: it stops the instance,
+# disables it and takes a final backup, and none of the install and converge
+# below runs. It keeps the data directory and the repository, so a run with
+# postgres_standalone_undeploy back to false starts the instance again.
+- name: Undeploy the {{ postgres_standalone_instance_id }} instance
+  ansible.builtin.include_tasks: undeploy.yml
+  when: postgres_standalone_undeploy | bool
+
 - name: Install and configure the {{ postgres_standalone_instance_id }} PostgreSQL instance
   become: true
+  when: not (postgres_standalone_undeploy | bool)
   block:
     - name: Install apt repository prerequisites
       ansible.builtin.apt:
@@ -116,6 +140,17 @@
         path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}"
         state: directory
         mode: "0755"
+
+    # Group readable, so a log shipper reads it as a member of the postgres group
+    # rather than as postgres itself. Beside the cluster's data directory and not
+    # below it - see the assertion at the top of this role for why.
+    - name: Ensure the {{ postgres_standalone_instance_id }} log directory exists
+      ansible.builtin.file:
+        path: "{{ postgres_standalone_log_dir }}"
+        state: directory
+        owner: postgres
+        group: postgres
+        mode: "0750"
 
     - name: Check whether the {{ postgres_standalone_instance_id }} cluster already exists
       ansible.builtin.stat:
@@ -197,6 +232,38 @@
         group: postgres
         mode: "0644"
       when: postgres_standalone_fresh_cluster | bool
+      changed_when: false
+
+    # Debian starts a cluster from this file, not from a systemd enablement: the
+    # postgresql-common generator symlinks the unit for every cluster whose
+    # start.conf says "auto". pg_createcluster writes it once, at creation; the
+    # role writes it on every run, so an instance a previous undeploy disabled
+    # is started again by this one.
+    - name: Enable the {{ postgres_standalone_instance_id }} instance at boot
+      ansible.builtin.copy:
+        content: "auto\n"
+        dest: "/etc/postgresql/{{ postgres_standalone_version }}/{{ postgres_standalone_instance_id }}/start.conf"
+        owner: postgres
+        group: postgres
+        mode: "0644"
+      register: postgres_standalone_start_conf
+
+    # The generator reads start.conf only when systemd reloads, so the instance
+    # is wanted at boot again only after this. Not a handler, for the reason the
+    # restart below gives.
+    - name: Re-run the systemd generators for {{ postgres_standalone_instance_id }}
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: postgres_standalone_start_conf is changed
+
+    # Cleared before the instance can write again: the data a later undeploy
+    # backs up is no longer the data the last final backup holds. Cleared here
+    # rather than at the end of the run, so a run that fails further down still
+    # leaves the next undeploy a final backup to take.
+    - name: Clear the final backup marker of {{ postgres_standalone_instance_id }}
+      ansible.builtin.file:
+        path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-undeployed"
+        state: absent
       changed_when: false
 
     - name: Install the TLS certificates for {{ postgres_standalone_instance_id }}
@@ -307,10 +374,15 @@
 
     # A repository holding only WAL and no base backup is unrecoverable, and the
     # restore check reads it as "no backup yet", so a new repository gets its
-    # first full backup here instead of waiting for the scheduled one. Last of
-    # all: it is the only task whose failure must not cost the instance its
-    # configuration, its timers or its superuser, and taking it here means the
-    # first backup already contains the superuser.
+    # first full backup here instead of waiting for the scheduled one. The timers
+    # take the next full at 02:00, so without this a new instance would hold
+    # nothing restorable for up to a day; a full backup of a freshly initialised
+    # cluster is a few megabytes, so it costs the play seconds. This is the only
+    # task that takes it - a second one beside the pgBackRest setup would leave
+    # every fresh instance with two identical full backups. Last of all: it is
+    # the only task whose failure must not cost the instance its configuration,
+    # its timers or its superuser, and taking it here means the first backup
+    # already contains the superuser.
     - name: Take the initial full backup for {{ postgres_standalone_instance_id }}
       ansible.builtin.command:
         cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} --type=full backup"
@@ -330,3 +402,11 @@
         path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/.blcks-provisioning"
         state: absent
       changed_when: false
+
+    # Last of all, and after the marker above: the exporter authenticates as the
+    # superuser created a few tasks up, and a failure to install it must not
+    # leave the instance looking half-provisioned - the next run would then
+    # restore over a cluster that is already live.
+    - name: Set up the Prometheus exporter for {{ postgres_standalone_instance_id }}
+      ansible.builtin.include_tasks: exporter.yml
+      when: postgres_standalone_exporter_enabled | bool

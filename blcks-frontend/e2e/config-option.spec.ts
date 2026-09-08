@@ -20,16 +20,6 @@ test.describe('ConfigurationOption controls story', () => {
     await story.screenshot({ path: 'e2e/__screenshots__/config-option-text.png' });
   });
 
-  test('renders a secret option as a masked input', async ({ page }) => {
-    const story = page.locator('[data-story="secret"]');
-    const input = story.locator('input');
-
-    await expect(input).toHaveAttribute('type', 'password');
-    await expect(input).toHaveValue('hunter2');
-
-    await story.screenshot({ path: 'e2e/__screenshots__/config-option-secret.png' });
-  });
-
   test('renders a number option as a number input', async ({ page }) => {
     const story = page.locator('[data-story="number"]');
     const input = story.locator('input');
@@ -121,6 +111,18 @@ test.describe('ConfigurationOption controls story', () => {
 
     await story.getByRole('button', { name: 'Add' }).click();
     await expect(story.locator('input')).toHaveCount(6);
+  });
+
+  test('renders an artifact option outside an editor as unavailable rather than a dead upload', async ({
+    page,
+  }) => {
+    const story = page.locator('[data-story="artifact"]');
+
+    await expect(story.getByText('Available once the service has been created.')).toBeVisible();
+    // no upload control, because there is nothing to upload to yet
+    await expect(story.locator('input[type=file]')).toHaveCount(0);
+
+    await story.screenshot({ path: 'e2e/__screenshots__/config-option-artifact.png' });
   });
 
   test('renders an unregistered custom option as a placeholder', async ({ page }) => {

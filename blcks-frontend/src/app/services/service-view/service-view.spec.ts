@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { ServiceView } from './service-view';
 
@@ -18,8 +18,67 @@ const PAGES_CONFIG = {
         title: 'General',
         options: [
           { type: 'text', attribute: 'name', readonly: true },
-          { type: 'secret', attribute: 'token' },
           { type: 'entitylist', attribute: 'domains', entity: 'domains', title: 'Domains' },
+        ],
+      },
+    ],
+  },
+};
+
+const ARTIFACT_CONFIG = {
+  type: 'pages',
+  create: { title: 'Pages', steps: [] },
+  editor: {
+    title: 'Pages',
+    sections: [
+      {
+        id: 'runtime',
+        type: 'vertical',
+        title: 'Runtime',
+        options: [
+          {
+            type: 'artifact',
+            attribute: 'artifact',
+            artifactType: 'application-jar',
+            title: 'Application archive',
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const GENERATION = {
+  id: 'a-1',
+  resourceId: 'art-1',
+  service: '1',
+  name: 'application-jar',
+  generation: 3,
+  filename: 'app-1.4.2.jar',
+  contentType: 'application/java-archive',
+  sizeBytes: 1024,
+  sha256: 'ab12cd34',
+  created: '2026-08-09T10:00:00Z',
+  referenced: true,
+};
+
+const LINK_CONFIG = {
+  type: 'pages',
+  create: { title: 'Pages', steps: [] },
+  editor: {
+    title: 'Pages',
+    sections: [
+      {
+        id: 'links',
+        type: 'vertical',
+        title: 'Links',
+        options: [
+          {
+            type: 'servicelink',
+            attribute: 'links',
+            targetTypes: ['postgresql-standalone'],
+            title: 'Links',
+          },
         ],
       },
     ],
@@ -77,16 +136,145 @@ describe('ServiceView', () => {
     expect(el.textContent).toContain('-');
   });
 
-  it('masks secret values', () => {
-    const el = render({ id: '1', name: 'my-site', type: 'pages', token: 'hunter2' });
+  // a 500 or a lost connection says nothing about whether the service exists; "not found"
+  // would send the reader looking for a service that is very likely still there
+  it('says the service could not be read rather than that it is not there', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () => throwError(() => new Error('down')));
+    // a loader that fails ends the joined read at once, so the configurations are never asked for
+    fixture.detectChanges();
 
-    expect(el.textContent).not.toContain('hunter2');
-    expect(el.textContent).toContain('••••••••');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load the service');
+    expect(el.textContent).not.toContain('Service not found');
   });
 
   it('shows not found for a service of a different type', () => {
     const el = render({ id: '1', name: 'other', type: 'validating' });
 
     expect(el.textContent).toContain('Service not found');
+  });
+
+  it('reloads when the loader is replaced', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () => of({ id: '1', name: 'before', type: 'pages' }));
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([PAGES_CONFIG]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('before');
+
+    // what a version switch does: same route, a loader scoped to another version
+    fixture.componentRef.setInput('load', () => of({ id: '1', name: 'after', type: 'pages' }));
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([PAGES_CONFIG]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('after');
+    expect(el.textContent).not.toContain('before');
+  });
+
+  function renderArtifact(service: Record<string, unknown>, generations: unknown[]): HTMLElement {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () => of(service));
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([ARTIFACT_CONFIG]);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/1/artifacts/application-jar'),
+      )
+      .flush(generations);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('renders the selected artifact as its filename and checksum', () => {
+    const el = renderArtifact({ id: '1', name: 'my-site', type: 'pages', artifact: 'a-1' }, [
+      GENERATION,
+    ]);
+
+    expect(el.textContent).toContain('Application archive');
+    expect(el.textContent).toContain('app-1.4.2.jar');
+    expect(el.textContent).toContain('SHA-256');
+    expect(el.textContent).toContain('ab12cd34');
+    // the generation counts uploads, not configuration versions - it is not shown
+    expect(el.textContent).not.toContain('Version 3');
+    // still a read-only rendering, artifact or not
+    expect(el.querySelector('input')).toBeNull();
+  });
+
+  it('renders a dash when the stored artifact matches no generation', () => {
+    const el = renderArtifact({ id: '1', name: 'my-site', type: 'pages', artifact: 'gone' }, []);
+
+    expect(el.textContent).toContain('Application archive');
+    expect(el.textContent).not.toContain('app-1.4.2.jar');
+    expect(el.textContent).toContain('SHA-256');
+    expect(el.querySelectorAll('.view-entry dd')).toHaveLength(2);
+    [...el.querySelectorAll('.view-entry dd')].forEach((dd) =>
+      expect(dd.textContent?.trim()).toBe('-'),
+    );
+  });
+
+  it('renders a link by the target name with the variables of its ticked groups', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () =>
+      of({
+        id: '1',
+        name: 'shop',
+        type: 'pages',
+        links: [{ service: 'db-1', groups: ['connection'] }],
+      }),
+    );
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([LINK_CONFIG]);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
+      .flush([{ id: 'db-1', name: 'database-1', type: 'postgresql-standalone' }]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/db-1/link-variables'))
+      .flush([
+        {
+          id: 'connection',
+          title: 'Connection',
+          variables: [
+            { name: 'BLCKS_DATABASE_1_HOST', description: 'The address.', secret: false },
+          ],
+        },
+        {
+          id: 'admin',
+          title: 'Superuser',
+          variables: [
+            { name: 'BLCKS_DATABASE_1_ADMIN_USER', description: 'The name.', secret: false },
+          ],
+        },
+      ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Links: database-1');
+    expect(el.textContent).toContain('BLCKS_DATABASE_1_HOST');
+    expect(el.textContent).not.toContain('BLCKS_DATABASE_1_ADMIN_USER');
   });
 });

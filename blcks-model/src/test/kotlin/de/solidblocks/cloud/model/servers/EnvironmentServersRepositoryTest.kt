@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DuplicateKeyException
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
@@ -110,5 +112,30 @@ class EnvironmentServersRepositoryTest
             val environmentPermissions =
                 ResourcePermissions.parse(listOf("srn:*:${fixture.tenant.name.name}:*:${fixture.environment.name.name}:*"))
             repository.list(environmentPermissions).map { it.id } shouldBe listOf(environmentServer.id)
+        }
+
+        @Test
+        fun `a server name is unique within its environment`(modelTestbed: ModelTestbed) {
+            val serverType = modelTestbed.serverTypeFixture().serverType
+            val fixture = modelTestbed.tenantFixture()
+            val otherEnvironment =
+                modelTestbed.environmentsRepository.create(
+                    fixture.tenant.id,
+                    randomName("env"),
+                    false,
+                    adminPermissions(),
+                )
+
+            repository.create(serverType.id, name = "web-1", fixture.environment.id, adminPermissions())
+            // the same name under another parent is a different server
+            repository.create(serverType.id, name = "web-1", otherEnvironment.id, adminPermissions())
+            serversRepository.create(serverType.id, name = "web-1", fixture.tenant.id, adminPermissions())
+
+            shouldThrow<DuplicateKeyException> {
+                repository.create(serverType.id, name = "web-1", fixture.environment.id, adminPermissions())
+            }
+            shouldThrow<DuplicateKeyException> {
+                serversRepository.create(serverType.id, name = "web-1", fixture.tenant.id, adminPermissions())
+            }
         }
     }

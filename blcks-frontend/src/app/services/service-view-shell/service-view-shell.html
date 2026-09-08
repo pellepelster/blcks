@@ -1,0 +1,61 @@
+<div class="page page-full pb-0">
+  <blcks-page-header [title]="title()">
+    <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().services.view.actions">
+      <!-- navigation first, then edit, then deploy; see FRONTEND.md, "A view's actions sit in
+           one button bar". version 0 is a real version and a falsy number, so the guards are
+           explicit. -->
+      @if (previousVersion() !== null) {
+        <a
+          [routerLink]="['versions', previousVersion()]"
+          class="btn btn-outline-secondary"
+          [attr.aria-label]="t().services.view.history"
+          >←</a
+        >
+      }
+      <a routerLink="edit" class="btn btn-primary">✎ {{ t().services.view.edit }}</a>
+      @if (service(); as service) {
+        @if (currentVersion() !== null) {
+          <blcks-service-deploy
+            [serviceId]="service.id"
+            [serviceName]="service.name"
+            [version]="currentVersion()!"
+            [requiresServer]="service.capabilities?.requiresServer ?? false"
+          />
+        }
+        <!-- guard the button, not the group: a type that keeps no secrets of its own has
+             nothing to rotate. Optional on purpose: an answer that carries no capabilities is
+             a service that can do nothing extra, not a page that throws. -->
+        @if (service.capabilities?.supportsSecretRotation) {
+          <blcks-service-rotate-secrets
+            [serviceId]="service.id"
+            [serviceName]="service.name"
+            [serviceType]="service.type"
+          />
+        }
+      }
+    </div>
+  </blcks-page-header>
+
+  <!-- the summary is what the load fills; the tabs below stay reachable either way -->
+  <blcks-request-state
+    [loading]="store.view.loading()"
+    [error]="store.view.error()"
+    [errorText]="errorText()"
+  >
+    <blcks-entity-overview-panel
+      [name]="service()?.name ?? ''"
+      [created]="service()?.created"
+      [updated]="service()?.updated"
+      [deployments]="status()?.environments"
+    />
+  </blcks-request-state>
+
+  <!-- what a service's view holds is stated once, in service-tabs.ts -->
+  <nav class="nav nav-underline tab-nav">
+    @for (tab of tabs(); track tab.path) {
+      <a class="nav-link" [routerLink]="tab.path" routerLinkActive="active">{{ tab.label(t()) }}</a>
+    }
+  </nav>
+</div>
+
+<router-outlet />

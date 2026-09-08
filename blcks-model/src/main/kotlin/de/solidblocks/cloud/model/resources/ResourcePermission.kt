@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.model.resources
 
-import de.solidblocks.cloud.model.entities.TenantName
+import de.solidblocks.base.entities.TenantName
 
 fun List<String>.parsePermissions() = ResourcePermissions(this.map { ResourcePermission.parse(it) })
 

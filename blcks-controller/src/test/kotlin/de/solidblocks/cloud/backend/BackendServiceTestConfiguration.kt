@@ -1,20 +1,26 @@
 package de.solidblocks.cloud.backend
 
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
-import de.solidblocks.cloud.backend.jobs.JobManager
-import de.solidblocks.cloud.backend.jobs.JobsContextConfiguration
-import de.solidblocks.cloud.backend.s3.PageStorageManager
+import de.solidblocks.cloud.backend.s3.TenantStorageManager
+import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.model.ModelConfiguration
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.cloud.model.extension.BeforeSchemaCleanup
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.keycloak.KeycloakProperties
-import de.solidblocks.provider.ansible.AnsibleProviderConfiguration
-import de.solidblocks.provider.libvirt.LibvirtConfiguration
+import de.solidblocks.provisioner.ansible.AnsibleProviderConfiguration
+import de.solidblocks.provisioner.libvirt.LibvirtConfiguration
+import de.solidblocks.provisioner.postgresql.PostgresqlProvisionerConfiguration
 import de.solidblocks.s3.S3Properties
 import de.solidblocks.s3.storage.S3StorageBackend
+import de.solidblocks.storage.FilesystemBinaryStorage
+import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsManager
+import de.solidblocks.victorialogs.VictoriaLogsProperties
+import de.solidblocks.victorialogs.VictoriaMetricsManager
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.spy
@@ -37,7 +43,9 @@ import java.nio.file.Files
 @SpringBootConfiguration
 // bound (not a manual @Bean) so contexts that additionally import S3Configuration
 // (which enables the same binding) end up with a single S3Properties bean
-@EnableConfigurationProperties(S3Properties::class)
+// keycloak.* is bound from application.yml the way KeycloakConfig binds it; a hand-made
+// bean would be JavaBean-bound instead, which an immutable properties class rejects
+@EnableConfigurationProperties(S3Properties::class, KeycloakProperties::class, VictoriaLogsProperties::class)
 @EnableAutoConfiguration(
     exclude = [
         // needs an HttpSecurity bean, which the excluded security package would provide
@@ -51,13 +59,14 @@ import java.nio.file.Files
 @Import(
     LibvirtConfiguration::class,
     AnsibleProviderConfiguration::class,
+    PostgresqlProvisionerConfiguration::class,
     ModelConfiguration::class,
     CoreConfiguration::class,
     JobsContextConfiguration::class,
     JobManager::class,
 )
 @ComponentScan(
-    basePackages = ["de.solidblocks.cloud.backend"],
+    basePackages = ["de.solidblocks.cloud.backend", "de.solidblocks.cloud.controller"],
     excludeFilters = [
         // The security package needs the jwk-set-uri property and the real Keycloak
         // wiring; tests exercise services directly and never go through the filter chain.
@@ -80,6 +89,18 @@ import java.nio.file.Files
     ],
 )
 class BackendServiceTestConfiguration {
+    /**
+     * Stops this context's jobs before the testbed empties the schema, so before every test and
+     * after the last one of a class.
+     *
+     * A backend context is a writer of its own: its scheduler runs jobs for every entity the
+     * database holds, including what an earlier run left behind. Left running, they write into a
+     * schema being emptied, which fails the wipe, and a failed wipe rolls itself back and leaves
+     * the next run the same populated database. See [BeforeSchemaCleanup].
+     */
+    @Bean
+    fun jobsBeforeSchemaCleanup(jobManager: JobManager) = BeforeSchemaCleanup { jobManager.cancelAndRemoveAllJobs() }
+
     @Bean
     fun keycloakManager(): KeycloakManager {
         val manager: KeycloakManager = mock()
@@ -111,26 +132,26 @@ class BackendServiceTestConfiguration {
     @Bean
     fun victoriaLogsManager(): VictoriaLogsManager = mock()
 
+    // the metric store, mocked for the same reason. Mockito answers a range query with an empty
+    // list, which is exactly a machine that has reported nothing - the state the metrics tab has
+    // to render anyway, so nothing has to stub it
+    @Bean
+    fun victoriaMetricsManager(): VictoriaMetricsManager = mock()
+
+    // the real one: with no key configured it signs with an ephemeral key, and a test
+    // that hands one over - the hetzner integration test - gets tokens the store accepts
+    @Bean
+    fun logsTokenMinter(properties: VictoriaLogsProperties): LogsTokenMinter = LogsTokenMinter(properties.signingKey)
+
     // page bucket data lives on disk behind this backend; the wipe tests only verify the calls
     @Bean
     fun s3StorageBackend(): S3StorageBackend = mock()
 
-    // A spy over a real manager pointed at a throwaway directory, rather than a mock:
-    // it reports the real system name and really succeeds (there is nothing to delete),
-    // where an unstubbed mock would answer false and read as a failed wipe. The wipe
-    // tests still verify its calls and stub a failure.
+    // A spy over a real manager pointed at a throwaway store, rather than a mock: it reports
+    // the real system name and really succeeds (there is nothing to delete), where an unstubbed
+    // mock would answer false and read as a failed wipe. The wipe tests still verify its calls
+    // and stub a failure.
     @Bean
-    fun pageStorageManager(): PageStorageManager =
-        spy(PageStorageManager(S3Properties(dataDir = Files.createTempDirectory("page-storage-test").toString())))
-
-    // static stand-in for the KeycloakConfig-bound properties the tests never connect to
-    @Bean
-    fun keycloakProperties(): KeycloakProperties =
-        KeycloakProperties(
-            serverUrl = "http://localhost:8081",
-            realm = "blcks",
-            clientId = "blcks-frontend",
-            appRedirectUri = "http://localhost:4200",
-            admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
-        )
+    fun tenantStorageManager(): TenantStorageManager =
+        spy(TenantStorageManager(FilesystemBinaryStorage(Files.createTempDirectory("tenant-storage-test"))))
 }

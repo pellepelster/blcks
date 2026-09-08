@@ -10,12 +10,14 @@ import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.ansible.events.AnsibleEventParser
 import de.solidblocks.cloud.ansible.extension.LibVirtVmExtension
 import de.solidblocks.cloud.ansible.roles.CommonRole
-import de.solidblocks.provider.libvirt.LibvirtWrapper
+import de.solidblocks.provisioner.libvirt.LibvirtWrapper
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -23,19 +25,28 @@ import org.junit.jupiter.api.extension.ExtendWith
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
 class AnsibleHttpNotifyTest {
-    val wiremock = WireMockServer(options().dynamicPort())
+    private val wiremock = WireMockServer(options().dynamicPort())
 
-    init {
-        wiremock.stubFor(post(urlMatching(".*")).willReturn(aResponse().withStatus(200)))
+    /** Only known once the server picked its port, so read per use rather than at construction. */
+    private val notifyUrl get() = "http://localhost:${wiremock.port()}/ansible/events"
+
+    @BeforeEach
+    fun startNotifyEndpoint() {
         wiremock.start()
+        wiremock.stubFor(post(urlMatching(".*")).willReturn(aResponse().withStatus(200)))
     }
 
-    val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
+    // Started per test and stopped again: the server holds a port and a jetty thread pool, and
+    // one left running outlives the test for the rest of the jvm.
+    @AfterEach
+    fun stopNotifyEndpoint() {
+        wiremock.stop()
+    }
 
     @Test
     fun `receives ansible events`(vm: LibvirtWrapper.LibVirtVm) {
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(CommonRole()),
             httpNotifyUrl = notifyUrl,
             httpNotifyToken = "test-token",
@@ -43,7 +54,7 @@ class AnsibleHttpNotifyTest {
         )
 
         val requests = wiremock.findAll(postRequestedFor(urlMatching(".*")))
-        requests.forEach { it.getHeader("Authorization") shouldBe "Ansible test-token" }
+        requests.forEach { it.getHeader("Authorization") shouldBe "Server test-token" }
 
         val envelopes = requests.map { AnsibleEventParser.parse(it.bodyAsString) }
         envelopes.forEach { it.meta shouldBe mapOf("test-key" to "test-value") }

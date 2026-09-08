@@ -15,7 +15,6 @@ import de.solidblocks.cloud.ansible.roles.DockerQuadletRole
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -27,7 +26,6 @@ import java.time.Duration
 
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
-@Disabled
 class AnsibleDockerQuadletTest {
     val wiremock = WireMockServer(options().dynamicPort())
 
@@ -38,9 +36,7 @@ class AnsibleDockerQuadletTest {
 
     val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
-    // Quadlets need podman 4.4 and Debian 12 ships 4.3, so these need Debian 13 -
-    // which currently does not boot under libvirt (it loops in GRUB), so every test
-    // in this class fails on VM creation until that is resolved.
+    // Quadlets need podman 4.4 and Debian 12 ships 4.3, so these need Debian 13.
     private fun quadletVm(testbed: LibVirtVmTestbed) = testbed.createVM(image = "debian-13")
 
     private val whoami =
@@ -69,7 +65,7 @@ class AnsibleDockerQuadletTest {
         val vm = quadletVm(testbed)
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(DockerQuadletRole(listOf(whoami))),
             notifyUrl,
         )
@@ -80,6 +76,9 @@ class AnsibleDockerQuadletTest {
         // whoami echoes the request and the name it was given via the environment
         response.body() shouldContain "Hostname:"
         response.body() shouldContain "hello-from-quadlet"
+
+        // the unit carries the environment, secrets included, so only root may read it
+        ssh(vm, "sudo stat -c '%a %U' /etc/containers/systemd/whoami.container") shouldBe "600 root"
     }
 
     @Test
@@ -87,7 +86,7 @@ class AnsibleDockerQuadletTest {
         val vm = quadletVm(testbed)
 
         Ansible().applyRoles(
-            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile),
+            Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(DockerQuadletRole(listOf(whoami))),
             notifyUrl,
         )
@@ -103,7 +102,7 @@ class AnsibleDockerQuadletTest {
     @Test
     fun `re-applying the role changes nothing`(testbed: LibVirtVmTestbed) {
         val vm = quadletVm(testbed)
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
         val role = DockerQuadletRole(listOf(whoami))
 
         Ansible().applyRoles(host, listOf(role), notifyUrl)
@@ -126,7 +125,7 @@ class AnsibleDockerQuadletTest {
     @Test
     fun `redeploys the container when its definition changes`(testbed: LibVirtVmTestbed) {
         val vm = quadletVm(testbed)
-        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile)
+        val host = Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey)
 
         Ansible().applyRoles(host, listOf(DockerQuadletRole(listOf(whoami))), notifyUrl)
         get(vm.ip).body() shouldContain "hello-from-quadlet"

@@ -1,0 +1,262 @@
+# {{ ansible_managed }}
+# The journal cursor lives here, so a restarted shipper resumes where it stopped
+# instead of re-reading every entry the journal still holds.
+data_dir: {{ vector_service_data_dir }}
+
+sources:
+  units:
+    type: journald
+    # the listed units and nothing else: the rest of the journal is the
+    # machine's business, not the service's
+    include_units: {{ vector_service_units_normalized | to_json }}
+    # the current boot only, which is vector's default: reading earlier boots is
+    # refused on the systemd debian 13 ships (250 through 257), and the shipper
+    # is installed in the boot the service starts in anyway
+{% if vector_service_log_files_normalized %}
+  files:
+    type: file
+    include: {{ vector_service_log_files_normalized | to_json }}
+    # from the top of what is on disk: a service that wrote its log before the
+    # shipper was installed still has that log shipped, and the checkpoint in
+    # the data directory keeps a restart from sending it twice
+    read_from: beginning
+    # a rotation that recycles a name writes a different file under it, and the
+    # first lines are what tell them apart
+    fingerprint:
+      strategy: checksum
+      ignored_header_bytes: 0
+{% endif %}
+{% if vector_service_metrics_url | length > 0 %}
+  host:
+    type: host_metrics
+    # what says whether a machine is running hot, filling up, or swapping. `cpu` is a
+    # series per core per mode and `network` one per device, which is the whole of the
+    # cardinality this adds - tens of series on a machine this size.
+    collectors:
+      - cpu
+      - memory
+      - disk
+      - filesystem
+      - load
+      - network
+    scrape_interval_secs: {{ vector_service_metrics_interval_seconds }}
+    filesystem:
+      mountpoints:
+        includes: {{ vector_service_metrics_mountpoints | to_json }}
+{% endif %}
+{% if vector_service_scrape_endpoints_normalized %}
+  scraped:
+    type: prometheus_scrape
+    endpoints: {{ vector_service_scrape_endpoints_normalized | to_json }}
+    scrape_interval_secs: {{ vector_service_metrics_interval_seconds }}
+    # no instance or endpoint tag: what a reading is about is already in its own
+    # labels, and where it was read from is this machine, which the ids below say
+    # better than a loopback address would
+{% endif %}
+
+transforms:
+  units_labelled:
+    type: remap
+    inputs:
+      - units
+    source: |
+      # the journal's own timestamp, in microseconds since the epoch; rfc3339 is
+      # what VictoriaLogs reads as a time field
+      .time = format_timestamp!(
+        from_unix_timestamp!(to_int!(.__REALTIME_TIMESTAMP), unit: "microseconds"),
+        format: "%+"
+      )
+
+      # a fixed set of fields: an entry carries dozens of _UNDERSCORED journal
+      # fields that would only clutter the log ui, and the underscored names would
+      # need quoting in every query
+      . = {
+        "time": .time,
+        "message": to_string(.message) ?? "",
+        "unit": to_string(._SYSTEMD_UNIT) ?? "-",
+        "priority": to_string(.PRIORITY) ?? "-",
+        "host": to_string(.host) ?? "-",
+        "scope": {{ vector_service_scope | to_json }},
+        "tenant_resource_id": {{ vector_service_tenant_resource_id | to_json }},
+        "environment_resource_id": {{ vector_service_environment_resource_id | to_json }},
+        "service_resource_id": {{ vector_service_service_resource_id | to_json }},
+        "deployment_resource_id": {{ vector_service_deployment_resource_id | to_json }},
+        "server_resource_id": {{ vector_service_server_resource_id | to_json }}
+      }
+{% if vector_service_structured_logging | bool %}
+
+      # the units write their log as ECS json, so a record's message is a document
+      # rather than a line. Read best-effort and after the reset above, so it works
+      # on the normalised message: the jvm still writes plain lines before the
+      # logging system takes over, and one that is not json is shipped as it arrived.
+      parsed, parse_error = parse_json(.message)
+      if parse_error == null {
+        fields = object(parsed) ?? {}
+
+        # `string` rather than `to_string` throughout: `to_string` renders an absent
+        # field as the empty string, so the fallback beside it would never be reached
+        # and a record missing one would carry "" instead of saying it has none.
+        #
+        # ECS names a field `log.level`, but that is the *name* of the field, not its
+        # spelling in the document: spring boot writes it as nested objects, while the
+        # elastic logback encoder writes the dotted key literally. Both are ECS and a
+        # unit may use either, so each field is looked up nested first and flat after.
+        #
+        # a stack trace is an ECS field of its own, so appending it is what keeps it
+        # in a message that plain-text logging would have printed it into
+        message = string(fields.message) ?? to_string(.message)
+        stack = string(fields.error.stack_trace) ?? string(fields."error.stack_trace") ?? ""
+        if stack != "" {
+          message = message + "\n" + stack
+        }
+        .message = message
+
+        # `level` is the first name the controller looks a record's level up under,
+        # so this reaches the log view without a change on that side
+        .level = string(fields.log.level) ?? string(fields."log.level") ?? "-"
+        .logger = string(fields.log.logger) ?? string(fields."log.logger") ?? "-"
+      }
+{% endif %}
+
+{% if vector_service_log_files_normalized %}
+  files_labelled:
+    type: remap
+    inputs:
+      - files
+    source: |
+      # the same fixed set of fields the journal records carry, so one query
+      # reads a service's log whether it went to the journal or to a file
+      . = {
+        "time": format_timestamp!(now(), format: "%+"),
+        "message": to_string(.message) ?? "",
+        "unit": {{ vector_service_log_files_unit_effective | to_json }},
+        "priority": "-",
+        "host": to_string(.host) ?? "-",
+        "scope": {{ vector_service_scope | to_json }},
+        "tenant_resource_id": {{ vector_service_tenant_resource_id | to_json }},
+        "environment_resource_id": {{ vector_service_environment_resource_id | to_json }},
+        "service_resource_id": {{ vector_service_service_resource_id | to_json }},
+        "deployment_resource_id": {{ vector_service_deployment_resource_id | to_json }},
+        "server_resource_id": {{ vector_service_server_resource_id | to_json }}
+      }
+{% if vector_service_log_files_format == 'postgres_json' %}
+
+      # PostgreSQL writes one json document per record with log_destination =
+      # 'jsonlog'. Read best-effort: a line that is not a document is shipped as
+      # it arrived rather than dropped.
+      parsed, parse_error = parse_json(.message)
+      if parse_error == null {
+        fields = object(parsed) ?? {}
+
+        # the server's own timestamp, not the moment the shipper read the line: a
+        # shipper that starts late would otherwise stamp a whole day of log with
+        # the same minute. A line whose timestamp does not parse keeps the read
+        # time set above.
+        written = string(fields.timestamp) ?? ""
+        if written != "" {
+          written_at, time_error = parse_timestamp(written, "%Y-%m-%d %H:%M:%S%.3f %Z")
+          if time_error == null {
+            .time = format_timestamp!(written_at, format: "%+")
+          }
+        }
+
+        # what the record says, then what postgres puts beside it: the detail, the
+        # hint and the statement are fields of their own, and a message without
+        # them is half the story
+        message = string(fields.message) ?? to_string(.message)
+        detail = string(fields.detail) ?? ""
+        if detail != "" {
+          message = message + "\nDETAIL:  " + detail
+        }
+        hint = string(fields.hint) ?? ""
+        if hint != "" {
+          message = message + "\nHINT:  " + hint
+        }
+        statement = string(fields.statement) ?? ""
+        if statement != "" {
+          message = message + "\nSTATEMENT:  " + statement
+        }
+        .message = message
+
+        # `level` is the first name the controller looks a record's level up
+        # under, so LOG, ERROR and FATAL reach the log view as levels
+        .level = string(fields.error_severity) ?? "-"
+        # what a reader narrows by when one instance serves several databases
+        .database = string(fields.dbname) ?? "-"
+        .user = string(fields.user) ?? "-"
+        # the SQLSTATE, the one machine readable thing an error carries
+        .state_code = string(fields.state_code) ?? "-"
+      }
+{% endif %}
+{% endif %}
+
+{% if vector_service_metrics_url | length > 0 %}
+  metrics_labelled:
+    type: remap
+    inputs:
+      - host
+{% if vector_service_scrape_endpoints_normalized %}
+      - scraped
+{% endif %}
+    source: |
+      # the same ids the log records carry, so one id reads a service's logs and its
+      # metrics. The tenant is set here as well as enforced by the store's proxy: a
+      # series that never carried the label would be indistinguishable from one whose
+      # label was replaced, and the shipper should say what it means to send.
+      .tags.tenant_resource_id = {{ vector_service_tenant_resource_id | to_json }}
+      .tags.environment_resource_id = {{ vector_service_environment_resource_id | to_json }}
+      .tags.service_resource_id = {{ vector_service_service_resource_id | to_json }}
+      .tags.deployment_resource_id = {{ vector_service_deployment_resource_id | to_json }}
+      .tags.server_resource_id = {{ vector_service_server_resource_id | to_json }}
+{% endif %}
+
+sinks:
+  victorialogs:
+    type: elasticsearch
+    inputs:
+      - units_labelled
+{% if vector_service_log_files_normalized %}
+      - files_labelled
+{% endif %}
+    # VictoriaLogs has no Vector sink of its own; it accepts the elasticsearch
+    # bulk protocol, and the query parameters below tell it how to read the
+    # documents Vector sends
+    endpoints:
+      - {{ vector_service_victorialogs_url | regex_replace('/+$', '') }}/insert/elasticsearch/
+    api_version: v8
+    mode: bulk
+    compression: gzip
+    # the shipper starts before the log server has to be reachable; a failing
+    # healthcheck would stop it from ever retrying
+    healthcheck:
+      enabled: false
+    # the machine's own token: the store's proxy files whatever it sends under the
+    # tenant the token names, so the ids above are labels, not what isolates. Sent
+    # as a header because the elasticsearch sink's own auth speaks basic and aws
+    # only, and a bearer token is neither.
+    request:
+      headers:
+        Authorization: {{ ("Bearer " ~ vector_service_victorialogs_token) | to_json }}
+    query:
+      _msg_field: message
+      _time_field: time
+      _stream_fields: {{ vector_service_stream_fields | join(',') | to_json }}
+{% if vector_service_metrics_url | length > 0 %}
+
+  victoriametrics:
+    type: prometheus_remote_write
+    inputs:
+      - metrics_labelled
+    endpoint: {{ (vector_service_metrics_url | regex_replace('/+$', '') ~ '/api/v1/write') | to_json }}
+    # the shipper starts before the metric store has to be reachable, for the same
+    # reason the log sink says so
+    healthcheck:
+      enabled: false
+    # the machine's own token, the one it ships its journal with: the store's proxy
+    # reads the tenant out of it and applies it to every series as a label, replacing
+    # whatever this machine put there. Sent as a header because the sink's own auth
+    # speaks basic only, and a bearer token is not that.
+    request:
+      headers:
+        Authorization: {{ ("Bearer " ~ vector_service_victorialogs_token) | to_json }}
+{% endif %}

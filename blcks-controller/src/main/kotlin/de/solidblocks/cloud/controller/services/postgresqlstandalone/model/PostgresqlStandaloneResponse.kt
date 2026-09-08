@@ -1,0 +1,133 @@
+package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
+
+import de.solidblocks.cloud.controller.service.model.ServiceCapabilitiesResponse
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
+import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.status.StatusTone
+import io.swagger.v3.oas.annotations.media.Schema
+import java.time.Instant
+
+@Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
+data class PostgresqlStandaloneResponse(
+    val id: String,
+    val name: String,
+    val type: String,
+    val status: ServiceStatus,
+    val statusTone: StatusTone,
+    val health: String,
+    val created: Instant,
+    val updated: Instant?,
+    /** The major version the instance runs; chosen on create and fixed afterwards. */
+    val version: Int,
+    /** Where the instance listens on its machine. */
+    val port: Int,
+    /** The superuser the role creates. Its password is per environment, in [endpoints]. */
+    val superuser: String,
+    /**
+     * The databases the instance holds, each owned by a role of the same name. Configuration, so it
+     * reads the same wherever it runs; the passwords are per environment, in [endpoints].
+     */
+    val databases: List<PostgresqlDatabaseResponse>,
+    /**
+     * Where the instance is reached, one entry per environment the service runs in. A list, because
+     * several environments are several servers with several addresses. Empty while it runs nowhere.
+     */
+    val endpoints: List<PostgresqlEndpointResponse>,
+    /**
+     * What each environment this service runs in reports, by environment name; empty for a service
+     * that runs nowhere. The service's own status and health are constant, so a reader is shown
+     * this instead. See [ServiceEnvironmentStatusResponse].
+     */
+    val environmentStatus: List<ServiceEnvironmentStatusResponse>,
+    /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
+    val capabilities: ServiceCapabilitiesResponse,
+)
+
+/**
+ * One environment the instance runs in: the server to reach it at, the deployment running there,
+ * and the secrets of that cluster.
+ *
+ * The passwords are here rather than on the service, because each environment runs a cluster of its
+ * own. That is what keeps a staging password from opening the production instance.
+ */
+data class PostgresqlEndpointResponse(
+    val environmentId: String,
+    val environmentName: String,
+    val deployment: String,
+    /** Null while the machine of that deployment has not reported its address back yet. */
+    val host: String?,
+    /** The superuser password of this environment's instance; empty while it has none. */
+    val password: String,
+    /** The role passwords of this environment's instance, one entry per database. */
+    val databases: List<PostgresqlDatabaseCredentialsResponse>,
+)
+
+/**
+ * One database and the users that may reach it, as the service is configured. The owner role
+ * carries the database's own name. The passwords are per environment; see
+ * [PostgresqlDatabaseCredentialsResponse].
+ */
+data class PostgresqlDatabaseResponse(
+    val name: String,
+    val owner: String,
+    /** The admin user blcks creates with the database; what a link hands over. */
+    val adminUser: String,
+    val users: List<PostgresqlDatabaseUserResponse>,
+)
+
+/** One database user and what it may do. Its password is per environment. */
+data class PostgresqlDatabaseUserResponse(
+    val name: String,
+    val admin: Boolean,
+    val read: Boolean,
+    val write: Boolean,
+)
+
+/**
+ * The secrets of one database on one environment's instance. A name under two databases is one role
+ * of that cluster, so the password is the same in both and different in every other environment.
+ */
+data class PostgresqlDatabaseCredentialsResponse(
+    val name: String,
+    val owner: String,
+    val password: String,
+    val adminUser: String,
+    val adminPassword: String,
+    val users: List<PostgresqlDatabaseUserCredentialsResponse>,
+)
+
+data class PostgresqlDatabaseUserCredentialsResponse(
+    val name: String,
+    val password: String,
+)
+
+/**
+ * The endpoints are read by the caller: they belong to whatever is deployed right now, and carry
+ * the passwords, which are secrets only the service manager decrypts.
+ */
+fun ServiceEntity.toResponse(
+    version: Int,
+    port: Int,
+    superuser: String,
+    databases: List<PostgresqlDatabaseResponse>,
+    endpoints: List<PostgresqlEndpointResponse>,
+    capabilities: ServiceCapabilitiesResponse,
+    environmentStatus: List<ServiceEnvironmentStatusResponse>,
+) = PostgresqlStandaloneResponse(
+    id = id.uuid.toString(),
+    name = name.name,
+    type = type,
+    status = status.status,
+    statusTone = status.status.tone,
+    health = health.status.name,
+    created = created,
+    updated = updated,
+    version = version,
+    port = port,
+    superuser = superuser,
+    databases = databases,
+    endpoints = endpoints,
+    capabilities = capabilities,
+    environmentStatus = environmentStatus,
+)

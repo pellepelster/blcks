@@ -1,18 +1,21 @@
 package de.solidblocks.cloud.backend.domain
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.cloud.backend.error.ValidationErrorsException
-import de.solidblocks.cloud.backend.error.throwIfInvalid
-import de.solidblocks.cloud.backend.jobs.JobManager
-import de.solidblocks.cloud.backend.validation.validateDomainName
+import de.solidblocks.base.SolidblocksDomainsConfiguration
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateDomainName
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
-import de.solidblocks.cloud.model.entities.DomainId
-import de.solidblocks.cloud.model.entities.DomainName
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -24,7 +27,8 @@ import org.springframework.transaction.annotation.Transactional
 class DomainService(
     private val repository: DomainsRepository,
     private val jobManager: JobManager,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val activityLogService: ActivityLogService,
+    private val domainsConfiguration: SolidblocksDomainsConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -44,11 +48,19 @@ class DomainService(
         // Uniqueness is global across all tenants, only meaningful once the input is well-formed.
         if (repository.existsAnywhere(DomainName(canonicalName))) {
             throw ValidationErrorsException(
-                listOf(ErrorMessage("NAME_TAKEN", "name", "this domain is already registered")),
+                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is already registered")),
             )
         }
 
-        return repository.create(tenant, canonicalName, permissions).also { createJobs(it) }
+        return repository
+            .create(tenant, canonicalName, permissions)
+            .also {
+                activityLogService.log(
+                    it,
+                    ActivityLogSeverity.info,
+                    "${it.logText()} created",
+                )
+            }.also { createJobs(it) }
     }
 
     @PostConstruct
@@ -59,12 +71,12 @@ class DomainService(
         jobManager.createAndScheduleJob(
             domain,
             DomainHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            domainsConfiguration.healthCheckInterval,
         )
         jobManager.createAndScheduleJob(
             domain,
             DomainDiffJob::class.java,
-            baseConfiguration.diffCheckInterval,
+            domainsConfiguration.diffCheckInterval,
         )
     }
 
@@ -83,16 +95,30 @@ class DomainService(
         permissions: ResourcePermissions,
     ): List<DomainEntity> = repository.list(service, permissions)
 
+    fun listForService(
+        service: ServiceId,
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): List<DomainEntity> = repository.list(service, environment, permissions)
+
     /**
-     * Points the domain at [service], or disconnects it when null. Callers own the
-     * cross-entity validation (the service exists, the domain is free to connect);
-     * this only guards the single-service invariant, which the model's one
-     * `service` column enforces by construction.
+     * Serves the domain on [service] in [environment], replacing the assignment it has. Callers own
+     * the cross-entity validation; this guards the single-assignment invariant, which the primary
+     * key on the domain enforces. The environment need not be deployed, because a domain is
+     * assigned before the first deployment.
      */
     @Transactional
-    fun assignService(
+    fun assign(
         id: DomainId,
-        service: ServiceId?,
+        service: ServiceId,
+        environment: EnvironmentId,
         permissions: ResourcePermissions,
-    ): DomainEntity? = repository.assignService(id, service, permissions)
+    ): DomainEntity? = repository.assign(id, service, environment, permissions)
+
+    /** Takes the domain off the service and environment it was assigned to. */
+    @Transactional
+    fun unassign(
+        id: DomainId,
+        permissions: ResourcePermissions,
+    ): DomainEntity? = repository.unassign(id, permissions)
 }

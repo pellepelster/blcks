@@ -3,16 +3,44 @@ package de.solidblocks.cloud.backend.takeout
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.io.InputStream
-import java.nio.file.Files
-import java.nio.file.Path
+import java.io.OutputStream
 import java.time.Instant
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Writes entries into an open archive. Content is streamed rather than handed over as
- * bytes, because a takeout is as large as the service's data and nothing here may sit in
- * memory.
+ * Counts what passes through and turns [close] into a flush: a producer handed one entry of an
+ * archive must not be able to close the archive itself.
+ */
+private class CountingOutputStream(
+    private val delegate: OutputStream,
+) : OutputStream() {
+    var count = 0L
+        private set
+
+    override fun write(byte: Int) {
+        delegate.write(byte)
+        count++
+    }
+
+    override fun write(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ) {
+        delegate.write(buffer, offset, length)
+        count += length
+    }
+
+    override fun flush() = delegate.flush()
+
+    override fun close() = delegate.flush()
+}
+
+/**
+ * Writes entries into an open archive. Content is streamed rather than handed over as bytes,
+ * because a takeout is as large as the service's data.
  */
 class TakeoutZipSink internal constructor(
     private val zip: ZipOutputStream,
@@ -32,6 +60,40 @@ class TakeoutZipSink internal constructor(
         zip.closeEntry()
     }
 
+    /**
+     * Opens an entry and hands [content] the stream to fill it, for a producer that writes rather
+     * than reads. Returns the bytes it wrote, the only place they can be counted, because the
+     * archive knows the compressed size.
+     *
+     * [compress] off stores the entry as it arrives, for content a producer already compressed.
+     */
+    fun stream(
+        name: String,
+        lastModified: Instant? = null,
+        compress: Boolean = true,
+        content: (OutputStream) -> Unit,
+    ): Long {
+        // the level applies to entries opened after it is set, so it goes before putNextEntry
+        // and is put back before anything else is written
+        if (!compress) zip.setLevel(Deflater.NO_COMPRESSION)
+
+        try {
+            zip.putNextEntry(
+                ZipEntry(validName(name)).apply {
+                    lastModified?.let { time = it.toEpochMilli() }
+                },
+            )
+
+            val counting = CountingOutputStream(zip)
+            content(counting)
+            zip.closeEntry()
+
+            return counting.count
+        } finally {
+            if (!compress) zip.setLevel(Deflater.DEFAULT_COMPRESSION)
+        }
+    }
+
     fun json(
         name: String,
         value: Any,
@@ -42,9 +104,8 @@ class TakeoutZipSink internal constructor(
     }
 
     /**
-     * Entry names come from data the tenant uploaded, and an archive is extracted on
-     * someone else's machine - an absolute or climbing path is the zip-slip that writes
-     * outside the extraction directory.
+     * Entry names come from data the tenant uploaded, and an archive is extracted elsewhere. An
+     * absolute or climbing path is the zip-slip that writes outside the extraction directory.
      */
     private fun validName(name: String): String {
         require(name.isNotBlank()) { "zip entry name must not be blank" }
@@ -55,16 +116,16 @@ class TakeoutZipSink internal constructor(
 }
 
 /**
- * Creates the archive at [target] and hands [block] a sink to fill it. The file is left
- * behind on failure for the caller to remove, which keeps the cleanup in one place -
- * the job already has to handle a manager that fails halfway.
+ * Assembles the archive into [target] and hands [block] a sink to fill it. Writing into a stream
+ * rather than a file lets the archive go straight into the blob store, which discards it if [block]
+ * fails, so nothing here cleans up.
  */
 fun writeTakeoutZip(
-    target: Path,
+    target: OutputStream,
     block: (TakeoutZipSink) -> Unit,
 ) {
     val mapper = jacksonObjectMapper()
-    ZipOutputStream(Files.newOutputStream(target).buffered()).use { zip ->
+    ZipOutputStream(target.buffered()).use { zip ->
         block(TakeoutZipSink(zip, mapper))
     }
 }

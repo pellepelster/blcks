@@ -1,0 +1,58 @@
+@if (deploymentId()) {
+  <div class="page page-full">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <!-- Only a service source has an environment to choose; a deployment runs in exactly one. -->
+      @if (selected(); as choice) {
+        <blcks-environment-picker
+          [choices]="choices()"
+          [selected]="choice.environmentId"
+          (selectedChange)="onEnvironmentChange($event)"
+        />
+      }
+
+      <blcks-metrics-window-picker
+        [choices]="ranges()"
+        [selected]="range()"
+        (selectedChange)="onRangeChange($event)"
+      />
+    </div>
+
+    @if (loadError()) {
+      <div class="alert alert-danger" role="alert">{{ t().services.metrics.errorText }}</div>
+    } @else if (metrics(); as answered) {
+      @if (empty()) {
+        <p class="text-muted mb-0">{{ t().services.metrics.noReadings }}</p>
+      } @else {
+        <div class="metrics-charts">
+          @for (chart of charts(); track chart.id) {
+            <blcks-time-series-chart
+              [buckets]="answered.buckets"
+              [stepSeconds]="answered.stepSeconds"
+              [series]="chart.series"
+              [style]="chart.style"
+              [title]="chart.title"
+              [ariaLabel]="chart.ariaLabel"
+              [valueFormatter]="chart.formatter"
+              [summary]="chart.summary"
+              [max]="chart.max"
+            />
+          }
+        </div>
+      }
+    } @else {
+      <p class="text-muted mb-0">{{ t().common.loading }}</p>
+    }
+  </div>
+} @else if (loadError()) {
+  <div class="page">
+    <div class="alert alert-danger" role="alert">{{ t().services.metrics.errorText }}</div>
+  </div>
+} @else if (loaded()) {
+  <div class="page">
+    <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
+  </div>
+} @else {
+  <div class="page">
+    <p class="text-muted mb-0">{{ t().common.loading }}</p>
+  </div>
+}

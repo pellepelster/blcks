@@ -1,4 +1,9 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+
+import { Translations } from '../../i18n';
+
+/** How long the button says "Copied" before it goes back to offering the copy. */
+const COPIED_MS = 2000;
 
 /**
  * Copy-to-clipboard action: quiet text button that copies `text` and flips to
@@ -12,7 +17,15 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
   styleUrl: './copy-button.css',
 })
 export class CopyButton {
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
+  /** The one pending reset, so a second click re-arms it rather than stacking another. */
+  private resetTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.resetTimer));
+  }
 
   readonly text = input.required<string>();
   /** The copied thing, for the aria-label ("the deploy command"). */
@@ -22,6 +35,14 @@ export class CopyButton {
 
   protected readonly canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard;
   protected readonly copied = signal(false);
+
+  /** "Copy the password", or "Select the password" where selecting is all the button can do. */
+  protected readonly ariaLabel = computed(() => {
+    const messages = this.t().common.copyButton;
+    return this.translations.format(this.canCopy ? messages.copyLabel : messages.selectLabel, {
+      label: this.label(),
+    });
+  });
 
   protected copy(): void {
     if (!this.canCopy) {
@@ -34,8 +55,8 @@ export class CopyButton {
 
     navigator.clipboard.writeText(this.text()).then(() => {
       this.copied.set(true);
-      const timer = setTimeout(() => this.copied.set(false), 2000);
-      this.destroyRef.onDestroy(() => clearTimeout(timer));
+      clearTimeout(this.resetTimer);
+      this.resetTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
     });
   }
 }

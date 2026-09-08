@@ -90,8 +90,8 @@ function statusSeries(
       <section data-story="bytes" class="mb-5">
         <h2 class="h5 mb-1">A single series, with a unit</h2>
         <p class="text-muted small mb-3">
-          Served bytes: one series carries no legend — the title names it — and the value formatter
-          reaches the axis, the tooltip and the table.
+          Served bytes: one series carries no legend - the title names it - and the value formatter
+          reaches the axis and the tooltip.
         </p>
         <blcks-time-series-chart
           title="Response sizes"
@@ -107,7 +107,7 @@ function statusSeries(
         <h2 class="h5 mb-1">Eight client families</h2>
         <p class="text-muted small mb-3">
           The widest stack the palette carries: eight fixed hues, in the validated order, with the
-          legend and table view relieving the three that sit under 3:1 on this surface.
+          legend relieving the three that sit under 3:1 on this surface.
         </p>
         <blcks-time-series-chart
           title="Clients over time"
@@ -160,6 +160,45 @@ function statusSeries(
           [stepSeconds]="3600"
           [series]="errors"
           [valueFormatter]="formatCount"
+        />
+      </section>
+
+      <section data-story="cpu" class="mb-5">
+        <h2 class="h5 mb-1">Shares of one whole</h2>
+        <p class="text-muted small mb-3">
+          The modes a cpu spends its time in: bands filled to the one below and stacked, against a
+          fixed 100% - the height of the stack is what the machine is doing, and the gap above it is
+          what it has spare.
+        </p>
+        <blcks-time-series-chart
+          title="CPU used"
+          ariaLabel="CPU time by mode"
+          [style]="'area'"
+          [summary]="'latest'"
+          [max]="100"
+          [buckets]="dayBuckets"
+          [stepSeconds]="3600"
+          [series]="cpu"
+          [valueFormatter]="formatShare"
+        />
+      </section>
+
+      <section data-story="memory" class="mb-5">
+        <h2 class="h5 mb-1">Parts of one machine</h2>
+        <p class="text-muted small mb-3">
+          Where a machine's memory went: what processes hold, and what the kernel is caching for
+          them - which it gives back the moment anything asks. The gap above the stack is free.
+        </p>
+        <blcks-time-series-chart
+          title="Memory used"
+          ariaLabel="Memory by part"
+          [style]="'area'"
+          [summary]="'latest'"
+          [max]="100"
+          [buckets]="dayBuckets"
+          [stepSeconds]="3600"
+          [series]="memory"
+          [valueFormatter]="formatShare"
         />
       </section>
 
@@ -232,6 +271,48 @@ export class TimeSeriesChartStories {
     // visibly separate rather than eight identical humps
     values: shaped(24, 700 / (index + 1)).map((value, bucket) =>
       Math.round(value * (0.55 + 0.45 * Math.sin(bucket / 3 + index))),
+    ),
+  }));
+
+  /** How a share of one whole reads, the way the metrics tab formats a percentage. */
+  protected readonly formatShare = (value: number) => `${value.toFixed(1)}%`;
+
+  /**
+   * The modes of one cpu, in the colours the metrics tab keys them by. They add to well under
+   * 100: what a stack does not reach is what the machine had spare.
+   */
+  protected readonly cpu: TimeSeries[] = [
+    { key: 'user', label: 'user', color: '#2a78d6', peak: 34 },
+    { key: 'system', label: 'system', color: '#1baf7a', peak: 12 },
+    { key: 'io_wait', label: 'io_wait', color: '#eb6834', peak: 7 },
+    { key: 'irq', label: 'irq', color: '#eda100', peak: 3 },
+    { key: 'steal', label: 'steal', color: '#e34948', peak: 2 },
+  ].map(({ key, label, color, peak }, index) => ({
+    key,
+    label,
+    color,
+    // each mode a different phase, so the bands are visibly separate rather than one shape
+    values: shaped(24, peak).map(
+      (value, bucket) => Math.round(value * (0.6 + 0.4 * Math.sin(bucket / 4 + index)) * 10) / 10,
+    ),
+  }));
+
+  /**
+   * The parts a machine's memory divides into, in the colours the metrics tab keys them by. They
+   * stay well under 100: what the stack does not reach is free.
+   */
+  protected readonly memory: TimeSeries[] = [
+    { key: 'used', label: 'used', color: '#2a78d6', peak: 41 },
+    { key: 'buffers', label: 'buffers', color: '#1baf7a', peak: 6 },
+    { key: 'cached', label: 'cached', color: '#eda100', peak: 22 },
+  ].map(({ key, label, color, peak }, index) => ({
+    key,
+    label,
+    color,
+    // memory moves slowly beside a cpu: a shallow drift rather than a hump
+    values: Array.from(
+      { length: 24 },
+      (_, bucket) => Math.round(peak * (0.78 + 0.22 * Math.sin(bucket / 6 + index * 2)) * 10) / 10,
     ),
   }));
 

@@ -1,21 +1,22 @@
 <div class="page page-full">
   @if (loading()) {
     <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (loadError()) {
+    <div class="alert alert-danger" role="alert">{{ t().services.editor.errorText }}</div>
+    <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   } @else if (notFound()) {
     <div class="alert alert-danger" role="alert">{{ t().services.editor.notFound }}</div>
-    <a routerLink="/home" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
+    <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   } @else {
-    <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type">
-      <button type="button" routerLink="/home" class="btn btn-link px-0">
+    <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type | serviceTypeLabel">
+      <button type="button" [routerLink]="serviceRoute()" class="btn btn-link px-0">
         × {{ t().common.cancel }}
       </button>
     </blcks-page-header>
 
-    <ng-content select="[before-form]" />
-
     <div class="card">
       <div class="card-body">
-        <blcks-form-errors [errors]="errors()" />
+        <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields()" />
 
         @for (section of sections(); track section.id; let first = $first) {
           @if (!first) {
@@ -30,7 +31,7 @@
       </div>
 
       <div class="card-footer d-flex gap-2">
-        <button type="button" routerLink="/home" class="btn btn-outline-secondary">
+        <button type="button" [routerLink]="serviceRoute()" class="btn btn-outline-secondary">
           {{ t().common.cancel }}
         </button>
         <div class="ms-auto">
@@ -45,7 +46,5 @@
         </div>
       </div>
     </div>
-
-    <ng-content select="[after-form]" />
   }
 </div>

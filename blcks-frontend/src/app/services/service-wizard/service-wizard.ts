@@ -13,7 +13,8 @@ import {
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { FailedImages, load, stepNav, WizardShell } from '../../shared';
+import { FailedImages, load, ServiceTypeLabelPipe, stepNav, WizardShell } from '../../shared';
+import { ServiceCreatorRegistry } from '../service-creator-registry';
 import { WizardStep } from './wizard-step/wizard-step';
 import {
   buildForm,
@@ -26,13 +27,16 @@ import {
 } from '../../dynamic-form';
 
 /**
- * Generic, config-driven service-creation wizard. It loads the available
- * {@link ServiceFrontendConfiguration}s, builds a reactive form from the selected
- * type's `create` wizard and walks the user through its steps.
+ * A config-driven service-creation wizard. It loads the available
+ * {@link ServiceFrontendConfiguration}s, builds a reactive form from the selected type's `create`
+ * wizard and walks the user through its steps.
+ *
+ * The form is generic, the submit is not: each type is created through its own endpoint, reached
+ * with the {@link ServiceCreator} registered for it. A type without one is not offered.
  */
 @Component({
   selector: 'blcks-service-wizard',
-  imports: [WizardStep, RouterLink, FormErrors, PageHeader, WizardShell],
+  imports: [WizardStep, RouterLink, FormErrors, PageHeader, WizardShell, ServiceTypeLabelPipe],
   templateUrl: './service-wizard.html',
   styleUrl: './service-wizard.css',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceWizard }],
@@ -42,13 +46,30 @@ export class ServiceWizard implements DynamicFormModel {
 
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
+  private readonly creators = inject(ServiceCreatorRegistry);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Full configuration json assembled so far, exposed to custom controls via {@link DynamicFormModel}. */
-  readonly model = signal<Record<string, unknown>>({});
+  /**
+   * Full configuration json assembled so far, exposed to custom controls via
+   * {@link DynamicFormModel}. Assembled when it is read, not on every keystroke: only a
+   * custom control asks for it, and a wizard without one would otherwise rebuild the whole
+   * json on every character typed. {@link formRevision} is what makes it recompute - a
+   * FormGroup's value is not a signal.
+   */
+  readonly model = computed<Record<string, unknown>>(() => {
+    this.formRevision();
+    const form = this.form();
+    const wizard = this.wizard();
+    return form && wizard ? formToJson(wizardSections(wizard), form) : {};
+  });
+
+  /** Bumped on every form change, so {@link model} is stale to no reader. */
+  private readonly formRevision = signal(0);
   /** The configured service's type, exposed to custom controls via {@link DynamicFormModel}. */
   readonly serviceType = computed(() => this.selected()?.type ?? '');
+  /** Undefined throughout the wizard: the service does not exist until it is submitted. */
+  readonly serviceId = computed(() => undefined);
   private modelSub?: Subscription;
 
   protected readonly loading = signal(true);
@@ -58,6 +79,10 @@ export class ServiceWizard implements DynamicFormModel {
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
   protected readonly configs = signal<ServiceFrontendConfiguration[]>([]);
+  /** The offered types: those a {@link ServiceCreator} is registered for. */
+  protected readonly creatable = computed(() =>
+    this.configs().filter((config) => !!this.creators.resolve(config.type)),
+  );
   protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
 
   /** Types whose `logo.png` failed to load - rendered as a monogram instead. */
@@ -88,8 +113,8 @@ export class ServiceWizard implements DynamicFormModel {
         error: this.error,
         value: this.configs,
       },
-      (configs) => {
-        const requested = configs.find((config) => config.type === this.requestedType);
+      () => {
+        const requested = this.creatable().find((config) => config.type === this.requestedType);
         if (requested) {
           this.select(requested);
         }
@@ -98,7 +123,6 @@ export class ServiceWizard implements DynamicFormModel {
   }
 
   /** Display title for a step: its `title` or the capitalized `id` (see {@link displayTitle}). */
-  protected readonly stepTitle = displayTitle;
 
   /** Public-folder path for a service type's logo (see `public/services/<type>/logo.png`). */
   protected logoUrl(type: string): string {
@@ -115,11 +139,12 @@ export class ServiceWizard implements DynamicFormModel {
     this.selected.set(config);
     this.form.set(form);
     this.stepIndex.set(0);
+    this.formRevision.update((revision) => revision + 1);
 
-    const update = () => this.model.set(formToJson(sections, form));
-    update();
     this.modelSub?.unsubscribe();
-    this.modelSub = form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update);
+    this.modelSub = form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.formRevision.update((revision) => revision + 1));
   }
 
   /** The current step's controls have validation errors (e.g. a required field is empty). */
@@ -166,7 +191,13 @@ export class ServiceWizard implements DynamicFormModel {
     const config = this.selected();
     const step = this.currentStep();
     const group = this.stepGroup();
-    if (!config || !step || !group || this.validating() || this.stepInvalid()) {
+    if (!config || !step || !group || this.validating()) {
+      return;
+    }
+    // A step that does not pass says so on its fields rather than greying the button: touched,
+    // every control shows its own message, which a disabled Continue never could.
+    if (group.invalid) {
+      group.markAllAsTouched();
       return;
     }
 
@@ -192,7 +223,15 @@ export class ServiceWizard implements DynamicFormModel {
     const wizard = this.wizard();
     const config = this.selected();
     const form = this.form();
-    if (!wizard || !config || !form) {
+    // guarded by the chooser, which only offers types a creator is registered for
+    const creator = config ? this.creators.resolve(config.type) : undefined;
+    if (!wizard || !config || !form || !creator) {
+      return;
+    }
+    // A form that does not pass says so on its fields rather than greying the button - the
+    // same rule Continue follows, for the step that has no Continue.
+    if (form.invalid) {
+      form.markAllAsTouched();
       return;
     }
 
@@ -202,8 +241,10 @@ export class ServiceWizard implements DynamicFormModel {
     const configuration = formToJson(wizardSections(wizard), form);
     const name = takeServiceName(configuration);
 
-    this.serviceService.createFromWizard({ type: config.type, name, ...configuration }).subscribe({
-      next: () => this.router.navigate(['/home']),
+    creator.create(name, configuration).subscribe({
+      // the service that was just made, not a list to find it in - the same rule an editor's
+      // save follows; see FRONTEND.md, "Editing returns to what was edited"
+      next: (created) => this.router.navigate(['/services', config.type, created.id]),
       error: (error: HttpErrorResponse) => {
         this.errors.set(toErrorMessages(error, this.t().services.wizard.failed));
         this.submitting.set(false);

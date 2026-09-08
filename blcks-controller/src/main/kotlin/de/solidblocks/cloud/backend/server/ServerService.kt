@@ -1,22 +1,39 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
-import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.SolidblocksApiAddresses
+import de.solidblocks.base.SolidblocksServersConfiguration
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.SbomReportConfig
+import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.WireguardRole
+import de.solidblocks.cloud.api.ensureDataVolumeDevice
+import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
-import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.jobs.JobManager
+import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.model.ModelConstants.serverResourceId
-import de.solidblocks.cloud.model.ModelConstants.serversResourceId
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.entities.ServerTypeName
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.backend.status.EntityStatusService
+import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.providers.ServerRequest
+import de.solidblocks.cloud.controller.providers.ServerResources
+import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateName
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ResourceLabels
+import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -25,25 +42,52 @@ import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
+import de.solidblocks.cloud.model.servers.ServerDeletionResult
+import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServerEntity
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentServersRepository
+import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
+import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.provider.ansible.AnsibleHttpNotify
-import de.solidblocks.provider.ansible.AnsibleRoles
-import de.solidblocks.provider.libvirt.LibvirtVm
+import de.solidblocks.pki.WireguardKeys
+import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.toPem
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
+import java.time.Instant
 
 data class ServerView(
     val server: BaseServerEntity,
     val serverType: ServerTypeEntity,
     val environment: EnvironmentEntity?,
+    /**
+     * What the diff and apply jobs last recorded, and the last health check. Only a server in an
+     * environment has jobs, so a server without one reads as unknown - see
+     * [EnvironmentServerEntity].
+     */
+    val status: ServerStatus,
+    val health: HealthStatus,
+)
+
+/** What opens an ssh session to a server: where it listens, who logs in, and with which key. */
+data class ServerSshAccess(
+    val host: String,
+    val user: String,
+    val privateKey: String,
+    /**
+     * The identity the server has to answer with, as the openssh public key line. A session that
+     * is offered anything else is not opened.
+     */
+    val hostPublicKey: String,
 )
 
 @Service
@@ -52,18 +96,56 @@ class ServerService(
     private val environmentServersRepository: EnvironmentServersRepository,
     private val serverTypeService: ServerTypeService,
     private val environmentService: EnvironmentService,
-    private val deploymentService: DeploymentService,
     private val activityLogService: ActivityLogService,
+    // status and health are recorded against the server id by its jobs - see [ServerView.status]
+    private val entityStatusService: EntityStatusService,
+    private val entityHealthService: EntityHealthService,
+    private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
+    private val serviceEnvironmentServersRepository: ServiceEnvironmentServersRepository,
     private val secretService: SecretService,
     private val jobManager: JobManager,
-    private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val serversConfiguration: SolidblocksServersConfiguration,
+    // where a server posts the sbom of what it has installed
+    private val apiAddresses: SolidblocksApiAddresses,
+    // lazy: the factories report applied addresses back through this service
+    @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    // lazy: connect resolves a server through this service, and this service builds the
+    // wireguard peers out of the devices connect owns
+    @Lazy private val connectService: ConnectService,
 ) {
     private val logger = KotlinLogging.logger {}
 
+    companion object {
+        /**
+         * The names the two role sets of a server are told apart by, and the marker scopes they
+         * are recorded under. See [AnsibleRoles] for what one shared name costs.
+         */
+        const val MACHINE_ROLES_SCOPE = "machine"
+
+        const val CONNECT_ROLES_SCOPE = "connect"
+    }
+
+    /**
+     * The machines the tenant has, wherever they are assigned. Destroyed ones are left out: they
+     * hold no machine, so they have no status, no health and nothing left to report. One whose
+     * delete was only asked for is still there and is listed.
+     *
+     * The rows of destroyed servers stay, as the history a slot and an activity log point back to.
+     */
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ): List<ServerView> = repository.listAll(tenant, permissions).map { it.toView(permissions) }
+    ): List<ServerView> = repository.listAll(tenant, permissions).filter { it.isActive }.map { it.toView(permissions) }
+
+    /** The machines of the environment; destroyed ones are left out, as in the listing above. */
+    fun list(
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): List<ServerView> =
+        environmentServersRepository
+            .list(environment, permissions)
+            .filter { it.isActive }
+            .map { it.toView(permissions) }
 
     fun get(
         id: ServerId,
@@ -76,29 +158,105 @@ class ServerService(
                 ?: throw IllegalStateException("server ${id.uuid} references unknown server type")
         val environment =
             (this as? EnvironmentServerEntity)?.let { environmentService.get(it.environment.id, permissions) }
-        return ServerView(this, serverType, environment)
+        val status =
+            (this as? EnvironmentServerEntity)?.let { entityStatusService.latest(it)?.status } ?: ServerStatus.unknown
+        return ServerView(
+            this,
+            serverType,
+            environment,
+            status,
+            entityHealthService.latest(id)?.status ?: HealthStatus.unknown,
+        )
     }
 
+    /**
+     * A server under a name the caller chose, in the tenant's default environment. The name rules
+     * are applied here, not in [create]: a name [createForDeployment] derives may be longer.
+     */
     @Transactional
     fun create(
         tenant: TenantId,
         name: String,
-        serverType: String,
+        serverType: ServerTypeId,
         permissions: ResourcePermissions,
     ): ServerView {
-        val resolvedServerType =
-            serverTypeService.getByName(ServerTypeName(serverType), permissions)
-                ?: throw IllegalArgumentException("unknown server type '$serverType'")
+        validateName(name).throwIfInvalid()
 
         val environment =
             environmentService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default environment")
 
-        val server = environmentServersRepository.create(resolvedServerType.id, name, environment.id, permissions)
+        return create(environment.id, name, serverType, permissions)
+    }
+
+    /**
+     * Creates the server [service] runs on in [environment] as the slot [role]/[index] of the
+     * pair, and places it there. The name comes from [ModelConstants.serverName].
+     *
+     * The server, its slot and its wireguard identity are made in one transaction: the identity
+     * belongs to the slot, so a placed server always has one.
+     */
+    @Transactional
+    fun createForDeployment(
+        environment: EnvironmentEntity,
+        service: ServiceEntity,
+        serverType: ServerTypeId,
+        serviceEnvironment: ServiceEnvironmentEntity,
+        permissions: ResourcePermissions,
+        role: String = ServiceEnvironmentServersRepository.DEFAULT_ROLE,
+        index: Int = 0,
+    ): ServerView {
+        val view =
+            create(
+                environment.id,
+                ModelConstants.serverName(environment.tenant.name, environment.name, service.name, role, index),
+                serverType,
+                permissions,
+            )
+
+        val slot = serviceEnvironmentsRepository.addServer(serviceEnvironment.id, view.server.id, role, index)
+
+        // Scoped to the slot: a device is told to expect this identity, so a replacement server
+        // in the same slot must answer with it, and each slot of a pair needs its own. A server
+        // created outside a deployment fills no slot and gets none.
+        //
+        // A slot taken over from a machine an undeploy destroyed already has one, and keeps it:
+        // minting a second identity would leave every device that trusts the first one behind.
+        if (secretService.get(SecretType.ServerWireguardPrivateKey, slot) == null) {
+            val wireguardKey = WireguardKeys.generate()
+            secretService.create(SecretType.ServerWireguardPrivateKey, slot, wireguardKey.privateKey)
+            secretService.create(SecretType.ServerWireguardPublicKey, slot, wireguardKey.publicKey)
+        }
+
+        return view
+    }
+
+    @Transactional
+    fun create(
+        environment: EnvironmentId,
+        name: String,
+        serverType: ServerTypeId,
+        permissions: ResourcePermissions,
+    ): ServerView {
+        val resolvedServerType =
+            serverTypeService.get(serverType, permissions)
+                ?: throw IllegalArgumentException("unknown server type '${serverType.uuid}'")
+
+        val resolvedEnvironment =
+            environmentService.get(environment, permissions)
+                ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
+
+        val server =
+            environmentServersRepository.create(
+                resolvedServerType.id,
+                name,
+                resolvedEnvironment.id,
+                permissions,
+            )
         activityLogService.log(
             server,
             ActivityLogSeverity.info,
-            "server '${server.name}' (${server.resourceId.id}) created (${resolvedServerType.name.name})",
+            "${server.logText()} created (${resolvedServerType.logText()})",
         )
 
         val sshKey = SSHKeyUtils.ED25519.generate().toPem()
@@ -113,115 +271,281 @@ class ServerService(
             server.id,
             SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
         )
+
+        // The server's own identity, minted here so the first connection already knows which key
+        // to expect (see [SecretType.ServerSshHostPrivateKey]). cloud-init installs it on boot.
+        val sshHostKey = SSHKeyUtils.ED25519.generate().toPem()
+
+        secretService.create(
+            SecretType.ServerSshHostPrivateKey,
+            server.id,
+            SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshHostKey.privateKey),
+        )
+        secretService.create(
+            SecretType.ServerSshHostPublicKey,
+            server.id,
+            SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshHostKey.publicKey),
+        )
         secretService.create(SecretType.ServerApiSecret, server.id, RandomSecrets.urlSafeToken())
 
         createJobs(server)
+        environmentService.scheduleDiff(resolvedEnvironment)
 
-        return ServerView(server, resolvedServerType, environment)
+        // nothing has run against it yet, so it has no status and no health reading
+        return ServerView(server, resolvedServerType, resolvedEnvironment, ServerStatus.unknown, HealthStatus.unknown)
     }
 
+    /**
+     * Only active servers get their jobs back after a restart. A destroyed one holds no machine,
+     * and a destroy job for it would fire once and retire itself. A server with a delete request
+     * that did not go through is active and gets the destroy job again; see [createJobs].
+     */
     @PostConstruct
-    fun createJobs() = jobManager.createJobsForExisting("server", { environmentServersRepository.list(adminPermissions()) }, ::createJobs)
+    fun createJobs() =
+        jobManager.createJobsForExisting(
+            "server",
+            { environmentServersRepository.listActive(adminPermissions()) },
+            ::createJobs,
+        )
 
     private fun createJobs(entity: EnvironmentServerEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }
-        jobManager.createAndScheduleDiffJob(entity, ServerDiffJob::class.java)
+
+        // While it is being deleted, a diff would rebuild what the destroy removes.
+        if (entity.deletionRequested != null) {
+            jobManager.createAndScheduleJob(entity, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
+            return
+        }
+
+        jobManager.createAndScheduleJob(entity, ServerDiffJob::class.java, serversConfiguration.diffCheckInterval)
         jobManager.createAndScheduleJob(
             entity,
             ServerHealthCheckJob::class.java,
-            baseConfiguration.healthCheckInterval,
+            serversConfiguration.healthCheckInterval,
         )
     }
 
-    fun createResourceGroup(entity: EnvironmentServerEntity): ResourceGroup {
-        val sshPrivateKey = SecretLookup(SecretType.EnvironmentSshPrivateKey, entity.environment.id)
-        val sshPublicKey = SecretLookup(SecretType.EnvironmentSshPublicKey, entity.environment.id)
+    /**
+     * Records the request to destroy the server and answers the row as it is now. Null when
+     * [permissions] cannot see it. Asking twice is not an error; the request stands.
+     *
+     * Refused while a service is deployed on the server: delete the deployment first. Once
+     * recorded, the diff, apply and health check jobs are stopped and [ServerDestroyJob] takes
+     * their place. The stop is best effort, with [ServerDiffJob.isRetired] as the backstop.
+     */
+    fun requestDeletion(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): BaseServerEntity? {
+        val server = repository.get(id, permissions) ?: return null
 
-        val vm =
-            LibvirtVm(
-                serversResourceId(entity),
-                sshPrivateKey,
-                sshPublicKey,
-                cpu = 1,
-                memory = 1,
-                disk = 4,
-                onCreateCallback = {
-                    this.updateIpAddresses(entity.id, it.ip, null, adminPermissions())
-                },
+        when (repository.requestDeletion(id, permissions)) {
+            ServerDeletionResult.NotFound -> return null
+            ServerDeletionResult.NotActive ->
+                refuse(ErrorCodes.REJECTED, "${server.logText()} is already deleted, there is nothing to destroy")
+            ServerDeletionResult.HasDeployments ->
+                refuse(
+                    ErrorCodes.REJECTED,
+                    "${server.logText()} still runs a deployed service; delete the deployment before the server",
+                )
+            ServerDeletionResult.AlreadyRequested -> return server
+            ServerDeletionResult.Requested -> {}
+        }
+
+        activityLogService.log(server, ActivityLogSeverity.warning, "delete requested for ${server.logText()}")
+
+        startDestroy(id)
+
+        return repository.get(id, permissions)
+    }
+
+    /**
+     * Hands the machine from its diff and health check jobs to [ServerDestroyJob], for a server
+     * whose delete request is already recorded.
+     *
+     * The request is written first, and in another transaction, so a failed stop cannot lose it.
+     * [requestDeletion] records a tenant's own; the one that closes an undeploy is recorded by
+     * [de.solidblocks.cloud.model.deployments.DeploymentsRepository.markDeleted] and brought here
+     * by [de.solidblocks.cloud.backend.deployment.DeploymentService].
+     *
+     * The stop is best effort, with [ServerDiffJob.isRetired] as the backstop. Only an environment
+     * server carries jobs, so a server in another assignment state is left alone.
+     */
+    fun startDestroy(id: ServerId) {
+        val server = environmentServersRepository.get(id, adminPermissions()) ?: return
+
+        if (!jobManager.stopAndDeleteAllJobsForEntity(server)) {
+            logger.warn { "a job of ${server.logText()} outlived the stop, it retires itself on its next run" }
+        }
+        jobManager.createAndScheduleJob(server, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
+    }
+
+    /**
+     * Records that the destroy went through. Called by [ServerDestroyJob] when every resource it
+     * could remove is gone. [skipped] names what stays behind, so the log does not report a clean
+     * removal that was not one.
+     */
+    fun markDeleted(
+        server: EnvironmentServerEntity,
+        skipped: List<BaseInfrastructureResource<*>>,
+    ) {
+        if (!repository.markDeleted(server.id)) {
+            logger.warn { "${server.logText()} was not marked deleted, it is not being deleted or is deleted already" }
+            return
+        }
+
+        if (skipped.isNotEmpty()) {
+            activityLogService.log(
+                server,
+                ActivityLogSeverity.warning,
+                "left behind, no provisioner destroys them: ${skipped.joinToString { it.logText() }}",
             )
-        val roles =
-            AnsibleRoles(
-                vm,
-                listOf(CommonRole()),
-                AnsibleHttpNotify(
-                    baseConfiguration.ansibleEventsUrl,
-                    SecretLookup(SecretType.ServerApiSecret, entity.id),
-                ),
-                eventMetadata = mapOf("server-resource-id" to entity.resourceId.id),
-            )
+        }
+
+        activityLogService.log(server, ActivityLogSeverity.info, "${server.logText()} deleted")
+    }
+
+    private fun refuse(
+        code: ErrorCodes,
+        message: String,
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
+
+    /**
+     * What the server and everything made beside it is labeled with at the provider. The service
+     * comes from the slot it fills; a server that fills none carries its environment's labels only.
+     */
+    private fun serverLabels(server: EnvironmentServerEntity) =
+        ResourceLabels.service(
+            server.environment,
+            serviceEnvironmentsRepository.getByServer(server.id, adminPermissions())?.service,
+        )
+
+    /**
+     * The machine this server is at its provider - the group its diff and apply jobs reconcile.
+     *
+     * The public half of the key pair goes to the provider so the machine comes up with it
+     * installed; the private half stays a lookup. The provider is told
+     * [ModelConstants.serverResourceName]; the readable name travels as a label.
+     */
+    fun createResourceGroup(server: EnvironmentServerEntity): ResourceGroup {
+        val serverType =
+            serverTypeService.get(server.serverType.id, adminPermissions())
+                ?: throw IllegalStateException("${server.logText()} references unknown server type ${server.serverType.id.uuid}")
+
+        val publicKey =
+            secretService.get(SecretType.ServerSshPublicKey, server.id)
+                ?: throw IllegalStateException("${server.logText()} has no ssh public key")
+
+        val hostPrivateKey =
+            secretService.get(SecretType.ServerSshHostPrivateKey, server.id)
+                ?: throw IllegalStateException("${server.logText()} has no ssh host private key")
+
+        val hostPublicKey =
+            secretService.get(SecretType.ServerSshHostPublicKey, server.id)
+                ?: throw IllegalStateException("${server.logText()} has no ssh host public key")
+
+        val machine =
+            serverResourcesFactoryRegistry
+                .forProvider(serverType.provider)
+                .create(
+                    ServerRequest(
+                        ModelConstants.serverResourceName(server),
+                        serverLabels(server),
+                        server.id,
+                        serverType,
+                        sshPublicKey = publicKey,
+                        sshPublicKeyLookup = SecretLookup(SecretType.ServerSshPublicKey, server.id),
+                        sshPrivateKey = SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                        sshHostPrivateKey = hostPrivateKey,
+                        sshHostPublicKey = hostPublicKey,
+                        sshHostPrivateKeyLookup = SecretLookup(SecretType.ServerSshHostPrivateKey, server.id),
+                        sshHostPublicKeyLookup = SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
+                    ),
+                )
 
         return ResourceGroup(
-            "server-${serverResourceId(entity)}",
-            listOf(
-                vm,
-                roles,
-            ),
+            ModelConstants.resourceGroupName(server),
+            machine.resources + machineRoles(server, machine) + connectRoles(server, machine),
         )
     }
 
-    @Transactional
-    fun assignDeployment(
-        id: ServerId,
-        deployment: DeploymentId,
-        permissions: ResourcePermissions,
-    ): ServerView {
-        val server =
-            repository.get(id, permissions)
-                ?: throw IllegalArgumentException("unknown server '${id.uuid}'")
-
-        if (server !is EnvironmentServerEntity) {
-            throw IllegalArgumentException("server '${id.uuid}' is not attached to an environment")
-        }
-
-        val deploymentEntity =
-            deploymentService.get(deployment, permissions)
-                ?: throw IllegalArgumentException("unknown deployment '${deployment.uuid}'")
-
-        if (deploymentEntity.environment.id != server.environment.id) {
-            throw IllegalArgumentException(
-                "deployment '${deployment.uuid}' is not in the environment of server '${id.uuid}'",
+    /**
+     * Where the server posts the SBOM of what it has installed, and with which secret. Null while
+     * it has no api secret. The same secret it reports ansible events with; the controller
+     * resolves the server from it (see `ServerApiTokenAuthenticationFilter`).
+     */
+    private fun sbomReport(server: EnvironmentServerEntity) =
+        apiSecret(server.id, adminPermissions())?.let {
+            SbomReportConfig(
+                cycloneDxUrl = apiAddresses.cycloneDxReportUrl,
+                spdxUrl = apiAddresses.spdxReportUrl,
+                apiToken = it,
             )
         }
 
-        if (deploymentEntity.supersededBy != null) {
-            throw IllegalArgumentException("deployment '${deployment.uuid}' is superseded")
-        }
+    /**
+     * What every server has, whatever runs on it: the base packages and the storage roots. They
+     * belong to the server, not to a deployment - the volume is attached to the server, and a
+     * package upgrade is not a deployment's work.
+     *
+     * Its own [AnsibleRoles], so it keeps its own marker scope: a device that connects finds these
+     * markers unchanged instead of re-running an apt upgrade. A deployment applies the storage
+     * role again in its own group, which is safe because the role is idempotent.
+     */
+    private fun machineRoles(
+        server: EnvironmentServerEntity,
+        machine: ServerResources,
+    ) = listOf(
+        AnsibleRoles(
+            machine.server,
+            SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+            SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
+            MACHINE_ROLES_SCOPE,
+        ) {
+            listOf(
+                CommonRole(sbomReport = sbomReport(server)),
+                StorageRole(it.ensureDataVolumeDevice(machine.server)),
+            )
+        },
+    )
 
-        val updated = repository.updateDeployment(id, deployment, permissions)!!
-        activityLogService.log(
-            updated,
-            ActivityLogSeverity.info,
-            "deployment '${deploymentEntity.resourceId.id}' assigned to server '${updated.name.name}'",
+    /**
+     * The wireguard server a server runs, so the tenant's connect devices reach what listens on
+     * it. Empty for a server that fills no slot, which has no wireguard identity.
+     *
+     * In the server's group, not a deployment's: every server a service runs on has one. The
+     * group is its own marker scope, so installing a device applies this role alone and takes
+     * seconds instead of a full reconcile. Keep it minimal for that reason.
+     */
+    private fun connectRoles(
+        server: EnvironmentServerEntity,
+        machine: ServerResources,
+    ): List<AnsibleRoles> {
+        // A server that fills no slot has no wireguard identity - see createForDeployment. It
+        // gets no connect roles rather than failing over the key it was never given.
+        placementSlot(server.id) ?: return emptyList()
+
+        return listOf(
+            AnsibleRoles(
+                machine.server,
+                SecretLookup(SecretType.ServerSshPrivateKey, server.id),
+                SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
+                CONNECT_ROLES_SCOPE,
+            ) {
+                val privateKey =
+                    placementSlot(server.id)?.let { secretService.get(SecretType.ServerWireguardPrivateKey, it.id) }
+                        ?: throw IllegalStateException("${server.logText()} has no wireguard key")
+
+                listOf(
+                    WireguardRole(
+                        privateKey = privateKey,
+                        address = ConnectNetwork.SERVER_INTERFACE_ADDRESS,
+                        listenPort = ConnectNetwork.LISTEN_PORT,
+                        peers = connectService.wireguardPeers(server.environment.tenant.id, adminPermissions()),
+                    ),
+                )
+            },
         )
-        return updated.toView(permissions)
-    }
-
-    @Transactional
-    fun unassignDeployment(
-        id: ServerId,
-        permissions: ResourcePermissions,
-    ): ServerView {
-        val server =
-            repository.get(id, permissions)
-                ?: throw IllegalArgumentException("unknown server '${id.uuid}'")
-
-        val updated = repository.updateDeployment(server.id, null, permissions)!!
-        activityLogService.log(
-            updated,
-            ActivityLogSeverity.info,
-            "deployment unassigned from server '${updated.name.name}'",
-        )
-        return updated.toView(permissions)
     }
 
     @Transactional
@@ -250,9 +574,39 @@ class ServerService(
         permissions: ResourcePermissions,
     ) = repository.updateIpAddresses(id, ipAddressV4, ipAddressV6, permissions)
 
+    fun getByName(
+        name: ServerName,
+        permissions: ResourcePermissions,
+    ): BaseServerEntity? = repository.get(name, permissions)
+
     /**
-     * A secret of the server, or null when [id] is not visible with [permissions] - the
-     * visibility check is what the accessors below are for, so none of them may bypass it.
+     * How to reach [server] over ssh. Null while it has no address, no login or no key. A server
+     * created for a deployment has its own key pair; an older environment-scoped one only has the
+     * environment's. The login comes from the provider: root on hetzner, debian on libvirt.
+     */
+    fun sshAccess(server: BaseServerEntity): ServerSshAccess? {
+        val host = server.ipAddressV4 ?: return null
+        val user =
+            serverTypeService
+                .get(server.serverType.id, adminPermissions())
+                ?.provider
+                ?.let { serverResourcesFactoryRegistry.byType(it.type)?.sshUser }
+                ?: return null
+        val privateKey =
+            secretService.get(SecretType.ServerSshPrivateKey, server.id)
+                ?: (server as? EnvironmentServerEntity)?.let { secretService.get(SecretType.EnvironmentSshPrivateKey, it.environment.id) }
+                ?: return null
+
+        // No pinned host key means no session: the machine cannot be told apart from another one
+        // answering on the same address.
+        val hostPublicKey = secretService.get(SecretType.ServerSshHostPublicKey, server.id) ?: return null
+
+        return ServerSshAccess(host, user, privateKey, hostPublicKey)
+    }
+
+    /**
+     * A secret of the server, or null when [id] is not visible with [permissions]. The accessors
+     * below exist for this check; none of them may bypass it.
      */
     private fun secret(
         type: SecretType<ServerId>,
@@ -270,26 +624,70 @@ class ServerService(
         permissions: ResourcePermissions,
     ): String? = secret(SecretType.ServerSshPublicKey, id, permissions)
 
+    fun sshHostPublicKey(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? = secret(SecretType.ServerSshHostPublicKey, id, permissions)
+
     fun apiSecret(
         id: ServerId,
         permissions: ResourcePermissions,
     ): String? = secret(SecretType.ServerApiSecret, id, permissions)
 
     /**
-     * Resolves the server owning [candidate] as its api secret, or null if no server matches.
-     * Used to authenticate ansible event callbacks, which happens before any tenant context
-     * exists - hence the admin-scoped enumeration instead of a permissions parameter.
+     * The half of the server's wireguard identity a device is told to expect. The private half is
+     * not exposed here; only the role reads it, through a [SecretLookup].
+     */
+    fun wireguardPublicKey(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): String? =
+        repository.get(id, permissions)?.let { placementSlot(it.id) }?.let {
+            secretService.get(SecretType.ServerWireguardPublicKey, it.id)
+        }
+
+    /**
+     * The placement slot the server fills, which is the scope its wireguard identity is kept
+     * under. Null for a server that fills no slot and has no identity.
+     */
+    private fun placementSlot(server: ServerId): ServiceEnvironmentServerEntity? = serviceEnvironmentServersRepository.getByServer(server)
+
+    /** When the server last had a connect peer list applied, or null if it never has. */
+    fun wireguardPeersApplied(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): Instant? = repository.get(id, permissions)?.let { repository.wireguardPeersApplied(it.id) }
+
+    /** Records that the peer list was applied; see [ServersRepository.updateWireguardPeersApplied]. */
+    fun updateWireguardPeersApplied(
+        id: ServerId,
+        applied: Instant,
+    ) = repository.updateWireguardPeersApplied(id, applied)
+
+    /**
+     * Reconciles [server] now rather than at the next scheduled diff. Installing a connect device
+     * changes a role variable, and waiting out the diff interval would delay a first connection
+     * by minutes.
+     */
+    fun scheduleApply(server: EnvironmentServerEntity) {
+        jobManager.scheduleOneShot(server, ServerApplyJob::class.java)
+    }
+
+    /**
+     * Resolves the server owning [candidate] as its api secret, or null if none matches. It
+     * authenticates ansible event callbacks, which arrive before a tenant context exists - hence
+     * the admin-scoped enumeration.
      *
-     * Only environment servers are considered: [create] is the only thing minting a
-     * `ServerApiSecret`, and it only ever creates those, so every other server would cost a
-     * lookup that cannot match. The remaining scan is still linear in the number of servers
-     * and decrypts one secret per candidate - making it a keyed lookup needs a searchable
-     * column on the secret, which the encrypted-at-rest storage deliberately does not have.
+     * Environment servers only, because [create] mints a `ServerApiSecret` for those alone, and
+     * only ones that still have their machine: a destroyed machine sends nothing, and its row
+     * keeps the secret it was reached with. The scan is linear and decrypts one secret per
+     * candidate: a keyed lookup needs a searchable column, which encrypted-at-rest storage does
+     * not have.
      */
     fun resolveApiSecret(candidate: String): BaseServerEntity? {
         val expected = candidate.toByteArray()
 
-        return environmentServersRepository.list(adminPermissions()).firstOrNull { server ->
+        return environmentServersRepository.listActive(adminPermissions()).firstOrNull { server ->
             secretService.get(SecretType.ServerApiSecret, server.id)?.let {
                 MessageDigest.isEqual(it.toByteArray(), expected)
             } ?: false

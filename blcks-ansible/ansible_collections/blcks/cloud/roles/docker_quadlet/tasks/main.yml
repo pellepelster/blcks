@@ -29,6 +29,23 @@
   loop_control:
     label: "{{ item.name | default('<unnamed>') }}"
 
+# A quadlet unit is systemd unit format, one key=value per line, and the generator
+# discards *every* unit on the host when one file has a line it cannot parse - so a
+# multi line value here takes the whole stack down, not just its own container.
+- name: Ensure no environment value spans lines
+  ansible.builtin.assert:
+    that:
+      - item.value | string is not search('\n')
+    fail_msg: >-
+      the value of {{ item.key }} spans lines, which a quadlet unit file cannot
+      carry; hand it over on one line (its base64 body, say)
+    quiet: true
+  loop: >-
+    {{ docker_quadlet_containers_normalized
+       | map(attribute='environment', default={}) | map('dict2items') | flatten }}
+  loop_control:
+    label: "{{ item.key }}"
+
 - name: Ensure the network has a usable name
   ansible.builtin.assert:
     that:
@@ -105,13 +122,15 @@
             group: root
             mode: "0600"
 
+        # 0600: the file names the registry credentials, and only root (the
+        # pull below and the generated services) reads it.
         - name: Install the registry auth file
           ansible.builtin.template:
             src: auth.json.j2
             dest: "{{ docker_quadlet_auth_file }}"
             owner: root
             group: root
-            mode: "0644"
+            mode: "0600"
 
     # Quadlet is the systemd generator podman ships from 4.4 on. Without it the
     # unit files below are written but no service is ever generated from them,
@@ -152,13 +171,15 @@
       when: docker_quadlet_network | length > 0
       register: docker_quadlet_network_unit
 
+    # 0600: the unit carries the container environment, secrets included, and
+    # the generator reads it as root; no other account needs it.
     - name: Install the quadlet unit for each container
       ansible.builtin.template:
         src: container.j2
         dest: "{{ docker_quadlet_unit_dir }}/{{ container.name }}.container"
         owner: root
         group: root
-        mode: "0644"
+        mode: "0600"
       loop: "{{ docker_quadlet_containers_normalized }}"
       loop_control:
         loop_var: container

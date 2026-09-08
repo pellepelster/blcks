@@ -2,9 +2,10 @@
 
 Deploys [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/) as a podman
 quadlet container, with a [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/)
-proxy in front of it that turns `victorialogs_users` into accounts. The log storage
-lives in `<victorialogs_base_data_dir>/data`, which is expected to be on a mounted
-data volume (see the [`storage`](../storage/README.md) role).
+proxy in front of it that turns `victorialogs_users` into accounts, and
+[Caddy](https://caddyserver.com/) in front of vmauth terminating TLS. The log
+storage lives in `<victorialogs_base_data_dir>/data`, which is expected to be on
+a mounted data volume (see the [`storage`](../storage/README.md) role).
 
 Key behaviours:
 
@@ -14,14 +15,20 @@ Key behaviours:
   optional: each user is limited to the request paths it may reach (typically
   `/select/.*` for querying and `/insert/.*` for ingestion), and a request matching
   none of them is rejected instead of proxied.
-- **From the network, vmauth is the only way in.** The port VictoriaLogs itself
-  publishes is bound to the loopback (see below), so from any other host
-  `victorialogs_listen_address` plus the user list is the entire access control.
-  Note that a Hetzner cloud firewall cannot help here - those filter the public
-  interface only and never see private network traffic - so the bind address is
-  what protects the port.
-- Credentials travel as plain HTTP basic auth, so `victorialogs_listen_address`
-  must be a private address. It defaults to the loopback for that reason.
+- **From the network, caddy is the only way in.** It serves https on the
+  VictoriaLogs port (`victorialogs_port`, 9428) and proxies to vmauth over the
+  podman network; neither vmauth nor VictoriaLogs publishes a port any other host
+  could reach (the loopback port below aside). So from any other host the
+  certificate plus the user list is the entire access control, and the
+  credentials never travel unencrypted - which is what lets the port face a
+  public address, where the platform's own machines ship their logs from.
+- **The certificate is issued for `victorialogs_tls_hostname`** by a public
+  authority over the http challenge, so port 80 is published beside the TLS port
+  and has to be reachable from the internet; the certificate and the account at
+  the authority live under `<victorialogs_base_data_dir>/caddy`, on the data
+  volume, so a rebuilt host does not run into the authority's rate limits. A host
+  without a public name can set `victorialogs_tls_internal` and get a certificate
+  from caddy's own CA, but every client then has to trust that CA.
 - The images are **pinned to exact releases**: VictoriaLogs owns the on-disk format
   of its data directory, and a moved tag would swap the storage engine under
   existing data on the next run.
@@ -51,26 +58,24 @@ endpoints. The loopback is what makes it safe, which is why the bind address is
 hardcoded rather than exposed as a variable: only `victorialogs_loopback_port` can
 be changed, never the address it binds to.
 
-## Role variables
+## Tenants
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `victorialogs_base_data_dir` | _(required)_ | Base directory; the storage lives in `<base>/data`. Must be absolute. |
-| `victorialogs_users` | _(required)_ | Accounts vmauth accepts; each entry has `username`, `password` and `paths`. |
-| `victorialogs_image` | `docker.io/victoriametrics/victoria-logs:v1.52.0` | VictoriaLogs image. |
-| `victorialogs_vmauth_image` | `docker.io/victoriametrics/vmauth:v1.149.0` | vmauth image. |
-| `victorialogs_container_name` | `victorialogs` | Container name, and the name vmauth proxies to. |
-| `victorialogs_vmauth_container_name` | `vmauth` | Container name and systemd unit name of the proxy. |
-| `victorialogs_network` | `victorialogs` | Podman network both containers join. |
-| `victorialogs_listen_address` | `127.0.0.1` | Host address vmauth is published on. |
-| `victorialogs_port` | `9428` | Published port, and the port VictoriaLogs listens on internally. |
-| `victorialogs_loopback_port` | `9429` | Host port VictoriaLogs is published on, on `127.0.0.1` only, bypassing vmauth. |
-| `victorialogs_config_dir` | `/etc/victorialogs` | Where the generated vmauth configuration is written. |
-| `victorialogs_retention_period` | `35d` | How long logs are kept. |
-| `victorialogs_max_disk_usage` | `""` | Disk space cap (e.g. `25GB`); empty means uncapped. |
-| `victorialogs_extra_args` | `[]` | Additional VictoriaLogs flags, appended verbatim. |
+VictoriaLogs files records per tenant, a pair of `AccountID`/`ProjectID` request
+headers, and never answers across tenants. vmauth is where that is enforced:
 
-See `meta/argument_specs.yml` for the full specification.
+- the platform's own writer (the controller host's caddy access logs) is a basic
+  auth user whose `headers` pin it to the root tenant `0:0`;
+- the machines a tenant's services run on write with tokens the controller mints,
+  one per server, signed with the environment's key. The token's `vm_access` claim
+  names the tenant and environment, and the jwt entry rewrites the tenant headers
+  from it - a machine cannot reach root, or another tenant, by forging headers;
+- the controller's reader passes the headers through and names the tenant it
+  queries.
+
+`victorialogs_jwt_public_keys` takes several keys so a replaced signing key and its
+predecessor overlap; tokens carry no expiry and are revoked by dropping the key.
+
+See `meta/argument_specs.yml` for all variables.
 
 ## Example playbook
 
@@ -79,14 +84,16 @@ See `meta/argument_specs.yml` for the full specification.
   roles:
     - role: blcks.cloud.storage
       vars:
-        storage_device: /dev/disk/by-id/scsi-0HC_Volume_123
-        storage_mount_point: /storage/data
+        storage_volume_device: /dev/disk/by-id/scsi-0HC_Volume_123
+        storage_volume_dir: /storage/volume
+        storage_local_dir: /storage/local
 
     - role: blcks.cloud.victorialogs
       vars:
-        victorialogs_base_data_dir: /storage/data/victorialogs
-        # the address the other hosts reach this one under, never a public one
-        victorialogs_listen_address: 10.0.1.11
+        victorialogs_base_data_dir: "{{ storage_volume_data_dir }}/victorialogs"
+        victorialogs_listen_address: 0.0.0.0
+        # what clients reach the store under, and what the certificate names
+        victorialogs_tls_hostname: logs.example.com
         victorialogs_users:
           - username: controller
             password: "{{ victorialogs_search_password }}"
@@ -94,4 +101,8 @@ See `meta/argument_specs.yml` for the full specification.
           - username: ingestion
             password: "{{ victorialogs_ingest_password }}"
             paths: ["/insert/.*"]
+            # the platform's own writer, pinned to the root tenant
+            headers: ["AccountID: 0", "ProjectID: 0"]
+        victorialogs_jwt_public_keys:
+          - "{{ machine_token_signing_public_key }}"
 ```

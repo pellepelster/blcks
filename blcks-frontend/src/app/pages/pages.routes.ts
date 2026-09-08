@@ -1,44 +1,24 @@
 import { Routes } from '@angular/router';
 
+import { serviceViewRoute } from '../services/service-view-route';
 import { SectionOutlet } from '../shared';
-import { PageConfiguration } from './page-configuration/page-configuration';
 import { PageEditor } from './page-editor/page-editor';
-import { PageEndpoints } from './page-endpoints/page-endpoints';
-import { PageExports } from './page-exports/page-exports';
 import { PageList } from './page-list/page-list';
-import { PagePublish } from './page-publish/page-publish';
-import { PageView } from './page-view/page-view';
+import { PagesTypeView } from './pages-type-view';
 
-// Type-scoped section: the list at /pages and the read-only view at /pages/:id,
-// whose tabs are child routes rendered in the PageView shell's secondary outlet
-// (`configuration` = generic read-only view, `publish` = the publishing
-// add-ons, `endpoints` = the addresses the page is served under, `exports` =
-// takeouts of the page's data). The editor at /pages/:id/edit sits outside the
-// SectionOutlet so it can span the full width; it has no tabs.
+// Type-scoped section under /services/pages: the list, and the shared service view at
+// /services/pages/:id, whose tabs are registered in service-tabs.ts - a page carries the publish
+// tab, which no other type has, and no log or tunnel, because it runs on no machine of its own.
+//
+// The single page sits outside the SectionOutlet, whose container centres a page inside a fixed
+// width: its metrics are charts, which read better with the whole window. The editor at
+// /services/pages/:id/edit sits outside for the same reason; it has no tabs.
 export const pagesRoutes: Routes = [
   {
     path: '',
     component: SectionOutlet,
-    children: [
-      { path: '', component: PageList },
-      {
-        path: ':id',
-        component: PageView,
-        children: [
-          { path: '', pathMatch: 'full', redirectTo: 'configuration' },
-          { path: 'configuration', component: PageConfiguration },
-          { path: 'publish', component: PagePublish },
-          { path: 'endpoints', component: PageEndpoints },
-          { path: 'exports', component: PageExports },
-          // lazily loaded on its own: it is the only route that pulls in chart.js, and
-          // a static import would put the charting library in every pages navigation
-          {
-            path: 'metrics',
-            loadComponent: () => import('./page-metrics/page-metrics').then((m) => m.PageMetrics),
-          },
-        ],
-      },
-    ],
+    children: [{ path: '', component: PageList }],
   },
+  serviceViewRoute(PagesTypeView),
   { path: ':id/edit', component: PageEditor },
 ];

@@ -15,7 +15,7 @@ class InventoryTest {
                     }
                     vars {
                         "ansible_python_interpreter" to "/usr/bin/python3"
-                        "ansible_ssh_common_args" to "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+                        "ansible_ssh_common_args" to "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/known_hosts"
                     }
                 }
             }.render()
@@ -27,7 +27,7 @@ class InventoryTest {
 
             [vms:vars]
             ansible_python_interpreter=/usr/bin/python3
-            ansible_ssh_common_args=-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+            ansible_ssh_common_args=-o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/known_hosts
             """.trimIndent() + "\n"
     }
 

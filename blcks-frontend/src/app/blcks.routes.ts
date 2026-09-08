@@ -17,15 +17,30 @@ export const routes: Routes = [
     path: 'registration',
     loadComponent: () => import('./register/register').then((m) => m.Register),
   },
+  // Every service type lives under /services/<type>; the more specific paths come
+  // first, since routes are matched in order.
+  {
+    path: 'services/pages',
+    canActivate: [authGuard],
+    loadChildren: () => import('./pages/pages.routes').then((m) => m.pagesRoutes),
+  },
+  {
+    path: 'services/java-spring',
+    canActivate: [authGuard],
+    loadChildren: () => import('./java-spring/java-spring.routes').then((m) => m.javaSpringRoutes),
+  },
+  {
+    path: 'services/postgresql-standalone',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./postgresql-standalone/postgresql-standalone.routes').then(
+        (m) => m.postgresqlStandaloneRoutes,
+      ),
+  },
   {
     path: 'services',
     canActivate: [authGuard],
     loadChildren: () => import('./services/services.routes').then((m) => m.servicesRoutes),
-  },
-  {
-    path: 'pages',
-    canActivate: [authGuard],
-    loadChildren: () => import('./pages/pages.routes').then((m) => m.pagesRoutes),
   },
   {
     path: 'servers',
@@ -36,6 +51,12 @@ export const routes: Routes = [
     path: 'deployments',
     canActivate: [authGuard],
     loadChildren: () => import('./deployments/deployments.routes').then((m) => m.deploymentsRoutes),
+  },
+  {
+    path: 'environments',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./environments/environments.routes').then((m) => m.environmentsRoutes),
   },
   {
     path: 'domains',

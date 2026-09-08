@@ -13,13 +13,12 @@ const LANGUAGE_NAMES: Record<Locale, string> = {
 };
 
 /**
- * Switches the console language. Lives with the catalog rather than in `shared`: it
- * is the one piece of UI that knows about locales, not a generic shell. The choice is
- * persisted, so it survives a reload and outranks the Keycloak account language.
+ * Switches the console language. With the catalog rather than in `shared`, because it is the one
+ * piece of UI that knows about locales. The choice is persisted, so it survives a reload and
+ * outranks the Keycloak account language.
  *
- * With exactly two locales the switcher is a toggle: it shows only the flag of the
- * language it would switch to (the flags mirror solidblocks.de - the European flag
- * stands for English). A third locale would demand a menu instead.
+ * With two locales the switcher is a toggle showing the flag of the language it would switch to,
+ * mirroring solidblocks.de. A third locale would need a menu.
  */
 @Component({
   selector: 'blcks-locale-switcher',

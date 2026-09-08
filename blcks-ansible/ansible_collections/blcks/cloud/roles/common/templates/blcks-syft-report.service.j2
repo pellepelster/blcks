@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Report the SBOM of this machine
+# The report is posted over the network, so it waits for one.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Holds the api secret of the server, so it is read by root and by nothing else.
+EnvironmentFile=/etc/blcks/syft-report.env
+ExecStart=/usr/local/bin/blcks-syft-report

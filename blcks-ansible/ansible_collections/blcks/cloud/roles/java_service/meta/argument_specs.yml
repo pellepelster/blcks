@@ -1,0 +1,180 @@
+---
+argument_specs:
+  main:
+    short_description: Run a java application as a systemd service.
+    description:
+      - Installs a JRE, creates a system user and group named after the service
+        id, deploys either a standalone jar or an application zip below
+        C(/opt/<id>), and runs it as a systemd service under that user.
+    options:
+      java_service_undeploy:
+        type: bool
+        default: false
+        description: >-
+          Whether the service must be absent. The role then installs and
+          converges nothing: it stops the systemd unit, disables it so it does
+          not come back at boot, and takes the service's caddy site away and
+          reloads caddy, whatever C(java_service_domain) holds. Nothing else on
+          the host is touched, so the other services on the machine keep running.
+          The application below C(/opt/<id>), its configuration, its account and
+          the unit file all stay: a run with this back to false starts the
+          service again. C(java_service_jar_file) and C(java_service_zip) are not
+          read, so a caller that no longer holds the artifact can still undeploy.
+      java_service_id:
+        type: str
+        required: true
+        description: >-
+          Name of the service. Names the systemd unit, the user and group the
+          service runs as, and the C(/opt/<id>) directory holding the
+          application. Keep it short: it names a linux account, which is
+          capped at 32 characters.
+      java_service_name:
+        type: str
+        default: ""
+        description: >-
+          What the service is called where a human reads it - the unit's
+          description and the comment on the account it runs as - so an id on
+          a machine can be told apart without looking it up. Empty falls back
+          to the id.
+      java_service_java_version:
+        type: str
+        default: "21"
+        description: >-
+          Debian OpenJDK release installed as the runtime
+          (C(openjdk-<version>-jre-headless)).
+      java_service_jar_file:
+        type: str
+        default: ""
+        description: >-
+          Controller-local path of a standalone (fat) jar, deployed to
+          C(/opt/<id>/service.jar) and started with C(java -jar). Exactly one
+          of C(java_service_jar_file) and C(java_service_zip) must be set.
+      java_service_zip:
+        type: str
+        default: ""
+        description: >-
+          Controller-local path of an application zip, extracted below
+          C(/opt/<id>) and started via C(java_service_zip_bin). The role sets the
+          permissions of each extracted file and does not keep the permissions
+          from the archive: owned by root, readable for the service's group, and
+          executable only where the archive is executable.
+      java_service_zip_bin:
+        type: str
+        default: ""
+        description: >-
+          Start script inside the zip, relative to the zip root
+          (e.g. C(dist/bin/my-service)); required with C(java_service_zip). The
+          unit's C(ExecStart) takes this path unchanged, so it must be names of
+          C([A-Za-z0-9._-]) separated by C(/), without a leading slash and
+          without C(..), so that it names one file below C(/opt/<id>). The role
+          sets that file to C(0750), owned by root.
+      java_service_structured_logging:
+        type: bool
+        default: false
+        description: >-
+          Write the application's console log as ECS json rather than plain text,
+          by setting C(logging.structured.format.console=ecs) in
+          C(/opt/<id>/config/application.properties) - which spring boot reads from
+          the service's working directory. The file is written whatever this is set
+          to, so turning it off takes the property away again.
+      java_service_metrics:
+        type: str
+        default: ""
+        choices:
+          - ""
+          - jmx_exporter
+        description:
+          - What the application exports for a scraper to read. Empty exports
+            nothing, and takes an exporter this role installed before off the
+            machine again.
+          - C(jmx_exporter) attaches the Prometheus JMX exporter to the application
+            as a javaagent. It answers the readings of the java virtual machine
+            itself - heap, garbage collection, threads and classes - as prometheus
+            text on C(127.0.0.1:java_service_metrics_port).
+          - The agent is attached through C(JAVA_TOOL_OPTIONS) in the environment
+            file, not through C(ExecStart), because a zip starts through the script
+            of the application and this role does not write that script. The
+            environment must not set C(JAVA_TOOL_OPTIONS) itself.
+          - Nothing reads the port from outside this machine. Give the url
+            C(http://localhost:<port>/metrics) to C(vector_service_scrape_endpoints)
+            of the shipper for the readings to reach the metrics store.
+      java_service_metrics_port:
+        type: int
+        default: 9404
+        description: >-
+          Port the JMX exporter answers on, read only when java_service_metrics is
+          C(jmx_exporter). The exporter listens on the loopback, so this port is
+          shared only with the other services on the same machine.
+      java_service_jmx_exporter_version:
+        type: str
+        default: "1.0.1"
+        description: >-
+          Release of the JMX exporter javaagent. Debian packages no JMX exporter, so
+          the jar comes from the release of the project rather than from apt. Change
+          it together with java_service_jmx_exporter_checksum.
+      java_service_jmx_exporter_checksum:
+        type: str
+        default: "sha256:7d61f737fd661610ccc14aea79764faa1ea94a340cbc8f0029b3d2edea3d80c1"
+        description: >-
+          Digest of the javaagent named by java_service_jmx_exporter_version, in the
+          C(<algorithm>:<digest>) form C(get_url) reads. A file with a different
+          digest is refused, so the machine only runs the release this role expects.
+      java_service_environment:
+        # raw rather than dict: the role also accepts the JSON encoded form the
+        # Kotlin role wrapper produces, and normalizes it in tasks
+        type: raw
+        default: {}
+        no_log: true
+        description: >-
+          Environment variables the application starts with, a map of name to
+          value, written to C(/opt/<id>/config/environment) - the unit's
+          C(EnvironmentFile), readable by root and the service's group only. The
+          file is written whatever this holds, so a variable taken out is taken
+          off the machine. No value may span lines.
+      java_service_domain:
+        type: str
+        default: ""
+        description: >-
+          Fully qualified domain name that caddy answers for in front of the
+          application, for example C(app.default.acme.blcks.de). Caddy is
+          installed, gets the site C(<domain> { reverse_proxy 127.0.0.1:<port> })
+          below C(java_service_caddy_sites_dir), and forwards to the application,
+          which keeps its own port. Empty installs no caddy, and takes the site of
+          this service away again if there was one. Not read when
+          C(java_service_undeploy) is true, which takes the site away either way.
+      java_service_port:
+        type: int
+        default: 8080
+        description: >-
+          Port the application listens on, which caddy forwards to. Read only
+          when C(java_service_domain) is set.
+      java_service_ssl:
+        type: bool
+        default: true
+        description: >-
+          Whether caddy gets a certificate for C(java_service_domain) from Let's
+          Encrypt and serves the site with TLS, which also makes caddy send a
+          redirect from http to https. False serves plain http on port 80, for an
+          environment whose names are not public and where no certificate can be
+          issued.
+      java_service_acme_email:
+        type: str
+        default: ""
+        description: >-
+          ACME account that the certificate is issued to, written as C(tls
+          <email>) in the site. Empty gets a certificate without a contact
+          address. Read only when C(java_service_ssl) is true.
+      java_service_caddy_config:
+        type: str
+        default: /etc/caddy/Caddyfile
+        description: >-
+          Caddy configuration file, which is the path the packaged systemd unit
+          reads. It holds no site of its own: it sets the global options and
+          imports each site file in C(java_service_caddy_sites_dir).
+      java_service_caddy_sites_dir:
+        type: str
+        default: /etc/caddy/conf.d
+        description: >-
+          Directory that holds one site file for each service on the machine,
+          named C(<java_service_id>.caddy). One file for each service, so two
+          java services on one machine do not write one file over each other.

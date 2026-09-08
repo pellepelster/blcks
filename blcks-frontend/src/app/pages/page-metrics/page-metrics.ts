@@ -1,10 +1,29 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { PageMetricsResponse, PagesControllerService } from '../../api';
+import {
+  PageMetricsResponse,
+  PageResponse,
+  PagesControllerService,
+  ServiceMetricsConfigResponse,
+  ServicesControllerService,
+} from '../../api';
 import { type Messages, Translations } from '../../i18n';
-import { formatBytes, formatCount, formatPercent, load } from '../../shared';
+import {
+  formatBytes,
+  formatCount,
+  formatPercent,
+  load,
+  loadOn,
+  MetricsWindowPicker,
+  type MetricsWindow,
+} from '../../shared';
 import { TimeSeries, TimeSeriesChart } from '../../shared/charts';
+import {
+  EnvironmentPicker,
+  PickableEnvironment,
+} from '../../services/environment-picker/environment-picker';
+import { injectServiceStore } from '../../services/service-store';
 import {
   BYTES_COLOR,
   CLIENT_FAMILY_COLORS,
@@ -15,7 +34,18 @@ import {
   statusCodeLines,
 } from './metrics-chart';
 
-type MetricsRange = '24h' | '7d' | '30d';
+/** The empty id is every environment together; see the environment rule in FRONTEND.md. */
+const ALL_ENVIRONMENTS = '';
+
+/** The type whose metrics config names the windows this tab offers. */
+const PAGE_SERVICE_TYPE = 'pages';
+
+/**
+ * What the tab opens on. A page is read for its traffic, and a day of it is what says whether a
+ * site is busy; the shortest windows are for watching a machine, not a website. Only the default
+ * is the tab's own - which windows there are comes from the config.
+ */
+const DEFAULT_WINDOW = '24h';
 
 type AgentGroupKey = keyof Messages['pages']['metrics']['agents']['group'];
 
@@ -29,14 +59,13 @@ interface AgentShare {
 }
 
 /**
- * Requests and served bytes for a page, over a selectable window. The window picks the
- * bucket width (see MetricsRange on the backend), so a longer range is wider columns
- * rather than more of them, and one request feeds both charts - which is what makes
- * their buckets identical by construction.
+ * Requests and served bytes for a page, over a selectable window. The window picks the bucket width
+ * (see MetricsRange on the backend), so a longer range is wider columns rather than more of them,
+ * and one request feeds both charts, which makes their buckets identical.
  */
 @Component({
   selector: 'blcks-page-metrics',
-  imports: [TimeSeriesChart],
+  imports: [TimeSeriesChart, EnvironmentPicker, MetricsWindowPicker],
   templateUrl: './page-metrics.html',
 })
 export class PageMetrics {
@@ -45,13 +74,55 @@ export class PageMetrics {
   private readonly pagesService = inject(PagesControllerService);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
-  protected readonly ranges: { id: MetricsRange; label: () => string }[] = [
-    { id: '24h', label: () => this.t().pages.metrics.range.day },
-    { id: '7d', label: () => this.t().pages.metrics.range.week },
-    { id: '30d', label: () => this.t().pages.metrics.range.month },
-  ];
+  // the shell already read the page, and its environments are what there is to choose between
+  private readonly store = injectServiceStore<PageResponse>();
 
-  protected readonly range = signal<MetricsRange>('24h');
+  /**
+   * The windows the backend offers for this type, which is what the tab shows. Named there and
+   * not here: the backend decides which windows it can answer, and a list in the component
+   * offers less than the api serves.
+   */
+  private readonly config = signal<ServiceMetricsConfigResponse | null>(null);
+
+  protected readonly ranges = computed<MetricsWindow[]>(() => this.config()?.ranges ?? []);
+
+  /** What the reader picked; null until they pick one, and then [window] answers the default. */
+  private readonly picked = signal<string | null>(null);
+
+  /** The window that is read: what the reader picked, else the default, else nothing yet. */
+  protected readonly window = computed<string | null>(() => {
+    const picked = this.picked();
+    if (picked !== null) {
+      return picked;
+    }
+    const offered = this.ranges();
+    return offered.find((range) => range.key === DEFAULT_WINDOW)?.key ?? offered[0]?.key ?? null;
+  });
+
+  /** The empty id is every environment together, which is the page as a whole and the default. */
+  protected readonly environment = signal<string>(ALL_ENVIRONMENTS);
+
+  /**
+   * The environments the page is served in, as the store read them, with "all" in front. Offered
+   * even for a single environment, because it says where the numbers are from and the two readings
+   * differ: a record written before caddy labelled its environment counts towards the page as a
+   * whole and towards no single one.
+   *
+   * Only a page whose store answer carries no environment has nothing to choose between.
+   */
+  protected readonly environments = computed<PickableEnvironment[]>(() => {
+    const served = this.store.service()?.environments ?? [];
+    if (served.length === 0) {
+      return [];
+    }
+    return [
+      { environmentId: ALL_ENVIRONMENTS, environmentName: this.t().pages.metrics.environment.all },
+      ...served.map((entry) => ({
+        environmentId: entry.environment.id,
+        environmentName: entry.environment.name ?? '',
+      })),
+    ];
+  });
   protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
   protected readonly metrics = signal<PageMetricsResponse | null>(null);
@@ -146,12 +217,12 @@ export class PageMetrics {
     }).filter((series) => series.values.some((value) => value > 0));
   });
 
-  protected select(range: MetricsRange): void {
-    if (this.range() === range) {
-      return;
-    }
-    this.range.set(range);
-    this.reload();
+  protected select(range: string): void {
+    this.picked.set(range);
+  }
+
+  protected selectEnvironment(id: string): void {
+    this.environment.set(id);
   }
 
   protected total(metrics: PageMetricsResponse): string {
@@ -163,17 +234,34 @@ export class PageMetrics {
   }
 
   constructor() {
-    this.reload();
-  }
-
-  // loaded once per range rather than polled: a chart that rebuilds its datasets under
-  // a hovered tooltip is worse than one that is a minute stale. `poll` from shared/load
-  // is the one-line change if a live tab is ever wanted.
-  private reload(): void {
-    load(this.pagesService.getPageMetrics(this.id, this.range()), {
+    // Read once per window rather than polled: a chart that rebuilds its datasets under a hovered
+    // tooltip is worse than one a minute stale. `poll` from shared/load is the change for a live
+    // tab. Driven off the range signal, so the last window picked is the one drawn.
+    //
+    // The config answers which windows there are, so the tab asks for readings once it has one.
+    load(inject(ServicesControllerService).getServiceMetricsConfig(PAGE_SERVICE_TYPE), {
       loading: this.loading,
       error: this.loadError,
-      value: this.metrics,
+      value: this.config,
     });
+
+    // A new object on every change of either signal, so picking a window or an environment is
+    // one reload and the answer that arrives last is the one that was asked for last. Null while
+    // there is no window yet, which is what keeps `loadOn` from asking.
+    const query = computed(() => {
+      const window = this.window();
+      return window === null ? null : { range: window, environment: this.environment() };
+    });
+
+    loadOn(
+      query,
+      ({ range, environment }) =>
+        this.pagesService.getPageMetrics(this.id, range, environment || undefined),
+      {
+        loading: this.loading,
+        error: this.loadError,
+        value: this.metrics,
+      },
+    );
   }
 }

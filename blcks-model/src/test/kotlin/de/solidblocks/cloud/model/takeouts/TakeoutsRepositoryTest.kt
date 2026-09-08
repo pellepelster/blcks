@@ -2,12 +2,15 @@ package de.solidblocks.cloud.model.takeouts
 
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
-import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -30,6 +33,7 @@ class TakeoutsRepositoryTest
     constructor(
         private val repository: TakeoutsRepository,
         private val deploymentsRepository: DeploymentsRepository,
+        private val entityStatusRepository: EntityStatusRepository,
         private val purgeRepository: TenantPurgeRepository,
     ) {
         private fun deployment(modelTestbed: ModelTestbed) =
@@ -39,7 +43,7 @@ class TakeoutsRepositoryTest
                         fixture.service.id,
                         fixture.environment.id,
                         adminPermissions(),
-                        version = 1,
+                        version = 0,
                     )
             }
 
@@ -50,12 +54,11 @@ class TakeoutsRepositoryTest
             val takeout = repository.create(deployment.id, adminPermissions())
 
             takeout.id.uuid.version() shouldBe 7
-            takeout.status shouldBe TakeoutStatus.created
+            takeout.status.status shouldBe TakeoutStatus.created
             takeout.deployment.id shouldBe deployment.id
             takeout.service.id shouldBe fixture.service.id
             takeout.tenant.resourceId shouldBe fixture.tenant.resourceId
             // nothing has been written yet
-            takeout.path.shouldBeNull()
             takeout.sha256.shouldBeNull()
             takeout.isPending.shouldBeTrue()
         }
@@ -74,10 +77,9 @@ class TakeoutsRepositoryTest
         @Test
         fun `a service sees its takeouts across all of its deployments`(modelTestbed: ModelTestbed) {
             val (fixture, first) = deployment(modelTestbed)
-            val second =
-                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 2)
-
             val older = repository.create(first.id, adminPermissions())
+            val second =
+                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             val newer = repository.create(second.id, adminPermissions())
 
             // a redeploy must not hide what the previous deployment exported
@@ -93,6 +95,29 @@ class TakeoutsRepositoryTest
                 .shouldBeEmpty()
         }
 
+        /** Only the active deployment holds data; one being undeployed is about to lose it. */
+        @Test
+        fun `create refuses a deployment that is not active or being undeployed`(modelTestbed: ModelTestbed) {
+            val (fixture, first) = deployment(modelTestbed)
+            val second =
+                deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            // superseded
+            shouldThrow<IllegalStateException> { repository.create(first.id, adminPermissions()) }
+
+            deploymentsRepository.requestDeletion(second.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+            shouldThrow<IllegalStateException> { repository.create(second.id, adminPermissions()) }
+
+            modelTestbed.dsl
+                .update(DEPLOYMENTS)
+                .set(DEPLOYMENTS.DELETED, modelNow())
+                .where(DEPLOYMENTS.ID.eq(second.id.uuid))
+                .execute()
+            shouldThrow<IllegalStateException> { repository.create(second.id, adminPermissions()) }
+
+            repository.list(fixture.service.id, adminPermissions()).shouldBeEmpty()
+        }
+
         @Test
         fun `a deployment can only have one unfinished takeout`(modelTestbed: ModelTestbed) {
             val (_, deployment) = deployment(modelTestbed)
@@ -103,10 +128,10 @@ class TakeoutsRepositoryTest
             shouldThrow<DuplicateKeyException> { repository.create(deployment.id, adminPermissions()) }
 
             repository.markRunning(first.id).shouldBeTrue()
-            repository.markFinished(first.id, "tenants/a/takeouts/b.zip", 10, "abc").shouldBeTrue()
+            repository.markFinished(first.id, 10, "abc").shouldBeTrue()
 
             // once it is done the slot is free again
-            repository.create(deployment.id, adminPermissions()).status shouldBe TakeoutStatus.created
+            repository.create(deployment.id, adminPermissions()).status.status shouldBe TakeoutStatus.created
         }
 
         @Test
@@ -128,15 +153,15 @@ class TakeoutsRepositoryTest
             val takeout = repository.create(deployment.id, adminPermissions())
 
             // still `created`, so there is nothing to finish yet
-            repository.markFinished(takeout.id, "a.zip", 1, "abc").shouldBeFalse()
+            repository.markFinished(takeout.id, 1, "abc").shouldBeFalse()
 
             repository.markRunning(takeout.id).shouldBeTrue()
             // and only one runner can claim it
             repository.markRunning(takeout.id).shouldBeFalse()
 
-            repository.markFinished(takeout.id, "a.zip", 42, "abc").shouldBeTrue()
+            repository.markFinished(takeout.id, 42, "abc").shouldBeTrue()
             val finished = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
-            finished.status shouldBe TakeoutStatus.finished
+            finished.status.status shouldBe TakeoutStatus.finished
             finished.sizeBytes shouldBe 42
             finished.sha256 shouldBe "abc"
             finished.started.shouldNotBeNull()
@@ -144,17 +169,16 @@ class TakeoutsRepositoryTest
         }
 
         @Test
-        fun `expiring keeps the record and drops the file reference`(modelTestbed: ModelTestbed) {
+        fun `expiring keeps the record and drops what described the file`(modelTestbed: ModelTestbed) {
             val (_, deployment) = deployment(modelTestbed)
             val takeout = repository.create(deployment.id, adminPermissions())
             repository.markRunning(takeout.id)
-            repository.markFinished(takeout.id, "a.zip", 42, "abc")
+            repository.markFinished(takeout.id, 42, "abc")
 
             repository.markExpired(takeout.id).shouldBeTrue()
 
             val expired = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
-            expired.status shouldBe TakeoutStatus.expired
-            expired.path.shouldBeNull()
+            expired.status.status shouldBe TakeoutStatus.expired
             expired.sizeBytes.shouldBeNull()
             expired.sha256.shouldBeNull()
         }
@@ -168,30 +192,35 @@ class TakeoutsRepositoryTest
             repository.listStaleRunning(modelNow().minusMinutes(1), adminPermissions()).shouldBeEmpty()
             repository.listStaleRunning(modelNow().plusMinutes(1), adminPermissions()) shouldHaveSize 1
 
-            repository.markFinished(takeout.id, "a.zip", 1, "abc")
+            repository.markFinished(takeout.id, 1, "abc")
             repository.listExpirable(modelNow().minusDays(1), adminPermissions()).shouldBeEmpty()
             repository.listExpirable(modelNow().plusDays(1), adminPermissions()) shouldHaveSize 1
         }
 
         @Test
         fun `purging a tenant removes its takeouts`(modelTestbed: ModelTestbed) {
-            // deliberately not serviceFixture(): the server it creates trips an unrelated
-            // foreign key in the purge, which would hide what this test is about
-            val resourceGroup = modelTestbed.resourceGroupFixture()
-            val service =
-                modelTestbed.servicesRepository.create(
-                    resourceGroup.resourceGroup.id,
-                    randomName("service"),
-                    "pages",
-                    adminPermissions(),
-                )
-            val deployment =
-                deploymentsRepository.create(service.id, resourceGroup.environment.id, adminPermissions(), version = 1)
-            repository.create(deployment.id, adminPermissions())
+            val (fixture, deployment) = deployment(modelTestbed)
+            val takeout = repository.create(deployment.id, adminPermissions())
 
             // takeouts reference deployments, so a purge that missed them would fail here
-            purgeRepository.purge(resourceGroup.tenant.id)
+            purgeRepository.purge(fixture.tenant.id)
 
             repository.list(adminPermissions()).shouldBeEmpty()
+            // the status rows go with the takeout: nothing keys them to a tenant afterwards
+            entityStatusRepository.latest(takeout.id.uuid).shouldBeNull()
+        }
+
+        @Test
+        fun `the boot wipe of the status table leaves a takeout's status in place`(modelTestbed: ModelTestbed) {
+            val (fixture, deployment) = deployment(modelTestbed)
+            val takeout = repository.create(deployment.id, adminPermissions())
+            entityStatusRepository.updateStatus(fixture.service.id, ServiceStatus.ok)
+
+            // A takeout's status is the outcome of one export, which no job re-records; the
+            // service's is an observation its next diff writes again.
+            entityStatusRepository.cleanupEphemeralData()
+
+            repository.get(takeout.id, adminPermissions())!!.status.status shouldBe TakeoutStatus.created
+            entityStatusRepository.latest(fixture.service.id.uuid).shouldBeNull()
         }
     }

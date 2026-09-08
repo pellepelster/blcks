@@ -6,6 +6,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.options.AriaRole
+import com.microsoft.playwright.options.SelectOption
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.AfterAll
@@ -17,19 +18,17 @@ import org.junit.jupiter.api.TestInfo
 import java.util.regex.Pattern
 
 /**
- * The publishing journey against the running local stack: a registered tenant creates
- * a page, adds a domain, connects the two, publishes the example hugo site through the
- * S3 endpoint and finds it served by caddy - under the page's own host name and under
- * the connected domain.
+ * The publishing journey against the running local stack: a registered tenant creates a page, adds
+ * a domain, connects the two, publishes the example hugo site through the S3 endpoint and finds it
+ * served by caddy, under the page's own host name and under the domain.
  *
- * Beyond the stack [RegistrationE2ETest] needs, this drives the backend's S3 API on
- * :8080 and the caddy container on :8888, which serves the pages from the very
- * directory the S3 backend writes to. The backend therefore has to run from the
- * `blcks-controller` directory, since its local `s3.data-dir` is the relative
- * `build/s3-data` caddy bind-mounts.
+ * Beyond the stack [RegistrationE2ETest] needs, this drives the backend's S3 API on :8080 and the
+ * caddy container on :8888, which serves the pages from the directory the S3 backend writes to. So
+ * the backend has to run from the `blcks-controller` directory, whose relative `s3.data-dir` caddy
+ * bind-mounts.
  *
- * `*.blcks.local` resolves nowhere, so the browser is launched with a resolver rule
- * mapping it onto the loopback address caddy is published on (see [launch]).
+ * `*.blcks.local` resolves nowhere, so the browser gets a resolver rule mapping it onto the
+ * loopback address caddy is published on (see [launch]).
  */
 @Tag("e2e")
 class PagesE2ETest {
@@ -74,8 +73,12 @@ class PagesE2ETest {
             val pageHost = "$pageName.$tenant.$ROOT_DOMAIN"
             assertServedAt(page, pageId, listOf("http://$pageHost", "http://$domain"))
 
+            // the bucket and the keys that may write to it belong to the service and the
+            // environment together, so they exist only once the page is deployed there
+            deployToEnvironment(page, pageId, DEFAULT_ENVIRONMENT)
+
             val target = readPublishTarget(page, pageId)
-            target.bucket shouldBe "$tenant-$pageName"
+            target.bucket shouldBe "$tenant-$DEFAULT_ENVIRONMENT-$pageName"
 
             HugoSite(marker).publish(target)
 
@@ -90,7 +93,7 @@ class PagesE2ETest {
         page: Page,
         name: String,
     ) {
-        page.navigate("$APP_URL/pages")
+        page.navigate("$APP_URL/services/pages")
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Add page")).click()
         page.waitForURL("**/services/create**")
 
@@ -98,8 +101,8 @@ class PagesE2ETest {
         screenshots.capture(page, "page-wizard")
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Create service")).click()
 
-        // the wizard returns to the overview once the service exists
-        page.waitForURL("**/home")
+        // the wizard opens the service it created once it exists
+        page.waitForURL("**/services/pages/**")
         screenshots.capture(page, "page-created")
     }
 
@@ -125,7 +128,7 @@ class PagesE2ETest {
         page: Page,
         name: String,
     ): String {
-        page.navigate("$APP_URL/pages")
+        page.navigate("$APP_URL/services/pages")
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(name).setExact(true)).click()
         page.waitForURL(RESOURCE_URL)
 
@@ -135,8 +138,11 @@ class PagesE2ETest {
     }
 
     /**
-     * Connects [domain] to the page in the editor: the domain selection is the page's,
-     * not the domain's, since a domain serves at most one service.
+     * Connects [domain] to the page in the editor. The selection is the page's, not the domain's,
+     * because a domain serves at most one service.
+     *
+     * The page's domains are an `environmententitylist` option, one row per domain and
+     * environment, so a row is added and both halves are picked by name.
      */
     private fun connectDomain(
         page: Page,
@@ -144,16 +150,20 @@ class PagesE2ETest {
         domain: String,
     ) {
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Edit")).click()
-        page.waitForURL("**/pages/$pageId/edit")
+        page.waitForURL("**/services/pages/$pageId/edit")
 
-        // the tag select opens on its control and lists the tenant's domains as
-        // checkbox labels (see the frontend's tag-select component)
-        page.locator(".tag-control").click()
-        page.locator(".tag-menu").getByText(domain, Locator.GetByTextOptions().setExact(true)).click()
+        val domains = page.locator("blcks-environment-entity-list-select")
+        domains.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Add").setExact(true)).click()
+
+        // the two selects of the row it added, named after the option's attribute
+        page.locator("#domains-entity-0").selectOption(SelectOption().setLabel(domain))
+        page.locator("#domains-environment-0").selectOption(SelectOption().setLabel(DEFAULT_ENVIRONMENT))
         screenshots.capture(page, "domain-selected")
 
+        // saving returns to the service that was edited rather than to the overview, and the
+        // service view opens on a tab of its own
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Save")).click()
-        page.waitForURL("**/home")
+        page.waitForURL("**/services/pages/$pageId/**")
     }
 
     /** Asserts the page's endpoints tab lists exactly the addresses it is served under. */
@@ -162,7 +172,7 @@ class PagesE2ETest {
         pageId: String,
         endpoints: List<String>,
     ) {
-        page.navigate("$APP_URL/pages/$pageId/endpoints")
+        page.navigate("$APP_URL/services/pages/$pageId/endpoints")
         endpoints.forEach {
             page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(it).setExact(true)).waitFor()
         }
@@ -170,19 +180,41 @@ class PagesE2ETest {
     }
 
     /**
-     * Reads the bucket and the S3 credentials off the publish tab - the snippets a user
-     * copies are where the values are published, so this is where the test takes them
-     * from too.
+     * Deploys the page into [environment] from the service view's deploy menu. A pages service
+     * brings no machine of its own, so the dialog only states the plan and is submitted as it is.
+     */
+    private fun deployToEnvironment(
+        page: Page,
+        pageId: String,
+        environment: String,
+    ) {
+        page.navigate("$APP_URL/services/pages/$pageId")
+        // the action's label ends in an ellipsis, since choosing the environment comes next
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Deploy\u2026")).click()
+        // the menu entry names the environment and, beside it, what the deployment would do -
+        // so it is matched on the name it carries rather than on the whole label
+        page
+            .locator(".dropdown-menu")
+            .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(environment))
+            .click()
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(DEPLOY_SUBMIT)).click()
+
+        // the dialog offers the deployment list once the deployment was accepted
+        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Go to deployments")).waitFor()
+        screenshots.capture(page, "deployed")
+    }
+
+    /**
+     * Reads the bucket and the S3 secrets off the publish tab, where a user copies them from.
      *
-     * The endpoint is the one exception: the advertised `s3.<root-domain>` has no local
-     * DNS, and a signature is bound to the host the request is sent to, so the upload
-     * has to be signed for the backend's own address instead.
+     * The endpoint is the exception: `s3.<root-domain>` has no local DNS, and a signature is bound
+     * to the host the request goes to, so the upload is signed for the backend's own address.
      */
     private fun readPublishTarget(
         page: Page,
         pageId: String,
     ): PublishTarget {
-        page.navigate("$APP_URL/pages/$pageId/publish")
+        page.navigate("$APP_URL/services/pages/$pageId/publish")
 
         val snippets = page.locator(".terminal__body pre")
         snippets.first().waitFor()
@@ -203,9 +235,8 @@ class PagesE2ETest {
     }
 
     /**
-     * Waits for caddy to serve the deployed site under [host]. Retried rather than
-     * asserted once: the backend pushes its configuration on every page change, but a
-     * push that could not be delivered is only healed by the periodic reconcile.
+     * Waits for caddy to serve the deployed site under [host]. Retried, because a push that could
+     * not be delivered is only healed by the periodic reconcile.
      */
     private fun assertServes(
         page: Page,
@@ -245,7 +276,10 @@ class PagesE2ETest {
         /** `/<kind>/<uuid>`, the address of a single resource in the console. */
         private val RESOURCE_URL: Pattern = Pattern.compile(".*/[a-z]+/[0-9a-f-]{36}.*")
 
-        private val PAGE_ID = Regex("/pages/([0-9a-f-]{36})")
+        private val PAGE_ID = Regex("/services/pages/([0-9a-f-]{36})")
+
+        /** The deploy dialog's submit button, whose label carries the version it deploys. */
+        private val DEPLOY_SUBMIT: Pattern = Pattern.compile("^Deploy version ")
 
         private val BUCKET_AND_ENDPOINT = Regex("""URL = "s3://([^?]+)\?endpoint=([^&]+)&""")
 

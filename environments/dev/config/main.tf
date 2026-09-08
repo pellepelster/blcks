@@ -18,8 +18,22 @@ data "terraform_remote_state" "base" {
   }
 }
 
+# Keycloak's admin surface is not served on the public host: caddy refuses
+# `/admin/*` and `/realms/master*` there. This stack reaches it through an ssh
+# tunnel to the controller, which `mise env:dev:tf:config:*` opens around the
+# terraform run; `mise env:dev:keycloak:tunnel` opens the same one by hand.
+#
+# The tunnel is why the url is plain http on the loopback. Keycloak still issues
+# its tokens under the public hostname, and accepts them on this address because
+# the admin api is a backchannel caller.
+variable "keycloak_url" {
+  description = "How this stack reaches keycloak's admin api; the ssh tunnel to the controller by default."
+  type        = string
+  default     = "http://localhost:18081"
+}
+
 provider "keycloak" {
-  url       = "https://idp.${local.dns_zone}"
+  url       = var.keycloak_url
   client_id = "admin-cli"
   username  = "admin"
   password  = data.terraform_remote_state.base.outputs.keycloak_admin_password

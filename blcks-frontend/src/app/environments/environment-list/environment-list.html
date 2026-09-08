@@ -1,0 +1,33 @@
+<blcks-resource-list-page
+  [title]="t().environments.list.title"
+  [subtitle]="t().environments.list.subtitle"
+  [loading]="environments.loading()"
+  [error]="environments.error()"
+  [empty]="environments.value().length === 0"
+  [errorText]="t().environments.list.errorText"
+  [emptyText]="t().environments.list.emptyText"
+>
+  <a pageAction routerLink="add" class="btn btn-primary">+ {{ t().environments.list.action }}</a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().environments.list.column.resourceId }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (environment of environments.value(); track environment.id) {
+      <tr>
+        <td>
+          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[environment.id]">
+            {{ environment.name }}
+          </a>
+        </td>
+        <td class="font-mono text-secondary">{{ environment.resourceId }}</td>
+        <td blcksStatusCell [status]="environment.status" [tone]="environment.statusTone"></td>
+        <td blcksHealthCell [health]="environment.health"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-page>

@@ -1,8 +1,8 @@
 plugins {
+    `java-library`
     id("de.solidblocks.kotlin-conventions")
 }
 
 dependencies {
-    testImplementation(platform("org.junit:junit-bom:5.11.4"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.7.3")
 }

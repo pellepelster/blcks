@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.model.tenants
 
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.TenantName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -14,6 +14,8 @@ import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.longs.shouldBeGreaterThan
+import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -43,6 +45,19 @@ class TenantsRepositoryTest
 
             repository.get(created.id, adminPermissions()).shouldNotBeNull()
             repository.get(TenantName(name), adminPermissions())?.id shouldBe created.id
+        }
+
+        // the log store's account, which a resource id cannot stand in for: never 0, the
+        // root tenant the platform's own writers use, and never the same for two tenants
+        @Test
+        fun `create assigns every tenant its own logs account`() {
+            val first = repository.create(randomName("tenant"), adminPermissions())
+            val second = repository.create(randomName("tenant"), adminPermissions())
+
+            first.logsAccountId.value shouldBeGreaterThanOrEqual 1
+            second.logsAccountId.value shouldBeGreaterThan first.logsAccountId.value
+            first.toReference().logsAccountId shouldBe first.logsAccountId
+            repository.get(first.id, adminPermissions())?.logsAccountId shouldBe first.logsAccountId
         }
 
         @Test

@@ -4,9 +4,10 @@ import { EntityOverviewPanel } from '../shared';
 
 /**
  * Visual story page for the {@link EntityOverviewPanel} summary card, exercised
- * by the Playwright spec: the fully loaded panel, a never-updated entity and
- * the partial states while metadata or status/health are still loading. The panel
- * colors by the tone the backend sends and labels with the status value itself.
+ * by the Playwright spec: the fully loaded panel, a never-updated entity, one
+ * stored version of something, and the partial states while metadata or
+ * status/health are still loading. The panel colors by the tone the backend
+ * sends and labels with the status value itself.
  */
 @Component({
   selector: 'blcks-entity-overview-panel-stories',
@@ -37,6 +38,20 @@ import { EntityOverviewPanel } from '../shared';
           status="error"
           statusTone="error"
           health="unhealthy"
+        />
+      </section>
+
+      <section data-story="version" class="mb-5">
+        <h2 class="h5 mb-1">One stored version</h2>
+        <p class="text-muted small mb-3">
+          A page showing one version of something puts it beside the name, and drops the updated
+          cell: a stored version is written once and never rewritten.
+        </p>
+        <blcks-entity-overview-panel
+          name="example.com"
+          [version]="2"
+          created="2026-08-07T12:04:31Z"
+          [showUpdated]="false"
         />
       </section>
 

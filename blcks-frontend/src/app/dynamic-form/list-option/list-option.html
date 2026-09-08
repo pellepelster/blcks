@@ -1,11 +1,23 @@
 <div class="d-flex align-items-center justify-content-between mb-1">
   <label class="form-label mb-0">{{ optionTitle(option()) }}</label>
-  <button type="button" class="btn btn-sm btn-outline-primary" (click)="openModal()">
+  <button
+    type="button"
+    class="btn btn-sm btn-outline-primary"
+    (click)="openModal()"
+    [disabled]="array().disabled || atMaxItems()"
+  >
     {{ t().common.add }}
   </button>
 </div>
 @if (option().description; as description) {
   <p class="text-muted small mb-2">{{ description }}</p>
+}
+@if (atMaxItems()) {
+  <p class="text-muted small mb-2">{{ atMaxItemsText() }}</p>
+}
+<!-- the server refuses a save from here, so the reason is said before the save is tried -->
+@if (belowMinItems()) {
+  <p class="text-danger small mb-2">{{ belowMinItemsText() }}</p>
 }
 
 @if (itemGroups().length === 0) {
@@ -15,51 +27,51 @@
     @for (item of itemGroups(); track $index) {
       <div class="card">
         <div class="card-body d-flex align-items-center justify-content-between py-2">
-          <span class="small">{{ summary(item) }}</span>
+          <span class="small">
+            {{ summary(item) }}
+            <!-- a stored item a newer rule refuses; the dialog does not let a new one in -->
+            @if (item.invalid) {
+              <span class="text-danger ms-2">{{ t().dynamicForm.invalidItem }}</span>
+            }
+          </span>
           <button
             type="button"
             class="btn btn-sm btn-outline-danger"
             (click)="remove($index)"
+            [disabled]="array().disabled"
             [attr.aria-label]="t().dynamicForm.removeItem"
           >
             {{ t().common.delete }}
           </button>
         </div>
+        @if (nestedLists().length > 0) {
+          <div class="card-body border-top pt-2">
+            @for (nested of nestedLists(); track nested.attribute) {
+              <blcks-config-option [option]="nested" [group]="item" [errors]="errors()" />
+            }
+          </div>
+        }
       </div>
     }
   </div>
 }
 
 @if (modalOpen() && draft(); as draftGroup) {
-  <div class="modal d-block" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content" [formGroup]="draftGroup">
-        <div class="modal-header">
-          <h5 class="modal-title">{{ addTitle() }}</h5>
-          <button
-            type="button"
-            class="btn-close"
-            (click)="closeModal()"
-            [attr.aria-label]="t().common.close"
-          ></button>
+  <blcks-modal [title]="addTitle()" (closed)="closeModal()">
+    <div [formGroup]="draftGroup">
+      @for (sub of option().options; track sub.attribute) {
+        <div class="mb-3">
+          <blcks-config-option [option]="sub" [group]="draftGroup" [errors]="errors()" />
         </div>
-        <div class="modal-body">
-          @for (sub of option().options; track sub.attribute) {
-            <div class="mb-3">
-              <blcks-config-option [option]="sub" [group]="draftGroup" [errors]="errors()" />
-            </div>
-          }
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()">
-            {{ t().common.cancel }}
-          </button>
-          <button type="button" class="btn btn-primary" (click)="add()">
-            {{ t().common.add }}
-          </button>
-        </div>
-      </div>
+      }
     </div>
-  </div>
-  <div class="modal-backdrop fade show"></div>
+    <ng-container ngProjectAs="[footer]">
+      <button type="button" class="btn btn-secondary" (click)="closeModal()">
+        {{ t().common.cancel }}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="add()">
+        {{ t().common.add }}
+      </button>
+    </ng-container>
+  </blcks-modal>
 }

@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.model
 
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EntityName
 import de.solidblocks.cloud.model.db.tables.Environments
 import de.solidblocks.cloud.model.db.tables.ResourceGroups
 import de.solidblocks.cloud.model.db.tables.Tenants
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.EntityName
 import de.solidblocks.cloud.model.resources.ResourcePermission
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -30,22 +30,12 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
         }
 
     companion object {
-        /**
-         * The condition restricting a row to what [permissions] cover.
-         *
-         * A row can hang off more than one tenant - a deployment reaches one through its
-         * environment and another through its service's resource group - and a permission
-         * only covers the row when it covers every one of them, so the extra tenant tables
-         * go into [additionalTenants]. They are constrained within each permission rather
-         * than across all of them, so two permissions cannot be combined into a row whose
-         * tenants belong to neither on its own.
-         */
+        /** The condition restricting a row to what [permissions] cover. */
         fun createPermissionConditions(
             permissions: List<ResourcePermission>,
             tenants: Tenants,
             resourceGroups: ResourceGroups? = null,
             environments: Environments? = null,
-            additionalTenants: List<Tenants> = emptyList(),
         ): Condition {
             // Deny by default: an empty permission set grants no visibility.
             if (permissions.isEmpty()) {
@@ -62,9 +52,7 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
                 var condition: Condition = DSL.trueCondition()
 
                 if (!permission.tenant.wildcard && permission.tenant.tenant != null) {
-                    (listOf(tenants) + additionalTenants).forEach {
-                        condition = condition.and(it.NAME.eq(permission.tenant.tenant))
-                    }
+                    condition = condition.and(tenants.NAME.eq(permission.tenant.tenant))
                 }
 
                 if (resourceGroups != null && !permission.resourceGroup.wildcard && permission.resourceGroup.resourceGroup != null) {

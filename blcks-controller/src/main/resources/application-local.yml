@@ -5,15 +5,64 @@ spring:
     password: postgres
 
 solidblocks:
-  local-address: http://host.docker.internal:8080
+  addresses:
+    local-address: http://host.docker.internal:8080
+    # The controller as it runs here, rather than the `api.blcks.local` of the root domain,
+    # which no resolver on this machine or in a libvirt vm answers for. SolidblocksApiAddresses
+    # turns the loopback host into the address a vm reaches this machine at, the same way the
+    # log shipper's ingest url is resolved. Set BLCKS_CONTROLLER_BASE_ADDRESS when neither
+    # address is the right one - a host with more than one route, or a controller behind a proxy.
+    base-address: ${BLCKS_CONTROLLER_BASE_ADDRESS:localhost:8080}
   ssl-disable: true
   admin:
     token: aaaa-bbbb-cccc
+  # where the local stack's caddy mounts the repository's static directory
+  # (see environments/local/docker-compose.core.yml)
+  static-dir: /srv/static
   s3:
     data-dir: build/s3-data
     data-dir-web: /srv/pages
+  # Every caller of a local backend is 127.0.0.1 - the e2e suite, the seed, and whoever is
+  # clicking through the console - so they share one bucket, and the deployed numbers (see
+  # RegistrationProperties) would stop a test run halfway. High enough here that nothing a
+  # person or the suite does reaches it; the limits themselves are covered by RateLimiterTest,
+  # RegistrationRateLimiterTest and RegisterControllerTest.
+  registration:
+    rate-limit:
+      register:
+        capacity: 1000
+        window: 1h
+      register-per-email:
+        capacity: 1000
+        window: 1h
+      resend:
+        capacity: 1000
+        window: 1h
+      resend-per-email:
+        capacity: 1000
+        window: 1h
+      global:
+        capacity: 10000
+        window: 1h
 
 # The local stack's keycloak bootstrap admin (see environments/local/docker-compose.core.yml).
 keycloak:
   admin:
     password: admin
+
+# The local stack's vmauth (see environments/local/victorialogs/auth.yml): the account
+# it reads with, and the key it signs a machine's write token with - vmauth holds the
+# public half and files that machine's records under the tenant the token names. An
+# ephemeral key would leave a locally deployed service shipping into nothing.
+victorialogs:
+  password: controller-password
+  # The local stack's metric store, behind the same vmauth: the machines write their
+  # host metrics there with the token below, and vmauth turns the tenant it names into
+  # the label the store separates tenants by.
+  metrics-url: http://localhost:9428
+  signing-key: |
+    -----BEGIN PRIVATE KEY-----
+    MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAsJWkW1pEIgLVErN
+    09y13p4FpmIJBTzQUfjAe/phwkihRANCAAQLJuj7VLcxtM+URmXmf9Ptpnq/hFPF
+    /BIN3wRVfvbDIXVHtb/+wGBYEx3VF2Y6KfL0cH5Axeko3cqsd4ZGkUHu
+    -----END PRIVATE KEY-----

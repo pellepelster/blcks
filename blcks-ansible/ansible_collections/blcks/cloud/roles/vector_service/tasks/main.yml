@@ -1,0 +1,219 @@
+---
+# The Kotlin role wrapper can only pass string variables, so a caller from there hands
+# the endpoints over as JSON; a playbook passes a plain list.
+- name: Normalize the scraped endpoints
+  ansible.builtin.set_fact:
+    vector_service_scrape_endpoints_normalized: >-
+      {{ (vector_service_scrape_endpoints | from_json) if vector_service_scrape_endpoints is string
+         else vector_service_scrape_endpoints }}
+
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the vector_service role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+# The Kotlin role wrapper can only pass string variables, so a caller from there
+# hands the unit list over as JSON; a playbook passes a plain list.
+- name: Normalize the unit list
+  ansible.builtin.set_fact:
+    vector_service_units_normalized: >-
+      {{ (vector_service_units | from_json) if vector_service_units is string
+         else vector_service_units }}
+
+# An empty list would deploy a shipper that comes up healthy and ships nothing;
+# a unit name that is not one lands in the journalctl match unquoted.
+- name: Ensure the units are systemd service units
+  ansible.builtin.assert:
+    that:
+      - vector_service_units_normalized | length > 0
+      - vector_service_units_normalized | select('match', '^[a-zA-Z0-9@:._-]+\.service\Z') | list | length
+        == vector_service_units_normalized | length
+    fail_msg: >-
+      vector_service_units must name at least one unit, each ending in .service
+      (found {{ vector_service_units_normalized }})
+
+# Log files shipped beside the journal, in the same two forms as the units.
+- name: Normalize the file list
+  ansible.builtin.set_fact:
+    vector_service_log_files_normalized: >-
+      {{ (vector_service_log_files | from_json) if vector_service_log_files is string
+         else vector_service_log_files }}
+
+# A relative pattern would resolve against whatever directory the shipper was
+# started in, which is not a directory anybody chose.
+- name: Ensure the shipped files are absolute patterns
+  ansible.builtin.assert:
+    that:
+      - vector_service_log_files_normalized | select('match', '^/') | list | length
+        == vector_service_log_files_normalized | length
+    fail_msg: >-
+      vector_service_log_files must be absolute path patterns
+      (found {{ vector_service_log_files_normalized }})
+
+# Records read from a file carry a unit like the journal's do, so one query reads
+# both. The caller names it, or it is the single shipped unit - which is where
+# such a file comes from when a service has only one.
+- name: Determine the unit label for the shipped files
+  ansible.builtin.set_fact:
+    vector_service_log_files_unit_effective: >-
+      {{ vector_service_log_files_unit if vector_service_log_files_unit | length > 0
+         else (vector_service_units_normalized[0]
+               if vector_service_units_normalized | length == 1 else '-') }}
+
+# Every record is labelled with them, and an empty one would silently file the
+# logs under a stream nothing queries.
+- name: Ensure the resource ids are set
+  ansible.builtin.assert:
+    that:
+      - vector_service_tenant_resource_id | length > 0
+      - vector_service_environment_resource_id | length > 0
+      - vector_service_service_resource_id | length > 0
+      - vector_service_deployment_resource_id | length > 0
+      - vector_service_server_resource_id | length > 0
+    fail_msg: the tenant, environment, service, deployment and server resource ids must all be set
+
+- name: Ensure the write token is set
+  ansible.builtin.assert:
+    that:
+      - vector_service_victorialogs_token | length > 0
+    fail_msg: vector_service_victorialogs_token must carry the machine's write token
+    quiet: true
+
+# The same role told the shipper must be absent: it stops shipping, and none of
+# the install and converge below runs.
+- name: Remove the Vector shipper
+  ansible.builtin.include_tasks: absent.yml
+  when: vector_service_undeploy | bool
+
+- name: Install Vector
+  when: not (vector_service_undeploy | bool)
+  become: true
+  block:
+    - name: Ensure the apt keyring directory exists
+      ansible.builtin.file:
+        path: "{{ vector_service_apt_keyring | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the Vector apt signing key
+      ansible.builtin.get_url:
+        url: "{{ vector_service_apt_key_url }}"
+        dest: "{{ vector_service_apt_keyring }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Written directly rather than through apt_repository, which shells out to gpg
+    # or apt-key and fails on an image that ships neither - the debian cloud image
+    # the libvirt machines boot does not.
+    - name: Add the Vector apt repository
+      ansible.builtin.copy:
+        content: "deb [signed-by={{ vector_service_apt_keyring }}] {{ vector_service_apt_repository }} stable vector-0\n"
+        dest: /etc/apt/sources.list.d/vector.list
+        owner: root
+        group: root
+        mode: "0644"
+      register: vector_service_repository
+
+    # The install below reuses a package list up to an hour old, which would not
+    # know the repository that was just added.
+    - name: Refresh the package lists for the new repository
+      ansible.builtin.apt:
+        update_cache: true
+      when: vector_service_repository is changed
+
+    # Installed natively rather than as a container: the journald source runs the
+    # host's journalctl, which a container would have to bind mount together with
+    # the libraries it links - the vector_controller role's reason for shipping
+    # files only.
+    - name: Install the pinned Vector release
+      ansible.builtin.apt:
+        name: "vector={{ vector_service_version }}"
+        update_cache: true
+        cache_valid_time: 3600
+        allow_downgrade: true
+
+    # The package's vector user may only read the journal as a member of the group
+    # systemd grants it to. A shipped log file belongs to whoever wrote it, so the
+    # caller names the group that may read it and the user joins that too - the
+    # same problem the journal has, answered the same way.
+    - name: Let the vector user read the journal and the shipped files
+      ansible.builtin.user:
+        name: vector
+        groups: "{{ ['systemd-journal'] + ([vector_service_log_files_group] if vector_service_log_files_group | length > 0 else []) }}"
+        append: true
+      register: vector_service_user
+
+    # The package ships neither the directory nor anything that creates it, and the
+    # unit's validation refuses to start without a writable one.
+    - name: Ensure the data directory exists
+      ansible.builtin.file:
+        path: "{{ vector_service_data_dir }}"
+        state: directory
+        owner: vector
+        group: vector
+        mode: "0750"
+
+    - name: Ensure the configuration directory exists
+      ansible.builtin.file:
+        path: "{{ vector_service_config_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the Vector configuration
+      ansible.builtin.template:
+        src: vector.yaml.j2
+        dest: "{{ vector_service_config_dir }}/vector.yaml"
+        owner: root
+        group: vector
+        mode: "0640"
+      # the rendered file carries the write token
+      no_log: true
+      register: vector_service_config
+
+    # What the unit runs before starting, run here first as the same user: a failure
+    # then reports what is wrong instead of systemd's "control process exited".
+    # As root, not as the vector user: escalating from root to an unprivileged
+    # account needs acl or a world readable tmpdir, which the images do not all
+    # have. What is user specific - reading the journal, writing the data dir -
+    # the unit's own ExecStartPre validates as vector when it starts below.
+    - name: Validate the Vector configuration
+      ansible.builtin.command:
+        argv:
+          - vector
+          - validate
+          - "{{ vector_service_config_dir }}/vector.yaml"
+      register: vector_service_validation
+      changed_when: false
+      failed_when: false
+      # the output may quote the configuration, write token included
+      no_log: true
+
+    - name: Report an invalid Vector configuration
+      ansible.builtin.fail:
+        msg: >-
+          the Vector configuration is invalid:
+          {{ (vector_service_validation.stdout ~ '\n' ~ vector_service_validation.stderr)
+             | replace(vector_service_victorialogs_token, '***') }}
+      when: vector_service_validation.rc != 0
+
+    - name: Enable and start Vector
+      ansible.builtin.systemd:
+        name: vector.service
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    # A changed group membership only applies to a fresh process, like the config.
+    - name: Restart Vector to apply configuration changes
+      ansible.builtin.systemd:
+        name: vector.service
+        state: restarted
+      when: vector_service_config is changed or vector_service_user is changed

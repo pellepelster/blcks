@@ -1,5 +1,13 @@
 package de.solidblocks.cloud.model.tenants
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.LogsAccountId
+import de.solidblocks.base.entities.ResourceGroupId
+import de.solidblocks.base.entities.ResourceGroupName
+import de.solidblocks.base.entities.ResourceGroupResourceId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
@@ -7,17 +15,8 @@ import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -65,10 +64,10 @@ class TenantsRepository(
     ) = dsl
         .selectFrom(
             TENANTS
-                .leftJoin(entityHealthRepository.latestHealth)
-                .on(TENANTS.ID.eq(entityHealthRepository.latestHealthEntity()))
-                .leftJoin(entityStatusRepository.latestStatus)
-                .on(TENANTS.ID.eq(entityStatusRepository.latestStatusEntity())),
+                .leftJoin(entityHealthRepository.latestPerEntity(TENANTS.ID))
+                .on(DSL.trueCondition())
+                .leftJoin(entityStatusRepository.latestPerEntity(TENANTS.ID))
+                .on(DSL.trueCondition()),
         ).where(
             DSL
                 .noCondition()
@@ -83,6 +82,7 @@ class TenantsRepository(
                 id = TenantId(tenant),
                 name = TenantName(it.get(TENANTS.NAME)!!),
                 resourceId = TenantResourceId(it.get(TENANTS.RESOURCE_ID)!!),
+                logsAccountId = LogsAccountId(it.get(TENANTS.LOGS_ACCOUNT_ID)!!),
                 resourceGroups = emptyList(),
                 health = entityHealthRepository.toHealthOrDefault(it, tenant),
                 status = entityStatusRepository.toStatusOrDefault(it, tenant, TenantStatus.unknown),
@@ -121,10 +121,11 @@ class TenantsRepository(
                 ).orderBy(RESOURCE_GROUPS.NAME.asc())
                 .fetch()
                 .groupBy({ it.get(RESOURCE_GROUPS.TENANT)!! }) {
-                    NamedResourceEntityReference(
+                    ResourceGroupEntityReference(
                         ResourceGroupId(it.get(RESOURCE_GROUPS.ID)!!),
                         ResourceGroupResourceId(it.get(RESOURCE_GROUPS.RESOURCE_ID)!!),
                         ResourceGroupName(it.get(RESOURCE_GROUPS.NAME)!!),
+                        it.toTenantEntityReference(),
                     )
                 }
 
@@ -144,11 +145,7 @@ class TenantsRepository(
                 ).orderBy(ENVIRONMENTS.NAME.asc())
                 .fetch()
                 .groupBy({ it.get(ENVIRONMENTS.TENANT)!! }) {
-                    NamedResourceEntityReference(
-                        EnvironmentId(it.get(ENVIRONMENTS.ID)!!),
-                        EnvironmentResourceId(it.get(ENVIRONMENTS.RESOURCE_ID)!!),
-                        EnvironmentName(it.get(ENVIRONMENTS.NAME)!!),
-                    )
+                    it.toEnvironmentEntityReference()
                 }
 
         return tenants.map {

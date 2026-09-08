@@ -3,6 +3,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { FormControl } from '@angular/forms';
 
 import { ConfigurationOption, ErrorMessageResponse } from '../../api';
+import { Translations } from '../../i18n';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { CustomControlInputs } from './custom-control';
 import { CustomControlRegistry } from './custom-control-registry';
@@ -19,6 +20,9 @@ import { CustomControlRegistry } from './custom-control-registry';
   templateUrl: './custom-control-host.html',
 })
 export class CustomControlHost {
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+
   private readonly registry = inject(CustomControlRegistry);
   private readonly formModel = inject(DynamicFormModel, { optional: true });
 
@@ -28,6 +32,11 @@ export class CustomControlHost {
   readonly errors = input<ErrorMessageResponse[]>([]);
 
   protected readonly component = computed(() => this.registry.resolve(this.option().type));
+
+  /** Names the type nothing was registered for, so the gap says which control is missing. */
+  protected readonly noControl = computed(() =>
+    this.translations.format(this.t().dynamicForm.noCustomControl, { type: this.option().type }),
+  );
 
   protected readonly inputs = computed<Record<string, unknown>>(() => {
     const inputs: CustomControlInputs = {

@@ -24,7 +24,7 @@ class CaddyManagerIntegrationTest {
         @Container
         @JvmStatic
         val caddy: GenericContainer<*> =
-            GenericContainer("caddy:latest")
+            GenericContainer("caddy:2.11")
                 .withCommand(
                     "sh",
                     "-c",
@@ -100,8 +100,10 @@ class CaddyManagerIntegrationTest {
                 )
 
         response.statusCode() shouldBe 308
+        // {http.request.host} is the host without the port, so the redirect points at
+        // standard https - in production that is where the certificate is served
         response.headers().firstValue("Location").orElse(null) shouldBe
-            "https://${caddy.host}:${caddy.getMappedPort(80)}/some/path?a=b"
+            "https://${caddy.host}/some/path?a=b"
     }
 
     @Test

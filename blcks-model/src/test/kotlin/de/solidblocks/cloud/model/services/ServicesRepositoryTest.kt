@@ -1,13 +1,17 @@
 package de.solidblocks.cloud.model.services
 
+import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.ServiceName
+import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.EntityHealthRepository
@@ -17,6 +21,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.jooq.DSLContext
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -30,6 +35,7 @@ class ServicesRepositoryTest
         private val repository: ServicesRepository,
         private val entityHealthRepository: EntityHealthRepository,
         private val entityStatusRepository: EntityStatusRepository,
+        private val dsl: DSLContext,
     ) {
         @Test
         fun `get surfaces the latest health and status, defaulting to unknown`(modelTestbed: ModelTestbed) {
@@ -50,6 +56,30 @@ class ServicesRepositoryTest
                 it.health.status shouldBe HealthStatus.unhealthy
                 it.status.status shouldBe ServiceStatus.error
             }
+        }
+
+        @Test
+        fun `get takes the newest health of its own service, tie-breaking by insertion order`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+            val other = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+
+            entityHealthRepository.updateStatus(other.id, HealthStatus.unhealthy)
+
+            // One timestamp for both rows, so only the time-ordered UUIDv7 id can order them.
+            val timestamp = modelNow()
+            listOf(HealthStatus.unhealthy, HealthStatus.healthy).forEach {
+                dsl
+                    .insertInto(ENTITY_HEALTH)
+                    .columns(ENTITY_HEALTH.ID, ENTITY_HEALTH.ENTITY, ENTITY_HEALTH.STATUS, ENTITY_HEALTH.TIMESTAMP)
+                    .values(newId(), service.id.uuid, it.name, timestamp)
+                    .execute()
+            }
+
+            repository.get(service.id, adminPermissions())!!.health.status shouldBe HealthStatus.healthy
+            repository.get(other.id, adminPermissions())!!.health.status shouldBe HealthStatus.unhealthy
         }
 
         @Test
@@ -86,28 +116,72 @@ class ServicesRepositoryTest
         }
 
         @Test
-        fun `markDeleted hides the service`(modelTestbed: ModelTestbed) {
+        fun `markDeleted hides the service and says when it went`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val resourceGroup =
                 modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
             val service = repository.create(resourceGroup.id, randomName("service"), "docker", adminPermissions())
 
-            repository.markDeleted(service.id, adminPermissions()) shouldBe true
+            repository.markDeleted(service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
 
             repository.get(service.id, adminPermissions()).shouldBeNull()
-            repository.get(service.name, adminPermissions(), showDeleted = true).shouldNotBeNull()
+            repository
+                .get(service.name, adminPermissions(), showDeleted = true)
+                .shouldNotBeNull()
+                .deleted
+                .shouldNotBeNull()
         }
 
         @Test
-        fun `markDeleted rejects a service with an active deployment`(modelTestbed: ModelTestbed) {
+        fun `markDeleted answers not found for a service outside the permissions`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 1)
+            val other = modelTestbed.tenantFixture().tenant
 
-            shouldThrow<IllegalStateException> {
-                repository.markDeleted(fixture.service.id, adminPermissions())
-            }
+            repository.markDeleted(fixture.service.id, tenantPermissions(other.name)) shouldBe ServiceDeleteResult.NotFound
+
+            repository
+                .get(fixture.service.id, adminPermissions())
+                .shouldNotBeNull()
+                .deleted
+                .shouldBeNull()
+        }
+
+        @Test
+        fun `markDeleted refuses a service with an active deployment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deployed
 
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        /** A link is what another service was configured with; the foreign key cannot see `deleted`. */
+        @Test
+        fun `markDeleted refuses a service another service links to`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val source = repository.create(fixture.resourceGroup.id, randomName("source"), "docker", adminPermissions())
+            modelTestbed.serviceLinksRepository.link(source.id, fixture.tenant.id, 0, listOf(fixture.service.id))
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Linked
+
+            repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        /** A domain is the tenant's and merely served by the service, so it outlives it, unassigned. */
+        @Test
+        fun `markDeleted drops the domains the service served`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val domain = modelTestbed.domainsRepository.create(fixture.tenant.id, "example.com", adminPermissions())
+            modelTestbed.domainsRepository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
+
+            modelTestbed.domainsRepository
+                .get(domain.id, adminPermissions())
+                .shouldNotBeNull()
+                .assignment
+                .shouldBeNull()
         }
 
         @Test
@@ -161,11 +235,7 @@ class ServicesRepositoryTest
             val created =
                 repository.create(resourceGroup.id, randomName("service"), "postgresql", adminPermissions(), configuration)
 
-            val stored =
-                repository.configurationRepository.latestMap(
-                    ServicesRepository.CONFIGURATION,
-                    created.id,
-                )
+            val stored = repository.configurationRepository.read(created.id)
             stored.shouldNotBeNull()
             stored shouldBe configuration
         }
@@ -183,6 +253,72 @@ class ServicesRepositoryTest
         }
 
         @Test
+        fun `getConfiguration reads the configuration as of a version`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+            val second = repository.update(service.id, mapOf("foo" to "yolo"), adminPermissions())!!.configurationVersion!!
+
+            repository.getConfiguration(service.id, adminPermissions(), 0) shouldBe mapOf("foo" to "bar")
+            repository.getConfiguration(service.id, adminPermissions(), second) shouldBe mapOf("foo" to "yolo")
+        }
+
+        @Test
+        fun `getConfiguration without a version reads the newest one`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+            repository.update(service.id, mapOf("foo" to "yolo"), adminPermissions())
+
+            repository.getConfiguration(service.id, adminPermissions()) shouldBe mapOf("foo" to "yolo")
+        }
+
+        /** Exact match: every version stores a full document, so an unknown version is null. */
+        @Test
+        fun `getConfiguration returns null for a version that does not exist`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+
+            repository.getConfiguration(service.id, adminPermissions(), 99).shouldBeNull()
+        }
+
+        @Test
+        fun `a service is born at version 0 with its configuration as the version 0 document`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+
+            val configured =
+                repository.create(group.id, randomName("service"), "docker", adminPermissions(), mapOf("foo" to "bar"))
+            val bare = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+
+            configured.version shouldBe 0
+            repository.getConfiguration(configured.id, adminPermissions(), 0) shouldBe mapOf("foo" to "bar")
+            bare.version shouldBe 0
+            repository.getConfiguration(bare.id, adminPermissions(), 0) shouldBe emptyMap()
+        }
+
+        @Test
+        fun `an update bumps the service's version`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
+            val group =
+                modelTestbed.resourceGroupsRepository.create(tenant.id, randomName("resource-group"), adminPermissions())
+            val service = repository.create(group.id, randomName("service"), "docker", adminPermissions())
+
+            repository.update(service.id, mapOf("foo" to "bar"), adminPermissions())!!.configurationVersion shouldBe 1
+            repository.update(service.id, mapOf("foo" to "yolo"), adminPermissions())!!.configurationVersion shouldBe 2
+
+            repository.get(service.id, adminPermissions())!!.version shouldBe 2
+        }
+
+        @Test
         fun `update leaves the name untouched`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             val group =
@@ -192,8 +328,9 @@ class ServicesRepositoryTest
 
             val updated = repository.update(service.id, mapOf("image" to "nginx"), adminPermissions())!!
 
-            updated.id shouldBe service.id
-            updated.name.name shouldBe name
+            updated.configurationVersion shouldBe 1
+            updated.service.id shouldBe service.id
+            updated.service.name.name shouldBe name
             repository.get(service.id, adminPermissions())?.name?.name shouldBe name
         }
 
@@ -207,7 +344,8 @@ class ServicesRepositoryTest
 
             val updated = repository.update(service.id, null, adminPermissions())!!
 
-            repository.getConfiguration(updated.id, adminPermissions()) shouldBe configuration
+            updated.configurationVersion shouldBe null
+            repository.getConfiguration(updated.service.id, adminPermissions()) shouldBe configuration
         }
 
         @Test

@@ -7,7 +7,7 @@ import { ConfigOption } from './config-option';
 
 /**
  * One story per backend `ConfigurationOption` type, each rendered through the
- * real {@link ConfigOption} renderer with a pre-populated value: text, secret,
+ * real {@link ConfigOption} renderer with a pre-populated value: text,
  * number, all four choice displays, list, keyvalue and an (unregistered)
  * custom option.
  */
@@ -68,18 +68,6 @@ export const Text: Story = optionStory(
     readonly: false,
   },
   'db-primary',
-);
-
-export const Secret: Story = optionStory(
-  {
-    type: 'secret',
-    attribute: 'password',
-    title: 'Password',
-    description: 'Masked text input.',
-    required: true,
-    readonly: false,
-  },
-  'hunter2',
 );
 
 export const Number: Story = optionStory(

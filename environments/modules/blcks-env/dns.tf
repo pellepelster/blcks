@@ -37,8 +37,8 @@ resource "hcloud_zone_rrset" "ipv6" {
   }]
 }
 
-# The servers' private addresses, published under the "internal" label so both
-# sides address each other by name. The addresses only route inside the
+# The logs server's private address, published under the "internal" label so the
+# controller side addresses it by name. The address only routes inside the
 # environment's private network. No AAAA: hcloud private networks are IPv4 only.
 #
 # Note that these records create the node "internal.<zone>", below which the
@@ -46,9 +46,28 @@ resource "hcloud_zone_rrset" "ipv6" {
 # name.
 locals {
   internal_dns_records = var.dns_zone == "" ? {} : {
-    "controller.internal" = local.controller_private_ipv4
-    "logs.internal"       = local.logs_private_ipv4
+    "logs.internal" = local.logs_private_ipv4
   }
+
+  # the log store's public name, what its certificate is issued for; the bare
+  # address stands in without a zone, with a certificate from caddy's own ca
+  logs_hostname    = var.dns_zone == "" ? hcloud_primary_ip.logs_ipv4.ip_address : "logs.${var.dns_zone}"
+  victorialogs_url = "https://${local.logs_hostname}:9428"
+}
+
+# The logs server's public address under its own name, outside the wildcard:
+# the platform's machines ship their logs here over tls, from wherever they are.
+resource "hcloud_zone_rrset" "logs_ipv4" {
+  count = var.dns_zone == "" ? 0 : 1
+
+  zone = data.hcloud_zone.this[0].id
+  name = "logs"
+  type = "A"
+  ttl  = var.dns_ttl
+
+  records = [{
+    value = hcloud_primary_ip.logs_ipv4.ip_address
+  }]
 }
 
 resource "hcloud_zone_rrset" "internal_ipv4" {

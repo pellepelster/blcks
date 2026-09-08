@@ -1,0 +1,37 @@
+<blcks-resource-list-page
+  [title]="t().services.list.title"
+  [subtitle]="t().services.list.subtitle"
+  [loading]="services.loading()"
+  [error]="services.error()"
+  [empty]="services.value().length === 0"
+  [errorText]="t().services.list.errorText"
+  [emptyText]="t().services.list.emptyText"
+>
+  <a pageAction routerLink="/services/create" class="btn btn-primary">
+    + {{ t().services.list.action }}
+  </a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.environments }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (service of services.value(); track service.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/services', service.type, service.id]"
+          >
+            {{ service.name }}
+          </a>
+        </td>
+        <td class="text-secondary">{{ service.type | serviceTypeLabel }}</td>
+        <!-- What the rollouts report, not the service entity's own pair, which is a constant. -->
+        <td blcksServiceEnvironmentsCell [environments]="service.environmentStatus"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-page>

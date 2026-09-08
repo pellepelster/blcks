@@ -1,10 +1,8 @@
 package de.solidblocks.cloud.backend.status
 
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.model.entities.logText
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.ServerStatus
@@ -15,16 +13,9 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTest
 class EntityStatusServiceTest
     @Autowired
     constructor(
@@ -46,7 +37,7 @@ class EntityStatusServiceTest
 
             val entries = statusChanges(tenant)
             entries shouldHaveSize 1
-            entries.first().line shouldBe "${tenant.logText()} status changed from ok to error"
+            entries.first().line shouldBe "provisioner for ${tenant.logText()} status changed from ok to error"
         }
 
         @Test
@@ -91,6 +82,26 @@ class EntityStatusServiceTest
         }
 
         @Test
+        fun `records a transition into a pending status with info severity`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, TenantStatus.ok)
+            entityStatusService.updateStatus(tenant, TenantStatus.pending)
+
+            statusChanges(tenant).first().severity shouldBe ActivityLogSeverity.info
+        }
+
+        @Test
+        fun `records a transition into a working status with info severity`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            entityStatusService.updateStatus(tenant, TenantStatus.pending)
+            entityStatusService.updateStatus(tenant, TenantStatus.working)
+
+            statusChanges(tenant).first().severity shouldBe ActivityLogSeverity.info
+        }
+
+        @Test
         fun `records a recovery as an informational entry`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
@@ -99,7 +110,7 @@ class EntityStatusServiceTest
 
             val entry = statusChanges(tenant).first()
             entry.severity shouldBe ActivityLogSeverity.info
-            entry.line shouldBe "${tenant.logText()} status changed from error to ok"
+            entry.line shouldBe "provisioner for ${tenant.logText()} status changed from error to ok"
         }
 
         @Test
@@ -108,7 +119,7 @@ class EntityStatusServiceTest
             val server = fixture.server
 
             entityStatusService.updateStatus(server, ServerStatus.pending)
-            entityStatusService.updateStatus(server, ServerStatus.ok)
+            entityStatusService.updateStatus(server, ServerStatus.idle)
 
             val entry =
                 activityLogService
@@ -116,7 +127,7 @@ class EntityStatusServiceTest
                     .entries
                     .first { it.line.contains("status changed") }
 
-            entry.line shouldBe "${server.logText()} status changed from pending to ok"
+            entry.line shouldBe "provisioner for ${server.logText()} status changed from pending to idle"
             entry.server?.id shouldBe server.id
             entry.environment?.id shouldBe fixture.environment.id
             entry.tenant?.id shouldBe fixture.tenant.id

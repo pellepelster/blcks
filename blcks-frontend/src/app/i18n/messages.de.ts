@@ -2,27 +2,20 @@ import { plural } from './message-format';
 import type { Messages } from './messages.en';
 
 /**
- * German catalog. The `: Messages` annotation is what makes a missing or misspelled
- * key fail the build - keep it. Nouns are capitalized; `Server` is invariant in the
- * plural, so both forms are spelled out rather than relying on the `other` fallback.
+ * The German catalog. The `: Messages` annotation makes a missing or misspelled key fail the build,
+ * so keep it. Nouns are capitalized, and `Server` is invariant in the plural, so both forms are
+ * spelled out rather than left to the `other` fallback.
  *
- * The reader is addressed informally (`du`, `dein`), never with the formal `Sie`.
- * Infrastructure terms stay English - Service, Deployment, Domain, Page, Workspace -
- * matching how German developers talk about them.
+ * The reader is addressed informally (`du`, `dein`), never with `Sie`. Infrastructure terms stay
+ * English - Service, Deployment, Domain, Page. The tenant's own account is `Konto`.
  */
 export const de: Messages = {
   common: {
-    chart: {
-      view: 'Ansicht',
-      chart: 'Diagramm',
-      table: 'Tabelle',
-      time: 'Zeit',
-      total: 'Gesamt',
-    },
     loading: 'Wird geladen…',
     cancel: 'Abbrechen',
     close: 'Schließen',
-    actions: 'Aktionen',
+    yes: 'Ja',
+    no: 'Nein',
     add: 'Hinzufügen',
     remove: 'Entfernen',
     delete: 'Löschen',
@@ -32,6 +25,7 @@ export const de: Messages = {
     select: 'Auswählen…',
     back: 'Zurück',
     continue: 'Weiter',
+    refresh: 'Aktualisieren',
     checking: 'Wird geprüft…',
     list: {
       errorText: 'Daten konnten nicht geladen werden.',
@@ -40,14 +34,18 @@ export const de: Messages = {
     column: {
       name: 'Name',
       status: 'Status',
-      // Not "Zustand": that reads as a synonym of Status, and the two sit as
-      // adjacent columns. Health is the runtime check, Status the lifecycle.
+      provisionerStatus: 'Provisioner-Status',
       health: 'Verfügbarkeit',
       type: 'Typ',
       value: 'Wert',
       created: 'Erstellt',
       updated: 'Aktualisiert',
+      version: 'Version',
+      environment: 'Umgebung',
+      environments: 'Umgebungen',
     },
+    deployedIn: 'Ausgerollt in',
+    notDeployed: 'Noch nirgends ausgerollt.',
     pagination: {
       label: 'Seitennavigation',
       previous: 'Zurück',
@@ -56,9 +54,27 @@ export const de: Messages = {
     validation: {
       required: 'Dieses Feld ist erforderlich.',
       invalid: 'Ungültiger Wert.',
+      tooShort: 'Mindestens {min} Zeichen.',
+      tooLong: 'Höchstens {max} Zeichen.',
+      tooSmall: 'Mindestens {min}.',
+      tooLarge: 'Höchstens {max}.',
+    },
+    copyButton: {
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      select: 'Auswählen',
+      copyLabel: '{label} kopieren',
+      selectLabel: '{label} auswählen',
+    },
+    secret: {
+      show: 'Anzeigen',
+      hide: 'Verbergen',
+      showLabel: '{label} anzeigen',
+      hideLabel: '{label} verbergen',
     },
     statusValue: {
       ok: 'ok',
+      idle: 'ruhend',
       working: 'in Arbeit',
       pending: 'ausstehend',
       error: 'Fehler',
@@ -71,8 +87,16 @@ export const de: Messages = {
       expired: 'abgelaufen',
     },
     // Phrased as availability, to match the Verfügbarkeit column heading.
+    serviceTitle: '{type}-Service {name} Version {version}',
+    serviceListTitle: '{type}-Services',
+    serviceType: {
+      'java-spring': 'Java Spring',
+      'postgresql-standalone': 'PostgreSQL',
+      pages: 'Pages',
+    },
     healthValue: {
       healthy: 'verfügbar',
+      not_checked: 'nicht geprüft',
       unhealthy: 'nicht verfügbar',
       unknown: 'unbekannt',
       OK: 'OK',
@@ -83,8 +107,14 @@ export const de: Messages = {
   sideBar: {
     section: 'Navigation',
     home: 'Start',
+    services: 'Services',
     pages: 'Pages',
     domains: 'Domains',
+    deployments: 'Deployments',
+    servers: 'Server',
+    environments: 'Umgebungen',
+    javaSpring: 'Java Spring',
+    postgresql: 'PostgreSQL',
     activityLog: 'Protokoll',
     logout: 'Abmelden',
   },
@@ -92,20 +122,29 @@ export const de: Messages = {
     register: 'Registrieren',
     registerTitle: 'Konto erstellen',
     registerText:
-      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltetes PostgreSQL und Keycloak oder bringe eigene Workloads mit - auf deinen eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und deine Daten gehören dir: Exportiere jederzeit alles und geh, wann immer du willst. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
+      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltete PostgreSQL-Datenbanken oder bringe eigene Workloads mit - auf deinen eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und deine Daten gehören dir: Exportiere jederzeit alles und geh, wann immer du willst. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
     loginText: 'Melde dich an, wenn du bereits ein Konto hast.',
   },
   home: {
-    title: 'Workspace',
+    title: 'Konto',
     subtitle:
-      'Dein Workspace auf einen Blick: die Services, die du betreibst, und die Domains, unter denen sie erreichbar sind.',
+      'Ein Service sagt, was läuft. Eine Umgebung sagt, wo es läuft. Ein Deployment bringt eine Version eines Services in eine Umgebung und hält sie in Betrieb.',
   },
   register: {
     title: 'Registrieren',
-    success: '{name} ({email}) wurde registriert.',
+    success:
+      '{name} ({email}) wurde registriert. Folge dem Link in der E-Mail, um dein Passwort zu setzen.',
+    mailPending:
+      '{name} ({email}) wurde registriert, aber die E-Mail mit dem Aktivierungslink konnte nicht gesendet werden. Fordere sie unten erneut an.',
+    noMail: 'Keine E-Mail bekommen? Fordere sie erneut an:',
+    resend: 'E-Mail erneut senden',
+    resending: 'Wird gesendet…',
+    resent: 'Wenn die Adresse darauf wartet, ist der Aktivierungslink unterwegs.',
+    resendFailed: 'Die E-Mail konnte nicht angefordert werden.',
     name: 'Name',
+    nameHint: 'Der Name bestimmt die Adresse aller Services, die keine eigene Domain verwenden:',
     email: 'E-Mail',
     submit: 'Registrieren',
     submitting: 'Wird gesendet…',
@@ -115,7 +154,7 @@ export const de: Messages = {
   activityLog: {
     list: {
       title: 'Protokoll',
-      subtitle: 'Verfolge, was sich in diesem Workspace geändert hat, neueste zuerst.',
+      subtitle: 'Verfolge, was sich in diesem Konto geändert hat, neueste zuerst.',
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
@@ -125,40 +164,147 @@ export const de: Messages = {
         message: 'Log',
       },
     },
+    severity: {
+      info: 'Info',
+      warning: 'Warnung',
+      error: 'Fehler',
+    },
+    service: {
+      subtitle:
+        'Was sich an diesem Service und an jedem seiner Deployments geändert hat, neueste zuerst.',
+      allEnvironments: 'alle',
+    },
+    deployment: {
+      subtitle: 'Was sich an diesem Deployment geändert hat, neueste zuerst.',
+    },
+    server: {
+      subtitle: 'Was sich an diesem Server geändert hat, neueste zuerst.',
+    },
+  },
+  environments: {
+    listOverview: {
+      title: 'Umgebungen',
+      subtitle: 'Orte, an denen deine Services laufen',
+      count: plural({ one: '{count} Umgebung', other: '{count} Umgebungen' }),
+      errorText: 'Umgebungen konnten nicht geladen werden.',
+      emptyText: 'Noch keine Umgebungen.',
+      action: 'Umgebung hinzufügen',
+    },
+    list: {
+      title: 'Umgebungen',
+      subtitle:
+        'Ein Ort in deinem Konto, an dem Services laufen, zum Beispiel default oder staging. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
+      action: 'Umgebung anlegen',
+      errorText: 'Umgebungen konnten nicht geladen werden.',
+      emptyText: 'Noch keine Umgebungen.',
+      column: {
+        resourceId: 'Resource ID',
+      },
+    },
+    add: {
+      title: 'Umgebung anlegen',
+      label: 'Name der Umgebung',
+      description:
+        'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Der Name kann später nicht mehr geändert werden.',
+      submit: 'Umgebung anlegen',
+      submitting: 'Wird angelegt…',
+      invalidFormat:
+        'Muss mit einem Buchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.',
+      failed: 'Die Umgebung konnte nicht angelegt werden.',
+    },
+    view: {
+      subtitle:
+        'Betreibe deine Services an einem eigenen Ort, mit eigenen Servern, Backups, Secrets und Logs.',
+      errorText: 'Die Umgebung konnte nicht geladen werden.',
+    },
   },
   deployments: {
+    delete: {
+      action: 'Löschen…',
+      title: '{service} aus {environment} löschen',
+      intro:
+        'Das löscht den Service aus der Umgebung und zerstört die Maschine, auf der er läuft. Das Löschen läuft im Hintergrund; das Deployment wird bis dahin als „wird gelöscht“ angezeigt.',
+      data: 'Die Daten, die der Service in dieser Umgebung hält, werden mit gelöscht. Exportiere sie vorher, wenn du sie behalten willst.',
+      submit: 'Löschen',
+      submitting: 'Wird gelöscht…',
+      failed: 'Konnte nicht löschen.',
+      deleting: 'wird gelöscht',
+      deleted: 'gelöscht',
+    },
+    view: {
+      subtitle: 'Eine Version eines Services, die in einer Umgebung läuft.',
+      errorText: 'Das Deployment konnte nicht geladen werden.',
+      tab: {
+        logs: 'Logs',
+        metrics: 'Metriken',
+        endpoints: 'Endpunkte',
+        exports: 'Exporte',
+        activityLog: 'Aktivitätsprotokoll',
+      },
+      exports: {
+        description:
+          'Exportiere die Daten dieses Deployments als ZIP-Archiv. Die Vorbereitung dauert eine Weile; das Archiv wird nach einigen Tagen gelöscht.',
+      },
+      logs: {
+        errorText: 'Die Logs konnten nicht geladen werden.',
+        emptyText: 'Keine Logzeilen in den letzten 7 Tagen.',
+        searchPlaceholder: 'Nachrichten durchsuchen…',
+        live: 'Live',
+        deploymentOnly: 'Nur dieses Deployment',
+        column: {
+          version: 'Version',
+          time: 'Zeit',
+          level: 'Level',
+          message: 'Nachricht',
+        },
+      },
+    },
+    listOverview: {
+      title: 'Deployments',
+      subtitle: 'Service-Konfigurationen in Betrieb',
+      count: plural({ one: '{count} Deployment', other: '{count} Deployments' }),
+      errorText: 'Deployments konnten nicht geladen werden.',
+      emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
+      action: 'Neues Deployment',
+    },
     list: {
       title: 'Deployments',
       subtitle:
-        'Rolle eine Service-Konfiguration in einer Umgebung aus, um sie in Betrieb zu nehmen.',
+        'Ein Rollout eines Services in eine Umgebung. Das Deployment hält die Konfigurationsversion, die du ausrollst, und bringt die Maschine, auf der sie läuft. Ein neueres Deployment desselben Services in derselben Umgebung ersetzt das vorherige, das als Historie bleibt.',
       errorText: 'Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
       action: 'Neues Deployment',
       column: {
         service: 'Service',
         version: 'Version',
-        servers: 'Server',
         environment: 'Umgebung',
       },
     },
     wizard: {
       title: 'Neues Deployment',
       subtitle: 'Einen Service in einer Umgebung bereitstellen',
-      errorText: 'Services oder Umgebungen konnten nicht geladen werden.',
+      errorText: 'Die Deployment-Optionen konnten nicht geladen werden.',
       step: {
         service: 'Service',
         version: 'Version',
         environment: 'Umgebung',
+        server: 'Server',
       },
       selectService: 'Service auswählen',
       noServices: 'Keine Services vorhanden. Erstelle zuerst einen Service.',
       selectVersion: 'Version auswählen',
       loadingVersions: 'Versionen werden geladen…',
+      versionsErrorText: 'Die Versionen dieses Services konnten nicht geladen werden.',
       noVersions:
         'Für diesen Service sind keine Konfigurationsversionen gespeichert - die aktuelle Konfiguration wird bereitgestellt.',
       selectEnvironment: 'Umgebung auswählen',
       noEnvironments: 'Keine Umgebungen vorhanden.',
       defaultEnvironment: 'Standard',
+      selectServerType: 'Servertyp für den neuen Server auswählen',
+      noServerTypes: 'Keine Servertypen vorhanden.',
+      currentServer:
+        'Dieser Service ist in dieser Umgebung bereits bereitgestellt und bleibt auf seinem Server:',
+      noServerAssigned: 'Dieses Deployment läuft ohne Server.',
       submit: 'Deployment erstellen',
       failed: 'Deployment konnte nicht erstellt werden.',
     },
@@ -177,11 +323,11 @@ export const de: Messages = {
       count: plural({ one: '{count} Domain', other: '{count} Domains' }),
     },
     view: {
-      subtitle: 'Domain',
+      subtitle: 'Verweist auf einen Service in einer Umgebung.',
       errorText: 'Die Domain konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
-        verify: 'Überprüfung',
+        verify: 'Verifikation',
       },
     },
     add: {
@@ -199,11 +345,94 @@ export const de: Messages = {
       immutable: 'Der Domainname ist unveränderlich.',
     },
     verify: {
-      errorText: 'Der Überprüfungsstand konnte nicht geladen werden.',
-      title: 'Überprüfung',
-      hint: 'Lege diese DNS-Einträge für die Domain an. Das DNS wird regelmäßig erneut geprüft.',
+      errorText: 'Der Verifikationsstand konnte nicht geladen werden.',
+      title: 'Verifikation',
+      hint: 'Lege diese DNS-Einträge für die Domain an. Die Einträge werden regelmäßig erneut geprüft.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
+    },
+  },
+  javaSpring: {
+    list: {
+      title: 'Java Spring',
+      subtitle: 'Füge Java-Spring-Services hinzu, um Spring-Anwendungen auf blcks zu betreiben.',
+      errorText: 'Java-Spring-Services konnten nicht geladen werden.',
+      emptyText: 'Noch keine Java-Spring-Services. Füge deinen ersten hinzu.',
+      action: 'Service hinzufügen',
+    },
+    view: {
+      errorText: 'Der Java-Spring-Service konnte nicht geladen werden.',
+    },
+    endpoints: {
+      errorText: 'Die Endpunkte konnten nicht geladen werden.',
+      servedAt: 'Erreichbar unter',
+      noAddressText: 'Noch keine Adresse. Mache einen Port auf dem Konfigurations-Tab öffentlich.',
+      notDeployedText: 'Dieser Service ist nirgends deployt, es gibt also keine Adresse.',
+    },
+    exports: {
+      description:
+        'Exportiere, was dieser Service hält, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
+    },
+    version: {
+      actions: 'Versionsnavigation',
+      older: 'Ältere Version',
+      newer: 'Neuere Version',
+      current: 'Aktuelle Version',
+      notFound: 'Diese Version gibt es nicht.',
+      errorText: 'Die Versionshistorie konnte nicht geladen werden.',
+    },
+  },
+  postgresql: {
+    list: {
+      title: 'PostgreSQL',
+      subtitle: 'Füge PostgreSQL-Services hinzu, um Datenbanken auf blcks zu betreiben.',
+      errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
+      emptyText: 'Noch keine PostgreSQL-Services. Füge deinen ersten hinzu.',
+      action: 'Service hinzufügen',
+      column: {
+        version: 'Version',
+      },
+    },
+    view: {
+      errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
+    },
+    exports: {
+      description:
+        'Exportiere jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
+    },
+    backups: {
+      description: 'Was die Instanz in ihrem Backup-Repository hat.',
+      errorText: 'Die Backups konnten nicht gelesen werden.',
+      notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
+      emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
+      repositoryProblem:
+        'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitte einen Operator darum, es zu prüfen.',
+      running: 'ein Backup läuft',
+      failed: 'fehlgeschlagen',
+      type: { full: 'vollständig', diff: 'differenziell', incr: 'inkrementell' },
+      column: {
+        label: 'Backup',
+        type: 'Typ',
+        started: 'Start',
+        finished: 'Ende',
+        size: 'Datenbank',
+        repository: 'Gespeichert',
+      },
+    },
+    endpoints: {
+      errorText: 'Die Endpunkte konnten nicht geladen werden.',
+      host: 'Host',
+      port: 'Port',
+      database: 'Datenbank',
+      user: 'Benutzer',
+      password: 'Passwort',
+      jdbc: 'JDBC-URL',
+      copyPassword: 'das Passwort',
+      copyJdbc: 'die JDBC-URL',
+      way: { general: 'Allgemein' },
+      describeGeneral: 'Verbinde dich als Superuser mit der Datenbank „{database}“.',
+      describeDatabase: 'Verbinde dich als Admin-Benutzer mit der Datenbank „{database}“.',
+      notDeployed: 'Die Instanz bekommt eine Adresse, sobald der Service deployt ist.',
     },
   },
   pages: {
@@ -216,49 +445,27 @@ export const de: Messages = {
       action: 'Page hinzufügen',
     },
     view: {
-      subtitle: 'Pages',
-      edit: 'Bearbeiten',
-      tab: {
-        configuration: 'Konfiguration',
-        publish: 'Veröffentlichen',
-        endpoints: 'Endpunkte',
-        metrics: 'Metriken',
-        exports: 'Exporte',
-      },
+      errorText: 'Die Page konnte nicht geladen werden.',
     },
     endpoints: {
       errorText: 'Die Page konnte nicht geladen werden.',
       servedAt: 'Erreichbar unter',
+      notDeployedText:
+        'Hier ist noch nichts ausgerollt, die Adresse antwortet also mit einer Wartungsseite.',
+      noAddressText:
+        'Noch keine Adresse. Verbinde auf dem Tab Konfiguration eine Domain mit dieser Umgebung.',
+      emptyText: 'Diese Page hat keine Umgebungen.',
     },
     exports: {
-      title: 'Exporte',
       description:
         'Exportiere alles, was diese Page veröffentlicht hat, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
-      action: 'Neuer Export',
-      pendingHint: 'Es läuft bereits ein Export.',
-      errorText: 'Die Exporte konnten nicht geladen werden.',
-      emptyText: 'Noch keine Exporte.',
-      column: {
-        export: 'Export',
-        size: 'Größe',
-        expires: 'Läuft ab',
-      },
-      download: 'Herunterladen',
-      createFailed: 'Der Export konnte nicht gestartet werden.',
-      downloadFailed: 'Das Archiv konnte nicht heruntergeladen werden.',
-      notFinished: 'Der Export ist noch nicht fertig.',
-      gone: 'Das Archiv ist abgelaufen und nicht mehr verfügbar.',
-      notFound: 'Der Export existiert nicht mehr.',
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',
       emptyText: 'Keine Requests im gewählten Zeitraum.',
       chartLabel: 'Requests nach HTTP-Statusklasse',
-      range: {
-        label: 'Zeitraum',
-        day: '24 h',
-        week: '7 d',
-        month: '30 d',
+      environment: {
+        all: 'Alle',
       },
       kpi: {
         totalRequests: 'Requests gesamt',
@@ -330,13 +537,19 @@ export const de: Messages = {
     },
   },
   servers: {
+    listOverview: {
+      title: 'Server',
+      subtitle: 'Maschinen, auf denen deine Deployments laufen',
+      count: plural({ one: '{count} Server', other: '{count} Server' }),
+      errorText: 'Server konnten nicht geladen werden.',
+      emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
+    },
     list: {
       title: 'Server',
       subtitle:
-        'Füge Server hinzu, um deine Deployments auf Maschinen bei einem Cloud-Anbieter auszuführen.',
+        'Die Maschinen, auf denen deine Deployments laufen, angelegt mit dem ersten Deployment in eine Umgebung.',
       errorText: 'Server konnten nicht geladen werden.',
-      emptyText: 'Noch keine Server. Füge deinen ersten hinzu.',
-      action: 'Server hinzufügen',
+      emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
       column: {
         providerType: 'Anbietertyp',
         serverType: 'Servertyp',
@@ -345,36 +558,77 @@ export const de: Messages = {
         disk: 'Speicher',
         deployment: 'Deployment',
       },
-      assign: {
-        action: 'Zuweisen',
-        unassign: 'Zuweisung aufheben',
-        title: 'Deployment zuweisen',
-        noneAvailable: 'Keine aktiven Deployments in der Umgebung von Server {name} verfügbar.',
-        prompt: 'Wähle ein Deployment für Server {name}:',
-        currentVersion: 'aktuell',
-        submitting: 'Wird zugewiesen…',
-        failed: 'Das Deployment konnte nicht zugewiesen werden.',
-      },
     },
-    add: {
-      title: 'Server hinzufügen',
-      subtitle: 'Servertyp zum Bereitstellen wählen',
-      errorText: 'Servertypen konnten nicht geladen werden.',
-      emptyText: 'Keine Servertypen verfügbar.',
-      modal: {
-        title: 'Server erstellen',
-        intro: 'Aus diesem Servertyp wird ein neuer Server erstellt:',
-        name: 'Name',
-        serverType: 'Servertyp',
-        provider: 'Anbieter',
-        cpu: 'CPU',
-        memory: 'Arbeitsspeicher',
-        disk: 'Speicher',
+    view: {
+      subtitle: 'Die Maschine, auf der ein Deployment läuft.',
+      errorText: 'Der Server konnte nicht geladen werden.',
+      tab: {
+        sbom: 'SBOM',
+        activityLog: 'Protokoll',
       },
-      failed: 'Der Server konnte nicht erstellt werden.',
+      sbom: {
+        description:
+          'Die Software, die auf dieser Maschine installiert ist, so wie ihr neuester Scan sie ' +
+          'meldet. Suche nach Paketname, Version oder Package-URL.',
+        searchPlaceholder: 'Pakete durchsuchen',
+        errorText: 'Die Pakete konnten nicht geladen werden.',
+        emptyText: 'Noch keine Pakete. Die Maschine hat bisher keinen Scan gemeldet.',
+        emptySearchText: 'Kein Paket passt zu deiner Suche.',
+        scanned: 'Gescannt',
+        column: {
+          name: 'Paket',
+          version: 'Version',
+        },
+      },
     },
   },
   services: {
+    connect: {
+      description:
+        'Erreiche diesen Service von deinem eigenen Rechner mit der blcks CLI. Sie öffnet einen ' +
+        'lokalen Port und schickt, was sie empfängt, durch einen Tunnel an die Maschine des Services.',
+      errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
+      command: 'Das hier ausführen',
+      copyCommand: 'den Connect-Befehl',
+      notConnectable:
+        'Dieser Service-Typ wird über den blcks-Ingress ausgeliefert und läuft auf keiner eigenen ' +
+        'Maschine. Es gibt nichts, wohin ein Tunnel führen könnte.',
+      notDeployed: 'Deploye den Service zuerst. Vorher gibt es keine Maschine zu erreichen.',
+      ports: {
+        title: 'Ports',
+        one: 'Dieser Service exportiert einen Port, und die CLI nimmt ihn.',
+        several: 'Dieser Service exportiert mehrere Ports. Wähle einen mit --port aus.',
+        column: {
+          name: 'Name',
+          port: 'Port',
+          description: 'Beschreibung',
+        },
+      },
+      devices: {
+        title: 'Geräte',
+        description:
+          'Die Rechner, die deine Services erreichen dürfen. Ein Rechner meldet sich beim ersten ' +
+          'Verbinden selbst an, mit einem Schlüssel, den er erzeugt und behält.',
+        errorText: 'Die Geräte konnten nicht geladen werden.',
+        emptyText: 'Noch keine Geräte. Das erste `blcks connect` meldet den Rechner an.',
+        remove: 'Entfernen',
+        removeHint:
+          'Ein entferntes Gerät kann sich nicht mehr verbinden, sobald jede Maschine abgeglichen wurde.',
+        column: {
+          device: 'Gerät',
+          address: 'Adresse',
+          lastSeen: 'Zuletzt benutzt',
+        },
+      },
+    },
+    list: {
+      title: 'Services',
+      subtitle:
+        'Was du betreibst: eine Anwendung, eine statische Website oder eine Datenbank. Ein Service hat weder eine eigene Maschine noch eine eigene Adresse.',
+      errorText: 'Services konnten nicht geladen werden.',
+      emptyText: 'Noch keine Services. Erstelle deinen ersten.',
+      action: 'Neuer Service',
+    },
     listOverview: {
       title: 'Services',
       subtitle: 'verwaltete Service-Instanzen',
@@ -392,19 +646,172 @@ export const de: Messages = {
       failed: 'Der Service konnte nicht erstellt werden.',
     },
     editor: {
+      errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',
       back: 'Zurück zur Übersicht',
       failed: 'Der Service konnte nicht aktualisiert werden.',
     },
+    exports: {
+      action: 'Neuer Export',
+      fromEnvironment: 'Aus Umgebung',
+      pendingHint: 'Es läuft bereits ein Export.',
+      errorText: 'Die Exporte konnten nicht geladen werden.',
+      emptyText: 'Noch keine Exporte.',
+      column: {
+        export: 'Export',
+        environment: 'Umgebung',
+        size: 'Größe',
+        expires: 'Läuft ab',
+      },
+      notDeployed:
+        'Dieser Service ist nirgends ausgerollt, es gibt also noch nichts zu exportieren.',
+      download: 'Herunterladen',
+      createFailed: 'Der Export konnte nicht gestartet werden.',
+      downloadFailed: 'Das Archiv konnte nicht heruntergeladen werden.',
+      notFinished: 'Der Export ist noch nicht fertig.',
+      gone: 'Das Archiv ist abgelaufen und nicht mehr verfügbar.',
+      notFound: 'Der Export existiert nicht mehr.',
+    },
+    logs: {
+      environment: 'Umgebung',
+      notDeployed: 'Dieser Service ist nirgends ausgerollt, es gibt also noch kein Protokoll.',
+    },
+    metrics: {
+      window: 'Zeitraum',
+      windows: {
+        '15m': '15 Minuten',
+        '1h': '1 Stunde',
+        '6h': '6 Stunden',
+        '12h': '12 Stunden',
+        '24h': '24 Stunden',
+        '7d': '7 Tage',
+        '30d': '30 Tage',
+      },
+      errorText: 'Die Metriken konnten nicht geladen werden.',
+      noReadings: 'Diese Maschine hat noch keine Messwerte gemeldet.',
+      line: {
+        used: 'belegt',
+        received: 'empfangen',
+        transmitted: 'gesendet',
+        committed: 'zugeteilt',
+        live: 'aktiv',
+        daemon: 'Daemon',
+        loaded: 'geladen',
+      },
+    },
+    deploy: {
+      action: 'Ausrollen…',
+      toEnvironment: 'In Umgebung',
+      title: '{service} nach {environment} ausrollen',
+      intro: 'Das rollt Version {version} aus; die Umgebung läuft danach damit.',
+      errorText: 'Die Umgebungen konnten nicht geladen werden.',
+      emptyText: 'Es gibt keine Umgebung zum Ausrollen.',
+      upToDate: 'aktuell',
+      first: 'erster Rollout',
+      serverType: 'Servertyp',
+      serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
+      serverTypeHint:
+        'Der Service lief hier noch nie, dieser Rollout bringt also seine Maschine mit.',
+      chooseServerType: 'Servertyp wählen',
+      submit: 'Version {version} ausrollen',
+      submitting: 'Wird ausgerollt…',
+      deployed: 'Version {version} ist auf dem Weg nach {environment}.',
+      failed: 'Der Rollout ist fehlgeschlagen.',
+      allDeployments: 'Zu den Rollouts',
+    },
+    rotateSecrets: {
+      action: 'Secrets rotieren…',
+      /** Kopfzeile des Umgebungsmenüs: wo die Secrets liegen. */
+      inEnvironment: 'In Umgebung',
+      title: 'Secrets von {service} in {environment} rotieren',
+      intro:
+        'Das erzeugt eine neue Generation jedes Secrets, das der Service in dieser Umgebung hält, und eine Konfigurationsversion, die sie trägt.',
+      warningOnDeploy:
+        'Alles, was sich mit den aktuellen Zugangsdaten verbindet, funktioniert bis zum Deployment der neuen Version weiter und danach nicht mehr. Aktualisiere deine Clients.',
+      warningImmediate:
+        'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisiere das Deployment-Ziel in deiner Site-Konfiguration, bevor du erneut veröffentlichst.',
+      neverDeployed: 'hier nie deployt',
+      notRunning: 'läuft nicht',
+      errorText: 'Die Umgebungen konnten nicht gelesen werden.',
+      emptyText: 'Es gibt keine Umgebungen, in denen Secrets rotiert werden können.',
+      submit: 'Secrets rotieren',
+      submitting: 'Rotiere…',
+      rotated: 'Die Secrets von {environment} wurden rotiert. Version {version} trägt sie.',
+      deployHint:
+        'Was dort läuft, nutzt weiterhin die Secrets, mit denen es deployt wurde. Deploye die neue Version, um die neuen zu aktivieren.',
+      failed: 'Die Secrets konnten nicht rotiert werden.',
+    },
     view: {
+      errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',
+      edit: 'Bearbeiten',
+      history: 'Ältere Version',
+      actions: 'Service-Aktionen',
+      tab: {
+        configuration: 'Konfiguration',
+        publish: 'Veröffentlichen',
+        endpoints: 'Endpunkte',
+        connect: 'Verbinden',
+        logs: 'Logs',
+        metrics: 'Metriken',
+        backups: 'Backups',
+        exports: 'Exporte',
+        activityLog: 'Protokoll',
+      },
+      artifact: {
+        sha256: 'SHA-256',
+      },
+      link: {
+        unknownService: 'unbekannter Service',
+      },
     },
   },
   dynamicForm: {
     addItem: '{title} hinzufügen',
     noEntries: 'Noch keine Einträge.',
+    noCustomControl: 'Für "{type}" ist kein Bedienelement registriert.',
     noItems: 'Noch keine Elemente.',
+    invalidItem: 'Unvollständig - entfernen oder erneut hinzufügen.',
+    atMaxItems: 'Es können nicht mehr als {count} hinzugefügt werden.',
+    belowMinItems: 'Mindestens {count} müssen in der Liste sein, damit gespeichert werden kann.',
     removeEntry: 'Eintrag entfernen',
     removeItem: 'Element entfernen',
+    artifact: {
+      needsService: 'Verfügbar, sobald der Service angelegt ist.',
+      empty: 'Noch nichts hochgeladen.',
+      loadFailed: 'Die hochgeladenen Dateien konnten nicht geladen werden.',
+      upload: 'Datei hochladen',
+      uploading: 'Wird hochgeladen…',
+      uploadFailed: 'Die Datei konnte nicht hochgeladen werden.',
+      generation: 'Version {generation}',
+      tooLarge: 'Die Datei ist größer als {size}.',
+      wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
+    },
+    entityList: {
+      noSource: "Für '{entity}' ist keine Datenquelle registriert.",
+      loadFailed: '{label} konnten nicht geladen werden.',
+    },
+    environmentEntityList: {
+      environment: 'Umgebung',
+      pickEntity: 'Eintrag wählen…',
+      pickEnvironment: 'Umgebung wählen…',
+      loadFailed: 'Die Einträge konnten nicht geladen werden.',
+    },
+    serviceLink: {
+      needsService: 'Verfügbar, sobald der Service angelegt ist.',
+      empty: 'Noch keine Verknüpfungen.',
+      add: 'Verknüpfung hinzufügen',
+      remove: 'Verknüpfung entfernen',
+      service: 'Service',
+      pickService: 'Service wählen…',
+      groups: 'Variablen',
+      groupsHint: 'Wähle die Variablengruppen, die die Anwendung erhält.',
+      noGroups: 'Dieser Service bietet keine Variablen an.',
+      loadFailed: 'Die Services konnten nicht geladen werden.',
+      groupsFailed: 'Die Variablen dieses Services konnten nicht geladen werden.',
+      secret: 'geheim',
+      cancel: 'Abbrechen',
+      confirm: 'Verknüpfen',
+    },
   },
 };

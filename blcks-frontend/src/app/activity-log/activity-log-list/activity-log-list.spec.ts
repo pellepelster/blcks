@@ -1,155 +1,86 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ActivityLogList } from './activity-log-list';
 import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api';
 import { Translations } from '../../i18n';
 
+// What the table itself does is ActivityLog's, and tested there. This is the page around
+// it: its header, and the scope it asks for - none, which is the whole tenant.
 describe('ActivityLogList', () => {
-  afterEach(() => TestBed.inject(Translations).setLocale('en'));
+  beforeEach(() => vi.useFakeTimers());
 
-  function configure(
-    response: (page?: number, pageSize?: number) => Observable<ActivityLogPageResponse>,
-  ) {
-    const listTenantActivityLog = vi.fn(response);
+  afterEach(() => {
+    TestBed.inject(Translations).setLocale('en');
+    vi.useRealTimers();
+  });
+
+  function configure() {
+    const response: ActivityLogPageResponse = {
+      entries: [
+        {
+          id: 'log-1',
+          line: 'server created',
+          severity: 'info',
+          timestamp: '2026-06-21T10:00:00Z',
+        },
+      ],
+      total: 137,
+      page: 0,
+      pageSize: 50,
+    };
+    const listTenantActivityLog = vi.fn(() => of(response));
+    const listActivityLog = vi.fn(() => of(response));
     TestBed.configureTestingModule({
       imports: [ActivityLogList],
-      providers: [{ provide: ActivityLogControllerService, useValue: { listTenantActivityLog } }],
+      providers: [
+        {
+          provide: ActivityLogControllerService,
+          useValue: { listTenantActivityLog, listActivityLog },
+        },
+      ],
     });
-    return listTenantActivityLog;
+    return { listTenantActivityLog, listActivityLog };
   }
 
+  // The table is a child, so it only starts polling once the first pass has created it.
   function create() {
     const fixture = TestBed.createComponent(ActivityLogList);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(0);
     fixture.detectChanges();
     return fixture;
   }
 
-  const page = (
-    entries: ActivityLogPageResponse['entries'],
-    total = entries.length,
-  ): ActivityLogPageResponse => ({
-    entries,
-    total,
-    page: 0,
-    pageSize: 50,
+  it('reads the whole tenant rather than one resource', () => {
+    const { listTenantActivityLog, listActivityLog } = configure();
+    create();
+    expect(listTenantActivityLog).toHaveBeenCalledWith(0, 50);
+    expect(listActivityLog).not.toHaveBeenCalled();
   });
 
-  const entry = (id: string, line: string): ActivityLogPageResponse['entries'][number] => ({
-    id,
-    line,
-    severity: 'info',
-    timestamp: '2026-06-21T10:00:00Z',
+  it('shows the entries the tenant log answers with', () => {
+    configure();
+    expect((create().nativeElement as HTMLElement).textContent).toContain('server created');
   });
 
-  it('renders an entry row with its severity, scope and message', () => {
-    configure(() =>
-      of(
-        page([
-          {
-            id: 'log-1',
-            line: 'server created',
-            severity: 'info',
-            timestamp: '2026-06-21T10:00:00Z',
-            server: { id: 'srv-1', resourceId: 'abc123', name: undefined },
-          },
-        ]),
-      ),
-    );
-
-    const el = create().nativeElement as HTMLElement;
-    expect(el.textContent).toContain('server created');
-    expect(el.textContent).toContain('abc123');
-    expect(el.querySelector('.badge')?.textContent).toContain('info');
-  });
-
-  it('shows the empty state when there is no activity', () => {
-    configure(() => of(page([])));
-    expect((create().nativeElement as HTMLElement).textContent).toContain('No activity yet.');
-  });
-
-  it('shows an error alert when the request fails', () => {
-    configure(() => throwError(() => new Error('boom')));
-    expect((create().nativeElement as HTMLElement).querySelector('.alert-danger')).not.toBeNull();
-  });
-
-  // The subtitle describes what the page shows, so the total only surfaces through
-  // the paginator - 137 entries at 50 per page is three pages, one page if the page
-  // size were mistaken for the total.
-  it('paginates over the total count, not the page size', () => {
-    configure(() => of(page([entry('log-1', 'server created')], 137)));
-    const el = create().nativeElement as HTMLElement;
-    const numbered = Array.from(el.querySelectorAll('.page-link'))
-      .map((link) => link.textContent?.trim())
-      .filter((label) => /^\d+$/.test(label ?? ''));
-    expect(numbered).toEqual(['1', '2', '3']);
-  });
-
+  // The subtitle describes what the page shows, so the total only surfaces through the paginator.
   it('describes what the page shows rather than counting its rows', () => {
-    configure(() => of(page([entry('log-1', 'server created')], 137)));
-    const el = create().nativeElement as HTMLElement;
-    expect(el.querySelector('.page-subtitle')?.textContent).toContain(
-      'Follow what changed in this workspace',
-    );
-    expect(el.querySelector('.page-subtitle')?.textContent).not.toContain('137');
+    configure();
+    const subtitle = (create().nativeElement as HTMLElement).querySelector('.page-subtitle');
+    expect(subtitle?.textContent).toContain('Follow what changed in this account');
+    expect(subtitle?.textContent).not.toContain('137');
   });
 
-  it('translates the description', () => {
-    configure(() => of(page([entry('log-1', 'server created')])));
-    TestBed.inject(Translations).setLocale('de');
-    expect(
-      (create().nativeElement as HTMLElement).querySelector('.page-subtitle')?.textContent,
-    ).toContain('Verfolge, was sich in diesem Workspace');
-  });
-
-  it('translates the page title and the column headers', () => {
-    configure(() => of(page([entry('log-1', 'server created')])));
+  it('translates the page title and the description', () => {
+    configure();
     TestBed.inject(Translations).setLocale('de');
 
     const el = create().nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('Protokoll');
-    const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent?.trim());
-    expect(headers).toEqual(['Zeit', 'Level', 'Resource', 'Log']);
-  });
-
-  it('translates the empty state', () => {
-    configure(() => of(page([])));
-    TestBed.inject(Translations).setLocale('de');
-    expect((create().nativeElement as HTMLElement).textContent).toContain(
-      'Noch keine Aktivitäten.',
+    expect(el.querySelector('.page-subtitle')?.textContent).toContain(
+      'Verfolge, was sich in diesem Konto',
     );
-  });
-
-  it('shows the paginator even when everything fits on one page', () => {
-    configure(() => of(page([entry('log-1', 'server created')], 3)));
-    const el = create().nativeElement as HTMLElement;
-    expect(el.querySelector('.pagination')).not.toBeNull();
-    const items = el.querySelectorAll('.page-item');
-    expect(items[0].classList.contains('disabled')).toBe(true);
-    expect(items[items.length - 1].classList.contains('disabled')).toBe(true);
-  });
-
-  it('loads the next page when the paginator emits', () => {
-    const spy = configure((requestedPage) =>
-      of(
-        requestedPage === 0
-          ? page([entry('log-1', 'first page entry')], 137)
-          : page([entry('log-2', 'second page entry')], 137),
-      ),
-    );
-
-    const fixture = create();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('first page entry');
-
-    Array.from(el.querySelectorAll<HTMLButtonElement>('.page-link'))
-      .find((b) => b.textContent?.trim() === 'Next')
-      ?.click();
-    fixture.detectChanges();
-
-    expect(spy).toHaveBeenLastCalledWith(1, 50);
-    expect(el.textContent).toContain('second page entry');
-    expect(el.textContent).not.toContain('first page entry');
   });
 });

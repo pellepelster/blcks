@@ -7,9 +7,10 @@ argument_specs:
         containers (through the C(docker_quadlet) role), with the log storage on a
         host directory that is expected to live on a mounted data volume.
       - VictoriaLogs has no multi user authentication of its own, so vmauth in
-        front of it is what turns C(victorialogs_users) into accounts. Only vmauth
-        publishes a host port; VictoriaLogs is reachable on the shared podman
-        network only.
+        front of it is what turns C(victorialogs_users) into accounts, and caddy
+        in front of vmauth terminates TLS, so the credentials travel encrypted.
+        Only caddy publishes host ports; vmauth and VictoriaLogs are reachable
+        on the shared podman network only.
     options:
       victorialogs_base_data_dir:
         type: path
@@ -43,6 +44,64 @@ argument_specs:
             description: >-
               Regular expressions matched against the whole request path, e.g.
               C(/select/.*) for querying and C(/insert/.*) for ingestion.
+          headers:
+            type: list
+            elements: str
+            required: false
+            description: >-
+              Request headers set on every proxied request, C(Name: value). The
+              store's C(AccountID) and C(ProjectID) headers name the tenant a
+              record is filed under, so pinning them here pins the user to a
+              tenant; a user without them reaches whichever tenant it names.
+      victorialogs_jwt_public_keys:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          PEM public halves of the keys the controller signs machine tokens
+          with. A request bearing a token any of them verifies is filed under
+          the tenant the token's C(vm_access) claim names, whatever headers the
+          machine sent. Several, so a replaced key and its predecessor overlap.
+          Empty accepts no tokens.
+      victorialogs_jwt_match_claims:
+        type: dict
+        default:
+          scope: logs:write
+        description: Claims a token has to carry to be accepted, beside a valid signature.
+      victorialogs_jwt_paths:
+        type: list
+        elements: str
+        default:
+          - "/insert/.*"
+        description: What a token may reach; writing, and nothing else, by default.
+      victorialogs_tls_hostname:
+        type: str
+        required: true
+        description: >-
+          The name clients reach the store under, which the certificate is
+          issued for - a public name the certificate authority can resolve, or
+          with C(victorialogs_tls_internal) an address.
+      victorialogs_tls_email:
+        type: str
+        default: ""
+        description: >-
+          Contact handed to the certificate authority; optional, but it gets the
+          expiry warnings when renewal keeps failing.
+      victorialogs_tls_internal:
+        type: bool
+        default: false
+        description: >-
+          Issue the certificate from caddy's own CA instead of a public one, for
+          a host without a public name. Clients then have to trust that CA, which
+          the shippers and the controller do not do on their own.
+      victorialogs_caddy_image:
+        type: str
+        default: docker.io/library/caddy:2.10.2
+        description: Caddy container image, terminating TLS in front of vmauth.
+      victorialogs_caddy_container_name:
+        type: str
+        default: caddy
+        description: Name of the caddy container and of its generated systemd unit.
       victorialogs_image:
         type: str
         default: docker.io/victoriametrics/victoria-logs:v1.52.0
@@ -76,15 +135,15 @@ argument_specs:
         type: str
         default: 127.0.0.1
         description: >-
-          Host address vmauth publishes its port on. Must be a private address:
-          VictoriaLogs has no authentication of its own and vmauth's basic auth
-          credentials travel in plain http.
+          Host address caddy publishes the TLS port and port 80 on. Loopback by
+          default, so the store is not reachable from anywhere until told where;
+          C(0.0.0.0) publishes it on every address.
       victorialogs_port:
         type: int
         default: 9428
         description: >-
-          Port vmauth is published on, and the port VictoriaLogs listens on inside
-          the podman network.
+          Port caddy serves https on, and the port VictoriaLogs listens on
+          inside the podman network.
       victorialogs_loopback_port:
         type: int
         default: 9429

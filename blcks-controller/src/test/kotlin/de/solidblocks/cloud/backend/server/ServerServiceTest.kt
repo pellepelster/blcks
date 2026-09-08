@@ -1,43 +1,54 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.environment.EnvironmentDiffJob
 import de.solidblocks.cloud.backend.environment.EnvironmentService
-import de.solidblocks.cloud.backend.jobs.JobCleanupExtension
-import de.solidblocks.cloud.backend.jobs.JobManager
+import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.model.deployments.DeploymentEntity
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ProviderName
-import de.solidblocks.cloud.model.entities.ServerTypeName
+import de.solidblocks.cloud.backend.status.EntityStatusService
+import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
+import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.testsupport.seedServerType
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
-import de.solidblocks.cloud.model.servertypes.DiskType
-import de.solidblocks.cloud.model.tenants.TenantEntity
-import de.solidblocks.provider.ansible.AnsibleRoles
+import de.solidblocks.cloud.model.servers.ServerStatus
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotBeBlank
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.anyMap
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoBean
-import java.util.UUID
 
+@ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [
         BackendServiceTestConfiguration::class,
@@ -47,7 +58,7 @@ import java.util.UUID
         "solidblocks.secret-keys.2=the-rotated-key",
     ],
 )
-@ExtendWith(JobCleanupExtension::class, ModelTestbedExtension::class)
+@ExtendWith(ModelTestbedExtension::class)
 class ServerServiceTest
     @Autowired
     constructor(
@@ -55,36 +66,18 @@ class ServerServiceTest
         private val serverTypeService: ServerTypeService,
         private val providerService: ProviderService,
         private val environmentService: EnvironmentService,
+        private val entityStatusService: EntityStatusService,
+        private val entityHealthService: EntityHealthService,
     ) {
         @MockitoBean
         val jobManager: JobManager = mock()
 
-        private fun permissions(tenant: TenantEntity) = ResourcePermissions.tenantPermissions(tenant.name)
-
-        private fun seedServerType(name: String) {
-            providerService.getByName(ProviderName("libvirt"), adminPermissions())
-                ?: providerService.create("libvirt", "libvirt", adminPermissions())
-            serverTypeService.create(name, "libvirt", 2, 4096, 40, DiskType.SSD.literal, adminPermissions())
-        }
-
-        private fun createDeployment(
-            modelTestbed: ModelTestbed,
-            fixture: ModelTestbed.TenantFixture,
-            environment: EnvironmentId = fixture.environment.id,
-        ): DeploymentEntity {
-            val resourceGroup =
-                modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
-            val service =
-                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            return modelTestbed.deploymentsRepository.create(service.id, environment, adminPermissions(), version = 1)
-        }
-
         @Test
         fun `create provisions a server from the server type in the tenant's default environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
 
-            val view = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
+            val view = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions)
 
             view.server.name.name shouldBe "web-1"
             view.serverType.name shouldBe ServerTypeName("cx21")
@@ -94,7 +87,7 @@ class ServerServiceTest
                 environmentService
                     .getDefault(
                         fixture.tenant.id,
-                        permissions(fixture.tenant),
+                        fixture.tenant.permissions,
                     )!!
                     .id
 
@@ -111,6 +104,21 @@ class ServerServiceTest
             serverService.sshPrivateKey(view.server.id, adminPermissions()) shouldBe privateKeyDecrypted
             serverService.sshPublicKey(view.server.id, adminPermissions()) shouldBe publicKeyDecrypted
 
+            // The machine's own identity, minted with it: it is installed on the first boot, so
+            // there is no moment where a machine answers with a key nobody knows.
+            val hostPrivateKey = modelTestbed.secretsRepository.get(SecretType.ServerSshHostPrivateKey, view.server.id)!!
+            val hostPrivateKeyDecrypted = hostPrivateKey.secret.decrypt("the-rotated-key")
+            hostPrivateKeyDecrypted shouldContain "BEGIN OPENSSH PRIVATE KEY"
+
+            val hostPublicKey = modelTestbed.secretsRepository.get(SecretType.ServerSshHostPublicKey, view.server.id)!!
+            val hostPublicKeyDecrypted = hostPublicKey.secret.decrypt("the-rotated-key")
+            hostPublicKeyDecrypted shouldStartWith "ssh-ed25519 AAAA"
+            serverService.sshHostPublicKey(view.server.id, adminPermissions()) shouldBe hostPublicKeyDecrypted
+
+            // and it is a key of its own, not the one that opens the machine
+            hostPrivateKeyDecrypted shouldNotBe privateKeyDecrypted
+            hostPublicKeyDecrypted shouldNotBe publicKeyDecrypted
+
             val apiSecret = modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, view.server.id)!!
             apiSecret.secret.keyVersion shouldBe 2
             val apiSecretDecrypted = apiSecret.secret.decrypt("the-rotated-key")
@@ -119,11 +127,55 @@ class ServerServiceTest
         }
 
         @Test
+        fun `create diffs the environment right away so its network does not wait for the next tick`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+
+            serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions)
+
+            val scheduled = ArgumentCaptor.forClass(EnvironmentEntity::class.java)
+            // the elvises only satisfy kotlin's null checks; mockito records the matchers either way
+            verify(jobManager).scheduleOneShot(
+                scheduled.capture() ?: fixture.environment,
+                eq(EnvironmentDiffJob::class.java) ?: EnvironmentDiffJob::class.java,
+                anyMap<String, String>() ?: emptyMap(),
+            )
+            scheduled.value.id shouldBe fixture.environment.id
+        }
+
+        @Test
+        fun `sshAccess names the machine's address, the provider's login and the server's key`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val server = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions).server
+            serverService.updateIpAddresses(server.id, "192.0.2.10", null, adminPermissions())
+
+            val access = serverService.sshAccess(serverService.getByName(ServerName("web-1"), adminPermissions())!!)
+
+            access.shouldNotBeNull()
+            access.host shouldBe "192.0.2.10"
+            // the seeded server type sits on the libvirt provider, whose images log in as debian
+            access.user shouldBe "debian"
+            access.privateKey shouldBe serverService.sshPrivateKey(server.id, adminPermissions())
+            // and the identity the machine has to answer with, so the session can pin it
+            access.hostPublicKey shouldBe serverService.sshHostPublicKey(server.id, adminPermissions())
+        }
+
+        @Test
+        fun `sshAccess is null until the machine has an address`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val server = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions).server
+
+            serverService.sshAccess(server).shouldBeNull()
+        }
+
+        @Test
         fun `resolveApiSecret returns the server owning the token and null for unknown tokens`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val serverA = serverService.create(fixture.tenant.id, "web-a", "cx21", permissions(fixture.tenant)).server
-            val serverB = serverService.create(fixture.tenant.id, "web-b", "cx21", permissions(fixture.tenant)).server
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val serverA = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions).server
+            val serverB = serverService.create(fixture.tenant.id, "web-b", serverType.id, fixture.tenant.permissions).server
 
             val tokenA = serverService.apiSecret(serverA.id, adminPermissions())!!
             val tokenB = serverService.apiSecret(serverB.id, adminPermissions())!!
@@ -134,66 +186,43 @@ class ServerServiceTest
         }
 
         @Test
-        fun `createResourceGroup wires the ansible roles to the events endpoint with the server's api secret`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server =
-                serverService
-                    .create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant))
-                    .server
-                    .shouldBeInstanceOf<EnvironmentServerEntity>()
-
-            val group = serverService.createResourceGroup(server)
-
-            val ansibleRoles =
-                group.resources
-                    .filterIsInstance<AnsibleRoles>()
-                    .single()
-
-            val httpNotify = ansibleRoles.httpNotify!!
-            httpNotify.url shouldBe "http://localhost:8080/api/v1/ansible/events"
-            httpNotify.token!!.type shouldBe SecretType.ServerApiSecret
-            httpNotify.token!!.scope shouldBe server.id
-
-            ansibleRoles.eventMetadata shouldBe mapOf("server-resource-id" to server.resourceId.id)
-        }
-
-        @Test
         fun `create rejects an unknown server type`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
 
             shouldThrow<IllegalArgumentException> {
-                serverService.create(fixture.tenant.id, "web-1", "does-not-exist", permissions(fixture.tenant))
+                serverService.create(fixture.tenant.id, "web-1", ServerTypeId(newId()), fixture.tenant.permissions)
             }
 
-            serverService.list(fixture.tenant.id, permissions(fixture.tenant)) shouldHaveSize 0
+            serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
         }
 
         @Test
-        fun `assignDeployment attaches an environment server to a deployment in the same environment`(modelTestbed: ModelTestbed) {
+        fun `create holds a typed name to the api's rules, not only the model's`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
-            val deployment = createDeployment(modelTestbed, fixture)
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
 
-            val view = serverService.assignDeployment(server.id, deployment.id, permissions(fixture.tenant))
+            listOf("Web.1", "w1", "web_1").forEach { name ->
+                val exception =
+                    shouldThrow<ValidationErrorsException> {
+                        serverService.create(fixture.tenant.id, name, serverType.id, fixture.tenant.permissions)
+                    }
+                exception.errors.map { it.field } shouldBe listOf("name")
+            }
 
-            view.server
-                .shouldBeInstanceOf<EnvironmentServerEntity>()
-                .deployment
-                .shouldNotBeNull()
-                .id shouldBe deployment.id
-            modelTestbed.deploymentsRepository
-                .get(deployment.id, adminPermissions())!!
-                .servers
-                .map { it.id } shouldBe listOf(server.id)
+            serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
         }
 
         @Test
-        fun `assignDeployment rejects a deployment from a different environment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
+        fun `createForDeployment creates the server in the given environment under a derived unique name`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val service =
+                modelTestbed.servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    randomName("service"),
+                    "pages",
+                    adminPermissions(),
+                )
             val otherEnvironment =
                 modelTestbed.environmentsRepository.create(
                     tenant = fixture.tenant.id,
@@ -201,84 +230,107 @@ class ServerServiceTest
                     publicDefault = false,
                     permissions = adminPermissions(),
                 )
-            val deployment = createDeployment(modelTestbed, fixture, otherEnvironment.id)
 
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(server.id, deployment.id, permissions(fixture.tenant))
-            }
+            // the pair the machine is created for; its wireguard identity is scoped to it
+            val serviceEnvironment =
+                modelTestbed.serviceEnvironmentsRepository.create(service.id, otherEnvironment.id, adminPermissions())
+
+            val view =
+                serverService.createForDeployment(
+                    otherEnvironment,
+                    service,
+                    serverType.id,
+                    serviceEnvironment,
+                    fixture.tenant.permissions,
+                )
+
+            val server = view.server.shouldBeInstanceOf<EnvironmentServerEntity>()
+            server.environment.id shouldBe otherEnvironment.id
+            server.name.name shouldBe ModelConstants.serverName(otherEnvironment.tenant.name, otherEnvironment.name, service.name)
+            server.name.name shouldBe
+                "${fixture.tenant.name.name}-${otherEnvironment.name.name}-${service.name.name}-default-0"
+            modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
+            modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, server.id).shouldNotBeNull()
+            // the identity a replacement machine has to come up with again, so it hangs off the
+            // placement slot rather than off this machine
+            val slot = modelTestbed.serviceEnvironmentServersRepository.getByServer(server.id).shouldNotBeNull()
+            modelTestbed.secretsRepository
+                .get(SecretType.ServerWireguardPrivateKey, slot.id)
+                .shouldNotBeNull()
         }
 
+        /**
+         * The console paints both, so the read model has to carry them. They are recorded against
+         * the server's id by the jobs rather than held on the entity, which is why the view looks
+         * them up instead of reading them off it - see [ServerView.status].
+         */
         @Test
-        fun `assignDeployment rejects a server that is not attached to an environment`(modelTestbed: ModelTestbed) {
+        fun `the view carries what the jobs recorded for the server`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            val serverType = modelTestbed.serverTypeFixture().serverType
-            val tenantServer =
-                modelTestbed.serversRepository.create(serverType.id, "tenant-server", fixture.tenant.id, adminPermissions())
-            val deployment = createDeployment(modelTestbed, fixture)
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val created = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions)
 
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(tenantServer.id, deployment.id, permissions(fixture.tenant))
-            }
+            // the status is bound to the entity that declares it, so it is written through the
+            // environment server rather than through the id
+            entityStatusService.updateStatus(
+                created.server.shouldBeInstanceOf<EnvironmentServerEntity>(),
+                ServerStatus.error,
+            )
+            entityHealthService.updateStatus(created.server.id, HealthStatus.unhealthy)
+
+            val view = serverService.get(created.server.id, fixture.tenant.permissions).shouldNotBeNull()
+            view.status shouldBe ServerStatus.error
+            view.health shouldBe HealthStatus.unhealthy
         }
 
+        /** Nothing has run against a server that was just created, so it reads as unknown. */
         @Test
-        fun `assignDeployment rejects an unknown deployment`(modelTestbed: ModelTestbed) {
+        fun `the view of a server nothing has run against reads as unknown`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val created = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions)
 
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(server.id, DeploymentId(UUID.randomUUID()), permissions(fixture.tenant))
-            }
-        }
-
-        @Test
-        fun `assignDeployment rejects a superseded deployment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
-            val resourceGroup =
-                modelTestbed.resourceGroupsRepository.create(fixture.tenant.id, randomName("resource-group"), adminPermissions())
-            val service =
-                modelTestbed.servicesRepository.create(resourceGroup.id, randomName("service"), "pages", adminPermissions())
-            val superseded = modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 1)
-            modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 1)
-
-            shouldThrow<IllegalArgumentException> {
-                serverService.assignDeployment(server.id, superseded.id, permissions(fixture.tenant))
-            }
-        }
-
-        @Test
-        fun `unassignDeployment clears the assignment`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            val server = serverService.create(fixture.tenant.id, "web-1", "cx21", permissions(fixture.tenant)).server
-            val deployment = createDeployment(modelTestbed, fixture)
-            serverService.assignDeployment(server.id, deployment.id, permissions(fixture.tenant))
-
-            val view = serverService.unassignDeployment(server.id, permissions(fixture.tenant))
-
-            view.server
-                .shouldBeInstanceOf<EnvironmentServerEntity>()
-                .deployment
-                .shouldBeNull()
+            val view = serverService.get(created.server.id, fixture.tenant.permissions).shouldNotBeNull()
+            view.status shouldBe ServerStatus.unknown
+            view.health shouldBe HealthStatus.unknown
         }
 
         @Test
         fun `list returns only the caller's tenant servers enriched with the server type`(modelTestbed: ModelTestbed) {
             val fixtureA = modelTestbed.tenantFixture()
             val fixtureB = modelTestbed.tenantFixture()
-            seedServerType("cx21")
-            serverService.create(fixtureA.tenant.id, "web-a", "cx21", permissions(fixtureA.tenant))
-            serverService.create(fixtureB.tenant.id, "web-b", "cx21", permissions(fixtureB.tenant))
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            serverService.create(fixtureA.tenant.id, "web-a", serverType.id, fixtureA.tenant.permissions)
+            serverService.create(fixtureB.tenant.id, "web-b", serverType.id, fixtureB.tenant.permissions)
 
-            val servers = serverService.list(fixtureA.tenant.id, permissions(fixtureA.tenant))
+            val servers = serverService.list(fixtureA.tenant.id, fixtureA.tenant.permissions)
 
             servers shouldHaveSize 1
             servers.single().serverType.cpus shouldBe 2
             servers
                 .single()
                 .serverType.provider.type shouldBe "libvirt"
+        }
+
+        /**
+         * A destroyed machine has no status, no health and nothing left to report, so the console
+         * does not list it. One that is only being destroyed is still there and stays listed.
+         */
+        @Test
+        fun `list leaves out a destroyed machine and keeps one that is being destroyed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val gone = serverService.create(fixture.tenant.id, "web-gone", serverType.id, fixture.tenant.permissions)
+            val going = serverService.create(fixture.tenant.id, "web-going", serverType.id, fixture.tenant.permissions)
+
+            serverService.requestDeletion(gone.server.id, adminPermissions()).shouldNotBeNull()
+            serverService.markDeleted(gone.server.shouldBeInstanceOf<EnvironmentServerEntity>(), emptyList())
+            serverService.requestDeletion(going.server.id, adminPermissions()).shouldNotBeNull()
+
+            serverService.list(fixture.tenant.id, fixture.tenant.permissions).map { it.server.id } shouldBe
+                listOf(going.server.id)
+
+            // the row of the destroyed machine stays: its slot and its activity log point back to it
+            serverService.get(gone.server.id, adminPermissions()).shouldNotBeNull()
         }
     }

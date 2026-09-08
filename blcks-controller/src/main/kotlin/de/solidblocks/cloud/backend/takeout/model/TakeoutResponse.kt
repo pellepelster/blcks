@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.takeout.model
 
 import de.solidblocks.cloud.model.status.StatusTone
+import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import java.time.Instant
 
 /**
@@ -13,6 +14,9 @@ data class TakeoutResponse(
     val deployment: String,
     val service: String,
     val serviceName: String,
+    /** The environment the exported deployment runs in, and the name to show for it. */
+    val environment: String,
+    val environmentName: String,
     /** `created`, `running`, `finished`, `failed` or `expired`. */
     val status: String,
     val statusTone: StatusTone,
@@ -28,6 +32,36 @@ data class TakeoutResponse(
     val expires: Instant?,
 )
 
+/**
+ * What to export: exactly one of the two. [service] exports what the service has deployed,
+ * [deployment] exports that one deployment.
+ *
+ * [environment] goes with [service] only, because a deployment already sits in one. It may be left
+ * out when the service runs in a single environment; with several, the request says which.
+ */
 data class CreateTakeoutRequest(
-    val service: String,
+    val service: String? = null,
+    val deployment: String? = null,
+    /** The name of the environment to export, for a service that runs in more than one. */
+    val environment: String? = null,
 )
+
+fun TakeoutEntity.toResponse(expires: Instant?) =
+    TakeoutResponse(
+        id = id.uuid.toString(),
+        resourceId = resourceId.id,
+        deployment = deployment.id.uuid.toString(),
+        service = service.id.uuid.toString(),
+        serviceName = service.name.name,
+        environment = environment.id.uuid.toString(),
+        environmentName = environment.name.name,
+        status = status.status.name,
+        statusTone = status.status.tone,
+        sizeBytes = sizeBytes,
+        sha256 = sha256,
+        error = error,
+        created = created,
+        started = started,
+        finished = finished,
+        expires = expires,
+    )

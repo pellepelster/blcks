@@ -4,22 +4,43 @@ import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import {
+  DeploymentResponse,
   DeploymentsControllerService,
   EnvironmentResponse,
   EnvironmentsControllerService,
   ErrorMessageResponse,
+  ServersControllerService,
   ServiceResponse,
   ServicesControllerService,
   ServiceVersionResponse,
+  ServerTypeResponse,
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { loaded, LocalDateTimePipe, stepNav, WizardShell } from '../../shared';
+import { isActiveDeployment } from '../../services/service-environments';
+import { newestVersion } from '../../services/service-versions';
+import {
+  LocalDateTimePipe,
+  ServerTypePicker,
+  ServiceTypeLabelPipe,
+  WizardShell,
+  loaded,
+  stepNav,
+  type ServerTypeOption,
+} from '../../shared';
 
 @Component({
   selector: 'blcks-deployment-wizard',
-  imports: [RouterLink, PageHeader, FormErrors, LocalDateTimePipe, WizardShell],
+  imports: [
+    RouterLink,
+    PageHeader,
+    FormErrors,
+    LocalDateTimePipe,
+    WizardShell,
+    ServerTypePicker,
+    ServiceTypeLabelPipe,
+  ],
   templateUrl: './deployment-wizard.html',
 })
 export class DeploymentWizard {
@@ -28,40 +49,78 @@ export class DeploymentWizard {
   private readonly deploymentService = inject(DeploymentsControllerService);
   private readonly servicesService = inject(ServicesControllerService);
   private readonly environmentsService = inject(EnvironmentsControllerService);
+  private readonly serversService = inject(ServersControllerService);
   private readonly router = inject(Router);
 
+  /**
+   * The server step exists only for a type that runs on a server of its own; a service that
+   * serves through shared infrastructure is deployed with no server at all, so it is not a
+   * question to ask. The service is picked in the first step, so the list shortens as soon as
+   * there is an answer.
+   */
   protected readonly steps = computed(() => {
     const step = this.t().deployments.wizard.step;
-    return [step.service, step.version, step.environment];
+    const steps = [step.service, step.version, step.environment];
+    return this.requiresServer() ? [...steps, step.server] : steps;
   });
+
+  /** True until a service is picked: the wizard offers the step it would otherwise take away. */
+  protected readonly requiresServer = computed(
+    () => this.selectedService()?.capabilities?.requiresServer ?? true,
+  );
   private readonly nav = stepNav(computed(() => this.steps().length));
   protected readonly stepIndex = this.nav.index;
 
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  /** Services and environments are independent, so they load in one parallel request. */
+  /** The four sources are independent, so they load in one parallel request. */
   private readonly choices = loaded<{
     services: ServiceResponse[];
     environments: EnvironmentResponse[];
+    deployments: DeploymentResponse[];
+    serverTypes: ServerTypeResponse[];
   }>(
     forkJoin({
       services: this.servicesService.list(),
       environments: this.environmentsService.listEnvironments(),
+      deployments: this.deploymentService.listDeployments(),
+      serverTypes: this.serversService.listServerTypes(),
     }),
-    { services: [], environments: [] },
+    { services: [], environments: [], deployments: [], serverTypes: [] },
   );
 
   protected readonly loading = this.choices.loading;
   protected readonly loadError = this.choices.error;
   protected readonly services = computed(() => this.choices.value().services);
   protected readonly environments = computed(() => this.choices.value().environments);
+  protected readonly serverTypes = computed(() => this.choices.value().serverTypes);
+
+  /**
+   * The active deployment of the chosen service/environment pair. When it exists the
+   * service stays on that deployment's server, so the server step is display-only;
+   * the server type chooser appears only on the first deployment of the pair.
+   */
+  protected readonly activeDeployment = computed(
+    () =>
+      this.choices
+        .value()
+        .deployments.find(
+          (deployment) =>
+            isActiveDeployment(deployment) &&
+            deployment.service.id === this.selectedService()?.id &&
+            deployment.environment.id === this.selectedEnvironment()?.id,
+        ) ?? null,
+  );
 
   protected readonly selectedService = signal<ServiceResponse | null>(null);
   protected readonly selectedEnvironment = signal<EnvironmentResponse | null>(null);
+  protected readonly selectedServerType = signal<ServerTypeOption | null>(null);
 
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoading = signal(false);
+  /** The history could not be read - not the same as a service with no stored version. */
+  protected readonly versionsError = signal(false);
   // null means "let the server pin the latest configuration version" (only relevant
   // while versions are loading; the newest stored version is preselected below).
   protected readonly selectedVersion = signal<number | null>(null);
@@ -74,6 +133,9 @@ export class DeploymentWizard {
         return this.versions().length === 0 || this.selectedVersion() !== null;
       case 2:
         return this.selectedEnvironment() !== null;
+      case 3:
+        // only reached while the type has a server step at all
+        return this.activeDeployment() !== null || this.selectedServerType() !== null;
       default:
         return false;
     }
@@ -90,20 +152,26 @@ export class DeploymentWizard {
     this.versions.set([]);
     this.selectedVersion.set(null);
     this.versionsLoading.set(true);
+    this.versionsError.set(false);
+    // a slow answer for a service the user has moved on from must not land on the new one
+    const current = () => this.selectedService()?.id === service.id;
     this.servicesService.getServiceVersions(service.id).subscribe({
       next: (versions) => {
+        if (!current()) {
+          return;
+        }
         this.versions.set(versions);
         // Default to the newest stored version (the current configuration).
-        const latest = versions.reduce<number | null>(
-          (max, v) => (max === null || v.version > max ? v.version : max),
-          null,
-        );
-        this.selectedVersion.set(latest);
+        this.selectedVersion.set(newestVersion(versions));
         this.versionsLoading.set(false);
       },
       error: () => {
+        if (!current()) {
+          return;
+        }
         this.versions.set([]);
         this.selectedVersion.set(null);
+        this.versionsError.set(true);
         this.versionsLoading.set(false);
       },
     });
@@ -115,6 +183,10 @@ export class DeploymentWizard {
 
   protected selectEnvironment(environment: EnvironmentResponse): void {
     this.selectedEnvironment.set(environment);
+  }
+
+  protected selectServerType(serverType: ServerTypeOption): void {
+    this.selectedServerType.set(serverType);
   }
 
   protected goTo(index: number): void {
@@ -148,9 +220,17 @@ export class DeploymentWizard {
         service: service.id,
         environment: environment.id,
         version: this.selectedVersion() ?? undefined,
+        // Only the first deployment of a service/environment pair brings a server;
+        // afterwards the backend inherits the superseded deployment's server.
+        // A type that runs on shared infrastructure takes none, and after the first deployment
+        // of a pair the server is inherited; sending one anyway is refused either way.
+        serverType:
+          this.requiresServer() && !this.activeDeployment()
+            ? this.selectedServerType()?.id
+            : undefined,
       })
       .subscribe({
-        next: () => this.router.navigate(['/deployments']),
+        next: (deployment) => this.router.navigate(['/deployments', deployment.id]),
         error: (error: HttpErrorResponse) => {
           this.errors.set(toErrorMessages(error, this.t().deployments.wizard.failed));
           this.submitting.set(false);

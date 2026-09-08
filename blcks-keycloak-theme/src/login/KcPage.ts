@@ -5,6 +5,8 @@ import type { KcContext } from './KcContext';
 import { ErrorComponent } from './pages/error.component';
 import { InfoComponent } from './pages/info.component';
 import { LoginComponent } from './pages/login.component';
+import { LoginOauth2DeviceVerifyUserCodeComponent } from './pages/login-oauth2-device-verify-user-code.component';
+import { LoginOauthGrantComponent } from './pages/login-oauth-grant.component';
 import { LoginResetPasswordComponent } from './pages/login-reset-password.component';
 import { LoginUpdatePasswordComponent } from './pages/login-update-password.component';
 import { LoginVerifyEmailComponent } from './pages/login-verify-email.component';
@@ -21,6 +23,24 @@ export async function getKcPage(pageId: KcContext['pageId']): Promise<KcPage> {
         case 'login.ftl':
             return {
                 PageComponent: LoginComponent,
+                TemplateComponent,
+                UserProfileFormFieldsComponent,
+                doMakeUserConfirmPassword,
+                doUseDefaultCss,
+                classes
+            };
+        case 'login-oauth2-device-verify-user-code.ftl':
+            return {
+                PageComponent: LoginOauth2DeviceVerifyUserCodeComponent,
+                TemplateComponent,
+                UserProfileFormFieldsComponent,
+                doMakeUserConfirmPassword,
+                doUseDefaultCss,
+                classes
+            };
+        case 'login-oauth-grant.ftl':
+            return {
+                PageComponent: LoginOauthGrantComponent,
                 TemplateComponent,
                 UserProfileFormFieldsComponent,
                 doMakeUserConfirmPassword,

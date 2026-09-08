@@ -16,14 +16,26 @@ const val APP_URL = "http://localhost:4200"
 /** Keycloak, at the address it mints its own urls under (see KC_HOSTNAME in the core stack). */
 const val KEYCLOAK_URL = "http://localhost:8081"
 
-/** The backend, addressed directly: its S3 API is mounted under /s3. */
-const val S3_API_URL = "http://localhost:8080/s3"
+/** The backend, addressed directly rather than through the frontend's proxy. */
+const val API_URL = "http://localhost:8080"
+
+/** The backend's S3 API, which is mounted under /s3. */
+const val S3_API_URL = "$API_URL/s3"
 
 /** Port the local caddy publishes its http listener on (see the core stack). */
 const val CADDY_PORT = 8888
 
+/** What keycloak labels the "grant access" answer on the oauth grant page. */
+const val GRANT_ACCEPT = "Yes"
+
+/** What keycloak heads the page with once a device sign-in is approved. */
+const val DEVICE_APPROVED_HEADER = "Device Login Successful"
+
 /** The root domain the local backend serves its hosts under (see application.yml). */
 const val ROOT_DOMAIN = "blcks.local"
+
+/** The environment a registered tenant starts with (see ModelConstants.DEFAULT_ENVIRONMENT_NAME). */
+const val DEFAULT_ENVIRONMENT = "default"
 
 /** A headless chromium, optionally with extra command line [args]. */
 fun launchChromium(
@@ -35,21 +47,19 @@ fun launchChromium(
     )
 
 /**
- * The account flows every journey starts with: register, activate, log in. They are
- * shared because they are a precondition of the suite rather than the subject of any
- * one test - only [RegistrationE2ETest] asserts on them.
+ * The account flows every journey starts with: register, activate, log in. Shared because they are
+ * a precondition of the suite; only [RegistrationE2ETest] asserts on them.
  *
- * Each step is screenshotted through [screenshots], so a failure is diagnosable after
- * the browser is gone.
+ * Each step is screenshotted through [screenshots], so a failure is diagnosable after the browser
+ * is gone.
  */
 class AppFlows(
     private val screenshots: Screenshots,
     private val mailpit: Mailpit = Mailpit(),
 ) {
     /**
-     * From the home page, register at /registration, then open the Keycloak
-     * action link from the registration email and complete the required actions:
-     * set [password] and, through the token itself, verify the email.
+     * From the home page, register at /registration, then open the Keycloak action link from the
+     * email and complete the required actions: set [password] and verify the address.
      */
     fun registerAndActivate(
         page: Page,
@@ -138,10 +148,9 @@ class AppFlows(
     }
 
     /**
-     * Fills the Keycloak update-password form (new password + confirmation),
-     * submits it, and clicks through any trailing "proceed" confirmations until
-     * none remain or the flow redirects back to the app. [step] names the flow the
-     * form belongs to, so its screenshots can be told apart.
+     * Fills the Keycloak update-password form, submits it, and clicks through the trailing
+     * confirmations until none remain or the flow redirects back. [step] names the flow, so the
+     * screenshots can be told apart.
      */
     fun submitNewPassword(
         page: Page,
@@ -164,6 +173,92 @@ class AppFlows(
             }
         }
         screenshots.capture(page, "$step-completed")
+    }
+
+    /**
+     * Approves a device sign-in in the browser, the half of `blcks login` a person does.
+     *
+     * The CLI prints [verificationUri] and waits. Opening it leads through up to three pages - the
+     * code confirmation, the login form and a grant page - and which appear depends on the session
+     * and the client. Each is clicked through when it is there, and every step is screenshotted.
+     */
+    fun approveDeviceLogin(
+        page: Page,
+        verificationUri: String,
+        username: String,
+        password: String,
+    ) {
+        page.navigate(verificationUri)
+        screenshots.capture(page, "device-code-opened")
+
+        // the code is already in the url, so this page only wants confirming
+        clickIfPresent(page, "#kc-login, button[type='submit'], input[type='submit']")
+
+        if (isPresent(page, "#username")) {
+            submitCredentials(page, username, password)
+        }
+
+        // Matched by what the control is, not how it is written: the themed page renders a button
+        // and keycloakify's fallback an input.
+        //
+        // The page arrives from the login POST, so it is waited for: a swallowed timeout turned
+        // into a device sign-in that was never approved, surfacing a minute later.
+        val grant =
+            page
+                .getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(GRANT_ACCEPT))
+                .or(page.locator("#kc-login, input[name='accept'], button[name='accept']"))
+                .first()
+        try {
+            grant.waitFor(Locator.WaitForOptions().setTimeout(15_000.0))
+        } catch (e: TimeoutError) {
+            screenshots.capture(page, "device-grant-missing")
+            throw IllegalStateException("no grant page to approve the device sign-in on, at ${page.url()}", e)
+        }
+
+        screenshots.capture(page, "device-grant")
+        grant.click()
+        page.waitForLoadState()
+        screenshots.capture(page, "device-approved")
+
+        // The page the CLI leaves a person on, so it is the one page of the flow nothing else
+        // would notice going wrong: the token arrives either way. Keycloak reports the approval
+        // through the info page, which the theme renders, and this asks for the heading that
+        // renders with.
+        try {
+            page
+                .getByText(DEVICE_APPROVED_HEADER)
+                .first()
+                .waitFor(Locator.WaitForOptions().setTimeout(15_000.0))
+        } catch (e: TimeoutError) {
+            throw IllegalStateException(
+                "the device sign-in was approved but '$DEVICE_APPROVED_HEADER' was not shown, at ${page.url()}",
+                e,
+            )
+        }
+    }
+
+    /** Whether [selector] is on the page, waiting briefly for a page that is still arriving. */
+    private fun isPresent(
+        page: Page,
+        selector: String,
+    ): Boolean =
+        try {
+            page.locator(selector).first().waitFor(Locator.WaitForOptions().setTimeout(4_000.0))
+            true
+        } catch (ignored: TimeoutError) {
+            false
+        }
+
+    /** Clicks the first match of [selector] if there is one, and does nothing if there is not. */
+    private fun clickIfPresent(
+        page: Page,
+        selector: String,
+    ) {
+        try {
+            page.locator(selector).first().click(Locator.ClickOptions().setTimeout(4_000.0))
+        } catch (ignored: TimeoutError) {
+            // the page this step handles was not part of this flow
+        }
     }
 
     /** Clicks a "» Click here to proceed" interstitial if one is shown. */

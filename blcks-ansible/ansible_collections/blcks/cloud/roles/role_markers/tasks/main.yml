@@ -1,0 +1,53 @@
+---
+- name: Remove the markers of {{ role_markers_scope }}
+  when: role_markers_state == 'absent'
+  become: true
+  ansible.builtin.file:
+    path: "{{ role_markers_dir }}/{{ role_markers_scope }}"
+    state: absent
+
+- name: Record the roles applied in this run
+  when: role_markers_state == 'present'
+  become: true
+  vars:
+    role_markers_applied: "{{ role_markers | from_json }}"
+    role_markers_scope_dir: "{{ role_markers_dir }}/{{ role_markers_scope }}"
+  block:
+    - name: Ensure the marker directory exists
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ role_markers_owner }}"
+        group: "{{ role_markers_group }}"
+        mode: "{{ role_markers_dir_mode }}"
+      loop:
+        - "{{ role_markers_dir }}"
+        - "{{ role_markers_scope_dir }}"
+
+    - name: Write a marker per applied role
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: "{{ role_markers_scope_dir }}/{{ item.key }}"
+        owner: "{{ role_markers_owner }}"
+        group: "{{ role_markers_group }}"
+        mode: "{{ role_markers_file_mode }}"
+      loop: "{{ role_markers_applied | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Read the markers the host carries
+      ansible.builtin.find:
+        paths: "{{ role_markers_scope_dir }}"
+        file_type: file
+      register: role_markers_present
+
+    # a marker left by a run that applied a role this one does not would go on
+    # saying that role is applied, and the diff would keep comparing against it
+    - name: Remove the markers of roles this run does not apply
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ role_markers_present.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+      when: item.path | basename not in role_markers_applied

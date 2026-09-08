@@ -1,20 +1,24 @@
+[env]
+AWS_REGION = "eu-central-1"
+
 [tools]
 java = "temurin-21"
 node = "22.22.3"
-# supervises the controller and frontend for the e2e preflight check
-# (environments/local/process-compose.e2e.yaml)
 process-compose = "1.120.0"
 terraform = "1.9"
+go = "1.26.0"
 python = "3.12"
 "ubi:gohugoio/hugo" = { version = "0.164.0", matching = "extended_withdeploy" }
 
 [tasks."dev:generate"]
-description = "Run all code generation: jOOQ model, OpenAPI spec, frontend API client"
+description = "Run all code generation: jOOQ model, OpenAPI spec, frontend and admin CLI API clients"
 run = """
 ./gradlew \
   :blcks-model:generateJooq \
   :blcks-controller:generateOpenApiDocs \
-  :blcks-frontend:openApiGenerate
+  :blcks-frontend:openApiGenerate \
+  :blcks-admin-cli:openApiGenerate \
+  :blcks-cli:openApiGenerate
 """
 
 [tasks."dev:backend:run"]
@@ -28,9 +32,20 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 """
 
 [tasks."dev:seed"]
-description = "Register the local test tenant"
-env = { BLCKS_TOKEN = "aaaa-bbbb-cccc" }
+description = "Register the local test tenant and the aws, hetzner-cloud and libvirt providers"
+env = {
+    BLCKS_TOKEN = "aaaa-bbbb-cccc",
+    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = """
+./gradlew -q :blcks-admin-cli:run --args="provider create-aws --name aws-shared"
+./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX33 --provider hetzner-cloud-shared --cpus 4 --memory 8192 --disk-size 80 --disk-type nvme"
+./gradlew -q :blcks-admin-cli:run --args="provider create-libvirt --name libvirt-local"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name small --provider libvirt-local --cpus 2 --memory 2048 --disk-size 8 --disk-type ssd"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name large --provider libvirt-local --cpus 4 --memory 4096 --disk-size 16 --disk-type ssd"
 ./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
 """
 
@@ -99,9 +114,18 @@ fi
 description = "Seed VictoriaLogs with synthetic page access logs"
 run = "python3 contrib/seed-metrics.py"
 
+[tasks."dev:keycloak:install"]
+description = "Install the keycloak-theme npm dependencies"
+run = "./gradlew :blcks-keycloak-theme:npmInstall"
+
 [tasks."dev:frontend:install"]
 description = "Install the frontend npm dependencies"
 dir = "{{config_root}}/blcks-frontend"
+run = "npm install"
+
+[tasks."dev:theme:install"]
+description = "Install the theme npm dependencies"
+dir = "{{config_root}}/blcks-theme"
 run = "npm install"
 
 [tasks."dev:frontend:run"]
@@ -142,6 +166,31 @@ run = "./gradlew test"
 description = "Run all tests including the integration-tagged ones"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
+
+[tasks."dev:controller:test:integration:libvirt"]
+description = "Run the libvirt java-spring integration test against the local stack's log store (needs `mise env:local:clean-start`)"
+env = { TEST_INCLUDE_INTEGRATION = "1" }
+run = "./gradlew :blcks-controller:test --tests '*JavaSpringServiceLibVirtIntegrationTest*'"
+
+[tasks."dev:controller:test:integration:libvirt:postgresql"]
+description = "Run the libvirt postgresql-standalone integration test, which connects to the database it deploys and restores it from its backup (needs `mise env:local:clean-start`)"
+env = { TEST_INCLUDE_INTEGRATION = "1" }
+run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtIntegrationTest*'"
+
+[tasks."dev:controller:test:integration:hetzner"]
+description = "Run the hetzner java-spring integration test against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled)"
+env = {
+    TEST_INCLUDE_INTEGRATION = "1",
+    HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
+    BLCKS_TEST_DNS_ZONE = "blcks-test.de" }
+run = '''
+# the machine ships to the log store over tls on its public name, the test reads back
+# through the tunnel to its loopback port
+export BLCKS_TEST_VICTORIALOGS_INGEST_URL="$(mise run env:dev:tf -- base output -raw victorialogs_url)"
+export BLCKS_TEST_VICTORIALOGS_SIGNING_KEY="$(mise run env:dev:tf -- base output -raw victorialogs_signing_key)"
+export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
+./gradlew :blcks-controller:test --tests '*JavaSpringServiceHetznerIntegrationTest*'
+'''
 
 [tasks."dev:keycloak:build"]
 description = "Build the blcks-keycloak image"
@@ -213,14 +262,48 @@ run = "mise run publish:ecr:dev -- blcks-keycloak keycloak_repository_url"
 description = "Push blcks-keycloak to the prod ECR repository"
 run = "mise run publish:ecr:prod -- blcks-keycloak keycloak_repository_url"
 
-# Root base href: caddy serves the console at the root of console.<root domain>
-# and prefixes /console on the way to the controller, so the app must address
-# its assets from the host root. The dev configuration only swaps in the dev
-# environment file; production settings still apply.
 [tasks."dev:frontend:build"]
 description = "Production build of the Angular frontend"
 dir = "{{config_root}}/blcks-frontend"
 run = "npm run build -- --configuration production,dev"
+
+[tasks."dev:cli:build:host"]
+description = "Build the connect CLI for the host platform"
+dir = "{{config_root}}/blcks-cli"
+run = "go build -o build/blcks-cli ."
+
+[tasks."dev:cli:build"]
+description = "Build the connect CLI for linux, macOS and windows"
+dir = "{{config_root}}/blcks-cli"
+env = { CGO_ENABLED = "0" }
+run = '''
+set -eu
+
+for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+  os="${target%/*}"
+  arch="${target#*/}"
+
+  # windows does not run a file that has no .exe extension
+  artifact="build/blcks-cli-$os-$arch"
+  if [ "$os" = "windows" ]; then
+    artifact="$artifact.exe"
+  fi
+
+  GOOS="$os" GOARCH="$arch" go build -o "$artifact" .
+  echo "built $artifact"
+done
+'''
+
+[tasks."dev:cli:test"]
+description = "Run the connect CLI's tests"
+dir = "{{config_root}}/blcks-cli"
+run = "go test ./..."
+
+[tasks."dev:cli:run"]
+description = "Run the connect CLI against the local stack"
+dir = "{{config_root}}/blcks-cli"
+env = { BLCKS_ENV = "local" }
+run = 'go run . "$@"'
 
 [tasks."dev:controller:build"]
 description = "Build the blcks-controller image"
@@ -234,24 +317,24 @@ run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 description = "Push blcks-controller to the prod ECR repository"
 run = "mise run publish:ecr:prod -- blcks-controller controller_repository_url"
 
-[tasks."dev:publish:dev"]
+[tasks."dev:build-publish"]
 description = "Build and push all images to the dev environment"
 run = [
-  "mise run dev:frontend:build",
-  "mise run dev:controller:build",
-  "mise run dev:keycloak:build",
-  "mise run dev:keycloak:publish:dev",
-  "mise run dev:controller:publish:dev",
+    "mise run dev:frontend:build",
+    "mise run dev:controller:build",
+    "mise run dev:keycloak:build",
+    "mise run dev:keycloak:publish:dev",
+    "mise run dev:controller:publish:dev",
 ]
 
 [tasks."dev:publish:prod"]
 description = "Build and push all images to the prod environment"
 run = [
-  "mise run dev:frontend:build",
-  "mise run dev:controller:build",
-  "mise run dev:keycloak:build",
-  "mise run dev:keycloak:publish:prod",
-  "mise run dev:controller:publish:prod",
+    "mise run dev:frontend:build",
+    "mise run dev:controller:build",
+    "mise run dev:keycloak:build",
+    "mise run dev:keycloak:publish:prod",
+    "mise run dev:controller:publish:prod",
 ]
 
 [tasks."dev:run"]
@@ -314,37 +397,38 @@ run = "docker compose -f environments/local/docker-compose.core.yml down --volum
 [tasks."env:local:clean-start"]
 description = "Reset and start the full local environment"
 run = [
-  "mise run env:local:clean",
-  "mise run env:local:base:start",
-  "mise run env:local:base:provision",
-  "mise run dev:generate",
-  "mise run dev:keycloak:build",
-  "mise run env:local:core:start",
-  "mise run env:local:core:provision",
+    "mise run env:local:clean",
+    "mise run env:local:base:start",
+    "mise run env:local:base:provision",
+    "mise run dev:generate",
+    "mise run dev:keycloak:build",
+    "mise run env:local:core:start",
+    "mise run env:local:core:provision",
 ]
 
 [tasks."dev:preflight-check"]
 description = "Full pre-commit check: format, reset, generate, test"
 run = [
-  "mise run format",
-  "mise run dev:lint",
-  "mise run env:local:clean-start",
-  "mise run dev:generate",
-  "mise run dev:*:build",
-  "mise dev:controller:preflight-check",
-  "mise dev:frontend:preflight-check",
-  "mise dev:e2e:preflight-check"
+    "mise run dev:*:install",
+    "mise run dev:lint",
+    "mise run format",
+    "mise run env:local:clean-start",
+    "mise run dev:generate",
+    "mise run dev:*:build",
+    "mise dev:controller:preflight-check",
+    "mise dev:frontend:preflight-check",
+    "mise dev:e2e:preflight-check"
 ]
 
 [tasks."dev:frontend:preflight-check"]
 description = "Run the frontend unit and story tests"
 run = [
-  "mise dev:frontend:test",
-  "mise dev:frontend:test:e2e"
+    "mise dev:frontend:test",
+    "mise dev:frontend:test:e2e"
 ]
 
 [tasks."dev:controller:preflight-check"]
-description = "Run the frontend unit and story tests"
+description = "Run the controller unit tests"
 run = [
     "mise dev:controller:test:unit",
 ]
@@ -359,7 +443,7 @@ env = {
     SCW_ACCESS_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/access_key_id') }}",
     SCW_SECRET_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/secret_key') }}",
     TF_VAR_scaleway_project_id = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/project_id') }}",
-    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}"  }
+    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}" }
 usage = '''
 arg "<stack>" help="terraform stack directory below environments/dev/"
 arg "<args>" var=#true help="arguments passed to terraform"
@@ -368,6 +452,27 @@ run = '''
 stack="${usage_stack}"
 # the variadic args arrive shell-quoted (e.g. '-input=false'); eval restores them
 eval "set -- ${usage_args}"
+
+# The config stack manages keycloak, whose admin api caddy refuses on the public
+# host. It is reached by forwarding the loopback port the keycloak container
+# publishes on the controller, for the life of this terraform run. Opened here
+# rather than in each config task, so init, apply and destroy all get it.
+#
+# ExitOnForwardFailure makes a port that is already taken fail the run: without
+# it ssh would connect anyway and terraform would talk to whatever holds the
+# port locally.
+if [ "$stack" = "config" ]; then
+    control="$(mktemp -u -t blcks-dev-keycloak-XXXXXX)"
+    if ! ssh -F output/environments/dev/ssh/config -f -N \
+        -o ExitOnForwardFailure=yes -M -S "$control" \
+        -L "18081:127.0.0.1:18081" blcks-dev-controller; then
+        echo "could not forward keycloak's admin port from blcks-dev-controller." >&2
+        echo "is :18081 already taken here, or has the playbook not run since the port was added?" >&2
+        exit 1
+    fi
+    trap 'ssh -S "$control" -O exit blcks-dev-controller 2>/dev/null' EXIT
+fi
+
 terraform -chdir="environments/dev/$stack" "$@"
 '''
 
@@ -381,7 +486,7 @@ env = {
     SCW_ACCESS_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/access_key_id') }}",
     SCW_SECRET_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/secret_key') }}",
     TF_VAR_scaleway_project_id = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/project_id') }}",
-    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}"  }
+    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}" }
 usage = '''
 arg "<stack>" help="terraform stack directory below environments/prod/"
 arg "<args>" var=#true help="arguments passed to terraform"
@@ -390,8 +495,36 @@ run = '''
 stack="${usage_stack}"
 # the variadic args arrive shell-quoted (e.g. '-input=false'); eval restores them
 eval "set -- ${usage_args}"
+
+# the keycloak admin tunnel the config stack needs; see env:dev:tf
+if [ "$stack" = "config" ]; then
+    control="$(mktemp -u -t blcks-prod-keycloak-XXXXXX)"
+    if ! ssh -F output/environments/prod/ssh/config -f -N \
+        -o ExitOnForwardFailure=yes -M -S "$control" \
+        -L "18081:127.0.0.1:18081" blcks-prod-controller; then
+        echo "could not forward keycloak's admin port from blcks-prod-controller." >&2
+        echo "is :18081 already taken here, or has the playbook not run since the port was added?" >&2
+        exit 1
+    fi
+    trap 'ssh -S "$control" -O exit blcks-prod-controller 2>/dev/null' EXIT
+fi
+
 terraform -chdir="environments/prod/$stack" "$@"
 '''
+
+[tasks."env:dev:create"]
+description = "Create the dev environment from nothing: its infrastructure, then its provisioning"
+run = [
+    "mise run env:dev:tf:base apply -input=false -auto-approve",
+    "mise run env:dev:ansible:run",
+]
+
+[tasks."env:prod:create"]
+description = "Create the prod environment from nothing: its infrastructure, then its provisioning"
+run = [
+    "mise run env:prod:tf:base apply -input=false -auto-approve",
+    "mise run env:prod:ansible:run",
+]
 
 [tasks."env:dev:tf:base"]
 description = "Run terraform in the dev base stack"
@@ -423,8 +556,6 @@ run = "mise run env:prod:tf -- base apply -input=false"
 description = "Taint the dev server so the next apply replaces it"
 run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.blcks"
 
-# no -auto-approve on the destroy tasks: they delete the server (and for the
-# full destroy also the volume and the backups), so terraform asks first
 [tasks."env:dev:tf:base:taint:logs"]
 description = "Taint the dev logs server so the next apply replaces it"
 run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.logs"
@@ -485,47 +616,46 @@ run = "mise run env:dev:tf -- config destroy"
 
 [tasks."env:dev:provision"]
 description = "Provision the dev environment end to end"
-# explicit inits: the tf helper no longer initializes implicitly, and provision
-# should work from a fresh checkout
 run = [
-  "mise run env:dev:tf:base:init",
-  "mise run env:dev:tf:base:apply",
-  "mise run env:dev:ansible:run",
-  "mise run env:dev:tf:config:init",
-  "mise run env:dev:tf:config:apply",
+    "mise run env:dev:tf:base:init",
+    "mise run env:dev:tf:base:apply",
+    "mise run env:dev:ansible:run",
+    "mise run env:dev:tf:config:init",
+    "mise run env:dev:tf:config:apply",
 ]
 
-[tasks."env:aws:clean"]
-description = "Empty the blcks-dev-backup bucket via aws-nuke"
+[tasks."env:dev:aws:clean"]
+description = "Dry run: list what aws-nuke would delete from the dev account"
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
-run = """
-docker run --rm \
-  -v "{{config_root}}/environments/dev/aws-nuke.yml:/nuke.yml:ro" \
-  -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION=eu-central-1 \
-  ghcr.io/ekristen/aws-nuke:v3.29.3 run \
-  --config /nuke.yml --no-alias-check --no-dry-run --no-prompt --prompt-delay 3
-"""
+run = '''
+run_nuke() {
+  exec docker run --rm \
+    -v "{{config_root}}/environments/dev/aws-nuke.yml:/nuke.yml:ro" -ti \
+    -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION=eu-central-1 \
+    ghcr.io/ekristen/aws-nuke:v3.66.0 run \
+    --config /nuke.yml --no-alias-check --no-prompt --quiet --log-full-timestamp "$@"
+}
+run_nuke
+'''
 
 [tasks."admin-cli"]
 hide = true
-description = "Run the admin CLI via gradle"
-# no usage spec: mise appends the task args (properly quoted) to the run_cli
-# call, which - unlike a usage var arg - also lets --help through to the CLI;
-# the function re-quotes them into the single string gradle's --args expects
+description = "Run the admin CLI"
 run = '''
-run_cli() { ./gradlew -q :blcks-admin-cli:run --args="$(printf "'%s' " "$@")"; }
+run_cli() {
+  ./gradlew -q --console=plain :blcks-admin-cli:installDist
+  exec blcks-admin-cli/build/install/blcks/bin/blcks "$@"
+}
 run_cli
 '''
 
 [tasks."env:dev:admin-cli"]
 description = "Run the admin CLI against the dev environment"
-# aws credentials for the terraform S3 state backend, to read the admin token output
 env = {
     AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
-# mise appends the task args to the run_cli call (see the admin-cli wrapper)
 run = '''
 run_cli() {
   export BLCKS_API_URL="https://api.blcks-test.de"
@@ -559,13 +689,29 @@ run = "ssh -F output/environments/dev/ssh/config -N -L 9429:127.0.0.1:9429 blcks
 description = "Tunnel the prod VictoriaLogs UI to :9429"
 run = "ssh -F output/environments/prod/ssh/config -N -L 9429:127.0.0.1:9429 blcks-prod-logs"
 
+# Keycloak's admin console and admin api are not served on the public host: caddy
+# refuses `/admin/*` and `/realms/master*` there, so the only way in is this
+# forward of the loopback port the container publishes on the controller. Open it
+# and the console is at http://localhost:18081/admin/ in a browser.
+#
+# `env:<env>:tf:config:*` opens the same tunnel on its own for the length of the
+# terraform run, so provisioning needs no tunnel started by hand.
+[tasks."env:dev:keycloak:tunnel"]
+description = "Tunnel the dev keycloak admin console and api to :18081"
+run = "ssh -F output/environments/dev/ssh/config -N -L 18081:127.0.0.1:18081 blcks-dev-controller"
+
+[tasks."env:prod:keycloak:tunnel"]
+description = "Tunnel the prod keycloak admin console and api to :18081"
+run = "ssh -F output/environments/prod/ssh/config -N -L 18081:127.0.0.1:18081 blcks-prod-controller"
+
 [tasks."env:dev:ansible:run"]
 description = "Run the ansible playbook against the dev environment"
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
   -i output/environments/dev/ansible/inventory.yml \
-  environments/dev/ansible/site.yml
+  -e blcks_environment=dev \
+  environments/modules/ansible/site.yml
 """
 
 [tasks."env:prod:ansible:run"]
@@ -574,39 +720,36 @@ env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLE
 run = """
 ansible-playbook \
   -i output/environments/prod/ansible/inventory.yml \
-  environments/prod/ansible/site.yml
+  -e blcks_environment=prod \
+  environments/modules/ansible/site.yml
 """
 
 [tasks."env:local:clean"]
 description = "Stop both local stacks and delete their volumes"
 run = [
-  "mise run env:local:base:clean",
-  "mise run env:local:core:clean",
+    "mise run env:local:base:clean",
+    "mise run env:local:core:clean",
 ]
 
 [tasks."contrib:pages:hugo"]
 description = "Run hugo in the contrib hello-world site"
 dir = "{{config_root}}/contrib/pages/hugo"
-# mise appends everything after `--` to the command, so all args (including
-# flags like --minify) go straight to the hugo binary
 run = "hugo"
 
 [tasks."format"]
-description = "Run all formatters: Spotless and Prettier"
+description = "Run all formatters: Spotless, Prettier and gofmt"
 run = [
-  "./gradlew spotlessApply",
-  "npm --prefix blcks-frontend run format",
-  "npm --prefix blcks-keycloak-theme run format",
-  "npm --prefix blcks-theme run format",
+    "./gradlew spotlessApply",
+    "find blcks-cli -name '*.go' -not -path '*/internal/api/*' -exec gofmt -w {} +",
+    "npm --prefix blcks-frontend run format",
+    "npm --prefix blcks-keycloak-theme run format",
+    "npm --prefix blcks-theme run format",
 ]
 
 [tasks."dev:lint"]
 description = "Fail on em/en dashes outside user-facing copy"
 run = '''
-if git grep -nI -P '\x{2014}|\x{2013}' -- \
-    ':!blcks-frontend/src/app/i18n/messages.*.ts' \
-    ':!blcks-frontend/src/app/stories/' \
-    ':!*.md'; then
+if git --no-pager grep -nI -P '\x{2014}|\x{2013}' -- ; then
   echo "" >&2
   echo "em/en dash found outside user-facing copy - use '-'" >&2
   exit 1

@@ -2,7 +2,7 @@ package de.solidblocks.core.secret
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration
-import de.solidblocks.cloud.model.entities.EntityId
+import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.model.secrets.SecretEntity
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.secrets.SecretsRepository
@@ -50,10 +50,18 @@ class SecretService(
     ): List<SecretEntity> = repository.listGenerations(type, scope)
 
     /**
-     * Re-encrypts all secrets still on an older key version with the active key, including
-     * retired generations so data encrypted with historic secret values stays decryptable.
-     * A secret that cannot be re-encrypted (missing key version, corrupt ciphertext) is
-     * logged and skipped so a single bad row does not block application startup.
+     * The number of the active generation, or null when the secret does not exist. No plaintext,
+     * because a caller that only records which generation is current need not decrypt it.
+     */
+    fun <ID : EntityId> activeGeneration(
+        type: SecretType<ID>,
+        scope: ID,
+    ): Int? = repository.get(type, scope)?.generation
+
+    /**
+     * Re-encrypts every secret still on an older key version with the active key, retired
+     * generations included, so data encrypted with a historic value stays decryptable. A secret
+     * that cannot be re-encrypted is logged and skipped, so one bad row does not block startup.
      */
     @EventListener(ApplicationReadyEvent::class)
     fun rotateSecretKeys() {

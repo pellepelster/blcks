@@ -1,0 +1,21 @@
+---
+- name: Ensure the static directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ blcks_static_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Read by caddy only, which mounts the directory read only, so root owns every
+# file and nothing on the machine can change what is served.
+- name: Install the static files
+  become: true
+  ansible.builtin.copy:
+    src: "{{ blcks_static_src }}/"
+    dest: "{{ blcks_static_dir }}/"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"

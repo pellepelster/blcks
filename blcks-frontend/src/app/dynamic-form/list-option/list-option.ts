@@ -3,18 +3,27 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular
 
 import { ErrorMessageResponse, ListConfigurationOption } from '../../api';
 import { Translations } from '../../i18n';
+import { Modal } from '../../shared/modal/modal';
 import { ConfigOption } from '../config-option/config-option';
 import { buildListItemGroup, optionId, optionTitle } from '../wizard-form';
+import { listItemSummary } from './list-summary';
 
 /**
- * Renders a list option as a stack of cards. Each card is one item (a group of
- * the option's sub-options); new items are added through a modal dialog and
- * removed via a per-card delete button.
+ * Renders a list option as a stack of cards, one card per item, which is a group of the option's
+ * sub-options. A modal dialog adds an item and a per-card button removes one.
+ *
+ * An item may carry lists of its own (`option.lists`), which render inside its card. The dialog
+ * asks for `option.options` alone, so adding a database opens no second dialog; its users are added
+ * from the card afterwards.
+ *
+ * `option.minItems` and `option.maxItems` bound how many items the server takes. A full list offers
+ * no dialog, because adding could only fail. A short list keeps its delete buttons and says what it
+ * is short of, because with a maximum of one, removing is the only way to replace.
  */
 @Component({
   selector: 'blcks-list-option',
   // forwardRef: ConfigOption renders list options, so the two reference each other
-  imports: [ReactiveFormsModule, forwardRef(() => ConfigOption)],
+  imports: [ReactiveFormsModule, Modal, forwardRef(() => ConfigOption)],
   templateUrl: './list-option.html',
 })
 export class ListOption {
@@ -34,6 +43,9 @@ export class ListOption {
     return this.array().controls as FormGroup[];
   }
 
+  /** The lists an item carries, rendered in its card; empty for a list of plain items. */
+  protected readonly nestedLists = computed(() => this.option().lists ?? []);
+
   protected readonly optionTitle = optionTitle;
 
   /** "Add <option title>" - the title is server-supplied, so it is filled in. */
@@ -41,18 +53,48 @@ export class ListOption {
     this.translations.format(this.t().dynamicForm.addItem, { title: optionTitle(this.option()) }),
   );
 
+  /** Built from the item's own fields only - a nested list is shown in the card, not the label. */
   protected summary(item: FormGroup): string {
-    return this.option()
-      .options.map((sub) => {
-        const value = item.get(optionId(sub.attribute))?.value;
-        // booleans render as true/false; a bare `value || '-'` would swallow `false`
-        const rendered = typeof value === 'boolean' ? String(value) : value || '-';
-        return `${sub.attribute}: ${rendered}`;
-      })
-      .join(', ');
+    const option = this.option();
+    const values = Object.fromEntries(
+      option.options.map((sub) => [sub.attribute, item.get(optionId(sub.attribute))?.value]),
+    );
+    return listItemSummary(option, values);
+  }
+
+  /**
+   * The list holds as many items as the server takes, so the add button is not offered.
+   *
+   * `typeof`, not `!== undefined`: an unbounded end is left out of the response, but a null
+   * would compare as zero and lock a list that has no maximum at all.
+   */
+  protected atMaxItems(): boolean {
+    const max = this.option().maxItems;
+    return typeof max === 'number' && this.itemGroups().length >= max;
+  }
+
+  /** The list holds fewer than the server takes; saving it as it stands would be refused. */
+  protected belowMinItems(): boolean {
+    const min = this.option().minItems;
+    return typeof min === 'number' && this.itemGroups().length < min;
+  }
+
+  protected atMaxItemsText(): string {
+    return this.translations.format(this.t().dynamicForm.atMaxItems, {
+      count: this.option().maxItems ?? 0,
+    });
+  }
+
+  protected belowMinItemsText(): string {
+    return this.translations.format(this.t().dynamicForm.belowMinItems, {
+      count: this.option().minItems ?? 0,
+    });
   }
 
   protected openModal(): void {
+    if (this.atMaxItems()) {
+      return;
+    }
     this.draft.set(buildListItemGroup(this.fb, this.option()));
     this.modalOpen.set(true);
   }
@@ -65,6 +107,12 @@ export class ListOption {
   protected add(): void {
     const draft = this.draft();
     if (!draft) {
+      return;
+    }
+    // Refused here, where each control can say what is missing. Pushed anyway, the card would
+    // show only a summary and the form's Save would go grey without a word.
+    if (draft.invalid) {
+      draft.markAllAsTouched();
       return;
     }
     this.array().push(draft);

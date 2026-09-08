@@ -30,32 +30,44 @@ export interface ResolvedService {
 }
 
 /**
- * Loads a service and the frontend configurations in parallel and picks the
- * configuration describing the service's type, guarding [expectedType] so a view
- * scoped to one type does not render another.
+ * What {@link resolveService} answers: the service and its configuration, or one of the two
+ * reasons there is none to show. They are told apart because they ask different things of the
+ * reader - a service that is not there is nothing to wait for, a request that failed is.
+ */
+export type ServiceResolution =
+  | {
+      readonly kind: 'found';
+      readonly service: EditableService;
+      readonly config: ServiceFrontendConfiguration;
+    }
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'error' };
+
+/**
+ * Loads a service and the frontend configurations in parallel and picks the configuration for the
+ * service's type, guarding [expectedType] so a view scoped to one type renders no other.
  *
- * Emits `null` for every "not found" case the editor and the read-only view both
- * render the same way - the request failed, no configuration describes the type, or
- * the type is not the expected one - so callers need a single branch instead of a
- * duplicated error handler.
+ * `not-found` covers a missing configuration and an unexpected type. A 404 from the loader is a
+ * failed request and reads as `error`, because the console cannot tell a deleted service from an
+ * api that is down.
  */
 export function resolveService(
   loader: ServiceLoader,
   id: string,
   services: ServicesControllerService,
   expectedType?: string,
-): Observable<ResolvedService | null> {
+): Observable<ServiceResolution> {
   return forkJoin({
     service: loader(id),
     configs: services.uiConfigurations(),
   }).pipe(
-    map(({ service, configs }) => {
+    map(({ service, configs }): ServiceResolution => {
       const config = configs.find((candidate) => candidate.type === service.type);
       if (!config || (expectedType !== undefined && service.type !== expectedType)) {
-        return null;
+        return { kind: 'not-found' };
       }
-      return { service, config };
+      return { kind: 'found', service, config };
     }),
-    catchError(() => of(null)),
+    catchError(() => of<ServiceResolution>({ kind: 'error' })),
   );
 }

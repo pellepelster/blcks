@@ -38,12 +38,6 @@ variable "volume_size" {
   default     = 16
 }
 
-variable "storage_mount_point" {
-  description = "Directory the data volume is mounted at on the server."
-  type        = string
-  default     = "/storage/data"
-}
-
 variable "labels" {
   description = "Labels applied to every resource of the environment."
   type        = map(string)

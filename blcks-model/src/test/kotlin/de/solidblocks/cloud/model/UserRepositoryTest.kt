@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.model
 
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.UserName
 import de.solidblocks.cloud.model.ModelConstants.newId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.UserName
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DuplicateKeyException
 import java.time.Instant
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
@@ -105,5 +106,15 @@ class UserRepositoryTest
             repository.get(created.id, adminPermissions()) shouldBe created
             repository.get(UserName("alice"), adminPermissions())?.id shouldBe created.id
             repository.get(UserName("nobody"), adminPermissions()).shouldBeNull()
+        }
+
+        @Test
+        fun `a resource id is unique across users`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant.id
+            val created = repository.create("alice", "sub-alice", tenant)
+
+            shouldThrow<DuplicateKeyException> {
+                repository.create("bob", "sub-bob", tenant, resourceId = created.resourceId)
+            }
         }
     }

@@ -16,13 +16,47 @@
         <span class="nav-square"></span>
         <span class="nav-text">{{ t().sideBar.home }}</span>
       </a>
-      <a class="nav-item" routerLink="/pages" routerLinkActive="active">
+      <a
+        class="nav-item"
+        routerLink="/services"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+      >
+        <span class="nav-square"></span>
+        <span class="nav-text">{{ t().sideBar.services }}</span>
+      </a>
+      <!-- the type-scoped lists below the all-services one; each is a service type -->
+      <a class="nav-item nav-sub-item" routerLink="/services/pages" routerLinkActive="active">
         <span class="nav-square"></span>
         <span class="nav-text">{{ t().sideBar.pages }}</span>
+      </a>
+      <a class="nav-item nav-sub-item" routerLink="/services/java-spring" routerLinkActive="active">
+        <span class="nav-square"></span>
+        <span class="nav-text">{{ t().sideBar.javaSpring }}</span>
+      </a>
+      <a
+        class="nav-item nav-sub-item"
+        routerLink="/services/postgresql-standalone"
+        routerLinkActive="active"
+      >
+        <span class="nav-square"></span>
+        <span class="nav-text">{{ t().sideBar.postgresql }}</span>
       </a>
       <a class="nav-item" routerLink="/domains" routerLinkActive="active">
         <span class="nav-square"></span>
         <span class="nav-text">{{ t().sideBar.domains }}</span>
+      </a>
+      <a class="nav-item" routerLink="/environments" routerLinkActive="active">
+        <span class="nav-square"></span>
+        <span class="nav-text">{{ t().sideBar.environments }}</span>
+      </a>
+      <a class="nav-item" routerLink="/deployments" routerLinkActive="active">
+        <span class="nav-square"></span>
+        <span class="nav-text">{{ t().sideBar.deployments }}</span>
+      </a>
+      <a class="nav-item" routerLink="/servers" routerLinkActive="active">
+        <span class="nav-square"></span>
+        <span class="nav-text">{{ t().sideBar.servers }}</span>
       </a>
       <a class="nav-item" routerLink="/activity-log" routerLinkActive="active">
         <span class="nav-square"></span>

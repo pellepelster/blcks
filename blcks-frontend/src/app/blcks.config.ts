@@ -5,26 +5,34 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter, withRouterConfig } from '@angular/router';
+import { provideRouter, RouteReuseStrategy, withRouterConfig } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { environment } from '../environments/environment';
 import { routes } from './blcks.routes';
+import { ParamAwareRouteReuseStrategy } from './route-reuse';
 import { BASE_PATH } from './api/variables';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
 import { unauthorizedInterceptor } from './auth/unauthorized-interceptor';
 import { DomainsEntitySource } from './domains/domains-entity-source';
 import { provideEntitySource } from './dynamic-form/entity-source/entity-source';
+import { EnvironmentsEntitySource } from './environments/environments-entity-source';
 import { Translations } from './i18n';
+import { JavaSpringCreator } from './java-spring/java-spring-creator';
+import { PagesCreator } from './pages/pages-creator';
+import { PostgresqlStandaloneCreator } from './postgresql-standalone/postgresql-standalone-creator';
+import { provideServiceCreator } from './services/service-creator';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
-    // Params inherit into child routes, so tab children (e.g. /pages/:id/edit/…)
+    // Params inherit into child routes, so tab children (e.g. /services/pages/:id/edit/…)
     // read :id from their own ActivatedRoute.
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'always' })),
+    // a page reads its entity id once, so another id has to be another component
+    { provide: RouteReuseStrategy, useClass: ParamAwareRouteReuseStrategy },
     provideHttpClient(withInterceptors([authInterceptor, unauthorizedInterceptor])),
     // Initialize Keycloak (check-sso), then resolve the locale from its token claim,
     // before the app renders. Both belong in one initializer: Angular invokes every
@@ -42,7 +50,12 @@ export const appConfig: ApplicationConfig = {
     // proxy in local development; deployed builds carry the absolute
     // api.<root domain> address so the console host serves only static files.
     { provide: BASE_PATH, useValue: environment.apiBaseUrl },
-    // Entity sources feeding the generic editor's entitylist pickers.
+    // Entity sources feeding the generic editor's entity pickers.
     provideEntitySource('domains', DomainsEntitySource),
+    provideEntitySource('environments', EnvironmentsEntitySource),
+    // Creators posting the wizard's inputs to each type's own create endpoint.
+    provideServiceCreator('pages', PagesCreator),
+    provideServiceCreator('java-spring', JavaSpringCreator),
+    provideServiceCreator('postgresql-standalone', PostgresqlStandaloneCreator),
   ],
 };

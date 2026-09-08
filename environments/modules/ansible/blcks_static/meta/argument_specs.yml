@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Install the platform's static files on the controller.
+    description:
+      - Copies the contents of C(blcks_static_src) on the control node into
+        C(blcks_static_dir) on the controller, owned by root and world readable.
+      - The controller serves that directory at C(static.<root domain>) through
+        caddy, which mounts it read only. The controller must be told the same
+        path through C(solidblocks.static-dir).
+      - The role only creates and updates. A file removed from the source is not
+        removed from the machine, so it keeps being served until it is deleted
+        by hand.
+    options:
+      blcks_static_src:
+        type: str
+        required: true
+        description: >-
+          Directory on the control node the files are taken from. Its contents
+          are copied, not the directory itself.
+      blcks_static_dir:
+        type: str
+        required: true
+        description: >-
+          Directory on the controller the files are installed in. No default:
+          the caller states the path, so the storage layout is spelled in one
+          place only (see doc/architecture/STORAGE.md).

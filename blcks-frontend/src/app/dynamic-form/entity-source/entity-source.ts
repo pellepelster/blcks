@@ -1,5 +1,5 @@
 import { InjectionToken, Provider, Type } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { DropdownChoice } from '../../api/model/dropdown-choice';
 
@@ -10,6 +10,16 @@ import { DropdownChoice } from '../../api/model/dropdown-choice';
  */
 export interface EntitySource {
   choices(): Observable<DropdownChoice[]>;
+}
+
+/**
+ * The choices an entity kind offers: its id is what the configuration stores, its name is
+ * what the reader picks by. Every source answers this way, so none spells it out again.
+ */
+export function entityChoices<T extends { id: string; name: string }>(
+  entities: Observable<T[]>,
+): Observable<DropdownChoice[]> {
+  return entities.pipe(map((all) => all.map(({ id, name }) => ({ label: name, name: id }))));
 }
 
 /** Maps a backend `entitylist` option's `entity` key to the source supplying its choices. */

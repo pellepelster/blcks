@@ -1,0 +1,178 @@
+# Code
+
+## Naming
+
+The words for the things blcks holds - tenant, service, deployment - are in
+[doc/GLOSSARY.md](../GLOSSARY.md). This section is about the names of classes.
+
+**Everything is `blcks`** - module dirs, npm/Angular `name` fields, artifacts, and
+runtime identifiers: Keycloak realm, client ids, images, database, compose project
+(`blcks-local`), email domain (`blcks.local`).
+
+**Except the JVM package and Gradle group, which stay `de.solidblocks`** -
+`blcks-model` holds `src/main/kotlin/de/solidblocks/…`, `buildSrc` plugin ids stay
+`de.solidblocks.*-conventions`. Renaming those is a separate change.
+
+The kind of a class is in its name. What each may do is in CLAUDE.md, beside the
+layering it belongs to.
+
+| Name                                       | Is                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| `<Entity>Service`                          | owns a business entity; the only code talking to its `<Entity>Repository` |
+| `<Entity>Repository`                       | the entity's rows, and nothing above them                                |
+| `<System>Manager`, never `*Service`        | owns an external system; the only code touching its client               |
+| `<Type>Request` / `<Type>Response`         | REST DTOs, wire format only, never referenced by a service or the model  |
+| `<Entity>Id`, `<Entity>ResourceId`, `<Entity>Name` | how an entity is identified - see [Entity types](#entity-types)  |
+
+Entity names are **immutable**, set on create only: repositories must not expose
+`name` in an update path, and update DTOs must not carry one.
+
+**Every name derived from an entity is derived in `ModelConstants`** -
+`serverName(...)`, `resourceGroupName(<entity>)` - never at the call site,
+prefixes included. These are the identities the provisioner reconciles against, so
+a name half-built in one place and finished in another drifts.
+
+A name is for display and for where a human types one. What the frontend sends,
+and what a path is keyed by, is the id.
+
+## Response conversion
+
+**A `toResponse()` is declared in the file that declares the `<Type>Response` it
+builds**, so the shape and the one way to fill it stay together.
+
+It maps and nothing else: what needs a lookup is looked up by the caller and passed
+in - a conversion that holds a service can only live where that service is injected.
+
+## Entity types
+
+**An entity's id, resource id and name are always carried in their wrapper class.
+`String` and `UUID` appear only where the value enters or leaves the system.**
+
+Every entity is identified three ways:
+
+| Type                 | Is                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `<Entity>Id`         | the primary key                                                                                                           |
+| `<Entity>ResourceId` | the short generated id it is known by outside the database - in paths, log stream labels, machine tokens, role variables  |
+| `<Entity>Name`       | what a human typed, constrained because names appear verbatim in `srn:` permission strings                                |
+
+All three are text or a UUID underneath, so carried raw they are one type to the
+compiler: a tenant's resource id and a service's are both `String`, and so is a name.
+Nothing stops one being passed where another is expected, and the failure is silent -
+a query filters on an id that names nothing and returns empty, a path is built under
+the wrong entity, a token is minted for the wrong machine, each reading as "no
+results" or "wrong directory" long after the call that mixed them up. Argument order
+is the usual way in: `f(tenantResourceId, serviceResourceId)` type-checks with the
+arguments swapped, and a rename that reorders parameters silently rewires every
+caller.
+
+Services, managers, repositories, role wrappers and every helper between them take
+`TenantResourceId`, not `tenantResourceId: String`. Genuinely generic helpers take
+the shared base - `EntityResourceId`, `EntityId`, `EntityName` - which still keeps
+the three families apart.
+
+Unwrap with `.id` / `.uuid` / `.name` in the line that uses the value, never in the
+call that passes it on. Raw values are correct in four places:
+
+- **REST DTOs** - the controller wraps immediately, `ServerTypeId(request.serverType)`.
+- **The database row** - a repository wraps a column reading, writes `resourceId.id`.
+- **Generated values** - `newResourceId()` does not know the kind; its caller names
+  it at once, `ServerResourceId(newResourceId())`.
+- **Rendered output** - a path segment, log line, query string or role variable,
+  unwrapped where it is written.
+
+The cost is a wrapper at the boundary and an unwrap at the point of use. That is the
+whole cost, and it buys a class of bug that otherwise has no failing test: the
+compiler catches at the call site what used to surface in production as an empty
+result, and `.id` / `.uuid` marks exactly where a value stops being an entity
+reference and becomes text, so the places worth auditing are the places those calls
+appear.
+
+## Architecture
+
+What the names in [Naming](#naming) stand for: which class may talk to which.
+
+- A `<Entity>Service` owns its entity and is the **only** code touching its `<Entity>Repository`; controllers and
+  seeders go through it.
+- It **never** touches another entity's repository - `EnvironmentService` calls `TenantService`, not
+  `TenantsRepository` - so invariants stay in one place.
+- Secrets cross the model boundary only as `EncryptedSecret`; services own encryption and keys, repositories never see
+  plaintext.
+- **Every stored file goes through `BinaryStorage`, addressed by a `BlobPath`** - no `java.nio.file` writing, no path
+  built from a configured root, no path stored in the database.
+    - Exception: **scratch for an external process** needing a real path (`AnsibleRolesProvisioner`'s inventory;
+      `LibvirtWrapper`'s domain XML, seeds and images). Throwaway, never tenant data, never outlives the call.
+- Paths on a machine follow the [storage layout](STORAGE.md): derived in `ModelConstants`, passed to a role, never
+  assembled at a call site.
+- Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
+- **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`.
+  Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
+
+### Caching
+
+- **A local cache is Caffeine**, declared as a `CaffeineCache` bean in `backend/cache/CacheConfiguration` and used
+  through Spring's `@Cacheable`. The cache manager is a `SimpleCacheManager` over the declared caches on purpose: a name
+  that is not declared there is a typo, not a cache with an unstated expiry.
+- **Declare what the call site cannot say**: the expiry and the maximum size live with the cache, beside a note on why
+  that window is the right one. `@Cacheable("...")` at the call site says only what is cached.
+- A cache holds what one process may answer with for a moment - the result of an expensive read (`pgbackrest info` is an
+  ssh session per call). Anything another node has to see, or that must survive a restart, is a row.
+
+### Rate limiting
+
+- **A limit is a `RateLimiter`** (`backend/ratelimit`), a Caffeine map of buckets that each hold a `RateLimit` capacity
+  and refill over its window. It is per process and is lost on a restart, which the endpoint that uses it must be able
+  to accept - a brake on bulk, not an audited quota.
+- **Only the unauthenticated endpoints are limited.** Today that is sign-up and the resend of its email, through
+  `RegistrationRateLimiter`; an authenticated caller is held back by what their tenant may hold, not by a rate.
+- **Count per caller, per subject and globally.** Each stops a different abuse, and a request spends one of each: many
+  accounts from one machine, one address mailed from many machines, and a flood that stays under both.
+- **Keys are hashed** with `RateLimitKeys`. A client address and an email address are PII, so nothing but that digest
+  reaches the map or a log line. The refusal log names the limit, never who reached it.
+- **A refused request answers 429** with `Retry-After`, through `RateLimitedException` and its handler in
+  `ApiExceptionHandler`. The body is a `ValidationErrorResponse` with the `RATE_LIMITED` code, like every other refusal.
+- The address a limit counts per is `HttpServletRequest.remoteAddr`, which is the caller's own only because
+  `server.forward-headers-strategy: native` makes tomcat read what caddy forwards - and only from a peer in
+  `server.tomcat.remoteip.internal-proxies`.
+
+### Frontend patterns
+
+- Reusable UI shells live in `blcks-frontend/src/app/shared`, imported via its index; each gets a dev-only story page
+  under `/stories/*` (`app.routes.ts`) and a Playwright spec in `e2e/`.
+- Entity pages open with `app-entity-overview-panel` - name, status/health as colored text (`statusColor`/`healthColor`
+  pipes), then created/updated. List pages use `app-resource-list-page` with the same pipes. Empty values render as `-`
+  throughout.
+- **Every request a page makes goes through `load`/`loaded`/`poll` from `shared/load.ts`**, never a bare
+  `subscribe({ next })`, and the template renders all three states - loading, error, value. A failed call shows an alert
+  that names what failed; details in [FRONTEND.md](FRONTEND.md).
+
+### Logging
+
+- **Name an entity with `${entity.logText()}`**, never by hand. It already says the kind:
+  `"${takeout.logText()} finished"`, not `"takeout ${takeout.logText()} finished"`. Covers `logger.*`, the provisioner's
+  `LogContext` and `activityLogService.log` / `ActivityLogMessage`. With no entity at hand, log the id as it is.
+- **Every entity implements `logText()`, and only leaves do** - an intermediate type cannot know the kind it will end up
+  being. Kind, then the best handle it has: **name** (`NamedEntity`), else **resource id** (`ResourceEntity`), else
+  **uuid** - `override fun logText() = "service '${name.name}'"`. A reference says the same word its entity does.
+- `EntityId` and the three `*EntityReference` bases are **sealed** - a closed vocabulary, so nothing standing for
+  nothing in particular can be conjured at a call site. An id of genuinely unknown kind, one off a request path, is
+  `AnyEntityId`.
+- Sealed subclasses share their parent's package, so **every concrete reference lives in
+  `de.solidblocks.cloud.model.references`**, not beside its entity. `LogTextTest` renders them all as one overview and
+  fails when one is missing.
+
+## Code style
+
+* No comments in generated code; sparse comments in hand-written code, only where intent isn't obvious.
+* `mise format` runs Spotless (ktlint, 4-space, pinned in the root `.editorconfig`) over Kotlin/`*.gradle.kts` and
+  Prettier over the Angular/TS projects. `./gradlew check` runs `spotlessCheck`, so format before committing.
+
+## Testing
+
+* JUnit 5 with Testcontainers. [Kotest](https://kotest.io/docs/assertions/assertions.html) assertions only - no AssertJ,
+  JUnit `Assertions` or `kotlin.test`.
+* Name `@Test` methods in backticked natural language (`` `addUser persists the user` ``), not camelCase; lifecycle and
+  helper methods keep normal identifiers. Frontend specs use natural `it('…')` descriptions.
+* Tests needing more than Postgres - Playwright e2e (`blcks-e2e`), qemu/libvirt VM tests - are `@Tag("integration")` and
+  excluded from `test`/`check` (opt in with `-PincludeIntegration` or `TEST_INCLUDE_INTEGRATION=1`). **Never run
+  integration-tagged tests to verify changes**; use the unit/repository/service tests.

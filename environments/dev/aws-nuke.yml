@@ -1,38 +1,87 @@
-# Empties the blcks-dev-backup bucket (objects and stale multipart uploads)
-# while leaving the bucket itself intact.
-#
-# Only the two object-level resource types are included, and the inverted
-# filters exclude everything outside the backup bucket - most importantly the
-# terraform state bucket's objects.
-
 blocklist:
-  # aws-nuke refuses to run without a blocklist; no production account exists
-  # yet, so a placeholder id keeps the safety mechanism armed
-  - "999999999999"
+  - "818360848314"
 
-# the dev account has no iam alias; bypassing the check needs this entry plus
-# the --no-alias-check flag
 bypass-alias-check-accounts:
   - "182309360102"
 
 regions:
+  - global
   - eu-central-1
 
 resource-types:
   includes:
-    - S3Object
-    - S3MultipartUpload
+    - S3Bucket
+    #- S3Object
+    #- S3MultipartUpload
+    - ECRRepository
+    - IAMUser
+    - IAMUserAccessKey
+    - IAMUserPolicy
+    - IAMUserPolicyAttachment
 
 accounts:
   "182309360102":
     filters:
+      S3Bucket:
+        - "s3://blcks-dev-terraform-state"
+        - "s3://blcks-dev-backup"
+        - property: Name
+          type: exact
+          value: blcks-dev-terraform-state
+        - property: Name
+          type: exact
+          value: blcks-dev-backup
       S3Object:
         - property: Bucket
           type: exact
-          value: blcks-dev-backup
-          invert: true
-      S3MultipartUpload:
+          value: blcks-dev-terraform-state
         - property: Bucket
           type: exact
           value: blcks-dev-backup
-          invert: true
+      S3MultipartUpload:
+        - property: Bucket
+          type: exact
+          value: blcks-dev-terraform-state
+        - property: Bucket
+          type: exact
+          value: blcks-dev-backup
+      ECRRepository:
+        - "Repository: blcks-dev/controller"
+        - "Repository: blcks-dev/keycloak"
+      IAMUser:
+        - "admin"
+        - type: glob
+          value: "blcks-*"
+      IAMUserAccessKey:
+        - type: glob
+          value: "admin -> *"
+        - type: glob
+          value: "blcks-* -> *"
+        - property: UserName
+          type: exact
+          value: admin
+        - property: UserName
+          type: glob
+          value: "blcks-*"
+      IAMUserPolicy:
+        - type: glob
+          value: "admin -> *"
+        - type: glob
+          value: "blcks-* -> *"
+        - property: UserName
+          type: exact
+          value: admin
+        - property: UserName
+          type: glob
+          value: "blcks-*"
+      IAMUserPolicyAttachment:
+        - type: glob
+          value: "admin -> *"
+        - type: glob
+          value: "blcks-* -> *"
+        - property: UserName
+          type: exact
+          value: admin
+        - property: UserName
+          type: glob
+          value: "blcks-*"

@@ -37,9 +37,8 @@ class DnsValidator(
     private val logger = KotlinLogging.logger {}
 
     /**
-     * Checks every expected address against the domain's records of its type: IPv4
-     * addresses against the A records, IPv6 addresses against the AAAA records. One
-     * check per expected address - that is one DNS record the domain needs.
+     * Checks every expected address against the domain's records of its type: IPv4 against the A
+     * records, IPv6 against the AAAA records. One check per expected address.
      */
     fun check(
         domain: String,
@@ -52,9 +51,9 @@ class DnsValidator(
     }
 
     /**
-     * Whether [domain] points at the expected addresses only: it must resolve to at
-     * least one address and every resolved address must be an expected one - an
-     * extra address pointing elsewhere means traffic only partially reaches us.
+     * Whether [domain] points at the expected addresses only: it has to resolve to at least one,
+     * and every resolved address has to be expected, because an extra one takes part of the traffic
+     * elsewhere.
      */
     fun pointsTo(
         domain: String,
@@ -103,10 +102,8 @@ private fun recordType(address: InetAddress) = if (address is Inet6Address) DnsR
 private fun List<String>.cleaned() = map { it.trim() }.filter { it.isNotEmpty() }
 
 /**
- * Parses an ip literal without ever hitting DNS: a value containing a colon is
- * only read as an IPv6 literal, a purely numeric dotted one only as IPv4.
- * Anything else (e.g. a misconfigured host name) yields null and so matches no
- * record.
+ * Parses an ip literal without a DNS query: a value with a colon is read as IPv6, a numeric dotted
+ * one as IPv4. Anything else gives null and matches no record.
  */
 private fun parseLiteral(value: String): InetAddress? {
     if (!value.contains(':') && !value.matches(Regex("[0-9.]+"))) {

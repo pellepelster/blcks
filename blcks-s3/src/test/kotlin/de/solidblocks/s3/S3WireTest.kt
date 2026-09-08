@@ -1,5 +1,9 @@
 package de.solidblocks.s3
 
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.s3.storage.S3BucketPathResolver
+import de.solidblocks.storage.BlobPath
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -28,10 +32,9 @@ import java.net.URI
 import java.nio.file.Files
 
 /**
- * End to end proof over the real wire format: a booted application serving the S3 API,
- * exercised with the genuine AWS SDK v2 client (the same client family hugo deploy /
- * gocloud.dev build on). The SDK's default checksum behavior drives the `aws-chunked`
- * decoding path on puts.
+ * End to end over the real wire format: a booted application serving the S3 API, exercised with the
+ * AWS SDK v2 client, the client family `hugo deploy` and gocloud.dev build on. The SDK's default
+ * checksum behaviour drives the `aws-chunked` decoding path on a put.
  */
 @SpringBootTest(classes = [S3WireTest.TestApplication::class], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -39,6 +42,12 @@ class S3WireTest {
     @SpringBootApplication
     @Import(S3Configuration::class)
     class TestApplication {
+        @Bean
+        fun s3BucketPathResolver() =
+            S3BucketPathResolver { bucket ->
+                BlobPath(TenantResourceId("tenant1"), listOf(ServiceResourceId("service1")), listOf(bucket))
+            }
+
         @Bean
         fun s3AccessCallback(): S3AccessCallback =
             object : S3AccessCallback {

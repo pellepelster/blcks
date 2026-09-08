@@ -24,3 +24,14 @@
         autoremove: true
         autoclean: true
       when: common_apt_autoremove
+
+    # The upgrade above only runs with the playbook. This keeps the machine up to
+    # date between two runs of it.
+    - name: Configure unattended-upgrades
+      ansible.builtin.include_tasks: unattended_upgrades.yml
+
+    # Installed after the upgrade above, so the first report says what the machine
+    # has now and not what it had before the play.
+    - name: Configure the SBOM report
+      ansible.builtin.include_tasks: syft.yml
+      when: common_syft_enabled | bool

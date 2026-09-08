@@ -11,8 +11,11 @@ function errorsFor(validator: ConfigurationOptionValidatorsInner, value: unknown
 describe('clientValidator', () => {
   it('length flags too-short and too-long, and passes within bounds', () => {
     const validator = { type: 'length', min: 3, max: 5 } as ConfigurationOptionValidatorsInner;
-    expect(errorsFor(validator, 'ab')?.['length'].message).toContain('at least 3');
-    expect(errorsFor(validator, 'abcdef')?.['length'].message).toContain('at most 5');
+    expect(errorsFor(validator, 'ab')?.['length']).toEqual({ key: 'tooShort', params: { min: 3 } });
+    expect(errorsFor(validator, 'abcdef')?.['length']).toEqual({
+      key: 'tooLong',
+      params: { max: 5 },
+    });
     expect(errorsFor(validator, 'abc')).toBeNull();
   });
 
@@ -33,8 +36,11 @@ describe('clientValidator', () => {
 
   it('range bounds a numeric string value', () => {
     const validator = { type: 'range', min: 1, max: 100 } as ConfigurationOptionValidatorsInner;
-    expect(errorsFor(validator, '0')?.['range'].message).toContain('at least 1');
-    expect(errorsFor(validator, '101')?.['range'].message).toContain('at most 100');
+    expect(errorsFor(validator, '0')?.['range']).toEqual({ key: 'tooSmall', params: { min: 1 } });
+    expect(errorsFor(validator, '101')?.['range']).toEqual({
+      key: 'tooLarge',
+      params: { max: 100 },
+    });
     expect(errorsFor(validator, '50')).toBeNull();
   });
 });

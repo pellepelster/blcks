@@ -1,23 +1,23 @@
 package de.solidblocks.cloud.model.servers
 
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerResourceId
-import de.solidblocks.cloud.model.entities.ServerTypeId
-import de.solidblocks.cloud.model.entities.TenantId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.impl.DSL
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Typed view on the servers table for [EnvironmentServerEntity] only. Delegates all
- * querying to [ServersRepository] (shared joins, mapping and permission scoping) and
- * pins the assignment state in SQL, so lookups of servers in another state return
- * null/empty instead of a differently-typed entity.
+ * A typed view on the servers table for [EnvironmentServerEntity] alone. It delegates the querying
+ * to [ServersRepository] and pins the assignment state in SQL, so a server in another state reads
+ * as null or empty rather than as a differently typed entity.
  */
 @org.springframework.stereotype.Repository
 class EnvironmentServersRepository(
@@ -30,7 +30,14 @@ class EnvironmentServersRepository(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
     ): EnvironmentServerEntity =
-        servers.create(serverType, name, tenant = null, environment = environment, permissions) as EnvironmentServerEntity
+        servers.create(
+            serverType,
+            name,
+            tenant = null,
+            environment = environment,
+            permissions,
+            ServerResourceId(ModelConstants.newResourceId()),
+        ) as EnvironmentServerEntity
 
     override fun list(
         permissions: ResourcePermissions,
@@ -50,6 +57,13 @@ class EnvironmentServersRepository(
         id: ServerResourceId,
         permissions: ResourcePermissions,
     ) = servers.get(id, permissions) as? EnvironmentServerEntity
+
+    /**
+     * The environment servers that still have their machine. A destroyed server reconciles nothing
+     * and holds nothing, so the jobs are re-created for these alone after a restart; one whose
+     * delete was only asked for is active and gets its destroy job back.
+     */
+    fun listActive(permissions: ResourcePermissions) = list(permissions, ServersRepository.ACTIVE)
 
     fun list(
         environment: EnvironmentId,

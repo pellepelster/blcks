@@ -10,16 +10,21 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
   storage volume; never overwrites an existing filesystem.
 - [`docker_quadlet`](roles/docker_quadlet/README.md) - deploys container images
   as systemd services using podman quadlets.
+- [`java_service`](roles/java_service/README.md) - runs a java application as a
+  systemd service under its own user, and serves it on a domain with caddy.
 - [`postgres_standalone`](roles/postgres_standalone/README.md) - standalone
   PostgreSQL instance from the PGDG apt repository, with optional encrypted
   pgBackRest backups to S3.
 - [`restic_backup`](roles/restic_backup/README.md) - scheduled, encrypted
   restic file backups to S3; a changed encryption password lands in a fresh
   repository via a password-hash segment in the repository path.
-- [`vector`](roles/vector/README.md) - Vector as a quadlet container, shipping
-  caddy's access logs to VictoriaLogs.
+- [`vector_controller`](roles/vector_controller/README.md) - Vector as a quadlet
+  container on the controller, shipping caddy's access logs to VictoriaLogs.
+- [`vector_service`](roles/vector_service/README.md) - Vector installed natively
+  on a service's machine, shipping the journal of the service's systemd units to
+  VictoriaLogs.
 - [`victorialogs`](roles/victorialogs/README.md) - VictoriaLogs as a quadlet
-  container behind a vmauth proxy.
+  container behind a vmauth proxy, with caddy terminating TLS in front.
 
 ## Plugins
 

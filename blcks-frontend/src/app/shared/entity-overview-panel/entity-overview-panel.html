@@ -5,9 +5,16 @@
         <div class="label-mono">{{ t().common.column.name }}</div>
         <div class="font-mono fw-semibold">{{ name() }}</div>
       </div>
+      <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
+      @if (version() !== null && version() !== undefined) {
+        <div>
+          <div class="label-mono">{{ t().common.column.version }}</div>
+          <div class="font-mono fw-semibold">{{ version() }}</div>
+        </div>
+      }
       @if (status(); as s) {
         <div>
-          <div class="label-mono">{{ t().common.column.status }}</div>
+          <div class="label-mono">{{ t().common.column.provisionerStatus }}</div>
           <div class="font-mono fw-semibold" [class]="statusTone() ?? 'unknown' | statusColor">
             {{ s | statusLabel }}
           </div>
@@ -19,20 +26,76 @@
           <div class="font-mono fw-semibold" [class]="h | healthColor">{{ h | healthLabel }}</div>
         </div>
       }
+      <!-- The facts only one entity has, projected by its view as `blcks-overview-field`. -->
+      <ng-content />
+
+      <!-- A panel that lists the environments below keeps its metadata up here: what the entity
+           is and when it was last touched read as one line, and the block underneath is then
+           about the rollouts alone. -->
+      @if (deployments()) {
+        <ng-container [ngTemplateOutlet]="metadata" />
+      }
     </div>
-    @if (created(); as c) {
-      <div class="d-flex align-items-center column-gap-5 row-gap-2 flex-wrap mt-3">
-        <div>
-          <div class="label-mono">{{ t().common.column.created }}</div>
-          <div class="font-mono fw-semibold">{{ c | localDateTime }}</div>
+    <!-- A service is `ok` and `healthy` as an entity whatever runs; what a reader means is what
+         the rollouts report, so those are shown instead - one row per environment, each naming
+         the deployment it is about. -->
+    @if (deployments(); as rows) {
+      <hr class="section-divider" />
+      <div class="label-mono mb-2">{{ t().common.deployedIn }}</div>
+      @if (rows.length) {
+        <div class="deployment-rollup">
+          <div class="label-mono">{{ t().common.column.environment }}</div>
+          <div class="label-mono">{{ t().common.column.version }}</div>
+          <div class="label-mono">{{ t().common.column.provisionerStatus }}</div>
+          <div class="label-mono">{{ t().common.column.health }}</div>
+          @for (row of rows; track row.deployment) {
+            <div class="font-mono">
+              <a [routerLink]="['/deployments', row.deployment]">{{ row.environment.name }}</a>
+            </div>
+            <div class="font-mono">v{{ row.version }}</div>
+            <div class="font-mono" [class]="row.statusTone | statusColor">
+              {{ row.status | statusLabel }}
+            </div>
+            <!-- `not_checked` is one of the values the backend reports, for a type that takes no
+                 readings at all; see `reportedHealth` -->
+            <div
+              class="font-mono"
+              [class]="row.health | healthColor"
+              [attr.title]="row.healthTimestamp | localDateTime"
+            >
+              {{ row.health | healthLabel }}
+            </div>
+          }
         </div>
-        <div>
-          <div class="label-mono">{{ t().common.column.updated }}</div>
-          <div class="font-mono fw-semibold">
-            {{ updated() ? (updated() | localDateTime) : '-' }}
-          </div>
-        </div>
-      </div>
+      } @else {
+        <div class="text-secondary">{{ t().common.notDeployed }}</div>
+      }
+    } @else {
+      <ng-container [ngTemplateOutlet]="metadata" />
     }
   </div>
 </div>
+
+<!-- One definition for both places it can stand: the first line of a service panel, the second
+     line of every other one. -->
+<ng-template #metadata>
+  @if (created(); as c) {
+    <div
+      class="d-flex align-items-center column-gap-5 row-gap-2 flex-wrap"
+      [class.mt-3]="!deployments()"
+    >
+      <div>
+        <div class="label-mono">{{ t().common.column.created }}</div>
+        <div class="font-mono fw-semibold">{{ c | localDateTime }}</div>
+      </div>
+      @if (showUpdated()) {
+        <div>
+          <div class="label-mono">{{ t().common.column.updated }}</div>
+          <div class="font-mono fw-semibold">
+            {{ updated() | localDateTime }}
+          </div>
+        </div>
+      }
+    </div>
+  }
+</ng-template>

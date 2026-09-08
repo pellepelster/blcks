@@ -1,7 +1,7 @@
 plugins {
     application
     id("de.solidblocks.kotlin-conventions")
-    id("org.openapi.generator") version "7.14.0"
+    id("org.openapi.generator")
 }
 
 val openApiSpec = project(":blcks-controller").layout.buildDirectory.file("openapi/openapi.json")
@@ -30,6 +30,16 @@ sourceSets.named("main") {
     kotlin.srcDir(generatedDir.map { it.dir("src/main/kotlin") })
 }
 
+tasks.named("openApiGenerate") {
+    mustRunAfter(":blcks-controller:generateOpenApiDocs")
+}
+
+tasks.register("generate") {
+    group = "build"
+    description = "Generates the admin CLI's API client from the backend's OpenAPI spec."
+    dependsOn(":blcks-controller:generateOpenApiDocs", "openApiGenerate")
+}
+
 dependencies {
     implementation("com.github.ajalt.clikt:clikt:4.4.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
@@ -38,10 +48,16 @@ dependencies {
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.2")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
 
-    testImplementation("org.junit.jupiter:junit-jupiter:5.12.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
 application {
     mainClass.set("de.solidblocks.cloud.admin.cli.MainKt")
+    applicationName = "blcks"
+}
+
+// `gradlew run` hands the forked JVM an empty stdin, so anything the CLI starts in turn
+// (`server connect ssh`) sees no terminal - `mise admin-cli` runs the installDist script instead.
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }

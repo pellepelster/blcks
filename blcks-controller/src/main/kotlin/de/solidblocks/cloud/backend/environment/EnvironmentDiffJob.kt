@@ -1,43 +1,60 @@
 package de.solidblocks.cloud.backend.environment
 
-import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
-import de.solidblocks.cloud.model.entities.EnvironmentId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
+import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.status.ParentStatusReference
-import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Status job for environments, reporting [EnvironmentStatus.ok] unconditionally.
- *
- * An environment owns no provisioned infrastructure of its own - its servers do - so there is
- * nothing to diff yet. Without a status job at all it would stay `unknown` forever, which reads
- * as "broken" in the console; this reports the environment itself as healthy until there is
- * something real to reconcile. Replace [entityStatus] with an actual diff once environments gain
- * reconcilable state.
- *
- * Runs on every status so it also recovers an entity from `error`.
+ * Reconciles the network an environment's servers share at their provider. The group is empty until
+ * a server sits on a provider that has networks, so an environment without servers is ok.
  */
 @Component
 class EnvironmentDiffJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentsRepository,
-) : BaseEntityStatusJob<EnvironmentEntity, EnvironmentId, EnvironmentStatus>(
+    val service: EnvironmentService,
+) : BaseResourceGroupDiffJob<EnvironmentEntity, EnvironmentId, EnvironmentResourceId, EnvironmentStatus>(
         applicationContext,
         repository,
         EnvironmentDiffJob::class,
+        EnvironmentStatus.ok,
+        EnvironmentStatus.pending,
+        EnvironmentStatus.working,
         EnvironmentStatus.error,
     ) {
-    override fun entityStatus(
-        entity: EnvironmentEntity,
-        jobData: JobDataMap,
-    ) = EnvironmentStatus.ok
+    override fun createResourceGroup(entity: EnvironmentEntity) = service.createResourceGroup(entity)
+
+    /**
+     * An environment with a delete request belongs to [EnvironmentDestroyJob]: a diff would find
+     * what the destroy removed missing and create it again. [EnvironmentService.requestDeletion]
+     * stops this job; this is the backstop.
+     */
+    override fun isRetired(entity: EnvironmentEntity) = entity.deletionRequested != null
 
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 
+    override fun credentials(entity: EnvironmentEntity) =
+        applicationContext.getBean(ProviderCredentialsService::class.java).forEnvironment(entity.id)
+
     override fun entityId(uuid: UUID) = EnvironmentId(uuid)
+
+    /**
+     * Applies on every change, whatever the status: the group grows after the environment is ok,
+     * because its first server on a new provider brings a network, so gating on the first apply
+     * would leave that network unprovisioned.
+     */
+    override fun onDiff(
+        entity: EnvironmentEntity,
+        currentStatus: EnvironmentStatus?,
+    ) {
+        jobManager.scheduleOneShot(entity, EnvironmentApplyJob::class.java)
+    }
 }

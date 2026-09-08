@@ -1,42 +1,31 @@
 import { plural } from './message-format';
 
 /**
- * English catalog - the source of truth for the message shape. Every other locale is
+ * The English catalog, and the source of truth for the message shape. Every other locale is
  * declared `: Messages`, so a missing or misspelled key there is a compile error.
  *
- * Keys are `<feature>.<component>.<role>`: the feature folder under `src/app` (plus
- * one cross-cutting `common` for the shared shells and shared vocabulary), the
- * component within it, and the role the string plays - `title`, `errorText`, `count`
- * - never the English wording, so re-phrasing copy never renames a key. Reuse keys
- * within a feature, never across features: two nouns that share an English word
- * usually diverge in German. Vocabulary that is genuinely generic (table columns like
- * `Name`, the `Cancel` action) belongs under `common`.
+ * Keys are `<feature>.<component>.<role>`: the feature folder under `src/app`, plus one
+ * cross-cutting `common` for the shared shells and vocabulary; the component; and the role the
+ * string plays (`title`, `errorText`, `count`), never the English wording, so re-phrasing copy
+ * renames no key. Reuse a key within a feature, never across features. Generic vocabulary belongs
+ * under `common`.
  *
- * Messages hold words only. Decorative glyphs (`+`, `×`, `←`, `→`, `✎`) stay in the
- * template around the message, since they are the same in every language.
+ * Messages hold words only. A decorative glyph (`+`, `×`, `←`, `→`, `✎`) stays in the template.
  *
- * Counted messages are wrapped in `plural()` and read via `Translations.plural()`,
- * which picks the CLDR category for the active locale - never write `{count} things`
- * as a bare string. Messages carrying a placeholder go through
- * `Translations.format()`; keep the whole sentence in one message so a locale can put
- * the placeholder where its grammar needs it.
+ * A counted message is wrapped in `plural()` and read with `Translations.plural()`, which picks the
+ * CLDR category for the locale; never write `{count} things` as a bare string. A message with a
+ * placeholder goes through `Translations.format()`, and the whole sentence stays in one message, so
+ * a locale can put the placeholder where its grammar needs it.
  *
- * Do NOT add `as const`: it would infer literal types and make every translated
- * string unassignable to `Messages`.
+ * Do not add `as const`: it infers literal types and makes every string unassignable to `Messages`.
  */
 export const en = {
   common: {
-    chart: {
-      view: 'View',
-      chart: 'Chart',
-      table: 'Table',
-      time: 'Time',
-      total: 'Total',
-    },
     loading: 'Loading…',
     cancel: 'Cancel',
     close: 'Close',
-    actions: 'Actions',
+    yes: 'Yes',
+    no: 'No',
     add: 'Add',
     remove: 'Remove',
     delete: 'Delete',
@@ -46,6 +35,7 @@ export const en = {
     select: 'Select…',
     back: 'Back',
     continue: 'Continue',
+    refresh: 'Refresh',
     checking: 'Checking…',
     list: {
       errorText: 'Could not load data.',
@@ -54,12 +44,24 @@ export const en = {
     column: {
       name: 'Name',
       status: 'Status',
+      /**
+       * What the provisioner is doing to the thing, which `statusValue` names: `idle` is a resource
+       * nothing is being done to. Every reading of an entity's own status is labelled with this;
+       * plain `status` is for the others, such as a takeout's.
+       */
+      provisionerStatus: 'Provisioner status',
       health: 'Health',
       type: 'Type',
       value: 'Value',
       created: 'Created',
       updated: 'Updated',
+      version: 'Version',
+      environment: 'Environment',
+      environments: 'Environments',
     },
+    /** Heading of the per-environment rollup on a service's overview panel. */
+    deployedIn: 'Deployed in',
+    notDeployed: 'Not deployed anywhere yet.',
     pagination: {
       label: 'Pagination',
       previous: 'Previous',
@@ -68,12 +70,33 @@ export const en = {
     validation: {
       required: 'This field is required.',
       invalid: 'Invalid value.',
+      tooShort: 'Must be at least {min} characters.',
+      tooLong: 'Must be at most {max} characters.',
+      tooSmall: 'Must be at least {min}.',
+      tooLarge: 'Must be at most {max}.',
+    },
+    /** The copy action beside a value; {label} names the value ("the password"). */
+    copyButton: {
+      copy: 'Copy',
+      copied: 'Copied',
+      /** Where the clipboard api is unavailable, the button selects the text instead. */
+      select: 'Select',
+      copyLabel: 'Copy {label}',
+      selectLabel: 'Select {label}',
+    },
+    /** The reveal action beside a secret; {label} names the secret ("the password"). */
+    secret: {
+      show: 'Show',
+      hide: 'Hide',
+      showLabel: 'Show {label}',
+      hideLabel: 'Hide {label}',
     },
     // Server-sent status and health values, rendered through the status/health label
     // pipes. English is deliberately identity - the wire values already read as
     // English words. An unmapped value falls through to the raw string.
     statusValue: {
       ok: 'ok',
+      idle: 'idle',
       working: 'working',
       pending: 'pending',
       error: 'error',
@@ -85,8 +108,23 @@ export const en = {
       failed: 'failed',
       expired: 'expired',
     },
+    /**
+     * What a service type is called where a reader sees it, keyed by the type, which stays the
+     * canonical term in urls, routes and configuration. The navigation uses the same words.
+     */
+    /** The heading of a service view; see `serviceTitle`. */
+    serviceTitle: '{type} service {name} version {version}',
+    /** The heading of a type's own list; see `serviceListTitle`. */
+    serviceListTitle: '{type} services',
+    serviceType: {
+      'java-spring': 'Java Spring',
+      'postgresql-standalone': 'PostgreSQL',
+      pages: 'Pages',
+    },
     healthValue: {
       healthy: 'healthy',
+      /** The type takes no readings at all; the backend sends this, see `reportedHealth`. */
+      not_checked: 'not checked',
       unhealthy: 'unhealthy',
       unknown: 'unknown',
       // per-DNS-record health on the domain verify tab
@@ -98,8 +136,14 @@ export const en = {
   sideBar: {
     section: 'Manage',
     home: 'Home',
+    services: 'Services',
     pages: 'Pages',
     domains: 'Domains',
+    deployments: 'Deployments',
+    servers: 'Servers',
+    environments: 'Environments',
+    javaSpring: 'Java Spring',
+    postgresql: 'PostgreSQL',
     activityLog: 'Activity log',
     logout: 'Log out',
   },
@@ -107,20 +151,37 @@ export const en = {
     register: 'Register',
     registerTitle: 'Create your account',
     registerText:
-      'Managed services without the busywork, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL and Keycloak, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: export everything and leave whenever you want. Create a free account and have your first service online in minutes.',
+      'Managed services without the busywork, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: export everything and leave whenever you want. Create a free account and have your first service online in minutes.',
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
   },
   home: {
-    // Fallback only - the page is titled after the workspace once whoami answers.
-    title: 'Workspace',
-    subtitle: 'Your workspace at a glance: the services you run and the domains they answer on.',
+    // Fallback only - the page is titled after the tenant once whoami answers.
+    title: 'Account',
+    // Names the three things the page lists, in the order a reader meets them. The
+    // environment limit stays out of it: the backend owns it (MAX_ENVIRONMENTS_PER_TENANT),
+    // and a number repeated here would drift from the enforced one.
+    subtitle:
+      'A service says what to run. An environment says where it runs. A deployment puts one version of a service into one environment and keeps it running.',
   },
   register: {
     title: 'Register',
-    success: 'Registered {name} ({email}).',
+    success: 'Registered {name} ({email}). Follow the link in the email to set your password.',
+    // The account is there; only the email is not. Says what to do about it rather than
+    // reading as a failure, because registering again would only find the name taken.
+    mailPending:
+      'Registered {name} ({email}), but the email with the activation link could not be sent. Ask for it again below.',
+    noMail: 'No email? Ask for it again:',
+    resend: 'Send the email again',
+    resending: 'Sending…',
+    // Says nothing about whether the address is known here, which is what the endpoint answers.
+    resent: 'The activation link is on its way.',
+    resendFailed: 'The email could not be requested.',
     name: 'Name',
+    // The address itself is rendered next to this in the template, so that the code
+    // styling and the `<name>`/`<root_domain>` placeholders stay out of the catalogs.
+    nameHint: 'The name determines the address for all services that do not use a custom domain:',
     email: 'Email',
     submit: 'Register',
     submitting: 'Submitting…',
@@ -130,7 +191,7 @@ export const en = {
   activityLog: {
     list: {
       title: 'Activity log',
-      subtitle: 'Follow what changed in this workspace, newest first.',
+      subtitle: 'Follow what changed in this account, newest first.',
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
@@ -140,39 +201,151 @@ export const en = {
         message: 'Message',
       },
     },
+    /** The three severities the backend records, see `ActivityLogSeverity`. */
+    severity: {
+      info: 'info',
+      warning: 'warning',
+      error: 'error',
+    },
+    /** Head of the tab a service hosts; a rollout's entries are the service's too. */
+    service: {
+      subtitle: 'What changed on this service and on each of its deployments, newest first.',
+      /** The picker's first choice: the whole service, which is where a reader starts. */
+      allEnvironments: 'all',
+    },
+    deployment: {
+      subtitle: 'What changed on this deployment, newest first.',
+    },
+    server: {
+      subtitle: 'What changed on this server, newest first.',
+    },
+  },
+  environments: {
+    listOverview: {
+      title: 'Environments',
+      subtitle: 'places your services run in',
+      count: plural({ one: '{count} environment', other: '{count} environments' }),
+      errorText: 'Could not load environments.',
+      emptyText: 'No environments yet.',
+      action: 'Add environment',
+    },
+    list: {
+      title: 'Environments',
+      subtitle:
+        'A place in your account where services run, for example default or staging. Each environment keeps its own servers, backups, secrets and logs.',
+      action: 'Add environment',
+      errorText: 'Could not load environments.',
+      emptyText: 'No environments yet.',
+      column: {
+        resourceId: 'Resource ID',
+      },
+    },
+    add: {
+      title: 'Add environment',
+      label: 'Environment name',
+      description:
+        'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
+      submit: 'Add environment',
+      submitting: 'Adding…',
+      invalidFormat:
+        'Must start with a letter and contain only lowercase letters, digits and hyphens.',
+      failed: 'Could not add the environment.',
+    },
+    view: {
+      subtitle:
+        'Run your services in a separate place, with its own servers, backups, secrets and logs.',
+      errorText: 'Could not load the environment.',
+    },
   },
   deployments: {
+    delete: {
+      action: 'Delete…',
+      title: 'Delete {service} from {environment}',
+      intro:
+        'This removes the service from the environment and destroys the machine it runs on. The removal runs in the background; the deployment shows as deleting until it is done.',
+      data: 'The data the service holds in this environment is removed with it. Export it first if you want to keep it.',
+      submit: 'Delete',
+      submitting: 'Deleting…',
+      failed: 'Could not delete.',
+      /** The action bar's word for a deployment whose removal was asked for and runs. */
+      deleting: 'deleting',
+      deleted: 'deleted',
+    },
+    view: {
+      subtitle: 'One version of a service, running in one environment.',
+      errorText: 'Could not load the deployment.',
+      tab: {
+        logs: 'Logs',
+        metrics: 'Metrics',
+        // two service types carry this tab, so the label is neither one's
+        endpoints: 'Endpoints',
+        exports: 'Exports',
+        activityLog: 'Activity log',
+      },
+      exports: {
+        description:
+          'Export the data this deployment holds as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
+      },
+      logs: {
+        errorText: 'Could not load the logs.',
+        emptyText: 'No log lines in the last 7 days.',
+        searchPlaceholder: 'Search messages…',
+        live: 'Live',
+        deploymentOnly: 'This deployment only',
+        column: {
+          version: 'Version',
+          time: 'Time',
+          level: 'Level',
+          message: 'Message',
+        },
+      },
+    },
+    listOverview: {
+      title: 'Deployments',
+      subtitle: 'service configurations in operation',
+      count: plural({ one: '{count} deployment', other: '{count} deployments' }),
+      errorText: 'Could not load deployments.',
+      emptyText: 'No deployments yet. Create your first one.',
+      action: 'New deployment',
+    },
     list: {
       title: 'Deployments',
-      subtitle: 'Roll out a service configuration to an environment to put it into operation.',
+      subtitle:
+        'One rollout of a service into an environment. The deployment holds the configuration version that you roll out, and it brings the machine that runs it. A newer deployment of the same service and environment replaces the previous one, which stays as history.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'New deployment',
       column: {
         service: 'Service',
         version: 'Version',
-        servers: 'Servers',
         environment: 'Environment',
       },
     },
     wizard: {
       title: 'New deployment',
       subtitle: 'Deploy a service to an environment',
-      errorText: 'Could not load services or environments.',
+      errorText: 'Could not load the deployment options.',
       step: {
         service: 'Service',
         version: 'Version',
         environment: 'Environment',
+        server: 'Server',
       },
       selectService: 'Select a service',
       noServices: 'No services available. Create a service first.',
       selectVersion: 'Select a version',
       loadingVersions: 'Loading versions…',
+      versionsErrorText: 'Could not load the versions of this service.',
       noVersions:
         'This service has no stored configuration versions - its current configuration will be deployed.',
       selectEnvironment: 'Select an environment',
       noEnvironments: 'No environments available.',
       defaultEnvironment: 'default',
+      selectServerType: 'Select a server type for the new server',
+      noServerTypes: 'No server types available.',
+      currentServer:
+        'This service is already deployed in this environment and stays on its server:',
+      noServerAssigned: 'This deployment runs without a server.',
       submit: 'Create deployment',
       failed: 'Could not create deployment.',
     },
@@ -190,7 +363,7 @@ export const en = {
       count: plural({ one: '{count} domain', other: '{count} domains' }),
     },
     view: {
-      subtitle: 'domain',
+      subtitle: 'Serves one service in one environment.',
       errorText: 'Could not load the domain.',
       tab: {
         configuration: 'Configuration',
@@ -218,6 +391,92 @@ export const en = {
       copyLabel: 'the {type} record value',
     },
   },
+  javaSpring: {
+    list: {
+      title: 'Java Spring',
+      subtitle: 'Add Java Spring services to run Spring applications on blcks.',
+      errorText: 'Could not load Java Spring services.',
+      emptyText: 'No Java Spring services yet. Add your first one.',
+      action: 'Add service',
+    },
+    view: {
+      errorText: 'Could not load the Java Spring service.',
+    },
+    endpoints: {
+      errorText: 'Could not load the endpoints.',
+      servedAt: 'Served at',
+      /** No public port, or a machine that has not reported its address yet. */
+      noAddressText: 'No address yet. Make one port public on the configuration tab.',
+      notDeployedText: 'This service is deployed nowhere, so there is no address to show.',
+    },
+    exports: {
+      description:
+        'Export what this service holds as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
+    },
+    version: {
+      actions: 'Version navigation',
+      older: 'Older version',
+      newer: 'Newer version',
+      current: 'Current version',
+      notFound: 'This version does not exist.',
+      errorText: 'Could not load the version history.',
+    },
+  },
+  postgresql: {
+    list: {
+      title: 'PostgreSQL',
+      subtitle: 'Add PostgreSQL services to run databases on blcks.',
+      errorText: 'Could not load PostgreSQL services.',
+      emptyText: 'No PostgreSQL services yet. Add your first one.',
+      action: 'Add service',
+      column: {
+        version: 'Version',
+      },
+    },
+    view: {
+      errorText: 'Could not load the PostgreSQL service.',
+    },
+    exports: {
+      description:
+        'Export every database on this instance as a zip archive of dumps. Preparing one takes a while; the archive is deleted after a few days.',
+    },
+    backups: {
+      description: 'What the instance has in its backup repository.',
+      errorText: 'Could not read the backups.',
+      /** No repository at all, which is not an empty repository. */
+      notDeployed: 'This service is not deployed here, so there is no repository to read.',
+      emptyText: 'No backup yet. The first one is taken shortly after the instance is deployed.',
+      /** Generic on purpose: what pgbackrest said is in the controller log, not on this screen. */
+      repositoryProblem:
+        'The backup repository of this instance cannot be read. Ask an operator to look at it.',
+      running: 'a backup is running',
+      failed: 'failed',
+      type: { full: 'full', diff: 'differential', incr: 'incremental' },
+      column: {
+        label: 'Backup',
+        type: 'Type',
+        started: 'Started',
+        finished: 'Finished',
+        size: 'Database',
+        repository: 'Stored',
+      },
+    },
+    endpoints: {
+      errorText: 'Could not load the endpoints.',
+      host: 'Host',
+      port: 'Port',
+      database: 'Database',
+      user: 'User',
+      password: 'Password',
+      jdbc: 'JDBC url',
+      copyPassword: 'the password',
+      copyJdbc: 'the jdbc url',
+      way: { general: 'General' },
+      describeGeneral: 'Connect to database "{database}" as the superuser.',
+      describeDatabase: 'Connect to database "{database}" as the admin user.',
+      notDeployed: 'The instance gets an address when the service is deployed.',
+    },
+  },
   pages: {
     list: {
       title: 'Pages',
@@ -227,49 +486,28 @@ export const en = {
       action: 'Add page',
     },
     view: {
-      subtitle: 'pages',
-      edit: 'Edit',
-      tab: {
-        configuration: 'Configuration',
-        publish: 'Publish',
-        endpoints: 'Endpoints',
-        metrics: 'Metrics',
-        exports: 'Exports',
-      },
+      errorText: 'Could not load the page.',
     },
     endpoints: {
       errorText: 'Could not load the page.',
       servedAt: 'Served at',
+      /** An environment the page is reachable in, but has not been rolled out to yet. */
+      notDeployedText: 'Nothing is rolled out here yet, so the address answers a maintenance page.',
+      /** An environment no name routes to: not the tenant's default, and no domain connected. */
+      noAddressText:
+        'No address yet. Connect a domain to this environment on the configuration tab.',
+      emptyText: 'This page has no environments.',
     },
     exports: {
-      title: 'Exports',
       description:
         'Export everything this page has published as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
-      action: 'New export',
-      pendingHint: 'An export is already running.',
-      errorText: 'Could not load the exports.',
-      emptyText: 'No exports yet.',
-      column: {
-        export: 'Export',
-        size: 'Size',
-        expires: 'Expires',
-      },
-      download: 'Download',
-      createFailed: 'Could not start the export.',
-      downloadFailed: 'Could not download the archive.',
-      notFinished: 'The export is not finished yet.',
-      gone: 'The archive has expired and is no longer available.',
-      notFound: 'The export no longer exists.',
     },
     metrics: {
       errorText: 'Could not load the metrics.',
       emptyText: 'No requests in the selected period.',
       chartLabel: 'Requests grouped by HTTP status class',
-      range: {
-        label: 'Time range',
-        day: '24 h',
-        week: '7 d',
-        month: '30 d',
+      environment: {
+        all: 'All',
       },
       kpi: {
         totalRequests: 'Total requests',
@@ -344,12 +582,19 @@ export const en = {
     },
   },
   servers: {
+    listOverview: {
+      title: 'Servers',
+      subtitle: 'machines your deployments run on',
+      count: plural({ one: '{count} server', other: '{count} servers' }),
+      errorText: 'Could not load servers.',
+      emptyText: 'No servers yet. The first deployment of a service creates one.',
+    },
     list: {
       title: 'Servers',
-      subtitle: 'Add servers to run your deployments on machines at a cloud provider.',
+      subtitle:
+        'The machines your deployments run on, created with the first deployment into an environment.',
       errorText: 'Could not load servers.',
-      emptyText: 'No servers yet. Add your first one.',
-      action: 'Add server',
+      emptyText: 'No servers yet. The first deployment of a service creates one.',
       column: {
         providerType: 'Provider type',
         serverType: 'Server type',
@@ -358,36 +603,77 @@ export const en = {
         disk: 'Disk',
         deployment: 'Deployment',
       },
-      assign: {
-        action: 'Assign',
-        unassign: 'Unassign',
-        title: 'Assign deployment',
-        noneAvailable: 'No active deployments available in the environment of server {name}.',
-        prompt: 'Select a deployment for server {name}:',
-        currentVersion: 'current',
-        submitting: 'Assigning…',
-        failed: 'Could not assign deployment.',
-      },
     },
-    add: {
-      title: 'Add server',
-      subtitle: 'choose a server type to provision',
-      errorText: 'Could not load server types.',
-      emptyText: 'No server types available.',
-      modal: {
-        title: 'Create server',
-        intro: 'A new server will be created from this server type:',
-        name: 'Name',
-        serverType: 'Server type',
-        provider: 'Provider',
-        cpu: 'CPU',
-        memory: 'Memory',
-        disk: 'Disk',
+    view: {
+      subtitle: 'The machine a deployment runs on.',
+      errorText: 'Could not load the server.',
+      tab: {
+        sbom: 'SBOM',
+        activityLog: 'Activity log',
       },
-      failed: 'Could not create server.',
+      sbom: {
+        description:
+          'The software this machine has installed, as its newest scan reports it. Search by ' +
+          'package name, version or package URL.',
+        searchPlaceholder: 'Search packages',
+        errorText: 'Could not load the packages.',
+        emptyText: 'No packages yet. The machine has not reported a scan so far.',
+        emptySearchText: 'No package matches your search.',
+        scanned: 'Scanned',
+        column: {
+          name: 'Package',
+          version: 'Version',
+        },
+      },
     },
   },
   services: {
+    connect: {
+      description:
+        'Reach this service from your own machine with the blcks CLI. It opens a local port and ' +
+        'sends what it receives through a tunnel to the machine the service runs on.',
+      errorText: 'Could not load the connect details.',
+      command: 'Run this',
+      copyCommand: 'the connect command',
+      notConnectable:
+        'This service type is served through the blcks ingress and runs on no machine of its own, ' +
+        'so there is nothing to connect a tunnel to.',
+      notDeployed: 'Deploy the service first. There is no machine to reach until then.',
+      ports: {
+        title: 'Ports',
+        one: 'This service exports one port, and the CLI uses it.',
+        several: 'This service exports more than one port. Name the one you want with --port.',
+        column: {
+          name: 'Name',
+          port: 'Port',
+          description: 'Description',
+        },
+      },
+      devices: {
+        title: 'Devices',
+        description:
+          'The machines that may reach your services. A machine enrols itself the first time it ' +
+          'connects, with a key it makes and keeps.',
+        errorText: 'Could not load the devices.',
+        emptyText: 'No devices yet. The first `blcks connect` enrols the machine it runs on.',
+        remove: 'Remove',
+        removeHint:
+          'A removed device stops being able to connect once each machine has been reconciled.',
+        column: {
+          device: 'Device',
+          address: 'Address',
+          lastSeen: 'Last used',
+        },
+      },
+    },
+    list: {
+      title: 'Services',
+      subtitle:
+        'What you run: an application, a static site or a database. A service holds no machine and no address of its own.',
+      errorText: 'Could not load services.',
+      emptyText: 'No services yet. Create your first one.',
+      action: 'New service',
+    },
     listOverview: {
       title: 'Services',
       subtitle: 'managed service instances',
@@ -405,12 +691,131 @@ export const en = {
       failed: 'Could not create service.',
     },
     editor: {
+      errorText: 'Could not load the service.',
       notFound: 'Service not found.',
       back: 'Back to overview',
       failed: 'Could not update service.',
     },
+    exports: {
+      action: 'New export',
+      /** Header of the environment menu the button opens: what the export is taken of. */
+      fromEnvironment: 'From environment',
+      pendingHint: 'An export is already running.',
+      errorText: 'Could not load the exports.',
+      emptyText: 'No exports yet.',
+      column: {
+        export: 'Export',
+        environment: 'Environment',
+        size: 'Size',
+        expires: 'Expires',
+      },
+      notDeployed: 'This service is not deployed anywhere, so there is nothing to export yet.',
+      download: 'Download',
+      createFailed: 'Could not start the export.',
+      downloadFailed: 'Could not download the archive.',
+      notFinished: 'The export is not finished yet.',
+      gone: 'The archive has expired and is no longer available.',
+      notFound: 'The export no longer exists.',
+    },
+    logs: {
+      environment: 'Environment',
+      notDeployed: 'This service is not deployed anywhere, so there is no log or metrics yet.',
+    },
+    metrics: {
+      window: 'Window',
+      /**
+       * The windows a metrics tab offers, by the key the metrics config names them with. The
+       * config carries a label of its own, which is what a key that is not here falls back to.
+       */
+      windows: {
+        '15m': '15 minutes',
+        '1h': '1 hour',
+        '6h': '6 hours',
+        '12h': '12 hours',
+        '24h': '24 hours',
+        '7d': '7 days',
+        '30d': '30 days',
+      },
+      errorText: 'Could not load the metrics.',
+      noReadings: 'This machine has reported no measurements yet.',
+      line: {
+        used: 'used',
+        received: 'received',
+        transmitted: 'transmitted',
+        committed: 'committed',
+        live: 'live',
+        daemon: 'daemon',
+        loaded: 'loaded',
+      },
+    },
+    deploy: {
+      action: 'Deploy…',
+      /** Header of the environment menu the button opens: where the deployment goes. */
+      toEnvironment: 'To environment',
+      title: 'Deploy {service} to {environment}',
+      intro: 'This deploys version {version}, which is what the environment runs afterwards.',
+      errorText: 'Could not read the environments.',
+      emptyText: 'There are no environments to deploy into.',
+      upToDate: 'up to date',
+      first: 'first deployment',
+      serverType: 'Server type',
+      serverTypesError: 'Could not read the server types.',
+      serverTypeHint: 'The service has never run here, so this deployment brings its machine.',
+      chooseServerType: 'Choose a server type',
+      submit: 'Deploy version {version}',
+      submitting: 'Deploying…',
+      deployed: 'Version {version} is on its way to {environment}.',
+      failed: 'Could not deploy.',
+      allDeployments: 'Go to deployments',
+    },
+    rotateSecrets: {
+      action: 'Rotate secrets…',
+      /** Header of the environment menu the button opens: where the secrets belong. */
+      inEnvironment: 'In environment',
+      title: 'Rotate the secrets of {service} in {environment}',
+      intro:
+        'This makes a new generation of every secret the service keeps in this environment, and a configuration version that carries them.',
+      /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
+      warningOnDeploy:
+        'Anything that connects with the current credentials keeps working until you deploy the new version, and stops working after that. Update your clients.',
+      /** What a page costs: its keys publish through blcks itself, so the old one stops at once. */
+      warningImmediate:
+        'The current publish key stops working immediately. Update the deployment target in your site configuration before you publish again.',
+      neverDeployed: 'never deployed here',
+      notRunning: 'not running',
+      errorText: 'Could not read the environments.',
+      emptyText: 'There are no environments to rotate secrets in.',
+      submit: 'Rotate secrets',
+      submitting: 'Rotating…',
+      rotated: 'The secrets of {environment} were rotated. Version {version} carries them.',
+      deployHint:
+        'What runs there still uses the secrets it was deployed with. Deploy the new version to put the new ones in place.',
+      failed: 'Could not rotate the secrets.',
+    },
     view: {
+      errorText: 'Could not load the service.',
       notFound: 'Service not found.',
+      edit: 'Edit',
+      history: 'Older version',
+      actions: 'Service actions',
+      /** The tabs of every type's view; which of them a type carries is stated in service-tabs.ts. */
+      tab: {
+        configuration: 'Configuration',
+        publish: 'Publish',
+        endpoints: 'Endpoints',
+        connect: 'Connect',
+        logs: 'Logs',
+        metrics: 'Metrics',
+        backups: 'Backups',
+        exports: 'Exports',
+        activityLog: 'Activity log',
+      },
+      artifact: {
+        sha256: 'SHA-256',
+      },
+      link: {
+        unknownService: 'unknown service',
+      },
     },
   },
   dynamicForm: {
@@ -418,9 +823,56 @@ export const en = {
     // German puts the verb after it ("… hinzufügen").
     addItem: 'Add {title}',
     noEntries: 'No entries yet.',
+    noCustomControl: 'No control registered for "{type}".',
     noItems: 'No items yet.',
+    /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
+    invalidItem: 'Incomplete - remove it or add it again.',
+    /** Beside a disabled add button: the list holds as many items as the server takes. */
+    atMaxItems: 'No more than {count} can be added.',
+    /**
+     * The list holds fewer items than the server takes. Shown rather than blocking the delete
+     * button: with a maximum of one item, an item can only be replaced by removing it first.
+     */
+    belowMinItems: 'At least {count} must be in the list before this can be saved.',
     removeEntry: 'Remove entry',
     removeItem: 'Remove item',
+    artifact: {
+      needsService: 'Available once the service has been created.',
+      empty: 'Nothing uploaded yet.',
+      loadFailed: 'Could not load the uploaded files.',
+      upload: 'Upload a file',
+      uploading: 'Uploading…',
+      uploadFailed: 'Could not upload the file.',
+      generation: 'Version {generation}',
+      tooLarge: 'The file is larger than {size}.',
+      wrongType: 'Only {accept} files can be uploaded.',
+    },
+    entityList: {
+      noSource: "No entity source registered for '{entity}'.",
+      loadFailed: 'Could not load {label}.',
+    },
+    environmentEntityList: {
+      environment: 'Environment',
+      pickEntity: 'Choose an entry…',
+      pickEnvironment: 'Choose an environment…',
+      loadFailed: 'Could not load the entries.',
+    },
+    serviceLink: {
+      needsService: 'Available once the service has been created.',
+      empty: 'No links yet.',
+      add: 'Add link',
+      remove: 'Remove link',
+      service: 'Service',
+      pickService: 'Choose a service…',
+      groups: 'Variables',
+      groupsHint: 'Tick the groups of variables the application is handed.',
+      noGroups: 'This service offers no variables.',
+      loadFailed: 'Could not load the services.',
+      groupsFailed: 'Could not load the variables of this service.',
+      secret: 'secret',
+      cancel: 'Cancel',
+      confirm: 'Link',
+    },
   },
 };
 

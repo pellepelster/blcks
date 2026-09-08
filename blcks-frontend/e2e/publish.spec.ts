@@ -16,7 +16,7 @@ test.describe('Publish panel story', () => {
     const target = story.locator('.terminal').first();
 
     await expect(target.locator('.terminal__bar')).toContainText('hugo.toml');
-    await expect(target.locator('.terminal__body pre')).toContainText('s3://tenant1-blog');
+    await expect(target.locator('.terminal__body pre')).toContainText('s3://tenant1-default-blog');
     await expect(target.locator('.copy-button')).toContainText('Copy');
 
     await story.screenshot({ path: 'e2e/__screenshots__/publish-panel.png' });
@@ -29,7 +29,9 @@ test.describe('Publish panel story', () => {
     await expect(deploy.locator('.terminal__body pre')).toContainText(
       'AWS_ACCESS_KEY_ID=blog-access-key',
     );
-    await expect(deploy.locator('.terminal__body pre')).toContainText('hugo deploy --target blcks');
+    await expect(deploy.locator('.terminal__body pre')).toContainText(
+      'hugo deploy --target tenant1-default-blog',
+    );
   });
 
   test('copies the deployment target to the clipboard', async ({ page, context }) => {
@@ -40,7 +42,7 @@ test.describe('Publish panel story', () => {
 
     await expect(button).toContainText('Copied');
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toContain('s3://tenant1-blog?endpoint=http://s3.blcks.local');
+    expect(clipboard).toContain('s3://tenant1-default-blog?endpoint=http://s3.blcks.local');
   });
 
   test('copies the deploy command to the clipboard', async ({ page, context }) => {
@@ -52,6 +54,6 @@ test.describe('Publish panel story', () => {
     await expect(button).toContainText('Copied');
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboard).toContain('AWS_SECRET_ACCESS_KEY=blog-secret-key');
-    expect(clipboard).toContain('hugo deploy --target blcks');
+    expect(clipboard).toContain('hugo deploy --target tenant1-default-blog');
   });
 });

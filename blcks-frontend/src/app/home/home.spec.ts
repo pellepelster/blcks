@@ -16,7 +16,7 @@ describe('Home', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  it('embeds the services and domains lists without a status panel', () => {
+  it('embeds the services, deployments and environments lists without a status panel', () => {
     const fixture = TestBed.createComponent(Home);
 
     httpTesting
@@ -29,14 +29,43 @@ describe('Home', () => {
           status: 'ok',
           statusTone: 'ok',
           health: 'healthy',
+          // the list draws what its rollouts report; this one runs nowhere
+          environmentStatus: [],
         },
       ]);
     httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains'))
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
       .flush([
         {
-          id: '2',
-          name: 'example.com',
+          id: '4',
+          resourceId: 'def456',
+          service: {
+            id: '1',
+            name: 'my-site',
+            type: 'pages',
+            capabilities: {
+              requiresServer: true,
+              supportsTakeout: false,
+              supportsHealthCheck: true,
+              supportsSecretRotation: false,
+            },
+          },
+          environment: { id: '5', name: 'live', tenant: 'tenant1' },
+          version: 3,
+          status: 'idle',
+          statusTone: 'ok',
+          health: 'healthy',
+          created: '2026-08-09T10:00:00Z',
+        },
+      ]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([
+        {
+          id: '5',
+          resourceId: 'env123',
+          name: 'live',
+          publicDefault: true,
           status: 'ok',
           statusTone: 'ok',
           health: 'healthy',
@@ -49,13 +78,14 @@ describe('Home', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    // The page is titled after the workspace, not a generic label.
+    // The page is titled after the tenant, not a generic label.
     expect(el.querySelector('h1')?.textContent).toContain('tenant1');
-    expect(el.querySelector('.page-subtitle')?.textContent).toContain('at a glance');
+    expect(el.querySelector('.page-subtitle')?.textContent).toContain('A service says what to run');
     expect(el.textContent).toContain('Services');
     expect(el.textContent).toContain('my-site');
-    expect(el.textContent).toContain('Domains');
-    expect(el.textContent).toContain('example.com');
+    expect(el.textContent).toContain('Deployments');
+    expect(el.textContent).toContain('live');
+    expect(el.textContent).toContain('Environments');
     expect(el.querySelector('.status-panel')).toBeNull();
 
     httpTesting.verify();

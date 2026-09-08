@@ -7,7 +7,7 @@ import { buildForm, ConfigOption, populateForm, type ConfigSection } from '../dy
 /**
  * Visual story page for the {@link ConfigOption} renderer, exercised by the
  * Playwright spec. Shows every backend `ConfigurationOption` type with a
- * pre-populated value: text, secret, number, all four choice displays, list,
+ * pre-populated value: text, number, all four choice displays, list,
  * keyvalue and an (unregistered) custom option.
  */
 
@@ -49,18 +49,6 @@ const STORIES: Story[] = [
     },
   },
   {
-    story: 'secret',
-    heading: 'Secret',
-    option: {
-      type: 'secret',
-      attribute: 'password',
-      title: 'Password',
-      description: 'Masked text input.',
-      required: true,
-      readonly: false,
-    },
-  },
-  {
     story: 'number',
     heading: 'Number',
     option: {
@@ -74,7 +62,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-dropdown',
-    heading: 'Choice — dropdown',
+    heading: 'Choice - dropdown',
     option: {
       type: 'choice',
       display: 'dropdown',
@@ -88,7 +76,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-card',
-    heading: 'Choice — card',
+    heading: 'Choice - card',
     option: {
       type: 'choice',
       display: 'card',
@@ -102,7 +90,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-multi',
-    heading: 'Choice — multi',
+    heading: 'Choice - multi',
     option: {
       type: 'choice',
       display: 'multi',
@@ -116,7 +104,7 @@ const STORIES: Story[] = [
   },
   {
     story: 'choice-tag',
-    heading: 'Choice — tag',
+    heading: 'Choice - tag',
     option: {
       type: 'choice',
       display: 'tag',
@@ -154,6 +142,22 @@ const STORIES: Story[] = [
       description: 'Open set of key/value pairs, edited as inline rows.',
       keyLabel: 'Variable',
       valueLabel: 'Value',
+      required: false,
+      readonly: false,
+    },
+  },
+  {
+    // Outside an editor there is no service to upload to, which is the state this renders;
+    // the populated control is covered by its unit spec, where the endpoint can be stubbed.
+    story: 'artifact',
+    heading: 'Artifact (no service yet)',
+    option: {
+      type: 'artifact',
+      attribute: 'artifact',
+      artifactType: 'application-jar',
+      title: 'Application archive',
+      description: 'Uploads the file the edited service runs; saving writes it as a new version.',
+      accept: '.jar,.zip',
       required: false,
       readonly: false,
     },

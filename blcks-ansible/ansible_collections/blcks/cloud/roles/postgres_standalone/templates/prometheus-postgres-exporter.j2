@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# The exporter reads the instance as its own superuser: it is the account the
+# role already created, and the exporter's own documentation asks for rights
+# the superuser has. urlencode leaves "/" alone, which would end the authority
+# component of the url early, so it is replaced afterwards.
+DATA_SOURCE_NAME='postgresql://{{ postgres_standalone_superuser_name }}:{{ postgres_standalone_superuser_password | urlencode | replace("/", "%2F") }}@localhost:{{ postgres_standalone_port }}/postgres?sslmode=disable'
+ARGS='--web.listen-address=127.0.0.1:{{ postgres_standalone_exporter_port }}'

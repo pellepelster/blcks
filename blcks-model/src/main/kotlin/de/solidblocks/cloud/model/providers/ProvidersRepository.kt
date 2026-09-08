@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.model.providers
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.ProviderId
+import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.ProviderId
-import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -15,10 +15,9 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Providers are a global catalog (not tenant-scoped), so lookups ignore the
- * [ResourcePermissions] tenant conditions the other named repositories apply and
- * every caller sees the same set. The permissions parameter is kept to satisfy
- * the [BaseNamedRepository] contract.
+ * Providers are a global catalog rather than tenant-scoped, so a lookup ignores the
+ * [ResourcePermissions] tenant conditions and every caller sees the same set. The permissions
+ * parameter satisfies the [BaseNamedRepository] contract.
  */
 @Repository
 class ProvidersRepository(

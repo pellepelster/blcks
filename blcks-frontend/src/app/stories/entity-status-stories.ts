@@ -3,12 +3,10 @@ import { Component } from '@angular/core';
 import { EntityStatusTone, HealthColorPipe, StatusColorPipe } from '../shared';
 
 /**
- * Visual story page for the statusColor/healthColor text pipes, exercised by the
- * Playwright spec: every tone a status can carry (plus the fallback for an unmapped
- * one) and every mapped health value.
+ * A visual story page for the statusColor and healthColor pipes, exercised by the Playwright spec:
+ * every tone a status can carry, the fallback for an unmapped one, and every mapped health value.
  *
- * Status values are per entity - `missing` is a domain, `pending` a tenant - so the
- * samples pair a value with the tone the backend would send for it.
+ * Status values are per entity, so the samples pair a value with the tone the backend would send.
  */
 @Component({
   selector: 'blcks-entity-status-stories',
@@ -39,7 +37,8 @@ import { EntityStatusTone, HealthColorPipe, StatusColorPipe } from '../shared';
 export class EntityStatusStories {
   protected readonly statuses: { value: string; tone: EntityStatusTone }[] = [
     { value: 'ok', tone: 'ok' },
-    { value: 'pending', tone: 'working' },
+    { value: 'pending', tone: 'pending' },
+    { value: 'working', tone: 'working' },
     { value: 'error', tone: 'error' },
     { value: 'missing', tone: 'error' },
     { value: 'unknown', tone: 'unknown' },

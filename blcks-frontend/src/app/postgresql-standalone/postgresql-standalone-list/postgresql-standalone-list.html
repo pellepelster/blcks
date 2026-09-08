@@ -1,0 +1,42 @@
+<blcks-resource-list-page
+  [title]="title()"
+  [subtitle]="t().postgresql.list.subtitle"
+  [loading]="services.loading()"
+  [error]="services.error()"
+  [empty]="services.value().length === 0"
+  [errorText]="t().postgresql.list.errorText"
+  [emptyText]="t().postgresql.list.emptyText"
+>
+  <a
+    pageAction
+    routerLink="/services/create"
+    [queryParams]="{ type: 'postgresql-standalone' }"
+    class="btn btn-primary"
+  >
+    + {{ t().postgresql.list.action }}
+  </a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().postgresql.list.column.version }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.environments }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (service of services.value(); track service.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/services/postgresql-standalone', service.id]"
+          >
+            {{ service.name }}
+          </a>
+        </td>
+        <td class="font-mono">{{ service.version }}</td>
+        <!-- What the rollouts report, not the service entity's own pair, which is a constant. -->
+        <td blcksServiceEnvironmentsCell [environments]="service.environmentStatus"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-page>

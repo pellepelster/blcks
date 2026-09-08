@@ -1,11 +1,14 @@
 package de.solidblocks.cloud.model.domains
 
+import de.solidblocks.base.entities.DomainName
+import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.DomainName
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
+import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.assertions.throwables.shouldThrow
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.DuplicateKeyException
 
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
@@ -35,7 +39,7 @@ class DomainsRepositoryTest
 
             created.id.uuid.version() shouldBe 7
             created.name shouldBe DomainName("example.com")
-            created.tenant shouldBe tenant.id
+            created.tenant.id shouldBe tenant.id
 
             repository.get(created.id, adminPermissions()).shouldNotBeNull()
             repository.get(DomainName("example.com"), adminPermissions())?.id shouldBe created.id
@@ -72,6 +76,18 @@ class DomainsRepositoryTest
 
             shouldThrow<DataIntegrityViolationException> {
                 repository.create(tenant2.id, "example.com", adminPermissions())
+            }
+        }
+
+        @Test
+        fun `a resource id is unique across domains`(modelTestbed: ModelTestbed) {
+            val tenant1 = modelTestbed.tenantFixture().tenant
+            val tenant2 = modelTestbed.tenantFixture().tenant
+
+            val created = repository.create(tenant1.id, "one.example.com", adminPermissions())
+
+            shouldThrow<DuplicateKeyException> {
+                repository.create(tenant2.id, "two.example.com", adminPermissions(), resourceId = created.resourceId)
             }
         }
 
@@ -123,5 +139,105 @@ class DomainsRepositoryTest
             entityStatusRepository.updateStatus(domain.id, TenantStatus.pending)
 
             repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.unknown
+        }
+
+        @Test
+        fun `assign serves a domain on a service and environment of its own tenant`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+
+            val assigned = repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())!!
+            assigned.assignment
+                .shouldNotBeNull()
+                .service.id shouldBe fixture.service.id
+            assigned.assignment
+                .shouldNotBeNull()
+                .environment.id shouldBe fixture.environment.id
+
+            repository.list(fixture.service.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+            repository.list(fixture.service.id, fixture.environment.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+
+            repository.unassign(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+            repository.list(fixture.service.id, adminPermissions()).shouldHaveSize(0)
+        }
+
+        @Test
+        fun `assign refuses a deleted service`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
+
+            shouldThrow<IllegalStateException> {
+                repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+            }
+
+            repository.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+        }
+
+        @Test
+        fun `assign replaces the assignment a domain already has`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val staging =
+                modelTestbed.environmentsRepository.create(
+                    tenant = fixture.tenant.id,
+                    name = "staging",
+                    publicDefault = false,
+                    permissions = adminPermissions(),
+                )
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+
+            repository.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
+            val moved = repository.assign(domain.id, fixture.service.id, staging.id, adminPermissions())!!
+
+            moved.assignment
+                .shouldNotBeNull()
+                .environment.id shouldBe staging.id
+            repository.list(fixture.service.id, fixture.environment.id, adminPermissions()).shouldHaveSize(0)
+            repository.list(fixture.service.id, staging.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
+        }
+
+        @Test
+        fun `assign refuses a service of another tenant`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.tenantFixture()
+            val domain = repository.create(other.tenant.id, "example.com", adminPermissions())
+
+            shouldThrow<IllegalStateException> {
+                repository.assign(domain.id, fixture.service.id, other.environment.id, adminPermissions())
+            }
+
+            // the check says why; the composite foreign key holds even for a direct write
+            shouldThrow<DataIntegrityViolationException> {
+                modelTestbed.dsl
+                    .insertInto(SERVICE_DOMAINS)
+                    .columns(
+                        SERVICE_DOMAINS.DOMAIN,
+                        SERVICE_DOMAINS.SERVICE,
+                        SERVICE_DOMAINS.ENVIRONMENT,
+                        SERVICE_DOMAINS.TENANT,
+                        SERVICE_DOMAINS.CREATED,
+                    ).values(
+                        domain.id.uuid,
+                        fixture.service.id.uuid,
+                        other.environment.id.uuid,
+                        other.tenant.id.uuid,
+                        modelNow(),
+                    ).execute()
+            }
+
+            repository.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+        }
+
+        @Test
+        fun `assign refuses an environment of another tenant`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.tenantFixture()
+            val domain = repository.create(fixture.tenant.id, "example.com", adminPermissions())
+
+            shouldThrow<IllegalStateException> {
+                repository.assign(domain.id, fixture.service.id, other.environment.id, adminPermissions())
+            }
+
+            repository.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
         }
     }

@@ -6,10 +6,9 @@ import { Translations } from '../../i18n';
  * Renders a server-sent status value in the active locale:
  * `<span [class]="service.status | statusColor">{{ service.status | statusLabel }}</span>`.
  *
- * Impure on purpose. A pure pipe memoizes on its argument, so a status that keeps
- * the same value across a locale switch would keep rendering the previous
- * language. Running on every check also registers the catalog signal with the host
- * view, so the switch marks it dirty without the call site having to know.
+ * Impure: a pure pipe memoizes on its argument, so a status that keeps its value across a locale
+ * switch would keep rendering the previous language. Running on every check also registers the
+ * catalog signal with the host view.
  */
 @Pipe({ name: 'statusLabel', pure: false })
 export class StatusLabelPipe implements PipeTransform {

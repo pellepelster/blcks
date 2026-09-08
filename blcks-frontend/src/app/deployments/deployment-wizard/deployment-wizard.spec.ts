@@ -4,7 +4,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DeploymentWizard } from './deployment-wizard';
-import { EnvironmentResponse, ServiceResponse } from '../../api';
+import {
+  DeploymentResponse,
+  EnvironmentResponse,
+  ServerTypeResponse,
+  ServiceResponse,
+} from '../../api';
 
 describe('DeploymentWizard', () => {
   let httpTesting: HttpTestingController;
@@ -25,10 +30,17 @@ describe('DeploymentWizard', () => {
     id: 'svc1',
     name: 'alpha',
     type: 'docker',
+    capabilities: {
+      requiresServer: true,
+      supportsTakeout: false,
+      supportsHealthCheck: true,
+      supportsSecretRotation: false,
+    },
     status: 'ok',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
+    environmentStatus: [],
   };
 
   const environment: EnvironmentResponse = {
@@ -36,9 +48,47 @@ describe('DeploymentWizard', () => {
     resourceId: 'envres',
     name: 'default',
     publicDefault: true,
+    status: 'ok',
+    statusTone: 'ok',
+    health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
   };
 
-  function boot(): ComponentFixture<DeploymentWizard> {
+  const serverType: ServerTypeResponse = {
+    id: 'st1',
+    name: 'cx23',
+    providerName: 'hetzner',
+    providerType: 'hetzner-cloud',
+    cpus: 2,
+    memory: 4096,
+    diskSize: 40,
+    diskType: 'nvme',
+  };
+
+  const activeDeployment: DeploymentResponse = {
+    id: 'dep1',
+    resourceId: 'depres',
+    service: {
+      id: 'svc1',
+      name: 'alpha',
+      type: 'docker',
+      capabilities: {
+        requiresServer: true,
+        supportsTakeout: false,
+        supportsHealthCheck: true,
+        supportsSecretRotation: false,
+      },
+    },
+    server: { id: 'srv-1', resourceId: 'srvres', name: 'tenant1-default-alpha-srvres' },
+    environment: { id: 'env1', name: 'default', tenant: 'tenant1' },
+    version: 0,
+    status: 'idle',
+    statusTone: 'ok',
+    health: 'healthy',
+    created: '2026-08-09T10:00:00Z',
+  };
+
+  function boot(deployments: DeploymentResponse[] = []): ComponentFixture<DeploymentWizard> {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
@@ -46,6 +96,12 @@ describe('DeploymentWizard', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
       .flush([environment]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush(deployments);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([serverType]);
     fixture.detectChanges();
     return fixture;
   }
@@ -54,8 +110,7 @@ describe('DeploymentWizard', () => {
     return el.querySelector('.card-footer .btn-primary') as HTMLButtonElement;
   }
 
-  it('walks service → version → environment and posts the deployment with the pinned version', () => {
-    const fixture = boot();
+  function walkToServerStep(fixture: ComponentFixture<DeploymentWizard>): HTMLElement {
     const el = fixture.nativeElement as HTMLElement;
 
     // Step 1: select the service, which loads its configuration versions.
@@ -76,14 +131,180 @@ describe('DeploymentWizard', () => {
     // Step 3: select the environment.
     (el.querySelector('.option') as HTMLButtonElement).click();
     fixture.detectChanges();
+    primary(el).click(); // continue to server step
+    fixture.detectChanges();
+
+    return el;
+  }
+
+  /**
+   * A type that serves through shared infrastructure is deployed with no machine, so the wizard
+   * does not ask for one - the step is not there to be skipped.
+   */
+  it('leaves the server step out for a service that runs on shared infrastructure', () => {
+    const shared: ServiceResponse = {
+      ...service,
+      type: 'pages',
+      capabilities: {
+        requiresServer: false,
+        supportsTakeout: true,
+        supportsHealthCheck: false,
+        supportsSecretRotation: false,
+      },
+    };
+    const fixture = TestBed.createComponent(DeploymentWizard);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
+      .flush([shared]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([environment]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush([]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([serverType]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // four steps until a service is picked, because the wizard cannot know yet
+    expect(el.querySelectorAll('.stepper-item')).toHaveLength(4);
+
+    (el.querySelector('.option') as HTMLButtonElement).click();
+    httpTesting
+      .expectOne((req) => req.url.includes('/services/svc1/versions'))
+      .flush([{ version: 0, timestamp: '2026-06-01T00:00:00Z' }]);
+    fixture.detectChanges();
+
+    const steps = Array.from(el.querySelectorAll('.stepper-item')).map((step) => step.textContent);
+    expect(steps).toHaveLength(3);
+    expect(steps.join(' ')).not.toContain('Server');
+  });
+
+  it('ignores the versions of a service the user moved away from before they arrived', () => {
+    const fixture = TestBed.createComponent(DeploymentWizard);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
+      .flush([service, { ...service, id: 'svc2', name: 'beta' }]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
+      .flush([environment]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush([]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([serverType]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const options = el.querySelectorAll<HTMLButtonElement>('.option');
+    options[0].click();
+    const alpha = httpTesting.expectOne((req) => req.url.includes('/services/svc1/versions'));
+    options[1].click();
+    const beta = httpTesting.expectOne((req) => req.url.includes('/services/svc2/versions'));
+
+    beta.flush([{ version: 2, timestamp: '2026-06-02T00:00:00Z' }]);
+    alpha.flush([
+      { version: 0, timestamp: '2026-06-01T00:00:00Z' },
+      { version: 7, timestamp: '2026-06-03T00:00:00Z' },
+    ]);
+    fixture.detectChanges();
+
+    primary(el).click(); // to the version step
+    fixture.detectChanges();
+    const versions = Array.from(el.querySelectorAll('.option')).map((o) => o.textContent?.trim());
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toContain('2');
+    expect(el.textContent).not.toContain('7');
+  });
+
+  // "this service has no stored version" and "the versions could not be read" lead the user
+  // to two different places, and only one of them is true here
+  it('says the versions could not be read rather than that there are none', () => {
+    const fixture = boot();
+    const el = fixture.nativeElement as HTMLElement;
+
+    (el.querySelector('.option') as HTMLButtonElement).click();
+    httpTesting
+      .expectOne((req) => req.url.includes('/services/svc1/versions'))
+      .flush('down', { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    primary(el).click(); // to the version step
+    fixture.detectChanges();
+
+    expect(el.querySelector('.alert-danger')?.textContent).toContain(
+      'Could not load the versions of this service.',
+    );
+    expect(el.textContent).not.toContain('has no stored');
+  });
+
+  it('walks service → version → environment → server and posts the deployment with the chosen server type', () => {
+    const fixture = boot();
+    const el = walkToServerStep(fixture);
+
+    // First deployment of the pair: the server type chooser is offered.
+    (el.querySelector('.server-type-option') as HTMLButtonElement).click();
+    fixture.detectChanges();
 
     primary(el).click(); // create
 
     const post = httpTesting.expectOne(
       (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
     );
+    expect(post.request.body).toEqual({
+      service: 'svc1',
+      environment: 'env1',
+      version: 1,
+      serverType: 'st1',
+    });
+    post.flush({ id: 'dep-new' });
+  });
+
+  it('shows the current server instead of the chooser when the pair already has an active deployment', () => {
+    const fixture = boot([activeDeployment]);
+    const el = walkToServerStep(fixture);
+
+    expect(el.querySelector('.server-type-option')).toBeNull();
+    expect(el.textContent).toContain('tenant1-default-alpha-srvres');
+
+    primary(el).click(); // create without a server type
+
+    const post = httpTesting.expectOne(
+      (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
+    );
     expect(post.request.body).toEqual({ service: 'svc1', environment: 'env1', version: 1 });
-    post.flush({});
+    post.flush({ id: 'dep-new' });
+  });
+
+  it('shows every error of a rejected deployment, field-bound ones included', () => {
+    const fixture = boot([activeDeployment]);
+    const el = walkToServerStep(fixture);
+
+    primary(el).click(); // create
+
+    httpTesting
+      .expectOne((req) => req.method === 'POST' && req.url.endsWith('/deployments'))
+      .flush(
+        {
+          errors: [
+            // what validateOnDeploy binds to a configuration option the wizard never shows
+            { code: 'REQUIRED', field: 'artifact', message: 'no application selected to deploy' },
+            { code: 'DUPLICATE_VALUE', field: 'ports', message: "port '80/tcp' is listed twice" },
+            { code: 'DUPLICATE_VALUE', field: 'ports', message: "port '443/tcp' is listed twice" },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    const alert = el.querySelector('.alert-danger') as HTMLElement;
+    expect(alert.textContent).toContain('no application selected to deploy');
+    expect(alert.textContent).toContain("port '80/tcp' is listed twice");
+    expect(alert.textContent).toContain("port '443/tcp' is listed twice");
+    expect(primary(el).disabled).toBe(false);
   });
 
   it('offers the tenant environments on the environment step', () => {
@@ -97,6 +318,12 @@ describe('DeploymentWizard', () => {
         environment,
         { ...environment, id: 'env2', resourceId: 'stgres', name: 'staging', publicDefault: false },
       ]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+      .flush([]);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
+      .flush([]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 

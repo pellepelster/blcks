@@ -1,0 +1,399 @@
+---
+# The id names everything a machine keys off; this is what a human reads.
+- name: Resolve the display name
+  ansible.builtin.set_fact:
+    java_service_display_name: "{{ java_service_name if java_service_name | length > 0 else java_service_id }}"
+
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the java_service role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+# The id names the unit an undeploy stops, so it is asserted whatever the role is
+# told to do.
+- name: Ensure the id of {{ java_service_id }} is usable
+  ansible.builtin.assert:
+    that:
+      # the id names the systemd unit, the user and group and the /opt directory
+      - java_service_id is match('^[a-z0-9][a-z0-9-]*\Z')
+    fail_msg: java_service_id must be a lowercase name ([a-z0-9-])
+
+# Only for a converge: an undeploy reads neither artifact, so a caller that no
+# longer holds one can still take the service off the machine.
+- name: Ensure the java_service settings for {{ java_service_id }} are usable
+  when: not (java_service_undeploy | bool)
+  ansible.builtin.assert:
+    that:
+      - (java_service_jar_file | length > 0) != (java_service_zip | length > 0)
+      - java_service_zip | length == 0 or java_service_zip_bin | length > 0
+      # ExecStart takes this path unchanged, so it must name one file below
+      # /opt/<id>: a leading slash or a '..' leaves the directory, and a space or
+      # a '%' becomes a further argument or a systemd specifier.
+      - java_service_zip_bin | length == 0 or
+        java_service_zip_bin is match('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\Z')
+      - '".." not in java_service_zip_bin.split("/")'
+    fail_msg: >-
+      exactly one of java_service_jar_file and java_service_zip must be set, and
+      java_service_zip needs java_service_zip_bin as a path of [A-Za-z0-9._-]
+      names below the zip root, without a leading slash and without '..'
+
+# A caddy site block takes the domain literally, so a value that is not a hostname
+# would be read as caddy syntax rather than refused; a port outside the range can
+# never be listened on.
+- name: Ensure the domain settings of {{ java_service_id }} are usable
+  when:
+    - not (java_service_undeploy | bool)
+    - java_service_domain | length > 0
+  ansible.builtin.assert:
+    that:
+      - java_service_domain is match('^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\Z')
+      - java_service_port | int > 0
+      - java_service_port | int <= 65535
+      - java_service_acme_email | length == 0 or java_service_acme_email is match('^\S+@\S+\Z')
+    fail_msg: >-
+      java_service_domain must be a lowercase domain name, java_service_port must
+      be between 1 and 65535, and java_service_acme_email must be empty or an
+      email address
+
+# The Kotlin role wrapper can only pass string variables, so a caller from there
+# hands the map over as JSON; a playbook passes a plain map. Only a converge
+# writes the environment file, so an undeploy states no environment at all.
+- name: Normalize the environment
+  when: not (java_service_undeploy | bool)
+  ansible.builtin.set_fact:
+    java_service_environment_normalized: >-
+      {{ (java_service_environment | from_json) if java_service_environment is string
+         else java_service_environment }}
+
+# An environment file is one name=value per line, and systemd refuses the whole
+# file - so the service does not start - when a line is not one.
+- name: Ensure every environment variable has a usable name and a one-line value
+  when: not (java_service_undeploy | bool)
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^[A-Za-z_][A-Za-z0-9_]*\Z')
+      - item.value | string is not search('\n')
+    fail_msg: >-
+      environment variable {{ item.key }} needs a name matching [A-Za-z_][A-Za-z0-9_]*
+      and a value on one line
+    quiet: true
+  loop: "{{ java_service_environment_normalized | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+# The role writes JAVA_TOOL_OPTIONS itself to attach the exporter, so an environment that
+# also sets it would put two lines of that name in one file and systemd would keep the
+# last. Refused here, where the caller can be told which variable is the problem.
+- name: Ensure the metrics settings of {{ java_service_id }} are usable
+  when: not (java_service_undeploy | bool)
+  ansible.builtin.assert:
+    that:
+      - java_service_metrics in ['', 'jmx_exporter']
+      - java_service_metrics | length == 0 or java_service_metrics_port | int > 0
+      - java_service_metrics | length == 0 or java_service_metrics_port | int <= 65535
+      - java_service_metrics | length == 0 or
+        'JAVA_TOOL_OPTIONS' not in java_service_environment_normalized
+    fail_msg: >-
+      java_service_metrics must be empty or "jmx_exporter", java_service_metrics_port
+      must be between 1 and 65535, and the environment must not set JAVA_TOOL_OPTIONS
+      itself - the role writes that variable to attach the exporter
+
+- name: Set up the {{ java_service_id }} service
+  when: not (java_service_undeploy | bool)
+  become: true
+  block:
+    # fresh cloud images ship without apt package lists, so installing
+    # anything needs a cache update first. unzip is what the unarchive module
+    # needs for a zip; the cloud image has no unzip and no zipinfo.
+    - name: Install the java {{ java_service_java_version }} runtime and its unpack tools
+      ansible.builtin.apt:
+        name: >-
+          {{
+            ['openjdk-' ~ java_service_java_version ~ '-jre-headless']
+            + (['unzip'] if java_service_zip | length > 0 else [])
+          }}
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the {{ java_service_id }} group
+      ansible.builtin.group:
+        name: "{{ java_service_id }}"
+        system: true
+
+    - name: Create the {{ java_service_id }} user
+      ansible.builtin.user:
+        name: "{{ java_service_id }}"
+        group: "{{ java_service_id }}"
+        system: true
+        # what `getent passwd` shows beside the id, so the account can be told
+        # apart without looking the id up somewhere else
+        comment: "{{ java_service_display_name }} java service"
+        home: "/opt/{{ java_service_id }}"
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    # root-owned on purpose: the service user runs the application but must
+    # not be able to replace it
+    - name: Ensure /opt/{{ java_service_id }} exists
+      ansible.builtin.file:
+        path: "/opt/{{ java_service_id }}"
+        state: directory
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0750"
+
+    - name: Copy the jar to /opt/{{ java_service_id }}/service.jar
+      when: java_service_jar_file | length > 0
+      ansible.builtin.copy:
+        src: "{{ java_service_jar_file }}"
+        dest: "/opt/{{ java_service_id }}/service.jar"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      register: java_service_jar_copy
+
+    - name: Extract the zip below /opt/{{ java_service_id }}
+      when: java_service_zip | length > 0
+      ansible.builtin.unarchive:
+        src: "{{ java_service_zip }}"
+        dest: "/opt/{{ java_service_id }}"
+        owner: root
+        group: "{{ java_service_id }}"
+        # The archive must not set the permissions of this root-owned tree: a
+        # group-writable entry lets the service user replace the code it runs.
+        # Capital X adds the execute bit only where the archive has one, so the
+        # start script stays executable.
+        mode: "u=rwX,g=rX,o="
+      register: java_service_zip_extract
+
+    # Without this a zip that lost the execute bit gives only systemd's bare
+    # "203/EXEC", and the script the service user runs can stay group-writable.
+    - name: Ensure the start script of {{ java_service_id }} is executable
+      when: java_service_zip | length > 0
+      ansible.builtin.file:
+        path: "/opt/{{ java_service_id }}/{{ java_service_zip_bin }}"
+        state: file
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0750"
+
+    # spring boot reads ./config/application.properties relative to its working
+    # directory, which the unit sets to /opt/<id> - so one file serves the jar and
+    # the zip start script alike, and the unit itself needs to know nothing about it.
+    - name: Ensure /opt/{{ java_service_id }}/config exists
+      ansible.builtin.file:
+        path: "/opt/{{ java_service_id }}/config"
+        state: directory
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0750"
+
+    # --- the readings of the java virtual machine ----------------------------
+    #
+    # Debian packages no JMX exporter, so the agent comes from the release of the
+    # project. get_url refuses a file whose digest is not the pinned one.
+    - name: Download the JMX exporter javaagent for {{ java_service_id }}
+      when: java_service_jmx_exporter_enabled | bool
+      ansible.builtin.get_url:
+        url: "{{ java_service_jmx_exporter_url }}"
+        dest: "{{ java_service_jmx_exporter_jar }}"
+        checksum: "{{ java_service_jmx_exporter_checksum }}"
+        owner: root
+        group: "{{ java_service_id }}"
+        # the permissions the application jar has: the service user runs the agent
+        # but must not be able to replace it
+        mode: "0640"
+      register: java_service_jmx_exporter_jar_download
+
+    - name: Write the JMX exporter configuration for {{ java_service_id }}
+      when: java_service_jmx_exporter_enabled | bool
+      ansible.builtin.template:
+        src: jmx-exporter.yaml.j2
+        dest: "{{ java_service_jmx_exporter_config }}"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      register: java_service_jmx_exporter_configuration
+
+    # The same rule the properties file follows, from the other side: what the switch
+    # no longer asks for is taken off the machine, so a service that stops exporting
+    # keeps no agent it does not attach.
+    - name: Remove the JMX exporter from {{ java_service_id }}
+      when: not (java_service_jmx_exporter_enabled | bool)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ java_service_jmx_exporter_jar }}"
+        - "{{ java_service_jmx_exporter_config }}"
+      register: java_service_jmx_exporter_removal
+
+    # written whatever the switch is set to: a file only written when it is on would
+    # leave the property behind on the run that turns it off
+    - name: Write the {{ java_service_id }} application properties
+      ansible.builtin.template:
+        src: application.properties.j2
+        dest: "/opt/{{ java_service_id }}/config/application.properties"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      register: java_service_properties
+
+    # the same rule as the properties file: written either way, so a variable a link no
+    # longer hands over is taken off the machine. Group-readable only - a link carries
+    # passwords, and the unit file itself is world-readable.
+    - name: Write the {{ java_service_id }} environment
+      ansible.builtin.template:
+        src: environment.j2
+        dest: "/opt/{{ java_service_id }}/config/environment"
+        owner: root
+        group: "{{ java_service_id }}"
+        mode: "0640"
+      no_log: true
+      register: java_service_environment_file
+
+    - name: Install the {{ java_service_id }} systemd unit
+      ansible.builtin.template:
+        src: java-service.service.j2
+        dest: "/etc/systemd/system/{{ java_service_id }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      register: java_service_unit
+
+    - name: Enable and start {{ java_service_id }}
+      ansible.builtin.systemd:
+        name: "{{ java_service_id }}.service"
+        daemon_reload: "{{ java_service_unit is changed }}"
+        enabled: true
+        # a changed unit or application must be picked up by the running
+        # service, not only on the next boot
+        state: >-
+          {{
+            'restarted'
+            if java_service_unit is changed
+              or java_service_jar_copy is changed
+              or java_service_zip_extract is changed
+              or java_service_properties is changed
+              or java_service_environment_file is changed
+              or java_service_jmx_exporter_jar_download is changed
+              or java_service_jmx_exporter_configuration is changed
+              or java_service_jmx_exporter_removal is changed
+            else 'started'
+          }}
+
+# --- the name the service answers under -------------------------------------
+#
+# The application keeps its own port and is not moved behind anything: caddy adds
+# the domain name and the certificate in front of it. A machine can run more than
+# one java service, so each service writes its own site file and the caddy
+# configuration only collects them - two services never write one file over each
+# other.
+- name: Serve {{ java_service_id }} on {{ java_service_domain }}
+  when:
+    - not (java_service_undeploy | bool)
+    - java_service_domain | length > 0
+  become: true
+  block:
+    # trixie has caddy in main, so there is no third-party apt repository to add
+    - name: Install caddy
+      ansible.builtin.apt:
+        name: caddy
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure {{ java_service_caddy_sites_dir }} exists
+      ansible.builtin.file:
+        path: "{{ java_service_caddy_sites_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write the caddy site of {{ java_service_id }}
+      ansible.builtin.template:
+        src: caddy-site.caddy.j2
+        dest: "{{ java_service_caddy_sites_dir }}/{{ java_service_id }}.caddy"
+        owner: root
+        group: root
+        mode: "0644"
+      register: java_service_caddy_site
+
+    - name: Write the caddy configuration
+      ansible.builtin.template:
+        src: Caddyfile.j2
+        dest: "{{ java_service_caddy_config }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: java_service_caddy_config_file
+
+    - name: Enable and start caddy
+      ansible.builtin.systemd:
+        name: caddy.service
+        enabled: true
+        state: started
+
+    # a reload, not a restart: caddy keeps the certificates it already has, and
+    # asks only for the ones the new configuration adds
+    - name: Reload caddy
+      when: java_service_caddy_site is changed or java_service_caddy_config_file is changed
+      ansible.builtin.systemd:
+        name: caddy.service
+        state: reloaded
+
+# The same rule the properties file and the environment file follow: a site is
+# taken away again when the service has no domain, instead of being left behind.
+# An undeploy takes it away whatever the domain says: the name must not answer
+# for a service that is about to be stopped.
+- name: Stop serving {{ java_service_id }} on a domain
+  when: java_service_domain | length == 0 or java_service_undeploy | bool
+  become: true
+  block:
+    - name: Remove the caddy site of {{ java_service_id }}
+      ansible.builtin.file:
+        path: "{{ java_service_caddy_sites_dir }}/{{ java_service_id }}.caddy"
+        state: absent
+      register: java_service_caddy_site_removed
+
+    # only when there was a site to remove: a machine that never served a domain
+    # has no caddy to reload
+    - name: Reload caddy without the site of {{ java_service_id }}
+      when: java_service_caddy_site_removed is changed
+      ansible.builtin.systemd:
+        name: caddy.service
+        state: reloaded
+
+# --- the service told it must be absent --------------------------------------
+#
+# Last, after the caddy site above is gone: the name stops answering before the
+# application it forwards to goes down. Only this service's unit is named here,
+# so the other services on the machine keep running.
+#
+# What stays: the application below /opt/<id>, its configuration, the account it
+# runs as and the unit file. A run with java_service_undeploy back to false
+# converges and starts the service again from what is still there.
+- name: Undeploy {{ java_service_id }}
+  when: java_service_undeploy | bool
+  become: true
+  block:
+    # A service whose deploy never got as far as its unit has nothing for
+    # systemd to stop, and naming a unit that does not exist fails the run.
+    - name: Check whether {{ java_service_id }} got as far as its systemd unit
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ java_service_id }}.service"
+      register: java_service_undeploy_unit
+
+    # Disabled as well as stopped: a stop alone leaves the unit wanted by
+    # multi-user.target, and the next boot would start the service again.
+    - name: Stop and disable {{ java_service_id }}
+      when: java_service_undeploy_unit.stat.exists
+      ansible.builtin.systemd:
+        name: "{{ java_service_id }}.service"
+        enabled: false
+        state: stopped

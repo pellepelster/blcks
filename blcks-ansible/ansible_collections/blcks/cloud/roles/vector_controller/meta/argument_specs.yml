@@ -1,0 +1,84 @@
+---
+argument_specs:
+  main:
+    short_description: Ship caddy's json access logs to VictoriaLogs with Vector.
+    description:
+      - Deploys Vector as a podman quadlet container that follows caddy's rolling
+        json access logs and ships them to VictoriaLogs over the elasticsearch
+        bulk protocol, which is what VictoriaLogs accepts; it has no Vector sink
+        of its own.
+      - The records are parsed, given an rfc3339 timestamp and a readable message,
+        and stripped of their request and response headers before they leave the
+        host. Everything else caddy logs, including the fields it appends per
+        route, is shipped as it is and stays queryable.
+      - Vector checkpoints the files it has read, so C(vector_controller_data_dir) has to
+        survive a container restart. When the log server is unreachable the
+        shipper stops reading rather than dropping records, and caddy's rolled
+        files hold them until it recovers.
+    options:
+      vector_controller_data_dir:
+        type: path
+        required: true
+        description: >-
+          Host directory Vector keeps its file checkpoints in. Must be an
+          absolute path on storage that survives container restarts, or the
+          shipper re-reads every access log it can still see.
+      vector_controller_caddy_access_log_dir:
+        type: path
+        required: true
+        description: >-
+          Host directory holding caddy's json access logs, mounted read-only.
+          Must already exist: creating it here would hide a wrong path behind a
+          shipper that comes up healthy and ships nothing.
+      vector_controller_victorialogs_url:
+        type: str
+        required: true
+        description: >-
+          Base url of the VictoriaLogs instance, e.g.
+          C(http://logs.internal.example.com:9428). The ingestion path is
+          appended to it.
+      vector_controller_victorialogs_password:
+        type: str
+        required: true
+        no_log: true
+        description: Password of vector_controller_victorialogs_user.
+      vector_controller_victorialogs_user:
+        type: str
+        default: ingestion
+        description: >-
+          VictoriaLogs account the logs are shipped with; needs access to the
+          /insert/ endpoints and nothing else.
+      vector_controller_image:
+        type: str
+        default: docker.io/timberio/vector:0.57.0-debian
+        description: >-
+          Vector container image. Pinned to an exact release because both the
+          configuration format and the VRL dialect change between minor versions.
+      vector_controller_container_name:
+        type: str
+        default: vector
+        description: Name of the container and of its generated systemd unit.
+      vector_controller_config_dir:
+        type: path
+        default: /etc/vector
+        description: >-
+          Directory the generated configuration is written to. Holds no state, so
+          it does not belong on a data volume.
+      vector_controller_stream_fields:
+        type: list
+        elements: str
+        default:
+          - tenant_resource_id
+          - environment_resource_id
+          - service_resource_id
+          - scope
+        description: >-
+          Fields whose combination identifies a log stream in VictoriaLogs. Keep
+          the set low cardinality; here it is bounded by the number of deployed
+          services.
+      vector_controller_ignore_older_secs:
+        type: int
+        default: 604800
+        description: >-
+          Ignore access log files that have not been written to for this long, so
+          a lost checkpoint cannot replay every rolled file caddy still keeps.

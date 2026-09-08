@@ -24,6 +24,22 @@ export const storyRoutes: Routes = [
     loadComponent: () => import('./publish-stories').then((m) => m.PublishStories),
   },
   {
+    path: 'stories/paginator',
+    loadComponent: () => import('./paginator-stories').then((m) => m.PaginatorStories),
+  },
+  {
+    path: 'stories/wizard-shell',
+    loadComponent: () => import('./wizard-shell-stories').then((m) => m.WizardShellStories),
+  },
+  {
+    path: 'stories/resource-list',
+    loadComponent: () => import('./resource-list-stories').then((m) => m.ResourceListStories),
+  },
+  {
+    path: 'stories/secret-value',
+    loadComponent: () => import('./secret-value-stories').then((m) => m.SecretValueStories),
+  },
+  {
     path: 'stories/copy-button',
     loadComponent: () => import('./copy-button-stories').then((m) => m.CopyButtonStories),
   },
@@ -40,6 +56,23 @@ export const storyRoutes: Routes = [
     path: 'stories/time-series-chart',
     loadComponent: () =>
       import('./time-series-chart-stories').then((m) => m.TimeSeriesChartStories),
+  },
+  {
+    path: 'stories/server-type-picker',
+    loadComponent: () =>
+      import('./server-type-picker-stories').then((m) => m.ServerTypePickerStories),
+  },
+  {
+    path: 'stories/service-link-select',
+    loadComponent: () =>
+      import('./service-link-select-stories').then((m) => m.ServiceLinkSelectStories),
+  },
+  {
+    path: 'stories/environment-entity-list-select',
+    loadComponent: () =>
+      import('./environment-entity-list-select-stories').then(
+        (m) => m.EnvironmentEntityListSelectStories,
+      ),
   },
   {
     path: 'stories/i18n',

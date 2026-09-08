@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: vector_service
+  author: Solidblocks
+  description: Ship the journal of a service's systemd units to VictoriaLogs with Vector.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+  galaxy_tags:
+    - debian
+    - logs
+    - observability
+dependencies: []

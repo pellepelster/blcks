@@ -1,11 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { catchError, of } from 'rxjs';
 
-import { WhoamiControllerService } from '../api/api/whoami-controller.service';
-import { WhoamiResponse } from '../api/model/whoami-response';
 import { Auth } from '../auth/auth';
+import { Whoami } from '../whoami';
 import { LocaleSwitcher, Translations } from '../i18n';
 
 /**
@@ -23,19 +20,16 @@ import { LocaleSwitcher, Translations } from '../i18n';
 export class SideBar {
   protected readonly t = inject(Translations).messages;
   protected readonly auth = inject(Auth);
-  private readonly whoamiService = inject(WhoamiControllerService);
+  private readonly whoami = inject(Whoami);
 
-  // toSignal rethrows an errored source, so the failure has to be mapped here - a
-  // rejected token would otherwise surface as an uncaught error instead of "signed out".
-  protected readonly whoami = toSignal(
-    this.whoamiService
-      .whoami()
-      .pipe(catchError(() => of<WhoamiResponse>({ authenticated: false }))),
-  );
-
-  protected readonly signedIn = computed(() => this.whoami()?.authenticated ?? false);
-  protected readonly username = computed(() => this.whoami()?.username);
-  protected readonly tenant = computed(() => this.whoami()?.tenant);
+  /**
+   * The session the app itself believes in, not the last whoami answer: a whoami that fails
+   * with anything but a 401 would otherwise leave the nav rendered and the logout button -
+   * the only one there is - hidden.
+   */
+  protected readonly signedIn = this.auth.authenticated;
+  protected readonly username = computed(() => this.whoami.username());
+  protected readonly tenant = computed(() => this.whoami.tenant());
   protected readonly initials = computed(() => (this.username() ?? '?').slice(0, 2).toUpperCase());
 
   protected logout(): void {

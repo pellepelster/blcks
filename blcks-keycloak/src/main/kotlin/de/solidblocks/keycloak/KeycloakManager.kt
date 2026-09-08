@@ -1,8 +1,9 @@
 package de.solidblocks.keycloak
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.core.tenant.TenantDataManager
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.ws.rs.core.Response
@@ -21,9 +22,9 @@ class KeycloakManager(
     fun validateEmail(email: String): List<ErrorMessage> =
         buildList {
             if (email.isBlank()) {
-                add(ErrorMessage("MISSING_EMAIL", "email", "email must not be blank"))
+                add(ErrorMessage(ErrorCodes.MISSING_EMAIL, "email", "email must not be blank"))
             } else if (!EMAIL_PATTERN.matches(email)) {
-                add(ErrorMessage("INVALID_EMAIL", "email", "email must be a valid email address"))
+                add(ErrorMessage(ErrorCodes.INVALID_EMAIL, "email", "email must be a valid email address"))
             }
         }
 
@@ -33,17 +34,17 @@ class KeycloakManager(
     ): List<ErrorMessage> =
         buildList {
             if (findUserId(email) != null) {
-                add(ErrorMessage("USER_EXISTS", "email", "a user with this email already exists"))
+                add(ErrorMessage(ErrorCodes.USER_EXISTS, "email", "a user with this email already exists"))
             }
             if (findGroupId(name) != null) {
-                add(ErrorMessage("NAME_TAKEN", "name", "an organization with this name already exists"))
+                add(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an organization with this name already exists"))
             }
         }
 
     /**
-     * The user is created without a password and with an unverified email: they must complete
-     * [REQUIRED_ACTIONS] via the link sent by [sendRegistrationEmail] before they can log in.
-     * The login identity is the [email]; [name] is only the display name.
+     * The user is created without a password and with an unverified email, so they complete
+     * [REQUIRED_ACTIONS] through the link [sendRegistrationEmail] sends before they can log in.
+     * The login identity is [email]; [name] is the display name.
      */
     fun createUser(
         name: String,
@@ -102,9 +103,8 @@ class KeycloakManager(
     }
 
     /**
-     * The id Keycloak assigned to what [create] created, or null when it answered `409 Conflict`
-     * - the one outcome both callers handle themselves, and differently. Any other non-created
-     * status is an error nobody can act on, so it throws, naming [what] was being created.
+     * The id Keycloak assigned to what [create] created, or null on `409 Conflict`, which both
+     * callers handle themselves. Any other non-created status throws, naming [what].
      */
     private fun createdId(
         what: String,
@@ -124,6 +124,22 @@ class KeycloakManager(
             .users()
             .search(username, true)
             .firstOrNull()
+            ?.id
+
+    /**
+     * The subject of the user registered under [email] while they still have to activate, and null
+     * when there is no such user or they have activated. The email is the login identity.
+     *
+     * This makes a resent registration email safe to offer to anyone: an address that is not
+     * waiting for the link is never sent one, so the endpoint cannot mail a stranger.
+     */
+    fun findPendingActivation(email: String): String? =
+        keycloak
+            .realm(properties.realm)
+            .users()
+            .search(email, true)
+            .firstOrNull()
+            ?.takeIf { it.isEmailVerified != true || !it.requiredActions.isNullOrEmpty() }
             ?.id
 
     fun createGroup(
@@ -148,9 +164,9 @@ class KeycloakManager(
             ?.id
 
     /**
-     * Compensates a registration that failed after the Keycloak objects were created: the DB side
-     * rolls back, so without this the email/name would stay stuck as "taken". Cleanup errors are
-     * logged, not thrown, so the original failure still surfaces to the caller.
+     * Compensates a registration that failed after the Keycloak objects were created. The database
+     * side rolls back, so without this the email and name would stay taken. Cleanup errors are
+     * logged, not thrown, so the original failure still reaches the caller.
      */
     fun deleteUserAndGroup(
         userId: String,
@@ -175,9 +191,9 @@ class KeycloakManager(
     }
 
     /**
-     * Idempotent, and failures are logged rather than thrown with every step still attempted, so a
-     * partial outage removes what it can. Returns whether nothing of the group is left behind - the
-     * wipe checks this before it deletes the database rows a retry would need.
+     * Idempotent. Failures are logged rather than thrown and every step is attempted, so a partial
+     * outage removes what it can. Returns whether nothing of the group is left behind, which the
+     * wipe checks before it deletes the rows a retry would need.
      */
     fun deleteGroupWithMembers(name: String): Boolean {
         val groupId = findGroupId(name)

@@ -15,11 +15,18 @@ class Play(
     val become: Boolean,
     val vars: Map<String, String>,
     val roles: List<Role>,
+    /**
+     * Whether ansible reads the machine's facts before the roles run. Gathering is a round trip
+     * and most of the cost of a short run, so a play whose roles all say they need no facts skips
+     * it - see [de.solidblocks.cloud.ansible.roles.TypedRole.gathersFacts].
+     */
+    val gatherFacts: Boolean = true,
 ) {
     fun render(): String =
         buildString {
             appendLine("- hosts: $hosts")
             if (become) appendLine("  become: true")
+            if (!gatherFacts) appendLine("  gather_facts: false")
             if (vars.isNotEmpty()) {
                 appendLine("  vars:")
                 vars.forEach { (key, value) -> appendLine("    $key: ${yamlScalar(value)}") }
@@ -63,6 +70,8 @@ class PlayBuilder(
 ) {
     var become: Boolean = false
 
+    var gatherFacts: Boolean = true
+
     private val playVars = linkedMapOf<String, String>()
     private val roles = mutableListOf<Role>()
 
@@ -77,7 +86,7 @@ class PlayBuilder(
         roles += Role(name, VarsScope().apply(block).vars)
     }
 
-    fun build(): Play = Play(hosts, become, playVars, roles)
+    fun build(): Play = Play(hosts, become, playVars, roles, gatherFacts)
 }
 
 @AnsibleDsl

@@ -1,0 +1,303 @@
+package de.solidblocks.cloud.controller.services.postgresqlstandalone
+
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlBackupsResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseConfiguration
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseCredentialsResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserConfiguration
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserCredentialsResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlEndpointResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.pendingBackups
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBackupsResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.unreachableBackups
+import de.solidblocks.cloud.model.resources.ResourcePermissions
+import de.solidblocks.cloud.model.services.ServiceEntity
+import io.github.oshai.kotlinlogging.KotlinLogging
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
+import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
+
+/**
+ * The postgresql-standalone endpoints, beside the other service types under `/services`. An update
+ * may change what is inside the instance, its databases and their users; the name and the major
+ * version are chosen on create. A service is deleted through the generic services endpoint.
+ */
+@RestController
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
+class PostgresqlStandaloneController(
+    private val serviceService: ServiceService,
+    private val serviceManagerRegistry: ServiceManagerRegistry,
+    private val postgresqlStandaloneService: PostgresqlStandaloneService,
+    private val pgbackrestInfo: PgbackrestInfo,
+    private val deploymentService: DeploymentService,
+    private val serverService: ServerService,
+    private val environmentStatusService: ServiceEnvironmentStatusService,
+) {
+    private val logger = KotlinLogging.logger {}
+
+    @Operation(operationId = "listPostgresqlStandaloneServices")
+    @GetMapping(value = ["/services/postgresql-standalone"])
+    fun list(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+    ): List<PostgresqlStandaloneResponse> {
+        val permissions = principal.permissions()
+        // one read for the whole list rather than a lookup per row
+        val environments = environmentStatusService.forTenant(principal.tenant, permissions)
+
+        return serviceService
+            .listByType(principal.tenant, PostgresqlStandaloneService.TYPE, permissions)
+            .map { it.withConfiguration(permissions, environments[it.id.uuid.toString()].orEmpty()) }
+    }
+
+    /**
+     * The service, with its configuration at [version], or the newest when it is left out. Only the
+     * stored configuration is versioned; name, status, health and the server it is reached at
+     * describe the service now (see `ServiceService.getConfiguration`).
+     */
+    @Operation(operationId = "getPostgresqlStandaloneService")
+    @GetMapping(value = ["/services/postgresql-standalone/{id}"])
+    fun get(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @RequestParam(required = false) version: Int? = null,
+    ): PostgresqlStandaloneResponse {
+        val permissions = principal.permissions()
+        val service =
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        // a version that was never written reads as null; the newest read cannot, since a
+        // service is born at version 0 with a document
+        val configuration =
+            serviceService.getConfiguration(service.id, permissions, version)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return service.response(configuration, permissions)
+    }
+
+    /**
+     * What the pgBackRest repository of the service holds, one entry per environment it runs in.
+     * Read on the servers when the request is made, because only the repository knows which backups
+     * there are (see [PgbackrestInfo]).
+     *
+     * An environment whose server cannot be reached gets an entry saying so rather than failing the
+     * request, so the environments that answered are still shown. What went wrong stays in this
+     * log. A service deployed nowhere has no repository and the list is empty.
+     *
+     * An environment whose deployment has not reached a server reads as an empty repository.
+     */
+    @Operation(operationId = "listPostgresqlStandaloneBackups")
+    @GetMapping(value = ["/services/postgresql-standalone/{id}/backups"])
+    fun backups(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): List<PostgresqlBackupsResponse> {
+        val permissions = principal.permissions()
+        val service =
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return deploymentService
+            .listActive(service.id, permissions)
+            .map { deployment ->
+                val environmentId =
+                    deployment.environment.id.uuid
+                        .toString()
+                val environmentName = deployment.environment.name.name
+                val deploymentId = deployment.id.uuid.toString()
+
+                val stanza = PgbackrestInfo.stanza(deployment)
+
+                try {
+                    pgbackrestInfo
+                        .read(deployment)
+                        ?.toBackupsResponse(environmentId, environmentName, deploymentId)
+                        ?: pendingBackups(environmentId, environmentName, deploymentId, stanza)
+                } catch (e: Exception) {
+                    // a machine that is down, an apply that has not installed pgbackrest yet - one
+                    // environment's fault, not the whole answer's. The reason is logged here and
+                    // never answered to the caller: a tenant cannot act on it.
+                    logger.warn(e) { "${deployment.logText()} could not be asked for its backups" }
+
+                    unreachableBackups(environmentId, environmentName, deploymentId, stanza)
+                }
+            }.sortedBy { it.environmentName }
+    }
+
+    @Operation(operationId = "createPostgresqlStandaloneService")
+    @PostMapping(value = ["/services/postgresql-standalone"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "PostgreSQL service created"),
+        ApiResponse(
+            responseCode = "400",
+            description = "Name or version validation failed",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun create(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @RequestBody request: CreatePostgresqlStandaloneRequest,
+    ): PostgresqlStandaloneResponse {
+        // the version is the one attribute the create wizard asks for; left out, the manager
+        // seeds the newest supported one
+        val configuration =
+            request.version?.let { mapOf(PostgresqlStandaloneServiceConfig.VERSION to "$it") } ?: emptyMap()
+
+        return serviceService
+            .create(principal.tenant, PostgresqlStandaloneService.TYPE, request.name, configuration, principal.permissions())
+            .withConfiguration(principal.permissions())
+    }
+
+    @Operation(operationId = "updatePostgresqlStandaloneService")
+    @PutMapping(value = ["/services/postgresql-standalone/{id}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "PostgreSQL service updated"),
+        ApiResponse(
+            responseCode = "400",
+            description = "Configuration validation failed",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun update(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @RequestBody request: UpdatePostgresqlStandaloneRequest,
+    ): PostgresqlStandaloneResponse {
+        val permissions = principal.permissions()
+        serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        // only what was posted reaches the update, which merges it over the stored configuration;
+        // the manager is what holds the two lists to each other
+        val configuration =
+            request.databases
+                ?.let { databases ->
+                    mapOf<String, Any>(
+                        PostgresqlStandaloneServiceConfig.DATABASES to
+                            PostgresqlStandaloneServiceConfig.databaseAttributes(
+                                databases.map { database ->
+                                    PostgresqlDatabaseConfiguration(
+                                        database.name,
+                                        database.users.map { PostgresqlDatabaseUserConfiguration(it.name, it.admin, it.read, it.write) },
+                                    )
+                                },
+                            ),
+                    )
+                }.orEmpty()
+
+        val updated =
+            serviceService.update(ServiceId(id), configuration, permissions)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return updated.withConfiguration(permissions)
+    }
+
+    /**
+     * Reads the newest stored configuration, which the conversion cannot do for itself.
+     * [environmentStatus] is read by the caller: a list reads it once for every service it holds.
+     */
+    private fun ServiceEntity.withConfiguration(
+        permissions: ResourcePermissions,
+        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
+    ): PostgresqlStandaloneResponse = response(serviceService.getConfiguration(id, permissions).orEmpty(), permissions, environmentStatus)
+
+    private fun ServiceEntity.response(
+        configuration: Map<String, Any>,
+        permissions: ResourcePermissions,
+        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
+    ): PostgresqlStandaloneResponse {
+        // every environment the service runs in: each is a machine of its own, reached at its own
+        // address, and the console lets the reader pick between them
+        val deployments = deploymentService.listActive(id, permissions)
+
+        val config = PostgresqlStandaloneServiceConfig.from(configuration)
+
+        return toResponse(
+            version = config.version,
+            port = PostgresqlStandaloneService.PORT,
+            superuser = PostgresqlStandaloneService.SUPERUSER,
+            // what the service is configured to hold; the passwords go with each environment's
+            // own cluster and are read per endpoint below
+            databases =
+                config.databases.map { database ->
+                    PostgresqlDatabaseResponse(
+                        database.name,
+                        database.name,
+                        PostgresqlStandaloneServiceConfig.adminUser(database.name),
+                        database.users.map { PostgresqlDatabaseUserResponse(it.name, it.admin, it.read, it.write) },
+                    )
+                },
+            endpoints =
+                deployments
+                    .map { deployment ->
+                        PostgresqlEndpointResponse(
+                            environmentId =
+                                deployment.environment.id.uuid
+                                    .toString(),
+                            environmentName = deployment.environment.name.name,
+                            deployment = deployment.id.uuid.toString(),
+                            // null while the machine has not reported its address back yet
+                            host = deployment.server?.let { serverService.get(it.id, permissions)?.server?.ipAddressV4 },
+                            // What this deployment rolled out with, which is what the instance
+                            // answers to - not whichever generation is active. An instance whose
+                            // secret went missing reads as an empty password rather than failing
+                            // the whole read.
+                            password = postgresqlStandaloneService.password(deployment).orEmpty(),
+                            databases =
+                                config.databases.map { database ->
+                                    val admin = PostgresqlStandaloneServiceConfig.adminUser(database.name)
+
+                                    fun rolePassword(role: String) = postgresqlStandaloneService.rolePassword(deployment, role).orEmpty()
+
+                                    PostgresqlDatabaseCredentialsResponse(
+                                        database.name,
+                                        database.name,
+                                        rolePassword(database.name),
+                                        admin,
+                                        rolePassword(admin),
+                                        database.users.map {
+                                            PostgresqlDatabaseUserCredentialsResponse(it.name, rolePassword(it.name))
+                                        },
+                                    )
+                                },
+                        )
+                    }.sortedBy { it.environmentName },
+            capabilities = serviceManagerRegistry.capabilities(type).capabilitiesToResponse(),
+            environmentStatus = environmentStatus,
+        )
+    }
+}

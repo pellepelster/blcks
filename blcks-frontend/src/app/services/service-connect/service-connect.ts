@@ -1,0 +1,141 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+
+import { ConnectControllerService, ConnectDeviceResponse, ConnectInfoResponse } from '../../api';
+import { Translations } from '../../i18n';
+import { CopyButton, load, loadOn, LocalDateTimePipe } from '../../shared';
+import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/environment-picker';
+
+/**
+ * The "Connect" tab a service type's view hosts: how to reach a service that listens on its own
+ * server alone, and which machines may.
+ *
+ * The page hands out a command rather than a connection. The CLI opens a tunnel with a key it makes
+ * and keeps on its own machine, so the browser has nothing to enrol. What the console can do is say
+ * what to type and show which devices are enrolled.
+ *
+ * A type that exports no ports, such as `pages`, says so instead of offering a command that fails.
+ *
+ * A service's own view reaches it through the route; a deployment's view hands it the service and
+ * the one environment the deployment runs in, as its log and metrics tabs do.
+ */
+@Component({
+  selector: 'blcks-service-connect',
+  imports: [CopyButton, LocalDateTimePipe, EnvironmentPicker],
+  templateUrl: './service-connect.html',
+})
+export class ServiceConnect {
+  protected readonly t = inject(Translations).messages;
+
+  private readonly connectService = inject(ConnectControllerService);
+  private readonly route = inject(ActivatedRoute);
+
+  /** The service to connect to; the route names it where a service's own view hosts this. */
+  readonly service = input<string | null>(null);
+
+  /**
+   * The one environment this is about, for a host that has already chosen it - a deployment runs
+   * in exactly one, and its page says which. Left null, the reader picks between the environments
+   * the service runs in.
+   */
+  readonly environment = input<string | null>(null);
+
+  protected readonly info = signal<ConnectInfoResponse | null>(null);
+  protected readonly infoLoading = signal(true);
+  protected readonly infoError = signal(false);
+
+  /**
+   * Whose connect info is read: the host's service, else the one the route names. A signal
+   * rather than a value read once, so a host that hands the service over after its own read
+   * lands - a deployment's tab - is followed rather than missed.
+   */
+  private readonly serviceId = computed(
+    () => this.service() ?? this.route.snapshot.paramMap.get('id')!,
+  );
+
+  protected readonly devices = signal<ConnectDeviceResponse[]>([]);
+  protected readonly devicesLoading = signal(false);
+  protected readonly devicesError = signal(false);
+
+  /** The device being removed, so only its own row shows the action as busy. */
+  protected readonly removing = signal<string | null>(null);
+
+  protected readonly connectable = computed(() => this.info()?.connectable ?? false);
+
+  /** The environments the service runs in, as the shared picker takes them. */
+  protected readonly choices = computed<PickableEnvironment[]>(() =>
+    (this.info()?.environments ?? []).map((environment) => ({
+      environmentId: environment.id,
+      environmentName: environment.name,
+    })),
+  );
+
+  /** Null until a choice is made; the host's environment, else the first one, until then. */
+  private readonly picked = signal<string | null>(null);
+  protected readonly selectedEnvironment = computed(
+    () => this.picked() ?? this.environment() ?? this.info()?.environments[0]?.id ?? null,
+  );
+
+  /** A host that named the environment has nothing to pick between; see [environment]. */
+  protected readonly picksEnvironment = computed(() => this.environment() === null);
+
+  /** More than one environment is exactly when the CLI refuses to guess, so it is named. */
+  protected readonly needsEnvironment = computed(
+    () => this.environment() !== null || (this.info()?.environments.length ?? 0) > 1,
+  );
+
+  /**
+   * The command to run. A service that runs in more than one environment has the chosen one
+   * named on the command, because the CLI would otherwise refuse to guess between them.
+   */
+  protected readonly command = computed(() => {
+    const info = this.info();
+    if (!info) {
+      return '';
+    }
+
+    const chosen = info.environments.find(
+      (environment) => environment.id === this.selectedEnvironment(),
+    );
+    const environment = this.needsEnvironment() && chosen ? ` --environment ${chosen.name}` : '';
+    return `blcks connect${environment} ${info.serviceName}`;
+  });
+
+  protected onEnvironmentChange(environmentId: string): void {
+    this.picked.set(environmentId);
+  }
+
+  constructor() {
+    // loadOn drops the read before it: a service handed over late replaces whatever the route's
+    // id was read for, and the later answer is the one on screen
+    loadOn(this.serviceId, (id) => this.connectService.getServiceConnectInfo(id), {
+      loading: this.infoLoading,
+      error: this.infoError,
+      value: this.info,
+    });
+
+    this.loadDevices();
+  }
+
+  protected remove(device: ConnectDeviceResponse): void {
+    this.removing.set(device.id);
+    this.connectService.deleteConnectDevice(device.id).subscribe({
+      next: () => {
+        this.removing.set(null);
+        this.loadDevices();
+      },
+      error: () => {
+        this.removing.set(null);
+        this.devicesError.set(true);
+      },
+    });
+  }
+
+  private loadDevices(): void {
+    load(this.connectService.listConnectDevices(), {
+      loading: this.devicesLoading,
+      error: this.devicesError,
+      value: this.devices,
+    });
+  }
+}

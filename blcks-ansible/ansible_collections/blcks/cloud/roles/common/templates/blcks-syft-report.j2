@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+#
+# Makes the SBOM of this machine in both formats and posts each to the endpoint that
+# takes it. blcks-syft-report.service runs this after the machine installed its
+# updates.
+set -euo pipefail
+
+: "${CYCLONEDX_REPORT_ENDPOINT_URL:?no cyclonedx endpoint}"
+: "${SPDX_REPORT_ENDPOINT_URL:?no spdx endpoint}"
+: "${API_TOKEN:?no api token}"
+
+scan_target="${SCAN_TARGET:-dir:/}"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# The token goes in a file that only root reads, and not on the command line of
+# curl: the arguments of a process are readable by anyone on the machine.
+umask 077
+printf 'header = "Authorization: Server %s"\n' "$API_TOKEN" >"$work/curl.conf"
+
+cyclonedx="$work/sbom-cyclonedx.json"
+spdx="$work/sbom-spdx.json"
+
+# One scan for both documents: syft writes every --output of a single run, and a
+# second scan would read the same machine again for the same packages. The two
+# reports then also say the same moment, because one scan made both.
+#
+# The whole disk rather than the package database alone: the distribution of the
+# machine is read from /etc/os-release and the license of a package from its file
+# under /usr/share/doc, and neither is below /var/lib/dpkg. A scan that reads only
+# the package database therefore reports packages with no package URL and no
+# license at all.
+#
+# The file catalogers are off: they write one component for every file they hashed,
+# which is ten times the document for packages that are already named by the
+# catalogers that read them.
+#
+# The pseudo filesystems hold no packages and /proc alone is bigger than the rest of
+# the machine, so they are left out rather than walked.
+syft scan "$scan_target" \
+  --quiet \
+  --select-catalogers "-file" \
+  --output "cyclonedx-json=$cyclonedx" \
+  --output "spdx-json=$spdx" \
+  --exclude './proc/**' \
+  --exclude './sys/**' \
+  --exclude './dev/**' \
+  --exclude './run/**' \
+  --exclude './var/lib/containers/**' \
+  --exclude './var/lib/docker/**'
+
+post() {
+  local document="$1"
+  local url="$2"
+
+  # --fail: a report the controller refuses fails the unit, rather than passing as
+  # though the machine had reported.
+  curl --config "$work/curl.conf" \
+    --fail --silent --show-error --location \
+    --max-time 300 \
+    --header "Content-Type: application/json" \
+    --data-binary "@$document" \
+    "$url"
+}
+
+post "$cyclonedx" "$CYCLONEDX_REPORT_ENDPOINT_URL"
+post "$spdx" "$SPDX_REPORT_ENDPOINT_URL"

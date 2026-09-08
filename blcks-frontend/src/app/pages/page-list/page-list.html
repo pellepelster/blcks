@@ -1,5 +1,5 @@
 <blcks-resource-list-page
-  [title]="t().pages.list.title"
+  [title]="title()"
   [subtitle]="t().pages.list.subtitle"
   [loading]="pages.loading()"
   [error]="pages.error()"
@@ -18,20 +18,22 @@
   <thead>
     <tr>
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
-      <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
-      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.environments }}</th>
     </tr>
   </thead>
   <tbody>
     @for (page of pages.value(); track page.id) {
       <tr>
         <td>
-          <a class="font-mono fw-semibold text-decoration-none" [routerLink]="['/pages', page.id]">
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/services/pages', page.id]"
+          >
             {{ page.name }}
           </a>
         </td>
-        <td blcksStatusCell [status]="page.status" [tone]="page.statusTone"></td>
-        <td blcksHealthCell [health]="page.health"></td>
+        <!-- What the rollouts report, not the service entity's own pair, which is a constant. -->
+        <td blcksServiceEnvironmentsCell [environments]="page.environmentStatus"></td>
       </tr>
     }
   </tbody>

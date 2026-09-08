@@ -1,0 +1,265 @@
+package de.solidblocks.cloud.controller.services.postgresqlstandalone
+
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.service.ServiceService
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
+import de.solidblocks.cloud.controller.testsupport.permissions
+import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.randomName
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.tenants.TenantEntity
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
+
+@BackendServiceTest
+@DisableJobs
+class PostgresqlStandaloneControllerTest
+    @Autowired
+    constructor(
+        private val controller: PostgresqlStandaloneController,
+        private val serviceService: ServiceService,
+        private val tenantProvisioner: TenantProvisioner,
+        private val tenantService: TenantService,
+    ) {
+        private fun provisionTenant(): TenantEntity {
+            val name = randomName("tenant")
+            tenantProvisioner.provision(name, UUID.randomUUID().toString())
+            return tenantService.getByName(TenantName(name), adminPermissions())!!
+        }
+
+        @Test
+        fun `create stores a service of the postgresql-standalone type`() {
+            val tenant = provisionTenant()
+
+            val response = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("orders", 17))
+
+            response.name shouldBe "orders"
+            response.type shouldBe PostgresqlStandaloneService.TYPE
+            response.status shouldBe ServiceStatus.unknown
+            response.version shouldBe 17
+            serviceService
+                .get(ServiceId(UUID.fromString(response.id)), tenant.permissions)
+                .let { it!!.type shouldBe PostgresqlStandaloneService.TYPE }
+        }
+
+        @Test
+        fun `a create that named no version gets the newest supported one`() {
+            val tenant = provisionTenant()
+
+            val response = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("seeded", null))
+
+            response.version shouldBe PostgresqlStandaloneService.DEFAULT_VERSION
+        }
+
+        @Test
+        fun `create rejects a version we do not install`() {
+            val tenant = provisionTenant()
+
+            shouldThrow<ValidationErrorsException> {
+                controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("ancient", 9))
+            }
+        }
+
+        @Test
+        fun `create rejects a malformed name`() {
+            val tenant = provisionTenant()
+
+            // the api's name rules, reported against the field, rather than the model's last-resort guard
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("Not A Name", null))
+                }
+            exception.errors.map { it.field } shouldBe listOf("name")
+        }
+
+        /**
+         * What a client needs to connect, apart from the passwords: those belong to one
+         * environment's cluster and come with its endpoint, once there is one.
+         */
+        @Test
+        fun `a new service reports what it is reached as, and nowhere it is reached yet`() {
+            val tenant = provisionTenant()
+
+            val response = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("creds", null))
+
+            response.superuser shouldBe PostgresqlStandaloneService.SUPERUSER
+            response.port shouldBe PostgresqlStandaloneService.PORT
+            // nothing deployed yet, so there is no machine to name and no password to report
+            response.endpoints.shouldBeEmpty()
+        }
+
+        @Test
+        fun `get reads the service back`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("readback", 16))
+
+            val read = controller.get(tenantPrincipal(tenant), UUID.fromString(created.id))
+
+            read.name shouldBe "readback"
+            read.version shouldBe 16
+        }
+
+        @Test
+        fun `get refuses a service of another type`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.get(tenantPrincipal(tenant), page.id.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        fun `list returns only the tenant's postgresql services`() {
+            val tenant = provisionTenant()
+            controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("first", null))
+            serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
+
+            controller.list(tenantPrincipal(tenant)).map { it.name } shouldBe listOf("first")
+        }
+
+        @Test
+        fun `a new service holds nothing yet`() {
+            val tenant = provisionTenant()
+
+            val response = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("empty", null))
+
+            response.databases.shouldBeEmpty()
+        }
+
+        /** Each database is reported with the roles a client connects as; the passwords are per environment. */
+        @Test
+        fun `update adds a database and reports what it is reached with`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+
+            val updated = update(tenant, created.id, PostgresqlDatabaseRequest("orders"))
+
+            val database = updated.databases.single()
+            database.name shouldBe "orders"
+            // the database's owner carries its name
+            database.owner shouldBe "orders"
+            database.adminUser shouldBe PostgresqlStandaloneServiceConfig.adminUser("orders")
+            database.users.shouldBeEmpty()
+        }
+
+        @Test
+        fun `update adds a user under the database it may reach`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+
+            val updated =
+                update(
+                    tenant,
+                    created.id,
+                    PostgresqlDatabaseRequest("orders", listOf(PostgresqlDatabaseUserRequest("reporting", read = true))),
+                )
+
+            val user =
+                updated.databases
+                    .single()
+                    .users
+                    .single()
+            user.name shouldBe "reporting"
+            user.read shouldBe true
+            user.write shouldBe false
+            user.admin shouldBe false
+        }
+
+        /** One name under two databases is one role, reported under both - with its own permissions in each. */
+        @Test
+        fun `a user two databases share is reported under both`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+
+            val updated =
+                update(
+                    tenant,
+                    created.id,
+                    PostgresqlDatabaseRequest("orders", listOf(PostgresqlDatabaseUserRequest("reporting", read = true))),
+                    PostgresqlDatabaseRequest("invoices", listOf(PostgresqlDatabaseUserRequest("reporting", admin = true))),
+                )
+
+            updated.databases.flatMap { it.users }.map { it.name } shouldBe listOf("reporting", "reporting")
+            // the permissions are the grant's, so they differ per database
+            updated.databases
+                .single { it.name == "invoices" }
+                .users
+                .single()
+                .admin shouldBe true
+            updated.databases
+                .single { it.name == "orders" }
+                .users
+                .single()
+                .read shouldBe true
+        }
+
+        /** A posted list replaces the stored one whole, so a removed database is gone from it. */
+        @Test
+        fun `an update replaces the databases it was given`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+            update(tenant, created.id, PostgresqlDatabaseRequest("orders"), PostgresqlDatabaseRequest("invoices"))
+
+            val updated = update(tenant, created.id, PostgresqlDatabaseRequest("orders"))
+
+            updated.databases.map { it.name } shouldBe listOf("orders")
+        }
+
+        private fun update(
+            tenant: TenantEntity,
+            id: String,
+            vararg databases: PostgresqlDatabaseRequest,
+        ) = controller.update(
+            tenantPrincipal(tenant),
+            UUID.fromString(id),
+            UpdatePostgresqlStandaloneRequest(databases.toList()),
+        )
+
+        /** No deployment, no server, so there is no repository anywhere to ask. */
+        @Test
+        fun `backups of a service that is deployed nowhere are empty`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+
+            controller.backups(tenantPrincipal(tenant), UUID.fromString(created.id)).shouldBeEmpty()
+        }
+
+        @Test
+        fun `backups refuses a service of another type`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.backups(tenantPrincipal(tenant), page.id.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        fun `update refuses a service of another type`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePostgresqlStandaloneRequest(emptyList()))
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+    }

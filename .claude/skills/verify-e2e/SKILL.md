@@ -5,44 +5,34 @@ description: Verify changes end-to-end against the real local stack in the blcks
 
 # verify-e2e
 
-Verify changes end-to-end by exercising the real app from a clean state. Always run these steps **in order**:
+Exercise the real app rather than a test double. Run the steps **in order**.
 
-## 1. Kill all running dev instances
+## 1. Have the app running
 
-Start from a clean slate so stale processes don't cause port conflicts or misleading results:
+The suite drives a running app - `AppFlows` points Playwright at `http://localhost:4200` and
+`http://localhost:8080` - and starts nothing itself. Keycloak (:8081) and Mailpit (:8025) have to
+be up too, since the registration journeys go through both.
 
-```bash
-eval "$(mise activate zsh)"
-./gradlew --stop                     # stop gradle daemons
-pkill -f "bootRun" || true           # backend
-pkill -f "ng serve" || true          # frontend dev server
-pkill -f "npm start" || true
-```
+**Use the `local-dev` skill for this**, and follow it as written: it covers the docker stack, the
+two dev servers, what to poll to know each is up, and the seed data. Do not restate its commands
+here or improvise around them - in particular, `env:local:clean-start` destroys the local
+environment and `local-dev` says to ask before running it.
 
-Also stop any leftover app containers from a previous run (`mise env:local:clean-start` begins with `env:local:clean`, which tears down the compose stacks, so this is mostly about stray host processes).
+Nothing about this suite needs a wiped environment: every journey mints its accounts with a
+timestamp suffix, so a rerun against an environment that has already been used is fine. Clear the
+environment only for a reason of its own, and only after asking.
 
-## 2. Start the local environment
-
-```bash
-mise env:local:clean-start
-```
-
-This cleans, regenerates, builds the Keycloak image, and brings up the base + core docker stacks (`--wait` for health).
-
-## 3. Run the app
-
-`mise dev:run` runs the backend (`bootRun`) and frontend (`npm start`) dev servers — both long-running. **Start it in the background** so the session stays free, then wait until the backend and frontend are healthy before proceeding.
+## 2. Run the e2e tests
 
 ```bash
-mise dev:run   # run in background; wait for backend + frontend to be up
+mise run dev:test:e2e
 ```
 
-If the test or feature needs seed data (the `libvirt` provider + `cx11`/`cx21` server types and the `tenant1` user), run `mise dev:seed` once the backend is healthy.
+The Playwright suite, `@Tag("e2e")`, which `test` and `check` exclude - `TEST_INCLUDE_E2E=1` is
+what the task adds. Every Keycloak step is screenshotted to
+`blcks-e2e/build/screenshots/<test>/`, which is the first place to look at a failure.
 
-## 4. Run the e2e tests
+## 3. Report what happened
 
-```bash
-mise dev:test:e2e
-```
-
-Report the outcome faithfully: if e2e fails, surface the failing output; if a step was skipped, say so.
+Faithfully: surface the failing output, and say plainly if a step was skipped or an environment
+problem stopped the run. A suite that did not run is not a suite that passed.

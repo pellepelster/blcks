@@ -1,17 +1,23 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.server.model.AssignServerDeploymentRequest
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
-import de.solidblocks.cloud.backend.server.model.ServerDeploymentResponse
 import de.solidblocks.cloud.backend.server.model.ServerResponse
 import de.solidblocks.cloud.backend.server.model.ServerTypeResponse
+import de.solidblocks.cloud.backend.server.model.toResponse
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
-import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
+import de.solidblocks.cloud.backend.syft.ServerSbomService
+import de.solidblocks.cloud.backend.syft.model.ServerSbomPackagePageResponse
+import de.solidblocks.cloud.backend.syft.model.toResponse
+import de.solidblocks.cloud.model.servers.BaseServerEntity
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -19,9 +25,9 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
@@ -31,6 +37,7 @@ import java.util.UUID
 class ServersController(
     private val serverService: ServerService,
     private val serverTypeService: ServerTypeService,
+    private val serverSbomService: ServerSbomService,
 ) {
     @Operation(operationId = "listServers")
     @GetMapping(value = ["/servers"])
@@ -38,38 +45,101 @@ class ServersController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServerResponse> = serverService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
 
+    /**
+     * The packages the servers have installed, as their newest SBOMs report them.
+     *
+     * [server] narrows the list to one server, which its own SBOM tab asks for; left out, the list
+     * covers every server the caller can see and each row names its own. Only the newest report of
+     * a server is read either way.
+     *
+     * [search] keeps the packages whose name, version or package URL contain it, ignoring case.
+     * [page] is 0-based and [pageSize] is held to [ServerSbomService.MAX_PAGE_SIZE].
+     *
+     * Mapped before `/servers/{id}`, because a literal segment is more specific than a template.
+     */
+    @Operation(operationId = "listServerSbom")
+    @GetMapping(value = ["/servers/sbom"])
+    fun sbom(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @RequestParam(required = false) server: UUID?,
+        @RequestParam(required = false) search: String?,
+        @RequestParam(required = false) page: Int?,
+        @RequestParam(required = false) pageSize: Int?,
+    ): ServerSbomPackagePageResponse =
+        serverSbomService
+            .packages(
+                servers = sbomServers(principal, server),
+                search = search,
+                page = page ?: ServerSbomService.DEFAULT_PAGE,
+                pageSize = pageSize ?: ServerSbomService.MAX_PAGE_SIZE,
+            ).toResponse()
+
+    /**
+     * The servers a SBOM read covers: the one [server] names, or every server of the workspace. An
+     * id that resolves to nothing is a 404, not an empty page, which would claim the server
+     * reported nothing.
+     */
+    private fun sbomServers(
+        principal: SolidblocksJwtPrincipal,
+        server: UUID?,
+    ): List<BaseServerEntity> {
+        if (server == null) {
+            return serverService.list(principal.tenant, principal.permissions()).map { it.server }
+        }
+
+        val view =
+            serverService.get(ServerId(server), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return listOf(view.server)
+    }
+
+    @Operation(operationId = "getServer")
+    @GetMapping(value = ["/servers/{id}"])
+    fun get(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ServerResponse =
+        (
+            serverService.get(ServerId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
+
     @Operation(operationId = "createServer")
     @PostMapping(value = ["/servers"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServerRequest,
-    ): ServerResponse = serverService.create(principal.tenant, request.name, request.serverType, principal.permissions()).toResponse()
-
-    @Operation(operationId = "assignServerDeployment")
-    @PutMapping(value = ["/servers/{id}/deployment"], consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun assignDeployment(
-        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @PathVariable id: UUID,
-        @RequestBody request: AssignServerDeploymentRequest,
-    ): ServerResponse {
-        serverService.get(ServerId(id), principal.permissions())
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-
-        return serverService
-            .assignDeployment(ServerId(id), DeploymentId(request.deployment), principal.permissions())
+    ): ServerResponse =
+        serverService
+            .create(principal.tenant, request.name, ServerTypeId(request.serverType), principal.permissions())
             .toResponse()
-    }
 
-    @Operation(operationId = "unassignServerDeployment")
-    @DeleteMapping(value = ["/servers/{id}/deployment"])
-    fun unassignDeployment(
+    /**
+     * Asks for the server to be destroyed, and answers it with the request recorded. A server still
+     * running a deployed service is refused as a validation error: the deployment goes first.
+     */
+    @Operation(operationId = "requestServerDeletion")
+    @DeleteMapping(value = ["/servers/{id}"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "Deletion requested"),
+        ApiResponse(
+            responseCode = "400",
+            description = "A service is still deployed on the server, or it is already deleted",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun requestDeletion(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): ServerResponse {
-        serverService.get(ServerId(id), principal.permissions())
+        serverService.requestDeletion(ServerId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return serverService.unassignDeployment(ServerId(id), principal.permissions()).toResponse()
+        return (
+            serverService.get(ServerId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
     }
 
     @Operation(operationId = "listServerTypes")
@@ -77,35 +147,4 @@ class ServersController(
     fun listServerTypes(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServerTypeResponse> = serverTypeService.list(principal.permissions()).map { it.toResponse() }
-
-    private fun ServerView.toResponse() =
-        ServerResponse(
-            id = server.id.uuid.toString(),
-            resourceId = server.resourceId.id,
-            name = server.name.name,
-            serverType = serverType.name.name,
-            providerName = serverType.provider.name.name,
-            providerType = serverType.provider.type,
-            cpus = serverType.cpus,
-            memory = serverType.memory,
-            diskSize = serverType.diskSize,
-            diskType = serverType.diskType.literal,
-            environment = environment?.name?.name,
-            environmentId = environment?.id?.uuid?.toString(),
-            deployment =
-                (server as? EnvironmentServerEntity)?.deployment?.let {
-                    ServerDeploymentResponse(it.id.uuid.toString(), it.resourceId.id)
-                },
-        )
-
-    private fun ServerTypeEntity.toResponse() =
-        ServerTypeResponse(
-            name = name.name,
-            providerName = provider.name.name,
-            providerType = provider.type,
-            cpus = cpus,
-            memory = memory,
-            diskSize = diskSize,
-            diskType = diskType.literal,
-        )
 }

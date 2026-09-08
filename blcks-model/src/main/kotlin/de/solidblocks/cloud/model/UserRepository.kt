@@ -1,15 +1,15 @@
 package de.solidblocks.cloud.model
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.UserId
+import de.solidblocks.base.entities.UserName
+import de.solidblocks.base.entities.UserResourceId
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.db.tables.references.USERS
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.UserId
-import de.solidblocks.cloud.model.entities.UserName
-import de.solidblocks.cloud.model.entities.UserResourceId
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
 import org.jooq.DSLContext

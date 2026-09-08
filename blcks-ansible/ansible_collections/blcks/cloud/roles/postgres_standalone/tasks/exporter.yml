@@ -1,0 +1,66 @@
+---
+# The Prometheus exporter for this instance. Applied after everything else the
+# role does, for two reasons: the exporter authenticates as the superuser, which
+# the task before this one creates, and a restore replaces the whole cluster
+# including that role - so nothing here can run before the pgBackRest include.
+# It also runs after the provisioning marker is removed: a failure here must not
+# leave the instance looking half-provisioned, which would let the next run
+# restore over a cluster that is already live.
+#
+# Debian's own package rather than a release binary: it brings the unit and the
+# unprivileged account it runs as, and it is updated with the machine. That
+# package ships exactly one unit and one environment file, which is what makes
+# the exporter host-wide even though the rest of this role is per instance.
+
+# Facts survive across role applications within a play, so two instances of this
+# role in one play see each other here. A second play cannot be caught this way,
+# and does not need to be: it is a later run, and taking the exporter over is
+# what it asked for.
+- name: Ensure no other instance on this host already runs the exporter
+  ansible.builtin.assert:
+    that:
+      - >-
+        postgres_standalone_exporter_owner | default(postgres_standalone_instance_id)
+        == postgres_standalone_instance_id
+    fail_msg: >-
+      the exporter is already run for instance
+      "{{ postgres_standalone_exporter_owner | default('') }}" on this host, and
+      the Debian package ships one unit and one environment file for it -
+      "{{ postgres_standalone_instance_id }}" would take its readings away.
+      Enable postgres_standalone_exporter_enabled for one instance per host.
+
+- name: Record that {{ postgres_standalone_instance_id }} runs the exporter on this host
+  ansible.builtin.set_fact:
+    postgres_standalone_exporter_owner: "{{ postgres_standalone_instance_id }}"
+
+- name: Set up the exporter for {{ postgres_standalone_instance_id }}
+  become: true
+  block:
+    - name: Install the PostgreSQL exporter
+      ansible.builtin.apt:
+        name: prometheus-postgres-exporter
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # The connection string is a credential, so it is readable by the account the
+    # unit runs as and by nobody else. The package's own unit reads this file.
+    # A template rather than inline content: `ansible_managed` is only defined for one,
+    # and every other role here writes its files the same way.
+    - name: Write the exporter's connection string
+      ansible.builtin.template:
+        src: prometheus-postgres-exporter.j2
+        dest: /etc/default/prometheus-postgres-exporter
+        owner: root
+        group: prometheus
+        mode: "0640"
+      no_log: true
+      register: postgres_standalone_exporter_environment
+
+    # Listening on the loopback alone: what reads it is the shipper on this
+    # machine, and the readings name the instance's databases.
+    - name: Enable and start the PostgreSQL exporter
+      ansible.builtin.systemd:
+        name: prometheus-postgres-exporter.service
+        enabled: true
+        state: "{{ 'restarted' if postgres_standalone_exporter_environment is changed else 'started' }}"

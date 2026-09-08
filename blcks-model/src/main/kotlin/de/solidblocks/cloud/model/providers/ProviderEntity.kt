@@ -1,15 +1,17 @@
 package de.solidblocks.cloud.model.providers
 
+import de.solidblocks.base.entities.NamedEntity
+import de.solidblocks.base.entities.ProviderId
+import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
-import de.solidblocks.cloud.model.entities.NamedEntity
-import de.solidblocks.cloud.model.entities.ProviderId
-import de.solidblocks.cloud.model.entities.ProviderName
 
 data class ProviderEntity(
     override val id: ProviderId,
     override val name: ProviderName,
     val type: String,
-) : NamedEntity<ProviderId, ProviderName>
+) : NamedEntity<ProviderId, ProviderName> {
+    override fun logText() = "provider '${name.name}'"
+}
 
 fun org.jooq.Record.toProviderEntity(): ProviderEntity =
     ProviderEntity(

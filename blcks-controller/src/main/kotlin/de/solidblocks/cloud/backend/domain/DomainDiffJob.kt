@@ -1,10 +1,10 @@
 package de.solidblocks.cloud.backend.domain
 
-import de.solidblocks.cloud.backend.jobs.BaseEntityStatusJob
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.cloud.controller.jobs.BaseEntityStatusJob
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainStatus
 import de.solidblocks.cloud.model.domains.DomainsRepository
-import de.solidblocks.cloud.model.entities.DomainId
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.quartz.JobDataMap
 import org.springframework.context.ApplicationContext
@@ -14,11 +14,11 @@ import java.util.UUID
 /**
  * Status job for domains, reporting [DomainStatus.ok] unconditionally.
  *
- * A domain owns no provisioned infrastructure - whether its DNS actually points here is a
- * health question, answered by [DomainHealthCheckJob]. Without a status job at all it would
- * stay `unknown` forever, which reads as "broken" in the console.
+ * A domain owns no provisioned infrastructure, and whether its dns points here is
+ * [DomainHealthCheckJob]'s question. Without a status job it would stay `unknown`, which the
+ * console reads as broken.
  *
- * Runs on every status so it also recovers an entity from `error`.
+ * Runs on every status, so it also recovers an entity from `error`.
  */
 @Component
 class DomainDiffJob(
@@ -32,6 +32,7 @@ class DomainDiffJob(
     ) {
     override fun entityStatus(
         entity: DomainEntity,
+        currentStatus: DomainStatus?,
         jobData: JobDataMap,
     ) = DomainStatus.ok
 

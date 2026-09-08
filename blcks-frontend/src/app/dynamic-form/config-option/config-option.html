@@ -20,6 +20,22 @@
         [errors]="errors()"
       />
     }
+    @case (optionType.artifact) {
+      <blcks-artifact-upload
+        [option]="artifactOption()"
+        [control]="control()"
+        [field]="field()"
+        [errors]="errors()"
+      />
+    }
+    @case (optionType.serviceLink) {
+      <blcks-service-link-select
+        [option]="serviceLinkOption()"
+        [control]="control()"
+        [field]="field()"
+        [errors]="errors()"
+      />
+    }
     @case (optionType.entityList) {
       <blcks-entity-list-select
         [label]="title()"
@@ -27,6 +43,14 @@
         [field]="field()"
         [entity]="entityListOption().entity"
         [required]="option().required"
+        [control]="control()"
+        [errors]="errors()"
+      />
+    }
+    @case (optionType.environmentEntityList) {
+      <blcks-environment-entity-list-select
+        [option]="environmentEntityListOption()"
+        [field]="field()"
         [control]="control()"
         [errors]="errors()"
       />

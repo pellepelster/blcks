@@ -1,12 +1,12 @@
 package de.solidblocks.cloud.backend.user
 
-import de.solidblocks.cloud.backend.error.throwIfInvalid
-import de.solidblocks.cloud.backend.validation.validateName
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.UserResourceId
+import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.User
 import de.solidblocks.cloud.model.UserRepository
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.UserResourceId
 import org.springframework.stereotype.Service
 
 @Service

@@ -1,41 +1,51 @@
 package de.solidblocks.cloud.model.log
 
+import de.solidblocks.base.entities.ActivityLogId
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.DomainResourceId
+import de.solidblocks.base.entities.Entity
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.LogsAccountId
+import de.solidblocks.base.entities.ResourceGroupId
+import de.solidblocks.base.entities.ResourceGroupName
+import de.solidblocks.base.entities.ResourceGroupResourceId
+import de.solidblocks.base.entities.ServerId
+import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerResourceId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceName
+import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.TenantName
+import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.base.entities.UserId
 import de.solidblocks.cloud.model.BaseRepository.Companion.createPermissionConditions
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.db.tables.ActivityLog
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.entities.ActivityLogId
-import de.solidblocks.cloud.model.entities.DeploymentId
-import de.solidblocks.cloud.model.entities.DeploymentName
-import de.solidblocks.cloud.model.entities.DeploymentResourceId
-import de.solidblocks.cloud.model.entities.Entity
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.EnvironmentId
-import de.solidblocks.cloud.model.entities.EnvironmentName
-import de.solidblocks.cloud.model.entities.EnvironmentResourceId
-import de.solidblocks.cloud.model.entities.NamedResourceEntityReference
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ResourceGroupName
-import de.solidblocks.cloud.model.entities.ResourceGroupResourceId
-import de.solidblocks.cloud.model.entities.ServerId
-import de.solidblocks.cloud.model.entities.ServerName
-import de.solidblocks.cloud.model.entities.ServerResourceId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.ServiceName
-import de.solidblocks.cloud.model.entities.ServiceResourceId
-import de.solidblocks.cloud.model.entities.TenantId
-import de.solidblocks.cloud.model.entities.TenantName
-import de.solidblocks.cloud.model.entities.TenantResourceId
-import de.solidblocks.cloud.model.entities.UserId
+import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
+import de.solidblocks.cloud.model.references.DeploymentEntityReference
+import de.solidblocks.cloud.model.references.DomainEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServerEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
+import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.DSLContext
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -47,18 +57,30 @@ class ActivityLogsRepository(
     val dsl: DSLContext,
 ) {
     /**
-     * Appends a log entry and returns its id. Deliberately does not return the [ActivityLogEntity]:
-     * hydrating it would require a read-back, and the caller's permissions may not cover the entry
-     * it just wrote - readers go through [get]/[list] with their own permissions instead.
+     * Appends a log entry and returns its id, not the [ActivityLogEntity]: hydrating it needs a
+     * read-back, and the caller's permissions may not cover what it just wrote. Readers go through
+     * [get] and [list] with their own permissions.
+     *
+     * [parent] hangs the entry under an existing one, so a multi-step operation reads as a tree.
      */
     fun log(
         entity: Entity<*>,
         severity: ActivityLogSeverity,
         line: String,
         actor: UserId?,
+        parent: ActivityLogId? = null,
     ): ActivityLogId {
         val id = ActivityLogId(newId())
         val expanded = entity.expand()
+
+        // A root is its own root, a child inherits its parent's, so a whole tree is one
+        // `root in (...)` fetch however deep it nests. Reading it back off the parent row inside
+        // the insert keeps `root` out of the API and costs no extra round trip.
+        val parentEntry = ACTIVITY_LOG.`as`("parent_entry")
+        val root =
+            parent?.let {
+                DSL.field(DSL.select(parentEntry.ROOT).from(parentEntry).where(parentEntry.ID.eq(it.uuid)))
+            } ?: DSL.value(id.uuid)
 
         dsl
             .insertInto(ACTIVITY_LOG)
@@ -70,85 +92,89 @@ class ActivityLogsRepository(
                 ACTIVITY_LOG.SERVICE,
                 ACTIVITY_LOG.DEPLOYMENT,
                 ACTIVITY_LOG.SERVER,
+                ACTIVITY_LOG.DOMAIN,
                 ACTIVITY_LOG.ACTOR,
                 ACTIVITY_LOG.LINE,
                 ACTIVITY_LOG.TIMESTAMP,
                 ACTIVITY_LOG.SEVERITY,
+                ACTIVITY_LOG.PARENT,
+                ACTIVITY_LOG.ROOT,
             ).values(
-                id.uuid,
-                expanded.tenant?.uuid,
-                expanded.resourceGroup?.uuid,
-                expanded.environment?.uuid,
-                expanded.service?.uuid,
-                expanded.deployment?.uuid,
-                expanded.server?.uuid,
-                actor?.uuid,
-                line,
-                modelNow(),
-                severity.name,
+                DSL.value(id.uuid),
+                DSL.value(expanded.tenant?.uuid),
+                DSL.value(expanded.resourceGroup?.uuid),
+                DSL.value(expanded.environment?.uuid),
+                DSL.value(expanded.service?.uuid),
+                DSL.value(expanded.deployment?.uuid),
+                DSL.value(expanded.server?.uuid),
+                DSL.value(expanded.domain?.uuid),
+                DSL.value(actor?.uuid),
+                DSL.value(line),
+                DSL.value(modelNow()),
+                DSL.value(severity.name),
+                DSL.value(parent?.uuid),
+                root,
             ).execute()
 
         return id
     }
 
+    /**
+     * Looks an entry up by its own id, sub-entry or not - unlike [list], which pages over root
+     * entries.
+     */
     fun get(
         id: ActivityLogId,
         permissions: ResourcePermissions,
-    ) = list(permissions, id, 0, 1).entries.firstOrNull()
+    ) = dsl
+        .selectFrom(joins())
+        .where(ACTIVITY_LOG.ID.eq(id.uuid).and(permissionConditions(permissions)))
+        .fetchOne()
+        ?.toActivityLogEntity()
 
+    /**
+     * A page of root entries, each followed by its sub-entries. [total] counts roots, so a page
+     * holds [pageSize] trees rather than [pageSize] lines.
+     *
+     * [id] and [since] match anywhere in a tree. An operation logs its start against the entity it
+     * was requested on and its steps against whatever they touch, so matching roots alone would
+     * drop entries once someone wrapped them in a scope. Visibility stays a property of the root.
+     *
+     * [environment] narrows the match to entries recorded in one environment, which is how a reader
+     * asks for the log of one environment of a service. It narrows rather than replaces [id], so a
+     * service's own lines, which happened in no environment, are not in that log.
+     */
     fun list(
         permissions: ResourcePermissions,
         id: EntityId,
         page: Int,
         pageSize: Int,
         since: Instant? = null,
+        environment: EnvironmentId? = null,
     ): ActivityLogPage {
-        val condition =
-            since?.let { ACTIVITY_LOG.TIMESTAMP.greaterOrEqual(OffsetDateTime.ofInstant(it, ZoneOffset.UTC)) }
-                ?: DSL.noCondition()
-
-        val entitiesFilter =
-            ACTIVITY_LOG.ID
-                .eq(id.uuid)
-                .or(ACTIVITY_LOG.TENANT.eq(id.uuid))
-                .or(ACTIVITY_LOG.RESOURCE_GROUP.eq(id.uuid))
-                .or(ACTIVITY_LOG.ENVIRONMENT.eq(id.uuid))
-                .or(ACTIVITY_LOG.SERVICE.eq(id.uuid))
-                .or(ACTIVITY_LOG.DEPLOYMENT.eq(id.uuid))
-                .or(ACTIVITY_LOG.SERVER.eq(id.uuid))
-
-        val where =
-            condition
-                .and(entitiesFilter)
-                .and(
-                    createPermissionConditions(
-                        permissions.permissions,
-                        tenants = TENANTS,
-                        resourceGroups = RESOURCE_GROUPS,
-                        environments = ENVIRONMENTS,
-                    ),
+        val matched = ACTIVITY_LOG.`as`("matched")
+        val matchingRoots =
+            DSL
+                .select(matched.ROOT)
+                .from(matched)
+                .where(
+                    entitiesFilter(matched, id)
+                        .and(sinceFilter(matched, since))
+                        .and(environmentFilter(matched, environment)),
                 )
 
-        val joins =
-            ACTIVITY_LOG
-                .leftJoin(TENANTS)
-                .on(ACTIVITY_LOG.TENANT.eq(TENANTS.ID))
-                .leftJoin(RESOURCE_GROUPS)
-                .on(ACTIVITY_LOG.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                .leftJoin(ENVIRONMENTS)
-                .on(ACTIVITY_LOG.ENVIRONMENT.eq(ENVIRONMENTS.ID))
-                .leftJoin(SERVICES)
-                .on(ACTIVITY_LOG.SERVICE.eq(SERVICES.ID))
-                .leftJoin(DEPLOYMENTS)
-                .on(ACTIVITY_LOG.DEPLOYMENT.eq(DEPLOYMENTS.ID))
-                .leftJoin(SERVERS)
-                .on(ACTIVITY_LOG.SERVER.eq(SERVERS.ID))
+        val permissionConditions = permissionConditions(permissions)
 
-        val total = dsl.fetchCount(joins, where).toLong()
+        val where =
+            ACTIVITY_LOG.PARENT.isNull
+                .and(ACTIVITY_LOG.ROOT.`in`(matchingRoots))
+                .and(permissionConditions)
 
-        val entries =
+        val total = dsl.fetchCount(joins(), where).toLong()
+
+        val roots =
             dsl
-                .selectFrom(joins)
+                .selectFrom(joins())
                 .where(where)
                 // Id is a time-ordered UUIDv7, so it breaks timestamp ties by insertion order.
                 .orderBy(ACTIVITY_LOG.TIMESTAMP.desc(), ACTIVITY_LOG.ID.desc())
@@ -157,8 +183,115 @@ class ActivityLogsRepository(
                 .fetch()
                 .map { it.toActivityLogEntity() }
 
-        return ActivityLogPage(entries, total, page, pageSize)
+        if (roots.isEmpty()) {
+            return ActivityLogPage(roots, total, page, pageSize)
+        }
+
+        val subEntries =
+            dsl
+                .selectFrom(joins())
+                .where(
+                    ACTIVITY_LOG.ROOT
+                        .`in`(roots.map { it.id.uuid })
+                        .and(ACTIVITY_LOG.PARENT.isNotNull)
+                        .and(permissionConditions),
+                )
+                // Oldest first: sub-entries read as the sequence of steps they record.
+                .orderBy(ACTIVITY_LOG.TIMESTAMP.asc(), ACTIVITY_LOG.ID.asc())
+                .fetch()
+                .map { it.toActivityLogEntity() }
+
+        return ActivityLogPage(flatten(roots, subEntries), total, page, pageSize)
     }
+
+    private fun entitiesFilter(
+        log: ActivityLog,
+        id: EntityId,
+    ) = log.ID
+        .eq(id.uuid)
+        .or(log.TENANT.eq(id.uuid))
+        .or(log.RESOURCE_GROUP.eq(id.uuid))
+        .or(log.ENVIRONMENT.eq(id.uuid))
+        .or(log.SERVICE.eq(id.uuid))
+        .or(log.DEPLOYMENT.eq(id.uuid))
+        .or(log.SERVER.eq(id.uuid))
+        .or(log.DOMAIN.eq(id.uuid))
+
+    private fun environmentFilter(
+        log: ActivityLog,
+        environment: EnvironmentId?,
+    ) = environment?.let { log.ENVIRONMENT.eq(it.uuid) } ?: DSL.noCondition()
+
+    private fun sinceFilter(
+        log: ActivityLog,
+        since: Instant?,
+    ) = since?.let { log.TIMESTAMP.greaterOrEqual(OffsetDateTime.ofInstant(it, ZoneOffset.UTC)) }
+        ?: DSL.noCondition()
+
+    /**
+     * Each root followed by its own sub-tree, so a reader indents by walking the list once. The
+     * walk starts at the roots, so an entry the permissions filtered out takes its sub-tree with it.
+     */
+    private fun flatten(
+        roots: List<ActivityLogEntity>,
+        subEntries: List<ActivityLogEntity>,
+    ): List<ActivityLogEntity> {
+        val byParent = subEntries.groupBy { it.parent }
+        val flattened = mutableListOf<ActivityLogEntity>()
+
+        fun append(entry: ActivityLogEntity) {
+            flattened.add(entry)
+            byParent[entry.id]?.forEach(::append)
+        }
+
+        roots.forEach(::append)
+        return flattened
+    }
+
+    private fun permissionConditions(permissions: ResourcePermissions) =
+        createPermissionConditions(
+            permissions.permissions,
+            tenants = TENANTS,
+            resourceGroups = RESOURCE_GROUPS,
+            environments = ENVIRONMENTS,
+        )
+
+    private fun joins(): Table<out Record> =
+        ACTIVITY_LOG
+            .leftJoin(TENANTS)
+            .on(ACTIVITY_LOG.TENANT.eq(TENANTS.ID))
+            .leftJoin(RESOURCE_GROUPS)
+            .on(ACTIVITY_LOG.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+            .leftJoin(ENVIRONMENTS)
+            .on(ACTIVITY_LOG.ENVIRONMENT.eq(ENVIRONMENTS.ID))
+            .leftJoin(SERVICES)
+            .on(ACTIVITY_LOG.SERVICE.eq(SERVICES.ID))
+            .leftJoin(DEPLOYMENTS)
+            .on(ACTIVITY_LOG.DEPLOYMENT.eq(DEPLOYMENTS.ID))
+            .leftJoin(SERVERS)
+            .on(ACTIVITY_LOG.SERVER.eq(SERVERS.ID))
+            .leftJoin(DOMAINS)
+            .on(ACTIVITY_LOG.DOMAIN.eq(DOMAINS.ID))
+
+    private fun Record.tenantReference() =
+        get(TENANTS.ID)?.let {
+            TenantEntityReference(
+                TenantId(it),
+                TenantResourceId(get(TENANTS.RESOURCE_ID)!!),
+                TenantName(get(TENANTS.NAME)!!),
+                LogsAccountId(get(TENANTS.LOGS_ACCOUNT_ID)!!),
+            )
+        }
+
+    private fun Record.resourceGroupReference() =
+        get(RESOURCE_GROUPS.ID)?.let {
+            ResourceGroupEntityReference(
+                ResourceGroupId(it),
+                ResourceGroupResourceId(get(RESOURCE_GROUPS.RESOURCE_ID)!!),
+                ResourceGroupName(get(RESOURCE_GROUPS.NAME)!!),
+                tenantReference()!!,
+            )
+        }
 
     private fun Record.toActivityLogEntity() =
         ActivityLogEntity(
@@ -166,52 +299,44 @@ class ActivityLogsRepository(
             line = get(ACTIVITY_LOG.LINE)!!,
             severity = ActivityLogSeverity.valueOf(get(ACTIVITY_LOG.SEVERITY)!!),
             timestamp = get(ACTIVITY_LOG.TIMESTAMP)!!.toInstant(),
-            tenant =
-                get(TENANTS.ID)?.let {
-                    NamedResourceEntityReference(
-                        TenantId(it),
-                        TenantResourceId(get(TENANTS.RESOURCE_ID)!!),
-                        TenantName(get(TENANTS.NAME)!!),
-                    )
-                },
-            resourceGroup =
-                get(RESOURCE_GROUPS.ID)?.let {
-                    NamedResourceEntityReference(
-                        ResourceGroupId(it),
-                        ResourceGroupResourceId(get(RESOURCE_GROUPS.RESOURCE_ID)!!),
-                        ResourceGroupName(get(RESOURCE_GROUPS.NAME)!!),
-                    )
-                },
-            environment =
-                get(ENVIRONMENTS.ID)?.let {
-                    NamedResourceEntityReference(
-                        EnvironmentId(it),
-                        EnvironmentResourceId(get(ENVIRONMENTS.RESOURCE_ID)!!),
-                        EnvironmentName(get(ENVIRONMENTS.NAME)!!),
-                    )
-                },
+            parent = get(ACTIVITY_LOG.PARENT)?.let { ActivityLogId(it) },
+            tenant = tenantReference(),
+            // `expand` fills a row's parent columns together with the entity's own, so whenever
+            // a resource group is set its tenant is, and whenever a service is set both are.
+            resourceGroup = resourceGroupReference(),
+            environment = get(ENVIRONMENTS.ID)?.let { toEnvironmentEntityReference(tenantReference()!!) },
             service =
                 get(SERVICES.ID)?.let {
-                    NamedResourceEntityReference(
+                    ServiceEntityReference(
                         ServiceId(it),
                         ServiceResourceId(get(SERVICES.RESOURCE_ID)!!),
                         ServiceName(get(SERVICES.NAME)!!),
+                        get(SERVICES.TYPE)!!,
+                        get(SERVICES.VERSION)!!,
+                        resourceGroupReference()!!,
                     )
                 },
             deployment =
                 get(DEPLOYMENTS.ID)?.let {
-                    NamedResourceEntityReference(
+                    DeploymentEntityReference(
                         DeploymentId(it),
                         DeploymentResourceId(get(DEPLOYMENTS.RESOURCE_ID)!!),
-                        DeploymentName(get(DEPLOYMENTS.RESOURCE_ID)!!),
                     )
                 },
             server =
                 get(SERVERS.ID)?.let {
-                    NamedResourceEntityReference(
+                    ServerEntityReference(
                         ServerId(it),
                         ServerResourceId(get(SERVERS.RESOURCE_ID)!!),
                         ServerName(get(SERVERS.NAME)!!),
+                    )
+                },
+            domain =
+                get(DOMAINS.ID)?.let {
+                    DomainEntityReference(
+                        DomainId(it),
+                        DomainResourceId(get(DOMAINS.RESOURCE_ID)!!),
+                        DomainName(get(DOMAINS.NAME)!!),
                     )
                 },
             actor = get(ACTIVITY_LOG.ACTOR)?.let { UserId(it) },

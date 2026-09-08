@@ -1,3 +1,4 @@
+import { ChartDataset } from 'chart.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -45,15 +46,62 @@ describe('toChartData', () => {
   });
 
   it('draws a 2px surface coloured gap between stacked segments', () => {
-    for (const dataset of toChartData(inputs()).datasets) {
+    // bar is the default, so these are the bar controller's own dataset options
+    for (const dataset of toChartData(inputs()).datasets as ChartDataset<'bar'>[]) {
       expect(dataset.borderColor).toBe(CHART_SURFACE);
       expect(dataset.borderWidth).toEqual({ top: 2, right: 0, bottom: 0, left: 0 });
       expect(dataset.borderSkipped).toBe(false);
     }
   });
+
+  /**
+   * A level rather than a total per bucket: two filesystems at 40% are not one at 80%, so a
+   * line series is neither stacked nor filled, and a gap in the readings stays a gap.
+   */
+  it('draws a line series unstacked, unfilled and without dots', () => {
+    const data = toChartData({ ...inputs(), style: 'line' });
+
+    for (const dataset of data.datasets as ChartDataset<'line'>[]) {
+      expect(dataset.fill).toBe(false);
+      expect(dataset.pointRadius).toBe(0);
+      expect(dataset.tension).toBe(0);
+    }
+    expect(data.datasets.map((d) => d.borderColor)).toEqual(['#30c070', '#e0604f']);
+
+    const options = toChartOptions({ ...inputs(), style: 'line' })!;
+    expect(options.scales!['x']!.stacked).toBe(false);
+    expect(options.scales!['y']!.stacked).toBe(false);
+  });
+
+  /**
+   * The modes of one cpu are shares of one whole, so unlike a line they stack - and each band is
+   * filled down to the axis, which under a stacked scale puts it on top of the one below.
+   */
+  it('draws an area series filled and stacked', () => {
+    const data = toChartData({ ...inputs(), style: 'area' });
+
+    for (const dataset of data.datasets as ChartDataset<'line'>[]) {
+      expect(dataset.fill).toBe('origin');
+      expect(dataset.pointRadius).toBe(0);
+    }
+    // the line keeps the caller's colour; the band under it is the same colour, softened
+    expect(data.datasets.map((d) => d.borderColor)).toEqual(['#30c070', '#e0604f']);
+    expect(data.datasets.map((d) => d.backgroundColor)).toEqual(['#30c070cc', '#e0604fcc']);
+
+    const options = toChartOptions({ ...inputs(), style: 'area' })!;
+    expect(options.scales!['x']!.stacked).toBe(true);
+    expect(options.scales!['y']!.stacked).toBe(true);
+  });
 });
 
 describe('toChartOptions', () => {
+  /** A stack of shares means nothing without the whole it is a share of. */
+  it('bounds the value axis where the caller says what the whole is', () => {
+    expect(toChartOptions(inputs({ style: 'area', max: 100 }))!.scales!['y']!.max).toBe(100);
+    // left off, the readings decide it, so a quiet window still fills its chart
+    expect(toChartOptions(inputs())!.scales!['y']!.max).toBeUndefined();
+  });
+
   it('stacks both axes and suppresses the canvas legend', () => {
     const options = toChartOptions(inputs())!;
 

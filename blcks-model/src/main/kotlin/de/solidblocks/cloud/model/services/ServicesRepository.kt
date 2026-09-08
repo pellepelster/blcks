@@ -1,19 +1,22 @@
 package de.solidblocks.cloud.model.services
 
+import de.solidblocks.base.entities.EntityName
+import de.solidblocks.base.entities.ResourceGroupId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceName
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
-import de.solidblocks.cloud.model.configuration.ConfigurationRepository
+import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
-import de.solidblocks.cloud.model.entities.EntityName
-import de.solidblocks.cloud.model.entities.ResourceGroupId
-import de.solidblocks.cloud.model.entities.ServiceId
-import de.solidblocks.cloud.model.entities.ServiceName
-import de.solidblocks.cloud.model.entities.TenantId
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -28,7 +31,7 @@ class ServicesRepository(
     dsl: DSLContext,
     val entityHealthRepository: EntityHealthRepository,
     val entityStatusRepository: EntityStatusRepository,
-    val configurationRepository: ConfigurationRepository,
+    val configurationRepository: ServiceConfigurationsRepository,
 ) : BaseNamedRepository<ServiceEntity, ServiceId, ServiceName>(dsl) {
     @Transactional
     fun create(
@@ -42,6 +45,17 @@ class ServicesRepository(
 
         val id = ServiceId(newId())
 
+        // the tenant column is a copy of the resource group's, pinned to it by
+        // fk_services_resource_group_tenant so deployments and domains can be tied to it
+        val tenant =
+            checkNotNull(
+                dsl
+                    .select(RESOURCE_GROUPS.TENANT)
+                    .from(RESOURCE_GROUPS)
+                    .where(RESOURCE_GROUPS.ID.eq(resourceGroup.uuid))
+                    .fetchOne(RESOURCE_GROUPS.TENANT),
+            ) { "resource group ${resourceGroup.uuid} does not exist" }
+
         dsl
             .insertInto(SERVICES)
             .columns(
@@ -51,24 +65,34 @@ class ServicesRepository(
                 SERVICES.TYPE,
                 SERVICES.CREATED,
                 SERVICES.RESOURCE_GROUP,
-            ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid)
+                SERVICES.TENANT,
+            ).values(id.uuid, newResourceId(), name, type, modelNow(), resourceGroup.uuid, tenant)
             .execute()
 
-        if (configuration != null) {
-            writeConfiguration(id, configuration)
-        } else {
-            configurationRepository.setValue(id)
-        }
+        // A service is born at version 0 (the row's column default), and the version's document
+        // is written with it - empty when the create gave none - so every service always has a
+        // deployable version, and the composite keys on deployments and artifact links always
+        // have a row to reference.
+        configurationRepository.write(id, 0, configuration ?: emptyMap())
 
         return checkNotNull(get(id, permissions)) {
             "created service ${id.uuid} is not visible with the given permissions"
         }
     }
 
-    private fun writeConfiguration(
-        id: ServiceId,
-        configuration: Map<String, Any>,
-    ) = configurationRepository.setValue(CONFIGURATION, id, configuration)
+    /**
+     * Allocates and returns the next configuration version of [id] by bumping the services row.
+     * The row lock is what serializes concurrent updates - no other locking is involved.
+     */
+    private fun allocateVersion(id: ServiceId): Int =
+        dsl
+            .update(SERVICES)
+            .set(SERVICES.VERSION, SERVICES.VERSION.plus(1))
+            .set(SERVICES.UPDATED, modelNow())
+            .where(SERVICES.ID.eq(id.uuid))
+            .returning(SERVICES.VERSION)
+            .fetchSingle()
+            .version!!
 
     override fun list(
         permissions: ResourcePermissions,
@@ -86,12 +110,14 @@ class ServicesRepository(
             SERVICES
                 .leftJoin(RESOURCE_GROUPS)
                 .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+                // the service's own tenant column, which fk_services_resource_group_tenant holds
+                // to its resource group's
                 .leftJoin(TENANTS)
-                .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
-                .leftJoin(entityHealthRepository.latestHealth)
-                .on(SERVICES.ID.eq(entityHealthRepository.latestHealthEntity()))
-                .leftJoin(entityStatusRepository.latestStatus)
-                .on(SERVICES.ID.eq(entityStatusRepository.latestStatusEntity())),
+                .on(SERVICES.TENANT.eq(TENANTS.ID))
+                .leftJoin(entityHealthRepository.latestPerEntity(SERVICES.ID))
+                .on(DSL.trueCondition())
+                .leftJoin(entityStatusRepository.latestPerEntity(SERVICES.ID))
+                .on(DSL.trueCondition()),
         ).where(
             (if (showDeleted) DSL.noCondition() else SERVICES.DELETED.isNull)
                 .and(filter)
@@ -133,87 +159,151 @@ class ServicesRepository(
     fun list(
         id: TenantId,
         permissions: ResourcePermissions,
-    ) = list(permissions, TENANTS.ID.eq(id.uuid))
+    ) = list(permissions, SERVICES.TENANT.eq(id.uuid))
 
+    /**
+     * The service's stored configuration at [version], or the newest when it is null. A deployment
+     * reads the version it pinned rather than what the service points at now. Every version stores
+     * a full document, and every service has at least version 0.
+     */
     fun getConfiguration(
         id: ServiceId,
         permissions: ResourcePermissions,
+        version: Int? = null,
     ): Map<String, Any>? {
         if (get(id, permissions) == null) {
             return null
         }
 
-        val value = configurationRepository.latestMap(CONFIGURATION, id) ?: return emptyMap()
-
-        @Suppress("UNCHECKED_CAST")
-        return value as Map<String, Any>
+        // every service has at least version 0, so null only means "no such version"
+        return configurationRepository.read(id, version)
     }
+
+    /** The newest configuration version of the service - a column read off the services row. */
+    fun latestConfigurationVersion(id: ServiceId): Int? =
+        dsl
+            .select(SERVICES.VERSION)
+            .from(SERVICES)
+            .where(SERVICES.ID.eq(id.uuid))
+            .fetchOne()
+            ?.value1()
 
     /** The stored configuration versions of the service, oldest first, or null when [id] is not visible. */
     fun listConfigurationVersions(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ): List<ConfigurationRepository.Version>? {
+    ): List<VersionedConfigurationsRepository.Version>? {
         get(id, permissions) ?: return null
-        return configurationRepository.listVersions(CONFIGURATION, id)
+        return configurationRepository.listVersions(id)
     }
 
+    data class UpdateResult(
+        val service: ServiceEntity,
+        /** Version of the configuration this update wrote; null when none was provided. */
+        val configurationVersion: Int?,
+    )
+
     /**
-     * Updates a service in place: when [configuration] is provided, stores a new (config-versioned)
-     * configuration for it. The name is immutable - it is set on create only. Returns the updated
-     * service, or null when [id] is not a current service.
+     * Updates a service in place, storing a new configuration version when [configuration] is
+     * given. The name is set on create and never changes. Returns the updated service with the
+     * written version, or null when [id] is not a current service.
      */
     @Transactional
     fun update(
         id: ServiceId,
         configuration: Map<String, Any>?,
         permissions: ResourcePermissions,
-    ): ServiceEntity? {
+    ): UpdateResult? {
         get(id, permissions) ?: return null
 
-        dsl
-            .update(SERVICES)
-            .set(SERVICES.UPDATED, modelNow())
-            .where(SERVICES.ID.eq(id.uuid))
-            .execute()
+        val configurationVersion =
+            if (configuration != null) {
+                allocateVersion(id).also { configurationRepository.write(id, it, configuration) }
+            } else {
+                dsl
+                    .update(SERVICES)
+                    .set(SERVICES.UPDATED, modelNow())
+                    .where(SERVICES.ID.eq(id.uuid))
+                    .execute()
+                null
+            }
 
-        if (configuration != null) {
-            writeConfiguration(id, configuration)
-        }
-
-        return get(id, permissions)
+        return get(id, permissions)?.let { UpdateResult(it, configurationVersion) }
     }
 
     /**
-     * Soft-deletes the service. Throws when it still has an active deployment - deployments
-     * reference their service, so deleting it would orphan the active deployment. Callers
-     * (see `ServiceService.delete`) validate first for a user-facing error; this is the
-     * permission-independent safety net.
+     * Soft-deletes the service. No foreign key can see `deleted`, so the relationship tables are
+     * settled here rather than by a constraint.
+     *
+     * A linked service is refused, because another service was configured with it. A domain
+     * assignment is dropped, because the domain is the tenant's. An active deployment refuses.
+     * Callers map each answer to a user-facing error; this is the safety net.
+     *
+     * The row is taken `FOR UPDATE` before the checks. A link being written holds its target
+     * `FOR KEY SHARE` (see [lockCurrent]), which only `FOR UPDATE` waits on.
      */
     @Transactional
     fun markDeleted(
         id: ServiceId,
         permissions: ResourcePermissions,
-    ): Boolean {
-        get(id, permissions) ?: return false
+    ): ServiceDeleteResult {
+        get(id, permissions) ?: return ServiceDeleteResult.NotFound
 
-        check(
-            !dsl.fetchExists(
-                DEPLOYMENTS,
-                DEPLOYMENTS.SERVICE.eq(id.uuid).and(DEPLOYMENTS.SUPERSEDED_BY.isNull),
-            ),
-        ) {
-            "service ${id.uuid} cannot be deleted because it still has an active deployment"
+        dsl
+            .selectFrom(SERVICES)
+            .where(SERVICES.ID.eq(id.uuid))
+            .forUpdate()
+            .fetchOne() ?: return ServiceDeleteResult.NotFound
+
+        if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.SERVICE.eq(id.uuid).and(DeploymentsRepository.ACTIVE))) {
+            return ServiceDeleteResult.Deployed
         }
 
-        return dsl
+        if (dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(id.uuid))) {
+            return ServiceDeleteResult.Linked
+        }
+
+        dsl.deleteFrom(SERVICE_DOMAINS).where(SERVICE_DOMAINS.SERVICE.eq(id.uuid)).execute()
+
+        dsl
             .update(SERVICES)
             .set(SERVICES.DELETED, modelNow())
             .where(SERVICES.ID.eq(id.uuid))
-            .execute() == 1
+            .execute()
+
+        return ServiceDeleteResult.Deleted
     }
 
-    companion object {
-        const val CONFIGURATION = "configuration"
-    }
+    /**
+     * Holds the current service [id] open until the caller's transaction ends, and says whether it
+     * is one. `FOR KEY SHARE` is the lock a foreign key takes, so a [markDeleted] arriving
+     * meanwhile waits on its `FOR UPDATE`. Without the lock, a delete fits between the check and
+     * the write.
+     */
+    fun lockCurrent(
+        id: ServiceId,
+        condition: Condition = DSL.noCondition(),
+    ): Boolean =
+        dsl
+            .select(SERVICES.ID)
+            .from(SERVICES)
+            .where(
+                SERVICES.ID
+                    .eq(id.uuid)
+                    .and(SERVICES.DELETED.isNull)
+                    .and(condition),
+            ).forKeyShare()
+            .fetchOne() != null
+
+    /** [lockCurrent] for several services at once: the ids among [ids] that are current. */
+    fun lockCurrent(ids: Collection<ServiceId>): Set<ServiceId> =
+        dsl
+            .select(SERVICES.ID)
+            .from(SERVICES)
+            .where(SERVICES.ID.`in`(ids.map { it.uuid }).and(SERVICES.DELETED.isNull))
+            .forKeyShare()
+            .fetch(SERVICES.ID)
+            .filterNotNull()
+            .map(::ServiceId)
+            .toSet()
 }

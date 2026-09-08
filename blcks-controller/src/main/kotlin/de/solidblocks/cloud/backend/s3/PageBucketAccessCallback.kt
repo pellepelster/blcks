@@ -1,18 +1,20 @@
 package de.solidblocks.cloud.backend.s3
 
-import de.solidblocks.cloud.backend.service.PagesService
+import de.solidblocks.cloud.controller.services.pages.PagesService
+import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.s3.S3AccessCallback
 import de.solidblocks.s3.S3AccessResult
 import de.solidblocks.s3.S3Operation
 import org.springframework.stereotype.Component
 
 /**
- * Access control for the S3 API. Buckets follow the `<tenant name>-<page service name>`
- * convention and exist exactly as long as the page service does - an unknown bucket
- * yields `NoSuchBucket`, a bucket of another page `AccessDenied`.
+ * Access control for the S3 API. A bucket is named `<tenant name>-<page service name>` and exists
+ * as long as the page service does: an unknown bucket answers `NoSuchBucket`, another page's
+ * `AccessDenied`.
  *
- * Every page service carries its own credential pair (created with the service), so a
- * key only ever signs requests for its own page's bucket.
+ * Every page carries its own key pair per environment, minted by that environment's first
+ * deployment, so a key signs requests for one bucket and a staging key cannot write over
+ * production.
  */
 @Component
 class PageBucketAccessCallback(
@@ -30,7 +32,9 @@ class PageBucketAccessCallback(
         key: String?,
     ): S3AccessResult {
         val page = pagesService.pageForBucket(bucket) ?: return S3AccessResult.NO_SUCH_BUCKET
-        val credentials = pagesService.credentials(page.id) ?: return S3AccessResult.DENIED
+        val credentials =
+            pagesService.credentials(page.service.id, page.environment.id, adminPermissions())
+                ?: return S3AccessResult.DENIED
         return if (credentials.accessKey == accessKeyId) S3AccessResult.GRANTED else S3AccessResult.DENIED
     }
 }

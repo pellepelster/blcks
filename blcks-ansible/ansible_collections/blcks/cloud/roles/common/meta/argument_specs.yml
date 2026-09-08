@@ -19,3 +19,64 @@ argument_specs:
         type: bool
         default: true
         description: Whether to autoremove and autoclean unused packages after upgrading.
+      common_unattended_upgrades_enabled:
+        type: bool
+        default: true
+        description: >-
+          Whether the machine installs pending updates on a timer of its own,
+          between two runs of the playbook.
+      common_unattended_upgrades_on_calendar:
+        type: str
+        default: "*-*-* 06:00:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the unattended-upgrades run. It replaces
+          the schedule of the apt-daily-upgrade.timer of the vendor. Name the zone,
+          or the timer follows the local time of the machine.
+      common_unattended_upgrades_randomized_delay:
+        type: str
+        default: 60m
+        description: >-
+          RandomizedDelaySec of the unattended-upgrades timer. It spreads the runs
+          of the machines, which would otherwise all reach the mirrors in the same
+          second.
+      common_syft_enabled:
+        type: bool
+        default: false
+        description: >-
+          Whether the machine reports the SBOM of what it has installed. The report
+          runs after each unattended-upgrades run, once in each format. When true
+          the two endpoints and the api token below are required.
+      common_syft_version:
+        type: str
+        default: "1.51.1"
+        description: >-
+          The syft release the machine installs. Debian ships no syft package, so
+          the binary comes from the release of the project.
+      common_syft_checksums:
+        type: dict
+        description: >-
+          Checksum of the release archive of each architecture, keyed by the name
+          syft gives it (amd64, arm64). An architecture with no entry fails the run
+          rather than installing something unverified.
+      common_syft_scan_target:
+        type: str
+        default: "dir:/"
+        description: >-
+          What syft reads, in the source syntax of syft. The whole disk by default,
+          which is what gives a package its package URL and its license;
+          C(dir:/var/lib/dpkg) reads the package database alone and reports names
+          and versions only.
+      common_syft_cyclonedx_report_endpoint_url:
+        type: str
+        description: >-
+          Where the CycloneDX pass is posted. Required when common_syft_enabled.
+      common_syft_spdx_report_endpoint_url:
+        type: str
+        description: >-
+          Where the SPDX pass is posted. Required when common_syft_enabled.
+      common_syft_api_token:
+        type: str
+        no_log: true
+        description: >-
+          The api secret of the server, sent with each report as
+          C(Authorization: Server <token>). Required when common_syft_enabled.

@@ -25,10 +25,9 @@ class Mailpit(
     ): String = awaitLink(recipient, subject = null, "an action-token link", timeoutMillis)
 
     /**
-     * Polls until the forgot-password email for [recipient] is found, then
-     * returns its Keycloak action-token link. Filtered by subject because the
-     * reset link uses the same `action-token` path as the registration email,
-     * so matching by URL alone could return the stale registration token.
+     * Polls until the forgot-password email for [recipient] is found, then returns its Keycloak
+     * action-token link. Filtered by subject, because the reset link uses the same `action-token`
+     * path as the registration email.
      */
     fun awaitResetPasswordLink(
         recipient: String,
@@ -52,6 +51,30 @@ class Mailpit(
             Thread.sleep(1_000)
         }
         error("No email with $what for '$recipient' within ${timeoutMillis}ms")
+    }
+
+    /**
+     * Polls until [recipient] holds at least [count] emails, and answers how many there are then. A
+     * resent email carries the same subject and link as the first, so only the number says a second
+     * one arrived.
+     */
+    fun awaitMessageCount(
+        recipient: String,
+        count: Int,
+        timeoutMillis: Long = 30_000,
+    ): Int {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            val found = messageCount(recipient)
+            if (found >= count) return found
+            Thread.sleep(1_000)
+        }
+        error("Fewer than $count emails for '$recipient' within ${timeoutMillis}ms")
+    }
+
+    private fun messageCount(recipient: String): Int {
+        val query = URLEncoder.encode("to:$recipient", StandardCharsets.UTF_8)
+        return mapper.readTree(get("/api/v1/search?query=$query")).path("messages").size()
     }
 
     private fun findLatestMessageId(

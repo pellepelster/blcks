@@ -2,9 +2,8 @@ package de.solidblocks.cloud.backend.secret
 
 import de.solidblocks.base.EncryptedSecret
 import de.solidblocks.base.SolidblocksBaseConfiguration.Companion.INSECURE_DEFAULT_SECRET_KEY
-import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithRotatedKeys
 import de.solidblocks.cloud.model.extension.ModelTestbed
-import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
 import io.kotest.assertions.throwables.shouldThrow
@@ -12,20 +11,9 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 
-@SpringBootTest(
-    classes = [
-        BackendServiceTestConfiguration::class,
-    ],
-    properties = [
-        "solidblocks.secret-keys.1=insecure-default-secret-key",
-        "solidblocks.secret-keys.2=the-rotated-key",
-    ],
-)
-@ExtendWith(ModelTestbedExtension::class)
+@BackendServiceTestWithRotatedKeys
 class SecretServiceTest
     @Autowired
     constructor(
@@ -35,65 +23,65 @@ class SecretServiceTest
         fun `create encrypts with the active key version`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
 
-            secretService.create(SecretType.ProviderApiKey, provider.id, "the-api-key")
+            secretService.create(SecretType.SharedHetznerApiKey, provider.id, "the-api-key")
 
-            val stored = modelTestbed.secretsRepository.get(SecretType.ProviderApiKey, provider.id)!!
+            val stored = modelTestbed.secretsRepository.get(SecretType.SharedHetznerApiKey, provider.id)!!
             stored.secret.keyVersion shouldBe 2
             stored.secret.decrypt("the-rotated-key") shouldBe "the-api-key"
 
-            secretService.get(SecretType.ProviderApiKey, provider.id) shouldBe "the-api-key"
+            secretService.get(SecretType.SharedHetznerApiKey, provider.id) shouldBe "the-api-key"
         }
 
         @Test
         fun `rotate encrypts the new generation with the active key and retires the previous one`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
             modelTestbed.secretsRepository.create(
-                SecretType.BackupEncryptionKey,
+                SecretType.EnvironmentBackupEncryptionKey,
                 environment.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "old-backup-key"),
             )
 
-            val rotated = secretService.rotate(SecretType.BackupEncryptionKey, environment.id, "new-backup-key")
+            val rotated = secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, "new-backup-key")
 
             rotated.generation shouldBe 2
             rotated.retired.shouldBeNull()
             rotated.secret.keyVersion shouldBe 2
             rotated.secret.decrypt("the-rotated-key") shouldBe "new-backup-key"
 
-            secretService.get(SecretType.BackupEncryptionKey, environment.id) shouldBe "new-backup-key"
-            secretService.get(SecretType.BackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id) shouldBe "new-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
         }
 
         @Test
         fun `get returns null when no secret exists for the scope`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
 
-            secretService.get(SecretType.ProviderApiKey, provider.id).shouldBeNull()
-            secretService.get(SecretType.ProviderApiKey, provider.id, generation = 1).shouldBeNull()
+            secretService.get(SecretType.SharedHetznerApiKey, provider.id).shouldBeNull()
+            secretService.get(SecretType.SharedHetznerApiKey, provider.id, generation = 1).shouldBeNull()
         }
 
         @Test
         fun `get throws when the stored key version has no configured key`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider
             modelTestbed.secretsRepository.create(
-                SecretType.ProviderApiKey,
+                SecretType.SharedHetznerApiKey,
                 provider.id,
                 EncryptedSecret.encrypt("a-future-key", 3, "the-api-key"),
             )
 
             shouldThrow<IllegalStateException> {
-                secretService.get(SecretType.ProviderApiKey, provider.id)
+                secretService.get(SecretType.SharedHetznerApiKey, provider.id)
             }
         }
 
         @Test
         fun `generations returns generation metadata newest first`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
-            secretService.create(SecretType.BackupEncryptionKey, environment.id, "key-1")
-            secretService.rotate(SecretType.BackupEncryptionKey, environment.id, "key-2")
-            secretService.rotate(SecretType.BackupEncryptionKey, environment.id, "key-3")
+            secretService.create(SecretType.EnvironmentBackupEncryptionKey, environment.id, "key-1")
+            secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, "key-2")
+            secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, "key-3")
 
-            val generations = secretService.generations(SecretType.BackupEncryptionKey, environment.id)
+            val generations = secretService.generations(SecretType.EnvironmentBackupEncryptionKey, environment.id)
 
             generations.map { it.generation } shouldBe listOf(3, 2, 1)
             generations.first().retired.shouldBeNull()
@@ -105,20 +93,20 @@ class SecretServiceTest
             val provider = modelTestbed.providerFixture().provider
             val stale =
                 modelTestbed.secretsRepository.create(
-                    SecretType.ProviderApiKey,
+                    SecretType.SharedHetznerApiKey,
                     provider.id,
                     EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "the-api-key"),
                 )
 
             secretService.rotateSecretKeys()
 
-            val rotated = modelTestbed.secretsRepository.get(SecretType.ProviderApiKey, provider.id)!!
+            val rotated = modelTestbed.secretsRepository.get(SecretType.SharedHetznerApiKey, provider.id)!!
             rotated.secret.keyVersion shouldBe 2
             rotated.secret.decrypt("the-rotated-key") shouldBe "the-api-key"
             rotated.generation shouldBe stale.generation
 
             secretService.rotateSecretKeys()
-            modelTestbed.secretsRepository.get(SecretType.ProviderApiKey, provider.id)!!.secret shouldBe rotated.secret
+            modelTestbed.secretsRepository.get(SecretType.SharedHetznerApiKey, provider.id)!!.secret shouldBe rotated.secret
         }
 
         @Test
@@ -133,7 +121,7 @@ class SecretServiceTest
                     EncryptedSecret.encrypt("not-the-version-1-key", 1, "the-private-key"),
                 )
             modelTestbed.secretsRepository.create(
-                SecretType.ProviderApiKey,
+                SecretType.SharedHetznerApiKey,
                 provider.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "the-api-key"),
             )
@@ -144,7 +132,7 @@ class SecretServiceTest
                 .get(SecretType.EnvironmentSshPrivateKey, environment.id)!!
                 .secret shouldBe corrupt.secret
             modelTestbed.secretsRepository
-                .get(SecretType.ProviderApiKey, provider.id)!!
+                .get(SecretType.SharedHetznerApiKey, provider.id)!!
                 .secret.keyVersion shouldBe 2
         }
 
@@ -160,7 +148,7 @@ class SecretServiceTest
                     EncryptedSecret.encrypt("a-key-that-is-not-configured", 0, "the-private-key"),
                 )
             modelTestbed.secretsRepository.create(
-                SecretType.ProviderApiKey,
+                SecretType.SharedHetznerApiKey,
                 provider.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "the-api-key"),
             )
@@ -171,7 +159,7 @@ class SecretServiceTest
                 .get(SecretType.EnvironmentSshPrivateKey, environment.id)!!
                 .secret shouldBe orphaned.secret
             modelTestbed.secretsRepository
-                .get(SecretType.ProviderApiKey, provider.id)!!
+                .get(SecretType.SharedHetznerApiKey, provider.id)!!
                 .secret.keyVersion shouldBe 2
         }
 
@@ -179,21 +167,21 @@ class SecretServiceTest
         fun `rotateSecretKeys re-encrypts retired backup key generations so old backups stay decryptable`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
             modelTestbed.secretsRepository.create(
-                SecretType.BackupEncryptionKey,
+                SecretType.EnvironmentBackupEncryptionKey,
                 environment.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "old-backup-key"),
             )
             modelTestbed.secretsRepository.rotate(
-                SecretType.BackupEncryptionKey,
+                SecretType.EnvironmentBackupEncryptionKey,
                 environment.id,
                 EncryptedSecret.encrypt(INSECURE_DEFAULT_SECRET_KEY, 1, "new-backup-key"),
             )
 
             secretService.rotateSecretKeys()
 
-            val retired = modelTestbed.secretsRepository.get(SecretType.BackupEncryptionKey, environment.id, generation = 1)!!
+            val retired = modelTestbed.secretsRepository.get(SecretType.EnvironmentBackupEncryptionKey, environment.id, generation = 1)!!
             retired.secret.keyVersion shouldBe 2
-            secretService.get(SecretType.BackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
-            secretService.get(SecretType.BackupEncryptionKey, environment.id) shouldBe "new-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id, generation = 1) shouldBe "old-backup-key"
+            secretService.get(SecretType.EnvironmentBackupEncryptionKey, environment.id) shouldBe "new-backup-key"
         }
     }

@@ -4,7 +4,7 @@ import de.solidblocks.s3.S3AccessCallback
 import de.solidblocks.s3.S3AccessResult
 import de.solidblocks.s3.S3Operation
 import de.solidblocks.s3.auth.S3AuthenticationToken
-import de.solidblocks.s3.storage.FilesystemStorageBackend
+import de.solidblocks.s3.storage.BinaryStorageS3Backend
 import de.solidblocks.s3.storage.ObjectMetadata
 import de.solidblocks.s3.storage.PartRef
 import de.solidblocks.s3.storage.S3StorageBackend
@@ -49,7 +49,7 @@ class S3Controller(
 
         val effectiveStartAfter =
             continuationToken?.let {
-                FilesystemStorageBackend.decodeToken(it) ?: throw S3Exception.invalidRequest("invalid continuation token")
+                BinaryStorageS3Backend.decodeToken(it) ?: throw S3Exception.invalidRequest("invalid continuation token")
             } ?: startAfter
         val effectiveMaxKeys = (maxKeys ?: 1000).coerceIn(0, 1000)
 

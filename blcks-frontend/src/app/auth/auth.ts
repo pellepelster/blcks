@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import Keycloak from 'keycloak-js';
 
 import { environment } from '../../environments/environment';
@@ -29,6 +30,7 @@ function markReauthAttempt(): void {
 
 @Injectable({ providedIn: 'root' })
 export class Auth {
+  private readonly router = inject(Router);
   private readonly keycloak = new Keycloak({
     url: environment.keycloak.url,
     realm: environment.keycloak.realm,
@@ -36,7 +38,6 @@ export class Auth {
   });
 
   readonly authenticated = signal(false);
-  readonly username = signal<string | undefined>(undefined);
   /** The user's account language from the token's `locale` claim, if available. */
   readonly localeClaim = signal<string | undefined>(undefined);
 
@@ -49,7 +50,6 @@ export class Auth {
         silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
       });
       this.authenticated.set(authenticated);
-      this.username.set(this.keycloak.tokenParsed?.['preferred_username']);
       this.localeClaim.set(this.keycloak.tokenParsed?.['locale']);
     } catch (error) {
       // Keep the app usable even if Keycloak is unreachable in local dev.
@@ -85,25 +85,22 @@ export class Auth {
 
   /**
    * Drops the local view of the session and bounces through Keycloak. Clearing
-   * {@link authenticated} un-renders the app chrome and makes `authGuard` stop
-   * admitting the user; silent SSO makes the redirect invisible when the SSO session
-   * itself is still alive.
+   * {@link authenticated} un-renders the app chrome and stops `authGuard` admitting the user;
+   * silent SSO makes the redirect invisible while the SSO session is alive.
    *
-   * Not every 401 is recoverable - a token rejected for a missing `email` claim or an
-   * unknown tenant comes back rejected again - so an automatic re-auth that is itself
-   * followed by a 401 within {@link REAUTH_LOOP_WINDOW_MS} stops instead of looping,
-   * leaving the user on the landing page with a working login button. The marker is
-   * deliberately never cleared on a successful login: clearing it there would reset
-   * the guard on every bounce and let the loop run forever.
+   * Not every 401 is recoverable - a token rejected for a missing `email` claim comes back
+   * rejected - so a re-auth followed by another 401 within {@link REAUTH_LOOP_WINDOW_MS} stops and
+   * sends the user to the landing page, which has a working login button. The marker is never
+   * cleared on a successful login, because that would reset the guard on every bounce.
    */
   handleSessionExpired(): void {
     if (!this.authenticated()) {
       return;
     }
     this.authenticated.set(false);
-    this.username.set(undefined);
 
     if (Date.now() - lastReauthAttempt() < REAUTH_LOOP_WINDOW_MS) {
+      this.router.navigateByUrl('/');
       return;
     }
     markReauthAttempt();

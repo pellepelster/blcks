@@ -1,25 +1,23 @@
 <div class="page">
-  <div class="d-flex justify-content-end mb-3">
-    <div
-      class="btn-group btn-group-sm"
-      role="group"
-      [attr.aria-label]="t().pages.metrics.range.label"
-    >
-      @for (option of ranges; track option.id) {
-        <button
-          type="button"
-          class="btn btn-outline-secondary"
-          [class.active]="range() === option.id"
-          [attr.aria-pressed]="range() === option.id"
-          (click)="select(option.id)"
-        >
-          {{ option.label() }}
-        </button>
-      }
-    </div>
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    @if (environments().length > 0) {
+      <blcks-environment-picker
+        [choices]="environments()"
+        [selected]="environment()"
+        (selectedChange)="selectEnvironment($event)"
+      />
+    }
+
+    <blcks-metrics-window-picker
+      [choices]="ranges()"
+      [selected]="window()"
+      (selectedChange)="select($event)"
+    />
   </div>
 
-  @if (loadError()) {
+  @if (loading() && !metrics()) {
+    <p class="text-muted">{{ t().common.loading }}</p>
+  } @else if (loadError()) {
     <div class="alert alert-danger" role="alert">{{ t().pages.metrics.errorText }}</div>
   } @else if (metrics(); as m) {
     <div class="metrics-kpis mb-3">

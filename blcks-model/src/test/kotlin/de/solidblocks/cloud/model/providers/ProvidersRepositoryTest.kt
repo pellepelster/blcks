@@ -1,7 +1,7 @@
 package de.solidblocks.cloud.model.providers
 
+import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.cloud.model.ModelTestConfiguration
-import de.solidblocks.cloud.model.entities.ProviderName
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions

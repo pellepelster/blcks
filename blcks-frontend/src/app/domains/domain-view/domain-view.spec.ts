@@ -55,7 +55,7 @@ describe('DomainView', () => {
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
-    expect(el.querySelector('.status-text-running')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
     expect(el.textContent).toContain('The domain name is immutable');

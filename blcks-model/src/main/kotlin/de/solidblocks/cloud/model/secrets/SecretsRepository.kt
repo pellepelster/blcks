@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.model.secrets
 
 import de.solidblocks.base.EncryptedSecret
+import de.solidblocks.base.entities.EntityId
+import de.solidblocks.base.entities.SecretId
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
-import de.solidblocks.cloud.model.entities.EntityId
-import de.solidblocks.cloud.model.entities.SecretId
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -14,11 +14,12 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Secrets are never surfaced by user-driven queries, so no [de.solidblocks.cloud.model.resources.ResourcePermissions]
- * conditions apply here: callers permission-check the owning scope entity first and then go
- * through the backend `SecretService`. At most one active (not retired) generation exists per
- * secret name and scope (enforced by `idx_secrets_scope_active`); retired generations are kept
- * only for [SecretType.retainsHistory] types.
+ * Secrets are never surfaced by user-driven queries, so no
+ * [de.solidblocks.cloud.model.resources.ResourcePermissions] conditions apply: a caller
+ * permission-checks the owning scope entity and then goes through the backend `SecretService`.
+ *
+ * At most one active generation exists per secret name and scope (`idx_secrets_scope_active`), and
+ * retired generations are kept only for [SecretType.retainsHistory] types.
  */
 @Repository
 class SecretsRepository(
@@ -48,10 +49,9 @@ class SecretsRepository(
     ): List<SecretEntity> = list(type, scope, DSL.noCondition())
 
     /**
-     * Retires the active generation (if any) and inserts the next one. For types that do
-     * not retain history the retired generations are deleted in the same transaction, so
-     * only the latest one survives. `idx_secrets_scope_generation` backstops two concurrent
-     * rotations allocating the same generation.
+     * Retires the active generation, if any, and inserts the next one. A type that retains no
+     * history has its retired generations deleted in the same transaction.
+     * `idx_secrets_scope_generation` backstops two concurrent rotations.
      */
     @Transactional
     fun <ID : EntityId> rotate(

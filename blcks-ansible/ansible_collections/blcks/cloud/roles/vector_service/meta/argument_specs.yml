@@ -1,0 +1,190 @@
+---
+argument_specs:
+  main:
+    short_description: Ship the journal of a service's systemd units to VictoriaLogs with Vector.
+    description:
+      - Installs Vector natively from its apt repository and configures it to
+        follow the journal of the given systemd units, shipping every entry to
+        VictoriaLogs over the elasticsearch bulk protocol, which is what
+        VictoriaLogs accepts; it has no Vector sink of its own.
+      - Every record is reduced to a fixed set of fields and labelled with the
+        tenant, environment, service, deployment and server it belongs to, so a
+        service's logs are queryable by the same ids wherever they were written.
+      - Native rather than a container because the journald source runs the
+        host's C(journalctl), which a container would have to bind mount along
+        with the libraries it links.
+    options:
+      vector_service_undeploy:
+        type: bool
+        default: false
+        description: >-
+          Whether the shipper must be absent instead of converged. It is stopped
+          and disabled, and its configuration and C(vector_service_data_dir) are
+          removed - the cursor goes with the deployment whose journal it followed,
+          so a later shipper does not resume from where that one got to. The
+          package and its apt repository stay on the machine. Nothing else in this
+          role is read on that path.
+      vector_service_units:
+        # Declared as "raw" because the role also accepts the JSON encoded form
+        # the Kotlin role wrapper produces; the entries are validated in tasks.
+        type: raw
+        required: true
+        description: >-
+          Systemd units whose journal is shipped, each a full unit name ending
+          in C(.service). At least one; nothing else on the machine is read.
+      vector_service_log_files:
+        # Declared as "raw" like the units, because the role also accepts the
+        # JSON encoded form the Kotlin role wrapper produces.
+        type: raw
+        default: []
+        description: >-
+          Log files shipped beside the journal, as absolute path patterns. For a
+          service that writes its own log instead of writing to the journal, e.g.
+          a PostgreSQL instance. Empty ships the journal alone.
+      vector_service_log_files_format:
+        type: str
+        default: text
+        choices:
+          - text
+          - postgres_json
+        description: >-
+          How a line in C(vector_service_log_files) is written. C(text) is one line
+          per record. C(postgres_json) is what PostgreSQL writes with
+          C(log_destination = 'jsonlog'); the shipper then reads the record's
+          level, database, user and SQLSTATE as fields of their own.
+      vector_service_log_files_group:
+        type: str
+        default: ""
+        description: >-
+          Group that may read C(vector_service_log_files); the vector user joins it.
+          Empty when the files need no group to be read.
+      vector_service_log_files_unit:
+        type: str
+        default: ""
+        description: >-
+          Unit name put on the records read from C(vector_service_log_files). Empty
+          takes the single shipped unit, and C(-) when there are several.
+      vector_service_tenant_resource_id:
+        type: str
+        required: true
+        description: Resource id of the tenant the records are labelled with.
+      vector_service_environment_resource_id:
+        type: str
+        required: true
+        description: Resource id of the environment the records are labelled with.
+      vector_service_service_resource_id:
+        type: str
+        required: true
+        description: Resource id of the service the records are labelled with.
+      vector_service_deployment_resource_id:
+        type: str
+        required: true
+        description: Resource id of the deployment the records are labelled with.
+      vector_service_server_resource_id:
+        type: str
+        required: true
+        description: Resource id of the server the records are labelled with.
+      vector_service_victorialogs_url:
+        type: str
+        required: true
+        description: >-
+          Base url of the VictoriaLogs instance, e.g.
+          C(http://logs.internal.example.com:9428). The ingestion path is
+          appended to it.
+      vector_service_victorialogs_token:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          The machine's own write token, minted by the controller for this
+          server: the store's proxy verifies it and files every record under
+          the tenant it names, whatever the machine labels them with.
+      vector_service_version:
+        type: str
+        default: 0.57.0-1
+        description: >-
+          Debian package version installed from the Vector apt repository.
+          Pinned to an exact release because both the configuration format and
+          the VRL dialect change between minor versions.
+      vector_service_apt_repository:
+        type: str
+        default: https://apt.vector.dev/
+        description: Apt repository the Vector package is installed from.
+      vector_service_apt_key_url:
+        type: str
+        default: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
+        description: Signing key of vector_service_apt_repository.
+      vector_service_apt_keyring:
+        type: path
+        default: /etc/apt/keyrings/vector.asc
+        description: Where the signing key is stored on the host.
+      vector_service_config_dir:
+        type: path
+        default: /etc/vector
+        description: Directory the package reads its configuration from.
+      vector_service_data_dir:
+        type: path
+        required: true
+        description: >-
+          Directory Vector keeps its journal cursor in. Required and absolute: the
+          role holds the ids it labels records with but must not join them into a
+          path of its own, so the caller passes the finished one (see doc/architecture/STORAGE.md).
+      vector_service_stream_fields:
+        type: list
+        elements: str
+        default:
+          - tenant_resource_id
+          - environment_resource_id
+          - service_resource_id
+          - scope
+        description: >-
+          Fields whose combination identifies a log stream in VictoriaLogs. The
+          same set the vector_controller role uses, so one query addresses a
+          service's logs wherever they were written.
+      vector_service_scope:
+        type: str
+        default: service
+        description: >-
+          Value of the C(scope) stream field, marking the records of a service's
+          own machine.
+      vector_service_structured_logging:
+        type: bool
+        default: false
+        description: >-
+          Whether the shipped units write their log as ECS json. When true the
+          shipper reads a record's message as a document rather than a line: the
+          human text becomes C(message), a stack trace is appended to it, and the
+          level and logger the writer named become the C(level) and C(logger)
+          fields. A line that is not json is shipped exactly as it arrived.
+      vector_service_metrics_url:
+        type: str
+        default: ""
+        description: >-
+          Base url of the VictoriaMetrics the machine's own host metrics are
+          written to, with C(vector_service_victorialogs_token) as the
+          credential - one token per machine, which vmauth routes to the right
+          store by path. Empty ships no metrics.
+      vector_service_metrics_interval_seconds:
+        type: int
+        default: 30
+        description: How often the host is sampled for metrics.
+      vector_service_metrics_mountpoints:
+        type: list
+        elements: str
+        default:
+          - /
+          - /storage/local
+          - /storage/volume
+        description: >-
+          Filesystems whose usage is shipped. Every other mount on the machine
+          is a loop device or a tmpfs that says nothing about its capacity.
+      vector_service_scrape_endpoints:
+        # raw rather than list: the role also accepts the JSON encoded form the
+        # Kotlin role wrapper produces, and normalizes it in tasks
+        type: raw
+        default: []
+        description: >-
+          Prometheus endpoints on this machine scraped beside the host's own
+          readings, as absolute urls (e.g.
+          C(http://localhost:9187/metrics), the exporter the
+          C(postgres_standalone) role installs). Empty scrapes none.

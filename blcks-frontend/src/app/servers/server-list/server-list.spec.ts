@@ -31,6 +31,9 @@ describe('ServerList', () => {
       diskType: 'ssd',
       environment: 'default',
       environmentId: 'env1',
+      status: 'idle',
+      statusTone: 'ok',
+      health: 'healthy',
       ...overrides,
     };
   }
@@ -39,8 +42,17 @@ describe('ServerList', () => {
     return {
       id: 'dep1',
       resourceId: 'depres1',
-      service: { id: 'svc1', name: 'alpha', type: 'docker' },
-      servers: [],
+      service: {
+        id: 'svc1',
+        name: 'alpha',
+        type: 'docker',
+        capabilities: {
+          requiresServer: true,
+          supportsTakeout: false,
+          supportsHealthCheck: true,
+          supportsSecretRotation: false,
+        },
+      },
       environment: { id: 'env1', name: 'default', tenant: 'acme' },
       version: 2,
       status: 'unknown',
@@ -66,95 +78,104 @@ describe('ServerList', () => {
     return fixture;
   }
 
-  it('shows the assigned deployment and a placeholder for unassigned servers', () => {
+  it('derives the deployment column from the active deployment targeting each server', () => {
     const el = boot(
+      [server(), server({ id: 'srv2', resourceId: 'def456', name: 'web-2' })],
       [
-        server({ deployment: { id: 'dep1', resourceId: 'depres1' } }),
-        server({ id: 'srv2', resourceId: 'def456', name: 'web-2' }),
+        deployment({ server: { id: 'srv1', resourceId: 'abc123', name: 'web-1' } }),
+        // superseded deployments do not count as the server's current deployment
+        deployment({
+          id: 'dep2',
+          resourceId: 'depres2',
+          supersededBy: 'depres1',
+          server: { id: 'srv2', resourceId: 'def456', name: 'web-2' },
+        }),
       ],
-      [deployment()],
     ).nativeElement as HTMLElement;
 
-    expect(el.textContent).toContain('depres1');
-    expect(el.textContent).toContain('-');
+    const cells = [...el.querySelectorAll('tbody tr')].map((row) =>
+      row.querySelectorAll('td')[6].textContent?.trim(),
+    );
+    expect(cells).toEqual(['alpha v2', '-']);
   });
 
-  it('assigns a deployment via the modal, offering only active same-environment deployments', () => {
-    const fixture = boot(
+  // Painted by the tone the backend classified the status as, not by the value: `idle` means the
+  // diff found nothing to do, which is quiet rather than green - only the health beside it is.
+  it('lists every active deployment that names a server, so a second one is seen', () => {
+    const el = boot(
       [server()],
       [
-        deployment(),
-        deployment({ id: 'dep2', resourceId: 'depres2', supersededBy: 'depres3' }),
+        deployment({ server: { id: 'srv1', resourceId: 'abc123', name: 'web-1' } }),
         deployment({
           id: 'dep3',
           resourceId: 'depres3',
-          environment: { id: 'env2', name: 'staging', tenant: 'acme' },
+          service: {
+            id: 'svc2',
+            name: 'beta',
+            type: 'java-spring',
+            capabilities: {
+              requiresServer: true,
+              supportsTakeout: false,
+              supportsHealthCheck: true,
+              supportsSecretRotation: false,
+            },
+          },
+          version: 1,
+          server: { id: 'srv1', resourceId: 'abc123', name: 'web-1' },
         }),
       ],
+    ).nativeElement as HTMLElement;
+
+    expect(el.querySelector('tbody tr')?.querySelectorAll('td')[6].textContent?.trim()).toBe(
+      'alpha v2, beta v1',
     );
-    const el = fixture.nativeElement as HTMLElement;
-
-    (el.querySelector('tbody .btn-outline-primary') as HTMLButtonElement).click();
-    fixture.detectChanges();
-
-    const options = [...el.querySelectorAll('.modal .option')];
-    expect(options.length).toBe(1);
-    expect(el.querySelector('.modal')!.textContent).toContain('depres1');
-    expect(el.querySelector('.modal')!.textContent).not.toContain('depres2');
-    expect(el.querySelector('.modal')!.textContent).not.toContain('depres3');
-
-    (options[0] as HTMLButtonElement).click();
-    fixture.detectChanges();
-    (el.querySelector('.modal-footer .btn-primary') as HTMLButtonElement).click();
-
-    const put = httpTesting.expectOne(
-      (req) => req.method === 'PUT' && req.url.endsWith('/servers/srv1/deployment'),
-    );
-    expect(put.request.body).toEqual({ deployment: 'dep1' });
-    put.flush(server({ deployment: { id: 'dep1', resourceId: 'depres1' } }));
-
-    // the list reloads after a successful assignment
-    httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
-      .flush([server({ deployment: { id: 'dep1', resourceId: 'depres1' } })]);
-    httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush([deployment({ servers: [{ id: 'srv1', resourceId: 'abc123' }] })]);
-    fixture.detectChanges();
-
-    expect(el.textContent).toContain('depres1');
   });
 
-  it('unassigns the deployment from a server', () => {
-    const fixture = boot(
-      [server({ deployment: { id: 'dep1', resourceId: 'depres1' } })],
-      [deployment()],
+  it('paints the status and the health of each server', () => {
+    const el = boot(
+      [
+        server(),
+        server({
+          id: 'srv2',
+          resourceId: 'def456',
+          name: 'web-2',
+          status: 'error',
+          statusTone: 'error',
+          health: 'unhealthy',
+        }),
+      ],
+      [],
+    ).nativeElement as HTMLElement;
+
+    const cells = [...el.querySelectorAll('tbody tr')].map((row) =>
+      [...row.querySelectorAll('td')].slice(7),
     );
-    const el = fixture.nativeElement as HTMLElement;
 
-    (el.querySelector('tbody .btn-outline-secondary') as HTMLButtonElement).click();
+    expect(cells[0][0].textContent?.trim()).toBe('idle');
+    expect(cells[0][0].className).toContain('status-text-stopped');
+    expect(cells[0][1].textContent?.trim()).toBe('healthy');
+    expect(cells[0][1].className).toContain('status-text-running');
 
-    const del = httpTesting.expectOne(
-      (req) => req.method === 'DELETE' && req.url.endsWith('/servers/srv1/deployment'),
-    );
-    del.flush(server());
+    expect(cells[1][0].textContent?.trim()).toBe('error');
+    expect(cells[1][0].className).toContain('status-text-failed');
+    expect(cells[1][1].textContent?.trim()).toBe('unhealthy');
+    expect(cells[1][1].className).toContain('status-text-failed');
+  });
 
+  // the last column is read off the deployments, so a table rendered without them would
+  // show every server as un-deployed rather than say the page could not be loaded
+  it('shows the error state when the deployments cannot be loaded', () => {
+    const fixture = TestBed.createComponent(ServerList);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
       .flush([server()]);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush([deployment()]);
+      .flush('down', { status: 503, statusText: 'Service Unavailable' });
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('-');
-  });
-
-  it('offers no assign action for servers without an environment', () => {
-    const el = boot([server({ environment: undefined, environmentId: undefined })], [deployment()])
-      .nativeElement as HTMLElement;
-
-    expect(el.querySelector('tbody .btn-outline-primary')).toBeNull();
-    expect(el.querySelector('tbody .btn-outline-secondary')).toBeNull();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load servers.');
+    expect(el.querySelector('tbody')).toBeNull();
   });
 });

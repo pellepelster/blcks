@@ -1,0 +1,40 @@
+<blcks-resource-list-section
+  [title]="t().deployments.listOverview.title"
+  [subtitle]="subtitle()"
+  [loading]="deployments.loading()"
+  [error]="deployments.error()"
+  [empty]="active().length === 0"
+  [errorText]="t().deployments.listOverview.errorText"
+  [emptyText]="t().deployments.listOverview.emptyText"
+>
+  <a sectionAction routerLink="/deployments/add" class="btn btn-sm btn-primary">
+    + {{ t().deployments.listOverview.action }}
+  </a>
+  <thead>
+    <tr>
+      <th scope="col" class="label-mono">{{ t().deployments.list.column.service }}</th>
+      <th scope="col" class="label-mono">{{ t().deployments.list.column.version }}</th>
+      <th scope="col" class="label-mono">{{ t().deployments.list.column.environment }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (deployment of active(); track deployment.id) {
+      <tr>
+        <td>
+          <a
+            class="font-mono fw-semibold text-decoration-none"
+            [routerLink]="['/deployments', deployment.id]"
+          >
+            {{ deployment.service.name }}
+          </a>
+        </td>
+        <td class="font-mono">v{{ deployment.version }}</td>
+        <td class="font-mono text-secondary">{{ deployment.environment.name }}</td>
+        <td blcksStatusCell [status]="deployment.status" [tone]="deployment.statusTone"></td>
+        <td blcksHealthCell [health]="deployment.health"></td>
+      </tr>
+    }
+  </tbody>
+</blcks-resource-list-section>
