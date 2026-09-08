@@ -72,7 +72,7 @@ class AnsibleNftablesTest {
             ),
         )
 
-        effectiveRules(vm) shouldContain "ip saddr 10.90.0.0/24"
+        effectiveRules(vm) shouldContain "ip saddr 10.90.0.0/24 tcp dport 9999 accept"
         reachable(vm.ip, closedPort) shouldBe false
     }
 
