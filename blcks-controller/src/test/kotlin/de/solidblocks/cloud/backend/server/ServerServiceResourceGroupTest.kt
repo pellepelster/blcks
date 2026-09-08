@@ -2,7 +2,9 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.ansible.roles.CommonRole
+import de.solidblocks.cloud.ansible.roles.SshdRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.TcpForwarding
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
@@ -85,8 +87,10 @@ class ServerServiceResourceGroupTest
 
             val machine = resolved.single { roles -> roles.any { it is CommonRole } }
             machine.filterIsInstance<StorageRole>().single().volumeDevice shouldBe "/dev/vdb"
+            // no tunnel is opened into a service machine, so it forwards no port at all
+            machine.filterIsInstance<SshdRole>().single().tcpForwarding shouldBe TcpForwarding.NONE
             // and nothing of a service's in there
-            machine.size shouldBe 2
+            machine.size shouldBe 3
 
             // the wireguard role stays on its own, as the fast path for a connecting device
             resolved.single { roles -> roles.none { it is CommonRole } }.single().shouldBeInstanceOf<WireguardRole>()
