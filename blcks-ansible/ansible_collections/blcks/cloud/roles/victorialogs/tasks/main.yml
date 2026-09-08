@@ -141,6 +141,7 @@
     name: blcks.cloud.docker_quadlet
   vars:
     docker_quadlet_network: "{{ victorialogs_network }}"
+    docker_quadlet_network_subnet: "{{ victorialogs_network_subnet }}"
     # Unprivileged, with no capabilities and no way to gain one. Only caddy is an
     # exception, and it says why below.
     docker_quadlet_user: "{{ victorialogs_container_uid }}:{{ victorialogs_container_gid }}"
