@@ -170,10 +170,22 @@ tasks.named("forkedSpringBootRun") {
 
 docker {
     springBootApplication {
-        baseImage.set("eclipse-temurin:21-jre")
+        // The project's own base image (blcks-base-image), not a vendor JRE image: it
+        // carries the unprivileged account every container in a deployed environment
+        // runs as, and the JRE. Built by `mise dev:base:build`, which
+        // `mise dev:controller:build` runs first.
+        baseImage.set("blcks-base:latest")
         ports.set(listOf(8080))
         images.set(setOf("blcks-controller:latest"))
     }
+}
+
+// The plugin generates the Dockerfile and has no option for USER, so the instruction is
+// appended to what it generated. USER is metadata rather than a build step, so it applies
+// to the image however late it is added, and the base image sets the same account anyway -
+// this states it where the image that runs is defined.
+tasks.named<com.bmuschko.gradle.docker.tasks.image.Dockerfile>("dockerCreateDockerfile") {
+    instruction("USER 10000:10000")
 }
 
 // Image builds are named `dockerBuild` across the build (see CLAUDE.md), so the entry
@@ -187,3 +199,7 @@ tasks.register("dockerBuild") {
 }
 
 tasks.getByName("dockerBuildImage").dependsOn("assemble")
+
+// `docker build` resolves the base image from the local daemon, so the image this
+// one is built on has to have been built before it.
+tasks.getByName("dockerBuildImage").dependsOn(":blcks-base-image:dockerBuild")

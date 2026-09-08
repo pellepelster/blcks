@@ -23,6 +23,11 @@ argument_specs:
             C(network) (raw Network value, overrides docker_quadlet_network),
             C(podman_args) (list of raw podman arguments) and
             C(restart) (overrides docker_quadlet_restart for that container)."
+          - "Privileges, per entry: C(user) (numeric C(uid:gid), overrides
+            docker_quadlet_user), C(capabilities) (capability names added back
+            after the drop, e.g. C(NET_BIND_SERVICE)), C(read_only) (mount the
+            container's own filesystem read only) and C(tmpfs) (list of Tmpfs
+            values, for the paths a read-only container still writes)."
       docker_quadlet_unit_dir:
         type: path
         default: /etc/containers/systemd
@@ -42,6 +47,27 @@ argument_specs:
             reach each other by container name. Empty disables it.
           - A container's own C(network) key takes precedence for that
             container.
+      docker_quadlet_user:
+        type: str
+        default: "10000:10000"
+        description:
+          - "Account every container runs as, as numeric C(uid:gid). A name is
+            rejected: it would have to exist inside the image, and most of the
+            images deployed here carry no account but root."
+          - A container's own C(user) key wins. Empty runs containers as whatever
+            the image says, which for most images is root.
+      docker_quadlet_drop_capabilities:
+        type: str
+        default: ALL
+        description:
+          - Capabilities dropped from every container, as one C(DropCapability)
+            value. A container adds back what it needs through C(capabilities).
+      docker_quadlet_no_new_privileges:
+        type: bool
+        default: true
+        description:
+          - Refuse privilege gains through setuid binaries and file capabilities
+            in every container.
       docker_quadlet_pull_always:
         type: bool
         default: false

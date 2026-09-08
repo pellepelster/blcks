@@ -158,6 +158,18 @@ argument_specs:
         description: >-
           Directory the generated vmauth configuration is written to. Holds no
           state, so it does not belong on the data volume.
+      victorialogs_container_uid:
+        type: str
+        default: "10000"
+        description: >-
+          Account the three containers run as, and owner of the log storage and of
+          caddy's certificate directory.
+      victorialogs_container_gid:
+        type: str
+        default: "10000"
+        description: >-
+          Group of victorialogs_container_uid, and the group the generated vmauth
+          configuration is readable by.
       victorialogs_retention_period:
         type: str
         default: 35d

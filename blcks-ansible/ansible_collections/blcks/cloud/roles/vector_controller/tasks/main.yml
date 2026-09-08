@@ -43,24 +43,44 @@
       ansible.builtin.file:
         path: "{{ vector_controller_data_dir }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ vector_controller_container_uid }}"
+        group: "{{ vector_controller_container_gid }}"
         mode: "0750"
 
+    # Checkpoints written while the container still ran as root. Losing them would
+    # re-read every access log caddy still keeps, so they are handed over rather
+    # than discarded. --from makes this unchanged on every run after the first.
+    - name: Hand the checkpoints written as root to the container account
+      ansible.builtin.command:
+        argv:
+          - chown
+          - --recursive
+          - --changes
+          - --no-dereference
+          - --from=0:0
+          - "{{ vector_controller_container_uid }}:{{ vector_controller_container_gid }}"
+          - "{{ vector_controller_data_dir }}"
+      register: vector_controller_data_ownership
+      changed_when: vector_controller_data_ownership.stdout | length > 0
+
+    # Group readable by the container account, which has to traverse the directory
+    # to read the configuration mounted out of it.
     - name: Ensure the configuration directory exists
       ansible.builtin.file:
         path: "{{ vector_controller_config_dir }}"
         state: directory
         owner: root
-        group: root
+        group: "{{ vector_controller_container_gid }}"
         mode: "0750"
 
+    # Mounted read only into a container that no longer runs as root: the group is
+    # the container account, so 0640 still keeps the ingestion password to itself.
     - name: Install the Vector configuration
       ansible.builtin.template:
         src: vector.yaml.j2
         dest: "{{ vector_controller_config_dir }}/vector.yaml"
         owner: root
-        group: root
+        group: "{{ vector_controller_container_gid }}"
         mode: "0640"
       # the rendered file carries the ingestion password
       no_log: true
@@ -75,9 +95,13 @@
     # no shared network: Vector reads files and pushes to the log server over the
     # host's routing, and talks to no other container
     docker_quadlet_network: ""
+    # The account caddy runs as, so the shipper can read caddy's 0600 access logs.
+    docker_quadlet_user: "{{ vector_controller_container_uid }}:{{ vector_controller_container_gid }}"
     docker_quadlet_containers:
       - name: "{{ vector_controller_container_name }}"
         image: "{{ vector_controller_image }}"
+        # the checkpoints are a bind mount, and everything else it needs it reads
+        read_only: true
         volumes:
           - "{{ vector_controller_config_dir }}/vector.yaml:/etc/vector/vector.yaml:ro"
           # read-only: caddy owns these files, the shipper only follows them

@@ -14,6 +14,22 @@ docker_quadlet_network: ""
 # image only takes effect when something else restarts the service.
 docker_quadlet_pull_always: false
 
+# --- container privileges ------------------------------------------------------
+# Account every container runs as, as `uid:gid`. Numeric rather than a name: the
+# name would have to exist inside the image, and most of these images carry none.
+# 10000 is what the images blcks builds create (blcks-base-image) and what the
+# bind mounted directories on the host are owned by. A container's own `user` key
+# wins, for an image whose files are owned by something else. Empty runs the
+# container as whatever the image says, which for most images is root.
+docker_quadlet_user: "10000:10000"
+# Capabilities dropped from every container, as one DropCapability value. A
+# container adds back what it really needs through its own `capabilities` key.
+docker_quadlet_drop_capabilities: ALL
+# Refuse privilege gains through setuid binaries and file capabilities for every
+# container. Note that this is not what stops a file capability from being used:
+# dropping it from the capability set already does (see the README).
+docker_quadlet_no_new_privileges: true
+
 # --- private registries (ECR) --------------------------------------------------
 # ECR registries to pull from, as a list of
 # {registry: <account>.dkr.ecr.<region>.amazonaws.com, region: <region>}.

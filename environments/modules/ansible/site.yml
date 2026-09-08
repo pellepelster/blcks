@@ -30,6 +30,11 @@
 
   vars:
     caddy_dir: "{{ storage_volume_data_dir }}/caddy"
+    # The account every container on this machine runs as, and the owner of every
+    # directory bind mounted into one. Keep in step with docker_quadlet_user,
+    # which is what actually puts the containers on this uid.
+    blcks_container_uid: "10000"
+    blcks_container_gid: "10000"
     blcks_debug: "{{ lookup('env', 'BLCKS_DEBUG') | length > 0 }}"
     # prod runs the pre-built image (augmentation frozen at image build, see the
     # theme Dockerfile): faster boots, and none of start-dev's relaxed hostname
@@ -44,31 +49,77 @@
     blcks_keycloak_admin_port: 18081
 
   tasks:
-    - name: Ensure the caddy directories exist
+    # data, config and logs are written by caddy, so they belong to the account it
+    # runs as. error-pages is read only to the container and stays with root.
+    - name: Ensure the caddy directories caddy writes exist
       become: true
       ansible.builtin.file:
         path: "{{ caddy_dir }}/{{ item }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ blcks_container_uid }}"
+        group: "{{ blcks_container_gid }}"
         mode: "0755"
       loop:
         - data
         - config
-        - error-pages
         - logs
+
+    - name: Ensure the caddy directories caddy only reads exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ caddy_dir }}/error-pages"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # What the containers wrote while they ran as root, before they were put on an
+    # unprivileged account. --from limits the change to those files, so the task is
+    # a no-op (and reports unchanged) on every run after the first.
+    - name: Hand the files caddy wrote as root to the container account
+      become: true
+      ansible.builtin.command:
+        argv:
+          - chown
+          - --recursive
+          - --changes
+          - --no-dereference
+          - --from=0:0
+          - "{{ blcks_container_uid }}:{{ blcks_container_gid }}"
+          - "{{ caddy_dir }}/data"
+          - "{{ caddy_dir }}/config"
+          - "{{ caddy_dir }}/logs"
+      register: caddy_ownership
+      changed_when: caddy_ownership.stdout | length > 0
 
     # Per-tenant service data on the data volume: mounted into the controller
     # (read-write) and caddy (read-only), at the same path they have here. The
-    # controller creates the tenant and service directories below it as needed.
+    # controller creates the tenant and service directories below it as needed,
+    # which is why the directory belongs to the account the controller runs as.
     - name: Ensure the tenant data directory exists
       become: true
       ansible.builtin.file:
         path: "{{ storage_volume_data_dir }}/tenants"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ blcks_container_uid }}"
+        group: "{{ blcks_container_gid }}"
         mode: "0755"
+
+    # Tenant data the controller wrote while it ran as root. As above, --from makes
+    # this a no-op once every file has been handed over.
+    - name: Hand the tenant data the controller wrote as root to the container account
+      become: true
+      ansible.builtin.command:
+        argv:
+          - chown
+          - --recursive
+          - --changes
+          - --no-dereference
+          - --from=0:0
+          - "{{ blcks_container_uid }}:{{ blcks_container_gid }}"
+          - "{{ storage_volume_data_dir }}/tenants"
+      register: tenants_ownership
+      changed_when: tenants_ownership.stdout | length > 0
 
     # Self-contained page (styles and fonts inlined) from the theme module,
     # served for everything until the controller pushes real sites.
@@ -221,10 +272,18 @@
         # images are republished under the same tag, so a re-run has to
         # restart containers onto the freshly pulled image
         docker_quadlet_pull_always: true
+        # Every container runs as uid 10000 with no capabilities and no way to gain
+        # one; the exceptions below say why they are exceptions. See the
+        # docker_quadlet role for what the defaults are and what they cost.
+        docker_quadlet_user: "{{ blcks_container_uid }}:{{ blcks_container_gid }}"
         docker_quadlet_containers:
           - name: keycloak
             image: "{{ blcks_keycloak_image }}"
             command: "{{ blcks_keycloak_command }}"
+            # Group 0, not 10000: the vendor image owns /opt/keycloak as 1000:0 with
+            # group write, and keycloak writes below it at runtime. The uid is still
+            # the unprivileged one every other container here uses.
+            user: "{{ blcks_container_uid }}:0"
             # The administrative surface, on the loopback of this machine only. Caddy
             # refuses it on the public host, so the config stack reaches it by
             # forwarding this port over ssh (`mise env:dev:keycloak:tunnel`).
@@ -306,9 +365,21 @@
             # no remapping
             volumes:
               - "{{ storage_volume_data_dir }}/tenants:{{ storage_volume_data_dir }}/tenants"
+            # Not read only, unlike the containers around it: uploaded artifacts up
+            # to 512MB spill to the servlet container's temporary directory, and the
+            # provisioning runs stage their working files there too. A tmpfs for that
+            # is memory this machine would rather keep.
 
           - name: caddy
             image: docker.io/library/caddy:2.10.2
+            # /usr/bin/caddy carries cap_net_bind_service=ep, and a binary whose file
+            # capability is outside the capability set does not exec at all - the
+            # container dies with "operation not permitted" before it binds anything.
+            capabilities:
+              - NET_BIND_SERVICE
+            # Everything caddy writes - its certificates, the auto-saved config, the
+            # access log - is a bind mount, so its own filesystem can stay read only.
+            read_only: true
             # every config pushed through the admin API is auto-persisted to
             # /config/caddy/autosave.json (on the data volume); --resume loads it
             # on start, so a restarted caddy keeps its pushed sites instead of

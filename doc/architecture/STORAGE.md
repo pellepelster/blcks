@@ -68,6 +68,22 @@ two subsystems of one service never share a directory:
 /storage/local/backup/tenants/<t>/environments/<e>/services/<s>/pgbackrest
 ```
 
+## Who owns the directories
+
+A directory a container writes belongs to uid and gid **10000**, the account every
+container in a deployed environment runs as (see the
+[docker_quadlet](../../blcks-ansible/ansible_collections/blcks/cloud/roles/docker_quadlet/README.md)
+role). That is the tenant data the controller writes, caddy's certificates, its
+auto-saved configuration and its access logs, the log storage, and the shipper's
+checkpoints. A directory a container only reads stays with `root`, and a
+configuration file mounted into one is `root:10000` and mode `0640`, so the
+container reads it and nothing else on the host does.
+
+One account for every container is what lets them share a directory: the controller
+writes the tenant files caddy serves, and caddy writes the access log the shipper
+follows. Caddy creates that log file `0600`, so a shipper on any other account could
+not read it.
+
 ## Every role takes a finished path
 
 An ansible role receives absolute paths and joins nothing. It never learns a tenant,
