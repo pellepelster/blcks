@@ -36,11 +36,11 @@ class DeploymentDestroyJobTest
         fun `retires once the delete is complete, not while it is asked for`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            job.isRetired(reread(modelTestbed, deployment)) shouldBe false
+            job.isDeletionRequested(reread(modelTestbed, deployment)) shouldBe false
 
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
 
-            job.isRetired(reread(modelTestbed, deployment)) shouldBe true
+            job.isDeletionRequested(reread(modelTestbed, deployment)) shouldBe true
         }
 
         /**

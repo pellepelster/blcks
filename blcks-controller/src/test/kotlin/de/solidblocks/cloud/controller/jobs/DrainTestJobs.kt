@@ -75,7 +75,7 @@ class RetiredTestJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
 ) : BaseEntityJob<TenantEntity, TenantId>(applicationContext, repository, RetiredTestJob::class) {
-    override fun isRetired(entity: TenantEntity) = true
+    override fun isDeletionRequested(entity: TenantEntity) = true
 
     override fun executeForEntity(
         entity: TenantEntity,

@@ -43,14 +43,14 @@ class ServerDiffJobTest
                 )
 
             // nothing is going, so the diff runs
-            job.standAsideReason(fixture.server).shouldBeNull()
+            job.skip(fixture.server).shouldBeNull()
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            job.standAsideReason(fixture.server).shouldNotBeNull()
+            job.skip(fixture.server).shouldNotBeNull()
 
             // and it picks up again on the tick after the destroy finished
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
-            job.standAsideReason(fixture.server).shouldBeNull()
+            job.skip(fixture.server).shouldBeNull()
         }
 
         @Test

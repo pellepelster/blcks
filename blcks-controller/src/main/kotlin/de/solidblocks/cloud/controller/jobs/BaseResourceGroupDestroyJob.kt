@@ -28,7 +28,7 @@ import kotlin.reflect.KClass
  * Meant to recur until it goes through: a removal fails as readily as a creation, and a run that
  * stopped at the first failure leaves the rest for the next. What is gone is skipped, so a repeat
  * costs nothing. The subclass retires the job once [afterDestroy] recorded the removal (see
- * [BaseEntityJob.isRetired]).
+ * [BaseEntityJob.isDeletionRequested]).
  *
  * A resource nobody can destroy is not a failure: no retry would close that gap, so the run says so
  * in the activity log and goes on.

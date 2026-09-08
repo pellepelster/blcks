@@ -357,7 +357,7 @@ class DeploymentService(
      *
      * Once recorded, the diff, apply and health check jobs are stopped and [DeploymentDestroyJob]
      * takes their place. The stop is best effort: a run that outlives it retires itself (see
-     * [DeploymentDiffJob.isRetired]), and the destroy takes the apply's lock so the two never run
+     * [DeploymentDiffJob.isDeletionRequested]), and the destroy takes the apply's lock so the two never run
      * together. The request is committed first, so a failed stop cannot lose it.
      */
     fun requestDeletion(
@@ -536,7 +536,7 @@ class DeploymentService(
      * on the machine, so the server's own diff and apply stand aside while this is not empty; see
      * [de.solidblocks.cloud.backend.server.ServerDiffJob].
      */
-    fun destroying(server: ServerId) = deploymentsRepository.destroyingDeployments(server, adminPermissions())
+    fun deploymentsToDestroy(server: ServerId) = deploymentsRepository.deploymentsToDestroy(server, adminPermissions())
 
     /**
      * Whether the last provisioning run of the deployment went through, judged by its ansible

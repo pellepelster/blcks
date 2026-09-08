@@ -43,12 +43,12 @@ class ServerApplyJobTest
                     version = 0,
                 )
 
-            job.standAsideReason(fixture.server).shouldBeNull()
+            job.skip(fixture.server).shouldBeNull()
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            job.standAsideReason(fixture.server).shouldNotBeNull()
+            job.skip(fixture.server).shouldNotBeNull()
 
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
-            job.standAsideReason(fixture.server).shouldBeNull()
+            job.skip(fixture.server).shouldBeNull()
         }
     }

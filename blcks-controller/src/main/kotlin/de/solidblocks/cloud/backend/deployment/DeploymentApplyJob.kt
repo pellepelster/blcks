@@ -37,7 +37,7 @@ class DeploymentApplyJob(
      * A deployment with a delete request belongs to [DeploymentDestroyJob]. An apply that still
      * fires on it would put back what the destroy is taking down, so it removes itself.
      */
-    override fun isRetired(entity: DeploymentEntity) = entity.deletionRequested != null
+    override fun isDeletionRequested(entity: DeploymentEntity) = entity.deletionRequested != null
 
     /**
      * The machine this deployment runs on, not the deployment itself.

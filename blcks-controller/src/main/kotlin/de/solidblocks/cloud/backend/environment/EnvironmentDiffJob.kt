@@ -37,7 +37,7 @@ class EnvironmentDiffJob(
      * what the destroy removed missing and create it again. [EnvironmentService.requestDeletion]
      * stops this job; this is the backstop.
      */
-    override fun isRetired(entity: EnvironmentEntity) = entity.deletionRequested != null
+    override fun isDeletionRequested(entity: EnvironmentEntity) = entity.deletionRequested != null
 
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 

@@ -41,7 +41,7 @@ class DeploymentDiffJob(
      * the destroy removed missing and schedule an apply to put it back.
      * [DeploymentService.requestDeletion] stops this job; this is the backstop.
      */
-    override fun isRetired(entity: DeploymentEntity) = entity.deletionRequested != null
+    override fun isDeletionRequested(entity: DeploymentEntity) = entity.deletionRequested != null
 
     /** No provisioning onto a machine the server has not reconciled yet; serverless stays ungated. */
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = entity.server?.asStatusParent()

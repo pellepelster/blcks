@@ -357,7 +357,7 @@ class EnvironmentService(
      *
      * An environment goes last: the repository refuses while it holds a server or a deployment.
      * Once recorded, the diff and health check jobs are stopped and [EnvironmentDestroyJob] takes
-     * their place. The stop is best effort, with [EnvironmentDiffJob.isRetired] as the backstop.
+     * their place. The stop is best effort, with [EnvironmentDiffJob.isDeletionRequested] as the backstop.
      */
     fun requestDeletion(
         id: EnvironmentId,

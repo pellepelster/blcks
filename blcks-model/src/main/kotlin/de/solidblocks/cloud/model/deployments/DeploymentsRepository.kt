@@ -400,7 +400,7 @@ class DeploymentsRepository(
      * The deployments on [server] whose delete was asked for and has not gone through yet: the ones
      * a destroy job is still working on. Empty once the last one is marked deleted.
      */
-    fun destroyingDeployments(
+    fun deploymentsToDestroy(
         server: ServerId,
         permissions: ResourcePermissions,
     ) = list(permissions, DESTROYING.and(onServer(server)))

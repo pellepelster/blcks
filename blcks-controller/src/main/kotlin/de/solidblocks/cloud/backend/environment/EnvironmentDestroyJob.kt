@@ -38,7 +38,7 @@ class EnvironmentDestroyJob(
     override fun createResourceGroup(entity: EnvironmentEntity) = service.createResourceGroup(entity)
 
     /** Done once the row says so; a run that fires after that has nothing left to do. */
-    override fun isRetired(entity: EnvironmentEntity) = entity.deleted != null
+    override fun isDeletionRequested(entity: EnvironmentEntity) = entity.deleted != null
 
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 

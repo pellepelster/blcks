@@ -31,7 +31,7 @@ class EnvironmentApplyJob(
      * An environment whose delete was asked for is [EnvironmentDestroyJob]'s from then on. An apply
      * that still fires on it would create what the destroy is taking down, so it removes itself.
      */
-    override fun isRetired(entity: EnvironmentEntity) = entity.deletionRequested != null
+    override fun isDeletionRequested(entity: EnvironmentEntity) = entity.deletionRequested != null
 
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 

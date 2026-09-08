@@ -39,7 +39,7 @@ class ServerDiffJob(
      * the destroy removed missing and build it again. [ServerService.requestDeletion] stops this
      * job; this is the backstop.
      */
-    override fun isRetired(entity: EnvironmentServerEntity) = entity.deletionRequested != null
+    override fun isDeletionRequested(entity: EnvironmentServerEntity) = entity.deletionRequested != null
 
     /**
      * A destroy taking a deployment off this machine locks on the machine, and so does this job.
@@ -47,10 +47,10 @@ class ServerDiffJob(
      * the lock every time and starve it. The diff has nothing to add while a deployment is going
      * anyway, and resumes on the tick after the last one is gone.
      */
-    override fun standAsideReason(entity: EnvironmentServerEntity) =
+    override fun skip(entity: EnvironmentServerEntity) =
         applicationContext
             .getBean(DeploymentService::class.java)
-            .destroying(entity.id)
+            .deploymentsToDestroy(entity.id)
             .takeIf { it.isNotEmpty() }
             ?.let { "a deployment is being taken off the machine (${it.joinToString { deployment -> deployment.logText() }})" }
 

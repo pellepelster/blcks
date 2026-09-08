@@ -6,7 +6,6 @@ import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
-import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -84,13 +83,13 @@ class DeploymentsRepositoryTest
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
             // nothing asked for yet, so nothing is going
-            repository.destroyingDeployments(server, adminPermissions()).shouldBeEmpty()
+            repository.deploymentsToDestroy(server, adminPermissions()).shouldBeEmpty()
 
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
-            repository.destroyingDeployments(server, adminPermissions()).map { it.id } shouldContainExactly listOf(deployment.id)
+            repository.deploymentsToDestroy(server, adminPermissions()).map { it.id } shouldContainExactly listOf(deployment.id)
 
             repository.markDeleted(deployment.id).marked shouldBe true
-            repository.destroyingDeployments(server, adminPermissions()).shouldBeEmpty()
+            repository.deploymentsToDestroy(server, adminPermissions()).shouldBeEmpty()
         }
 
         @Test
@@ -100,7 +99,7 @@ class DeploymentsRepositoryTest
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
 
-            repository.destroyingDeployments(other.server.id, adminPermissions()).shouldBeEmpty()
+            repository.deploymentsToDestroy(other.server.id, adminPermissions()).shouldBeEmpty()
         }
 
         @Test

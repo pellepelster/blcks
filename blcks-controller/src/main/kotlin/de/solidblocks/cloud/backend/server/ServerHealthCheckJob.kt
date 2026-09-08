@@ -32,7 +32,7 @@ class ServerHealthCheckJob(
      * Stopped with the diff and apply when the delete is asked for; this is the backstop for a
      * stop that missed it, so what is being destroyed is not probed until the next restart.
      */
-    override fun isRetired(entity: EnvironmentServerEntity) = entity.deletionRequested != null
+    override fun isDeletionRequested(entity: EnvironmentServerEntity) = entity.deletionRequested != null
 
     override fun healthCheck(
         entity: EnvironmentServerEntity,
