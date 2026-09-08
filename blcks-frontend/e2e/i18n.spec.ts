@@ -14,10 +14,8 @@ test.describe('I18n story', () => {
   test('renders the page-header subtitles in English', async ({ page }) => {
     const story = page.locator('[data-story="subtitles"]');
 
-    await expect(story.getByText('choose a server type to provision')).toBeVisible();
     await expect(story.getByText('Deploy a service to an environment')).toBeVisible();
-    await expect(story.getByText('domain', { exact: true })).toBeVisible();
-    await expect(story.getByText('pages', { exact: true })).toBeVisible();
+    await expect(story.getByText('Serves one service in one environment.')).toBeVisible();
     await expect(story.getByText('Choose a service type')).toBeVisible();
 
     await story.screenshot({ path: 'e2e/__screenshots__/i18n-subtitles-en.png' });
@@ -29,8 +27,8 @@ test.describe('I18n story', () => {
     await page.locator('[data-locale="de"]').click();
 
     const story = page.locator('[data-story="subtitles"]');
-    await expect(story.getByText('Servertyp zum Bereitstellen wählen')).toBeVisible();
     await expect(story.getByText('Einen Service in einer Umgebung bereitstellen')).toBeVisible();
+    await expect(story.getByText('Verweist auf einen Service in einer Umgebung.')).toBeVisible();
     await expect(story.getByText('Service-Typ wählen')).toBeVisible();
     await expect(page.locator('[data-active-locale]')).toHaveText('de');
 
