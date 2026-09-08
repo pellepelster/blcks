@@ -1,0 +1,60 @@
+---
+argument_specs:
+  main:
+    short_description: Filter what reaches a Debian host.
+    description:
+      - >-
+        Writes one nftables table, C(inet blcks), with an input chain whose policy is
+        drop, and a systemd unit that loads it now and at boot. What the host answers
+        is what this role is told to keep: the loopback, the replies to its own
+        connections, icmp, the dhcp client, and the ports named below.
+      - >-
+        The table is replaced as one transaction and the ruleset is never flushed as a
+        whole, so the table podman writes (C(inet netavark)) is left as it is. Both are
+        read on every packet.
+      - >-
+        A port that a container publishes is sent to the container by destination NAT
+        and passes the forward hook, not this chain. Such a port is not filtered here;
+        the cloud firewall stays its control.
+      - >-
+        The ruleset is validated with C(nft -c) before it replaces the running one, and
+        the chain accepts established connections first, so the connection the run is
+        made over survives.
+    options:
+      nftables_public_tcp_ports:
+        type: raw
+        default: [22]
+        description:
+          - The tcp ports that answer from anywhere.
+          - >-
+            The ssh port has to be one of them; the role asserts it. The run is made
+            over that connection, and a chain that drops it takes the machine away.
+          - >-
+            A caller from Kotlin hands this over as JSON, because a role variable there
+            can only be a string; a playbook passes a plain list.
+      nftables_public_udp_ports:
+        type: raw
+        default: []
+        description: The udp ports that answer from anywhere.
+      nftables_container_networks:
+        type: raw
+        default: []
+        description:
+          - >-
+            The container networks of this host, as CIDRs. Their containers resolve
+            names against aardvark-dns, which listens on the gateway address of the
+            bridge and is therefore a service of the host.
+          - Without them the containers cannot resolve each other.
+      nftables_allow_from:
+        type: raw
+        default: []
+        description:
+          - >-
+            What else may reach the host, as a list of entries. Each entry names one
+            C(source) (a CIDR) or one C(interface), together with the C(tcp) and C(udp)
+            ports it may reach. An entry with no ports accepts everything from that
+            source or interface.
+          - >-
+            This is how a service on the host is opened to the containers alone - the
+            database, which they reach through C(host.containers.internal) - and how a
+            machine with a tunnel keeps the peers of that tunnel.

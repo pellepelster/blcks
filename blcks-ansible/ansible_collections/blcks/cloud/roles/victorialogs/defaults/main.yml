@@ -14,6 +14,9 @@ victorialogs_vmauth_container_name: vmauth
 # Podman network both containers join. VictoriaLogs publishes no port any other
 # host could reach, so this network is the only path to it from off the machine.
 victorialogs_network: victorialogs
+# Subnet of that network, as a CIDR. Empty lets podman choose one. State it where
+# the packet filter of the host names the range the containers are on.
+victorialogs_network_subnet: ""
 # Caddy image, terminating TLS in front of vmauth. Pinned like the others.
 victorialogs_caddy_image: docker.io/library/caddy:2.10.2
 # Name of the caddy container, and of the systemd unit generated from it.

@@ -9,6 +9,8 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
 - [`sshd`](roles/sshd/README.md) - tightens the ssh daemon of a host with a
   drop-in: key-only logins, one named list of accounts, no forwarding it does
   not need, and sshd's own rate limit for a source that keeps failing.
+- [`nftables`](roles/nftables/README.md) - filters what reaches a host: an
+  input chain with a drop policy, beside the table podman writes.
 - [`storage`](roles/storage/README.md) - mounts a block device as the host's
   storage volume; never overwrites an existing filesystem.
 - [`docker_quadlet`](roles/docker_quadlet/README.md) - deploys container images

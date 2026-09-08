@@ -1,0 +1,9 @@
+---
+# Reloaded, not restarted: a restart stops the unit first, which takes the table
+# away and leaves the host unfiltered until the start comes back. The reload
+# replaces the table in one transaction.
+- name: Reload the packet filter
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ nftables_unit }}"
+    state: reloaded

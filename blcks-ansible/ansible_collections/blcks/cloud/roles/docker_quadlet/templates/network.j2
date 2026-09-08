@@ -5,3 +5,6 @@ Description={{ docker_quadlet_network }} network
 [Network]
 {# without an explicit name quadlet prefixes the podman network with systemd- #}
 NetworkName={{ docker_quadlet_network }}
+{% if docker_quadlet_network_subnet | length > 0 %}
+Subnet={{ docker_quadlet_network_subnet }}
+{% endif %}

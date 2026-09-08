@@ -131,6 +131,13 @@ argument_specs:
           Podman network both containers join. VictoriaLogs publishes no port any
           other host could reach, so this network is the only path to it from off
           the machine.
+      victorialogs_network_subnet:
+        type: str
+        default: ""
+        description: >-
+          Subnet of that network, as a CIDR. Empty lets podman choose one, which it
+          does by taking the first free range. State it where something else names
+          the range, such as the packet filter of the host.
       victorialogs_listen_address:
         type: str
         default: 127.0.0.1

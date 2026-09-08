@@ -6,6 +6,12 @@
   hosts: blcks-logs
   gather_facts: true
 
+  vars:
+    # The range of the podman network the log store runs on, stated rather than
+    # left to podman, which takes the first free one: the packet filter below
+    # names it, and the containers ask the name server on its bridge.
+    blcks_logs_network_subnet: 10.89.0.0/24
+
   roles:
     # Key-only logins, one account, no forwarding the host does not need. "local"
     # rather than the role's "no": the log store UI is reached with `ssh -L` into
@@ -13,6 +19,17 @@
     - role: blcks.cloud.sshd
       vars:
         sshd_allow_tcp_forwarding: local
+    # The second layer below the cloud firewall, which filters the public interface
+    # alone and sees neither the private network nor the container bridge.
+    - role: blcks.cloud.nftables
+      vars:
+        # 80 and 9428 are published by caddy: podman sends them to the container
+        # with destination NAT, so they pass the forward hook and never reach the
+        # input chain. Named all the same, so a listener that binds the host itself
+        # is not refused without anybody seeing why.
+        nftables_public_tcp_ports: [22, 80, 9428]
+        nftables_container_networks:
+          - "{{ blcks_logs_network_subnet }}"
     # The storage role declares no default for the roots, so they are stated here.
     # This playbook is the one caller with no Kotlin in front of it; everything
     # else takes them from StorageConstants, which is what these two mirror.
@@ -23,6 +40,7 @@
     - role: blcks.cloud.victorialogs
       vars:
         victorialogs_base_data_dir: "{{ storage_volume_data_dir }}/victorialogs"
+        victorialogs_network_subnet: "{{ blcks_logs_network_subnet }}"
 
 - name: Configure the {{ blcks_environment }} environment
   hosts: blcks-controller
@@ -47,6 +65,14 @@
     # tasks use the same number on both ends, and it is deliberately not 8080 or
     # 8081: those are what a developer's local stack already binds.
     blcks_keycloak_admin_port: 18081
+    # The range of the shared container network, stated rather than left to podman,
+    # which takes the first free one: the packet filter below names it, and the
+    # containers reach the database on the host through its gateway address.
+    blcks_network_subnet: 10.89.0.0/24
+    # Podman's own default network, which the log shipper is on. Its range is
+    # podman's, not ours to choose; the containers there ask the name server on
+    # that bridge like the others.
+    blcks_podman_default_subnet: 10.88.0.0/16
 
   tasks:
     # data, config and logs are written by caddy, so they belong to the account it
@@ -241,6 +267,27 @@
     - role: blcks.cloud.sshd
       vars:
         sshd_allow_tcp_forwarding: local
+    # The second layer below the cloud firewall, which filters the public interface
+    # alone: it sees neither the private network of the environment nor the
+    # container bridges, and postgres answers on all of them.
+    - role: blcks.cloud.nftables
+      vars:
+        # 80 and 443 are published by caddy: podman sends them to the container
+        # with destination NAT, so they pass the forward hook and never reach the
+        # input chain. Named all the same, so a listener that binds the host itself
+        # is not refused without anybody seeing why.
+        nftables_public_tcp_ports: [22, 80, 443]
+        # HTTP/3, published beside tcp 443
+        nftables_public_udp_ports: [443]
+        nftables_container_networks:
+          - "{{ blcks_network_subnet }}"
+          - "{{ blcks_podman_default_subnet }}"
+        nftables_allow_from:
+          # postgres runs on the host rather than in a container, and the
+          # containers reach it through host.containers.internal, which resolves
+          # to the gateway address of their bridge
+          - source: "{{ blcks_network_subnet }}"
+            tcp: [5432]
     # The roots, as above - the role declares no default for either.
     - role: blcks.cloud.storage
       vars:
@@ -269,6 +316,8 @@
         # all containers share this network and reach each other by container
         # name; only caddy publishes ports, everything else stays internal
         docker_quadlet_network: blcks
+        # Named by the packet filter above, so podman must not choose it
+        docker_quadlet_network_subnet: "{{ blcks_network_subnet }}"
         # images are republished under the same tag, so a re-run has to
         # restart containers onto the freshly pulled image
         docker_quadlet_pull_always: true

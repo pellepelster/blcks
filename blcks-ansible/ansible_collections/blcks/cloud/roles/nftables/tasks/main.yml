@@ -1,0 +1,101 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the nftables role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+# The Kotlin role wrapper can only pass string variables, so a caller from there
+# hands the lists over as JSON; a playbook passes plain lists.
+- name: Normalize the rule lists
+  ansible.builtin.set_fact:
+    nftables_public_tcp_ports_normalized: >-
+      {{ (nftables_public_tcp_ports | from_json) if nftables_public_tcp_ports is string
+         else nftables_public_tcp_ports }}
+    nftables_public_udp_ports_normalized: >-
+      {{ (nftables_public_udp_ports | from_json) if nftables_public_udp_ports is string
+         else nftables_public_udp_ports }}
+    nftables_container_networks_normalized: >-
+      {{ (nftables_container_networks | from_json) if nftables_container_networks is string
+         else nftables_container_networks }}
+    nftables_allow_from_normalized: >-
+      {{ (nftables_allow_from | from_json) if nftables_allow_from is string
+         else nftables_allow_from }}
+
+# The run is made over ssh and the chain drops what it is not told to keep, so a
+# ruleset without this port takes the machine away from the next run.
+- name: Ensure the ssh port stays reachable
+  ansible.builtin.assert:
+    that:
+      - (ansible_port | default(22) | int) in (nftables_public_tcp_ports_normalized | map('int') | list)
+    fail_msg: >-
+      nftables_public_tcp_ports must hold the ssh port {{ ansible_port | default(22) }},
+      or the drop policy locks the machine out
+
+# An entry that names neither renders no match at all, and one that names both
+# renders a rule for the source and drops the interface without saying so.
+- name: Ensure every allowance names one source or one interface
+  ansible.builtin.assert:
+    that:
+      - nftables_allow_from_normalized | rejectattr('source', 'defined')
+        | rejectattr('interface', 'defined') | list | length == 0
+      - nftables_allow_from_normalized | selectattr('source', 'defined')
+        | selectattr('interface', 'defined') | list | length == 0
+    fail_msg: >-
+      every nftables_allow_from entry needs either a source or an interface, not both
+      (found {{ nftables_allow_from_normalized }})
+
+- name: Filter what reaches the host
+  become: true
+  block:
+    - name: Install nftables
+      ansible.builtin.apt:
+        name: nftables
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure the configuration directory exists
+      ansible.builtin.file:
+        path: "{{ nftables_ruleset_file | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Validated as a ruleset of its own before it replaces the running one: a file
+    # nft refuses would leave the unit unable to start, and the machine is only
+    # reachable over ssh. `nft -c` reads the ruleset and commits nothing.
+    - name: Write the ruleset
+      ansible.builtin.template:
+        src: nftables.nft.j2
+        dest: "{{ nftables_ruleset_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+        validate: /usr/sbin/nft -c -f %s
+      notify: Reload the packet filter
+
+    - name: Install the unit that loads the ruleset
+      ansible.builtin.template:
+        src: blcks-nftables.service.j2
+        dest: "{{ nftables_unit_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: nftables_unit_installed
+
+    - name: Let systemd read the new unit
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: nftables_unit_installed is changed
+
+    # Enabled, so the rules are back before the network is after a reboot. The
+    # start applies the ruleset on the first run; a later change is applied by the
+    # handler, because a unit that is already started is left alone here.
+    - name: Load the ruleset, now and at boot
+      ansible.builtin.systemd:
+        name: "{{ nftables_unit }}"
+        enabled: true
+        state: started

@@ -1,0 +1,73 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+#
+# Read together with `inet netavark`, the table podman writes: a packet passes
+# only when every chain on the hook lets it through. So this chain has to keep
+# what the host itself answers, the name server of the containers included.
+#
+# The three lines below add the table if it is absent, take it away, and write it
+# again. nft applies the file as one transaction, so the host goes from the old
+# table to the new one and is never without one. Nothing here flushes the ruleset
+# as a whole, which would take netavark's rules with it.
+{% set container_v4 = nftables_container_networks_normalized | reject('search', ':') | list %}
+{% set container_v6 = nftables_container_networks_normalized | select('search', ':') | list %}
+
+table inet {{ nftables_table }}
+delete table inet {{ nftables_table }}
+
+table inet {{ nftables_table }} {
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		iif lo accept
+		ct state established,related accept
+		ct state invalid drop
+
+		# ipv6 does not work without icmpv6: neighbour discovery, the router
+		# advertisements and the path mtu all travel on it
+		meta l4proto icmp accept
+		meta l4proto ipv6-icmp accept
+
+		# the dhcp client holds the addresses of the public and the private interface
+		udp sport 67 udp dport 68 accept
+		udp sport 547 udp dport 546 accept
+{% if nftables_public_tcp_ports_normalized | length > 0 %}
+
+		# from anywhere
+		tcp dport { {{ nftables_public_tcp_ports_normalized | join(', ') }} } accept
+{% endif %}
+{% if nftables_public_udp_ports_normalized | length > 0 %}
+		udp dport { {{ nftables_public_udp_ports_normalized | join(', ') }} } accept
+{% endif %}
+{% if container_v4 | length > 0 or container_v6 | length > 0 %}
+
+		# the containers resolve names against aardvark-dns, which listens on the
+		# gateway address of their bridge
+{% endif %}
+{% if container_v4 | length > 0 %}
+		ip saddr { {{ container_v4 | join(', ') }} } meta l4proto { tcp, udp } th dport 53 accept
+{% endif %}
+{% if container_v6 | length > 0 %}
+		ip6 saddr { {{ container_v6 | join(', ') }} } meta l4proto { tcp, udp } th dport 53 accept
+{% endif %}
+{% if nftables_allow_from_normalized | length > 0 %}
+
+		# what the host answers for a named source or interface
+{% endif %}
+{% for allow in nftables_allow_from_normalized %}
+{%- set match = ('iifname "' ~ allow.interface ~ '"') if allow.interface is defined
+                else ((('ip6 saddr ') if ':' in allow.source else ('ip saddr ')) ~ allow.source) %}
+{%- set tcp = allow.tcp | default([]) %}
+{%- set udp = allow.udp | default([]) %}
+{% if tcp | length > 0 %}
+		{{ match }} tcp dport { {{ tcp | join(', ') }} } accept
+{% endif %}
+{% if udp | length > 0 %}
+		{{ match }} udp dport { {{ udp | join(', ') }} } accept
+{% endif %}
+{% if tcp | length == 0 and udp | length == 0 %}
+		{{ match }} accept
+{% endif %}
+{% endfor %}
+	}
+}

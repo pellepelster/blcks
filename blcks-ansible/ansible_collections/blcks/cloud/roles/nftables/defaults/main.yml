@@ -1,0 +1,22 @@
+---
+# Ports that answer from anywhere. The ssh port is always one of them: the run is
+# made over that connection, and a chain that drops it takes the machine away.
+#
+# A port that a container publishes does not belong here. Podman sends those
+# through destination NAT to the container, so they pass the forward hook and
+# never reach this chain - see the README.
+nftables_public_tcp_ports: [22]
+nftables_public_udp_ports: []
+# Container networks of this host, as CIDRs. Their containers ask the name server
+# on the bridge (aardvark-dns, on the gateway address), which is a service of the
+# host and is refused without this.
+nftables_container_networks: []
+# What else may reach the host, as a list of entries. Each entry names one
+# source (a CIDR) or one interface, and the ports it may reach:
+#
+#   - source: 10.89.0.0/24
+#     tcp: [5432]
+#   - interface: wg0
+#
+# An entry with no ports accepts everything from that source or interface.
+nftables_allow_from: []

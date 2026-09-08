@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+[Unit]
+Description=blcks host packet filter
+Documentation=man:nft(8)
+# In place before anything is reachable over the network, which is how the
+# packaged nftables.service is ordered too.
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+StandardInput=null
+ExecStart=/usr/sbin/nft -f {{ nftables_ruleset_file }}
+ExecReload=/usr/sbin/nft -f {{ nftables_ruleset_file }}
+# This table alone. `nft flush ruleset`, which the packaged unit runs here, takes
+# netavark's rules with it and leaves the containers without a network. The dash
+# keeps a stop from failing when the table is already gone.
+ExecStop=-/usr/sbin/nft delete table inet {{ nftables_table }}
+
+[Install]
+WantedBy=sysinit.target

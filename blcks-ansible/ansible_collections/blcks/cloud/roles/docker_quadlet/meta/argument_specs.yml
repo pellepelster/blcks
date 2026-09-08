@@ -68,6 +68,17 @@ argument_specs:
         description:
           - Refuse privilege gains through setuid binaries and file capabilities
             in every container.
+      docker_quadlet_network_subnet:
+        type: str
+        default: ""
+        description:
+          - Subnet of that network, as a CIDR. Empty lets podman choose one,
+            which it does by taking the first free range.
+          - >-
+            State it where something else names the range, such as a firewall
+            rule for a port the containers reach on the host. Podman reads it
+            when it creates the network; an existing network keeps the subnet it
+            was created with.
       docker_quadlet_pull_always:
         type: bool
         default: false

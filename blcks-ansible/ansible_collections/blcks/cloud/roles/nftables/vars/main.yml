@@ -1,0 +1,11 @@
+---
+# One table of our own. Netavark keeps its rules in `inet netavark`, and both are
+# read on every packet: a table is replaced without touching the other one, and
+# nothing here ever flushes the ruleset as a whole.
+nftables_table: blcks
+nftables_ruleset_file: /etc/blcks/nftables.nft
+# A unit of our own rather than the packaged nftables.service, whose ExecStop is
+# `nft flush ruleset` - that takes netavark's rules with it and leaves the
+# containers without a network. See the README.
+nftables_unit: blcks-nftables.service
+nftables_unit_file: /etc/systemd/system/blcks-nftables.service

@@ -69,6 +69,13 @@ named network is needed). A container's own `network` key overrides this for
 that container. Ports only need to be published for traffic that really enters
 from outside the host.
 
+`docker_quadlet_network_subnet` pins the range of that network. Podman otherwise
+takes the first free one, so the addresses depend on what was created before.
+Pin it where something else names the range - the packet filter of the host
+(`blcks.cloud.nftables`) opens the port of the database to the subnet the
+containers are on. Podman reads the subnet when it creates the network; an
+existing network keeps the one it has.
+
 ## Private images (ECR)
 
 Set `docker_quadlet_ecr_registries` and the role installs
