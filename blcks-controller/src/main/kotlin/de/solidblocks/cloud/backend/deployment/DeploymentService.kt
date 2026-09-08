@@ -347,6 +347,9 @@ class DeploymentService(
             }
         }
         createJobs(deployment)
+        // The recurring diff carries a phase of its own, so the first diff of a new deployment is
+        // asked for here rather than waited for; see JobManager.createAndScheduleJob.
+        jobManager.scheduleOneShot(deployment, DeploymentDiffJob::class.java)
 
         return deployment
     }
@@ -391,7 +394,7 @@ class DeploymentService(
         if (!jobManager.stopAndDeleteAllJobsForEntity(deployment)) {
             logger.warn { "a job of ${deployment.logText()} outlived the stop, it retires itself on its next run" }
         }
-        jobManager.createAndScheduleJob(deployment, DeploymentDestroyJob::class.java, deploymentsConfiguration.diffCheckInterval)
+        jobManager.createAndScheduleJobNow(deployment, DeploymentDestroyJob::class.java, deploymentsConfiguration.diffCheckInterval)
 
         return deploymentsRepository.get(id, permissions)
     }

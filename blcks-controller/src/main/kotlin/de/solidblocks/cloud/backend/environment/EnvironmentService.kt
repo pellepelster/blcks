@@ -147,6 +147,9 @@ class EnvironmentService(
         activityLogService.log(environment, ActivityLogSeverity.info, "${environment.logText()} created")
 
         createJobs(environment)
+        // The recurring diff carries a phase of its own, so the first diff of a new environment is
+        // asked for here rather than waited for; see JobManager.createAndScheduleJob.
+        scheduleDiff(environment)
 
         return environment
     }
@@ -392,7 +395,7 @@ class EnvironmentService(
         if (!jobManager.stopAndDeleteAllJobsForEntity(environment)) {
             logger.warn { "a job of ${environment.logText()} outlived the stop, it retires itself on its next run" }
         }
-        jobManager.createAndScheduleJob(environment, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
+        jobManager.createAndScheduleJobNow(environment, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
 
         return repository.get(id, permissions)
     }
