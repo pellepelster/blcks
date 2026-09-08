@@ -33,9 +33,11 @@ import de.solidblocks.ssh.SSHKeyUtils
 import de.solidblocks.ssh.ensureCommand
 import de.solidblocks.syft.Sbom
 import de.solidblocks.syft.SbomParser
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainAnyOf
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -53,9 +55,9 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
 import java.time.Duration.ofMinutes
 import java.time.Duration.ofSeconds
-import java.time.temporal.ChronoUnit
 import java.util.UUID
 import ch.qos.logback.classic.Logger as LogbackLogger
 
@@ -484,16 +486,29 @@ abstract class ServiceDeploymentIntegrationTestBase(
         val spdx = SbomParser.parse(reports.getValue(SyftReportType.SPDX).report).shouldBeInstanceOf<Sbom.Spdx>()
         spdx.document.packages.map { it.name } shouldContainAnyOf listOf("bash", "dpkg")
 
-        // timed by the scan, not by the write. Compared by the second, because postgres keeps
-        // microseconds and syft need not be that exact.
+        // timed by the scan, not by the write: a row says what its own document says, give or take
+        // the microseconds postgres keeps of the nanoseconds the document carries. A row timed by
+        // the write instead would sit a whole scan of the disk behind its document.
+        //
+        // Compared by distance rather than by truncating both to the second: truncation splits two
+        // neighbouring moments whenever they straddle a second boundary, which makes the assertion
+        // fail on the clock rather than on the behaviour.
         reports.values.forEach {
             val scanned = SbomParser.parse(it.report).timestamp.shouldNotBeNull()
-            it.reportCreated.truncatedTo(ChronoUnit.SECONDS) shouldBe scanned.truncatedTo(ChronoUnit.SECONDS)
+            withClue(it.type) { Duration.between(it.reportCreated, scanned).abs() shouldBeLessThan ofSeconds(1) }
         }
 
-        // one scan wrote both documents, so both say the same moment
-        reports.getValue(SyftReportType.CYCLONEDX).reportCreated.truncatedTo(ChronoUnit.SECONDS) shouldBe
-            reports.getValue(SyftReportType.SPDX).reportCreated.truncatedTo(ChronoUnit.SECONDS)
+        // one scan wrote both documents, so both say nearly the same moment: syft encodes its
+        // outputs one after the other, and SPDX carries whole seconds where CycloneDX carries
+        // fractions, so the two stamps differ by a fraction of a second. Two scans of their own
+        // would sit a whole scan apart.
+        withClue("the two formats of one scan") {
+            Duration
+                .between(
+                    reports.getValue(SyftReportType.CYCLONEDX).reportCreated,
+                    reports.getValue(SyftReportType.SPDX).reportCreated,
+                ).abs() shouldBeLessThan ofSeconds(5)
+        }
     }
 
     /** A server type request the way `mise dev:seed` creates them. */

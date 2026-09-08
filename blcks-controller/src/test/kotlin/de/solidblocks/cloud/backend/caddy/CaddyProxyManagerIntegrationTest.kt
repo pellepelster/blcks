@@ -150,7 +150,8 @@ class CaddyProxyManagerIntegrationTest
             response shouldContain "200 OK"
             // proxied by caddy, answered by the application
             response shouldContain "Via: 1.1 Caddy"
-            response shouldContain "hello world"
+            // the info endpoint answers the configured root domain
+            response shouldContain "\"rootDomain\":\"proxy-test.local\""
         }
 
         @Test
@@ -212,7 +213,7 @@ class CaddyProxyManagerIntegrationTest
 
             // caddy answers itself instead of proxying: no upstream response body
             response shouldNotContain "Via: 1.1 Caddy"
-            response shouldNotContain "hello world"
+            response shouldNotContain "rootDomain"
         }
 
         @Test
