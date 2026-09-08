@@ -112,4 +112,30 @@ class ApiAuthenticationTest
                 .get("/api/v1/admin/server-types")
                 .status shouldBe 200
         }
+
+        /**
+         * A tenant endpoint takes a `SolidblocksJwtPrincipal`, which the admin token is not. The
+         * filter authenticates the admin api alone, so the request arrives unauthenticated rather
+         * than reaching a handler that cannot be given its principal (issue #150).
+         */
+        @Test
+        fun `the admin token is refused on a tenant endpoint`() {
+            adminApi().get("/api/v1/environments").status shouldBe 401
+        }
+
+        @Test
+        fun `the admin token is refused on the endpoints of a server`() {
+            adminApi().post("/api/v1/ansible/events", emptyMap<String, String>()).status shouldBe 401
+        }
+
+        /** The probe answers every caller, and names none it cannot identify as a user. */
+        @Test
+        fun `the whoami probe reports the admin token as unauthenticated`() {
+            val response = adminApi().get("/api/v1/whoami")
+
+            response.status shouldBe 200
+            response.json()["authenticated"].asBoolean() shouldBe false
+        }
+
+        private fun adminApi() = ApiClient("http://localhost:$port", "Admin ${IntegrationAuth.ADMIN_TOKEN}")
     }

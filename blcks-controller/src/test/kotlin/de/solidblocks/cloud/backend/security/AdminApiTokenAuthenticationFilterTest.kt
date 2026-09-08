@@ -40,9 +40,49 @@ class AdminApiTokenAuthenticationFilterTest {
         authenticate(null) shouldBe null
     }
 
-    private fun authenticate(header: String?) =
-        MockHttpServletRequest()
-            .apply { header?.let { addHeader(HttpHeaders.AUTHORIZATION, it) } }
-            .also { filter.doFilter(it, MockHttpServletResponse(), MockFilterChain()) }
-            .let { SecurityContextHolder.getContext().authentication }
+    /** What the admin token opens, written out: a path it reaches must be a deliberate one. */
+    @Test
+    fun `the admin token opens the admin api, and nothing else`() {
+        AdminApiTokenAuthenticationFilter.ADMIN_PATHS shouldBe "/api/v1/admin/**"
+    }
+
+    /**
+     * The pattern covers the bare path the same way the `hasRole("ADMIN")` rule built from it does,
+     * so the filter and the rule agree on it; nothing is mapped there and it answers 404.
+     */
+    @Test
+    fun `authenticates the bare admin api path the rule also covers`() {
+        authenticate("Admin s3cret", uri = "/api/v1/admin").shouldNotBeNull()
+    }
+
+    @Test
+    fun `authenticates every method on a path below the admin api`() {
+        listOf("GET", "POST", "PUT", "DELETE").forEach { method ->
+            authenticate("Admin s3cret", method = method, uri = "/api/v1/admin/tenants").shouldNotBeNull()
+        }
+    }
+
+    /**
+     * A tenant endpoint takes a `SolidblocksJwtPrincipal`, which the admin token is not. Leaving
+     * the context unauthenticated here is what keeps it from reaching the handler at all.
+     */
+    @Test
+    fun `does not authenticate a tenant path even with a valid token`() {
+        listOf(
+            "/api/v1/environments",
+            "/api/v1/servers",
+            "/api/v1/whoami",
+            // a path that only starts with the name of the admin api is not part of it
+            "/api/v1/adminish/tenants",
+        ).forEach { authenticate("Admin s3cret", uri = it) shouldBe null }
+    }
+
+    private fun authenticate(
+        header: String?,
+        method: String = "GET",
+        uri: String = "/api/v1/admin/whoami",
+    ) = MockHttpServletRequest(method, uri)
+        .apply { header?.let { addHeader(HttpHeaders.AUTHORIZATION, it) } }
+        .also { filter.doFilter(it, MockHttpServletResponse(), MockFilterChain()) }
+        .let { SecurityContextHolder.getContext().authentication }
 }

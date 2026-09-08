@@ -188,6 +188,7 @@ export const de: Messages = {
     intro:
       'Die CLI öffnet einen Port auf deiner Maschine und schickt, was dort ankommt, durch einen Tunnel zu der Maschine, auf der der Service läuft. Lade die Datei für deine Maschine herunter, installiere sie und melde dich damit an.',
     archLabel: 'Architektur',
+    platformLabel: 'Betriebssystem',
     downloadHint: 'Lade die Datei für deine Maschine herunter:',
     downloadLabel: '{file} herunterladen',
     installHint: 'Dann installiere sie:',

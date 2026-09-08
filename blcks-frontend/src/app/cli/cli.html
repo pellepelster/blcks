@@ -3,68 +3,95 @@
 
   <p class="text-muted">{{ t().cli.intro }}</p>
 
-  <div class="d-flex align-items-center gap-2 mb-3">
-    <span class="form-label mb-0">{{ t().cli.archLabel }}</span>
-    <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().cli.archLabel">
-      @for (option of archs; track option) {
-        <button
-          type="button"
-          class="btn font-mono"
-          [class.btn-primary]="option === arch()"
-          [class.btn-outline-secondary]="option !== arch()"
-          [attr.aria-pressed]="option === arch()"
-          (click)="arch.set(option)"
+  <!-- one operating system at a time; the page opens on the reader's own, see detectPlatform -->
+  <nav
+    class="nav nav-underline tab-nav mb-3"
+    role="tablist"
+    [attr.aria-label]="t().cli.platformLabel"
+  >
+    @for (option of platforms(); track option.id) {
+      <button
+        type="button"
+        class="nav-link"
+        role="tab"
+        [id]="'cli-tab-' + option.id"
+        [class.active]="option.id === platform()"
+        [attr.aria-selected]="option.id === platform()"
+        [attr.aria-controls]="'cli-panel-' + option.id"
+        [attr.tabindex]="option.id === platform() ? 0 : -1"
+        (click)="selectPlatform(option.id)"
+        (keydown)="onTabKeydown($event)"
+      >
+        {{ option.heading }}
+      </button>
+    }
+  </nav>
+
+  @let selected = selectedPlatform();
+
+  <div
+    class="card"
+    role="tabpanel"
+    [id]="'cli-panel-' + selected.id"
+    [attr.aria-labelledby]="'cli-tab-' + selected.id"
+  >
+    <div class="card-body">
+      <!-- the architecture holds across the tabs: it is the reader's machine, not the tab's -->
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <span class="form-label mb-0">{{ t().cli.archLabel }}</span>
+        <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().cli.archLabel">
+          @for (option of archs; track option) {
+            <button
+              type="button"
+              class="btn font-mono"
+              [class.btn-primary]="option === arch()"
+              [class.btn-outline-secondary]="option !== arch()"
+              [attr.aria-pressed]="option === arch()"
+              (click)="arch.set(option)"
+            >
+              {{ option }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <p class="text-muted mb-2">{{ t().cli.downloadHint }}</p>
+
+      <!-- one binary, the architecture switch above moves it and the commands together -->
+      <div class="mb-3">
+        <a
+          class="btn btn-sm btn-outline-secondary font-mono"
+          [href]="selected.binary.url"
+          [attr.aria-label]="downloadLabel(selected.binary.file)"
+          download
         >
-          {{ option }}
-        </button>
+          {{ selected.binary.file }}
+        </a>
+      </div>
+
+      <p class="text-muted mb-2">{{ t().cli.installHint }}</p>
+
+      <div class="terminal">
+        <div class="terminal__bar">
+          <span class="dot dot--g"></span>
+          <span class="dot dot--y"></span>
+          <span class="dot dot--a"></span>
+          <span>{{ selected.shell }}</span>
+          <blcks-copy-button
+            class="ms-auto"
+            [text]="selected.install"
+            [selectTarget]="installText"
+            [label]="t().cli.copyInstall"
+          />
+        </div>
+        <div class="terminal__body">
+          <pre class="mb-0" #installText>{{ selected.install }}</pre>
+        </div>
+      </div>
+
+      @if (selected.id === 'windows') {
+        <p class="text-muted mt-2 mb-0">{{ t().cli.windowsPathHint }}</p>
       }
     </div>
   </div>
-
-  @for (platform of platforms(); track platform.id) {
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5">{{ platform.heading }}</h2>
-
-        <p class="text-muted mb-2">{{ t().cli.downloadHint }}</p>
-
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          @for (binary of platform.downloads; track binary.arch) {
-            <a
-              class="btn btn-sm btn-outline-secondary font-mono"
-              [href]="binary.url"
-              [attr.aria-label]="downloadLabel(binary.file)"
-              download
-            >
-              {{ binary.file }}
-            </a>
-          }
-        </div>
-
-        <p class="text-muted mb-2">{{ t().cli.installHint }}</p>
-
-        <div class="terminal">
-          <div class="terminal__bar">
-            <span class="dot dot--g"></span>
-            <span class="dot dot--y"></span>
-            <span class="dot dot--a"></span>
-            <span>{{ platform.shell }}</span>
-            <blcks-copy-button
-              class="ms-auto"
-              [text]="platform.install"
-              [selectTarget]="installText"
-              [label]="t().cli.copyInstall"
-            />
-          </div>
-          <div class="terminal__body">
-            <pre class="mb-0" #installText>{{ platform.install }}</pre>
-          </div>
-        </div>
-
-        @if (platform.id === 'windows') {
-          <p class="text-muted mt-2 mb-0">{{ t().cli.windowsPathHint }}</p>
-        }
-      </div>
-    </div>
-  }
 </div>

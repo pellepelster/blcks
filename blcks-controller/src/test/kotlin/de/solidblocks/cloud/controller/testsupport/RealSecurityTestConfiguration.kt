@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.testsupport
 
 import de.solidblocks.cloud.backend.security.AdminApiConfig
 import de.solidblocks.cloud.backend.security.AdminApiTokenAuthenticationFilter
+import de.solidblocks.cloud.backend.security.PrincipalTypeConfiguration
 import de.solidblocks.cloud.backend.security.SecurityConfig
 import de.solidblocks.cloud.backend.security.ServerApiTokenAuthenticationFilter
 import de.solidblocks.cloud.backend.security.SolidblocksJwtAuthenticationConverter
@@ -21,7 +22,12 @@ import org.springframework.context.annotation.Import
  * audience. Only where the keys come from differs; see [IntegrationAuth].
  */
 @TestConfiguration
-@Import(SecurityConfig::class, SolidblocksJwtAuthenticationConverter::class, AdminApiConfig::class)
+@Import(
+    SecurityConfig::class,
+    SolidblocksJwtAuthenticationConverter::class,
+    AdminApiConfig::class,
+    PrincipalTypeConfiguration::class,
+)
 class RealSecurityTestConfiguration {
     @Bean
     fun adminApiTokenAuthenticationFilter(adminApiToken: de.solidblocks.cloud.backend.security.AdminApiToken) =
