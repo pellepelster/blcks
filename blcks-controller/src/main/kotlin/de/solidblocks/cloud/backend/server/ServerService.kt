@@ -12,6 +12,7 @@ import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.SbomReportConfig
+import de.solidblocks.cloud.ansible.roles.SshdRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
@@ -487,9 +488,9 @@ class ServerService(
         }
 
     /**
-     * What every server has, whatever runs on it: the base packages and the storage roots. They
-     * belong to the server, not to a deployment - the volume is attached to the server, and a
-     * package upgrade is not a deployment's work.
+     * What every server has, whatever runs on it: the base packages, the tightened ssh daemon and
+     * the storage roots. They belong to the server, not to a deployment - the volume is attached to
+     * the server, and a package upgrade is not a deployment's work.
      *
      * Its own [AnsibleRoles], so it keeps its own marker scope: a device that connects finds these
      * markers unchanged instead of re-running an apt upgrade. A deployment applies the storage
@@ -507,6 +508,9 @@ class ServerService(
         ) {
             listOf(
                 CommonRole(sbomReport = sbomReport(server)),
+                // No tunnel is opened into a service machine, so it keeps the role's
+                // default of no port forwarding at all.
+                SshdRole(),
                 StorageRole(it.ensureDataVolumeDevice(machine.server)),
             )
         },

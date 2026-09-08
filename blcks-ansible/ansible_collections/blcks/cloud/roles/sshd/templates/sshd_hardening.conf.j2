@@ -1,0 +1,25 @@
+# Managed by the blcks.cloud.sshd role. Changes here are replaced on the next run.
+#
+# Included from the first line of /etc/ssh/sshd_config, and sshd keeps the first
+# value it reads for a keyword, so these win over the file of the vendor.
+
+# Only these accounts may log in, whatever else the machine carries. The first is
+# the one the run connects as, which the role never leaves out.
+AllowUsers {{ sshd_allow_users | join(' ') }}
+
+PermitRootLogin {{ {True: 'yes', False: 'no'}.get(sshd_permit_root_login, sshd_permit_root_login) }}
+PubkeyAuthentication yes
+PasswordAuthentication {{ 'yes' if sshd_password_authentication | bool else 'no' }}
+KbdInteractiveAuthentication {{ 'yes' if sshd_kbd_interactive_authentication | bool else 'no' }}
+PermitEmptyPasswords no
+
+X11Forwarding {{ 'yes' if sshd_x11_forwarding | bool else 'no' }}
+AllowAgentForwarding {{ 'yes' if sshd_allow_agent_forwarding | bool else 'no' }}
+AllowTcpForwarding {{ {True: 'yes', False: 'no'}.get(sshd_allow_tcp_forwarding, sshd_allow_tcp_forwarding) }}
+
+MaxAuthTries {{ sshd_max_auth_tries }}
+LoginGraceTime {{ sshd_login_grace_time }}
+MaxStartups {{ sshd_max_startups }}
+{% if sshd_per_source_penalties_supported | bool %}
+PerSourcePenalties yes
+{% endif %}

@@ -7,6 +7,12 @@
   gather_facts: true
 
   roles:
+    # Key-only logins, one account, no forwarding the host does not need. "local"
+    # rather than the role's "no": the log store UI is reached with `ssh -L` into
+    # the loopback port vmauth listens on (`env:<env>:logs:ui`).
+    - role: blcks.cloud.sshd
+      vars:
+        sshd_allow_tcp_forwarding: local
     # The storage role declares no default for the roots, so they are stated here.
     # This playbook is the one caller with no Kotlin in front of it; everything
     # else takes them from StorageConstants, which is what these two mirror.
@@ -177,6 +183,13 @@
         - "'Could not find the requested service' not in (caddy_restart.msg | default(''))"
 
   roles:
+    # As on the logs server. "local" rather than the role's "no": the keycloak admin
+    # port is only bound to this machine's loopback and is reached with `ssh -L`
+    # (`env:<env>:keycloak:tunnel`), which is also how the config stack manages the
+    # realm.
+    - role: blcks.cloud.sshd
+      vars:
+        sshd_allow_tcp_forwarding: local
     # The roots, as above - the role declares no default for either.
     - role: blcks.cloud.storage
       vars:

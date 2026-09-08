@@ -1,0 +1,91 @@
+---
+- name: Ensure the target is a Debian-family system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      the sshd role only supports Debian-family systems
+      (found {{ ansible_facts['os_family'] | default('unknown') }})
+
+# The account this run connects as, which is always permitted - see the defaults.
+# ansible_user is what the inventory dials with, and holds whether or not the play
+# escalates; the gathered account is the fallback for a run that names none.
+- name: Read the account the run connects as
+  ansible.builtin.set_fact:
+    sshd_login_account: >-
+      {{ sshd_login_user if (sshd_login_user | length > 0)
+         else (ansible_user | default(ansible_facts['user_id'])) }}
+
+# Without it the role would write a list that refuses the connection it is being
+# applied over, and the machine is only reachable that way.
+- name: Ensure the connecting account is known
+  ansible.builtin.assert:
+    that:
+      - sshd_login_account | length > 0
+    fail_msg: >-
+      the account this run connects as could not be read, so the drop-in would lock
+      the machine out; set sshd_login_user
+
+# The Kotlin role wrapper can only pass string variables, so a caller from there
+# hands the extra accounts over as JSON; a playbook passes a plain list.
+- name: Build the list of accounts that may log in
+  ansible.builtin.set_fact:
+    sshd_allow_users: >-
+      {{ ([sshd_login_account] + ((sshd_allow_users_extra | from_json)
+         if sshd_allow_users_extra is string else sshd_allow_users_extra)) | unique }}
+
+- name: Harden the ssh daemon
+  become: true
+  block:
+    # The drop-in only counts because sshd_config includes the directory. Without
+    # that line the file would be written, nothing would read it, and the run would
+    # report the machine as hardened.
+    - name: Read the ssh daemon configuration of the vendor
+      ansible.builtin.slurp:
+        src: /etc/ssh/sshd_config
+      register: sshd_vendor_config
+
+    - name: Ensure the vendor configuration includes the drop-in directory
+      vars:
+        sshd_include_lines: >-
+          {{ (sshd_vendor_config.content | b64decode).splitlines() | map('trim')
+             | select('match', 'Include\s+' ~ (sshd_dropin_dir | regex_escape) ~ '/\*\.conf')
+             | list }}
+      ansible.builtin.assert:
+        that:
+          - sshd_include_lines | length > 0
+        fail_msg: >-
+          /etc/ssh/sshd_config does not include {{ sshd_dropin_dir }}/*.conf, so the
+          drop-in this role writes would have no effect
+
+    # PerSourcePenalties is not a keyword before OpenSSH 9.8, and sshd refuses to
+    # start on a keyword it does not know. `sshd -V` writes the banner to stderr.
+    - name: Read the version of the ssh daemon
+      ansible.builtin.command: /usr/sbin/sshd -V
+      changed_when: false
+      # sshd -V exits non-zero on the releases that answer it, and is an unknown
+      # option on the older ones; the banner is what is read, not the status.
+      failed_when: false
+      register: sshd_version
+
+    - name: Note whether the ssh daemon can rate-limit by source
+      ansible.builtin.set_fact:
+        sshd_per_source_penalties_supported: >-
+          {{ sshd_per_source_penalties
+             and (sshd_version.stderr ~ sshd_version.stdout) is search('OpenSSH_\d')
+             and ((sshd_version.stderr ~ sshd_version.stdout)
+                  | regex_search('OpenSSH_(\d+\.\d+)', '\1') | first
+                  is version(sshd_per_source_penalties_min_version, '>=')) }}
+
+    # Validated as a configuration of its own before it replaces the running one:
+    # a file sshd refuses leaves the machine with a daemon that will not restart,
+    # and this machine is only reachable over ssh.
+    - name: Write the ssh daemon drop-in
+      ansible.builtin.template:
+        src: sshd_hardening.conf.j2
+        dest: "{{ sshd_dropin_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Reload the ssh daemon

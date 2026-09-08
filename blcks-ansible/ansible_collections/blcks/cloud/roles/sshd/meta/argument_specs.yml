@@ -1,0 +1,105 @@
+---
+argument_specs:
+  main:
+    short_description: Tighten the ssh daemon of a Debian host.
+    description:
+      - >-
+        Writes a drop-in below C(/etc/ssh/sshd_config.d/) that replaces the defaults
+        of the vendor. It gives key-only authentication, a named list of accounts, no
+        agent or X11 forwarding, a short grace time and few tries, and sshd's own rate
+        limit for a source that keeps failing.
+      - The keywords of the drop-in win over the file of the vendor, because that
+        file includes the directory in its first line and sshd keeps the first value
+        it reads for a keyword. The role asserts the include is there.
+      - The drop-in is validated with C(sshd -t) before it replaces the running
+        configuration, and the daemon is reloaded rather than restarted, so the
+        connection the run is made over survives.
+    options:
+      sshd_allow_users_extra:
+        type: raw
+        default: []
+        description:
+          - The accounts that may log in beside the one the run connects as.
+            Everything else on the machine is refused before a key is checked.
+          - The connecting account is always permitted and is not named here. The role
+            reloads the daemon over that connection, so a list without it would lock
+            the next run out - and it is root on a hetzner machine and debian on a
+            libvirt one, which no call site should have to know.
+          - A caller from Kotlin hands this over as JSON, because a role variable there
+            can only be a string; a playbook passes a plain list.
+      sshd_login_user:
+        type: str
+        default: ""
+        description: >-
+          Overrides the connecting account, for a run that dials with one account and
+          has to permit another. Empty reads it from C(ansible_user), and from the
+          gathered account for a run that names none.
+      sshd_permit_root_login:
+        type: str
+        default: prohibit-password
+        choices:
+          - "yes"
+          - prohibit-password
+          - forced-commands-only
+          - "no"
+        description: >-
+          How root may log in. The login account of a blcks-managed machine is root,
+          so the default permits it by key and refuses it by password.
+      sshd_password_authentication:
+        type: bool
+        default: false
+        description: >-
+          Whether a password is accepted. Off, so a password set by hand or by a
+          package does not turn the guessing attempts into a way in.
+      sshd_kbd_interactive_authentication:
+        type: bool
+        default: false
+        description: >-
+          Whether keyboard-interactive authentication is accepted. Off, because it is
+          the second way a password reaches sshd.
+      sshd_x11_forwarding:
+        type: bool
+        default: false
+        description: Whether a session may forward X11. No server here has a use for it.
+      sshd_allow_agent_forwarding:
+        type: bool
+        default: false
+        description: >-
+          Whether a session may forward its ssh agent. Off, because it would put the
+          keys of whoever connects within reach of the machine.
+      sshd_allow_tcp_forwarding:
+        type: str
+        default: "no"
+        choices:
+          - "yes"
+          - "no"
+          - local
+          - remote
+        description: >-
+          Which port forwarding a session may ask for. Off by default, because a
+          machine that carries no tunnel needs none. C(local) permits C(ssh -L) and
+          refuses C(ssh -R); it is what the controller and the logs server set, so the
+          tooling reaches the keycloak admin port and the log store UI.
+      sshd_max_auth_tries:
+        type: int
+        default: 3
+        description: How many authentication attempts one connection gets.
+      sshd_login_grace_time:
+        type: int
+        default: 30
+        description: >-
+          Seconds a connection may stay unauthenticated before sshd drops it.
+      sshd_max_startups:
+        type: str
+        default: "10:30:60"
+        description: >-
+          Unauthenticated connections held at once, as C(start:rate:full): refuse at
+          10, at random from 10 up, always at 60.
+      sshd_per_source_penalties:
+        type: bool
+        default: true
+        description: >-
+          Whether a source that fails, or that disconnects before authenticating, is
+          refused for a growing period. The keyword needs OpenSSH 9.8 or later; on an
+          older daemon the role leaves it out rather than writing a configuration the
+          daemon refuses.

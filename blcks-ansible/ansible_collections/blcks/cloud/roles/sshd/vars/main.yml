@@ -1,0 +1,8 @@
+---
+# Debian's sshd_config includes this directory in its first line, and sshd takes
+# the first value it is given for a keyword. So a keyword written here wins over
+# the same keyword in the file of the vendor, whatever that file says.
+sshd_dropin_dir: /etc/ssh/sshd_config.d
+sshd_dropin_file: /etc/ssh/sshd_config.d/50-blcks.conf
+# The first release with PerSourcePenalties.
+sshd_per_source_penalties_min_version: "9.8"

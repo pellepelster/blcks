@@ -6,6 +6,9 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
 
 - [`common`](roles/common/README.md) - base setup for Debian hosts; keeps the
   system up to date.
+- [`sshd`](roles/sshd/README.md) - tightens the ssh daemon of a host with a
+  drop-in: key-only logins, one named list of accounts, no forwarding it does
+  not need, and sshd's own rate limit for a source that keeps failing.
 - [`storage`](roles/storage/README.md) - mounts a block device as the host's
   storage volume; never overwrites an existing filesystem.
 - [`docker_quadlet`](roles/docker_quadlet/README.md) - deploys container images

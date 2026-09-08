@@ -1,0 +1,39 @@
+---
+# Which accounts may log in at all. Everything else on the machine - a service
+# user, a system account a package brings - is refused before a key is ever
+# checked.
+#
+# The account the run connects as is always one of them and is not named here: the
+# role runs over that connection and reloads the daemon while it does, so a list
+# without it would lock the next run out. It is root on a hetzner machine and
+# debian on a libvirt one, and no call site should have to know which. Name any
+# further account here.
+sshd_allow_users_extra: []
+# Overrides the account read from the connection, for a run that dials with one
+# account and has to permit another. Empty takes it from the connection.
+sshd_login_user: ""
+# Key only. The machines carry no password for any account, and this keeps that
+# true after a package or a person sets one.
+sshd_permit_root_login: prohibit-password
+sshd_password_authentication: false
+sshd_kbd_interactive_authentication: false
+# Forwarding, off by default. Agent forwarding puts the agent of whoever connects
+# within reach of the machine, X11 forwarding has no use on a server, and a
+# machine that carries no tunnel needs no port forwarding either. The two hosts
+# that do carry one - the keycloak admin port on the controller, the log store UI
+# on the logs server, both reached with `ssh -L` - set "local" for themselves; see
+# the site playbook.
+sshd_x11_forwarding: false
+sshd_allow_agent_forwarding: false
+sshd_allow_tcp_forwarding: "no"
+# How much guessing one connection gets, and how long it may stay unauthenticated.
+sshd_max_auth_tries: 3
+sshd_login_grace_time: 30
+# Unauthenticated connections held at once: refuse at 10, at random from 10 up,
+# always at 60. This is what stops a flood from filling the slots.
+sshd_max_startups: "10:30:60"
+# sshd's own rate limit (OpenSSH 9.8 and later): a source that fails, or that
+# disconnects before authenticating, is refused for a growing period. It is what
+# this role has in place of fail2ban, which needs a host firewall the machines do
+# not have yet. Skipped on an sshd too old for it.
+sshd_per_source_penalties: true

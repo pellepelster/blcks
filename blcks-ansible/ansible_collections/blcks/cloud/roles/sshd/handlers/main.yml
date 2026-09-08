@@ -1,0 +1,10 @@
+---
+# Reloaded, not restarted: a restart drops the connection this run is being made
+# over, and the reload is enough for sshd to read the new configuration. Sessions
+# that are already open keep the settings they were accepted with; the next login
+# gets the new ones.
+- name: Reload the ssh daemon
+  become: true
+  ansible.builtin.systemd:
+    name: ssh.service
+    state: reloaded

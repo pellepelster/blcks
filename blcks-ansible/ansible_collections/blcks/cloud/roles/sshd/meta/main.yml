@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: sshd
+  author: Solidblocks
+  description: Tighten the ssh daemon of a blcks-managed Debian host.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+  galaxy_tags:
+    - debian
+    - security
+    - ssh
+dependencies: []
