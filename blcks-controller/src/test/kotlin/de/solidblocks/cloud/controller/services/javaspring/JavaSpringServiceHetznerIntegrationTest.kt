@@ -68,6 +68,7 @@ import java.time.Duration.ofSeconds
 )
 @Import(RealSecurityTestConfiguration::class)
 @Tag("integration")
+@Tag("hetzner")
 @ExtendWith(ModelTestbedExtension::class)
 class JavaSpringServiceHetznerIntegrationTest
     @Autowired
