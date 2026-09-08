@@ -3,6 +3,7 @@ package de.solidblocks.cloud.model.serviceenvironments
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.kotest.assertions.throwables.shouldThrow
@@ -55,12 +56,13 @@ class ServiceEnvironmentsRepositoryTest
         fun `a service has one pair per environment it was deployed into`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
             val other =
-                modelTestbed.environmentsRepository.create(
-                    tenant = fixture.tenant.id,
-                    name = "staging",
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = fixture.tenant.id,
+                        name = "staging",
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             repository.create(fixture.service.id, fixture.environment.id, adminPermissions())
             repository.create(fixture.service.id, other.id, adminPermissions())

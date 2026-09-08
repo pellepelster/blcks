@@ -15,6 +15,7 @@ import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
+import de.solidblocks.cloud.model.environments.EnvironmentsRepository
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
 import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -135,6 +136,9 @@ class TenantsRepository(
                 .where(
                     ENVIRONMENTS.TENANT
                         .`in`(ids)
+                        // a deleted environment is not one of the tenant's any more, and its name
+                        // may already be carried by the one that took it over
+                        .and(EnvironmentsRepository.ACTIVE)
                         .and(
                             createPermissionConditions(
                                 permissions.permissions,

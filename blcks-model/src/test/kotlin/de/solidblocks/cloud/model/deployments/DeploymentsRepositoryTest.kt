@@ -8,6 +8,7 @@ import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
+import de.solidblocks.cloud.model.extension.created
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -168,7 +169,13 @@ class DeploymentsRepositoryTest
         fun `create refuses a service that has no pair in the environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val other =
-                modelTestbed.environmentsRepository.create(fixture.tenant.id, randomName("environment"), false, adminPermissions())
+                modelTestbed.environmentsRepository
+                    .create(
+                        fixture.tenant.id,
+                        randomName("environment"),
+                        false,
+                        adminPermissions(),
+                    ).created()
 
             shouldThrow<IllegalStateException> {
                 repository.create(fixture.service.id, other.id, adminPermissions(), version = 0)
@@ -440,12 +447,13 @@ class DeploymentsRepositoryTest
                 modelTestbed.servicesRepository.create(groupB.id, randomName("service"), "docker", adminPermissions())
 
             val environment =
-                modelTestbed.environmentsRepository.create(
-                    tenant = tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
+                modelTestbed.environmentsRepository
+                    .create(
+                        tenant = tenant.id,
+                        name = randomName("environment"),
+                        publicDefault = false,
+                        permissions = adminPermissions(),
+                    ).created()
 
             modelTestbed.serviceEnvironmentsRepository.create(serviceA.id, environment.id, adminPermissions())
             modelTestbed.serviceEnvironmentsRepository.create(serviceB.id, environment.id, adminPermissions())

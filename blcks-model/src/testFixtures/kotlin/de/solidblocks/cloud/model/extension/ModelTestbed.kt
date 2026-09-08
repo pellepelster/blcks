@@ -113,12 +113,13 @@ class ModelTestbed(
     fun tenantFixture(): TenantFixture {
         val tenant = tenantsRepository.create(randomName("tenant"), adminPermissions())
         val environment =
-            environmentsRepository.create(
-                tenant = tenant.id,
-                name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
-                publicDefault = true,
-                permissions = adminPermissions(),
-            )
+            environmentsRepository
+                .create(
+                    tenant = tenant.id,
+                    name = ModelConstants.DEFAULT_ENVIRONMENT_NAME,
+                    publicDefault = true,
+                    permissions = adminPermissions(),
+                ).created()
 
         return TenantFixture(tenantsRepository.get(tenant.id, adminPermissions())!!, environment)
     }
