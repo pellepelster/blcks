@@ -101,8 +101,8 @@ class PagesE2ETest {
         screenshots.capture(page, "page-wizard")
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Create service")).click()
 
-        // the wizard returns to the overview once the service exists
-        page.waitForURL("**/home")
+        // the wizard opens the service it created once it exists
+        page.waitForURL("**/services/pages/**")
         screenshots.capture(page, "page-created")
     }
 
