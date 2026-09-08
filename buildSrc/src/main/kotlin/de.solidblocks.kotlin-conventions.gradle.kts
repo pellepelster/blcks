@@ -56,6 +56,11 @@ tasks.test {
 		if (!project.hasProperty("includeE2E") && System.getenv("TEST_INCLUDE_E2E") == null) {
 			excludeTags("e2e")
 		}
+		// hetzner-tagged tests bill a real cloud account and need the dev stack's log
+		// store tunnelled, so including the integration tests is not enough to opt in
+		if (!project.hasProperty("includeHetzner") && System.getenv("TEST_INCLUDE_HETZNER") == null) {
+			excludeTags("hetzner")
+		}
 	}
 
     environment("AWS_REGION", "eu-central-1")

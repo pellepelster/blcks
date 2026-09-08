@@ -176,3 +176,6 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 * Tests needing more than Postgres - Playwright e2e (`blcks-e2e`), qemu/libvirt VM tests - are `@Tag("integration")` and
   excluded from `test`/`check` (opt in with `-PincludeIntegration` or `TEST_INCLUDE_INTEGRATION=1`). **Never run
   integration-tagged tests to verify changes**; use the unit/repository/service tests.
+* Tests that make machines at Hetzner Cloud carry `@Tag("hetzner")` too, and stay excluded when the integration tests
+  are included, because they bill a real account and read back through a tunnel into the dev stack. Opt in with
+  `-PincludeHetzner` or `TEST_INCLUDE_HETZNER=1`, which `mise dev:controller:test:integration:hetzner` sets.
