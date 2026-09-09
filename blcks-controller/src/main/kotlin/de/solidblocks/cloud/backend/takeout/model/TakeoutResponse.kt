@@ -3,6 +3,7 @@ package de.solidblocks.cloud.backend.takeout.model
 import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import java.time.Instant
+import java.util.UUID
 
 /**
  * A takeout and where it got to. The archive itself is fetched separately; [status] says
@@ -40,8 +41,8 @@ data class TakeoutResponse(
  * out when the service runs in a single environment; with several, the request says which.
  */
 data class CreateTakeoutRequest(
-    val service: String? = null,
-    val deployment: String? = null,
+    val service: UUID? = null,
+    val deployment: UUID? = null,
     /** The name of the environment to export, for a service that runs in more than one. */
     val environment: String? = null,
 )

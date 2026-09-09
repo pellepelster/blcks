@@ -62,20 +62,16 @@ class TakeoutsController(
                     )
 
                 request.deployment != null ->
-                    takeoutService.request(DeploymentId(uuid(request.deployment)), principal.permissions())
+                    takeoutService.request(DeploymentId(request.deployment), principal.permissions())
 
                 request.service != null ->
-                    takeoutService.request(ServiceId(uuid(request.service)), request.environment, principal.permissions())
+                    takeoutService.request(ServiceId(request.service), request.environment, principal.permissions())
 
                 else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name the service or the deployment to export")
             }
 
         return takeout.toResponse(takeoutService.expiresAt(takeout))
     }
-
-    private fun uuid(value: String) =
-        runCatching { UUID.fromString(value) }.getOrNull()
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'$value' is not a valid id")
 
     /**
      * Every takeout the caller may see, or those of one [service] or one [deployment]. A service's
