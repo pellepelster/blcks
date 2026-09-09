@@ -23,6 +23,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.time.Instant
 
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
@@ -146,7 +147,31 @@ class AnsibleDockerQuadletTest {
         // WantedBy=, since a generated unit can never be systemctl enabled.
         val rebooted = testbed.reboot(vm)
 
-        get(rebooted.ip).statusCode() shouldBe 200
+        awaitGet(rebooted.ip).statusCode() shouldBe 200
+    }
+
+    /**
+     * [get], polled until the machine answers.
+     *
+     * `reboot` comes back when the machine takes an ssh connection again, which is before podman
+     * has started the container systemd generated the unit for. A single request there is a race
+     * with the boot rather than a test of what the role did.
+     */
+    private fun awaitGet(ip: String): HttpResponse<String> {
+        val deadline = Instant.now().plus(BOOT_TIMEOUT)
+
+        while (Instant.now().isBefore(deadline)) {
+            val response = runCatching { get(ip) }.getOrNull()
+
+            if (response != null) {
+                return response
+            }
+
+            Thread.sleep(BOOT_POLL_MILLIS)
+        }
+
+        // uncaught, so a machine that never answers fails with the reason rather than a timeout
+        return get(ip)
     }
 
     @Test
@@ -187,5 +212,12 @@ class AnsibleDockerQuadletTest {
         )
 
         get(vm.ip).body() shouldContain "changed"
+    }
+
+    companion object {
+        /** How long a machine has to answer after a boot; podman starts the container in it. */
+        private val BOOT_TIMEOUT: Duration = Duration.ofMinutes(2)
+
+        private const val BOOT_POLL_MILLIS = 2000L
     }
 }
