@@ -37,6 +37,8 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
+import de.solidblocks.core.tenant.TenantDeletable
+import de.solidblocks.core.tenant.TenantDeletionStages
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -81,7 +83,7 @@ class DeploymentService(
     private val deploymentSecretService: DeploymentSecretService,
     private val deploymentsConfiguration: SolidblocksDeploymentsConfiguration,
     private val providerCredentialsService: ProviderCredentialsService,
-) {
+) : TenantDeletable {
     private val logger = KotlinLogging.logger {}
 
     companion object {
@@ -366,10 +368,11 @@ class DeploymentService(
     fun requestDeletion(
         id: DeploymentId,
         permissions: ResourcePermissions,
+        ignoreLinks: Boolean = false,
     ): DeploymentEntity? {
         val deployment = deploymentsRepository.get(id, permissions) ?: return null
 
-        when (deploymentsRepository.requestDeletion(id, permissions)) {
+        when (deploymentsRepository.requestDeletion(id, permissions, ignoreLinks = ignoreLinks)) {
             DeploymentDeletionResult.NotFound -> return null
             DeploymentDeletionResult.NotActive ->
                 refuse(ErrorCodes.DEPLOYMENT_NOT_ACTIVE, "${deployment.logText()} is superseded or deleted, there is nothing to undeploy")
@@ -391,13 +394,48 @@ class DeploymentService(
                 "in ${deployment.environment.logText()}",
         )
 
+        startDestroy(deployment)
+
+        return deploymentsRepository.get(id, permissions)
+    }
+
+    /**
+     * Hands a deployment whose delete request is recorded from its diff, apply and health check
+     * jobs to [DeploymentDestroyJob]. The request is written first, and in another transaction, so
+     * a failed stop cannot lose it. The stop is best effort, with
+     * [DeploymentDiffJob.isDeletionRequested] as the backstop.
+     */
+    private fun startDestroy(deployment: DeploymentEntity) {
         if (!jobManager.stopAndDeleteAllJobsForEntity(deployment)) {
             logger.warn { "a job of ${deployment.logText()} outlived the stop, it retires itself on its next run" }
         }
         jobManager.createAndScheduleJobNow(deployment, DeploymentDestroyJob::class.java, deploymentsConfiguration.diffCheckInterval)
-
-        return deploymentsRepository.get(id, permissions)
     }
+
+    override val what = "deployments"
+
+    override val stage = TenantDeletionStages.DEPLOYMENTS
+
+    /**
+     * Asks for the undeploy of every deployment the tenant still runs, for the tenant delete.
+     *
+     * The links of the tenant are ignored, because every service that reads them goes as well (see
+     * [DeploymentsRepository.requestDeletion]). A deployment a takeout still holds back is left for
+     * the next run of the tenant's destroy job; the takeout stage goes first, so that is the
+     * takeout an export started after the tenant delete was asked for.
+     */
+    override fun requestDeletion(tenant: TenantId): Int =
+        deploymentsRepository
+            .activeDeployments(tenant, adminPermissions())
+            .filter { it.deletionRequested == null }
+            .count { deployment ->
+                runCatching { requestDeletion(deployment.id, adminPermissions(), ignoreLinks = true) != null }
+                    .onFailure { logger.info { "no delete requested for ${deployment.logText()}: ${it.message}" } }
+                    .getOrDefault(false)
+            }
+
+    /** Done once no deployment of the tenant is active; a deleted one keeps its row as history. */
+    override fun isDeleted(tenant: TenantId) = deploymentsRepository.activeDeployments(tenant, adminPermissions()).isEmpty()
 
     /**
      * Records that the delete went through and starts the destroy of the machines it leaves

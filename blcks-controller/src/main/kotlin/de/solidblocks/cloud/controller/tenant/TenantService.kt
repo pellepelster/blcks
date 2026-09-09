@@ -17,10 +17,12 @@ import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.tenants.TenantDeletionResult
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantPurgeRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import de.solidblocks.core.tenant.TenantDataManager
+import de.solidblocks.core.tenant.TenantDeletable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -38,6 +40,9 @@ class TenantService(
     private val purgeRepository: TenantPurgeRepository,
     // every system that stores tenant data outside the database; see the wipe below
     private val tenantDataManagers: List<TenantDataManager>,
+    // every family of entities below a tenant; see the delete request below. Lazy, because the
+    // families are the entity services and one of them reaches back into this one.
+    @param:Lazy private val tenantDeletables: List<TenantDeletable>,
     // reaches back into the service layer, which collects the service managers
     @Lazy private val caddyProxyManager: CaddyProxyManager,
 ) {
@@ -128,17 +133,37 @@ class TenantService(
             return false
         }
 
-        val failed =
-            tenantDataManagers.filterNot { manager ->
-                // both keys: each system stores its data under one of them, and a failing
-                // one must not stop the rest from removing what they can
-                val byResourceId = manager.deleteTenantData(tenant.resourceId)
-                val byName = manager.deleteTenantData(name)
-                byResourceId && byName
+        wipe(tenant)
+        return true
+    }
+
+    /**
+     * Removes everything the tenant has and then the tenant: what every [TenantDataManager] stores
+     * outside the database, then the database graph and the scheduled jobs.
+     *
+     * The external data goes first, because a retry needs the rows to find it again. Anything that
+     * cannot be removed fails the wipe, which leaves the tenant intact and re-runnable.
+     *
+     * `deleted` is recorded between the two, so a wipe that fails at the purge is retried without
+     * asking the data managers again. Both halves are idempotent even so, and the purge takes the
+     * row this mark is on with it.
+     */
+    private fun wipe(tenant: TenantEntity) {
+        if (tenant.deleted == null) {
+            val failed =
+                tenantDataManagers.filterNot { manager ->
+                    // both keys: each system stores its data under one of them, and a failing
+                    // one must not stop the rest from removing what they can
+                    val byResourceId = manager.deleteTenantData(tenant.resourceId)
+                    val byName = manager.deleteTenantData(tenant.name)
+                    byResourceId && byName
+                }
+
+            check(failed.isEmpty()) {
+                "${failed.map { it.system }} did not remove everything, keeping ${tenant.logText()} so the wipe can be retried"
             }
 
-        check(failed.isEmpty()) {
-            "${failed.map { it.system }} did not remove everything, keeping ${tenant.logText()} so the wipe can be retried"
+            repository.markDeleted(tenant.id)
         }
 
         // The data is gone by now, so a purge that fails leaves a row whose blobs are missing. The
@@ -157,8 +182,69 @@ class TenantService(
 
         // the tenant's page sites disappear from the proxy
         caddyProxyManager.reconcile()
+    }
 
-        return true
+    /**
+     * Records that the delete of the tenant was asked for and answers the row as it is now. Null
+     * when [permissions] cannot see it. Asking twice is not an error; the request stands.
+     *
+     * Nothing is removed here. The diff and health check jobs are stopped, [TenantDestroyJob] takes
+     * their place, and that job takes the tenant apart family by family before it wipes it. The
+     * stop is best effort, and the job rebuild at start is the backstop.
+     */
+    fun requestDeletion(
+        name: TenantName,
+        permissions: ResourcePermissions,
+    ): TenantEntity? {
+        val tenant = repository.get(name, permissions) ?: return null
+
+        when (repository.requestDeletion(tenant.id, permissions)) {
+            TenantDeletionResult.NotFound -> return null
+            TenantDeletionResult.NotActive ->
+                throw IllegalStateException("${tenant.logText()} is already wiped, only its purge is left")
+            TenantDeletionResult.AlreadyRequested -> return tenant
+            TenantDeletionResult.Requested -> {}
+        }
+
+        // "account" and not the glossary's "tenant": the activity log is read by the tenant.
+        activityLogService.log(
+            tenant,
+            ActivityLogSeverity.warning,
+            "delete requested for account '${tenant.name.name}'",
+        )
+
+        if (!jobManager.stopAndDeleteAllJobsForEntity(tenant)) {
+            logger.warn { "a job of ${tenant.logText()} outlived the stop, it retires itself on its next run" }
+        }
+        jobManager.createAndScheduleJobNow(tenant, TenantDestroyJob::class.java, tenantsConfiguration.diffCheckInterval)
+
+        return repository.get(tenant.id, permissions)
+    }
+
+    /**
+     * One step of the delete of [tenant], for [TenantDestroyJob]: the family that is next in the
+     * delete order is asked to start, or the tenant is wiped once every family is done.
+     *
+     * One family per run. Each of them hands its entities to their own destroy jobs, which take
+     * minutes, so there is nothing to gain from asking the next family in the same run. A family
+     * that refuses part of its entities is asked again on the next run.
+     */
+    fun advanceDeletion(tenant: TenantEntity) {
+        val families = tenantDeletables.sortedBy { it.stage }
+        require(families.map { it.stage }.distinct().size == families.size) {
+            "two families share a stage: ${families.map { "${it.what}=${it.stage}" }}"
+        }
+
+        // A tenant marked deleted is through the families already; only its purge is left.
+        val waiting = if (tenant.deleted == null) families.firstOrNull { !it.isDeleted(tenant.id) } else null
+
+        if (waiting != null) {
+            val requested = waiting.requestDeletion(tenant.id)
+            logger.info { "${tenant.logText()} waits for its ${waiting.what}, asked for the delete of $requested of them" }
+            return
+        }
+
+        wipe(tenant)
     }
 
     fun list(permissions: ResourcePermissions): List<TenantEntity> = repository.list(permissions)
@@ -168,6 +254,14 @@ class TenantService(
 
     private fun createJobs(tenant: TenantEntity) {
         logger.info { "creating jobs for ${tenant.logText()}" }
+
+        // While it is being deleted, a diff would report a tenant that is on its way out as ok.
+        // A tenant already marked deleted takes it too: its purge is what is left to retry.
+        if (tenant.deletionRequested != null) {
+            jobManager.createAndScheduleJob(tenant, TenantDestroyJob::class.java, tenantsConfiguration.diffCheckInterval)
+            return
+        }
+
         jobManager.createAndScheduleJob(
             tenant,
             TenantDiffJob::class.java,

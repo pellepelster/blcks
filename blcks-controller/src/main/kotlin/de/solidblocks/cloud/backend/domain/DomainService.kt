@@ -19,6 +19,8 @@ import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.core.tenant.TenantDeletable
+import de.solidblocks.core.tenant.TenantDeletionStages
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
@@ -30,7 +32,7 @@ class DomainService(
     private val jobManager: JobManager,
     private val activityLogService: ActivityLogService,
     private val domainsConfiguration: SolidblocksDomainsConfiguration,
-) {
+) : TenantDeletable {
     private val logger = KotlinLogging.logger {}
 
     fun validate(name: String) = validateDomainName(name)
@@ -172,6 +174,27 @@ class DomainService(
         code: ErrorCodes,
         message: String,
     ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
+
+    override val what = "domains"
+
+    override val stage = TenantDeletionStages.DOMAINS
+
+    /**
+     * Deletes every domain of the tenant, for the tenant delete. A domain a service still serves
+     * is left for the next run of the tenant's destroy job; the services go before the domains,
+     * and the delete of a service takes its assignments with it.
+     *
+     * A domain is deleted for good, not soft-deleted, so this is what the count reports.
+     */
+    override fun requestDeletion(tenant: TenantId): Int =
+        repository.list(tenant, adminPermissions()).count { domain ->
+            runCatching { delete(domain.id, adminPermissions()) }
+                .onFailure { logger.info { "${domain.logText()} not deleted: ${it.message}" } }
+                .getOrDefault(false)
+        }
+
+    /** Done once no domain of the tenant is left. */
+    override fun isDeleted(tenant: TenantId) = repository.list(tenant, adminPermissions()).isEmpty()
 
     /** Takes the domain off the service and environment it was assigned to. */
     @Transactional

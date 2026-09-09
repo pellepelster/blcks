@@ -150,8 +150,8 @@ environment again. That deployment is a first deployment again: it names a serve
 type and brings a machine. It waits for the machine of the deleted deployment to
 be destroyed, because the two would carry the same name.
 
-**delete request** - A request to remove a deployment, a server or an
-environment, recorded on the row itself so it survives a restart. The entity's
+**delete request** - A request to remove a deployment, a server, an environment
+or a tenant, recorded on the row itself so it survives a restart. The entity's
 diff, apply and health check jobs stop and its destroy job takes over; the
 destroy job repeats until every resource it can remove is gone and then records
 that the delete is complete. An entity whose delete was requested is still
@@ -162,6 +162,7 @@ yet complete.
 A tenant makes the request for a deployment, for a server of its own, or for an
 environment. blcks makes it for the machine that an undeploy leaves without a
 deployment, in the same transaction that records the delete of the deployment.
+An administrator makes it for a tenant.
 
 While a deployment of a service in an environment is deleted, blcks refuses a new
 deployment of that service in that environment. The refusal starts with the delete
@@ -173,6 +174,23 @@ on it; an environment delete is refused while it holds a server or a deployed
 service. Each refusal names what has to go first. An undeploy keeps the order by
 itself: it asks for the delete of the machine only after the deployment is
 deleted.
+
+A tenant goes after everything it holds. Its destroy job keeps the order for it:
+it asks one family of entities at a time to start its delete - the deployments,
+then the services, then the servers, then the domains, then the environments -
+and asks the next family only when the one before it is done.
+
+**tenant delete** - The removal of a tenant and everything below it. The delete
+request starts it, the destroy job of the tenant takes the families of entities
+apart in the delete order, and the wipe closes it.
+
+**wipe** - The last step of a tenant delete: what every system stores for the
+tenant outside the database goes, then the rows of the tenant go in one
+transaction, then its scheduled jobs. The tenant does not exist after it. A wipe
+that fails leaves the tenant in place and is repeated by the next run of the
+destroy job. An administrator can wipe a tenant on its own, without a delete
+request; what the tenant provisioned then stays at its providers, because the
+rows that could find it go with the tenant.
 
 **server** - A machine at a provider. A service environment owns the servers its
 service runs on, one for each placement slot, and a server belongs to one service

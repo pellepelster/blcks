@@ -432,11 +432,18 @@ class DeploymentsRepository(
      * [create] uses. A link being written waits on the service, which it holds `FOR KEY SHARE`
      * (see [ServicesRepository.lockCurrent]); a takeout insert and a superseding [create] wait on
      * the deployment. So none of them arrives between the checks and the write.
+     *
+     * [ignoreLinks] is for the tenant delete, which asks for every deployment of a tenant at once
+     * (see [de.solidblocks.core.tenant.TenantDeletable]). A link refuses an undeploy so that the
+     * linking service does not lose the target it reads its variables from. Every service of the
+     * tenant goes as well, so there the refusal protects nothing and only makes the order
+     * undecidable, because two services can link to each other.
      */
     @Transactional
     fun requestDeletion(
         id: DeploymentId,
         permissions: ResourcePermissions,
+        ignoreLinks: Boolean = false,
     ): DeploymentDeletionResult {
         val deployment = get(id, permissions) ?: return DeploymentDeletionResult.NotFound
 
@@ -460,7 +467,7 @@ class DeploymentsRepository(
             return DeploymentDeletionResult.TakeoutPending
         }
 
-        if (dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(deployment.service.id.uuid))) {
+        if (!ignoreLinks && dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(deployment.service.id.uuid))) {
             return DeploymentDeletionResult.Linked
         }
 
