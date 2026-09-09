@@ -53,7 +53,7 @@ class ApiExceptionHandler {
                     .toString(),
             ).body(
                 ValidationErrorResponse(
-                    listOf(ErrorMessage(ErrorCodes.RATE_LIMITED, "", RateLimitedException.MESSAGE).toResponse()),
+                    listOf(ErrorMessage(ErrorCodes.RATE_LIMITED, "", exception.message ?: RateLimitedException.MESSAGE).toResponse()),
                 ),
             )
 

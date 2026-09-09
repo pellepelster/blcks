@@ -3,7 +3,7 @@ package de.solidblocks.cloud.backend
 import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksApiAddresses
 import de.solidblocks.base.SolidblocksTakeoutConfiguration
-import de.solidblocks.cloud.backend.ratelimit.RateLimit
+import de.solidblocks.base.ratelimit.RateLimit
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.tenant.register.RegistrationProperties
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
@@ -31,6 +31,8 @@ import java.time.Duration
         "BLCKS_CONTROLLER_IP_ADDRESSES_V4=198.51.100.7",
         "solidblocks.takeout.interval=11",
         "solidblocks.takeout.retention-days=3",
+        "solidblocks.takeout.request-limit.capacity=4",
+        "solidblocks.takeout.request-limit.window=30m",
         "solidblocks.registration.rate-limit.register.capacity=7",
         "solidblocks.registration.rate-limit.register.window=2h",
     ],
@@ -69,6 +71,21 @@ class ConfigurationBindingTest
             takeout.interval shouldBe 11
             takeout.retentionDays shouldBe 3
             takeout.staleMinutes shouldBe 60
+        }
+
+        /**
+         * The same shape as a registration limit, and the same reason for testing it: two values
+         * under a name of its own, which a mistyped key binds nothing of, leaving the brake on how
+         * often a deployment may be exported at a default that looks deliberate.
+         */
+        @Test
+        fun `the takeout request limit binds under solidblocks takeout request-limit`() {
+            takeout.requestLimit shouldBe RateLimit(4, Duration.ofMinutes(30))
+        }
+
+        @Test
+        fun `the takeout request limit defaults to one export every fifteen minutes`() {
+            SolidblocksTakeoutConfiguration().requestLimit shouldBe RateLimit(1, Duration.ofMinutes(15))
         }
 
         /**

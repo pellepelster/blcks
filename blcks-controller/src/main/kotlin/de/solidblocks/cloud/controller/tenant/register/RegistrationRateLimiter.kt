@@ -73,6 +73,10 @@ class RegistrationRateLimiter(
             // names the limit and nothing about who reached it: the address of a caller and the
             // one they submitted are both PII, and the digests the limiter holds say no more
             log.info { "$endpoint refused by the $scope rate limit" }
+
+            // and no message of its own, so the answer is the same whichever of the three
+            // refused: naming one would tell an unauthenticated caller whether the address they
+            // submitted has been seen before
             throw RateLimitedException(decision.retryAfter)
         }
     }

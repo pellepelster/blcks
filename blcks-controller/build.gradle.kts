@@ -36,6 +36,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-cache")
     // the local cache everything in this application caches with; see CacheConfiguration
     implementation("com.github.ben-manes.caffeine:caffeine")
+    // the token bucket behind every rate limit, and the backend that holds the buckets in
+    // memory; see backend/ratelimit/RateLimitBuckets for what a durable backend would take
+    implementation(libs.bucket4j.core)
+    implementation(libs.bucket4j.caffeine)
     implementation("org.springframework.boot:spring-boot-starter-jooq")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9")
