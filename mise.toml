@@ -386,8 +386,14 @@ terraform apply -input=false -auto-approve
 """
 
 [tasks."env:local:base:clean"]
-description = "Stop the base stack and delete its volumes"
-run = "docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans"
+description = "Stop the base stack, delete its volumes and drop the terraform state of the databases in them"
+run = """
+docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans
+# the state describes databases that live only in the volume that just went; left
+# behind, the next apply reads it back and can refuse over a provider version the
+# state was written by
+rm -f environments/local/base/terraform.tfstate environments/local/base/terraform.tfstate.backup
+"""
 
 [tasks."env:local:core:start"]
 description = "Start the core stack: Keycloak, Caddy, Mailpit, VictoriaLogs"
@@ -407,8 +413,13 @@ terraform apply -input=false -auto-approve
 """
 
 [tasks."env:local:core:clean"]
-description = "Stop the core stack and delete its volumes"
-run = "docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans"
+description = "Stop the core stack, delete its volumes and drop the terraform state of the keycloak realm in them"
+run = """
+docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans
+# the realm and its clients live only in the volume that just went, so the state is
+# no longer about anything - see env:local:base:clean
+rm -f environments/local/core/terraform.tfstate environments/local/core/terraform.tfstate.backup
+"""
 
 [tasks."env:local:clean-start"]
 description = "Reset and start the full local environment"
