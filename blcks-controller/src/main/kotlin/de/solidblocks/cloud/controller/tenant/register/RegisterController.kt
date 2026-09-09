@@ -37,8 +37,9 @@ class RegisterController(
 ) {
     @Operation(operationId = "register")
     @PostMapping(value = ["/register"])
+    @ResponseStatus(HttpStatus.CREATED)
     @ApiResponses(
-        ApiResponse(responseCode = "200", description = "Registration succeeded"),
+        ApiResponse(responseCode = "201", description = "Registration succeeded"),
         ApiResponse(
             responseCode = "400",
             description = "Validation failed",

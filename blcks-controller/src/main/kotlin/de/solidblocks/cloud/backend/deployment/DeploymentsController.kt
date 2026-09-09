@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.io.IOException
@@ -211,8 +212,9 @@ class DeploymentsController(
      */
     @Operation(operationId = "createDeployment")
     @PostMapping(value = ["/deployments"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ResponseStatus(HttpStatus.CREATED)
     @ApiResponses(
-        ApiResponse(responseCode = "200", description = "The deployment, recorded and scheduled"),
+        ApiResponse(responseCode = "201", description = "The deployment, recorded and scheduled"),
         ApiResponse(
             responseCode = "400",
             description = "The request names a version or server type the service cannot take, or it already runs this version",
