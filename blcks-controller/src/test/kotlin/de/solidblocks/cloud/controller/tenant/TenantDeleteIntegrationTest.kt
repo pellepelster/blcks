@@ -87,9 +87,12 @@ class TenantDeleteIntegrationTest
             aws.trackBucket(name)
             aws.trackIamUser(name)
 
-            // the environment's first apply, which is what makes them
-            await withPollInterval (ofSeconds(5)) atMost (5.minutes.toJavaDuration()) until { bucketExists(name) != null }
-            iamUserExists(name).shouldNotBeNull()
+            // The environment's first apply, which is what makes them. Both, not the bucket alone:
+            // the bucket is created first and the user right after it, so a wait that ends with the
+            // bucket ends in the middle of the apply.
+            await withPollInterval (ofSeconds(5)) atMost (5.minutes.toJavaDuration()) until {
+                bucketExists(name) != null && iamUserExists(name) != null
+            }
 
             tenantService.requestDeletion(tenant.name, adminPermissions()).shouldNotBeNull()
 
