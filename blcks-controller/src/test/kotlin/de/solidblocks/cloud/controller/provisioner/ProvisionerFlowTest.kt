@@ -27,6 +27,7 @@ import de.solidblocks.cloud.controller.provisioner.mock.Resource2Lookup
 import de.solidblocks.cloud.controller.provisioner.mock.Resource2Provisioner
 import de.solidblocks.cloud.provisioner.ProvisionersRegistry
 import io.kotest.assertions.assertSoftly
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -814,6 +815,81 @@ class ProvisionerFlowTest {
             ) {
                 it.error shouldBe "wait failed for 10.0.0.1"
             }
+        }
+    }
+
+    /**
+     * A resource that says it is never removed stays, and the ones that stand on it stay with it.
+     * What stands on it is the other direction and goes as usual: the writer of a retained bucket
+     * is destroyed while the bucket is kept.
+     */
+    @Test
+    fun `a destroy keeps a resource that prevents it, and keeps what it stands on`() {
+        runBlocking {
+            val resource2Provisioner = Resource2Provisioner()
+
+            val provisioner =
+                TestableProvisioner(
+                    ProvisionersRegistry(resourceProvisioners = listOf(resource2Provisioner)),
+                )
+
+            // carrier <- kept <- dependent, with the dependency named by a lookup, as a real
+            // resource names one it did not build itself
+            val carrier = Resource2("carrier", up_to_date_or_missing)
+            val kept = Resource2("kept", up_to_date_or_missing, dependsOn = setOf(carrier.asLookup()), preventDestroy = true)
+            val dependent = Resource2("dependent", up_to_date_or_missing, dependsOn = setOf(kept.asLookup()))
+
+            provisioner.apply(listOf(carrier, kept, dependent)).shouldBeInstanceOf<Success<Unit>>()
+
+            val skipped = mutableListOf<de.solidblocks.cloud.api.resources.BaseInfrastructureResource<*>>()
+            provisioner
+                .destroy(listOf(ResourceGroup("common", listOf(carrier, kept, dependent))), TEST_LOG, skipped)
+                .shouldBeInstanceOf<Success<Unit>>()
+
+            resource2Provisioner.isDestroyed("dependent") shouldBe true
+            resource2Provisioner.isDestroyed("kept") shouldBe false
+            resource2Provisioner.isDestroyed("carrier") shouldBe false
+
+            // kept is a decision, not a resource nothing could remove
+            skipped.shouldBeEmpty()
+        }
+    }
+
+    /**
+     * The apply side of it: a diff that can only be satisfied by building the resource again writes
+     * what it can in place instead. The run goes on, because a resource that outlives its group is
+     * not a failure of the run that found it changed.
+     */
+    @Test
+    fun `an apply keeps a resource that prevents its destroy and applies it in place`() {
+        runBlocking {
+            val resource2Provisioner = Resource2Provisioner()
+            val resourceName = UUID.randomUUID().toString()
+
+            val provisioner =
+                TestableProvisioner(
+                    ProvisionersRegistry(resourceProvisioners = listOf(resource2Provisioner)),
+                )
+
+            val resource = Resource2(resourceName, force_recreate_change, preventDestroy = true)
+
+            val diffs =
+                provisioner
+                    .diff(
+                        listOf(ResourceGroup("common", listOf(resource))),
+                        { false },
+                        TEST_LOG,
+                    ).shouldBeTypeOf<Success<Map<ResourceGroup, List<ResourceDiff>>>>()
+                    .data
+
+            diffs.values.first()[0].needsRecreate() shouldBe true
+
+            provisioner
+                .apply(diffs)
+                .shouldBeTypeOf<Success<Unit>>()
+
+            resource2Provisioner.isDestroyed(resourceName) shouldBe false
+            resource2Provisioner.isApplied(resourceName) shouldBe true
         }
     }
 }

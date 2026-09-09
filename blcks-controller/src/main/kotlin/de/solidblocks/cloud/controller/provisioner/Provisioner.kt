@@ -299,6 +299,16 @@ open class Provisioner(
 
                 for (diffToDestroy in diffs.filter { it.needsRecreate() }) {
                     val resource = diffToDestroy.resource
+
+                    // The other half of [BaseInfrastructureResource.preventDestroy]: the apply goes
+                    // on and writes what it can in place, rather than removing a resource that is
+                    // meant to outlive its group or failing a run over a change nobody asked for.
+                    if (resource.preventDestroy) {
+                        logger.warn { "${resource.logText()} needs to be re-created, keeping it and applying in place" }
+                        log.warning("${resource.logText()} needs to be re-created, but it is never removed; applying in place")
+                        continue
+                    }
+
                     logger.info { "destroying ${resource.logText()}" }
                     log.info("destroying ${resource.logText()}")
 
@@ -370,6 +380,10 @@ open class Provisioner(
      * with what it depends on when that is destroyed in this run, and is otherwise skipped and
      * named in [skipped], so the caller can say what stays behind.
      *
+     * A resource that says [BaseInfrastructureResource.preventDestroy] is kept, and so is what it
+     * depends on. It is not one of [skipped]: that list is what nothing could remove, and this is
+     * what blcks would not.
+     *
      * Only a removal that was attempted and did not go through is an error, and it stops the run.
      */
     fun destroy(
@@ -392,8 +406,19 @@ open class Provisioner(
                         .filterIsInstance<BaseInfrastructureResource<*>>()
                         .reversed()
                 val destroyed = resources.filter { registry.supportsDestroy(it) }.toSet()
+                val kept = keptResources(resources)
 
                 for (resource in resources) {
+                    val keeper = kept[resource]
+                    if (keeper != null) {
+                        if (keeper == resource) {
+                            destroyLog.info("keeping ${resource.logText()}, it outlives ${resourceGroup.logText()}")
+                        } else {
+                            destroyLog.info("keeping ${resource.logText()}, ${keeper.logText()} stands on it")
+                        }
+                        continue
+                    }
+
                     if (!registry.supportsDestroy(resource)) {
                         // Decided from the plan rather than from what went through: dependents go
                         // first, so whether the carrier is really gone is only known later - and a
@@ -435,6 +460,35 @@ open class Provisioner(
 
             Success(Unit)
         }
+    }
+
+    /**
+     * The resources a destroy leaves standing, each mapped to the one that keeps it: itself when it
+     * says [BaseInfrastructureResource.preventDestroy], else the kept resource that depends on it.
+     *
+     * A kept resource keeps what it stands on, because a destroy that took that away would leave it
+     * unreachable and still paid for. The other direction is not kept: a dependent goes first, the
+     * way it does in every destroy, so the writer of a retained bucket goes and the bucket stays.
+     *
+     * A dependency is named either by the resource itself or by a lookup for it, so both forms are
+     * matched here.
+     */
+    private fun keptResources(
+        resources: List<BaseInfrastructureResource<*>>,
+    ): Map<BaseInfrastructureResource<*>, BaseInfrastructureResource<*>> {
+        val kept = mutableMapOf<BaseInfrastructureResource<*>, BaseInfrastructureResource<*>>()
+
+        for (keeper in resources.filter { it.preventDestroy }) {
+            kept[keeper] = keeper
+
+            val dependencies = keeper.recursiveDependsOn()
+            resources
+                .filter { candidate ->
+                    dependencies.any { it == candidate || (it as? BaseResourceLookup<*>)?.isLookupFor(candidate) == true }
+                }.forEach { kept.putIfAbsent(it, keeper) }
+        }
+
+        return kept
     }
 
     /** Nothing in the backend waits on endpoints; overridden in tests to exercise the failure path. */

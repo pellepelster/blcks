@@ -306,12 +306,24 @@ class EnvironmentService(
      * The environment's own bucket and the IAM user that writes to it; nothing when no AWS account
      * is registered. The bucket is a dependency of the user, so the user is created after it and
      * carries the same name - there is one writer per bucket.
+     *
+     * The bucket outlives the environment ([BaseInfrastructureResource.preventDestroy]): a backup
+     * is what a tenant wants back after everything else is gone, so the destroy of an environment,
+     * and with it the delete of a tenant, leaves it. The writer is not kept, and it goes first
+     * because it depends on the bucket, so nothing can write to the backups afterwards. The
+     * environment's own access key goes with its rows.
+     *
+     * Nothing in blcks removes the bucket after that. Its lifetime belongs to whoever runs the
+     * account: a lifecycle policy on the bucket, or a sweep over the buckets whose environment is
+     * gone. The name is the environment's resource id, so a retained bucket never stands in the
+     * way of a later tenant of the same name, and its labels say whose it was.
      */
     private fun backupStorageResources(environment: EnvironmentEntity): List<BaseInfrastructureResource<*>> {
         val labels = ResourceLabels.environment(environment)
         val bucket =
-            backupBucket(environment)?.let { AwsS3Bucket(it.name, awsConfiguration.region, labels = labels) }
-                ?: return emptyList()
+            backupBucket(environment)?.let {
+                AwsS3Bucket(it.name, awsConfiguration.region, labels = labels, preventDestroy = true)
+            } ?: return emptyList()
         val name = bucket.name
 
         return listOf(

@@ -10,7 +10,8 @@ class Resource1(
     val applyBehaviour: ApplyBehaviour = ApplyBehaviour.succeed,
     taintable: Boolean = true,
     taintRequiresRecreate: Boolean = false,
-) : BaseInfrastructureResource<Resource1Runtime>(name, dependsOn, taintable, taintRequiresRecreate) {
+    preventDestroy: Boolean = false,
+) : BaseInfrastructureResource<Resource1Runtime>(name, dependsOn, taintable, taintRequiresRecreate, preventDestroy) {
     override fun asLookup() = Resource1Lookup(name)
 
     override fun logText() = "resource1 '$name'"

@@ -184,6 +184,13 @@ and asks the next family only when the one before it is done.
 request starts it, the destroy job of the tenant takes the families of entities
 apart in the delete order, and the wipe closes it.
 
+**kept resource** - A provisioned resource blcks never removes. A destroy leaves it,
+and leaves what it stands on with it; an apply that could only satisfy a change by
+building it again writes what it can in place instead. Both say so in the activity
+log, and neither fails the run. The environment's backup bucket is one, so the
+backups of a tenant outlive its account. After that the resource is nobody's to
+remove but an operator's.
+
 **wipe** - The last step of a tenant delete: what every system stores for the
 tenant outside the database goes, then the rows of the tenant go in one
 transaction, then its scheduled jobs. The tenant does not exist after it. A wipe

@@ -8,7 +8,8 @@ class Resource3(
     dependsOn: Set<BaseResource> = emptySet(),
     taintable: Boolean = true,
     taintRequiresRecreate: Boolean = false,
-) : BaseInfrastructureResource<Resource3Runtime>(name, dependsOn, taintable, taintRequiresRecreate) {
+    preventDestroy: Boolean = false,
+) : BaseInfrastructureResource<Resource3Runtime>(name, dependsOn, taintable, taintRequiresRecreate, preventDestroy) {
     override fun asLookup() = Resource3Lookup(name)
 
     override fun logText() = "resource3 '$name'"

@@ -192,6 +192,14 @@ export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
 ./gradlew :blcks-controller:test --tests '*JavaSpringServiceHetznerIntegrationTest*'
 '''
 
+[tasks."dev:controller:test:integration:tenant-delete"]
+description = "Run the tenant delete integration test against the real AWS account: the delete keeps the backup bucket, the test harness removes it"
+env = {
+    TEST_INCLUDE_INTEGRATION = "1",
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+run = "./gradlew :blcks-controller:test --tests '*TenantDeleteIntegrationTest*'"
+
 [tasks."dev:keycloak:build"]
 description = "Build the blcks-keycloak image"
 run = "./gradlew :blcks-keycloak-theme:dockerBuild"
