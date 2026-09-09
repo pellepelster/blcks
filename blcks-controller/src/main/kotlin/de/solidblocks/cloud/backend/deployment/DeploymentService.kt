@@ -38,8 +38,9 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
-import de.solidblocks.core.tenant.TenantDeletable
 import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -84,7 +85,7 @@ class DeploymentService(
     private val deploymentSecretService: DeploymentSecretService,
     private val deploymentsConfiguration: SolidblocksDeploymentsConfiguration,
     private val providerCredentialsService: ProviderCredentialsService,
-) : TenantDeletable {
+) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
 
     companion object {
@@ -436,9 +437,9 @@ class DeploymentService(
      * the next run of the tenant's destroy job; the takeout stage goes first, so that is the
      * takeout an export started after the tenant delete was asked for.
      */
-    override fun requestDeletion(tenant: TenantId): Int =
+    override fun requestDeletion(tenant: TenantDeletionTarget): Int =
         deploymentsRepository
-            .activeDeployments(tenant, adminPermissions())
+            .activeDeployments(tenant.id, adminPermissions())
             .filter { it.deletionRequested == null }
             .count { deployment ->
                 runCatching { requestDeletion(deployment.id, adminPermissions(), ignoreLinks = true) != null }
@@ -447,7 +448,7 @@ class DeploymentService(
             }
 
     /** Done once no deployment of the tenant is active; a deleted one keeps its row as history. */
-    override fun isDeleted(tenant: TenantId) = deploymentsRepository.activeDeployments(tenant, adminPermissions()).isEmpty()
+    override fun isDeleted(tenant: TenantDeletionTarget) = deploymentsRepository.activeDeployments(tenant.id, adminPermissions()).isEmpty()
 
     /**
      * Records that the delete went through and starts the destroy of the machines it leaves

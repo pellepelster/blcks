@@ -56,8 +56,9 @@ import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsReposit
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.core.tenant.TenantDeletable
 import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import de.solidblocks.pki.WireguardKeys
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.ssh.SSHKeyUtils
@@ -118,7 +119,7 @@ class ServerService(
     // lazy: connect resolves a server through this service, and this service builds the
     // wireguard peers out of the devices connect owns
     @Lazy private val connectService: ConnectService,
-) : TenantDeletable {
+) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
 
     companion object {
@@ -428,9 +429,9 @@ class ServerService(
      * finds what no deployment owned. A machine a deployment still runs on is refused and left for
      * the next run of the tenant's destroy job; the deployments go before the servers.
      */
-    override fun requestDeletion(tenant: TenantId): Int =
+    override fun requestDeletion(tenant: TenantDeletionTarget): Int =
         repository
-            .listAll(tenant, adminPermissions())
+            .listAll(tenant.id, adminPermissions())
             .filter { it.isActive && it.deletionRequested == null }
             .count { server ->
                 runCatching { requestDeletion(server.id, adminPermissions()) != null }
@@ -439,7 +440,7 @@ class ServerService(
             }
 
     /** Done once every machine under the tenant is destroyed, whichever it was assigned to. */
-    override fun isDeleted(tenant: TenantId) = repository.listAll(tenant, adminPermissions()).none { it.isActive }
+    override fun isDeleted(tenant: TenantDeletionTarget) = repository.listAll(tenant.id, adminPermissions()).none { it.isActive }
 
     /**
      * Records that the destroy went through. Called by [ServerDestroyJob] when every resource it

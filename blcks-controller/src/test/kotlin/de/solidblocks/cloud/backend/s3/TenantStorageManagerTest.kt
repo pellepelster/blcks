@@ -1,17 +1,22 @@
 package de.solidblocks.cloud.backend.s3
 
 import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import de.solidblocks.storage.BlobPath
 import de.solidblocks.storage.FilesystemBinaryStorage
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.util.UUID
 
 class TenantStorageManagerTest {
     @TempDir
@@ -20,6 +25,10 @@ class TenantStorageManagerTest {
     private val storage by lazy { FilesystemBinaryStorage(dataDir) }
 
     private fun manager() = TenantStorageManager(storage)
+
+    /** Only the resource id is a key here; the id and the name are along for the interface. */
+    private fun target(resourceId: String) =
+        TenantDeletionTarget(TenantId(UUID.randomUUID()), TenantResourceId(resourceId), TenantName("tenant-$resourceId"))
 
     private fun storedBlob(tenantResourceId: TenantResourceId): BlobPath {
         val path =
@@ -33,35 +42,28 @@ class TenantStorageManagerTest {
     }
 
     @Test
-    fun `deleteTenantData removes everything stored below the tenant`() {
+    fun `requestDeletion removes everything stored below the tenant`() {
         val blob = storedBlob(TenantResourceId("tenant1"))
         val other = storedBlob(TenantResourceId("tenant2"))
 
-        manager().deleteTenantData(TenantResourceId("tenant1")).shouldBeTrue()
+        manager().requestDeletion(target("tenant1")) shouldBe 1
 
         storage.stat(blob).shouldBeNull()
+        manager().isDeleted(target("tenant1")).shouldBeTrue()
         // another tenant's data is untouched
         storage.stat(other).shouldNotBeNull()
+        manager().isDeleted(target("tenant2")).shouldBeFalse()
     }
 
     @Test
-    fun `deleteTenantData succeeds when there is nothing stored`() {
-        manager().deleteTenantData(TenantResourceId("never-used")).shouldBeTrue()
+    fun `a tenant with nothing stored has nothing to ask for and is done`() {
+        manager().requestDeletion(target("never-used")) shouldBe 0
+        manager().isDeleted(target("never-used")).shouldBeTrue()
     }
 
     /** Rejected by [BlobPath] itself, which is why nothing here checks the root. */
     @Test
-    fun `deleteTenantData refuses a resource id escaping the storage root`() {
-        shouldThrow<IllegalArgumentException> { manager().deleteTenantData(TenantResourceId("../../etc")) }
-    }
-
-    @Test
-    fun `a tenant name has nothing stored under it`() {
-        val blob = storedBlob(TenantResourceId("tenant1"))
-
-        manager().deleteTenantData(TenantName("tenant1")).shouldBeTrue()
-
-        // the name is not a key here, so the id-keyed data stays
-        storage.stat(blob).shouldNotBeNull()
+    fun `requestDeletion refuses a resource id escaping the storage root`() {
+        shouldThrow<IllegalArgumentException> { manager().requestDeletion(target("../../etc")) }
     }
 }

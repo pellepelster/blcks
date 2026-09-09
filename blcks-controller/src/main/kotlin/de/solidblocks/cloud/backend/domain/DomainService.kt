@@ -19,8 +19,9 @@ import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
-import de.solidblocks.core.tenant.TenantDeletable
 import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.stereotype.Service
@@ -32,7 +33,7 @@ class DomainService(
     private val jobManager: JobManager,
     private val activityLogService: ActivityLogService,
     private val domainsConfiguration: SolidblocksDomainsConfiguration,
-) : TenantDeletable {
+) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
 
     fun validate(name: String) = validateDomainName(name)
@@ -186,15 +187,15 @@ class DomainService(
      *
      * A domain is deleted for good, not soft-deleted, so this is what the count reports.
      */
-    override fun requestDeletion(tenant: TenantId): Int =
-        repository.list(tenant, adminPermissions()).count { domain ->
+    override fun requestDeletion(tenant: TenantDeletionTarget): Int =
+        repository.list(tenant.id, adminPermissions()).count { domain ->
             runCatching { delete(domain.id, adminPermissions()) }
                 .onFailure { logger.info { "${domain.logText()} not deleted: ${it.message}" } }
                 .getOrDefault(false)
         }
 
     /** Done once no domain of the tenant is left. */
-    override fun isDeleted(tenant: TenantId) = repository.list(tenant, adminPermissions()).isEmpty()
+    override fun isDeleted(tenant: TenantDeletionTarget) = repository.list(tenant.id, adminPermissions()).isEmpty()
 
     /** Takes the domain off the service and environment it was assigned to. */
     @Transactional

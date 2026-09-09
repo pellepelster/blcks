@@ -434,7 +434,7 @@ class DeploymentsRepository(
      * the deployment. So none of them arrives between the checks and the write.
      *
      * [ignoreLinks] is for the tenant delete, which asks for every deployment of a tenant at once
-     * (see [de.solidblocks.core.tenant.TenantDeletable]). A link refuses an undeploy so that the
+     * (see [de.solidblocks.core.tenant.TenantDeletionStep]). A link refuses an undeploy so that the
      * linking service does not lose the target it reads its variables from. Every service of the
      * tenant goes as well, so there the refusal protects nothing and only makes the order
      * undecidable, because two services can link to each other.

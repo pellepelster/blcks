@@ -1,8 +1,8 @@
 package de.solidblocks.cloud.backend.s3
 
-import de.solidblocks.base.entities.TenantName
-import de.solidblocks.base.entities.TenantResourceId
-import de.solidblocks.core.tenant.TenantDataManager
+import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import de.solidblocks.storage.BinaryStorage
 import de.solidblocks.storage.BlobPath
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -18,28 +18,38 @@ import org.springframework.stereotype.Component
 @Component
 class TenantStorageManager(
     private val storage: BinaryStorage,
-) : TenantDataManager {
+) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
 
-    override val system = "tenant storage"
+    override val what = "stored data"
+
+    override val stage = TenantDeletionStages.TENANT_STORAGE
 
     /**
-     * Recursively deletes everything stored for a tenant, and is idempotent. Reports failure unless
-     * the directory is empty afterwards, because the caller then drops the rows that could find
-     * this data again.
+     * Recursively deletes everything stored for the tenant, and is idempotent. Answers how many
+     * blobs it found, so a run that found none reports nothing to do rather than work.
      */
-    override fun deleteTenantData(resourceId: TenantResourceId): Boolean {
-        val tenant = BlobPath(resourceId)
-        storage.deleteTree(tenant)
+    override fun requestDeletion(tenant: TenantDeletionTarget): Int {
+        val directory = BlobPath(tenant.resourceId)
+        val found = storage.list(directory).size
+        if (found == 0) {
+            return 0
+        }
 
-        val remaining = storage.list(tenant)
+        storage.deleteTree(directory)
+        return found
+    }
+
+    /**
+     * Whether the tenant's directory is empty. The delete goes no further while a blob is left,
+     * because the next step drops the rows that could find this data again.
+     */
+    override fun isDeleted(tenant: TenantDeletionTarget): Boolean {
+        val remaining = storage.list(BlobPath(tenant.resourceId))
         if (remaining.isNotEmpty()) {
-            logger.warn { "${remaining.size} blob(s) of tenant '${resourceId.id}' could not be deleted" }
+            logger.warn { "${remaining.size} blob(s) of tenant '${tenant.resourceId.id}' could not be deleted" }
             return false
         }
         return true
     }
-
-    /** Nothing is stored under a tenant's name; everything is keyed by resource id. */
-    override fun deleteTenantData(name: TenantName) = true
 }

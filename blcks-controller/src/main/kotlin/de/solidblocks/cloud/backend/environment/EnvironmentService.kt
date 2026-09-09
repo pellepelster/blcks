@@ -30,8 +30,9 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.core.tenant.TenantDeletable
 import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import de.solidblocks.pki.CaUtils
 import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
 import de.solidblocks.provisioner.aws.iam.AwsIamUser
@@ -62,7 +63,7 @@ class EnvironmentService(
     // lazy: servers are created into environments, so the server service depends on this one
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     @Lazy private val serverService: ServerService,
-) : TenantDeletable {
+) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
 
     /**
@@ -470,9 +471,9 @@ class EnvironmentService(
      * environment that still holds a server or a deployed service is refused and left for the next
      * run of the tenant's destroy job; both go before the environments.
      */
-    override fun requestDeletion(tenant: TenantId): Int =
+    override fun requestDeletion(tenant: TenantDeletionTarget): Int =
         repository
-            .list(tenant, adminPermissions())
+            .list(tenant.id, adminPermissions())
             .filter { it.deletionRequested == null }
             .count { environment ->
                 runCatching { requestDeletion(environment.id, adminPermissions()) != null }
@@ -481,7 +482,7 @@ class EnvironmentService(
             }
 
     /** Done once every environment of the tenant is destroyed. */
-    override fun isDeleted(tenant: TenantId) = repository.list(tenant, adminPermissions()).isEmpty()
+    override fun isDeleted(tenant: TenantDeletionTarget) = repository.list(tenant.id, adminPermissions()).isEmpty()
 
     private fun refuse(
         code: ErrorCodes,

@@ -243,7 +243,7 @@ class ServicesRepository(
      * `FOR KEY SHARE` (see [lockCurrent]), which only `FOR UPDATE` waits on.
      *
      * [ignoreLinks] is for the tenant delete, which deletes every service of a tenant at once (see
-     * [de.solidblocks.core.tenant.TenantDeletable]). The service that configured the link goes as
+     * [de.solidblocks.core.tenant.TenantDeletionStep]). The service that configured the link goes as
      * well, so there the refusal protects nothing and only makes the order undecidable. An active
      * deployment still refuses: the deployments of the tenant go before its services.
      */

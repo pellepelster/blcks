@@ -2,9 +2,9 @@ package de.solidblocks.keycloak
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
-import de.solidblocks.base.entities.TenantName
-import de.solidblocks.base.entities.TenantResourceId
-import de.solidblocks.core.tenant.TenantDataManager
+import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.ws.rs.core.Response
 import org.keycloak.admin.client.CreatedResponseUtil
@@ -16,7 +16,7 @@ import org.keycloak.representations.idm.UserRepresentation
 class KeycloakManager(
     private val keycloak: Keycloak,
     private val properties: KeycloakProperties,
-) : TenantDataManager {
+) : TenantDeletionStep {
     private val log = KotlinLogging.logger {}
 
     fun validateEmail(email: String): List<ErrorMessage> =
@@ -260,11 +260,25 @@ class KeycloakManager(
         )
     }
 
-    override val system = "keycloak"
+    override val what = "keycloak"
 
-    override fun deleteTenantData(resourceId: TenantResourceId) = true
+    override val stage = TenantDeletionStages.KEYCLOAK
 
-    override fun deleteTenantData(name: TenantName) = deleteGroupWithMembers(name.name)
+    /**
+     * Removes the tenant's group and its members. Answers 1 when there was a group to remove, so a
+     * run that found none reports nothing to do; [isDeleted] is what says the step is through.
+     */
+    override fun requestDeletion(tenant: TenantDeletionTarget): Int {
+        if (findGroupId(tenant.name.name) == null) {
+            return 0
+        }
+
+        deleteGroupWithMembers(tenant.name.name)
+        return 1
+    }
+
+    /** Whether no group of the tenant is left, members included: the group goes last. */
+    override fun isDeleted(tenant: TenantDeletionTarget) = findGroupId(tenant.name.name) == null
 
     companion object {
         private val REQUIRED_ACTIONS = listOf("UPDATE_PASSWORD", "VERIFY_EMAIL")

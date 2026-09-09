@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend
 
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
@@ -9,6 +10,8 @@ import de.solidblocks.cloud.controller.jobs.JobsContextConfiguration
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.cloud.model.extension.BeforeSchemaCleanup
 import de.solidblocks.core.CoreConfiguration
+import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import de.solidblocks.keycloak.KeycloakManager
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.provisioner.ansible.AnsibleProviderConfiguration
@@ -39,6 +42,7 @@ import org.springframework.context.annotation.ComponentScan
 import org.springframework.context.annotation.FilterType
 import org.springframework.context.annotation.Import
 import java.nio.file.Files
+import java.util.UUID
 
 @SpringBootConfiguration
 // bound (not a manual @Bean) so contexts that additionally import S3Configuration
@@ -104,12 +108,12 @@ class BackendServiceTestConfiguration {
     @Bean
     fun keycloakManager(): KeycloakManager {
         val manager: KeycloakManager = mock()
-        // KeycloakManager is itself a TenantDataManager, and a mock answers every Boolean
-        // with false and every string with null - which the tenant wipe reads as a system
-        // called "null" that failed to clean up. Cleanups succeed unless a test stubs otherwise.
-        `when`(manager.system).thenReturn("keycloak")
-        `when`(manager.deleteTenantData(anyTenantName())).thenReturn(true)
-        `when`(manager.deleteTenantData(anyTenantResourceId())).thenReturn(true)
+        // KeycloakManager is itself a TenantDeletionStep, and a mock answers every Boolean with
+        // false and every string with null - a step called "null" at stage 0 that never finishes,
+        // which would hold every tenant delete. The step is done unless a test stubs otherwise.
+        `when`(manager.what).thenReturn("keycloak")
+        `when`(manager.stage).thenReturn(TenantDeletionStages.KEYCLOAK)
+        `when`(manager.isDeleted(anyTenantDeletionTarget())).thenReturn(true)
         return manager
     }
 
@@ -117,9 +121,9 @@ class BackendServiceTestConfiguration {
      * Mockito's any() registers the matcher and returns null, which Kotlin rejects for a
      * non-null parameter; the elvis hands the compiler an instance that is never used.
      */
-    private fun anyTenantName(): TenantName = any(TenantName::class.java) ?: TenantName("unused")
-
-    private fun anyTenantResourceId(): TenantResourceId = any(TenantResourceId::class.java) ?: TenantResourceId("unused")
+    private fun anyTenantDeletionTarget(): TenantDeletionTarget =
+        any(TenantDeletionTarget::class.java)
+            ?: TenantDeletionTarget(TenantId(UUID.randomUUID()), TenantResourceId("unused"), TenantName("unused"))
 
     // external systems are mocked by default; tests that need a real one override this bean
     @Bean

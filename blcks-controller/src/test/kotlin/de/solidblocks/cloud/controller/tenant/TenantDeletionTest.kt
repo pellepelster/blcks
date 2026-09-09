@@ -11,8 +11,8 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.servers.ServersRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.tenants.TenantsRepository
-import de.solidblocks.core.tenant.TenantDeletable
 import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
 /**
- * The tenant delete end to end at the service layer: the request, the families in delete order, and
+ * The tenant delete end to end at the service layer: the request, the steps in delete order, and
  * the wipe that closes it.
  *
  * The jobs are off, so the test drives [TenantService.advanceDeletion] itself, one call per run of
@@ -39,14 +39,16 @@ class TenantDeletionTest
         private val serversRepository: ServersRepository,
         private val domainsRepository: DomainsRepository,
         private val environmentsRepository: EnvironmentsRepository,
-        private val deletables: List<TenantDeletable>,
+        private val steps: List<TenantDeletionStep>,
     ) {
         @Test
-        fun `every family has a stage of its own, and they are the ones the order names`() {
-            deletables.map { it.stage } shouldBe deletables.map { it.stage }.distinct()
-            deletables.sortedBy { it.stage }.map { it.what } shouldBe
-                listOf("deployments", "services", "servers", "domains", "environments")
-            deletables.single { it.what == "deployments" }.stage shouldBe TenantDeletionStages.DEPLOYMENTS
+        fun `every step has a stage of its own, and they are the ones the order names`() {
+            steps.map { it.stage } shouldBe steps.map { it.stage }.distinct()
+            // the families of entities first, then the systems that hold tenant data outside the
+            // database, which are keyed by the tenant and outlive every row above them
+            steps.sortedBy { it.stage }.map { it.what } shouldBe
+                listOf("deployments", "services", "servers", "domains", "environments", "keycloak", "stored data")
+            steps.single { it.what == "deployments" }.stage shouldBe TenantDeletionStages.DEPLOYMENTS
         }
 
         @Test
@@ -108,20 +110,22 @@ class TenantDeletionTest
                 .shouldNotBeNull()
             environmentsRepository.markDeleted(fixture.environment.id) shouldBe true
 
-            // nothing left to wait for, so this run wipes the tenant and the purge takes its row
+            // the systems outside the database hold nothing of this tenant, so they cost no run of
+            // their own: a step that is already deleted is skipped, and this run wipes the tenant
+            // and the purge takes its row
             advance(tenant)
             tenantsRepository.get(tenant, adminPermissions()).shouldBeNull()
             environmentsRepository.get(fixture.environment.id, adminPermissions()).shouldBeNull()
         }
 
         @Test
-        fun `a wipe left half done by a failed purge is retried without asking the data managers again`(modelTestbed: ModelTestbed) {
+        fun `a wipe left half done by a failed purge is retried without asking the steps again`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
             val tenant = fixture.tenant.id
 
             tenantService.requestDeletion(fixture.tenant.name, adminPermissions()).shouldNotBeNull()
 
-            // the state a wipe that failed at its purge leaves: the data is gone, the rows are not
+            // the state a wipe that failed at its purge leaves: every step is through, the rows are not
             environmentsRepository.requestDeletion(fixture.environment.id, adminPermissions())
             environmentsRepository.markDeleted(fixture.environment.id) shouldBe true
             tenantsRepository.markDeleted(tenant) shouldBe true

@@ -25,8 +25,9 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.core.secret.SecretService
-import de.solidblocks.core.tenant.TenantDeletable
 import de.solidblocks.core.tenant.TenantDeletionStages
+import de.solidblocks.core.tenant.TenantDeletionStep
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -47,7 +48,7 @@ class ServiceService(
     // lazy: the deployment service owns the service/environment pair and depends on this one
     @param:Lazy private val deploymentService: DeploymentService,
     private val servicesConfiguration: SolidblocksServicesConfiguration,
-) : TenantDeletable {
+) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
 
     @Transactional
@@ -290,15 +291,15 @@ class ServiceService(
      * [ServicesRepository.markDeleted]). A service that still has an active deployment is left for
      * the next run of the tenant's destroy job; the deployments go before the services.
      */
-    override fun requestDeletion(tenant: TenantId): Int =
-        servicesRepository.list(tenant, adminPermissions()).count { service ->
+    override fun requestDeletion(tenant: TenantDeletionTarget): Int =
+        servicesRepository.list(tenant.id, adminPermissions()).count { service ->
             runCatching { delete(service.id, adminPermissions(), ignoreLinks = true) }
                 .onFailure { logger.info { "${service.logText()} not deleted: ${it.message}" } }
                 .getOrDefault(false)
         }
 
     /** Done once every service of the tenant is soft-deleted; the rows stay until the purge. */
-    override fun isDeleted(tenant: TenantId) = servicesRepository.list(tenant, adminPermissions()).isEmpty()
+    override fun isDeleted(tenant: TenantDeletionTarget) = servicesRepository.list(tenant.id, adminPermissions()).isEmpty()
 
     private fun refuse(
         code: ErrorCodes,

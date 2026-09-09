@@ -30,27 +30,29 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.ServersRepository
+import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
+import de.solidblocks.core.tenant.TenantDeletionTarget
 import de.solidblocks.keycloak.KeycloakManager
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.atLeastOnce
 import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
 /**
- * The wipe that closes a tenant delete: what the data managers remove, what the purge takes, and
- * what a failing data manager leaves in place.
+ * The end of a tenant delete: what the systems outside the database remove, what the purge takes,
+ * and where the delete stops when one of those systems cannot finish.
  *
  * The jobs are off, so the test drives [TenantService.advanceDeletion] itself and stands in for the
  * entity destroy jobs, marking deleted what a provisioner would have. [TenantDeletionTest] covers
- * the walk over the families that leads here.
+ * the walk over the steps that leads here.
  */
 @BackendServiceTest
 @DisableJobs
@@ -112,48 +114,53 @@ class TenantServiceDeleteTest
             dsl.fetchCount(SERVICE_CONFIGURATIONS, SERVICE_CONFIGURATIONS.SERVICE.eq(page.id.uuid)) shouldBe 0
             dsl.fetchCount(SERVICE_ARTIFACTS, SERVICE_ARTIFACTS.SERVICE.eq(page.id.uuid)) shouldBe 0
 
-            verify(keycloakManager).deleteTenantData(TenantName(name))
-            verify(tenantStorageManager).deleteTenantData(tenant.resourceId)
+            // both systems outside the database are steps of the walk, asked before the wipe. The
+            // keycloak manager is a mock here and holds nothing, so it is asked and skipped.
+            verify(keycloakManager, atLeastOnce()).isDeleted(target(tenant))
+            verify(tenantStorageManager, atLeastOnce()).isDeleted(target(tenant))
         }
 
         @Test
-        fun `the wipe keeps the tenant when the keycloak group survives, so it can be retried`(modelTestbed: ModelTestbed) {
+        fun `the delete waits while the keycloak group survives, and nothing below it is touched`(modelTestbed: ModelTestbed) {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
 
-            // the name is unique to this test, so the general stub keeps serving the others
-            doReturn(false).`when`(keycloakManager).deleteTenantData(TenantName(name))
+            // the target is unique to this test, so the general stub keeps serving the others
+            doReturn(false).`when`(keycloakManager).isDeleted(target(tenant))
 
             tenantService.requestDeletion(TenantName(name), adminPermissions()).shouldNotBeNull()
-            val exception = shouldThrow<IllegalStateException> { destroy(tenant.id) }
-            exception.message.shouldNotBeNull() shouldContain "keycloak"
+            destroy(tenant.id) shouldBe false
 
-            // the rows survive: they are what a retry needs to find the external data again
+            // the rows survive: they are what the next run needs to find the external data again
             tenantService.getByName(TenantName(name), adminPermissions()).shouldNotBeNull()
             modelTestbed.dsl.fetchCount(RESOURCE_GROUPS, RESOURCE_GROUPS.TENANT.eq(tenant.id.uuid)) shouldBe 1
 
-            // every manager still ran: one failing must not stop the others cleaning up
-            verify(tenantStorageManager).deleteTenantData(tenant.resourceId)
+            // the step is asked again on every run rather than failing the delete
+            verify(keycloakManager, atLeastOnce()).requestDeletion(target(tenant))
+            // and the step after it never starts, so nothing is removed out of order
+            verify(tenantStorageManager, never()).requestDeletion(target(tenant))
         }
 
         @Test
-        fun `the wipe keeps the tenant when the stored data survives, so it can be retried`(modelTestbed: ModelTestbed) {
+        fun `the delete waits while stored data survives, so the rows that find it stay`(modelTestbed: ModelTestbed) {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
 
             // resource ids are unique per tenant, so the other tests keep the real behaviour;
-            // doReturn, so stubbing the spy does not run the real delete first
-            doReturn(false).`when`(tenantStorageManager).deleteTenantData(tenant.resourceId)
+            // doReturn, so stubbing the spy does not run the real check first
+            doReturn(false).`when`(tenantStorageManager).isDeleted(target(tenant))
 
             tenantService.requestDeletion(TenantName(name), adminPermissions()).shouldNotBeNull()
-            val exception = shouldThrow<IllegalStateException> { destroy(tenant.id) }
-            exception.message.shouldNotBeNull() shouldContain "tenant storage"
+            destroy(tenant.id) shouldBe false
 
             tenantService.getByName(TenantName(name), adminPermissions()).shouldNotBeNull()
             modelTestbed.dsl.fetchCount(RESOURCE_GROUPS, RESOURCE_GROUPS.TENANT.eq(tenant.id.uuid)) shouldBe 1
         }
+
+        /** The tenant as a delete step is given it, for stubbing and verifying the steps. */
+        private fun target(tenant: TenantEntity) = TenantDeletionTarget(tenant.id, tenant.resourceId, tenant.name)
 
         /**
          * Runs [TenantDestroyJob] until the tenant's row is gone, standing in for the entity
