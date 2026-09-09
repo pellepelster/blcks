@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import de.solidblocks.cloud.model.status.asStatusParent
 import org.springframework.context.ApplicationContext
+import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
@@ -19,6 +20,7 @@ import java.util.UUID
  * diff job it runs only for the latest deployment of a pair, and [skip] keeps a queued run from
  * reconciling a deployment that has since been superseded.
  */
+@Component
 class DeploymentApplyJob(
     applicationContext: ApplicationContext,
     repository: DeploymentsRepository,
