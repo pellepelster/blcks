@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import org.springframework.context.ApplicationContext
+import org.springframework.stereotype.Component
 import java.time.Instant
 import java.util.UUID
 
@@ -19,6 +20,7 @@ import java.util.UUID
  * addresses reach the entity through the machine resource's callback, so only the status is
  * written back here.
  */
+@Component
 class ServerApplyJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentServersRepository,

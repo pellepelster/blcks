@@ -114,6 +114,8 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - Paths on a machine follow the [storage layout](STORAGE.md): derived in `ModelConstants`, passed to a role, never
   assembled at a call site.
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
+- **A job is a `@Component`**, so a test can inject it. Quartz does not use that bean: its job factory builds one
+  instance per fire and injects the constructor.
 - **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`.
   Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 
