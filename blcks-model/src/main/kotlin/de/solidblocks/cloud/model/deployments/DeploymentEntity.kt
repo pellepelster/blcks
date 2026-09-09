@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.deployments
 
+import de.solidblocks.base.entities.DeletableEntity
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.ResourceEntity
@@ -37,12 +38,13 @@ data class DeploymentEntity(
      * loop then destroys its resources and sets [deleted]. Independent of [supersededBy]: while
      * this is set, no redeploy supersedes the deployment and no takeout is made.
      */
-    val deletionRequested: Instant?,
+    override val deletionRequested: Instant?,
     /** When the undeploy was complete; null before. A deployment with it set is history. */
-    val deleted: Instant?,
+    override val deleted: Instant?,
     val health: HealthEntity,
     val status: StatusEntity<DeploymentStatus>,
 ) : ResourceEntity<DeploymentId, DeploymentResourceId>,
+    DeletableEntity,
     HasEntityStatus<DeploymentStatus> {
     override val statusType get() = DeploymentStatus::class
 
@@ -54,8 +56,12 @@ data class DeploymentEntity(
      */
     val server: ServerEntityReference? get() = instances.firstOrNull()?.server
 
-    /** Not superseded and not deleted: what the service runs in the environment now. */
-    val isActive get() = supersededBy == null && deleted == null
+    /**
+     * Not superseded and not deleted: what the service runs in the environment now. Narrower than
+     * [DeletableEntity.isActive], because a deployment also stops being current when a newer one
+     * takes its place.
+     */
+    override val isActive get() = supersededBy == null && deleted == null
 
     override fun logText() = "deployment of ${service.name}/${environment.name}"
 }

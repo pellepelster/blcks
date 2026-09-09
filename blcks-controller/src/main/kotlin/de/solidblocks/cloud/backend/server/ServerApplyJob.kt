@@ -49,12 +49,6 @@ class ServerApplyJob(
     }
 
     /**
-     * A server with a delete request belongs to [ServerDestroyJob]. An apply that still fires on it
-     * would build the machine the destroy is taking down, so it removes itself.
-     */
-    override fun isDeletionRequested(entity: EnvironmentServerEntity) = entity.deletionRequested != null
-
-    /**
      * The same machine lock the destroy of a deployment on this server takes; see [ServerDiffJob].
      * An apply queued before the delete was asked for stands aside rather than provisioning the
      * machine a destroy is emptying.

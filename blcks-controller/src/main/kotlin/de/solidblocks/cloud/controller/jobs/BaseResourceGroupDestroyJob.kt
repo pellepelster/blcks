@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.jobs
 
+import de.solidblocks.base.entities.DeletableEntity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.base.entities.ResourceEntity
@@ -27,8 +28,7 @@ import kotlin.reflect.KClass
  *
  * Meant to recur until it goes through: a removal fails as readily as a creation, and a run that
  * stopped at the first failure leaves the rest for the next. What is gone is skipped, so a repeat
- * costs nothing. The subclass retires the job once [afterDestroy] recorded the removal (see
- * [BaseEntityJob.isDeletionRequested]).
+ * costs nothing. The job retires itself once [afterDestroy] recorded the removal (see [isRetired]).
  *
  * A resource nobody can destroy is not a failure: no retry would close that gap, so the run says so
  * in the activity log and goes on.
@@ -58,6 +58,13 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
     private val provisionerFactory = applicationContext.getBean(ProvisionerFactory::class.java)
 
     private val activityLogService = applicationContext.getBean(ActivityLogService::class.java)
+
+    /**
+     * The destroy is the one job a delete request does not retire; it is what the request starts.
+     * It ends at the other mark instead: once the row says the delete is complete, a run that
+     * fires after that has nothing left to do.
+     */
+    override fun isRetired(entity: T) = entity is DeletableEntity && entity.deleted != null
 
     /**
      * Called once every resource that could be destroyed is gone; [skipped] names the ones that

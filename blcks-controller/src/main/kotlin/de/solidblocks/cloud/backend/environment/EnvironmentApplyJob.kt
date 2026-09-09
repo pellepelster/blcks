@@ -27,12 +27,6 @@ class EnvironmentApplyJob(
     ) {
     override fun createResourceGroup(entity: EnvironmentEntity) = service.createResourceGroup(entity)
 
-    /**
-     * An environment whose delete was asked for is [EnvironmentDestroyJob]'s from then on. An apply
-     * that still fires on it would create what the destroy is taking down, so it removes itself.
-     */
-    override fun isDeletionRequested(entity: EnvironmentEntity) = entity.deletionRequested != null
-
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 
     override fun credentials(entity: EnvironmentEntity) =

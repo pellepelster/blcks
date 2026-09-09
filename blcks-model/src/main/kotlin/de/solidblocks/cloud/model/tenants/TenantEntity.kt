@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.tenants
 
+import de.solidblocks.base.entities.DeletableEntity
 import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.TenantId
@@ -29,19 +30,17 @@ data class TenantEntity(
      * then takes every family of entities below it apart and wipes the tenant. A tenant with a
      * delete request still holds everything it holds until that is through.
      */
-    val deletionRequested: Instant? = null,
+    override val deletionRequested: Instant? = null,
     /**
      * When the wipe was complete: everything stored outside the database is gone, and only the
      * rows are left. The purge that follows removes the row itself, so this is read by a wipe that
      * failed between the two.
      */
-    val deleted: Instant? = null,
+    override val deleted: Instant? = null,
 ) : NamedResourceEntity<TenantId, TenantResourceId, TenantName>,
+    DeletableEntity,
     HasEntityStatus<TenantStatus> {
     override val statusType get() = TenantStatus::class
-
-    /** Not wiped: a tenant that still holds its data. One whose delete was requested is active. */
-    val isActive get() = deleted == null
 
     override fun logText() = "tenant '${name.name}'"
 

@@ -37,9 +37,6 @@ class ServerDestroyJob(
     ) {
     override fun createResourceGroup(entity: EnvironmentServerEntity) = service.createResourceGroup(entity)
 
-    /** Done once the row says so; a run that fires after that has nothing left to do. */
-    override fun isDeletionRequested(entity: EnvironmentServerEntity) = entity.deleted != null
-
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
     override fun credentials(entity: EnvironmentServerEntity) =

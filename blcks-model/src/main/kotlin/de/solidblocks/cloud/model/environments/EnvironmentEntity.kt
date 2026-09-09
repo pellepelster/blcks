@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.environments
 
+import de.solidblocks.base.entities.DeletableEntity
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
@@ -29,15 +30,13 @@ data class EnvironmentEntity(
      * loop then destroys what it holds and sets [deleted]. An environment with a delete request is
      * still active and holds its resources until the destroy is through.
      */
-    val deletionRequested: Instant? = null,
+    override val deletionRequested: Instant? = null,
     /** When the destroy was complete; null before. An environment with it set is history. */
-    val deleted: Instant? = null,
+    override val deleted: Instant? = null,
 ) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName>,
+    DeletableEntity,
     HasEntityStatus<EnvironmentStatus> {
     override val statusType get() = EnvironmentStatus::class
-
-    /** Not deleted: an environment the tenant still has. */
-    val isActive get() = deleted == null
 
     override fun logText() = "environment '${name.name}'"
 

@@ -54,12 +54,6 @@ class DeploymentHealthCheckJob(
         jobConfiguration,
     ) {
     /**
-     * Stopped with the diff and apply when the delete is asked for; this is the backstop for a
-     * stop that missed it, so a deployment being taken down is not probed until the next restart.
-     */
-    override fun isDeletionRequested(entity: DeploymentEntity) = entity.deletionRequested != null
-
-    /**
      * Stands aside until the first rollout of this deployment is complete. The machine answers ssh
      * long before ansible installed what the probe looks for, thus a check that runs in that time
      * records an unhealthy that tells nothing about the service. It also moves the job to the

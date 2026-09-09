@@ -72,11 +72,11 @@ class DeploymentDiffJobTest
         @Test
         fun `a deployment whose delete was asked for is retired for the diff`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
-            job.isDeletionRequested(deployment) shouldBe false
+            job.isRetired(deployment) shouldBe false
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
 
-            job.isDeletionRequested(modelTestbed.deploymentsRepository.get(deployment.id, adminPermissions())!!) shouldBe true
+            job.isRetired(modelTestbed.deploymentsRepository.get(deployment.id, adminPermissions())!!) shouldBe true
         }
 
         @Test

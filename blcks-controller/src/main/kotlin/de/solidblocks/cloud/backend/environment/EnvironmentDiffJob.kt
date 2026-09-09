@@ -32,13 +32,6 @@ class EnvironmentDiffJob(
     ) {
     override fun createResourceGroup(entity: EnvironmentEntity) = service.createResourceGroup(entity)
 
-    /**
-     * An environment with a delete request belongs to [EnvironmentDestroyJob]: a diff would find
-     * what the destroy removed missing and create it again. [EnvironmentService.requestDeletion]
-     * stops this job; this is the backstop.
-     */
-    override fun isDeletionRequested(entity: EnvironmentEntity) = entity.deletionRequested != null
-
     override fun parentEntity(entity: EnvironmentEntity): ParentStatusReference<*>? = null
 
     override fun credentials(entity: EnvironmentEntity) =

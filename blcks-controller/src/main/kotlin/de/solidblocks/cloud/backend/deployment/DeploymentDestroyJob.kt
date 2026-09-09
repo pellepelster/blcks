@@ -33,9 +33,6 @@ class DeploymentDestroyJob(
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
-    /** Done once the row says so; a run that fires after that has nothing left to do. */
-    override fun isDeletionRequested(entity: DeploymentEntity) = entity.deleted != null
-
     /**
      * The same lock [DeploymentApplyJob] takes - the machine, when there is one. An apply that was
      * queued before the delete was asked for and outlived the stop must not run beside the
