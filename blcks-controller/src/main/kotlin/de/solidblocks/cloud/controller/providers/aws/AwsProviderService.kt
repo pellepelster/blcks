@@ -28,8 +28,9 @@ class AwsProviderService(
         accessKeyId: String,
         secretAccessKey: String,
         permissions: ResourcePermissions,
+        description: String? = null,
     ): ProviderEntity {
-        val provider = providerService.create(name, PROVIDER_TYPE, permissions)
+        val provider = providerService.create(name, PROVIDER_TYPE, permissions, description)
         secretService.create(SecretType.SharedAwsAccessKeyId, provider.id, accessKeyId)
         secretService.create(SecretType.SharedAwsSecretAccessKey, provider.id, secretAccessKey)
         return provider

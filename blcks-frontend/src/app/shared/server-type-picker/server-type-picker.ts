@@ -7,7 +7,9 @@ import { formatDisk, formatMemory } from '../format';
 export interface ServerTypeOption {
   id: string;
   name: string;
+  providerName: string;
   providerType: string;
+  providerDescription?: string;
   cpus: number;
   memory: number;
   diskSize: number;
@@ -15,12 +17,14 @@ export interface ServerTypeOption {
 }
 
 interface ProviderGroup {
+  providerName: string;
   providerType: string;
+  providerDescription?: string;
   serverTypes: ServerTypeOption[];
 }
 
 /**
- * Server types as selectable options, one card per provider type. The host owns the
+ * Server types as selectable options, one card per provider. The host owns the
  * selection state; the picker only renders it and reports clicks.
  */
 @Component({
@@ -39,16 +43,23 @@ export class ServerTypePicker {
   protected readonly formatMemory = formatMemory;
   protected readonly formatDisk = formatDisk;
 
+  /**
+   * One group per provider, keyed by the provider name. The name is unique and never empty, so
+   * two providers of one type are two cards, which the provider type alone could not tell apart.
+   */
   protected readonly groups = computed<ProviderGroup[]>(() => {
-    const byProvider = new Map<string, ServerTypeOption[]>();
+    const byProvider = new Map<string, ProviderGroup>();
     for (const serverType of this.serverTypes()) {
-      const group = byProvider.get(serverType.providerType) ?? [];
-      group.push(serverType);
-      byProvider.set(serverType.providerType, group);
+      const group = byProvider.get(serverType.providerName) ?? {
+        providerName: serverType.providerName,
+        providerType: serverType.providerType,
+        providerDescription: serverType.providerDescription,
+        serverTypes: [],
+      };
+      group.serverTypes.push(serverType);
+      byProvider.set(serverType.providerName, group);
     }
-    return [...byProvider.entries()]
-      .map(([providerType, serverTypes]) => ({ providerType, serverTypes }))
-      .sort((a, b) => a.providerType.localeCompare(b.providerType));
+    return [...byProvider.values()].sort((a, b) => a.providerName.localeCompare(b.providerName));
   });
 
   protected logoUrl(providerType: string): string {

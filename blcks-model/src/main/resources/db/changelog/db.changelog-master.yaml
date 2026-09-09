@@ -505,6 +505,14 @@ databaseChangeLog:
                   type: varchar(256)
                   constraints:
                     nullable: false
+              # What the console shows next to the name. Free text an operator writes when it
+              # registers the provider, and null when it wrote none: the name labels the
+              # provider on its own.
+              - column:
+                  name: description
+                  type: varchar(256)
+                  constraints:
+                    nullable: true
               - column:
                   name: created
                   type: timestamptz

@@ -23,11 +23,17 @@ import org.springframework.transaction.annotation.Transactional
 class ProvidersRepository(
     dsl: DSLContext,
 ) : BaseNamedRepository<ProviderEntity, ProviderId, ProviderName>(dsl) {
+    /**
+     * [description] is optional and comes last so that a caller with nothing to say about the
+     * provider needs no argument for it. A blank one is stored as null, so absent and blank are
+     * one state for every reader.
+     */
     @Transactional
     fun create(
         name: String,
         type: String,
         permissions: ResourcePermissions,
+        description: String? = null,
     ): ProviderEntity {
         EntityName.requireValid(name)
 
@@ -39,8 +45,9 @@ class ProvidersRepository(
                 PROVIDERS.ID,
                 PROVIDERS.NAME,
                 PROVIDERS.TYPE,
+                PROVIDERS.DESCRIPTION,
                 PROVIDERS.CREATED,
-            ).values(id.uuid, name, type, modelNow())
+            ).values(id.uuid, name, type, description?.takeIf { it.isNotBlank() }, modelNow())
             .execute()
 
         return checkNotNull(get(id, permissions)) {
