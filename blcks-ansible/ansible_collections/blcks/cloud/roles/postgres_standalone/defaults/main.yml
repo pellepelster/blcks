@@ -16,6 +16,11 @@ postgres_standalone_track_io_timing: true
 postgres_standalone_listen_address: "*"
 # Name of the superuser role created with the configured password.
 postgres_standalone_superuser_name: rds
+# The mount point postgres_standalone_base_data_dir lies on. When set, the role
+# refuses to run while nothing is mounted there: an undeploy would otherwise read
+# an unmounted root as an instance without data and skip the final backup, and a
+# deploy would initialise the cluster on the root disk. Empty checks nothing.
+postgres_standalone_data_mount: ""
 # Required, no default (see meta/argument_specs.yml):
 #   postgres_standalone_instance_id          name of the cluster/instance to create
 #   postgres_standalone_base_data_dir        base dir; data lives in <base>/<instance_id>/<version>

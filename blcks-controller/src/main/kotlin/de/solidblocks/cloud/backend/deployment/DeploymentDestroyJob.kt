@@ -52,6 +52,12 @@ class DeploymentDestroyJob(
 
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
 
+    /**
+     * The service type's say before the deployment is marked deleted, which is what starts the
+     * destroy of its machine and volume; see [de.solidblocks.cloud.controller.service.ServiceManager.deletionHold].
+     */
+    override fun holdAfterDestroy(entity: DeploymentEntity) = service.deletionHold(entity)
+
     override fun afterDestroy(
         entity: DeploymentEntity,
         skipped: List<BaseInfrastructureResource<*>>,

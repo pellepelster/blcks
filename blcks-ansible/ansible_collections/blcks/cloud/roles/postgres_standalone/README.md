@@ -176,6 +176,14 @@ The data directory, the stanza configuration and the backups stay. A run with
 `postgres_standalone_undeploy` back to `false` writes `auto` into `start.conf`
 again and starts the instance from the data that is still there.
 
+Two checks keep the final backup from being skipped over data that is merely
+not reachable. With `postgres_standalone_data_mount` set, the role fails, on a
+deploy and on an undeploy alike, while nothing is mounted there; without the
+mount a deploy would initialise the cluster on the root disk, and an undeploy
+would read the empty directory as an instance without data. And an undeploy of
+a cluster this host configured fails while its data directory is missing. An
+instance that never got as far as `initdb` has neither, and nothing to back up.
+
 An undeploy is applied more than once (it is reconciled, and a failed run is
 retried), so a marker file `.blcks-undeployed` beside the data directory
 records that the final backup was taken. Later runs then only re-assert that

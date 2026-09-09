@@ -38,6 +38,20 @@ class AnsibleRoles(
     scope: String,
     /** Overrides the account [ServerResourceRuntime.sshUser] names; null uses whatever the image takes. */
     val user: String? = null,
+    /**
+     * Whether these roles keep tenant data on the machine's storage that their removal secures,
+     * such as the final backup a database takes before it is stopped.
+     *
+     * A removal of such roles from a machine that is gone is not a removal that went through: the
+     * data is still on the volume, and nothing secured it. [AnsibleRolesProvisioner.destroy] fails
+     * that removal instead of reporting it done, so the deployment is not recorded as deleted and
+     * the volume is not taken away with the next server destroy. Roles that keep nothing worth a
+     * removal, a stateless service say, leave this false and go with the machine.
+     *
+     * Decided here and not by the roles, because the roles are only assembled once the machine
+     * is there, and the machine is exactly what is missing.
+     */
+    val holdsData: Boolean = false,
     dependsOn: Set<BaseResource> = emptySet(),
     val roles: (ProvisionerLookupContext) -> List<TypedRole>,
 ) : BaseInfrastructureResource<AnsibleRolesRuntime>("${server.name}-$scope-ansible-roles", dependsOn + server) {

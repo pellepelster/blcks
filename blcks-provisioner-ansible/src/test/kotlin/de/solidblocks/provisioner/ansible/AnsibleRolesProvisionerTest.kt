@@ -368,6 +368,31 @@ class AnsibleRolesProvisionerTest {
         }
     }
 
+    /**
+     * The other case: the roles hold data their removal secures, a final backup say. A machine
+     * that is gone ran no removal, so the data on its volume is unsecured and the destroy must
+     * not report the roles as gone, or the deployment would be recorded as deleted and the volume
+     * taken away with the next server destroy.
+     */
+    @Test
+    fun `destroying roles that hold data on a machine that is gone is not a removal that went through`() {
+        runBlocking {
+            var assembled = false
+            val resource =
+                AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "deployment", holdsData = true) {
+                    assembled = true
+                    applied
+                }
+            val context = TestProvisionerContext(listOf(VmLookup(null), Secrets))
+
+            val destroyed = AnsibleRolesProvisioner(Ansible(), unreachable).destroy(resource.asLookup(), context)
+
+            destroyed shouldBe false
+            // nothing to run against, so nothing is assembled; the decision is the resource's
+            assembled shouldBe false
+        }
+    }
+
     @Test
     fun `roles that cannot be assembled fail the destroy`() {
         runBlocking {

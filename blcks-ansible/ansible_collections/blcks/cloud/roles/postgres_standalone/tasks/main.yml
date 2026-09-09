@@ -52,6 +52,21 @@
       postgres_standalone_client_ca_certificate requires them (TLS cannot be
       enabled without a server certificate)
 
+# Before either path: a deploy that ran without the mount would initialise the
+# cluster on the root disk, and an undeploy would read the empty directory as an
+# instance that has no data and skip the final backup. Facts are gathered for
+# the os_family assertion above, so the mount table is already here.
+- name: Ensure the data directory's mount for {{ postgres_standalone_instance_id }} is present
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['mounts'] | selectattr('mount', 'equalto', postgres_standalone_data_mount) | list | length > 0
+    fail_msg: >-
+      nothing is mounted at postgres_standalone_data_mount
+      "{{ postgres_standalone_data_mount }}", which postgres_standalone_base_data_dir
+      "{{ postgres_standalone_base_data_dir }}" lies on; the data of
+      {{ postgres_standalone_instance_id }} is not reachable on this host
+  when: postgres_standalone_data_mount | length > 0
+
 # The same role told the instance must be absent: it stops the instance,
 # disables it and takes a final backup, and none of the install and converge
 # below runs. It keeps the data directory and the repository, so a run with

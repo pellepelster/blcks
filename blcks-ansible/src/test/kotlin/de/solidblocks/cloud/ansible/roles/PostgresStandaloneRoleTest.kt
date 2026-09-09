@@ -38,6 +38,23 @@ class PostgresStandaloneRoleTest {
         role().logDir.startsWith("${role().dataDir}/") shouldBe false
     }
 
+    /** The mount check is opt-in, and a mount the data directory does not lie on is a mistake. */
+    @Test
+    fun `the data mount reaches the role only when given, and must hold the data directory`() {
+        role().vars.keys shouldNotContain "postgres_standalone_data_mount"
+
+        val checked =
+            PostgresStandaloneRole(id = "abc123", baseDataDir = "/storage/volume/data/pg", password = "s", dataMount = "/storage/volume")
+        checked.vars shouldContain ("postgres_standalone_data_mount" to "/storage/volume")
+
+        shouldThrow<IllegalArgumentException> {
+            PostgresStandaloneRole(id = "abc123", baseDataDir = "/storage/local/data/pg", password = "s", dataMount = "/storage/volume")
+        }
+        shouldThrow<IllegalArgumentException> {
+            PostgresStandaloneRole(id = "abc123", baseDataDir = "/storage/volume/data/pg", password = "s", dataMount = "storage/volume")
+        }
+    }
+
     @Test
     fun `the version reaches the role as the version the caller chose`() {
         role(version = 16).vars shouldContain ("postgres_standalone_version" to "16")

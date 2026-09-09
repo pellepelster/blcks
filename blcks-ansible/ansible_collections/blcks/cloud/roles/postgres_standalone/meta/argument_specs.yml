@@ -38,6 +38,15 @@ argument_specs:
         description: >-
           Base data directory; the cluster's data directory is
           <base_data_dir>/<instance_id>/<version>.
+      postgres_standalone_data_mount:
+        type: path
+        default: ""
+        description: >-
+          The mount point C(postgres_standalone_base_data_dir) lies on. When set,
+          the role fails while nothing is mounted there, on a deploy and on an
+          undeploy alike: a cluster must not be initialised on the root disk, and
+          an unmounted root must not be read as an instance without data whose
+          final backup can be skipped. Empty checks nothing.
       postgres_standalone_log_dir:
         type: path
         required: true

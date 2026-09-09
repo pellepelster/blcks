@@ -92,6 +92,7 @@ class PostgresqlStandaloneService(
     private val victoriaLogsProperties: VictoriaLogsProperties,
     private val logsTokenMinter: LogsTokenMinter,
     private val postgresqlDump: PostgresqlDump,
+    private val finalBackupCheck: PostgresqlFinalBackupCheck,
     private val awsConfiguration: SolidblocksAwsConfiguration,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     @Lazy private val serviceService: ServiceService,
@@ -556,6 +557,9 @@ class PostgresqlStandaloneService(
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 AnsibleRoles.DEPLOYMENT_SCOPE,
+                // The cluster lives on the volume and the removal is what takes its final backup
+                // (see the role's undeploy.yml), so a missing machine must not read as removed.
+                holdsData = true,
             ) {
                 val postgres = postgresRole(it, deployment, version(deployment))
 
@@ -652,6 +656,9 @@ class PostgresqlStandaloneService(
         return PostgresStandaloneRole(
             id = ModelConstants.postgresInstanceResourceName(deployment),
             baseDataDir = ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY),
+            // the volume root the data directory lies on: the role refuses to read an unmounted
+            // root as an instance without data, or to initialise a cluster on the root disk
+            dataMount = ModelConstants.storageRoot(StorageType.VOLUME),
             password = password,
             port = PORT,
             version = version,
@@ -757,6 +764,13 @@ class PostgresqlStandaloneService(
             scrapeEndpoints = listOfNotNull(postgres.metricsUrl),
         )
     }
+
+    /**
+     * The final backup, confirmed in the repository rather than trusted from the run; see
+     * [PostgresqlFinalBackupCheck]. The volume is the last copy of the data once the machine goes,
+     * and marking the deployment deleted is what lets it go.
+     */
+    override fun deletionHold(deployment: DeploymentEntity) = finalBackupCheck.hold(deployment)
 
     override val supportsHealthCheck = true
 

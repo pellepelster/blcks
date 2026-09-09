@@ -15,6 +15,7 @@ import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
 import de.solidblocks.cloud.controller.provisioner.ProviderCredentials
 import de.solidblocks.cloud.controller.provisioner.ProvisionerFactory
 import de.solidblocks.cloud.model.Repository
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import org.quartz.JobDataMap
@@ -67,8 +68,19 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
     override fun isRetired(entity: T) = entity is DeletableEntity && entity.deleted != null
 
     /**
-     * Called once every resource that could be destroyed is gone; [skipped] names the ones that
-     * could not be, so a subclass can record what stays behind. Not called for a run that failed.
+     * What still keeps the entity from being recorded as removed once every resource that could
+     * be destroyed is gone, or null when nothing does. Asked after a removal that went through and
+     * before [afterDestroy], so a subclass can confirm from a source of its own that the removal
+     * did what it had to, a final backup say, before the record that starts the next destroy is
+     * written. A hold fails the run, is written to the activity log, and is asked again on the
+     * next run. Nothing by default.
+     */
+    open fun holdAfterDestroy(entity: T): String? = null
+
+    /**
+     * Called once every resource that could be destroyed is gone and [holdAfterDestroy] holds
+     * nothing back; [skipped] names the ones that could not be, so a subclass can record what
+     * stays behind. Not called for a run that failed.
      */
     open fun afterDestroy(
         entity: T,
@@ -124,6 +136,14 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
                     }
                 }
             }
+
+        checkInterrupted("holdAfterDestroy")
+        val hold = holdAfterDestroy(entity)
+        if (hold != null) {
+            logger.warn { "${entity.logText()} is not recorded as removed: $hold" }
+            activityLogService.log(entity, ActivityLogSeverity.warning, "not recorded as removed: $hold")
+            return errorStatus
+        }
 
         checkInterrupted("afterDestroy")
         afterDestroy(entity, skipped)

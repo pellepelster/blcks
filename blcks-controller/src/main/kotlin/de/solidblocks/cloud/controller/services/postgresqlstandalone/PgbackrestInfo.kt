@@ -53,7 +53,14 @@ class PgbackrestInfo(
      * per environment per render; see [CacheConfiguration.POSTGRESQL_BACKUPS].
      */
     @Cacheable(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
-    fun read(deployment: DeploymentEntity): PgbackrestReadResult {
+    fun read(deployment: DeploymentEntity): PgbackrestReadResult = readNow(deployment)
+
+    /**
+     * [read] without the cache: the answer as the server gives it now. For a decision that must
+     * not be taken on a minute-old answer, such as whether the final backup of a delete is there;
+     * a console render takes [read].
+     */
+    fun readNow(deployment: DeploymentEntity): PgbackrestReadResult {
         val stanza = stanza(deployment)
 
         val server = deployment.server

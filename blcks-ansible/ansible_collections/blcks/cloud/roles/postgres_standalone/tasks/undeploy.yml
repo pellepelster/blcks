@@ -27,6 +27,20 @@
         path: "{{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}/PG_VERSION"
       register: postgres_standalone_existing_data
 
+    # A cluster this host configured has a data directory, and one that is not
+    # there is data that is not reachable, not data that never was. Reading it
+    # as the latter would skip the final backup and let the delete go on without
+    # one; the volume is what has to come back. A run with neither is an
+    # instance that never got as far as initdb, and has nothing to back up.
+    - name: Ensure the data of {{ postgres_standalone_instance_id }} is reachable when its cluster is configured
+      ansible.builtin.assert:
+        that:
+          - not postgres_standalone_cluster.stat.exists or postgres_standalone_existing_data.stat.exists
+        fail_msg: >-
+          the cluster {{ postgres_standalone_instance_id }} is configured on this host, but
+          {{ postgres_standalone_base_data_dir }}/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}
+          holds no data directory; the final backup cannot be taken until the data is back
+
     # Only this instance's timers: the instance id is asserted to be
     # [a-zA-Z0-9_]+, so the "-" after it keeps the pattern away from the timers
     # of an instance whose id starts with the same characters.

@@ -35,6 +35,14 @@ data class PostgresStandaloneRole(
     val id: String,
     val baseDataDir: String,
     val password: String,
+    /**
+     * The mount point [baseDataDir] lies on, or null when the role is not to check one.
+     *
+     * When set, the role refuses to run while nothing is mounted there. An undeploy would
+     * otherwise read an unmounted root as an instance that has no data and skip the final backup,
+     * and a deploy would initialise the cluster on the root disk, which dies with the machine.
+     */
+    val dataMount: String? = null,
     val port: Int = 5432,
     val version: Int = 18,
     /** Whether the instance times its block reads and writes, which is what makes I/O latency readable. */
@@ -58,6 +66,9 @@ data class PostgresStandaloneRole(
     val clientCaCertificate: String? = null,
 ) : TypedRole {
     init {
+        require(dataMount == null || (dataMount.startsWith("/") && baseDataDir.startsWith("$dataMount/"))) {
+            "dataMount must be an absolute path that baseDataDir lies below, got '$dataMount' for '$baseDataDir'"
+        }
         require(clientCaCertificate == null || serverCertificate != null) {
             "clientCaCertificate requires a serverCertificate, TLS cannot be enabled without one"
         }
@@ -89,6 +100,7 @@ data class PostgresStandaloneRole(
             put("postgres_standalone_version", "$version")
             put("postgres_standalone_instance_id", id)
             put("postgres_standalone_base_data_dir", baseDataDir)
+            dataMount?.let { put("postgres_standalone_data_mount", it) }
             put("postgres_standalone_log_dir", logDir)
             put("postgres_standalone_track_io_timing", trackIoTiming.toString())
             put("postgres_standalone_port", "$port")

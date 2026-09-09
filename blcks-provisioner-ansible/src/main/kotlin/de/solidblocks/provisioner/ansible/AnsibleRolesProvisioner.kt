@@ -226,9 +226,11 @@ class AnsibleRolesProvisioner(
      * Takes the roles off the machine (see [Ansible.removeRoles]) and removes their markers, so a
      * later diff reads them as missing.
      *
-     * A machine that is gone took the roles with it, which is a removal that went through.
-     * Everything else that keeps the run from reaching the machine fails and is retried by the
-     * next run.
+     * A machine that is gone took the roles with it, which is a removal that went through, unless
+     * the roles say [AnsibleRoles.holdsData]: their removal is what secures the data, and a
+     * machine that is not there ran no removal. That fails, and stays failed until the machine is
+     * back. Everything else that keeps the run from reaching the machine fails and is retried by
+     * the next run.
      */
     override suspend fun destroy(
         lookup: AnsibleRolesLookup,
@@ -242,6 +244,14 @@ class AnsibleRolesProvisioner(
 
         val serverRuntime = context.lookup(resource.server)
         if (serverRuntime == null) {
+            if (resource.holdsData) {
+                logger.error {
+                    "${resource.server.logText()} is gone, but ${lookup.logText()} holds data its removal secures; " +
+                        "the removal waits until the machine is back"
+                }
+                return false
+            }
+
             logger.info { "${resource.server.logText()} is gone and took ${lookup.logText()} with it" }
             return true
         }
