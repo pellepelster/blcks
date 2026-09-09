@@ -6,18 +6,33 @@ test.describe('Server type picker story', () => {
     await page.goto('/stories/server-type-picker');
   });
 
-  test('groups the server types by provider type', async ({ page }) => {
+  // grouped by provider name, so the two hetzner-cloud providers are two cards, and sorted
+  // by that name
+  test('groups the server types by provider', async ({ page }) => {
     const story = page.locator('[data-story="server-type-picker"]');
+    const headers = story.locator('.card-header');
 
-    await expect(story.locator('.card')).toHaveCount(2);
-    await expect(story.locator('.card-header').first()).toContainText('hetzner-cloud');
-    await expect(story.locator('.card-header').last()).toContainText('libvirt');
+    await expect(story.locator('.card')).toHaveCount(3);
+    await expect(headers.nth(0)).toContainText('hetzner-cloud-nbg');
+    await expect(headers.nth(1)).toContainText('hetzner-cloud-shared');
+    await expect(headers.nth(2)).toContainText('libvirt-local');
     await expect(story.locator('.server-type-option')).toHaveCount(4);
     await expect(story.locator('.server-type-option').first()).toContainText(
-      '2 vCPU · 4 GB · 40 GB NVME',
+      '1 vCPU · 2 GB · 20 GB NVME',
     );
 
     await story.screenshot({ path: 'e2e/__screenshots__/server-type-picker.png' });
+  });
+
+  // the description is optional: a provider that has one shows it next to its name, and one
+  // that has none is labelled by the name alone
+  test('shows the provider description where there is one', async ({ page }) => {
+    const story = page.locator('[data-story="server-type-picker"]');
+    const headers = story.locator('.card-header');
+
+    await expect(headers.nth(0)).toContainText('Hetzner Cloud, Nuremberg');
+    await expect(headers.nth(1)).toContainText('Hetzner Cloud, Falkenstein');
+    await expect(headers.nth(2)).toHaveText('libvirt-local');
   });
 
   // a server type belongs to a provider, so two providers can both offer a "small"; the

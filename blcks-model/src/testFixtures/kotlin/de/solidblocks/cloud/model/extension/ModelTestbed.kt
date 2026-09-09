@@ -125,8 +125,10 @@ class ModelTestbed(
     }
 
     /** [type] is what decides which resources the machines of this provider are made of. */
-    fun providerFixture(type: String = "libvirt"): ProviderFixture =
-        ProviderFixture(providersRepository.create(randomName("provider"), type, adminPermissions()))
+    fun providerFixture(
+        type: String = "libvirt",
+        description: String? = null,
+    ): ProviderFixture = ProviderFixture(providersRepository.create(randomName("provider"), type, adminPermissions(), description))
 
     fun serverTypeFixture(provider: ProviderEntity = providerFixture().provider): ServerTypeFixture =
         ServerTypeFixture(

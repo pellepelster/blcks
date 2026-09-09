@@ -18,7 +18,8 @@ class LibvirtProviderService(
     fun create(
         name: String,
         permissions: ResourcePermissions,
-    ): ProviderEntity = providerService.create(name, PROVIDER_TYPE, permissions)
+        description: String? = null,
+    ): ProviderEntity = providerService.create(name, PROVIDER_TYPE, permissions, description)
 
     companion object {
         const val PROVIDER_TYPE = "libvirt"

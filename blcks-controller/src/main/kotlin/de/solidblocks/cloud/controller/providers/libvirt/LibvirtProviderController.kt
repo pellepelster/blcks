@@ -29,7 +29,11 @@ class LibvirtProviderController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: CreateLibvirtProviderRequest,
     ): LibvirtProviderResponse {
-        val provider = libvirtProviderService.create(request.name, adminPermissions())
-        return LibvirtProviderResponse(name = provider.name.name, type = provider.type)
+        val provider = libvirtProviderService.create(request.name, adminPermissions(), request.description)
+        return LibvirtProviderResponse(
+            name = provider.name.name,
+            type = provider.type,
+            description = provider.description,
+        )
     }
 }

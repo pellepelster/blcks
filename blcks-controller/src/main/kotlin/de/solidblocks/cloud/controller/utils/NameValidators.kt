@@ -42,3 +42,15 @@ fun validateEntityName(
     } else {
         listOf(ErrorMessage(ErrorCodes.PATTERN, field, "'$field' must match ${EntityName.VALID_NAME.pattern}"))
     }
+
+/**
+ * What an optional line of prose a user may type has to look like: short enough for the column
+ * that holds it, and nothing else. There is no [RequiredValidator], and [LengthValidator] passes a
+ * null value, so a field that was not given raises no error.
+ */
+val descriptionValidators: List<Validator> = listOf(LengthValidator(max = 256))
+
+fun validateDescription(
+    field: String,
+    description: String?,
+): List<ErrorMessage> = descriptionValidators.validate(field, description)

@@ -25,13 +25,16 @@ class ProviderCreateHetznerCloudCommand :
         help = "Hetzner Cloud API token (defaults to the BLCKS_HCLOUD_API_TOKEN environment variable)",
     ).required()
 
+    // Optional: a provider with none is labelled by its name alone in the console.
+    private val description by option("--description", help = "What the console shows for this provider")
+
     override fun run() {
         val response =
             callApi {
                 context.api.hetznerCloudProvider.adminCreateHetznerCloudProvider(
-                    CreateHetznerCloudProviderRequest(name = name, apiKey = apiKey),
+                    CreateHetznerCloudProviderRequest(name = name, apiKey = apiKey, description = description),
                 )
             }
-        echo("created provider '${response.name}' (${response.type})")
+        echo(providerCreated(response.name, response.type, response.description))
     }
 }
