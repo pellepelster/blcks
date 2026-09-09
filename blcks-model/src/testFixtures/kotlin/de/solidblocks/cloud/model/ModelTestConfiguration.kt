@@ -5,11 +5,13 @@ import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.PropertySource
 import javax.sql.DataSource
 
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @Import(ModelConfiguration::class)
+@PropertySource("classpath:model-test.properties")
 class ModelTestConfiguration {
     @Bean
     fun dataSource(): DataSource =

@@ -379,6 +379,11 @@
               BLCKS_DB_USER: blcks
               BLCKS_DB_PASSWORD: "{{ blcks_postgres_databases_passwords.blcks }}"
               BLCKS_ROOT_DOMAIN: "{{ blcks_root_domain }}"
+              # the tenant ceilings apply to production only for now: the controller
+              # defaults are the production numbers, and every other deployed
+              # environment raises them so testing there is not capped
+              BLCKS_MAX_ENVIRONMENTS_PER_TENANT: "{{ 1 if blcks_environment == 'prod' else 100 }}"
+              BLCKS_MAX_SERVERS_PER_ENVIRONMENT: "{{ 2 if blcks_environment == 'prod' else 100 }}"
               BLCKS_ADMIN_TOKEN: "{{ blcks_controller_admin_token }}"
               # the server's public ips (terraform writes them into the inventory):
               # customer domains must point here, and the fallback (primary

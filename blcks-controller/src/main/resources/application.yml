@@ -39,6 +39,21 @@ solidblocks:
   # generates a token nobody knows and every admin call is rejected.
   admin:
     token: ${BLCKS_ADMIN_TOKEN:}
+  # The ceilings one installation puts on every tenant. The defaults here are the
+  # production numbers, so a deployed production environment sets neither variable.
+  # Every other environment raises them: application-local.yml for the local stack
+  # and the e2e suite, application-test.yml for the integration tests, and
+  # environments/modules/ansible/site.yml for a deployed environment that is not
+  # production. There is no value that means unlimited; raise the number instead.
+  limits:
+    # Counted over the environments a tenant has not deleted, its default environment
+    # among them. Registration gives every tenant that one, so 1 means a tenant keeps
+    # the environment it registered with and adds none.
+    environments-per-tenant: ${BLCKS_MAX_ENVIRONMENTS_PER_TENANT:1}
+    # Counted over the servers of the environment that are not deleted. Every server is
+    # a billed machine at a provider, and a deployment of a service that runs on a
+    # server brings one, so this is what caps what a tenant can start.
+    servers-per-environment: ${BLCKS_MAX_SERVERS_PER_ENVIRONMENT:2}
   addresses:
     # The host a machine, and the control node of an ansible run, reach the api at - the
     # scheme comes from `solidblocks.ssl-disable`, and every such url is built from this one

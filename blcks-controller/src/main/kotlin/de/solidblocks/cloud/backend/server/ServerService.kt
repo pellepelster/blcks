@@ -4,6 +4,7 @@ import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksApiAddresses
+import de.solidblocks.base.SolidblocksLimitsConfiguration
 import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
@@ -109,6 +110,7 @@ class ServerService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val serversConfiguration: SolidblocksServersConfiguration,
+    private val limits: SolidblocksLimitsConfiguration,
     // where a server posts the sbom of what it has installed
     private val apiAddresses: SolidblocksApiAddresses,
     // lazy: the factories report applied addresses back through this service
@@ -235,6 +237,29 @@ class ServerService(
         return view
     }
 
+    /**
+     * The one wording for a full environment. It names no field: a full environment takes no server
+     * whatever type is asked for, so the console renders it as an unbound error above the form.
+     */
+    private fun limitReached(environment: String) =
+        ErrorMessage(
+            ErrorCodes.LIMIT_REACHED,
+            "",
+            "environment '$environment' can have at most ${limits.serversPerEnvironment} servers, " +
+                "delete one before you deploy another service into it",
+        )
+
+    /**
+     * The one place an environment server is made. Both the named create above and
+     * [createForDeployment] come through here, so the server limit is held here alone and covers
+     * every way a machine is added to an environment.
+     *
+     * The limit is the decision, not a read a caller could overtake:
+     * [EnvironmentServersRepository.lockAndCountActive] holds the environment row until this
+     * transaction commits, and the row below is inserted inside it. A deployment that is refused
+     * here rolls its whole transaction back, so it leaves no pair, no wireguard identity, no
+     * deployment row and no jobs behind; see `DeploymentService.create`.
+     */
     @Transactional
     fun create(
         environment: EnvironmentId,
@@ -249,6 +274,10 @@ class ServerService(
         val resolvedEnvironment =
             environmentService.get(environment, permissions)
                 ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
+
+        if (environmentServersRepository.lockAndCountActive(environment) >= limits.serversPerEnvironment) {
+            listOf(limitReached(resolvedEnvironment.name.name)).throwIfInvalid()
+        }
 
         val server =
             environmentServersRepository.create(

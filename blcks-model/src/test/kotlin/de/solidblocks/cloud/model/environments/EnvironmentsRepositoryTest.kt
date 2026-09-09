@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.environments
 
+import de.solidblocks.base.SolidblocksLimitsConfiguration
 import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.api.health.HealthStatus
@@ -29,8 +30,16 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataAccessException
+import org.springframework.test.context.TestPropertySource
 
+/**
+ * The limit is pinned low rather than read from the fixtures' raised numbers
+ * (`model-test.properties`): a test of the limit has to reach it, and reaching a hundred would
+ * be a hundred creates. The tests below count in [SolidblocksLimitsConfiguration] all the same,
+ * so the number here is the only place it is written.
+ */
 @SpringBootTest(classes = [ModelTestConfiguration::class])
+@TestPropertySource(properties = ["solidblocks.limits.environments-per-tenant=3"])
 @ExtendWith(ModelTestbedExtension::class)
 class EnvironmentsRepositoryTest
     @Autowired
@@ -38,6 +47,7 @@ class EnvironmentsRepositoryTest
         private val repository: EnvironmentsRepository,
         private val entityHealthRepository: EntityHealthRepository,
         private val entityStatusRepository: EntityStatusRepository,
+        private val limits: SolidblocksLimitsConfiguration,
         private val dsl: DSLContext,
     ) {
         /** An environment goes last: everything it holds has to be deleted before it can be. */
@@ -216,14 +226,14 @@ class EnvironmentsRepositoryTest
         fun `create refuses once the tenant holds as many environments as it may`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
 
-            repeat(MAX_ENVIRONMENTS_PER_TENANT) {
+            repeat(limits.environmentsPerTenant) {
                 repository.create(tenant.id, randomName("environment"), false, adminPermissions()).created()
             }
 
             repository.create(tenant.id, randomName("environment"), false, adminPermissions()) shouldBe
                 EnvironmentCreationResult.LimitReached
 
-            repository.list(tenant.id, adminPermissions()) shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+            repository.list(tenant.id, adminPermissions()) shouldHaveSize limits.environmentsPerTenant
         }
 
         @Test
@@ -232,7 +242,7 @@ class EnvironmentsRepositoryTest
             val name = randomName("environment")
 
             val first = repository.create(tenant.id, name, false, adminPermissions()).created()
-            repeat(MAX_ENVIRONMENTS_PER_TENANT - 1) {
+            repeat(limits.environmentsPerTenant - 1) {
                 repository.create(tenant.id, randomName("environment"), false, adminPermissions()).created()
             }
             repository.create(tenant.id, name, false, adminPermissions()) shouldBe EnvironmentCreationResult.LimitReached
@@ -253,7 +263,7 @@ class EnvironmentsRepositoryTest
             repository.get(EnvironmentName(name), adminPermissions())?.id shouldBe second.id
 
             // and the deleted one is out of the list, but still reachable by id for its destroy
-            repository.list(tenant.id, adminPermissions()) shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+            repository.list(tenant.id, adminPermissions()) shouldHaveSize limits.environmentsPerTenant
             repository
                 .get(first.id, adminPermissions())
                 .shouldNotBeNull()

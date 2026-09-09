@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.environments
 
+import de.solidblocks.base.SolidblocksLimitsConfiguration
 import de.solidblocks.base.entities.EntityName
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.EnvironmentName
@@ -26,18 +27,12 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * How many environments one tenant may hold at a time, its default counted. Every environment
- * carries a bucket, a network and jobs of its own. Hardcoded: there is no per-tenant plan to read
- * it from. A deleted environment does not count; it holds none of that any more.
- */
-const val MAX_ENVIRONMENTS_PER_TENANT = 3
-
 @Repository
 class EnvironmentsRepository(
     dsl: DSLContext,
     val entityHealthRepository: EntityHealthRepository,
     val entityStatusRepository: EntityStatusRepository,
+    private val limits: SolidblocksLimitsConfiguration,
 ) : BaseNamedRepository<EnvironmentEntity, EnvironmentId, EnvironmentName>(dsl) {
     override fun list(
         permissions: ResourcePermissions,
@@ -187,7 +182,7 @@ class EnvironmentsRepository(
         // Reported before the name: a full tenant takes no environment whatever it is called.
         val held =
             dsl.fetchCount(ENVIRONMENTS, ENVIRONMENTS.TENANT.eq(tenant.uuid).and(ACTIVE))
-        if (held >= MAX_ENVIRONMENTS_PER_TENANT) {
+        if (held >= limits.environmentsPerTenant) {
             return EnvironmentCreationResult.LimitReached
         }
 

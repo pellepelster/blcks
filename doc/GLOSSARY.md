@@ -35,7 +35,12 @@ write **provisioner resource group** when you write about the provisioner.
 default environment. An environment holds servers and its own log project.
 A tenant can add more environments in the console, and it gives each new one only
 a name. The default environment stays the environment that the tenant registered
-with. A tenant can have a maximum of three environments.
+with.
+
+How many environments one tenant can have, and how many servers one environment
+can have, are settings of the installation (`solidblocks.limits`). They are the
+same for every tenant of that installation. A create that reaches a limit is
+refused with the code `LIMIT_REACHED`.
 
 ## Services
 
