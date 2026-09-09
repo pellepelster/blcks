@@ -89,6 +89,16 @@ class AnsibleSshdTest {
         effectiveConfig(vm) shouldContain "allowtcpforwarding local"
     }
 
+    /** What a machine a service runs on needs, whose service the controller reaches over ssh. */
+    @Test
+    fun `a machine the controller reaches a service on permits forwarding`(testbed: LibVirtVmTestbed) {
+        val vm = testbed.createVM()
+
+        apply(vm, SshdRole(tcpForwarding = TcpForwarding.ALL))
+
+        effectiveConfig(vm) shouldContain "allowtcpforwarding yes"
+    }
+
     /** The role's answer to the guessing attempts, in place of a fail2ban that needs a firewall. */
     @Test
     fun `rate-limits a source that keeps failing`(testbed: LibVirtVmTestbed) {

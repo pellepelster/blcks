@@ -29,11 +29,12 @@ class SshdRoleTest {
             """["operator"]"""
     }
 
-    /** No tunnel is opened into a machine the controller provisions, so it needs no forwarding. */
+    /** A machine that carries no tunnel needs no forwarding, so a caller has to ask for it. */
     @Test
     fun `a machine gets no port forwarding unless it is asked for`() {
         SshdRole().tcpForwarding shouldBe TcpForwarding.NONE
         SshdRole(tcpForwarding = TcpForwarding.LOCAL).vars["sshd_allow_tcp_forwarding"] shouldBe "local"
+        SshdRole(tcpForwarding = TcpForwarding.ALL).vars["sshd_allow_tcp_forwarding"] shouldBe "yes"
     }
 
     /**

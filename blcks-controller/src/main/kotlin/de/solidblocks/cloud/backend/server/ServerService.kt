@@ -14,6 +14,7 @@ import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.SbomReportConfig
 import de.solidblocks.cloud.ansible.roles.SshdRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.TcpForwarding
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
 import de.solidblocks.cloud.api.health.HealthStatus
@@ -508,9 +509,11 @@ class ServerService(
         ) {
             listOf(
                 CommonRole(sbomReport = sbomReport(server)),
-                // No tunnel is opened into a service machine, so it keeps the role's
-                // default of no port forwarding at all.
-                SshdRole(),
+                // The controller reaches what runs on the machine through ssh - the health
+                // check of every service type forwards the port it listens on, and a
+                // postgresql dump and restore does the same - so the daemon has to permit
+                // forwarding rather than keep the role's default of none.
+                SshdRole(tcpForwarding = TcpForwarding.ALL),
                 StorageRole(it.ensureDataVolumeDevice(machine.server)),
             )
         },

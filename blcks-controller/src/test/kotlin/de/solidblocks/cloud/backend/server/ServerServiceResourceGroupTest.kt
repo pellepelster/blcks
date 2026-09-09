@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.SshdRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.TcpForwarding
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.TestRuntimeContext
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
@@ -86,7 +87,9 @@ class ServerServiceResourceGroupTest
 
             val machine = resolved.single { roles -> roles.any { it is CommonRole } }
             machine.filterIsInstance<StorageRole>().single().volumeDevice shouldBe "/dev/vdb"
-            machine.filterIsInstance<SshdRole>().size shouldBe 1
+            // the controller forwards the port a service listens on to check its health, so
+            // the daemon of a service machine has to permit forwarding
+            machine.filterIsInstance<SshdRole>().single().tcpForwarding shouldBe TcpForwarding.ALL
             // and nothing of a service's in there
             machine.size shouldBe 3
 

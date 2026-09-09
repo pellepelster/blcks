@@ -19,10 +19,11 @@ sshd_password_authentication: false
 sshd_kbd_interactive_authentication: false
 # Forwarding, off by default. Agent forwarding puts the agent of whoever connects
 # within reach of the machine, X11 forwarding has no use on a server, and a
-# machine that carries no tunnel needs no port forwarding either. The two hosts
-# that do carry one - the keycloak admin port on the controller, the log store UI
-# on the logs server, both reached with `ssh -L` - set "local" for themselves; see
-# the site playbook.
+# machine that carries no tunnel needs no port forwarding either. A host that does
+# carry one sets this for itself: "local" for the keycloak admin port on the
+# controller and the log store UI on the logs server, both reached with `ssh -L`
+# (see the site playbook), "yes" for a machine a service runs on, which the
+# controller reaches the service on to check its health (see ServerService).
 sshd_x11_forwarding: false
 sshd_allow_agent_forwarding: false
 sshd_allow_tcp_forwarding: "no"

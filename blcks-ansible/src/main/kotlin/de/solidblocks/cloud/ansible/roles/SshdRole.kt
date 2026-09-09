@@ -14,6 +14,9 @@ enum class TcpForwarding(
 
     /** `ssh -L` only, which is what a tunnel into a loopback port of the machine needs. */
     LOCAL("local"),
+
+    /** Both directions. What a machine the controller reaches a service on through ssh needs. */
+    ALL("yes"),
     ;
 
     override fun toString() = value
