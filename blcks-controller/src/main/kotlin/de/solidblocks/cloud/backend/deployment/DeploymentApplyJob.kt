@@ -36,12 +36,6 @@ class DeploymentApplyJob(
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
     /**
-     * A deployment with a delete request belongs to [DeploymentDestroyJob]. An apply that still
-     * fires on it would put back what the destroy is taking down, so it removes itself.
-     */
-    override fun isDeletionRequested(entity: DeploymentEntity) = entity.deletionRequested != null
-
-    /**
      * The machine this deployment runs on, not the deployment itself.
      *
      * [de.solidblocks.cloud.backend.server.ServerApplyJob] applies roles to the same machine, and

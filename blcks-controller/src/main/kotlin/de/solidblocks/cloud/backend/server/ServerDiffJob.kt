@@ -35,13 +35,6 @@ class ServerDiffJob(
     override fun createResourceGroup(entity: EnvironmentServerEntity) = service.createResourceGroup(entity)
 
     /**
-     * A server with a delete request belongs to [ServerDestroyJob]: a diff would find the machine
-     * the destroy removed missing and build it again. [ServerService.requestDeletion] stops this
-     * job; this is the backstop.
-     */
-    override fun isDeletionRequested(entity: EnvironmentServerEntity) = entity.deletionRequested != null
-
-    /**
      * A destroy taking a deployment off this machine locks on the machine, and so does this job.
      * Both tick at the diff interval, so a diff that fires inside the destroy's window would win
      * the lock every time and starve it. The diff has nothing to add while a deployment is going

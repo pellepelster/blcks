@@ -17,6 +17,7 @@ import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
+import de.solidblocks.cloud.controller.jobs.BaseEntityJob
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
@@ -373,7 +374,7 @@ class DeploymentService(
      *
      * Once recorded, the diff, apply and health check jobs are stopped and [DeploymentDestroyJob]
      * takes their place. The stop is best effort: a run that outlives it retires itself (see
-     * [DeploymentDiffJob.isDeletionRequested]), and the destroy takes the apply's lock so the two never run
+     * [BaseEntityJob.isRetired]), and the destroy takes the apply's lock so the two never run
      * together. The request is committed first, so a failed stop cannot lose it.
      */
     fun requestDeletion(
@@ -414,7 +415,7 @@ class DeploymentService(
      * Hands a deployment whose delete request is recorded from its diff, apply and health check
      * jobs to [DeploymentDestroyJob]. The request is written first, and in another transaction, so
      * a failed stop cannot lose it. The stop is best effort, with
-     * [DeploymentDiffJob.isDeletionRequested] as the backstop.
+     * [BaseEntityJob.isRetired] as the backstop.
      */
     private fun startDestroy(deployment: DeploymentEntity) {
         if (!jobManager.stopAndDeleteAllJobsForEntity(deployment)) {

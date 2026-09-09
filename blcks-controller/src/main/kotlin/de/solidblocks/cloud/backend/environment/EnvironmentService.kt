@@ -10,6 +10,7 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.jobs.BaseEntityJob
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.providers.aws.AwsProviderService
@@ -381,7 +382,7 @@ class EnvironmentService(
      *
      * An environment goes last: the repository refuses while it holds a server or a deployment.
      * Once recorded, the diff and health check jobs are stopped and [EnvironmentDestroyJob] takes
-     * their place. The stop is best effort, with [EnvironmentDiffJob.isDeletionRequested] as the backstop.
+     * their place. The stop is best effort, with [BaseEntityJob.isRetired] as the backstop.
      */
     fun requestDeletion(
         id: EnvironmentId,

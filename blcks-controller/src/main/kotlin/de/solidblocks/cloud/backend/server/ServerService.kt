@@ -25,6 +25,7 @@ import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
+import de.solidblocks.cloud.controller.jobs.BaseEntityJob
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
@@ -337,7 +338,7 @@ class ServerService(
      *
      * Refused while a service is deployed on the server: delete the deployment first. Once
      * recorded, the diff, apply and health check jobs are stopped and [ServerDestroyJob] takes
-     * their place. The stop is best effort, with [ServerDiffJob.isDeletionRequested] as the backstop.
+     * their place. The stop is best effort, with [BaseEntityJob.isRetired] as the backstop.
      */
     fun requestDeletion(
         id: ServerId,
@@ -374,7 +375,7 @@ class ServerService(
      * [de.solidblocks.cloud.model.deployments.DeploymentsRepository.markDeleted] and brought here
      * by [de.solidblocks.cloud.backend.deployment.DeploymentService].
      *
-     * The stop is best effort, with [ServerDiffJob.isDeletionRequested] as the backstop. Only an environment
+     * The stop is best effort, with [BaseEntityJob.isRetired] as the backstop. Only an environment
      * server carries jobs, so a server in another assignment state is left alone.
      */
     fun startDestroy(id: ServerId) {

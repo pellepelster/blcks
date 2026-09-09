@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.jobs
 
 import de.solidblocks.base.SolidblocksJobsConfiguration
+import de.solidblocks.base.entities.DeletableEntity
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.api.health.HealthStatus
@@ -87,7 +88,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             return
         }
 
-        if (isDeletionRequested(entity)) {
+        if (isRetired(entity)) {
             // The entity is there, but this job no longer reconciles it. A stop that missed a job
             // would fire it until the next restart, so removing itself is the backstop.
             logger.info { "${entity.logText()} is retired for ${javaClass.simpleName}, removing its job" }
@@ -202,14 +203,19 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     }
 
     /**
-     * Whether [entity] has moved on from what this job does: a deployment with a delete request is
-     * retired for its diff and apply, a deleted one for its destroy. A job that fires on a retired
-     * entity removes itself before it takes a lock; see [execute]. The default retires nothing.
+     * Whether [entity] has moved on from what this job does. A job that fires on a retired entity
+     * removes itself before it takes a lock; see [execute].
+     *
+     * A delete request retires every job that keeps an entity as it should be: a diff would find
+     * what the destroy removed missing and put it back. So the default is the request, read off
+     * [DeletableEntity], and [BaseResourceGroupDestroyJob] moves the line to the completed delete
+     * for the one job that does the removing. An entity that is not deletable retires no job of its
+     * own: it goes in one step, and its jobs go with its row (see [execute]).
      */
-    open fun isDeletionRequested(entity: T): Boolean = false
+    open fun isRetired(entity: T): Boolean = entity is DeletableEntity && entity.deletionRequested != null
 
     /**
-     * Why this fire lets something else go first, or null to run. Unlike [isDeletionRequested] the job stays
+     * Why this fire lets something else go first, or null to run. Unlike [isRetired] the job stays
      * scheduled and picks up again on its next tick, so this is for a wait rather than for an end.
      *
      * It is read before the lock is taken, because a job that stands aside must not compete for

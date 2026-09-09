@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.servers
 
+import de.solidblocks.base.entities.DeletableEntity
 import de.solidblocks.base.entities.NamedResourceEntity
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
@@ -15,7 +16,9 @@ import java.time.Instant
  * ([ServerEntity]), assigned to a tenant ([TenantServerEntity]) or assigned to an environment
  * ([EnvironmentServerEntity], whose tenant comes through the environment).
  */
-sealed interface BaseServerEntity : NamedResourceEntity<ServerId, ServerResourceId, ServerName> {
+sealed interface BaseServerEntity :
+    NamedResourceEntity<ServerId, ServerResourceId, ServerName>,
+    DeletableEntity {
     val serverType: ServerTypeEntityReference
     val ipAddressV4: String?
     val ipAddressV6: String?
@@ -25,13 +28,10 @@ sealed interface BaseServerEntity : NamedResourceEntity<ServerId, ServerResource
      * reconcile loop then destroys it and sets [deleted] once it is gone. A server whose delete was
      * asked for is still active - it holds its machine until the destroy is through.
      */
-    val deletionRequested: Instant?
+    override val deletionRequested: Instant?
 
     /** When the destroy was complete; null before. A server with it set is history. */
-    val deleted: Instant?
-
-    /** Not deleted: a machine the environment still has. */
-    val isActive get() = deleted == null
+    override val deleted: Instant?
 }
 
 data class ServerEntity(
