@@ -18,11 +18,16 @@ class ProviderCreateLibvirtCommand :
 
     private val name by option("--name", help = "Provider name").required()
 
+    // Optional: a provider with none is labelled by its name alone in the console.
+    private val description by option("--description", help = "What the console shows for this provider")
+
     override fun run() {
         val response =
             callApi {
-                context.api.libvirtProvider.adminCreateLibvirtProvider(CreateLibvirtProviderRequest(name = name))
+                context.api.libvirtProvider.adminCreateLibvirtProvider(
+                    CreateLibvirtProviderRequest(name = name, description = description),
+                )
             }
-        echo("created provider '${response.name}' (${response.type})")
+        echo(providerCreated(response.name, response.type, response.description))
     }
 }

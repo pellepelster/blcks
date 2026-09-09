@@ -10,6 +10,6 @@ class ProviderListCommand : CliktCommand(name = "list", help = "List all provide
 
     override fun run() {
         val response = callApi { context.api.admin.adminListProviders() }
-        response.forEach { echo("${it.name}  ${it.type}") }
+        response.forEach { echo(providerLine(it.name, it.type, it.description)) }
     }
 }

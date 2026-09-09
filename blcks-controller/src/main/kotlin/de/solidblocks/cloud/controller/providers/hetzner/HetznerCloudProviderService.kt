@@ -16,8 +16,9 @@ class HetznerCloudProviderService(
         name: String,
         apiKey: String,
         permissions: ResourcePermissions,
+        description: String? = null,
     ): ProviderEntity {
-        val provider = providerService.create(name, PROVIDER_TYPE, permissions)
+        val provider = providerService.create(name, PROVIDER_TYPE, permissions, description)
         secretService.create(SecretType.SharedHetznerApiKey, provider.id, apiKey)
         return provider
     }

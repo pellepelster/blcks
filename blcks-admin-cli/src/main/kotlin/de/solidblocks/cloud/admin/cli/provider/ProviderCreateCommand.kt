@@ -14,9 +14,16 @@ class ProviderCreateCommand : CliktCommand(name = "create", help = "Create a pro
     private val name by option("--name", help = "Provider name").required()
     private val type by option("--type", help = "Provider type").required()
 
+    // Optional: a provider with none is labelled by its name alone in the console.
+    private val description by option("--description", help = "What the console shows for this provider")
+
     override fun run() {
         val response =
-            callApi { context.api.admin.adminCreateProvider(AdminCreateProviderRequest(name = name, type = type)) }
-        echo("created provider '${response.name}' (${response.type})")
+            callApi {
+                context.api.admin.adminCreateProvider(
+                    AdminCreateProviderRequest(name = name, type = type, description = description),
+                )
+            }
+        echo(providerCreated(response.name, response.type, response.description))
     }
 }

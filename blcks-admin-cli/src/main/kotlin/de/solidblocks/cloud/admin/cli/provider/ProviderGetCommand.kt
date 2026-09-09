@@ -14,6 +14,6 @@ class ProviderGetCommand : CliktCommand(name = "get", help = "Show a provider by
 
     override fun run() {
         val response = callApi { context.api.admin.adminGetProvider(name) }
-        echo("${response.name}  ${response.type}")
+        echo(providerLine(response.name, response.type, response.description))
     }
 }

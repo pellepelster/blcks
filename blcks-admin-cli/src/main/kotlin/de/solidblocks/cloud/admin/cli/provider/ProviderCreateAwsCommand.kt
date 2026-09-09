@@ -31,13 +31,21 @@ class ProviderCreateAwsCommand :
         help = "AWS secret access key (defaults to the AWS_SECRET_ACCESS_KEY environment variable)",
     ).required()
 
+    // Optional: a provider with none is labelled by its name alone in the console.
+    private val description by option("--description", help = "What the console shows for this provider")
+
     override fun run() {
         val response =
             callApi {
                 context.api.awsProvider.adminCreateAwsProvider(
-                    CreateAwsProviderRequest(name = name, accessKeyId = accessKeyId, secretAccessKey = secretAccessKey),
+                    CreateAwsProviderRequest(
+                        name = name,
+                        accessKeyId = accessKeyId,
+                        secretAccessKey = secretAccessKey,
+                        description = description,
+                    ),
                 )
             }
-        echo("created provider '${response.name}' (${response.type})")
+        echo(providerCreated(response.name, response.type, response.description))
     }
 }

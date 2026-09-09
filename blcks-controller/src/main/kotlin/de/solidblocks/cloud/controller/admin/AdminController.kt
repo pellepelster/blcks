@@ -127,7 +127,7 @@ class AdminController(
     fun createProvider(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminCreateProviderRequest,
-    ): AdminProviderResponse = providerService.create(request.name, request.type, adminPermissions()).toResponse()
+    ): AdminProviderResponse = providerService.create(request.name, request.type, adminPermissions(), request.description).toResponse()
 
     @Operation(operationId = "adminListProviders")
     @GetMapping(value = ["/providers"], produces = [MediaType.APPLICATION_JSON_VALUE])

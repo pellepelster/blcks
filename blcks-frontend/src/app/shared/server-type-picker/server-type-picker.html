@@ -1,5 +1,5 @@
 <div class="d-flex flex-column gap-3">
-  @for (group of groups(); track group.providerType) {
+  @for (group of groups(); track group.providerName) {
     <div class="card">
       <div class="card-header d-flex align-items-center gap-2">
         @if (!logos.has(group.providerType)) {
@@ -10,7 +10,10 @@
             (error)="logos.add(group.providerType)"
           />
         }
-        <span class="font-mono fw-semibold">{{ group.providerType }}</span>
+        <span class="font-mono fw-semibold">{{ group.providerName }}</span>
+        @if (group.providerDescription) {
+          <span class="text-secondary">{{ group.providerDescription }}</span>
+        }
       </div>
       <div class="card-body d-flex flex-wrap gap-2">
         @for (serverType of group.serverTypes; track serverType.id) {

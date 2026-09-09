@@ -29,7 +29,12 @@ class HetznerCloudProviderController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: CreateHetznerCloudProviderRequest,
     ): HetznerCloudProviderResponse {
-        val provider = hetznerCloudProviderService.create(request.name, request.apiKey, adminPermissions())
-        return HetznerCloudProviderResponse(name = provider.name.name, type = provider.type)
+        val provider =
+            hetznerCloudProviderService.create(request.name, request.apiKey, adminPermissions(), request.description)
+        return HetznerCloudProviderResponse(
+            name = provider.name.name,
+            type = provider.type,
+            description = provider.description,
+        )
     }
 }

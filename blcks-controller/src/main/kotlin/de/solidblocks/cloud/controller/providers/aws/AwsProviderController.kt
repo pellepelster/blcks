@@ -29,7 +29,14 @@ class AwsProviderController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: CreateAwsProviderRequest,
     ): AwsProviderResponse {
-        val provider = awsProviderService.create(request.name, request.accessKeyId, request.secretAccessKey, adminPermissions())
-        return AwsProviderResponse(name = provider.name.name, type = provider.type)
+        val provider =
+            awsProviderService.create(
+                request.name,
+                request.accessKeyId,
+                request.secretAccessKey,
+                adminPermissions(),
+                request.description,
+            )
+        return AwsProviderResponse(name = provider.name.name, type = provider.type, description = provider.description)
     }
 }

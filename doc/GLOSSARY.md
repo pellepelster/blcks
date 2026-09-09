@@ -213,8 +213,16 @@ it speaks to the correct machine. Do not write *host key* for the pair; write
 **ssh host identity** for the pair, and **host public key** or **host private key**
 for one half. See [ADR 0003](adr/0003-pre-generated-ssh-host-identity.md).
 
-**provider** - The place that machines come from, such as `hetzner-cloud`,
-`libvirt` or `aws`.
+**provider** - The place that machines come from. A provider has a **provider
+type**, such as `hetzner-cloud`, `libvirt` or `aws`, and a name, which is its
+key and which is unique. An installation can register more than one provider of
+one type.
+
+**provider description** - One line of free text that says what a provider is,
+in the words a tenant understands, for example *Hetzner Cloud, Falkenstein*. An
+operator writes it when it registers the provider, and it is optional. The
+console groups the server types by provider name and shows the description next
+to that name where there is one.
 
 **SBOM** - The list of the software that one machine has installed. The machine
 makes the SBOM with syft after it installs its updates, and it sends the SBOM to

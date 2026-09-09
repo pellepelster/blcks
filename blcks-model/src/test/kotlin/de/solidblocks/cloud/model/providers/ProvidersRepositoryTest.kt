@@ -30,9 +30,27 @@ class ProvidersRepositoryTest
             created.id.uuid.version() shouldBe 7
             created.name shouldBe ProviderName(name)
             created.type shouldBe "cloud"
+            created.description shouldBe null
 
             repository.get(created.id, adminPermissions()).shouldNotBeNull()
             repository.get(ProviderName(name), adminPermissions())?.id shouldBe created.id
+        }
+
+        @Test
+        fun `create persists the description`() {
+            val created =
+                repository.create(randomName("provider"), type = "cloud", adminPermissions(), "Hetzner Cloud, Falkenstein")
+
+            created.description shouldBe "Hetzner Cloud, Falkenstein"
+            repository.get(created.id, adminPermissions())?.description shouldBe "Hetzner Cloud, Falkenstein"
+        }
+
+        // absent and blank are one state, so nothing downstream has to tell them apart
+        @Test
+        fun `create stores a blank description as none`() {
+            val created = repository.create(randomName("provider"), type = "cloud", adminPermissions(), "   ")
+
+            created.description shouldBe null
         }
 
         @Test
