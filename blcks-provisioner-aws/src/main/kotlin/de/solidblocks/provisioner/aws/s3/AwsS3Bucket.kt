@@ -12,7 +12,13 @@ class AwsS3Bucket(
     val region: String,
     dependsOn: Set<BaseResource> = emptySet(),
     labels: Map<String, String> = emptyMap(),
-) : BaseLabeledInfrastructureResource<AwsS3BucketRuntime>(name, dependsOn, labels) {
+    preventDestroy: Boolean = false,
+) : BaseLabeledInfrastructureResource<AwsS3BucketRuntime>(
+        name,
+        dependsOn,
+        labels,
+        preventDestroy = preventDestroy,
+    ) {
     /** How the bucket is named in an IAM policy; derived from the name, so it needs no lookup. */
     val arn = arn(name)
 

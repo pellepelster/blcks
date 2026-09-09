@@ -89,6 +89,24 @@ The job reports no status of its own. A tenant provisions nothing, so there is
 nothing to diff and nothing to report; what the delete does is in the activity log
 of the entities it removes.
 
+## What the delete leaves
+
+The environment's backup bucket. A backup is what a tenant wants back after
+everything else is gone, so the bucket says
+`BaseInfrastructureResource.preventDestroy` and the destroy of its environment
+keeps it. The `AwsIamUser` that writes to it is not kept and goes first, because it
+depends on the bucket, and the environment's own access key goes with its rows, so
+nothing can write to the backups afterwards.
+
+Nothing in blcks removes that bucket after the delete. Its lifetime belongs to
+whoever runs the account: a lifecycle policy on the bucket, or a sweep over the
+buckets whose environment is gone. The name is the environment's resource id, so a
+retained bucket never stands in the way of a later tenant of the same name, and its
+labels say whose it was.
+
+`TenantDeleteIntegrationTest` holds this against a real AWS account:
+`mise run dev:controller:test:integration:tenant-delete`.
+
 ## What is not covered
 
 - **Log data stays.** The tenant's logs live in VictoriaLogs under

@@ -96,6 +96,28 @@ class EnvironmentServiceResourceGroupTest
             user.labels shouldBe bucket.labels
         }
 
+        /**
+         * A backup is what a tenant wants back after everything else is gone, so the destroy of the
+         * environment leaves the bucket. The writer is not kept and goes first, because it depends
+         * on the bucket, so nothing can write to the backups afterwards.
+         */
+        @Test
+        fun `the backup bucket outlives the environment and its writer does not`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            modelTestbed.providersRepository.create("aws-account", "aws", adminPermissions())
+
+            val group = environmentService.createResourceGroup(fixture.environment)
+
+            group.resources
+                .filterIsInstance<AwsS3Bucket>()
+                .single()
+                .preventDestroy shouldBe true
+            group.resources
+                .filterIsInstance<AwsIamUser>()
+                .single()
+                .preventDestroy shouldBe false
+        }
+
         @Test
         fun `an environment provisions no bucket while no aws account is registered`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
