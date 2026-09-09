@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend
 
 import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksApiAddresses
+import de.solidblocks.base.SolidblocksLimitsConfiguration
 import de.solidblocks.base.SolidblocksTakeoutConfiguration
 import de.solidblocks.base.ratelimit.RateLimit
 import de.solidblocks.cloud.controller.jobs.DisableJobs
@@ -35,6 +36,8 @@ import java.time.Duration
         "solidblocks.takeout.request-limit.window=30m",
         "solidblocks.registration.rate-limit.register.capacity=7",
         "solidblocks.registration.rate-limit.register.window=2h",
+        "solidblocks.limits.environments-per-tenant=5",
+        "solidblocks.limits.servers-per-environment=9",
     ],
 )
 @ActiveProfiles(TEST_PROFILE)
@@ -46,6 +49,7 @@ class ConfigurationBindingTest
         private val apiAddresses: SolidblocksApiAddresses,
         private val takeout: SolidblocksTakeoutConfiguration,
         private val registration: RegistrationProperties,
+        private val limits: SolidblocksLimitsConfiguration,
     ) {
         @Test
         fun `the addresses bind from the variables a deployed environment sets`() {
@@ -64,6 +68,19 @@ class ConfigurationBindingTest
             apiAddresses.ansibleEventsUrl shouldBe "http://api.bound.example.internal/api/v1/ansible/events"
             apiAddresses.cycloneDxReportUrl shouldBe "http://api.bound.example.internal/api/v1/syft/reports/cyclonedx"
             apiAddresses.spdxReportUrl shouldBe "http://api.bound.example.internal/api/v1/syft/reports/spdx"
+        }
+
+        /**
+         * By property name and not through `BLCKS_MAX_ENVIRONMENTS_PER_TENANT` and
+         * `BLCKS_MAX_SERVERS_PER_ENVIRONMENT`, unlike the addresses above: the test profile pins
+         * both limits (application-test.yml), which wins over the placeholder in application.yml
+         * that reads those variables, so a variable set here would reach nothing. What is asserted
+         * is the prefix, which a mistyped one would leave on the defaults.
+         */
+        @Test
+        fun `the limits bind under solidblocks limits`() {
+            limits.environmentsPerTenant shouldBe 5
+            limits.serversPerEnvironment shouldBe 9
         }
 
         @Test

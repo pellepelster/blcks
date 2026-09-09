@@ -4,6 +4,7 @@ import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.SolidblocksEnvironmentsConfiguration
+import de.solidblocks.base.SolidblocksLimitsConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
@@ -24,7 +25,6 @@ import de.solidblocks.cloud.model.environments.EnvironmentCreationResult
 import de.solidblocks.cloud.model.environments.EnvironmentDeletionResult
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentsRepository
-import de.solidblocks.cloud.model.environments.MAX_ENVIRONMENTS_PER_TENANT
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -56,6 +56,7 @@ class EnvironmentService(
     private val secretService: SecretService,
     private val jobManager: JobManager,
     private val environmentsConfiguration: SolidblocksEnvironmentsConfiguration,
+    private val limits: SolidblocksLimitsConfiguration,
     private val awsProviderService: AwsProviderService,
     private val awsConfiguration: SolidblocksAwsConfiguration,
     // lazy: servers are created into environments, so the server service depends on this one
@@ -66,7 +67,8 @@ class EnvironmentService(
 
     /**
      * Whether the tenant may take one more environment called [name]: below
-     * [MAX_ENVIRONMENTS_PER_TENANT], a valid name, and free among the tenant's own.
+     * [SolidblocksLimitsConfiguration.environmentsPerTenant], a valid name, and free among the
+     * tenant's own.
      *
      * The limit is reported alone and names no field: a full tenant takes no environment whatever
      * it is called, and the console renders an unbound error above the form.
@@ -86,7 +88,7 @@ class EnvironmentService(
     ): List<ErrorMessage> {
         val existing = repository.list(tenant, adminPermissions())
 
-        if (existing.size >= MAX_ENVIRONMENTS_PER_TENANT) {
+        if (existing.size >= limits.environmentsPerTenant) {
             return listOf(limitReached())
         }
 
@@ -107,7 +109,7 @@ class EnvironmentService(
         ErrorMessage(
             ErrorCodes.LIMIT_REACHED,
             "",
-            "an organization can have at most $MAX_ENVIRONMENTS_PER_TENANT environments, " +
+            "an organization can have at most ${limits.environmentsPerTenant} environments, " +
                 "delete one before you add another",
         )
 

@@ -7,6 +7,7 @@ import de.solidblocks.base.SolidblocksDeploymentsConfiguration
 import de.solidblocks.base.SolidblocksDomainsConfiguration
 import de.solidblocks.base.SolidblocksEnvironmentsConfiguration
 import de.solidblocks.base.SolidblocksJobsConfiguration
+import de.solidblocks.base.SolidblocksLimitsConfiguration
 import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.SolidblocksServicesConfiguration
 import de.solidblocks.base.SolidblocksTakeoutConfiguration
@@ -30,6 +31,7 @@ import org.springframework.context.annotation.Configuration
     SolidblocksDomainsConfiguration::class,
     SolidblocksServicesConfiguration::class,
     SolidblocksJobsConfiguration::class,
+    SolidblocksLimitsConfiguration::class,
 )
 @ConfigurationPropertiesScan(basePackageClasses = [ModelConfiguration::class])
 class ModelConfiguration {

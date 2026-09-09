@@ -13,7 +13,10 @@ sealed interface EnvironmentCreationResult {
         val environment: EnvironmentEntity,
     ) : EnvironmentCreationResult
 
-    /** The tenant already holds [MAX_ENVIRONMENTS_PER_TENANT] environments that are not deleted. */
+    /**
+     * The tenant already holds as many environments that are not deleted as
+     * `SolidblocksLimitsConfiguration.environmentsPerTenant` allows.
+     */
     data object LimitReached : EnvironmentCreationResult
 
     /** Another environment of the tenant that is not deleted carries the name. */

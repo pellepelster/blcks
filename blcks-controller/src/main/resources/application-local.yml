@@ -14,6 +14,14 @@ solidblocks:
     # address is the right one - a host with more than one route, or a controller behind a proxy.
     base-address: ${BLCKS_CONTROLLER_BASE_ADDRESS:localhost:8080}
   ssl-disable: true
+  # The production ceilings (one environment, two servers) would stop the e2e suite and
+  # whoever is clicking through the console halfway, the same way the deployed
+  # registration numbers below would. High enough here that nothing a person or the
+  # suite does reaches them; the limits themselves are covered by EnvironmentServiceTest
+  # and ServerServiceTest.
+  limits:
+    environments-per-tenant: 100
+    servers-per-environment: 100
   admin:
     token: aaaa-bbbb-cccc
   # where the local stack's caddy mounts the repository's static directory

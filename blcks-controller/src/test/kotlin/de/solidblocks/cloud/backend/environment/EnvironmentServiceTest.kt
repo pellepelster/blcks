@@ -1,11 +1,11 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.SolidblocksLimitsConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTestWithRotatedKeys
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
-import de.solidblocks.cloud.model.environments.MAX_ENVIRONMENTS_PER_TENANT
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -22,14 +22,24 @@ import io.kotest.matchers.string.shouldMatch
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.TestPropertySource
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
+/**
+ * The limit is pinned low rather than read from the test profile's raised number
+ * (`application-test.yml`): a test of the limit has to reach it, and reaching a hundred would be
+ * a hundred creates, each generating two root cas. The tests below count in
+ * [SolidblocksLimitsConfiguration] all the same, so the number here is the only place it is
+ * written.
+ */
 @BackendServiceTestWithRotatedKeys
+@TestPropertySource(properties = ["solidblocks.limits.environments-per-tenant=3"])
 class EnvironmentServiceTest
     @Autowired
     constructor(
         private val environmentService: EnvironmentService,
+        private val limits: SolidblocksLimitsConfiguration,
     ) {
         @Test
         fun `create service`(modelTestbed: ModelTestbed) {
@@ -155,7 +165,7 @@ class EnvironmentServiceTest
         @Test
         fun `create refuses the environment past the tenant's limit`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            repeat(MAX_ENVIRONMENTS_PER_TENANT) {
+            repeat(limits.environmentsPerTenant) {
                 environmentService.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
@@ -178,7 +188,7 @@ class EnvironmentServiceTest
             // the form rather than under the input
             exception.errors.single().code shouldBe ErrorCodes.LIMIT_REACHED
             exception.errors.single().field shouldBe ""
-            environmentService.list(tenant.id, adminPermissions()) shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+            environmentService.list(tenant.id, adminPermissions()) shouldHaveSize limits.environmentsPerTenant
 
             // a full tenant takes no environment whatever it is called, so the limit is reported
             // alone - a name error beside it would send the reader back to the input for nothing
@@ -201,7 +211,7 @@ class EnvironmentServiceTest
 
             val first =
                 environmentService.create(tenant.id, name, publicDefault = false, permissions = adminPermissions())
-            repeat(MAX_ENVIRONMENTS_PER_TENANT - 1) {
+            repeat(limits.environmentsPerTenant - 1) {
                 environmentService.create(
                     tenant = tenant.id,
                     name = randomName("environment"),
@@ -221,7 +231,7 @@ class EnvironmentServiceTest
 
             // and the deleted one is gone from what the console lists
             environmentService.list(tenant.id, adminPermissions()).let { listed ->
-                listed shouldHaveSize MAX_ENVIRONMENTS_PER_TENANT
+                listed shouldHaveSize limits.environmentsPerTenant
                 listed.map { it.id } shouldNotContain first.id
             }
         }

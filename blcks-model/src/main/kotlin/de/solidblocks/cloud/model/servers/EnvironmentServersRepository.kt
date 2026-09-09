@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import org.jooq.Condition
+import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.transaction.annotation.Transactional
 
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional
 @org.springframework.stereotype.Repository
 class EnvironmentServersRepository(
     private val servers: ServersRepository,
+    private val dsl: DSLContext,
 ) : Repository<EnvironmentServerEntity, ServerId> {
     @Transactional
     fun create(
@@ -75,4 +77,35 @@ class EnvironmentServersRepository(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ) = list(permissions, ENVIRONMENTS.TENANT.eq(tenant.uuid))
+
+    /**
+     * The servers [environment] holds now, with the environment row taken `FOR NO KEY UPDATE`
+     * first. What the server limit is decided from: the lock orders the creates of one environment
+     * against each other, so two deployments into the same environment cannot each read a free
+     * slot and then both take it.
+     *
+     * `FOR NO KEY UPDATE` and not `FOR UPDATE` for the reason
+     * [de.solidblocks.cloud.model.environments.EnvironmentsRepository.create] gives: every insert
+     * of a row that references the environment takes `FOR KEY SHARE` on it, which `FOR UPDATE`
+     * would conflict with.
+     *
+     * The lock is held until the calling transaction commits, so the caller has to make the server
+     * in that same transaction for the count to still hold.
+     *
+     * Counts what holds a machine, which is every server that is not deleted: one whose destroy was
+     * only asked for still has its machine until the destroy is through.
+     */
+    @Transactional
+    fun lockAndCountActive(environment: EnvironmentId): Int {
+        dsl
+            .selectFrom(ENVIRONMENTS)
+            .where(ENVIRONMENTS.ID.eq(environment.uuid))
+            .forNoKeyUpdate()
+            .fetchOne()
+
+        return dsl.fetchCount(
+            SERVERS,
+            SERVERS.ENVIRONMENT.eq(environment.uuid).and(ServersRepository.ACTIVE),
+        )
+    }
 }

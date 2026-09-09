@@ -161,8 +161,9 @@ export const en = {
     // Fallback only - the page is titled after the tenant once whoami answers.
     title: 'Account',
     // Names the three things the page lists, in the order a reader meets them. The
-    // environment limit stays out of it: the backend owns it (MAX_ENVIRONMENTS_PER_TENANT),
-    // and a number repeated here would drift from the enforced one.
+    // environment limit stays out of it: the backend owns it
+    // (`solidblocks.limits.environments-per-tenant`), and a number repeated here would drift
+    // from the enforced one.
     subtitle:
       'A service says what to run. An environment says where it runs. A deployment puts one version of a service into one environment and keeps it running.',
   },
