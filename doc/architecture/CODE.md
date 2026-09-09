@@ -133,17 +133,31 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 
 ### Rate limiting
 
-- **A limit is a `RateLimiter`** (`backend/ratelimit`), a Caffeine map of buckets that each hold a `RateLimit` capacity
-  and refill over its window. It is per process and is lost on a restart, which the endpoint that uses it must be able
-  to accept - a brake on bulk, not an audited quota.
-- **Only the unauthenticated endpoints are limited.** Today that is sign-up and the resend of its email, through
-  `RegistrationRateLimiter`; an authenticated caller is held back by what their tenant may hold, not by a rate.
+- **A limit is a `RateLimiter`** (`backend/ratelimit`), a bucket per key holding a `RateLimit` capacity and refilling
+  evenly over its window. The counting is Bucket4j's; `RateLimiter` is the shape the application asks a limit in. It is
+  per process and is lost on a restart, which the endpoint that uses it must be able to accept - a brake on bulk, not an
+  audited quota.
+- **The backend is one assignment.** Bucket4j keeps it behind `ProxyManager`, and the buckets are held in Caffeine.
+  Counting them in PostgreSQL instead would replace that assignment and nothing above it; see
+  [rate-limiting-backend.md](../rate-limiting-backend.md) for what that would cost. This is also why the clock is a wall
+  clock rather than `System.nanoTime`: a bucket a second reader could pick up needs timestamps that mean the same thing
+  to both.
+- **Two things are limited.** Sign-up and the resend of its email, through `RegistrationRateLimiter`, because they are
+  what an unauthenticated caller can make the application do lasting work with. And takeout requests, through
+  `TakeoutRateLimiter`, one per deployment per window: an export runs a command on a machine and leaves an archive in a
+  bucket, so it is worth a brake even though the caller is authenticated. Everything else an authenticated caller does
+  is held back by what their tenant may hold, not by a rate.
+- **Spend the token where the work is decided.** `TakeoutService` checks last, after the short-circuit that hands back
+  the export already in flight: a caller polling a running export must not spend the allowance for the next one.
 - **Count per caller, per subject and globally.** Each stops a different abuse, and a request spends one of each: many
   accounts from one machine, one address mailed from many machines, and a flood that stays under both.
-- **Keys are hashed** with `RateLimitKeys`. A client address and an email address are PII, so nothing but that digest
-  reaches the map or a log line. The refusal log names the limit, never who reached it.
+- **Keys that are PII are hashed** with `RateLimitKeys`. A client address and an email address are, so nothing but that
+  digest reaches the map or a log line, and nothing but the digest would reach a table if the buckets ever moved to one.
+  The refusal log names the limit, never who reached it. A deployment id is not hashed: it names a row, not a person.
 - **A refused request answers 429** with `Retry-After`, through `RateLimitedException` and its handler in
   `ApiExceptionHandler`. The body is a `ValidationErrorResponse` with the `RATE_LIMITED` code, like every other refusal.
+  A limit that would give something away by naming itself passes no message and gets the generic one, which is why the
+  sign-up refusals all read alike; the takeout refusal names the wait, because its caller already owns the deployment.
 - The address a limit counts per is `HttpServletRequest.remoteAddr`, which is the caller's own only because
   `server.forward-headers-strategy: native` makes tomcat read what caddy forwards - and only from a peer in
   `server.tomcat.remoteip.internal-proxies`.
