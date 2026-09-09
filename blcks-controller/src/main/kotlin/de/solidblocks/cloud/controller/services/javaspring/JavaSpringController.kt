@@ -142,7 +142,7 @@ class JavaSpringController(
         // update, which merges it over the stored configuration.
         val configuration =
             buildMap {
-                put(JavaSpringServiceConfig.ARTIFACT, request.artifact.orEmpty())
+                request.artifact?.let { put(JavaSpringServiceConfig.ARTIFACT, it) }
                 request.ports?.let { ports ->
                     put(
                         JavaSpringServiceConfig.PORTS,

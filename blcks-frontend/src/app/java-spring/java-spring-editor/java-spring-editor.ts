@@ -26,7 +26,8 @@ export class JavaSpringEditor {
 
   protected readonly saveService: ServiceSaver = (id, configuration) =>
     this.javaSpringService.updateJavaSpringService(id, {
-      artifact: (configuration['artifact'] as string) || undefined,
+      // like metrics below: nothing selected is the empty string, not a dropped field
+      artifact: (configuration['artifact'] as string | undefined) ?? '',
       ports: toPortRequests(configuration['ports']),
       structuredLogging: configuration['structuredLogging'] === true,
       // The empty string is a real answer here - it says export nothing - so it is posted rather
