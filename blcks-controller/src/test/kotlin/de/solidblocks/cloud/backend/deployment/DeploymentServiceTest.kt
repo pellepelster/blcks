@@ -784,6 +784,28 @@ class DeploymentServiceTest
         }
 
         @Test
+        fun `create rejects a service type no manager is registered for`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.resourceGroupFixture()
+            val service =
+                servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    randomName("service"),
+                    "no-such-type",
+                    adminPermissions(),
+                )
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.create(service.id, fixture.environment.id, null, adminPermissions())
+                }
+
+            error.errors.single().code shouldBe ErrorCodes.UNKNOWN_TYPE
+
+            // Refused before anything is made, so no row is left for an apply that could not run.
+            serviceEnvironmentsRepository.get(service.id, fixture.environment.id, adminPermissions()).shouldBeNull()
+        }
+
+        @Test
         fun `create rejects an unknown server type as invalid input`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
 

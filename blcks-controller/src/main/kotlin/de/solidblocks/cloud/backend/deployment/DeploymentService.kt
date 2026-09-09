@@ -217,12 +217,25 @@ class DeploymentService(
             }
         }
 
-        val manager = serviceManagerRegistry.byType(entity.type)
+        // The manager is what a deployment runs through: it validates, mints the secrets and
+        // states the resources. Without one the deployment would be created and then fail on every
+        // tick of its apply, so the type is refused here, the way service creation refuses it.
+        val manager =
+            serviceManagerRegistry.byType(entity.type)
+                ?: throw ValidationErrorsException(
+                    listOf(
+                        ErrorMessage(
+                            ErrorCodes.UNKNOWN_TYPE,
+                            "",
+                            "service '${entity.name.name}' has the unknown type '${entity.type}' and cannot be deployed",
+                        ),
+                    ),
+                )
         val configuration = serviceService.getConfiguration(service, permissions, effectiveVersion).orEmpty()
 
         // The type says whether a deployment runs on a server; the pair says whether one is still
         // needed, because the server is pinned there.
-        val requiresServer = serviceManagerRegistry.capabilities(entity.type).requiresServer
+        val requiresServer = manager.requiresServer
 
         // The pair as it is now, before this deployment makes it. Its placement is what says
         // whether a server is still to be brought.
@@ -257,7 +270,7 @@ class DeploymentService(
             )
 
         // The manager states what the service needs, and the pinned version has to satisfy it.
-        manager?.validateOnDeploy(entity, configuration, placement)?.throwIfInvalid()
+        manager.validateOnDeploy(entity, configuration, placement).throwIfInvalid()
 
         // The pair before the server: the wireguard identity is scoped to the pair.
         val serviceEnvironment = serviceEnvironmentsRepository.create(service, environment, permissions)
@@ -319,15 +332,13 @@ class DeploymentService(
 
         // Mints what the deployment needs and the pair keeps. Before the deployment row, so a
         // failure here leaves none behind.
-        manager?.beforeDeploy(serviceEnvironment, configuration, permissions)
+        manager.beforeDeploy(serviceEnvironment, configuration, permissions)
 
         val deployment = deploymentsRepository.create(service, environment, permissions, effectiveVersion)
 
         // Beside the pinned configuration version, the generation each of the pair's secrets is
         // at now. Readers use these, so a rotation does not change what this deployment runs with.
-        manager?.let {
-            deploymentSecretService.pin(deployment.id, serviceEnvironment.id, it.secrets(serviceEnvironment, configuration))
-        }
+        deploymentSecretService.pin(deployment.id, serviceEnvironment.id, manager.secrets(serviceEnvironment, configuration))
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,
