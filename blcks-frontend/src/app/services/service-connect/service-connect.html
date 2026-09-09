@@ -1,132 +1,135 @@
 <div class="page">
-  @if (infoLoading()) {
-    <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (infoError()) {
-    <div class="alert alert-danger" role="alert">{{ t().services.connect.errorText }}</div>
-  } @else if (info(); as info) {
-    @if (!connectable()) {
-      <p class="text-muted mb-0">{{ t().services.connect.notConnectable }}</p>
-    } @else {
-      <!-- named on the command only when there is a choice to make, so the picker is too -->
-      @if (picksEnvironment() && needsEnvironment() && selectedEnvironment(); as environment) {
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-          <blcks-environment-picker
-            [choices]="choices()"
-            [selected]="environment"
-            (selectedChange)="onEnvironmentChange($event)"
-          />
-        </div>
-      }
-
-      <p class="text-muted">{{ t().services.connect.description }}</p>
-
-      <div class="terminal">
-        <div class="terminal__bar">
-          <span class="dot dot--g"></span>
-          <span class="dot dot--y"></span>
-          <span class="dot dot--a"></span>
-          <span>{{ t().services.connect.command }}</span>
-          <blcks-copy-button
-            class="ms-auto"
-            [text]="command()"
-            [selectTarget]="commandText"
-            [label]="t().services.connect.copyCommand"
-          />
-        </div>
-        <div class="terminal__body">
-          <pre class="mb-0" #commandText>{{ command() }}</pre>
-        </div>
-      </div>
-
-      @if (info.environments.length === 0) {
-        <p class="text-muted mt-3 mb-0">{{ t().services.connect.notDeployed }}</p>
-      }
-
-      <h2 class="h6 mt-4">{{ t().services.connect.ports.title }}</h2>
-      <p class="text-muted">
-        @if (info.ports.length > 1) {
-          {{ t().services.connect.ports.several }}
-        } @else {
-          {{ t().services.connect.ports.one }}
-        }
-      </p>
-
-      <div class="card overflow-hidden">
-        <table class="table align-middle mb-0">
-          <thead>
-            <tr>
-              <th scope="col" class="label-mono">{{ t().services.connect.ports.column.name }}</th>
-              <th scope="col" class="label-mono">{{ t().services.connect.ports.column.port }}</th>
-              <th scope="col" class="label-mono">
-                {{ t().services.connect.ports.column.description }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (port of info.ports; track port.name) {
-              <tr>
-                <td class="font-mono">{{ port.name }}</td>
-                <td class="font-mono">{{ port.port }}</td>
-                <td>{{ port.description }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-
-      <h2 class="h6 mt-4">{{ t().services.connect.devices.title }}</h2>
-      <p class="text-muted">{{ t().services.connect.devices.description }}</p>
-
-      @if (devicesLoading()) {
-        <p class="text-muted">{{ t().common.loading }}</p>
-      } @else if (devicesError()) {
-        <div class="alert alert-danger" role="alert">
-          {{ t().services.connect.devices.errorText }}
-        </div>
-      } @else if (devices().length === 0) {
-        <p class="text-muted mb-0">{{ t().services.connect.devices.emptyText }}</p>
+  <blcks-request-state
+    [loading]="infoLoading()"
+    [error]="infoError()"
+    [errorText]="t().services.connect.errorText"
+  >
+    @if (info(); as info) {
+      @if (!connectable()) {
+        <p class="text-muted mb-0">{{ t().services.connect.notConnectable }}</p>
       } @else {
+        <!-- named on the command only when there is a choice to make, so the picker is too -->
+        @if (picksEnvironment() && needsEnvironment() && selectedEnvironment(); as environment) {
+          <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+            <blcks-environment-picker
+              [choices]="choices()"
+              [selected]="environment"
+              (selectedChange)="onEnvironmentChange($event)"
+            />
+          </div>
+        }
+
+        <p class="text-muted">{{ t().services.connect.description }}</p>
+
+        <div class="terminal">
+          <div class="terminal__bar">
+            <span class="dot dot--g"></span>
+            <span class="dot dot--y"></span>
+            <span class="dot dot--a"></span>
+            <span>{{ t().services.connect.command }}</span>
+            <blcks-copy-button
+              class="ms-auto"
+              [text]="command()"
+              [selectTarget]="commandText"
+              [label]="t().services.connect.copyCommand"
+            />
+          </div>
+          <div class="terminal__body">
+            <pre class="mb-0" #commandText>{{ command() }}</pre>
+          </div>
+        </div>
+
+        @if (info.environments.length === 0) {
+          <p class="text-muted mt-3 mb-0">{{ t().services.connect.notDeployed }}</p>
+        }
+
+        <h2 class="h6 mt-4">{{ t().services.connect.ports.title }}</h2>
+        <p class="text-muted">
+          @if (info.ports.length > 1) {
+            {{ t().services.connect.ports.several }}
+          } @else {
+            {{ t().services.connect.ports.one }}
+          }
+        </p>
+
         <div class="card overflow-hidden">
-          <table class="table table-hover align-middle mb-0">
+          <table class="table align-middle mb-0">
             <thead>
               <tr>
+                <th scope="col" class="label-mono">{{ t().services.connect.ports.column.name }}</th>
+                <th scope="col" class="label-mono">{{ t().services.connect.ports.column.port }}</th>
                 <th scope="col" class="label-mono">
-                  {{ t().services.connect.devices.column.device }}
+                  {{ t().services.connect.ports.column.description }}
                 </th>
-                <th scope="col" class="label-mono">
-                  {{ t().services.connect.devices.column.address }}
-                </th>
-                <th scope="col" class="label-mono">{{ t().common.column.created }}</th>
-                <th scope="col" class="label-mono">
-                  {{ t().services.connect.devices.column.lastSeen }}
-                </th>
-                <th scope="col"></th>
               </tr>
             </thead>
             <tbody>
-              @for (device of devices(); track device.id) {
+              @for (port of info.ports; track port.name) {
                 <tr>
-                  <td class="font-mono">{{ device.name }}</td>
-                  <td class="font-mono">{{ device.address }}</td>
-                  <td class="font-mono">{{ device.created | localDateTime }}</td>
-                  <td class="font-mono">{{ device.lastSeen | localDateTime }}</td>
-                  <td class="text-end">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-secondary"
-                      [disabled]="removing() === device.id"
-                      (click)="remove(device)"
-                    >
-                      {{ t().services.connect.devices.remove }}
-                    </button>
-                  </td>
+                  <td class="font-mono">{{ port.name }}</td>
+                  <td class="font-mono">{{ port.port }}</td>
+                  <td>{{ port.description }}</td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-        <p class="text-muted small mt-2 mb-0">{{ t().services.connect.devices.removeHint }}</p>
+
+        <h2 class="h6 mt-4">{{ t().services.connect.devices.title }}</h2>
+        <p class="text-muted">{{ t().services.connect.devices.description }}</p>
+
+        <!-- The devices are a read of their own, so they carry their own two states. -->
+        <blcks-request-state
+          [loading]="devicesLoading()"
+          [error]="devicesError()"
+          [errorText]="t().services.connect.devices.errorText"
+        >
+          @if (devices().length === 0) {
+            <p class="text-muted mb-0">{{ t().services.connect.devices.emptyText }}</p>
+          } @else {
+            <div class="card overflow-hidden">
+              <table class="table table-hover align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col" class="label-mono">
+                      {{ t().services.connect.devices.column.device }}
+                    </th>
+                    <th scope="col" class="label-mono">
+                      {{ t().services.connect.devices.column.address }}
+                    </th>
+                    <th scope="col" class="label-mono">{{ t().common.column.created }}</th>
+                    <th scope="col" class="label-mono">
+                      {{ t().services.connect.devices.column.lastSeen }}
+                    </th>
+                    <th scope="col"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (device of devices(); track device.id) {
+                    <tr>
+                      <td class="font-mono">{{ device.name }}</td>
+                      <td class="font-mono">{{ device.address }}</td>
+                      <td class="font-mono">{{ device.created | localDateTime }}</td>
+                      <td class="font-mono">{{ device.lastSeen | localDateTime }}</td>
+                      <td class="text-end">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-secondary"
+                          [disabled]="removing() === device.id"
+                          (click)="remove(device)"
+                        >
+                          {{ t().services.connect.devices.remove }}
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="text-muted small mt-2 mb-0">{{ t().services.connect.devices.removeHint }}</p>
+          }
+        </blcks-request-state>
       }
     }
-  }
+  </blcks-request-state>
 </div>

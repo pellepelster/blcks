@@ -30,8 +30,19 @@ the template reads.
 | `loadOn(key, factory, target)`      | a request a click or a select runs again - only the newest answer is kept   |
 
 A list page hands the three signals to `blcks-resource-list-page`, which renders them in
-order: loading, error, empty, table. A page that is not a list renders the same three
-branches itself, in the same order.
+order: loading, error, empty, table. A page that is not a list wraps its content in
+`blcks-request-state`, which renders the loading line and the error alert and projects
+the content when there is neither.
+
+```html
+<blcks-request-state [loading]="x.loading()" [error]="x.error()" [errorText]="t().f.errorText">
+  @if (x.value(); as v) { ... }
+</blcks-request-state>
+```
+
+Angular creates projected content whether or not it is shown, so the host still guards
+its own answer with `@if (x.value(); as v)` inside the wrapper. A template that reaches
+into the answer without that guard throws while the request is still in flight.
 
 ```ts
 protected readonly domains = loaded<DomainResponse[]>(
@@ -265,8 +276,13 @@ landed.
   does. Where two reads write the same place - a log's page and its live tail - put both
   through one `switchMap`.
 - **Do not request the same entity twice.** A tab reads its view's store.
-- **A control that fetches renders the same three states.** `entity-list-select` and
-  `service-link-select` own theirs inline.
+- **A control that fetches renders the same three states.** The `dynamic-form` controls -
+  `artifact-upload`, `entity-list-select`, `environment-entity-list-select` and
+  `service-link-select` - own theirs inline: they sit inside a field, whose spacing they set
+  with their own `mb-*`, and the wrapper has no say over that.
+- **An error that leaves the content up stays inline.** The logs tab shows a failed live
+  tick over the lines it already has, so its alert is not the wrapper's, which replaces the
+  content it guards.
 - **Chrome is exempt.** The sign-in state behind the sidebar renders a failed `whoami` as
   signed out, on purpose. A mutation reports through `blcks-form-errors`.
 

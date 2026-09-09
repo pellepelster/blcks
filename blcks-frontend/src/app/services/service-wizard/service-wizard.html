@@ -1,73 +1,75 @@
 <div class="page page-wizard">
-  @if (loading()) {
-    <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (error()) {
-    <div class="alert alert-danger" role="alert">{{ t().services.wizard.errorText }}</div>
-  } @else if (!selected()) {
-    <blcks-page-header
-      [title]="t().services.wizard.title"
-      [subtitle]="t().services.wizard.subtitle"
-    />
-    <div class="card-grid">
-      @for (config of creatable(); track config.type) {
-        <button type="button" class="card-tile type-card card" (click)="select(config)">
-          <div class="type-logo">
-            @if (logos.has(config.type)) {
-              <span class="type-monogram font-mono">{{ monogram(config.type) }}</span>
-            } @else {
-              <img
-                [src]="logoUrl(config.type)"
-                [alt]="(config.type | serviceTypeLabel) + ' logo'"
-                (error)="logos.add(config.type)"
-              />
-            }
-          </div>
-          <span class="type-text">
-            <span class="type-name">{{ config.type | serviceTypeLabel }}</span>
-            @if (config.create.description) {
-              <span class="type-description">{{ config.create.description }}</span>
-            }
-          </span>
-        </button>
-      }
-    </div>
-    <button type="button" routerLink="/home" class="btn btn-link mt-3 px-0">
-      × {{ t().common.cancel }}
-    </button>
-  } @else {
-    <blcks-page-header [title]="wizard()!.title" [subtitle]="selected()!.type | serviceTypeLabel">
-      <button type="button" routerLink="/home" class="btn btn-link px-0">
+  <blcks-request-state
+    [loading]="loading()"
+    [error]="error()"
+    [errorText]="t().services.wizard.errorText"
+  >
+    @if (!selected()) {
+      <blcks-page-header
+        [title]="t().services.wizard.title"
+        [subtitle]="t().services.wizard.subtitle"
+      />
+      <div class="card-grid">
+        @for (config of creatable(); track config.type) {
+          <button type="button" class="card-tile type-card card" (click)="select(config)">
+            <div class="type-logo">
+              @if (logos.has(config.type)) {
+                <span class="type-monogram font-mono">{{ monogram(config.type) }}</span>
+              } @else {
+                <img
+                  [src]="logoUrl(config.type)"
+                  [alt]="(config.type | serviceTypeLabel) + ' logo'"
+                  (error)="logos.add(config.type)"
+                />
+              }
+            </div>
+            <span class="type-text">
+              <span class="type-name">{{ config.type | serviceTypeLabel }}</span>
+              @if (config.create.description) {
+                <span class="type-description">{{ config.create.description }}</span>
+              }
+            </span>
+          </button>
+        }
+      </div>
+      <button type="button" routerLink="/home" class="btn btn-link mt-3 px-0">
         × {{ t().common.cancel }}
       </button>
-    </blcks-page-header>
+    } @else {
+      <blcks-page-header [title]="wizard()!.title" [subtitle]="selected()!.type | serviceTypeLabel">
+        <button type="button" routerLink="/home" class="btn btn-link px-0">
+          × {{ t().common.cancel }}
+        </button>
+      </blcks-page-header>
 
-    <blcks-wizard-shell
-      [steps]="stepTitles()"
-      [stepIndex]="stepIndex()"
-      [isFirst]="isFirst()"
-      [isLast]="isLast()"
-      [canContinue]="!validating()"
-      [busy]="validating()"
-      [continueLabel]="validating() ? t().common.checking : t().common.continue + ' →'"
-      (stepSelected)="goTo($event)"
-      (next)="next()"
-      (previous)="previous()"
-    >
-      <blcks-form-errors [errors]="errors()" />
-
-      @if (currentStep(); as step) {
-        <blcks-wizard-step [step]="step" [stepGroup]="stepGroup()" [errors]="errors()" />
-      }
-
-      <button
-        submit
-        type="button"
-        class="btn btn-primary"
-        [disabled]="submitting()"
-        (click)="submit()"
+      <blcks-wizard-shell
+        [steps]="stepTitles()"
+        [stepIndex]="stepIndex()"
+        [isFirst]="isFirst()"
+        [isLast]="isLast()"
+        [canContinue]="!validating()"
+        [busy]="validating()"
+        [continueLabel]="validating() ? t().common.checking : t().common.continue + ' →'"
+        (stepSelected)="goTo($event)"
+        (next)="next()"
+        (previous)="previous()"
       >
-        {{ submitting() ? t().common.creating : t().services.wizard.submit }}
-      </button>
-    </blcks-wizard-shell>
-  }
+        <blcks-form-errors [errors]="errors()" />
+
+        @if (currentStep(); as step) {
+          <blcks-wizard-step [step]="step" [stepGroup]="stepGroup()" [errors]="errors()" />
+        }
+
+        <button
+          submit
+          type="button"
+          class="btn btn-primary"
+          [disabled]="submitting()"
+          (click)="submit()"
+        >
+          {{ submitting() ? t().common.creating : t().services.wizard.submit }}
+        </button>
+      </blcks-wizard-shell>
+    }
+  </blcks-request-state>
 </div>

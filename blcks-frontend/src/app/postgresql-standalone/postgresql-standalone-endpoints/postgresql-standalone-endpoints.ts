@@ -8,7 +8,7 @@ import {
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { ServiceEnvironment } from '../../services/service-environments';
-import { CopyButton, SecretValue } from '../../shared';
+import { CopyButton, RequestState, SecretValue } from '../../shared';
 
 /** The database every instance holds, which the superuser connects to. */
 const MAINTENANCE_DATABASE = 'postgres';
@@ -47,7 +47,7 @@ interface EndpointWay {
  */
 @Component({
   selector: 'blcks-postgresql-standalone-endpoints',
-  imports: [CopyButton, EnvironmentPicker, SecretValue],
+  imports: [CopyButton, EnvironmentPicker, RequestState, SecretValue],
   templateUrl: './postgresql-standalone-endpoints.html',
 })
 export class PostgresqlStandaloneEndpoints {

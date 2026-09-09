@@ -25,6 +25,7 @@ import {
   formatBytes,
   LocalDateTimePipe,
   MenuKeyboard,
+  RequestState,
   saveBlob,
   StatusColorPipe,
   StatusLabelPipe,
@@ -58,7 +59,14 @@ export type ExportsSource =
  */
 @Component({
   selector: 'blcks-deployment-exports',
-  imports: [FormErrors, LocalDateTimePipe, MenuKeyboard, StatusColorPipe, StatusLabelPipe],
+  imports: [
+    FormErrors,
+    LocalDateTimePipe,
+    MenuKeyboard,
+    RequestState,
+    StatusColorPipe,
+    StatusLabelPipe,
+  ],
   templateUrl: './deployment-exports.html',
   host: {
     '(document:click)': 'onDocumentClick($event)',
