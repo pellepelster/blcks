@@ -26,7 +26,21 @@ data class PgbackrestStatus(
     val message: String,
     /** True while a backup of this stanza runs. A backup holds a lock, and the lock is reported. */
     val backupRunning: Boolean,
-)
+) {
+    /**
+     * Whether a reader can reason about the repository: 0 is ok, 1 is a stanza not created yet and
+     * 2 is a stanza with no backup, all three of which are a repository that answered. Anything
+     * else is one that cannot be read.
+     *
+     * The same three codes the `postgres_standalone` role asserts on in `pgbackrest.yml` and the
+     * console accepts in `postgresql-standalone-backups.ts`. A change here belongs in all three.
+     */
+    val readable get() = code in READABLE_CODES
+
+    companion object {
+        private val READABLE_CODES = setOf(0, 1, 2)
+    }
+}
 
 /** One backup in the repository. */
 data class PgbackrestBackup(

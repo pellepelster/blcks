@@ -482,6 +482,9 @@ export const en = {
       /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there is no repository to read.',
       emptyText: 'No backup yet. The first one is taken shortly after the instance is deployed.',
+      /** The rollout is still running, so there is nothing on the machine to ask yet. */
+      deploying:
+        'This instance is still being deployed. Its first backup is taken at the end of the rollout.',
       /** Generic on purpose: what pgbackrest said is in the controller log, not on this screen. */
       repositoryProblem:
         'The backup repository of this instance cannot be read. Ask an operator to look at it.',
