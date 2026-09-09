@@ -12,59 +12,63 @@
 
   <p class="text-muted">{{ t().postgresql.backups.description }}</p>
 
-  @if (loading()) {
-    <p class="text-muted mb-0">{{ t().common.loading }}</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">{{ t().postgresql.backups.errorText }}</div>
-  } @else if (backups(); as backups) {
-    @if (unreachable()) {
-      <div class="alert alert-danger" role="alert">{{ t().postgresql.backups.errorText }}</div>
-    } @else if (repositoryProblem()) {
-      <div class="alert alert-danger" role="alert">
-        {{ t().postgresql.backups.repositoryProblem }}
-      </div>
-    }
+  <blcks-request-state
+    [loading]="loading()"
+    [error]="loadError()"
+    [errorText]="t().postgresql.backups.errorText"
+  >
+    @if (backups(); as backups) {
+      @if (unreachable()) {
+        <div class="alert alert-danger" role="alert">{{ t().postgresql.backups.errorText }}</div>
+      } @else if (repositoryProblem()) {
+        <div class="alert alert-danger" role="alert">
+          {{ t().postgresql.backups.repositoryProblem }}
+        </div>
+      }
 
-    @if (running()) {
-      <p class="status status-provisioning">{{ t().postgresql.backups.running }}</p>
-    }
+      @if (running()) {
+        <p class="status status-provisioning">{{ t().postgresql.backups.running }}</p>
+      }
 
-    @if (rows().length === 0) {
-      <p class="text-muted mb-0">{{ t().postgresql.backups.emptyText }}</p>
-    } @else {
-      <div class="card overflow-hidden">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th scope="col" class="label-mono">{{ t().postgresql.backups.column.label }}</th>
-              <th scope="col" class="label-mono">{{ t().postgresql.backups.column.type }}</th>
-              <th scope="col" class="label-mono">{{ t().postgresql.backups.column.started }}</th>
-              <th scope="col" class="label-mono">{{ t().postgresql.backups.column.finished }}</th>
-              <th scope="col" class="label-mono">{{ t().postgresql.backups.column.size }}</th>
-              <th scope="col" class="label-mono">{{ t().postgresql.backups.column.repository }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of rows(); track row.label) {
+      @if (rows().length === 0) {
+        <p class="text-muted mb-0">{{ t().postgresql.backups.emptyText }}</p>
+      } @else {
+        <div class="card overflow-hidden">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
               <tr>
-                <td class="font-mono">{{ row.label }}</td>
-                <td>
-                  {{ row.type }}
-                  @if (row.error) {
-                    <span class="status-text-failed">{{ t().postgresql.backups.failed }}</span>
-                  }
-                </td>
-                <td class="font-mono">{{ row.started | localDateTime }}</td>
-                <td class="font-mono">{{ row.finished | localDateTime }}</td>
-                <td class="font-mono">{{ row.databaseSize }}</td>
-                <td class="font-mono">{{ row.repositorySize }}</td>
+                <th scope="col" class="label-mono">{{ t().postgresql.backups.column.label }}</th>
+                <th scope="col" class="label-mono">{{ t().postgresql.backups.column.type }}</th>
+                <th scope="col" class="label-mono">{{ t().postgresql.backups.column.started }}</th>
+                <th scope="col" class="label-mono">{{ t().postgresql.backups.column.finished }}</th>
+                <th scope="col" class="label-mono">{{ t().postgresql.backups.column.size }}</th>
+                <th scope="col" class="label-mono">
+                  {{ t().postgresql.backups.column.repository }}
+                </th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.label) {
+                <tr>
+                  <td class="font-mono">{{ row.label }}</td>
+                  <td>
+                    {{ row.type }}
+                    @if (row.error) {
+                      <span class="status-text-failed">{{ t().postgresql.backups.failed }}</span>
+                    }
+                  </td>
+                  <td class="font-mono">{{ row.started | localDateTime }}</td>
+                  <td class="font-mono">{{ row.finished | localDateTime }}</td>
+                  <td class="font-mono">{{ row.databaseSize }}</td>
+                  <td class="font-mono">{{ row.repositorySize }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <p class="text-muted mb-0">{{ t().postgresql.backups.notDeployed }}</p>
     }
-  } @else {
-    <p class="text-muted mb-0">{{ t().postgresql.backups.notDeployed }}</p>
-  }
+  </blcks-request-state>
 </div>

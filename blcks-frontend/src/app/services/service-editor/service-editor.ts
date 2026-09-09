@@ -31,7 +31,7 @@ import {
   populateForm,
 } from '../../dynamic-form';
 import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
-import { ServiceTypeLabelPipe } from '../../shared';
+import { RequestState, ServiceTypeLabelPipe } from '../../shared';
 
 /**
  * A config-driven service editor. It loads the service with its
@@ -45,7 +45,14 @@ import { ServiceTypeLabelPipe } from '../../shared';
  */
 @Component({
   selector: 'blcks-service-editor',
-  imports: [ConfigContainer, RouterLink, FormErrors, PageHeader, ServiceTypeLabelPipe],
+  imports: [
+    ConfigContainer,
+    RouterLink,
+    FormErrors,
+    PageHeader,
+    RequestState,
+    ServiceTypeLabelPipe,
+  ],
   templateUrl: './service-editor.html',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })
@@ -98,6 +105,15 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   protected readonly notFound = signal(false);
   /** The service or the configurations could not be read; not the same as a service that is not there. */
   protected readonly loadError = signal(false);
+
+  /** Either read failure, as {@link RequestState} takes it; both replace the editor with an alert. */
+  protected readonly failed = computed(() => this.loadError() || this.notFound());
+
+  /** Which of the two failures happened; the reader is told them apart. */
+  protected readonly failureText = computed(() =>
+    this.loadError() ? this.t().services.editor.errorText : this.t().services.editor.notFound,
+  );
+
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 

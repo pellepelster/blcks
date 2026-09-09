@@ -4,7 +4,7 @@ import { PostgresqlBackupsResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { ServiceEnvironment } from '../../services/service-environments';
-import { LocalDateTimePipe, formatBytes } from '../../shared';
+import { LocalDateTimePipe, RequestState, formatBytes } from '../../shared';
 
 /** One backup as the table draws it: what pgbackrest said, in the words a reader uses. */
 interface BackupRow {
@@ -30,7 +30,7 @@ interface BackupRow {
  */
 @Component({
   selector: 'blcks-postgresql-standalone-backups',
-  imports: [EnvironmentPicker, LocalDateTimePipe],
+  imports: [EnvironmentPicker, LocalDateTimePipe, RequestState],
   templateUrl: './postgresql-standalone-backups.html',
 })
 export class PostgresqlStandaloneBackups {

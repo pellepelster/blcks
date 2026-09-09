@@ -1,9 +1,9 @@
 <div class="page page-wizard">
-  @if (loading()) {
-    <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">{{ t().deployments.wizard.errorText }}</div>
-  } @else {
+  <blcks-request-state
+    [loading]="loading()"
+    [error]="loadError()"
+    [errorText]="t().deployments.wizard.errorText"
+  >
     <blcks-page-header
       [title]="t().deployments.wizard.title"
       [subtitle]="t().deployments.wizard.subtitle"
@@ -48,6 +48,8 @@
         }
         @case (1) {
           <h2 class="h6 mb-3">{{ t().deployments.wizard.selectVersion }}</h2>
+          <!-- Spelled out rather than through blcks-request-state: the step names what it is
+               loading, and the wrapper says "Loading…" for every read alike. -->
           @if (versionsLoading()) {
             <p class="text-muted mb-0">{{ t().deployments.wizard.loadingVersions }}</p>
           } @else if (versionsError()) {
@@ -136,5 +138,5 @@
         {{ submitting() ? t().common.creating : t().deployments.wizard.submit }}
       </button>
     </blcks-wizard-shell>
-  }
+  </blcks-request-state>
 </div>

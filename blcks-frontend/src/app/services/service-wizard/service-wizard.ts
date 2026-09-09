@@ -13,7 +13,14 @@ import {
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { FailedImages, load, ServiceTypeLabelPipe, stepNav, WizardShell } from '../../shared';
+import {
+  FailedImages,
+  load,
+  RequestState,
+  ServiceTypeLabelPipe,
+  stepNav,
+  WizardShell,
+} from '../../shared';
 import { ServiceCreatorRegistry } from '../service-creator-registry';
 import { WizardStep } from './wizard-step/wizard-step';
 import {
@@ -36,7 +43,15 @@ import {
  */
 @Component({
   selector: 'blcks-service-wizard',
-  imports: [WizardStep, RouterLink, FormErrors, PageHeader, WizardShell, ServiceTypeLabelPipe],
+  imports: [
+    WizardStep,
+    RouterLink,
+    FormErrors,
+    PageHeader,
+    RequestState,
+    WizardShell,
+    ServiceTypeLabelPipe,
+  ],
   templateUrl: './service-wizard.html',
   styleUrl: './service-wizard.css',
   providers: [{ provide: DynamicFormModel, useExisting: ServiceWizard }],

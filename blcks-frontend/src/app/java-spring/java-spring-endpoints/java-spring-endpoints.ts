@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 
 import { JavaSpringEndpointResponse, JavaSpringResponse } from '../../api';
 import { Translations } from '../../i18n';
+import { RequestState } from '../../shared';
 
 /**
  * The "Endpoints" tab: where the application is reached, one row per environment it runs in.
@@ -18,37 +19,42 @@ import { Translations } from '../../i18n';
  */
 @Component({
   selector: 'blcks-java-spring-endpoints',
+  imports: [RequestState],
   template: `
     <div class="page">
-      @if (loading()) {
-        <p class="text-muted">{{ t().common.loading }}</p>
-      } @else if (loadError()) {
-        <div class="alert alert-danger" role="alert">{{ t().javaSpring.endpoints.errorText }}</div>
-      } @else if (endpoints().length) {
-        <div class="card">
-          <div class="card-body">
-            <div class="label-mono">{{ t().javaSpring.endpoints.servedAt }}</div>
+      <blcks-request-state
+        [loading]="loading()"
+        [error]="loadError()"
+        [errorText]="t().javaSpring.endpoints.errorText"
+      >
+        @if (endpoints().length) {
+          <div class="card">
+            <div class="card-body">
+              <div class="label-mono">{{ t().javaSpring.endpoints.servedAt }}</div>
 
-            <dl class="detail-list endpoint-groups mt-3">
-              @for (endpoint of endpoints(); track endpoint.deployment) {
-                <dt class="label-mono">{{ endpoint.environmentName }}</dt>
-                <dd>
-                  @if (endpoint.url) {
-                    <a class="font-mono" [href]="endpoint.url" target="_blank" rel="noopener">{{
-                      endpoint.url
-                    }}</a>
-                  } @else {
-                    <!-- No public port, or a machine that has not reported its address yet. -->
-                    <span class="text-secondary">{{ t().javaSpring.endpoints.noAddressText }}</span>
-                  }
-                </dd>
-              }
-            </dl>
+              <dl class="detail-list endpoint-groups mt-3">
+                @for (endpoint of endpoints(); track endpoint.deployment) {
+                  <dt class="label-mono">{{ endpoint.environmentName }}</dt>
+                  <dd>
+                    @if (endpoint.url) {
+                      <a class="font-mono" [href]="endpoint.url" target="_blank" rel="noopener">{{
+                        endpoint.url
+                      }}</a>
+                    } @else {
+                      <!-- No public port, or a machine that has not reported its address yet. -->
+                      <span class="text-secondary">{{
+                        t().javaSpring.endpoints.noAddressText
+                      }}</span>
+                    }
+                  </dd>
+                }
+              </dl>
+            </div>
           </div>
-        </div>
-      } @else {
-        <p class="text-muted">{{ t().javaSpring.endpoints.notDeployedText }}</p>
-      }
+        } @else {
+          <p class="text-muted">{{ t().javaSpring.endpoints.notDeployedText }}</p>
+        }
+      </blcks-request-state>
     </div>
   `,
 })
