@@ -200,9 +200,8 @@ remove but an operator's.
 tenant outside the database goes, then the rows of the tenant go in one
 transaction, then its scheduled jobs. The tenant does not exist after it. A wipe
 that fails leaves the tenant in place and is repeated by the next run of the
-destroy job. An administrator can wipe a tenant on its own, without a delete
-request; what the tenant provisioned then stays at its providers, because the
-rows that could find it go with the tenant.
+destroy job. It is not reachable on its own: only a delete request leads to it,
+so a tenant never loses the rows that find what it provisioned.
 
 **server** - A machine at a provider. A service environment owns the servers its
 service runs on, one for each placement slot, and a server belongs to one service

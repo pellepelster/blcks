@@ -32,7 +32,6 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -87,13 +86,8 @@ class AdminController(
      * removes what the tenant provisioned, family by family in delete order, and wipes the tenant
      * when nothing is left. Asking twice is not an error; the request stands.
      *
-     * `force` skips all of that and wipes the tenant where the request is made: everything stored
-     * outside the database first, then the database graph and the scheduled jobs. It leaves what
-     * the tenant provisioned at its providers, because the rows that could find those resources go
-     * with it, so it is for a tenant that has none - a test, or a registration that never got
-     * anywhere. A cleanup that does not complete fails the request and leaves the tenant in place,
-     * so re-running finishes it. On an unknown tenant the name-keyed cleanups still run before the
-     * 404.
+     * This is the only way a tenant is removed. Nothing here removes rows, so a tenant never loses
+     * the rows that find what it provisioned.
      */
     @Operation(operationId = "adminDeleteTenant")
     @DeleteMapping(value = ["/tenants/{name}"])
@@ -101,18 +95,10 @@ class AdminController(
     fun deleteTenant(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
-        @RequestParam(required = false) force: Boolean?,
     ) {
         val tenantName = named(name, ::TenantName)
 
-        val deleted =
-            if (force == true) {
-                tenantService.delete(tenantName)
-            } else {
-                tenantService.requestDeletion(tenantName, adminPermissions()) != null
-            }
-
-        if (!deleted) {
+        if (tenantService.requestDeletion(tenantName, adminPermissions()) == null) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
     }

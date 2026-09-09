@@ -39,9 +39,9 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * Deletes every row belonging to a tenant in one transaction. Owned by the admin wipe
- * (`TenantService.delete`) alone, and it bypasses the per-entity services and their invariants,
- * because the whole graph goes at once.
+ * Deletes every row belonging to a tenant in one transaction. Owned by the wipe that closes a
+ * tenant delete (`TenantService.wipe`) alone, and it bypasses the per-entity services and their
+ * invariants, because the whole graph goes at once.
  *
  * Every table is in exactly one of [PURGED], [PURGED_WITHOUT_KEY] and [GLOBAL], and
  * `TenantPurgeRepositoryTest` holds the three lists against the schema, so a table added without

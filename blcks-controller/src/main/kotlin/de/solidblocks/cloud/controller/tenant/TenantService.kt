@@ -115,34 +115,13 @@ class TenantService(
     ): TenantEntity? = repository.get(name, permissions)
 
     /**
-     * Admin wipe: removes the tenant and everything below it - every [TenantDataManager]'s data
-     * first, then the database rows (atomically, see [TenantPurgeRepository]) and the jobs.
-     *
-     * The external resources go first, because a retry needs the rows to find them again. Anything
-     * that cannot be removed fails the whole wipe, leaving the tenant intact and re-runnable.
-     *
-     * Returns false when no tenant [name] exists; the name-keyed cleanups still run, so re-running
-     * completes a wipe that failed after the external part.
-     */
-    fun delete(name: TenantName): Boolean {
-        val tenant = repository.get(name, adminPermissions())
-        if (tenant == null) {
-            // without a row there is no resource id, so only the name-keyed data of a
-            // half-wiped tenant can still be reached
-            tenantDataManagers.forEach { it.deleteTenantData(name) }
-            return false
-        }
-
-        wipe(tenant)
-        return true
-    }
-
-    /**
-     * Removes everything the tenant has and then the tenant: what every [TenantDataManager] stores
-     * outside the database, then the database graph and the scheduled jobs.
+     * The last step of the tenant delete, once every family answers [TenantDeletable.isDeleted]:
+     * what every [TenantDataManager] stores outside the database goes, then the database graph and
+     * the scheduled jobs.
      *
      * The external data goes first, because a retry needs the rows to find it again. Anything that
-     * cannot be removed fails the wipe, which leaves the tenant intact and re-runnable.
+     * cannot be removed fails the wipe, which leaves the tenant intact; the destroy job comes back
+     * on its interval and repeats it.
      *
      * `deleted` is recorded between the two, so a wipe that fails at the purge is retried without
      * asking the data managers again. Both halves are idempotent even so, and the purge takes the

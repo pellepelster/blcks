@@ -20,7 +20,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.http.HttpStatus
@@ -45,25 +44,20 @@ class AdminControllerTest {
         // reserves - so nothing is stored under it and nothing can be
         val error =
             shouldThrow<ResponseStatusException> {
-                controller.deleteTenant(SolidblocksAdminPrincipal, "not:a:name", force = null)
+                controller.deleteTenant(SolidblocksAdminPrincipal, "not:a:name")
             }
 
         error.statusCode shouldBe HttpStatus.NOT_FOUND
     }
 
-    // The default asks for the delete; only the flag wipes the tenant where the request is made.
     @Test
-    fun `deleteTenant requests the delete, and wipes only when forced`() {
+    fun `deleteTenant asks for the delete and removes nothing itself`() {
         val name = TenantName("tenant1")
         `when`(tenantService.requestDeletion(name, adminPermissions())).thenReturn(mock(TenantEntity::class.java))
-        `when`(tenantService.delete(name)).thenReturn(true)
 
-        controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1", force = null)
+        controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1")
+
         verify(tenantService).requestDeletion(name, adminPermissions())
-        verify(tenantService, never()).delete(name)
-
-        controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1", force = true)
-        verify(tenantService).delete(name)
     }
 
     @Test
@@ -72,7 +66,7 @@ class AdminControllerTest {
 
         val error =
             shouldThrow<ResponseStatusException> {
-                controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1", force = null)
+                controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1")
             }
 
         error.statusCode shouldBe HttpStatus.NOT_FOUND
