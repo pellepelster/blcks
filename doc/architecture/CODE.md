@@ -49,6 +49,8 @@ in - a conversion that holds a service can only live where that service is injec
   too. A post that is an action, or is safe to repeat, keeps its own status: `connectToService` and `rotate-secrets`
   answer 200, `register/resend` answers 202, the ansible event and syft report intakes answer 204. Every put answers
   200. `ControllerConventionsTest` holds this against every controller.
+- **A null field in an update request leaves the stored value alone**, whatever the field; clearing one is a posted
+  empty value, not a dropped field. A posted list replaces the stored one whole.
 - **An id enters a request as a `UUID`**, never as a `String` a handler parses: an unparseable one is then the
   same 400 a missing field is, answered by `ApiExceptionHandler`.
 
