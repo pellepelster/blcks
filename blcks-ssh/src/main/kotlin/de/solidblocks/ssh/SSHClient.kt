@@ -12,7 +12,6 @@ import org.apache.sshd.scp.client.ScpClientCreator
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.OutputStream
-import java.net.ServerSocket
 import java.nio.file.Path
 import java.security.KeyPair
 import java.time.Duration
@@ -241,11 +240,21 @@ class SSHClient(
         }
     }
 
-    fun findAvailablePort(): Int {
-        ServerSocket(0).use { socket ->
-            return socket.localPort
-        }
-    }
+    /**
+     * Opens the forward of [remotePort] on a local port.
+     *
+     * The local port is left to the kernel rather than looked up first: a port a probe socket
+     * found free is only free until it is closed again, and two forwards set up at the same
+     * moment - two health checks of one controller, say - are then handed the same number and
+     * the second fails to bind. The bound port is read back off the forward.
+     */
+    private fun openForward(
+        remotePort: Int,
+        localPort: Int?,
+    ) = session.createLocalPortForwardingTracker(
+        SshdSocketAddress("localhost", localPort ?: 0),
+        SshdSocketAddress("localhost", remotePort),
+    )
 
     /**
      * Forwards [remotePort] while [block] runs, and hands it the local port it landed on. Nothing
@@ -255,12 +264,10 @@ class SSHClient(
         remotePort: Int,
         localPort: Int? = null,
         block: (Int) -> T,
-    ): T {
-        val port = localPort ?: findAvailablePort()
-        return session.createLocalPortForwardingTracker(port, SshdSocketAddress("localhost", remotePort)).use {
-            block(port)
+    ): T =
+        openForward(remotePort, localPort).use {
+            block(it.boundAddress.port)
         }
-    }
 
     /**
      * As [forwardPort], but [block] is handed a null port when the forward could not be set up, so
@@ -272,17 +279,15 @@ class SSHClient(
         localPort: Int? = null,
         block: suspend (Int?) -> T,
     ): T {
-        val port = localPort ?: findAvailablePort()
-
         val tracker =
             try {
-                session.createLocalPortForwardingTracker(port, SshdSocketAddress("localhost", remotePort))
+                openForward(remotePort, localPort)
             } catch (e: Exception) {
                 logger.warn(e) { "could not forward port $remotePort of $host" }
                 return block.invoke(null)
             }
 
-        return tracker.use { block.invoke(port) }
+        return tracker.use { block.invoke(it.boundAddress.port) }
     }
 
     /**
