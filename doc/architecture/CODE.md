@@ -43,6 +43,13 @@ builds**, so the shape and the one way to fill it stay together.
 It maps and nothing else: what needs a lookup is looked up by the caller and passed
 in - a conversion that holds a service can only live where that service is injected.
 
+## API endpoints
+
+- **A post that creates an entity answers 201** and carries its `<Type>Response`; its `@ApiResponses` entry says 201
+  too. A post that is an action, or is safe to repeat, keeps its own status: `connectToService` and `rotate-secrets`
+  answer 200, `register/resend` answers 202, the ansible event and syft report intakes answer 204. Every put answers
+  200. `ControllerConventionsTest` holds this against every controller.
+
 ## Entity types
 
 **An entity's id, resource id and name are always carried in their wrapper class.

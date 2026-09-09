@@ -37,8 +37,9 @@ class DomainsController(
 ) {
     @Operation(operationId = "createDomain")
     @PostMapping(value = ["/domains"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ResponseStatus(HttpStatus.CREATED)
     @ApiResponses(
-        ApiResponse(responseCode = "200", description = "Domain created"),
+        ApiResponse(responseCode = "201", description = "Domain created"),
         ApiResponse(
             responseCode = "400",
             description = "Name is not a valid domain or already registered",
