@@ -376,7 +376,9 @@ This is what a restore reads.
 or `caddy`. One subsystem owns each data type.
 
 **takeout** - An archive of the data of a deployment. A tenant asks for a
-takeout, and downloads it when it is complete.
+takeout, and downloads it when it is complete. A deployment holds one takeout at
+a time, and can be asked for another only so often, which
+`solidblocks.takeout.request-limit` sets.
 
 **pgBackRest backup** - A copy of a PostgreSQL cluster in the pgBackRest
 repository of its instance. A timer on the server makes the backups, and a

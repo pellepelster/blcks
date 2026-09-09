@@ -10,7 +10,7 @@ import { Translations } from '../../i18n';
 import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { MetricsWindowPicker } from '../../shared';
 import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
-import { formatBytes, formatCount, formatPercent, loadOn } from '../../shared';
+import { formatBytes, formatCount, formatPercent, loadOn, RequestState } from '../../shared';
 import {
   CATEGORICAL_COLORS,
   SeriesSummary,
@@ -112,7 +112,7 @@ export interface MetricsChart {
  */
 @Component({
   selector: 'blcks-deployment-metrics',
-  imports: [EnvironmentPicker, MetricsWindowPicker, TimeSeriesChart],
+  imports: [EnvironmentPicker, MetricsWindowPicker, RequestState, TimeSeriesChart],
   templateUrl: './deployment-metrics.html',
 })
 export class DeploymentMetrics implements OnInit {
@@ -133,6 +133,12 @@ export class DeploymentMetrics implements OnInit {
   protected readonly metrics = signal<DeploymentMetricsResponse | null>(null);
 
   protected readonly ranges = computed(() => this.config()?.ranges ?? []);
+
+  /**
+   * Nothing drawn and nothing to report: the first readings are still on their way. A read that
+   * failed is not this, so the alert wins over the loading line; a re-read keeps the charts up.
+   */
+  protected readonly awaitingReadings = computed(() => !this.metrics() && !this.loadError());
 
   /** The chosen environment of a service source; a deployment source leaves it null. */
   protected readonly selected = computed(

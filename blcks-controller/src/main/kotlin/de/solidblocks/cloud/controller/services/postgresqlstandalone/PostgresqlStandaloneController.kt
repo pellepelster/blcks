@@ -5,6 +5,7 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
@@ -22,13 +23,11 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
-import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.pendingBackups
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBackupsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
-import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.unreachableBackups
+import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -65,9 +64,8 @@ class PostgresqlStandaloneController(
     private val deploymentService: DeploymentService,
     private val serverService: ServerService,
     private val environmentStatusService: ServiceEnvironmentStatusService,
+    private val entityStatusService: EntityStatusService,
 ) {
-    private val logger = KotlinLogging.logger {}
-
     @Operation(operationId = "listPostgresqlStandaloneServices")
     @GetMapping(value = ["/services/postgresql-standalone"])
     fun list(
@@ -114,10 +112,13 @@ class PostgresqlStandaloneController(
      * there are (see [PgbackrestInfo]).
      *
      * An environment whose server cannot be reached gets an entry saying so rather than failing the
-     * request, so the environments that answered are still shown. What went wrong stays in this
-     * log. A service deployed nowhere has no repository and the list is empty.
+     * request, so the environments that answered are still shown. What went wrong stays in the log
+     * of [PgbackrestInfo]. A service deployed nowhere has no repository and the list is empty.
      *
-     * An environment whose deployment has not reached a server reads as an empty repository.
+     * An environment whose first rollout is not complete reads as an empty repository, whatever the
+     * read came to: until the roles are applied there is nothing on the machine to answer, and a
+     * rollout in progress is not a fault of the backups. [EntityStatusService.wasEver] is the same
+     * gate `DeploymentHealthCheckJob` stands aside on; see `PgbackrestReadResult.toBackupsResponse`.
      */
     @Operation(operationId = "listPostgresqlStandaloneBackups")
     @GetMapping(value = ["/services/postgresql-standalone/{id}/backups"])
@@ -139,21 +140,13 @@ class PostgresqlStandaloneController(
                 val environmentName = deployment.environment.name.name
                 val deploymentId = deployment.id.uuid.toString()
 
-                val stanza = PgbackrestInfo.stanza(deployment)
-
-                try {
-                    pgbackrestInfo
-                        .read(deployment)
-                        ?.toBackupsResponse(environmentId, environmentName, deploymentId)
-                        ?: pendingBackups(environmentId, environmentName, deploymentId, stanza)
-                } catch (e: Exception) {
-                    // a machine that is down, an apply that has not installed pgbackrest yet - one
-                    // environment's fault, not the whole answer's. The reason is logged here and
-                    // never answered to the caller: a tenant cannot act on it.
-                    logger.warn(e) { "${deployment.logText()} could not be asked for its backups" }
-
-                    unreachableBackups(environmentId, environmentName, deploymentId, stanza)
-                }
+                pgbackrestInfo.read(deployment).toBackupsResponse(
+                    environmentId = environmentId,
+                    environmentName = environmentName,
+                    deployment = deploymentId,
+                    stanza = PgbackrestInfo.stanza(deployment),
+                    firstRolloutComplete = entityStatusService.wasEver(deployment, DeploymentStatus.idle),
+                )
             }.sortedBy { it.environmentName }
     }
 

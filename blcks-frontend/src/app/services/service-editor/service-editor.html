@@ -1,50 +1,52 @@
 <div class="page page-full">
-  @if (loading()) {
-    <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">{{ t().services.editor.errorText }}</div>
-    <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
-  } @else if (notFound()) {
-    <div class="alert alert-danger" role="alert">{{ t().services.editor.notFound }}</div>
-    <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
-  } @else {
-    <blcks-page-header [title]="serviceName()" [subtitle]="selected()!.type | serviceTypeLabel">
-      <button type="button" [routerLink]="serviceRoute()" class="btn btn-link px-0">
-        × {{ t().common.cancel }}
-      </button>
-    </blcks-page-header>
-
-    <div class="card">
-      <div class="card-body">
-        <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields()" />
-
-        @for (section of sections(); track section.id; let first = $first) {
-          @if (!first) {
-            <hr class="section-divider" />
-          }
-          <blcks-config-container
-            [container]="section"
-            [stepGroup]="sectionGroup(section.id)"
-            [errors]="errors()"
-          />
-        }
-      </div>
-
-      <div class="card-footer d-flex gap-2">
-        <button type="button" [routerLink]="serviceRoute()" class="btn btn-outline-secondary">
-          {{ t().common.cancel }}
+  <blcks-request-state [loading]="loading()" [error]="failed()" [errorText]="failureText()">
+    <!-- The projected content is created whether or not it is shown, so the read's own answer is
+         guarded here rather than left to the wrapper. -->
+    @if (selected(); as config) {
+      <blcks-page-header [title]="serviceName()" [subtitle]="config.type | serviceTypeLabel">
+        <button type="button" [routerLink]="serviceRoute()" class="btn btn-link px-0">
+          × {{ t().common.cancel }}
         </button>
-        <div class="ms-auto">
-          <button
-            type="button"
-            class="btn btn-primary"
-            [disabled]="submitting() || formInvalid()"
-            (click)="submit()"
-          >
-            {{ submitting() ? t().common.saving : t().common.save }}
+      </blcks-page-header>
+
+      <div class="card">
+        <div class="card-body">
+          <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields()" />
+
+          @for (section of sections(); track section.id; let first = $first) {
+            @if (!first) {
+              <hr class="section-divider" />
+            }
+            <blcks-config-container
+              [container]="section"
+              [stepGroup]="sectionGroup(section.id)"
+              [errors]="errors()"
+            />
+          }
+        </div>
+
+        <div class="card-footer d-flex gap-2">
+          <button type="button" [routerLink]="serviceRoute()" class="btn btn-outline-secondary">
+            {{ t().common.cancel }}
           </button>
+          <div class="ms-auto">
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="submitting() || formInvalid()"
+              (click)="submit()"
+            >
+              {{ submitting() ? t().common.saving : t().common.save }}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    }
+  </blcks-request-state>
+
+  <!-- Beside the alert rather than inside it: a failed read leaves no editor to cancel out of,
+       so the way back to the service is the only thing the page can still offer. -->
+  @if (failed()) {
+    <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   }
 </div>

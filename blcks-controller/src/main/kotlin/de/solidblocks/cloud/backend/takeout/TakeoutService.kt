@@ -10,6 +10,7 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.utils.RateLimitedException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
@@ -43,6 +44,7 @@ class TakeoutService(
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val storage: BinaryStorage,
     private val jobManager: JobManager,
+    private val takeoutRateLimiter: TakeoutRateLimiter,
     private val takeoutConfiguration: SolidblocksTakeoutConfiguration,
     private val environment: Environment,
     private val activityLogService: ActivityLogService,
@@ -95,6 +97,9 @@ class TakeoutService(
      *
      * Not transactional: the pending index rejects the second of two racing inserts, and catching
      * that inside a transaction would leave it rollback-only, so the re-read could not commit.
+     *
+     * @throws RateLimitedException when this deployment was exported too recently to export again
+     * (see [TakeoutRateLimiter]). A request handed the takeout already in flight is never refused.
      */
     fun request(
         deployment: DeploymentId,
@@ -151,6 +156,11 @@ class TakeoutService(
         }
 
         repository.pending(deployment, permissions)?.let { return it }
+
+        // Last, and only here: everything above either refuses for a reason of its own, which the
+        // caller should be told instead of a wait, or hands back a takeout that already exists,
+        // which must not cost this deployment its next one.
+        takeoutRateLimiter.checkRequest(deployment)
 
         val takeout =
             try {

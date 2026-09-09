@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { ConnectControllerService, ConnectDeviceResponse, ConnectInfoResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { CopyButton, load, loadOn, LocalDateTimePipe } from '../../shared';
+import { CopyButton, load, loadOn, LocalDateTimePipe, RequestState } from '../../shared';
 import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/environment-picker';
 
 /**
@@ -21,7 +21,7 @@ import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/en
  */
 @Component({
   selector: 'blcks-service-connect',
-  imports: [CopyButton, LocalDateTimePipe, EnvironmentPicker],
+  imports: [CopyButton, LocalDateTimePipe, EnvironmentPicker, RequestState],
   templateUrl: './service-connect.html',
 })
 export class ServiceConnect {

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import de.solidblocks.cloud.backend.cache.CacheConfiguration
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestBackup
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestReadResult
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestStanza
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestStatus
 import de.solidblocks.cloud.model.ModelConstants
@@ -36,62 +37,86 @@ class PgbackrestInfo(
     private val logger = KotlinLogging.logger {}
 
     /**
-     * The stanza of [deployment], read on its server. Null while the server cannot be asked yet:
-     * no server, or no ssh access reported. That is an unfinished deployment, not a fault, and the
-     * reader is told what an empty repository is told.
+     * The stanza of [deployment], read on its server.
      *
-     * Throws when the server or pgBackRest is there and does not answer. A repository that cannot
-     * be read is not such a failure: it comes back as a [PgbackrestStatus.code].
+     * [PgbackrestReadResult.NoMachine] while there is no server to ask, or no ssh access reported
+     * for it. [PgbackrestReadResult.NotAnswered] when the server or pgBackRest is there and does
+     * not answer. A repository that cannot be read is neither: it comes back as a
+     * [PgbackrestStatus.code].
+     *
+     * Nothing is thrown, so a failed read is cached like a successful one. Which of the three the
+     * console reports as a fault is the caller's decision, because only it knows whether the first
+     * rollout of the deployment is complete; see `PgbackrestReadResult.toBackupsResponse`.
      *
      * Cached for a minute per deployment, because the repository belongs to one instance in one
      * environment. Otherwise a service running in several environments would cost one ssh session
      * per environment per render; see [CacheConfiguration.POSTGRESQL_BACKUPS].
      */
     @Cacheable(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
-    fun read(deployment: DeploymentEntity): PgbackrestStanza? {
+    fun read(deployment: DeploymentEntity): PgbackrestReadResult {
         val stanza = stanza(deployment)
 
         val server = deployment.server
 
         if (server == null) {
             logger.debug { "${deployment.logText()} has no server yet, so it has no repository to read" }
-            return null
+            return PgbackrestReadResult.NoMachine
         }
 
-        val view =
-            serverService.get(server.id, adminPermissions())
-                ?: throw IllegalStateException("${deployment.logText()} references unknown ${server.logText()}")
+        val view = serverService.get(server.id, adminPermissions())
+
+        if (view == null) {
+            // A deployment pointing at a server that is not there is a fault of the model, not of
+            // the rollout, so it is reported rather than read as a machine that is on its way.
+            logger.error { "${deployment.logText()} references unknown ${server.logText()}" }
+            return PgbackrestReadResult.NotAnswered("the deployment references a server that is not there")
+        }
 
         val access = serverService.sshAccess(view.server)
 
         if (access == null) {
             logger.debug { "${server.logText()} cannot be reached over ssh yet, so its repository cannot be read" }
-            return null
+            return PgbackrestReadResult.NoMachine
         }
 
+        val command = infoCommand(stanza)
+
         val output =
-            SSHClient(
-                access.host,
-                SSHKeyUtils.loadKey(access.privateKey),
-                HostVerification.Pinned(access.hostPublicKey),
-                username = access.user,
-            ).use { ssh ->
-                val command = infoCommand(stanza)
-                val result = ssh.command(command, INFO_TIMEOUT)
+            try {
+                SSHClient(
+                    access.host,
+                    SSHKeyUtils.loadKey(access.privateKey),
+                    HostVerification.Pinned(access.hostPublicKey),
+                    username = access.user,
+                ).use { ssh ->
+                    val result = ssh.command(command, INFO_TIMEOUT)
 
-                if (result.exitCode != 0) {
-                    throw IllegalStateException("'$command' exited with ${result.exitCode}: ${result.stdErr.trim()}")
+                    if (result.exitCode != 0) {
+                        error("'$command' exited with ${result.exitCode}: ${result.stdErr.trim()}")
+                    }
+
+                    result.stdOut
                 }
-
-                result.stdOut
+            } catch (e: Exception) {
+                // A machine that is down, an ssh session that failed, an apply that has not
+                // installed pgbackrest yet. The reason is logged here and never answered to the
+                // caller of the api: a tenant cannot act on it.
+                logger.warn(e) { "${deployment.logText()} could not be asked for its backups" }
+                return PgbackrestReadResult.NotAnswered(e.message ?: e.toString())
             }
 
-        val info = parse(output, stanza)
+        val info =
+            try {
+                parse(output, stanza)
+            } catch (e: Exception) {
+                logger.warn(e) { "${deployment.logText()} answered '$command' with output that could not be read" }
+                return PgbackrestReadResult.NotAnswered(e.message ?: e.toString())
+            }
 
         // pgBackRest's own words about a repository it cannot read go here and nowhere else: the
         // reader of the console gets a message of its own, so nothing of the server's leaks into
         // the api (see `PostgresqlBackupsResponse.error`).
-        if (info.status.code !in READABLE_CODES) {
+        if (!info.status.readable) {
             logger.warn {
                 "${deployment.logText()} reports stanza '$stanza' as unreadable " +
                     "(code ${info.status.code}: ${info.status.message})"
@@ -100,7 +125,7 @@ class PgbackrestInfo(
             logger.debug { "${deployment.logText()} read the pgbackrest info of stanza '$stanza'" }
         }
 
-        return info
+        return PgbackrestReadResult.Repository(info)
     }
 
     companion object {
@@ -179,12 +204,6 @@ class PgbackrestInfo(
         private fun JsonNode.number() = takeIf { it.isNumber }?.asLong()
 
         private fun JsonNode.text() = takeIf { it.isTextual }?.asText()
-
-        /**
-         * The codes this service can reason about: 0 is ok, 1 is a stanza not created yet, 2 is one
-         * with no backup. Anything else is a repository that cannot be read.
-         */
-        val READABLE_CODES = setOf(0, 1, 2)
 
         /** The code pgBackRest gives a repository it cannot read. */
         const val MISSING_CODE = 99

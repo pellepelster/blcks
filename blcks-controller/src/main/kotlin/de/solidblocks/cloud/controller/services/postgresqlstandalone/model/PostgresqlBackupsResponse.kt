@@ -17,8 +17,10 @@ data class PostgresqlBackupsResponse(
     /** The stanza pgBackRest keeps the backups of this instance under. */
     val stanza: String,
     /**
-     * Null when the instance could not be asked, and while it has no server to ask yet; [error]
-     * tells the two apart. An unfinished deployment is not a fault and reads as an empty repository.
+     * Null when the instance could not be asked, and while the first rollout of the deployment is
+     * not complete; [error] tells the two apart. No status and no error therefore means exactly
+     * one thing: the instance is still being deployed, which is not a fault and reads the way an
+     * empty repository reads.
      */
     val status: PostgresqlBackupStatusResponse?,
     /** The backups the repository holds, newest first. */
@@ -72,6 +74,44 @@ data class PostgresqlBackupResponse(
     val walStop: String?,
 )
 
+/**
+ * The entry for one environment, as the reader of the console is told it.
+ *
+ * [firstRolloutComplete] is the gate: until the first rollout of the deployment is complete, the
+ * answer says there is nothing yet and never that something is wrong. The machine has an address
+ * and a pinned host key from the moment the server is created, so every read before the roles are
+ * applied fails, and a repository the rollout has not created yet reports a code no reader can act
+ * on. Neither is a fault of the backups. `DeploymentHealthCheckJob` stands aside on the same gate,
+ * for the same reason.
+ *
+ * After the first rollout an instance that cannot be asked, and a repository pgBackRest cannot
+ * read, are both reported.
+ */
+fun PgbackrestReadResult.toBackupsResponse(
+    environmentId: String,
+    environmentName: String,
+    deployment: String,
+    stanza: String,
+    firstRolloutComplete: Boolean,
+): PostgresqlBackupsResponse =
+    when (this) {
+        PgbackrestReadResult.NoMachine -> pendingBackups(environmentId, environmentName, deployment, stanza)
+
+        is PgbackrestReadResult.NotAnswered ->
+            if (firstRolloutComplete) {
+                unreachableBackups(environmentId, environmentName, deployment, stanza)
+            } else {
+                pendingBackups(environmentId, environmentName, deployment, stanza)
+            }
+
+        is PgbackrestReadResult.Repository ->
+            if (firstRolloutComplete || this.stanza.status.readable) {
+                this.stanza.toBackupsResponse(environmentId, environmentName, deployment)
+            } else {
+                pendingBackups(environmentId, environmentName, deployment, stanza)
+            }
+    }
+
 /** The backups newest first, which is the order a reader of a list of backups looks in. */
 fun PgbackrestStanza.toBackupsResponse(
     environmentId: String,
@@ -122,8 +162,8 @@ fun unreachableBackups(
 )
 
 /**
- * An instance whose rollout has not got as far as a machine to ask, so there is nothing to read
- * yet and nothing wrong either. Reads the way an empty repository reads.
+ * An instance whose first rollout is not complete, so there is nothing to read yet and nothing
+ * wrong either. Reads the way an empty repository reads.
  */
 fun pendingBackups(
     environmentId: String,

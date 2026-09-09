@@ -163,7 +163,7 @@ description = "Run the unit tests of all modules"
 run = "./gradlew test"
 
 [tasks."dev:controller:test:integration"]
-description = "Run all tests including the integration-tagged ones"
+description = "Run all tests including the integration-tagged ones, but not the hetzner ones"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
 
@@ -181,6 +181,7 @@ run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtInt
 description = "Run the hetzner java-spring integration test against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled)"
 env = {
     TEST_INCLUDE_INTEGRATION = "1",
+    TEST_INCLUDE_HETZNER = "1",
     HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
     BLCKS_TEST_DNS_ZONE = "blcks-test.de" }
 run = '''
@@ -394,8 +395,14 @@ terraform apply -input=false -auto-approve
 """
 
 [tasks."env:local:base:clean"]
-description = "Stop the base stack and delete its volumes"
-run = "docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans"
+description = "Stop the base stack, delete its volumes and drop the terraform state of the databases in them"
+run = """
+docker compose -f environments/local/docker-compose.base.yml down --volumes --remove-orphans
+# the state describes databases that live only in the volume that just went; left
+# behind, the next apply reads it back and can refuse over a provider version the
+# state was written by
+rm -f environments/local/base/terraform.tfstate environments/local/base/terraform.tfstate.backup
+"""
 
 [tasks."env:local:core:start"]
 description = "Start the core stack: Keycloak, Caddy, Mailpit, VictoriaLogs"
@@ -415,8 +422,13 @@ terraform apply -input=false -auto-approve
 """
 
 [tasks."env:local:core:clean"]
-description = "Stop the core stack and delete its volumes"
-run = "docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans"
+description = "Stop the core stack, delete its volumes and drop the terraform state of the keycloak realm in them"
+run = """
+docker compose -f environments/local/docker-compose.core.yml down --volumes --remove-orphans
+# the realm and its clients live only in the volume that just went, so the state is
+# no longer about anything - see env:local:base:clean
+rm -f environments/local/core/terraform.tfstate environments/local/core/terraform.tfstate.backup
+"""
 
 [tasks."env:local:clean-start"]
 description = "Reset and start the full local environment"

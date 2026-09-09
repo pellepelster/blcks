@@ -23,6 +23,7 @@ import {
 } from '../../dynamic-form';
 import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
 import { Translations } from '../../i18n';
+import { RequestState } from '../../shared';
 
 interface ViewEntry {
   label: string;
@@ -44,6 +45,7 @@ interface ViewSection {
  */
 @Component({
   selector: 'blcks-service-view',
+  imports: [RequestState],
   templateUrl: './service-view.html',
   styleUrl: './service-view.css',
 })
@@ -72,6 +74,14 @@ export class ServiceView {
   protected readonly notFound = signal(false);
   /** The service or the configurations could not be read; not the same as a service that is not there. */
   protected readonly loadError = signal(false);
+
+  /** Either read failure, as {@link RequestState} takes it; both replace the view with an alert. */
+  protected readonly failed = computed(() => this.loadError() || this.notFound());
+
+  /** Which of the two failures happened; the reader is told them apart. */
+  protected readonly failureText = computed(() =>
+    this.loadError() ? this.t().services.view.errorText : this.t().services.view.notFound,
+  );
 
   private readonly selected = signal<ServiceFrontendConfiguration | null>(null);
   private readonly service = signal<EditableService | null>(null);

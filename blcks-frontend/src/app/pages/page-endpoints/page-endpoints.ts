@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { PageEnvironmentResponse, PageResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { injectServiceStore } from '../../services/service-store';
+import { RequestState } from '../../shared';
 
 /**
  * Where the page is reachable, one group per environment.
@@ -17,47 +18,50 @@ import { injectServiceStore } from '../../services/service-store';
  */
 @Component({
   selector: 'blcks-page-endpoints',
+  imports: [RequestState],
   template: `
     <div class="page">
-      @if (store.view.loading()) {
-        <p class="text-muted">{{ t().common.loading }}</p>
-      } @else if (store.view.error()) {
-        <div class="alert alert-danger" role="alert">{{ t().pages.endpoints.errorText }}</div>
-      } @else if (environments().length) {
-        <div class="card">
-          <div class="card-body">
-            <div class="label-mono">{{ t().pages.endpoints.servedAt }}</div>
+      <blcks-request-state
+        [loading]="store.view.loading()"
+        [error]="store.view.error()"
+        [errorText]="t().pages.endpoints.errorText"
+      >
+        @if (environments().length) {
+          <div class="card">
+            <div class="card-body">
+              <div class="label-mono">{{ t().pages.endpoints.servedAt }}</div>
 
-            <dl class="detail-list endpoint-groups mt-3">
-              @for (environment of environments(); track environment.environment.id) {
-                <dt class="label-mono">{{ environment.environment.name }}</dt>
-                <dd>
-                  @if (environment.endpoints.length) {
-                    @for (endpoint of environment.endpoints; track endpoint) {
-                      <div>
-                        <a class="font-mono" [href]="endpoint" target="_blank" rel="noopener">{{
-                          endpoint
-                        }}</a>
-                      </div>
+              <dl class="detail-list endpoint-groups mt-3">
+                @for (environment of environments(); track environment.environment.id) {
+                  <dt class="label-mono">{{ environment.environment.name }}</dt>
+                  <dd>
+                    @if (environment.endpoints.length) {
+                      @for (endpoint of environment.endpoints; track endpoint) {
+                        <div>
+                          <a class="font-mono" [href]="endpoint" target="_blank" rel="noopener">{{
+                            endpoint
+                          }}</a>
+                        </div>
+                      }
+                      <!-- The address exists before the first rollout: it answers a maintenance
+                           page until there is something to serve. -->
+                      @if (!environment.deployed) {
+                        <div class="small text-secondary">
+                          {{ t().pages.endpoints.notDeployedText }}
+                        </div>
+                      }
+                    } @else {
+                      <span class="text-secondary">{{ t().pages.endpoints.noAddressText }}</span>
                     }
-                    <!-- The address exists before the first rollout: it answers a maintenance
-                         page until there is something to serve. -->
-                    @if (!environment.deployed) {
-                      <div class="small text-secondary">
-                        {{ t().pages.endpoints.notDeployedText }}
-                      </div>
-                    }
-                  } @else {
-                    <span class="text-secondary">{{ t().pages.endpoints.noAddressText }}</span>
-                  }
-                </dd>
-              }
-            </dl>
+                  </dd>
+                }
+              </dl>
+            </div>
           </div>
-        </div>
-      } @else {
-        <p class="text-muted">{{ t().pages.endpoints.emptyText }}</p>
-      }
+        } @else {
+          <p class="text-muted">{{ t().pages.endpoints.emptyText }}</p>
+        }
+      </blcks-request-state>
     </div>
   `,
 })

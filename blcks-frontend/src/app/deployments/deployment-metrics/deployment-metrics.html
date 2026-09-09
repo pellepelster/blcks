@@ -17,42 +17,44 @@
       />
     </div>
 
-    @if (loadError()) {
-      <div class="alert alert-danger" role="alert">{{ t().services.metrics.errorText }}</div>
-    } @else if (metrics(); as answered) {
-      @if (empty()) {
-        <p class="text-muted mb-0">{{ t().services.metrics.noReadings }}</p>
-      } @else {
-        <div class="metrics-charts">
-          @for (chart of charts(); track chart.id) {
-            <blcks-time-series-chart
-              [buckets]="answered.buckets"
-              [stepSeconds]="answered.stepSeconds"
-              [series]="chart.series"
-              [style]="chart.style"
-              [title]="chart.title"
-              [ariaLabel]="chart.ariaLabel"
-              [valueFormatter]="chart.formatter"
-              [summary]="chart.summary"
-              [max]="chart.max"
-            />
-          }
-        </div>
+    <blcks-request-state
+      [loading]="awaitingReadings()"
+      [error]="loadError()"
+      [errorText]="t().services.metrics.errorText"
+    >
+      @if (metrics(); as answered) {
+        @if (empty()) {
+          <p class="text-muted mb-0">{{ t().services.metrics.noReadings }}</p>
+        } @else {
+          <div class="metrics-charts">
+            @for (chart of charts(); track chart.id) {
+              <blcks-time-series-chart
+                [buckets]="answered.buckets"
+                [stepSeconds]="answered.stepSeconds"
+                [series]="chart.series"
+                [style]="chart.style"
+                [title]="chart.title"
+                [ariaLabel]="chart.ariaLabel"
+                [valueFormatter]="chart.formatter"
+                [summary]="chart.summary"
+                [max]="chart.max"
+              />
+            }
+          </div>
+        }
       }
-    } @else {
-      <p class="text-muted mb-0">{{ t().common.loading }}</p>
-    }
-  </div>
-} @else if (loadError()) {
-  <div class="page">
-    <div class="alert alert-danger" role="alert">{{ t().services.metrics.errorText }}</div>
-  </div>
-} @else if (loaded()) {
-  <div class="page">
-    <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
+    </blcks-request-state>
   </div>
 } @else {
   <div class="page">
-    <p class="text-muted mb-0">{{ t().common.loading }}</p>
+    <!-- No machine to ask about: the config read is the only one that has happened, and it
+         says whether there is nothing deployed or nothing readable. -->
+    <blcks-request-state
+      [loading]="!loaded()"
+      [error]="loadError()"
+      [errorText]="t().services.metrics.errorText"
+    >
+      <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
+    </blcks-request-state>
   </div>
 }
