@@ -8,6 +8,11 @@ nothing is created.
 The limit is counted in memory by the `RateLimiter` the sign-up endpoints
 already use. It is a second user of that framework, not a second framework.
 
+Which engine counts the buckets is not part of this plan. `tryConsume` reads the
+same whether it is the hand-written bucket or the Bucket4j one proposed in
+[a rate limiter that can move to the database](rate-limiting-backend.md), so
+this limit can ship before that change or after it. It should not ship with it.
+
 The words are the ones in the [glossary](GLOSSARY.md): *takeout*, *deployment*,
 *service*, *environment*, *tenant*.
 
