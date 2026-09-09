@@ -157,11 +157,14 @@ class AnsibleNftablesTest {
     private val containerSubnet = "10.90.0.0/24"
     private val alpine = "docker.io/library/alpine:3.21"
 
+    // the container runs as an unprivileged account, which cannot bind 80 inside it, so
+    // whoami is told to listen on 8080 the way AnsibleDockerQuadletTest does
     private val whoami =
         DockerQuadletContainer(
             name = "whoami",
             image = "docker.io/traefik/whoami:v1.10.4",
-            ports = listOf("8080:80"),
+            ports = listOf("8080:8080"),
+            command = "--port 8080",
         )
 
     /** What the kernel resolved from the table of the role, rather than the file it was written from. */
