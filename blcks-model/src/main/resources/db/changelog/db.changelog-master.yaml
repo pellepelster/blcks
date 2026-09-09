@@ -68,6 +68,20 @@ databaseChangeLog:
                   defaultValueComputed: nextval('tenants_logs_account_id_seq')
                   constraints:
                     nullable: false
+              # Deleted by its own reconcile loop, like an environment: the request has to survive
+              # the restart that empties entity_status, so both ends are columns of the row. The
+              # purge removes the row at the end, so `deleted` is only ever read by a wipe that
+              # failed after its data was gone.
+              - column:
+                  name: deletion_requested
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+              - column:
+                  name: deleted
+                  type: timestamptz
+                  constraints:
+                    nullable: true
               - column:
                   name: created
                   type: timestamptz
@@ -104,6 +118,10 @@ databaseChangeLog:
             sql: >-
               ALTER TABLE tenants ADD CONSTRAINT check_tenants_logs_account_id
               CHECK (logs_account_id BETWEEN 1 AND 4294967295)
+        - sql:
+            sql: >-
+              ALTER TABLE tenants ADD CONSTRAINT check_tenants_deleted_requested
+              CHECK (deleted IS NULL OR deletion_requested IS NOT NULL)
 
         - createTable:
             tableName: users

@@ -29,6 +29,8 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
+import de.solidblocks.core.tenant.TenantDeletable
+import de.solidblocks.core.tenant.TenantDeletionStages
 import de.solidblocks.pki.CaUtils
 import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
 import de.solidblocks.provisioner.aws.iam.AwsIamUser
@@ -58,7 +60,7 @@ class EnvironmentService(
     // lazy: servers are created into environments, so the server service depends on this one
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     @Lazy private val serverService: ServerService,
-) {
+) : TenantDeletable {
     private val logger = KotlinLogging.logger {}
 
     /**
@@ -443,6 +445,28 @@ class EnvironmentService(
 
         activityLogService.log(environment, ActivityLogSeverity.info, "${environment.logText()} deleted")
     }
+
+    override val what = "environments"
+
+    override val stage = TenantDeletionStages.ENVIRONMENTS
+
+    /**
+     * Asks for the delete of every environment the tenant still has, for the tenant delete. An
+     * environment that still holds a server or a deployed service is refused and left for the next
+     * run of the tenant's destroy job; both go before the environments.
+     */
+    override fun requestDeletion(tenant: TenantId): Int =
+        repository
+            .list(tenant, adminPermissions())
+            .filter { it.deletionRequested == null }
+            .count { environment ->
+                runCatching { requestDeletion(environment.id, adminPermissions()) != null }
+                    .onFailure { logger.info { "no delete requested for ${environment.logText()}: ${it.message}" } }
+                    .getOrDefault(false)
+            }
+
+    /** Done once every environment of the tenant is destroyed. */
+    override fun isDeleted(tenant: TenantId) = repository.list(tenant, adminPermissions()).isEmpty()
 
     private fun refuse(
         code: ErrorCodes,

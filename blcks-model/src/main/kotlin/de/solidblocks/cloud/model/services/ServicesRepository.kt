@@ -241,11 +241,17 @@ class ServicesRepository(
      *
      * The row is taken `FOR UPDATE` before the checks. A link being written holds its target
      * `FOR KEY SHARE` (see [lockCurrent]), which only `FOR UPDATE` waits on.
+     *
+     * [ignoreLinks] is for the tenant delete, which deletes every service of a tenant at once (see
+     * [de.solidblocks.core.tenant.TenantDeletable]). The service that configured the link goes as
+     * well, so there the refusal protects nothing and only makes the order undecidable. An active
+     * deployment still refuses: the deployments of the tenant go before its services.
      */
     @Transactional
     fun markDeleted(
         id: ServiceId,
         permissions: ResourcePermissions,
+        ignoreLinks: Boolean = false,
     ): ServiceDeleteResult {
         get(id, permissions) ?: return ServiceDeleteResult.NotFound
 
@@ -259,7 +265,7 @@ class ServicesRepository(
             return ServiceDeleteResult.Deployed
         }
 
-        if (dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(id.uuid))) {
+        if (!ignoreLinks && dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(id.uuid))) {
             return ServiceDeleteResult.Linked
         }
 

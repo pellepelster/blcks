@@ -253,4 +253,66 @@ class TenantsRepositoryTest
                 it.status.status shouldBe TenantStatus.ok
             }
         }
+
+        @Test
+        fun `requestDeletion records the request and is idempotent`() {
+            val tenant = repository.create(randomName("tenant"), adminPermissions())
+
+            repository.requestDeletion(tenant.id, adminPermissions()) shouldBe TenantDeletionResult.Requested
+            repository
+                .get(tenant.id, adminPermissions())
+                .shouldNotBeNull()
+                .let {
+                    it.deletionRequested.shouldNotBeNull()
+                    it.deleted.shouldBeNull()
+                    it.isActive shouldBe true
+                }
+
+            repository.requestDeletion(tenant.id, adminPermissions()) shouldBe TenantDeletionResult.AlreadyRequested
+        }
+
+        @Test
+        fun `requestDeletion answers NotFound for a tenant the permissions do not reach`() {
+            val tenant = repository.create(randomName("tenant"), adminPermissions())
+            val other = repository.create(randomName("tenant"), adminPermissions())
+
+            val permissions = "srn:*:${other.name.name}:*:*:*".parsePermissions()
+
+            repository.requestDeletion(tenant.id, permissions) shouldBe TenantDeletionResult.NotFound
+            repository.get(tenant.id, adminPermissions())!!.deletionRequested.shouldBeNull()
+        }
+
+        // The wipe is what markDeleted records, so it takes only a tenant that was asked for.
+        @Test
+        fun `markDeleted takes only a requested tenant, and takes it once`() {
+            val tenant = repository.create(randomName("tenant"), adminPermissions())
+
+            repository.markDeleted(tenant.id) shouldBe false
+
+            repository.requestDeletion(tenant.id, adminPermissions()) shouldBe TenantDeletionResult.Requested
+            repository.markDeleted(tenant.id) shouldBe true
+            repository.markDeleted(tenant.id) shouldBe false
+
+            repository.get(tenant.id, adminPermissions()).shouldNotBeNull().let {
+                it.deleted.shouldNotBeNull()
+                it.isActive shouldBe false
+            }
+
+            // a wiped tenant is only waiting for its purge; a second request has nothing to ask for
+            repository.requestDeletion(tenant.id, adminPermissions()) shouldBe TenantDeletionResult.NotActive
+        }
+
+        @Test
+        fun `the pending list holds what the destroy job picks up at start`() {
+            val untouched = repository.create(randomName("tenant"), adminPermissions())
+            val requested = repository.create(randomName("tenant"), adminPermissions())
+            val wiped = repository.create(randomName("tenant"), adminPermissions())
+
+            repository.requestDeletion(requested.id, adminPermissions())
+            repository.requestDeletion(wiped.id, adminPermissions())
+            repository.markDeleted(wiped.id)
+
+            repository.listPendingDeletion(adminPermissions()).map { it.id } shouldBe listOf(requested.id)
+            repository.listActive(adminPermissions()).map { it.id } shouldBe listOf(untouched.id)
+        }
     }

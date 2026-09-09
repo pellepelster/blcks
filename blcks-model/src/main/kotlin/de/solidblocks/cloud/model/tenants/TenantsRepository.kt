@@ -88,6 +88,8 @@ class TenantsRepository(
                 health = entityHealthRepository.toHealthOrDefault(it, tenant),
                 status = entityStatusRepository.toStatusOrDefault(it, tenant, TenantStatus.unknown),
                 environments = emptyList(),
+                deletionRequested = it.get(TENANTS.DELETION_REQUESTED)?.toInstant(),
+                deleted = it.get(TENANTS.DELETED)?.toInstant(),
             )
         }.let { attachBreadcrumbs(it, permissions) }
 
@@ -171,4 +173,71 @@ class TenantsRepository(
         id: TenantId,
         permissions: ResourcePermissions,
     ) = list(permissions, TENANTS.ID.eq(id.uuid)).singleOrNull()
+
+    /**
+     * Records that the delete of the tenant was asked for; the tenant's destroy job sets `deleted`
+     * once the wipe is through.
+     *
+     * Nothing refuses it. Everything below the tenant goes with the tenant, so the delete order is
+     * the destroy job's to keep, not the schema's. The row is taken `FOR UPDATE` until commit, so
+     * two requests cannot both read a tenant without one.
+     */
+    @Transactional
+    fun requestDeletion(
+        id: TenantId,
+        permissions: ResourcePermissions,
+    ): TenantDeletionResult {
+        get(id, permissions) ?: return TenantDeletionResult.NotFound
+
+        val row =
+            dsl
+                .selectFrom(TENANTS)
+                .where(TENANTS.ID.eq(id.uuid))
+                .forUpdate()
+                .fetchOne() ?: return TenantDeletionResult.NotFound
+
+        if (row.deleted != null) return TenantDeletionResult.NotActive
+        if (row.deletionRequested != null) return TenantDeletionResult.AlreadyRequested
+
+        val now = modelNow()
+        dsl
+            .update(TENANTS)
+            .set(TENANTS.DELETION_REQUESTED, now)
+            .set(TENANTS.UPDATED, now)
+            .where(TENANTS.ID.eq(id.uuid))
+            .execute()
+
+        return TenantDeletionResult.Requested
+    }
+
+    /**
+     * Records that the wipe went through: the data outside the database is gone and only the rows
+     * are left. Only a tenant with a delete request that is not yet wiped takes it, so a second
+     * destroy run moves nothing. Returns whether the row was marked.
+     *
+     * The purge removes the row right after, so this is the mark a wipe that failed in between
+     * reads: the retry skips the data managers and repeats the purge alone.
+     */
+    fun markDeleted(id: TenantId): Boolean {
+        val now = modelNow()
+        return dsl
+            .update(TENANTS)
+            .set(TENANTS.DELETED, now)
+            .set(TENANTS.UPDATED, now)
+            .where(TENANTS.ID.eq(id.uuid))
+            .and(TENANTS.DELETION_REQUESTED.isNotNull)
+            .and(TENANTS.DELETED.isNull)
+            .execute() == 1
+    }
+
+    /** The tenants whose delete was requested and whose wipe is not through; for the job rebuild at start. */
+    fun listPendingDeletion(permissions: ResourcePermissions) = list(permissions, PENDING_DELETION)
+
+    /** The tenants nobody asked to delete; the ones that get the diff and health check jobs. */
+    fun listActive(permissions: ResourcePermissions) = list(permissions, TENANTS.DELETION_REQUESTED.isNull)
+
+    companion object {
+        /** Asked for and not wiped: the tenant its destroy job works on. */
+        val PENDING_DELETION: Condition = TENANTS.DELETION_REQUESTED.isNotNull.and(TENANTS.DELETED.isNull)
+    }
 }

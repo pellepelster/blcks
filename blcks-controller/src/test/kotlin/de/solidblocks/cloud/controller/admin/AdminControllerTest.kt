@@ -20,6 +20,8 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
@@ -43,7 +45,34 @@ class AdminControllerTest {
         // reserves - so nothing is stored under it and nothing can be
         val error =
             shouldThrow<ResponseStatusException> {
-                controller.deleteTenant(SolidblocksAdminPrincipal, "not:a:name")
+                controller.deleteTenant(SolidblocksAdminPrincipal, "not:a:name", force = null)
+            }
+
+        error.statusCode shouldBe HttpStatus.NOT_FOUND
+    }
+
+    // The default asks for the delete; only the flag wipes the tenant where the request is made.
+    @Test
+    fun `deleteTenant requests the delete, and wipes only when forced`() {
+        val name = TenantName("tenant1")
+        `when`(tenantService.requestDeletion(name, adminPermissions())).thenReturn(mock(TenantEntity::class.java))
+        `when`(tenantService.delete(name)).thenReturn(true)
+
+        controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1", force = null)
+        verify(tenantService).requestDeletion(name, adminPermissions())
+        verify(tenantService, never()).delete(name)
+
+        controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1", force = true)
+        verify(tenantService).delete(name)
+    }
+
+    @Test
+    fun `a tenant that is not there is a not found`() {
+        `when`(tenantService.requestDeletion(TenantName("tenant1"), adminPermissions())).thenReturn(null)
+
+        val error =
+            shouldThrow<ResponseStatusException> {
+                controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1", force = null)
             }
 
         error.statusCode shouldBe HttpStatus.NOT_FOUND

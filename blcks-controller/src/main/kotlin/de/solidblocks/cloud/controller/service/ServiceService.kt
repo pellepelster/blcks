@@ -25,6 +25,8 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.core.secret.SecretService
+import de.solidblocks.core.tenant.TenantDeletable
+import de.solidblocks.core.tenant.TenantDeletionStages
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
 import org.springframework.context.annotation.Lazy
@@ -45,7 +47,7 @@ class ServiceService(
     // lazy: the deployment service owns the service/environment pair and depends on this one
     @param:Lazy private val deploymentService: DeploymentService,
     private val servicesConfiguration: SolidblocksServicesConfiguration,
-) {
+) : TenantDeletable {
     private val logger = KotlinLogging.logger {}
 
     @Transactional
@@ -254,11 +256,12 @@ class ServiceService(
     fun delete(
         id: ServiceId,
         permissions: ResourcePermissions,
+        ignoreLinks: Boolean = false,
     ): Boolean {
         val service = servicesRepository.get(id, permissions) ?: return false
 
         val name = service.name.name
-        when (servicesRepository.markDeleted(id, permissions)) {
+        when (servicesRepository.markDeleted(id, permissions, ignoreLinks = ignoreLinks)) {
             ServiceDeleteResult.NotFound -> return false
             ServiceDeleteResult.Deployed ->
                 refuse(ErrorCodes.SERVICE_DEPLOYED, "service '$name' cannot be deleted because it still has an active deployment")
@@ -276,6 +279,26 @@ class ServiceService(
 
         return true
     }
+
+    override val what = "services"
+
+    override val stage = TenantDeletionStages.SERVICES
+
+    /**
+     * Deletes every service the tenant still has, for the tenant delete. The links of the tenant
+     * are ignored, because the service that configured them goes as well (see
+     * [ServicesRepository.markDeleted]). A service that still has an active deployment is left for
+     * the next run of the tenant's destroy job; the deployments go before the services.
+     */
+    override fun requestDeletion(tenant: TenantId): Int =
+        servicesRepository.list(tenant, adminPermissions()).count { service ->
+            runCatching { delete(service.id, adminPermissions(), ignoreLinks = true) }
+                .onFailure { logger.info { "${service.logText()} not deleted: ${it.message}" } }
+                .getOrDefault(false)
+        }
+
+    /** Done once every service of the tenant is soft-deleted; the rows stay until the purge. */
+    override fun isDeleted(tenant: TenantId) = servicesRepository.list(tenant, adminPermissions()).isEmpty()
 
     private fun refuse(
         code: ErrorCodes,
