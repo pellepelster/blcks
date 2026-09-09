@@ -30,7 +30,9 @@
         <p class="status status-provisioning">{{ t().postgresql.backups.running }}</p>
       }
 
-      @if (rows().length === 0) {
+      @if (deploying()) {
+        <p class="text-muted mb-0">{{ t().postgresql.backups.deploying }}</p>
+      } @else if (rows().length === 0) {
         <p class="text-muted mb-0">{{ t().postgresql.backups.emptyText }}</p>
       } @else {
         <div class="card overflow-hidden">

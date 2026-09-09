@@ -431,15 +431,38 @@ describe('postgresql-standalone service view', () => {
   });
 
   /**
-   * A rollout that has not reached a machine yet: the backend answers no status and no error, so
-   * this reads the way an empty repository reads rather than as something being wrong.
+   * A first rollout that is not complete: the backend answers no status and no error, so this says
+   * what the reader waits for rather than that something is wrong.
    */
-  it('says there is no backup yet while the instance has no machine', async () => {
+  it('says the instance is still being deployed while its first rollout runs', async () => {
     const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
 
     flushCommon();
     harness.detectChanges();
     flushBackups([{ ...entry('env-default', []), status: null }]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')).toBeNull();
+    expect(el.textContent).toContain('still being deployed');
+  });
+
+  /**
+   * Code 1 is a stanza `stanza-create` has not made yet, which every instance has before its first
+   * backup. The controller and the postgres_standalone role both call it readable, and so does the
+   * console.
+   */
+  it('does not call a stanza that was not created yet a broken repository', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
+
+    flushCommon();
+    harness.detectChanges();
+    flushBackups([
+      {
+        ...entry('env-default', []),
+        status: { code: 1, message: 'missing stanza path', backupRunning: false },
+      },
+    ]);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;

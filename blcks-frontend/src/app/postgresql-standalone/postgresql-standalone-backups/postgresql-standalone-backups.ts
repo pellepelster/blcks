@@ -86,6 +86,16 @@ export class PostgresqlStandaloneBackups {
 
   protected readonly running = computed(() => this.backups()?.status?.backupRunning === true);
 
+  /**
+   * The first rollout of this instance is not complete. The backend answers no status and no error
+   * for it, because until the roles are applied there is nothing on the machine to ask and nothing
+   * wrong either. The reader is told what to wait for rather than that the repository is empty.
+   */
+  protected readonly deploying = computed(() => {
+    const entry = this.backups();
+    return entry !== null && !entry.error && !entry.status;
+  });
+
   /** `full`, `diff` and `incr` are pgbackrest's words; a reader gets the catalog's. */
   private typeLabel(type: string): string {
     const labels = this.t().postgresql.backups.type as Record<string, string | undefined>;
@@ -94,10 +104,13 @@ export class PostgresqlStandaloneBackups {
 }
 
 /**
- * Whether a repository status code is a fault. `0` is ok and `2` is "no valid backups" - a stanza
- * that was just created, which is a new instance rather than something wrong. pgbackrest's own
+ * Whether a repository status code is a fault. `0` is ok, `1` is a stanza not created yet and `2`
+ * is one with no backup, all three of which are a repository that answered. pgbackrest's own
  * codes; see its documentation.
+ *
+ * The same three the controller keeps in `PgbackrestStatus.readable` and the `postgres_standalone`
+ * role asserts on in `pgbackrest.yml`. A change here belongs in all three.
  */
 function repositoryOk(code: number): boolean {
-  return code === 0 || code === 2;
+  return code === 0 || code === 1 || code === 2;
 }

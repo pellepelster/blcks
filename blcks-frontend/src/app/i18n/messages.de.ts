@@ -435,6 +435,8 @@ export const de: Messages = {
       errorText: 'Die Backups konnten nicht gelesen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
+      deploying:
+        'Diese Instanz wird gerade deployt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
       repositoryProblem:
         'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitte einen Operator darum, es zu prüfen.',
       running: 'ein Backup läuft',
