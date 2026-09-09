@@ -1,6 +1,6 @@
 package de.solidblocks.cloud.controller.tenant.register
 
-import de.solidblocks.cloud.backend.ratelimit.RateLimit
+import de.solidblocks.base.ratelimit.RateLimit
 import de.solidblocks.cloud.controller.utils.RateLimitedException
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow

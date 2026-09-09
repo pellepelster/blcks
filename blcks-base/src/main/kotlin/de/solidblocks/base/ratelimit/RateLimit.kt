@@ -1,4 +1,4 @@
-package de.solidblocks.cloud.backend.ratelimit
+package de.solidblocks.base.ratelimit
 
 import java.time.Duration
 

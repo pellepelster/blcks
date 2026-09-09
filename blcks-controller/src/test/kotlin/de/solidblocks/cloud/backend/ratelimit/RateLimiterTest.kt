@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.ratelimit
 
+import de.solidblocks.base.ratelimit.RateLimit
+import io.github.bucket4j.TimeMeter
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
@@ -11,10 +13,21 @@ import java.time.Duration
 class RateLimiterTest {
     private var now = 0L
 
+    /**
+     * Declares itself wall-clock based, which is what a bucket behind a proxy manager requires,
+     * and is a fair claim: it stands in for one, and nothing here reads a real clock.
+     */
+    private val clock =
+        object : TimeMeter {
+            override fun currentTimeNanos() = now
+
+            override fun isWallClockBased() = true
+        }
+
     private fun limiter(
         capacity: Int = 3,
         window: Duration = Duration.ofMinutes(1),
-    ) = RateLimiter(RateLimit(capacity, window), nanoTime = { now })
+    ) = RateLimiter(RateLimit(capacity, window), clock = clock)
 
     private fun advance(duration: Duration) {
         now += duration.toNanos()

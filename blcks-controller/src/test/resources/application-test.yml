@@ -46,6 +46,13 @@ solidblocks:
   services:
     diff-check-interval: 5
     health-check-interval: 5
+  # A test that exports the same deployment twice is testing the pending slot, not the brake on
+  # how often an export may be asked for, so the profile gives it a capacity nothing reaches. A
+  # test of the brake itself pins its own numbers with @TestPropertySource, which wins over this.
+  takeout:
+    request-limit:
+      capacity: 1000
+      window: 15m
   # No public dns and no certificate to be had for the test root domain, so caddy must not
   # add its automatic http -> https redirect - it would answer every request with a 308
   # instead of serving. The local profile disables it for the same reason.
