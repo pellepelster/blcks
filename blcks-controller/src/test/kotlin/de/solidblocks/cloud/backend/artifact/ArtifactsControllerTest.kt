@@ -280,6 +280,50 @@ class ArtifactsControllerTest
         }
 
         @Test
+        fun `an update without an artifact keeps the selected generation`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+
+            val artifact = controller.upload(tenantPrincipal(tenant), id, ArtifactType.JavaSpringJar.artifactName, executableJar())
+            javaSpringController.update(
+                tenantPrincipal(tenant),
+                id,
+                UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null, metrics = null, links = null),
+            )
+
+            javaSpringController.update(
+                tenantPrincipal(tenant),
+                id,
+                UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = null, links = null),
+            )
+
+            javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe artifact.id
+        }
+
+        @Test
+        fun `an empty artifact clears the selection`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+            val id = UUID.fromString(service.id)
+
+            val artifact = controller.upload(tenantPrincipal(tenant), id, ArtifactType.JavaSpringJar.artifactName, executableJar())
+            javaSpringController.update(
+                tenantPrincipal(tenant),
+                id,
+                UpdateJavaSpringRequest(artifact.id, ports = null, structuredLogging = null, metrics = null, links = null),
+            )
+
+            javaSpringController.update(
+                tenantPrincipal(tenant),
+                id,
+                UpdateJavaSpringRequest(artifact = "", ports = null, structuredLogging = null, metrics = null, links = null),
+            )
+
+            javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe null
+        }
+
+        @Test
         fun `selecting a generation that is not an archive is refused`() {
             val tenant = provisionTenant()
             val service = service(tenant)

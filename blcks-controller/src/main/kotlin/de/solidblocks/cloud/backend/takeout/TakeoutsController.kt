@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
@@ -44,6 +45,7 @@ class TakeoutsController(
      */
     @Operation(operationId = "createTakeout")
     @PostMapping(value = ["/takeouts"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateTakeoutRequest,
@@ -60,20 +62,16 @@ class TakeoutsController(
                     )
 
                 request.deployment != null ->
-                    takeoutService.request(DeploymentId(uuid(request.deployment)), principal.permissions())
+                    takeoutService.request(DeploymentId(request.deployment), principal.permissions())
 
                 request.service != null ->
-                    takeoutService.request(ServiceId(uuid(request.service)), request.environment, principal.permissions())
+                    takeoutService.request(ServiceId(request.service), request.environment, principal.permissions())
 
                 else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name the service or the deployment to export")
             }
 
         return takeout.toResponse(takeoutService.expiresAt(takeout))
     }
-
-    private fun uuid(value: String) =
-        runCatching { UUID.fromString(value) }.getOrNull()
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "'$value' is not a valid id")
 
     /**
      * Every takeout the caller may see, or those of one [service] or one [deployment]. A service's

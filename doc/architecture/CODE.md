@@ -43,6 +43,17 @@ builds**, so the shape and the one way to fill it stay together.
 It maps and nothing else: what needs a lookup is looked up by the caller and passed
 in - a conversion that holds a service can only live where that service is injected.
 
+## API endpoints
+
+- **A post that creates an entity answers 201** and carries its `<Type>Response`; its `@ApiResponses` entry says 201
+  too. A post that is an action, or is safe to repeat, keeps its own status: `connectToService` and `rotate-secrets`
+  answer 200, `register/resend` answers 202, the ansible event and syft report intakes answer 204. Every put answers
+  200. `ControllerConventionsTest` holds this against every controller.
+- **A null field in an update request leaves the stored value alone**, whatever the field; clearing one is a posted
+  empty value, not a dropped field. A posted list replaces the stored one whole.
+- **An id enters a request as a `UUID`**, never as a `String` a handler parses: an unparseable one is then the
+  same 400 a missing field is, answered by `ApiExceptionHandler`.
+
 ## Entity types
 
 **An entity's id, resource id and name are always carried in their wrapper class.
@@ -105,6 +116,8 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - Paths on a machine follow the [storage layout](STORAGE.md): derived in `ModelConstants`, passed to a role, never
   assembled at a call site.
 - Required `<Type>Request` attributes are non-nullable; only genuinely optional inputs are nullable.
+- **A job is a `@Component`**, so a test can inject it. Quartz does not use that bean: its job factory builds one
+  instance per fire and injects the constructor.
 - **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`.
   Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 

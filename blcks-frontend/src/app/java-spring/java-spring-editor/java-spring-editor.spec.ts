@@ -134,7 +134,7 @@ describe('JavaSpringEditor', () => {
       (req) => req.method === 'PUT' && req.url.endsWith('/services/java-spring/1'),
     );
     expect(put.request.body).toEqual({
-      artifact: undefined,
+      artifact: '',
       ports: [
         { port: 8080, protocol: 'http', public: true },
         { port: 9090, protocol: 'tcp', public: false },

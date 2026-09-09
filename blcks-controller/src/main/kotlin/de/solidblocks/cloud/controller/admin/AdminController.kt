@@ -66,6 +66,7 @@ class AdminController(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
+    @ResponseStatus(HttpStatus.CREATED)
     fun register(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminRegisterRequest,
@@ -104,6 +105,7 @@ class AdminController(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
+    @ResponseStatus(HttpStatus.CREATED)
     fun createProvider(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminCreateProviderRequest,
@@ -130,6 +132,7 @@ class AdminController(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
+    @ResponseStatus(HttpStatus.CREATED)
     fun createServerType(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminCreateServerTypeRequest,
