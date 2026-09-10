@@ -201,7 +201,7 @@ export class ServiceView {
         this.servicesRequested = true;
         // A lookup that turns a link's service id into a name, so it reads the whole list rather
         // than a window of it.
-        this.serviceService.list(0, WHOLE_LIST_PAGE_SIZE).subscribe({
+        this.serviceService.listServices(0, WHOLE_LIST_PAGE_SIZE).subscribe({
           next: ({ items: services }) => this.services.set(services),
           error: () => this.services.set([]),
         });
@@ -211,7 +211,7 @@ export class ServiceView {
           continue;
         }
         this.linkGroupsRequested.add(link.service);
-        this.serviceService.getServiceLinkVariables(link.service).subscribe({
+        this.serviceService.listServiceLinkVariables(link.service).subscribe({
           next: (groups) => this.linkGroups.update((all) => ({ ...all, [link.service]: groups })),
           error: () => this.linkGroups.update((all) => ({ ...all, [link.service]: [] })),
         });

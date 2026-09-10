@@ -127,7 +127,7 @@ func resolveService(ctx context.Context, session *session, name string) (api.Ser
 	// first match; the names collected along the way are what an unknown name is reported against.
 	for page := int32(0); ; page++ {
 		answer, httpResponse, err := session.api(ctx).ServicesControllerAPI.
-			List(ctx).
+			ListServices(ctx).
 			Page(page).
 			PageSize(servicePageSize).
 			Execute()

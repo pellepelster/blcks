@@ -53,6 +53,13 @@ in - a conversion that holds a service can only live where that service is injec
   empty value, not a dropped field. A posted list replaces the stored one whole.
 - **An id enters a request as a `UUID`**, never as a `String` a handler parses: an unparseable one is then the
   same 400 a missing field is, answered by `ApiExceptionHandler`.
+- **An endpoint's `operationId` names the verb and the thing**, because it becomes the method name in
+  every generated client. A list is `list<Thing>`, never `get<Thing>s` and never a bare `list`. Where
+  one read covers the tenant and another covers one entity, the wide one carries `Tenant`:
+  `listTenantActivityLog` beside `listActivityLog`, `listTenantServerSbom` beside `listServerSbom`.
+- **What belongs to one entity hangs under that entity's path**, not under a query parameter that
+  names it: `/servers/{id}/sbom`, the way `/deployments/{id}/logs` and `/services/{id}/versions`
+  already read. A query parameter is for narrowing or filtering a list, not for addressing.
 
 ## Paginated lists
 

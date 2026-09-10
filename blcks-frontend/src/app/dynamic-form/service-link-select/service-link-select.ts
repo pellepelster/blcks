@@ -90,7 +90,7 @@ export class ServiceLinkSelect implements OnInit {
     }
     // A picker over the whole list rather than a paged one, so it asks for the largest page the
     // backend serves. A tenant past that many services links out of the first page.
-    this.services.list(0, WHOLE_LIST_PAGE_SIZE).subscribe({
+    this.services.listServices(0, WHOLE_LIST_PAGE_SIZE).subscribe({
       next: ({ items: services }) => {
         this.all.set(services);
         this.loading.set(false);
@@ -178,7 +178,7 @@ export class ServiceLinkSelect implements OnInit {
     if (this.offered()[service]) {
       return;
     }
-    this.services.getServiceLinkVariables(service).subscribe({
+    this.services.listServiceLinkVariables(service).subscribe({
       next: (groups) => this.offered.update((all) => ({ ...all, [service]: groups })),
       error: () => this.groupsFailed.update((all) => ({ ...all, [service]: true })),
     });

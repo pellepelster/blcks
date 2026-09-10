@@ -86,7 +86,9 @@ export class DeploymentWizard {
     forkJoin({
       // The wizard picks out of the whole list rather than paging it, so it asks for the largest
       // page the backend serves. A tenant past that many services picks out of the first page.
-      services: this.servicesService.list(0, WHOLE_LIST_PAGE_SIZE).pipe(map((page) => page.items)),
+      services: this.servicesService
+        .listServices(0, WHOLE_LIST_PAGE_SIZE)
+        .pipe(map((page) => page.items)),
       environments: this.environmentsService.listEnvironments(),
       deployments: this.deploymentService
         .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true)
@@ -164,7 +166,7 @@ export class DeploymentWizard {
     const current = () => this.selectedService()?.id === service.id;
     // The newest versions alone: the picker offers what a reader would roll out, and the newest
     // is the default. An older one is reached from the service's own version history.
-    this.servicesService.getServiceVersions(service.id, 0, WHOLE_LIST_PAGE_SIZE).subscribe({
+    this.servicesService.listServiceVersions(service.id, 0, WHOLE_LIST_PAGE_SIZE).subscribe({
       next: ({ items: versions }) => {
         if (!current()) {
           return;

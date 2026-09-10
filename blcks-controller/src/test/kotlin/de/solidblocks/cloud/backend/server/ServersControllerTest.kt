@@ -68,7 +68,7 @@ class ServersControllerTest {
             ),
         ).thenReturn(EMPTY_PAGE)
 
-        controller.sbom(principal, server = null, search = null, page = null, pageSize = null)
+        controller.tenantSbom(principal, search = null, page = null, pageSize = null)
 
         verify(serverSbomService).packages(
             listOf(web),
@@ -79,11 +79,11 @@ class ServersControllerTest {
     }
 
     @Test
-    fun `a server narrows the read to that one machine, and the search is handed on`() {
+    fun `the server in the path narrows the read to that one machine, and the search is handed on`() {
         `when`(serverService.get(web.id, permissions)).thenReturn(view(web))
         `when`(serverSbomService.packages(listOf(web), "openssl", 2, 10)).thenReturn(EMPTY_PAGE)
 
-        controller.sbom(principal, server = web.id.uuid, search = "openssl", page = 2, pageSize = 10)
+        controller.sbom(principal, id = web.id.uuid, search = "openssl", page = 2, pageSize = 10)
 
         verify(serverSbomService).packages(listOf(web), "openssl", 2, 10)
         // the whole workspace was never read: a named machine is the only machine
@@ -97,7 +97,7 @@ class ServersControllerTest {
         `when`(serverService.get(ServerId(unknown), permissions)).thenReturn(null)
 
         shouldThrow<ResponseStatusException> {
-            controller.sbom(principal, server = unknown, search = null, page = null, pageSize = null)
+            controller.sbom(principal, id = unknown, search = null, page = null, pageSize = null)
         }.statusCode shouldBe HttpStatus.NOT_FOUND
 
         verifyNoInteractions(serverSbomService)

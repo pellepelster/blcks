@@ -30,7 +30,7 @@ export class ServiceList {
   private readonly servicesService = inject(ServicesControllerService);
 
   protected readonly services = pagedList(
-    (page, pageSize) => this.servicesService.list(page, pageSize),
+    (page, pageSize) => this.servicesService.listServices(page, pageSize),
     { pageSize: PAGE_SIZE },
   );
 }

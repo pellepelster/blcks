@@ -114,7 +114,7 @@ class DeploymentsController(
      * [deploymentOnly] defaults to true, this deployment's own records. False widens the read to
      * every deployment of the same service in the same environment.
      */
-    @Operation(operationId = "getDeploymentLogs")
+    @Operation(operationId = "listDeploymentLogs")
     @GetMapping(value = ["/deployments/{id}/logs"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "A page of the deployment's log"),

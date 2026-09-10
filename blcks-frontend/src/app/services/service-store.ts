@@ -41,7 +41,7 @@ export class ServiceStore<T extends ViewableService = ViewableService> {
       // one. The console has no version list to page, so it reads the largest page rather than a
       // window of one.
       versions: this.serviceService
-        .getServiceVersions(this.id, 0, WHOLE_LIST_PAGE_SIZE)
+        .listServiceVersions(this.id, 0, WHOLE_LIST_PAGE_SIZE)
         .pipe(map((page) => page.items)),
     }),
     { service: null, status: null, versions: [] },

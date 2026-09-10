@@ -52,7 +52,7 @@ describe('ServerView', () => {
 
   function flushSbom(items: unknown[] = [], total = items.length): void {
     httpTesting
-      .match((req) => req.method === 'GET' && req.url.includes('/servers/sbom'))
+      .match((req) => req.method === 'GET' && req.url.includes('/sbom'))
       .forEach((req) => req.flush({ items, total, page: 0, pageSize: 25 }));
   }
 

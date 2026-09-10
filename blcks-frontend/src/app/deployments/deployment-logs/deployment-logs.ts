@@ -175,7 +175,7 @@ export class DeploymentLogs implements OnInit {
     this.loading.set(true);
     return this.answered(
       'page',
-      this.deploymentsService.getDeploymentLogs(
+      this.deploymentsService.listDeploymentLogs(
         id,
         this.page(),
         PAGE_SIZE,
@@ -195,7 +195,7 @@ export class DeploymentLogs implements OnInit {
     }
     return this.answered(
       'live',
-      this.deploymentsService.getDeploymentLogs(
+      this.deploymentsService.listDeploymentLogs(
         id,
         undefined,
         PAGE_SIZE,

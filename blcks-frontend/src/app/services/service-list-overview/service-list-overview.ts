@@ -36,7 +36,7 @@ export class ServiceListOverview {
    * right however many services there are.
    */
   protected readonly services = pagedList(
-    (page, pageSize) => this.servicesService.list(page, pageSize),
+    (page, pageSize) => this.servicesService.listServices(page, pageSize),
     { pageSize: OVERVIEW_SIZE },
   );
 

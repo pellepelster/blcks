@@ -58,7 +58,7 @@ describe('ServerSbomTab', () => {
 
   /** The one read of a page, whatever query it carried. */
   function answer(items: ServerSbomPackageResponse[], total = items.length, pageSize = 25) {
-    const request = httpTesting.expectOne((req) => req.url.includes('/servers/sbom'));
+    const request = httpTesting.expectOne((req) => req.url.includes('/sbom'));
     request.flush({ items, total, page: 0, pageSize });
     return request.request;
   }
@@ -68,7 +68,8 @@ describe('ServerSbomTab', () => {
 
     const request = answer([pkg()]);
 
-    expect(request.params.get('server')).toBe('srv1');
+    // the server is a path segment now, the way everything else that belongs to one entity is
+    expect(request.urlWithParams).toContain('/servers/srv1/sbom');
     expect(request.params.get('pageSize')).toBe('25');
     expect(request.params.get('search')).toBeNull();
 
@@ -93,7 +94,7 @@ describe('ServerSbomTab', () => {
     fixture.detectChanges();
 
     // still nothing on the wire: the debounce has not run out
-    httpTesting.expectNone((req) => req.url.includes('/servers/sbom'));
+    httpTesting.expectNone((req) => req.url.includes('/sbom'));
 
     vi.advanceTimersByTime(300);
     fixture.detectChanges();

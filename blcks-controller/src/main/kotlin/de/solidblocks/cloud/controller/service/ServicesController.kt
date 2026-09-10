@@ -68,7 +68,7 @@ class ServicesController(
      * The tenant's services, by name. [type] narrows the page to one service type, which is what a
      * caller that only handles one asks for.
      */
-    @Operation(operationId = "list")
+    @Operation(operationId = "listServices")
     @GetMapping(value = ["/services"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "A page of the tenant's services"),
@@ -130,7 +130,7 @@ class ServicesController(
         return ServiceStatusResponse(environmentStatusService.forService(service.id, permissions))
     }
 
-    @Operation(operationId = "getServiceVersions")
+    @Operation(operationId = "listServiceVersions")
     @GetMapping(value = ["/services/{id}/versions"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "A page of the service's configuration versions, newest first"),
@@ -160,7 +160,7 @@ class ServicesController(
             ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).toPagedResponse { ServiceVersionResponse(it.version, it.timestamp) }
 
-    @Operation(operationId = "getServiceLinkVariables")
+    @Operation(operationId = "listServiceLinkVariables")
     @GetMapping(value = ["/services/{id}/link-variables"])
     fun linkVariables(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
@@ -212,7 +212,7 @@ class ServicesController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).toResponse()
 
-    @Operation(operationId = "delete")
+    @Operation(operationId = "deleteService")
     @DeleteMapping(value = ["/services/{id}"])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponses(

@@ -6,9 +6,11 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
+import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.type.filter.AnnotationTypeFilter
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
@@ -85,6 +87,10 @@ class ControllerConventionsTest {
     /**
      * `de.solidblocks.cloud` only: the s3 endpoints speak the S3 protocol, which says what they answer.
      *
+     * Only request handlers, which is what a convention is about: a private helper can answer the
+     * same type without being an endpoint. `@GetMapping` and its siblings are meta-annotated with
+     * `@RequestMapping`, so one check covers them all.
+     *
      * Synthetic methods are left out. A handler whose parameters have Kotlin defaults also compiles
      * to a `…$default` bridge that carries the same return type without the annotations, and only
      * the declared handler is an endpoint.
@@ -97,5 +103,6 @@ class ControllerConventionsTest {
             .mapNotNull { it.beanClassName }
             .flatMap { Class.forName(it).declaredMethods.toList() }
             .filterNot { it.isSynthetic }
+            .filter { AnnotatedElementUtils.hasAnnotation(it, RequestMapping::class.java) }
     }
 }

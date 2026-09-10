@@ -19,20 +19,20 @@ describe('DeploymentLogs', () => {
     response: (...args: unknown[]) => Observable<DeploymentLogPageResponse>,
     deployments: Partial<DeploymentResponse>[] = [],
   ) {
-    const getDeploymentLogs = vi.fn(response);
+    const listDeploymentLogs = vi.fn(response);
     TestBed.configureTestingModule({
       imports: [DeploymentLogs],
       providers: [
         {
           provide: DeploymentsControllerService,
           useValue: {
-            getDeploymentLogs,
+            listDeploymentLogs,
             listDeployments: () => of(pageOf(deployments)),
           },
         },
       ],
     });
-    return getDeploymentLogs;
+    return listDeploymentLogs;
   }
 
   const deployment = (id: string, environment: string) => ({
