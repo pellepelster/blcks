@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { PagesControllerService, PageResponse } from '../../api';
+import { PagesControllerService, PageListResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { ResourceListPage, ServiceEnvironmentsCell, loaded, serviceListTitle } from '../../shared';
 
@@ -17,5 +17,8 @@ export class PageList {
   /** "pages services", named the way a reader knows the type. */
   protected readonly title = computed(() => serviceListTitle(this.translations, 'pages'));
 
-  protected readonly pages = loaded<PageResponse[]>(inject(PagesControllerService).listPages(), []);
+  protected readonly pages = loaded<PageListResponse[]>(
+    inject(PagesControllerService).listPages(),
+    [],
+  );
 }

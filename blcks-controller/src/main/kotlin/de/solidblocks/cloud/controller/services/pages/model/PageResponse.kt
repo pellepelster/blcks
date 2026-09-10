@@ -38,6 +38,10 @@ data class PageEnvironmentResponse(
     val secretKey: String,
 )
 
+/**
+ * One page in full: the single-page read, and what create and update answer with. This is the only
+ * response that carries the publish keys; the list answers with [PageListResponse].
+ */
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class PageResponse(
     val id: String,
@@ -87,3 +91,35 @@ fun ServiceEntity.toResponse(
     capabilities = capabilities,
     environmentStatus = environmentStatus,
 )
+
+/**
+ * One row of the pages list: what the list shows and nothing more. The buckets, the addresses and
+ * the publish keys of a page are only on [PageResponse], the single-page read, so a list never
+ * carries a secret and costs no read per row.
+ */
+data class PageListResponse(
+    val id: String,
+    val name: String,
+    val type: String,
+    val status: ServiceStatus,
+    val statusTone: StatusTone,
+    val health: String,
+    val created: Instant,
+    val updated: Instant?,
+    /** See [PageResponse.environmentStatus]. */
+    val environmentStatus: List<ServiceEnvironmentStatusResponse>,
+)
+
+/** The environment status is read by the caller, once for the whole list. */
+fun ServiceEntity.toListResponse(environmentStatus: List<ServiceEnvironmentStatusResponse>) =
+    PageListResponse(
+        id = id.uuid.toString(),
+        name = name.name,
+        type = type,
+        status = status.status,
+        statusTone = status.status.tone,
+        health = health.status.name,
+        created = created,
+        updated = updated,
+        environmentStatus = environmentStatus,
+    )

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.pages
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.TenantName
@@ -38,6 +39,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
@@ -96,20 +98,52 @@ class PagesControllerTest
             val serviceEnvironment =
                 deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
 
-            val pages = controller.list(tenantPrincipal(tenant)).associateBy { it.name }
+            val response = controller.list(tenantPrincipal(tenant))
+            val pages = response.associateBy { it.name }
 
             pages.keys shouldBe setOf("with-status", "without-status")
             pages["with-status"]!!.status shouldBe ServiceStatus.ok
-            // the publish coordinates a client needs: one bucket per environment
-            pages["with-status"]!!.environments.map { it.bucket } shouldBe
-                listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-with-status")
-            pages["with-status"]!!.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
-            val credentials = pagesService.credentials(serviceEnvironment.id)!!
-            pages["with-status"]!!.environments.single().accessKey shouldBe credentials.accessKey
-            pages["with-status"]!!.environments.single().secretKey shouldBe credentials.secretKey
             pages["with-status"]!!.health shouldBe "healthy"
+            pages["with-status"]!!.environmentStatus.map { it.environment.name } shouldBe
+                listOf(ModelConstants.DEFAULT_ENVIRONMENT_NAME)
             pages["without-status"]!!.status shouldBe ServiceStatus.unknown
             pages["without-status"]!!.health shouldBe "unknown"
+            // the publish keys are for the single-page read alone: a list never carries a secret,
+            // checked on the wire format so a field added later cannot bring one back
+            val credentials = pagesService.credentials(serviceEnvironment.id)!!
+            val json = jacksonObjectMapper().findAndRegisterModules().writeValueAsString(response)
+            json shouldNotContain credentials.accessKey
+            json shouldNotContain credentials.secretKey
+        }
+
+        /** The publish coordinates a client needs: one bucket per environment, with its keys. */
+        @Test
+        fun `get returns the page with its publish coordinates and keys`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "published", emptyMap(), tenant.permissions)
+            // the keys come with the deployment, so the page has to run somewhere to have any
+            val serviceEnvironment =
+                deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
+
+            val response = controller.get(tenantPrincipal(tenant), page.id.uuid)
+
+            response.environments.map { it.bucket } shouldBe
+                listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-published")
+            response.environments.map { it.deployed } shouldBe listOf(true)
+            response.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
+            val credentials = pagesService.credentials(serviceEnvironment.id)!!
+            response.environments.single().accessKey shouldBe credentials.accessKey
+            response.environments.single().secretKey shouldBe credentials.secretKey
+        }
+
+        @Test
+        fun `get answers not found for a service of another type`() {
+            val tenant = provisionTenant()
+            val database = serviceService.create(tenant.id, "postgresql-standalone", "not-a-page", emptyMap(), tenant.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.get(tenantPrincipal(tenant), database.id.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
         // create answers with the page's own response rather than the generic service one,

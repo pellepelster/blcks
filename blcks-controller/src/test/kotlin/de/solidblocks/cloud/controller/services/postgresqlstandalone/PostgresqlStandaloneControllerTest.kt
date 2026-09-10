@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.controller.jobs.DisableJobs
@@ -23,6 +24,7 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
@@ -128,12 +130,33 @@ class PostgresqlStandaloneControllerTest
         }
 
         @Test
-        fun `list returns only the tenant's postgresql services`() {
+        fun `list returns only the tenant's postgresql services, with their version`() {
             val tenant = provisionTenant()
-            controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("first", null))
+            controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("first", 16))
             serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
 
-            controller.list(tenantPrincipal(tenant)).map { it.name } shouldBe listOf("first")
+            val listed = controller.list(tenantPrincipal(tenant)).single()
+
+            listed.name shouldBe "first"
+            listed.version shouldBe 16
+        }
+
+        /**
+         * The passwords are for the single-service read alone: a list never carries a secret,
+         * checked on the wire format so a field added later cannot bring one back. A deployment
+         * needs a provider this context has none of, so the check is on the field names.
+         */
+        @Test
+        fun `list carries no password fields`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("secretive", null))
+            update(tenant, created.id, PostgresqlDatabaseRequest("orders", listOf(PostgresqlDatabaseUserRequest("reporting", read = true))))
+
+            val json = jacksonObjectMapper().findAndRegisterModules().writeValueAsString(controller.list(tenantPrincipal(tenant)))
+
+            json shouldNotContain "\"password\""
+            json shouldNotContain "\"adminPassword\""
+            json shouldNotContain "\"endpoints\""
         }
 
         @Test
