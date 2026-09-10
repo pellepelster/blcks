@@ -83,6 +83,17 @@ class CaddyProxyManagerTest {
             it.match?.single()?.host == listOf("idp.example.com") && it.match?.single()?.path != null
         }
 
+    /** The api route that proxies to the controller; the one that lands the bare host matches on a path. */
+    private fun apiProxyRoute() =
+        routes(emptyList()).routes.single {
+            it.match?.single()?.host == listOf("api.example.com") && it.match?.single()?.path == null
+        }
+
+    private fun apiRootRoute() =
+        routes(emptyList()).routes.single {
+            it.match?.single()?.host == listOf("api.example.com") && it.match?.single()?.path != null
+        }
+
     private fun page(
         tenantName: String,
         pageName: String,
@@ -119,11 +130,12 @@ class CaddyProxyManagerTest {
     private fun hostRoutes(pages: List<Page>) = routes(pages).routes.drop(1)
 
     /**
-     * The platform's own host routes, which the page routes come after: the api, the s3 host, the
-     * refusal of keycloak's admin surface, the idp proxy, the console, the static host and the
-     * root domain. A route added there moves the page routes, so the offset is written once here.
+     * The platform's own host routes, which the page routes come after: the landing of the bare
+     * api host, the api proxy, the s3 host, the refusal of keycloak's admin surface, the idp
+     * proxy, the console, the static host and the root domain. A route added there moves the page
+     * routes, so the offset is written once here.
      */
-    private val platformRouteCount = 7
+    private val platformRouteCount = 8
 
     @Test
     fun `the api host is derived from the root domain`() {
@@ -285,7 +297,11 @@ class CaddyProxyManagerTest {
         // dial failures still route into the maintenance error page
         val controllerHosts = listOf("api.example.com", "s3.example.com", "console.example.com")
         controllerHosts.forEach { host ->
-            val route = server.routes.single { it.match?.single()?.host == listOf(host) }
+            // the proxying route of each host: the landing of the bare api host matches on a path
+            val route =
+                server.routes.single {
+                    it.match?.single()?.host == listOf(host) && it.match?.single()?.path == null
+                }
             route.handle
                 .filterIsInstance<CaddyReverseProxy>()
                 .single()
@@ -346,20 +362,49 @@ class CaddyProxyManagerTest {
 
         server.listen shouldBe listOf(":80", ":443")
 
-        val route = hostRoutes(emptyList()).first()
+        val route = apiProxyRoute()
+        route.terminal shouldBe true
+
+        // no path matcher: every path reaches the controller, the openapi spec at /api-docs and
+        // the swagger ui that renders it included
         route.match
             .shouldNotBeNull()
             .single()
-            .host shouldBe listOf("api.example.com")
-        route.terminal shouldBe true
+            .path shouldBe null
 
         val proxy = route.handle.filterIsInstance<CaddyReverseProxy>().single()
         proxy.upstreams.single().dial shouldBe "backend.example.internal:9090"
     }
 
     @Test
+    fun `the bare api host lands on the swagger ui`() {
+        val route = apiRootRoute()
+        route.terminal shouldBe true
+
+        // only the root, so nothing below it is redirected away from the controller
+        route.match
+            .shouldNotBeNull()
+            .single()
+            .path shouldBe listOf("/")
+
+        val response = route.handle.filterIsInstance<CaddyStaticResponse>().single()
+        response.headers?.get("Location") shouldBe listOf("https://api.example.com/swagger-ui.html")
+        // temporary, so it can be taken back without waiting out browser caches
+        response.statusCode shouldBe 302
+    }
+
+    @Test
+    fun `the landing of the bare api host is answered before the proxy`() {
+        val apiRoutes =
+            hostRoutes(emptyList()).takeWhile { it.match?.single()?.host == listOf("api.example.com") }
+
+        // both are terminal, so the one matching the root has to come first to be reached at all
+        apiRoutes.map { it.match?.single()?.path } shouldBe listOf(listOf("/"), null)
+    }
+
+    @Test
     fun `the config proxies the s3 host to the applications s3 api`() {
-        val route = hostRoutes(emptyList())[1]
+        val route = hostRoutes(emptyList())[2]
 
         route.match
             .shouldNotBeNull()
@@ -444,9 +489,9 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        // the api, s3, idp admin refusal, idp, console, static and root domain routes
-        // plus one per page
-        routes shouldHaveSize 10
+        // the api landing, api, s3, idp admin refusal, idp, console, static and root domain
+        // routes plus one per page
+        routes shouldHaveSize 11
 
         val pageRoutes = routes.drop(platformRouteCount)
         pageRoutes.map {

@@ -127,18 +127,60 @@ class CaddyProxyManagerIntegrationTest
                     .shouldNotBeNull()
                     .servers
 
-            // the api and s3 routes come first; page routes (pushed by other tests) follow
+            // the two api routes and the s3 route come first; page routes (pushed by other
+            // tests) follow. The first api route lands the bare host on the swagger ui, the
+            // second proxies everything else.
             servers
                 .getValue("blcks")
                 .routes
-                .take(2)
+                .take(3)
                 .map {
                     it.match!!
                         .single()
                         .host!!
                         .single()
                 } shouldBe
-                listOf("api.proxy-test.local", "s3.proxy-test.local")
+                listOf("api.proxy-test.local", "api.proxy-test.local", "s3.proxy-test.local")
+        }
+
+        /**
+         * The redirect is answered by caddy, so the path matcher has to select the bare host in
+         * caddy's own semantics and not only in the config model.
+         */
+        @Test
+        fun `caddy answers the bare api host with a redirect to the swagger ui`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/")
+
+            response shouldContain "302 Found"
+            response shouldContain "Location: http://api.proxy-test.local/swagger-ui.html"
+        }
+
+        /** Only the root is redirected: everything below it still reaches the application. */
+        @Test
+        fun `a path below the bare api host is proxied and not redirected`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/api/v1/info")
+
+            response shouldContain "200 OK"
+            response shouldContain "Via: 1.1 Caddy"
+        }
+
+        /** The swagger ui and the spec it renders are served on the api host, unauthenticated. */
+        @Test
+        fun `the swagger ui and the openapi spec are served on the api host`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            val ui = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/swagger-ui/index.html")
+            ui shouldContain "200 OK"
+            // the blcks theme, added to the page by SwaggerUiThemeConfig
+            ui shouldContain "--blcks-green"
+
+            val spec = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/api-docs/swagger-config")
+            spec shouldContain "200 OK"
+            spec shouldContain "/api-docs/core"
         }
 
         @Test
