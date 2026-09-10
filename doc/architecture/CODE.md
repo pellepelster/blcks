@@ -56,7 +56,7 @@ in - a conversion that holds a service can only live where that service is injec
 - **An endpoint's `operationId` names the verb and the thing**, because it becomes the method name in
   every generated client. A list is `list<Thing>`, never `get<Thing>s` and never a bare `list`. Where
   one read covers the tenant and another covers one entity, the wide one carries `Tenant`:
-  `listTenantActivityLog` beside `listActivityLog`, `listTenantServerSbom` beside `listServerSbom`.
+  `listTenantActivityLog` beside `listActivityLog`.
 - **What belongs to one entity hangs under that entity's path**, not under a query parameter that
   names it: `/servers/{id}/sbom`, the way `/deployments/{id}/logs` and `/services/{id}/versions`
   already read. A query parameter is for narrowing or filtering a list, not for addressing.
@@ -89,8 +89,10 @@ window is called `items` because the Kotlin client generator renames a field cal
 of rows the caller then discards can come back empty while there is still something to show, which
 is why `/deployments` takes `active` rather than answering the whole history.
 
-Lists that a configured limit already bounds (`solidblocks.limits`) and catalogues such as the
-server types and the providers stay plain arrays.
+Only a catalogue stays a plain array: the server types, the providers, and the link variable groups
+a service offers. Everything a tenant accumulates is paged, including the lists a configured limit
+already bounds, so that one shape covers the whole API and a reader never has to ask which kind of
+list this one is.
 
 `ControllerConventionsTest` holds both halves of this over every controller: an endpoint that
 answers a page takes `page` and `pageSize`, and an endpoint that takes them answers a page.

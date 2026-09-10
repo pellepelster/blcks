@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { DomainsControllerService } from '../api/api/domains-controller.service';
 import { DropdownChoice } from '../api/model/dropdown-choice';
@@ -7,6 +7,8 @@ import { DropdownChoice } from '../api/model/dropdown-choice';
 // registered in blcks.config.ts, so a value taken from the barrel would pull every form
 // control into the initial bundle
 import { entityChoices, EntitySource } from '../dynamic-form/entity-source/entity-source';
+// the same reason: the page size comes from its own file rather than the shared barrel
+import { WHOLE_LIST_PAGE_SIZE } from '../shared/paged-list/paged-list';
 
 /**
  * Entity source backing `entitylist` options with `entity: "domains"` (e.g. the
@@ -18,6 +20,10 @@ export class DomainsEntitySource implements EntitySource {
   private readonly domainsService = inject(DomainsControllerService);
 
   choices(): Observable<DropdownChoice[]> {
-    return entityChoices(this.domainsService.listDomains());
+    // A picker over the whole list rather than a paged one, so it asks for the largest page the
+    // backend serves. A tenant past that many domains picks out of the first page.
+    return entityChoices(
+      this.domainsService.listDomains(0, WHOLE_LIST_PAGE_SIZE).pipe(map((page) => page.items)),
+    );
   }
 }

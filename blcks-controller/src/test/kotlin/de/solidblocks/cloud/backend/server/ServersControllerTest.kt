@@ -57,28 +57,6 @@ class ServersControllerTest {
     private val web = server("web-1")
 
     @Test
-    fun `without a server the read covers every machine of the workspace`() {
-        `when`(serverService.list(principal.tenant, permissions)).thenReturn(listOf(view(web)))
-        `when`(
-            serverSbomService.packages(
-                listOf(web),
-                null,
-                ServerSbomService.DEFAULT_PAGE,
-                ServerSbomService.MAX_PAGE_SIZE,
-            ),
-        ).thenReturn(EMPTY_PAGE)
-
-        controller.tenantSbom(principal, search = null, page = null, pageSize = null)
-
-        verify(serverSbomService).packages(
-            listOf(web),
-            null,
-            ServerSbomService.DEFAULT_PAGE,
-            ServerSbomService.MAX_PAGE_SIZE,
-        )
-    }
-
-    @Test
     fun `the server in the path narrows the read to that one machine, and the search is handed on`() {
         `when`(serverService.get(web.id, permissions)).thenReturn(view(web))
         `when`(serverSbomService.packages(listOf(web), "openssl", 2, 10)).thenReturn(EMPTY_PAGE)

@@ -1,8 +1,9 @@
+import { map } from 'rxjs';
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { PostgresqlBackupsResponse, PostgresqlStandaloneControllerService } from '../../api';
 import { PostgresqlStandaloneBackups } from '../../postgresql-standalone/postgresql-standalone-backups/postgresql-standalone-backups';
-import { loadOn } from '../../shared';
+import { WHOLE_LIST_PAGE_SIZE, loadOn } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 
 /**
@@ -40,10 +41,19 @@ export class DeploymentBackupsTab {
   );
 
   constructor() {
-    loadOn(this.serviceId, (id) => this.services.listPostgresqlStandaloneBackups(id), {
-      loading: this.loading,
-      error: this.loadError,
-      value: this.backups,
-    });
+    // One row per environment the service runs in, which the picker enumerates, so the whole
+    // list is read rather than a window of it; `solidblocks.limits` bounds how many there are.
+    loadOn(
+      this.serviceId,
+      (id) =>
+        this.services
+          .listPostgresqlStandaloneBackups(id, 0, WHOLE_LIST_PAGE_SIZE)
+          .pipe(map((page) => page.items)),
+      {
+        loading: this.loading,
+        error: this.loadError,
+        value: this.backups,
+      },
+    );
   }
 }

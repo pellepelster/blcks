@@ -505,7 +505,7 @@ describe('postgresql-standalone service view', () => {
   function flushBackups(entries: Record<string, unknown>[]): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.includes('/backups'))
-      .flush(entries);
+      .flush(pageOf(entries));
   }
 
   /** A password on screen is read by whoever is behind the reader; see the shared secret value. */

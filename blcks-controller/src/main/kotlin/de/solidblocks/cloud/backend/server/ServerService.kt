@@ -35,6 +35,7 @@ import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -143,6 +144,17 @@ class ServerService(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ): List<ServerView> = repository.listAll(tenant, permissions).filter { it.isActive }.map { it.toView(permissions) }
+
+    /**
+     * One page of the tenant's machines, oldest first. A destroyed server is left out by the
+     * query, so a page holds only rows a reader sees.
+     */
+    fun page(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<ServerView> = repository.pageAll(tenant, permissions, page, pageSize).map { it.toView(permissions) }
 
     /** The machines of the environment; destroyed ones are left out, as in the listing above. */
     fun list(

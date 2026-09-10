@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { DomainListOverview } from './domain-list-overview';
 import { DomainResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('DomainListOverview', () => {
   let httpTesting: HttpTestingController;
@@ -27,7 +28,7 @@ describe('DomainListOverview', () => {
   function flushList(domains: DomainResponse[]): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains'))
-      .flush(domains);
+      .flush(pageOf(domains));
   }
 
   it('lists the domains with status and health', () => {

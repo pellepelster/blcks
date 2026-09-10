@@ -29,6 +29,7 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Updat
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBackupsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toListResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -156,29 +157,43 @@ class PostgresqlStandaloneController(
     fun backups(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
-    ): List<PostgresqlBackupsResponse> {
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
+        @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<PostgresqlBackupsResponse> {
         val permissions = principal.permissions()
         val service =
             serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return deploymentService
-            .listActive(service.id, permissions)
-            .map { deployment ->
-                val environmentId =
-                    deployment.environment.id.uuid
-                        .toString()
-                val environmentName = deployment.environment.name.name
-                val deploymentId = deployment.id.uuid.toString()
+        // The deployments are cut to the page before the instances are asked, because each row is
+        // an ssh call to pgBackRest: reading them all and keeping a few would pay for every
+        // environment to answer one.
+        val deployments =
+            deploymentService
+                .listActive(service.id, permissions)
+                .sortedBy { it.environment.name.name }
 
+        return Page
+            .of(deployments, Paging.page(page), Paging.pageSize(pageSize))
+            .toPagedResponse { deployment ->
                 pgbackrestInfo.read(deployment).toBackupsResponse(
-                    environmentId = environmentId,
-                    environmentName = environmentName,
-                    deployment = deploymentId,
+                    environmentId =
+                        deployment.environment.id.uuid
+                            .toString(),
+                    environmentName = deployment.environment.name.name,
+                    deployment = deployment.id.uuid.toString(),
                     stanza = PgbackrestInfo.stanza(deployment),
                     firstRolloutComplete = entityStatusService.wasEver(deployment, DeploymentStatus.idle),
                 )
-            }.sortedBy { it.environmentName }
+            }
     }
 
     @Operation(operationId = "createPostgresqlStandaloneService")

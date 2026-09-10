@@ -1,20 +1,25 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { DomainResponse, DomainsControllerService } from '../../api';
+import { DomainsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, loaded, ResourceListPage, StatusCell } from '../../shared';
+import { HealthCell, pagedList, Paginator, ResourceListPage, StatusCell } from '../../shared';
+
+/** How many domains one page holds. */
+const PAGE_SIZE = 25;
 
 @Component({
   selector: 'blcks-domain-list',
-  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell],
+  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell, Paginator],
   templateUrl: './domain-list.html',
 })
 export class DomainList {
   protected readonly t = inject(Translations).messages;
 
-  protected readonly domains = loaded<DomainResponse[]>(
-    inject(DomainsControllerService).listDomains(),
-    [],
+  private readonly domainsService = inject(DomainsControllerService);
+
+  protected readonly domains = pagedList(
+    (page, pageSize) => this.domainsService.listDomains(page, pageSize),
+    { pageSize: PAGE_SIZE },
   );
 }

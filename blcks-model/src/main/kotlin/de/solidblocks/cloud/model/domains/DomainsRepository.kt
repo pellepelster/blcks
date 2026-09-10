@@ -10,6 +10,7 @@ import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
@@ -87,38 +88,70 @@ class DomainsRepository(
         }
     }
 
+    private fun joins() =
+        DOMAINS
+            .leftJoin(TENANTS)
+            .on(DOMAINS.TENANT.eq(TENANTS.ID))
+            // the assignment and everything its two references are built from; all left
+            // joins, because an unassigned domain is the normal state
+            .leftJoin(SERVICE_DOMAINS)
+            .on(SERVICE_DOMAINS.DOMAIN.eq(DOMAINS.ID))
+            .leftJoin(SERVICES)
+            .on(SERVICES.ID.eq(SERVICE_DOMAINS.SERVICE))
+            .leftJoin(RESOURCE_GROUPS)
+            .on(RESOURCE_GROUPS.ID.eq(SERVICES.RESOURCE_GROUP))
+            .leftJoin(ENVIRONMENTS)
+            .on(ENVIRONMENTS.ID.eq(SERVICE_DOMAINS.ENVIRONMENT))
+            .leftJoin(entityHealthRepository.latestPerEntity(DOMAINS.ID))
+            .on(DSL.trueCondition())
+            .leftJoin(entityStatusRepository.latestPerEntity(DOMAINS.ID))
+            .on(DSL.trueCondition())
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+    ) = DSL
+        .noCondition()
+        .and(filter)
+        .and(createPermissionConditions(permissions.permissions, tenants = TENANTS))
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
     ) = dsl
-        .selectFrom(
-            DOMAINS
-                .leftJoin(TENANTS)
-                .on(DOMAINS.TENANT.eq(TENANTS.ID))
-                // the assignment and everything its two references are built from; all left
-                // joins, because an unassigned domain is the normal state
-                .leftJoin(SERVICE_DOMAINS)
-                .on(SERVICE_DOMAINS.DOMAIN.eq(DOMAINS.ID))
-                .leftJoin(SERVICES)
-                .on(SERVICES.ID.eq(SERVICE_DOMAINS.SERVICE))
-                .leftJoin(RESOURCE_GROUPS)
-                .on(RESOURCE_GROUPS.ID.eq(SERVICES.RESOURCE_GROUP))
-                .leftJoin(ENVIRONMENTS)
-                .on(ENVIRONMENTS.ID.eq(SERVICE_DOMAINS.ENVIRONMENT))
-                .leftJoin(entityHealthRepository.latestPerEntity(DOMAINS.ID))
-                .on(DSL.trueCondition())
-                .leftJoin(entityStatusRepository.latestPerEntity(DOMAINS.ID))
-                .on(DSL.trueCondition()),
-        ).where(
-            DSL
-                .noCondition()
-                .and(filter)
-                .and(createPermissionConditions(permissions.permissions, tenants = TENANTS)),
-        ).orderBy(DOMAINS.NAME.asc())
+        .selectFrom(joins())
+        .where(where(permissions, filter))
+        .orderBy(ORDER)
         .apply { limit?.let { this.limit(it) } }
         .fetch()
         .map { it.toDomainEntity(entityHealthRepository, entityStatusRepository) }
+
+    /** One page of the domains of [tenant], by name, in the order [ORDER] fixes. */
+    fun page(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<DomainEntity> {
+        val where = where(permissions, DOMAINS.TENANT.eq(tenant.uuid))
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .selectFrom(joins())
+                    .where(where)
+                    .orderBy(ORDER)
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .map { it.toDomainEntity(entityHealthRepository, entityStatusRepository) }
+            },
+        )
+    }
 
     fun list(
         tenant: TenantId,
@@ -273,4 +306,12 @@ class DomainsRepository(
      * and a caller has to learn a name is taken even when the owning tenant is not visible.
      */
     fun existsAnywhere(name: DomainName): Boolean = dsl.fetchExists(DOMAINS, DOMAINS.NAME.eq(name.name))
+
+    companion object {
+        /**
+         * A total order over the domains, by name. A domain name is unique across the
+         * installation, so ordering by it alone is already total.
+         */
+        private val ORDER = listOf(DOMAINS.NAME.asc())
+    }
 }

@@ -3,7 +3,7 @@
   [subtitle]="subtitle()"
   [loading]="servers.loading()"
   [error]="servers.error()"
-  [empty]="servers.value().length === 0"
+  [empty]="servers.items().length === 0"
   [errorText]="t().servers.listOverview.errorText"
   [emptyText]="t().servers.listOverview.emptyText"
 >
@@ -16,7 +16,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (server of servers.value(); track server.id) {
+    @for (server of servers.items(); track server.id) {
       <tr>
         <td>
           <a

@@ -1,9 +1,9 @@
 <blcks-resource-list-page
   [title]="t().servers.list.title"
   [subtitle]="t().servers.list.subtitle"
-  [loading]="data.loading()"
-  [error]="data.error()"
-  [empty]="servers().length === 0"
+  [loading]="servers.loading()"
+  [error]="servers.error()"
+  [empty]="servers.items().length === 0"
   [errorText]="t().servers.list.errorText"
   [emptyText]="t().servers.list.emptyText"
 >
@@ -21,7 +21,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (server of servers(); track server.id) {
+    @for (server of servers.items(); track server.id) {
       <tr>
         <td>
           <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[server.id]">
@@ -33,10 +33,18 @@
         <td class="font-mono text-end">{{ server.cpus }}</td>
         <td class="font-mono text-end">{{ formatMemory(server.memory) }}</td>
         <td class="font-mono text-end">{{ formatDisk(server) }}</td>
-        <td class="font-mono text-secondary">{{ deploymentLabel(server) }}</td>
+        <td class="font-mono text-secondary">{{ server.deploymentLabel }}</td>
         <td blcksStatusCell [status]="server.status" [tone]="server.statusTone"></td>
         <td blcksHealthCell [health]="server.health"></td>
       </tr>
     }
   </tbody>
+  <blcks-paginator
+    footer
+    class="d-block mt-3"
+    [page]="servers.page()"
+    [pageSize]="servers.pageSize()"
+    [total]="servers.total()"
+    (pageChange)="servers.goTo($event)"
+  />
 </blcks-resource-list-page>

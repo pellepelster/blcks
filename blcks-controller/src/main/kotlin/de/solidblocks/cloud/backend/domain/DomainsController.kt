@@ -7,9 +7,13 @@ import de.solidblocks.cloud.backend.domain.model.CreateDomainRequest
 import de.solidblocks.cloud.backend.domain.model.DomainResponse
 import de.solidblocks.cloud.backend.domain.model.DomainVerifyResponse
 import de.solidblocks.cloud.backend.domain.model.toResponse
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -53,9 +58,30 @@ class DomainsController(
 
     @Operation(operationId = "listDomains")
     @GetMapping(value = ["/domains"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the tenant's domains"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<DomainResponse> = domainService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
+        @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<DomainResponse> =
+        domainService
+            .page(
+                tenant = principal.tenant,
+                permissions = principal.permissions(),
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+            ).toPagedResponse { it.toResponse() }
 
     @Operation(operationId = "getDomain")
     @GetMapping(value = ["/domains/{id}"])

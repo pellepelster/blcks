@@ -71,7 +71,7 @@ describe('ServerList', () => {
     const fixture = TestBed.createComponent(ServerList);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
-      .flush(servers);
+      .flush(pageOf(servers));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
       .flush(pageOf(deployments));
@@ -162,7 +162,7 @@ describe('ServerList', () => {
     const fixture = TestBed.createComponent(ServerList);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
-      .flush([server()]);
+      .flush(pageOf([server()]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
       .flush('down', { status: 503, statusText: 'Service Unavailable' });

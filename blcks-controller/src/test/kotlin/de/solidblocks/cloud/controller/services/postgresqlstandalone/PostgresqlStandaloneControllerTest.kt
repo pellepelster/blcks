@@ -263,7 +263,7 @@ class PostgresqlStandaloneControllerTest
             val tenant = provisionTenant()
             val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
 
-            controller.backups(tenantPrincipal(tenant), UUID.fromString(created.id)).shouldBeEmpty()
+            controller.backups(tenantPrincipal(tenant), UUID.fromString(created.id)).items.shouldBeEmpty()
         }
 
         @Test

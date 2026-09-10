@@ -1,9 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { DomainResponse, DomainsControllerService } from '../../api';
+import { DomainsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, loaded, ResourceListSection, StatusCell } from '../../shared';
+import { HealthCell, pagedList, ResourceListSection, StatusCell } from '../../shared';
+
+/** How many rows the overview shows before the full list takes over. */
+const OVERVIEW_SIZE = 5;
 
 /**
  * Embeddable read-only domains overview: the shared {@link ResourceListSection} shell
@@ -20,9 +23,15 @@ export class DomainListOverview {
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
-  protected readonly domains = loaded<DomainResponse[]>(
-    inject(DomainsControllerService).listDomains(),
-    [],
+  private readonly domainsService = inject(DomainsControllerService);
+
+  /**
+   * The first page alone: an overview shows a few rows and the full list is one link away. The
+   * count beside the title is the whole list, which the page's own total reports.
+   */
+  protected readonly domains = pagedList(
+    (page, pageSize) => this.domainsService.listDomains(page, pageSize),
+    { pageSize: OVERVIEW_SIZE },
   );
 
   // Same noun and same feature as the domain list, so it reuses those keys.
@@ -30,6 +39,6 @@ export class DomainListOverview {
     const messages = this.translations.messages().domains.listOverview;
     return this.domains.loading() || this.domains.error()
       ? messages.subtitle
-      : this.translations.plural(messages.count, this.domains.value().length);
+      : this.translations.plural(messages.count, this.domains.total());
   });
 }

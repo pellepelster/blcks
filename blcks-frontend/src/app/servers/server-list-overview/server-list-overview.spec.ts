@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { ServerListOverview } from './server-list-overview';
 import { ServerResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('ServerListOverview', () => {
   let httpTesting: HttpTestingController;
@@ -27,7 +28,7 @@ describe('ServerListOverview', () => {
   function flushList(servers: ServerResponse[]): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/servers'))
-      .flush(servers);
+      .flush(pageOf(servers));
   }
 
   function server(overrides: Partial<ServerResponse> = {}): ServerResponse {

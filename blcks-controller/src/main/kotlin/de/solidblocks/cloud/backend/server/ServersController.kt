@@ -15,7 +15,6 @@ import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.syft.ServerSbomService
 import de.solidblocks.cloud.backend.syft.model.ServerSbomPackageResponse
 import de.solidblocks.cloud.backend.syft.model.toResponse
-import de.solidblocks.cloud.model.servers.BaseServerEntity
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
@@ -46,48 +45,30 @@ class ServersController(
 ) {
     @Operation(operationId = "listServers")
     @GetMapping(value = ["/servers"])
-    fun list(
-        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServerResponse> = serverService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
-
-    /**
-     * The packages every server of the tenant has installed, as their newest SBOMs report them.
-     * Each row names the server it came from. Only the newest report of a server is read.
-     *
-     * One server's own packages are read at `/servers/{id}/sbom`, the way every other thing that
-     * belongs to one entity is addressed.
-     *
-     * [search] keeps the packages whose name, version or package URL contain it, ignoring case.
-     * [page] is 0-based and [pageSize] is held to [ServerSbomService.MAX_PAGE_SIZE].
-     *
-     * Mapped before `/servers/{id}`, because a literal segment is more specific than a template.
-     */
-    @Operation(operationId = "listTenantServerSbom")
-    @GetMapping(value = ["/servers/sbom"])
     @ApiResponses(
-        ApiResponse(responseCode = "200", description = "A page of the packages the tenant's servers report"),
+        ApiResponse(responseCode = "200", description = "A page of the tenant's servers"),
         ApiResponse(responseCode = "400", description = "A page or page size out of range"),
     )
-    fun tenantSbom(
+    fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-        @RequestParam(required = false) search: String? = null,
         @Parameter(
             description = "The 0-based page to read; the first page when left out.",
             schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
         )
         @RequestParam(required = false) page: Int? = null,
         @Parameter(
-            description = "How many entries the page holds; at most 25, and 25 when left out.",
-            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "25", defaultValue = "25"),
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
         )
         @RequestParam(required = false) pageSize: Int? = null,
-    ): PagedResponse<ServerSbomPackageResponse> =
-        sbomPage(
-            servers = serverService.list(principal.tenant, principal.permissions()).map { it.server },
-            search = search,
-            page = page,
-            pageSize = pageSize,
-        )
+    ): PagedResponse<ServerResponse> =
+        serverService
+            .page(
+                tenant = principal.tenant,
+                permissions = principal.permissions(),
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+            ).toPagedResponse { it.toResponse() }
 
     /**
      * The packages one server has installed, as its newest SBOM reports it, which is what the
@@ -123,23 +104,14 @@ class ServersController(
             serverService.get(ServerId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return sbomPage(servers = listOf(view.server), search = search, page = page, pageSize = pageSize)
-    }
-
-    /** The one page both SBOM reads answer, so the two differ only in which servers they cover. */
-    private fun sbomPage(
-        servers: List<BaseServerEntity>,
-        search: String?,
-        page: Int?,
-        pageSize: Int?,
-    ): PagedResponse<ServerSbomPackageResponse> =
-        serverSbomService
+        return serverSbomService
             .packages(
-                servers = servers,
+                servers = listOf(view.server),
                 search = search,
                 page = Paging.page(page),
                 pageSize = Paging.pageSize(pageSize, max = ServerSbomService.MAX_PAGE_SIZE, default = ServerSbomService.MAX_PAGE_SIZE),
             ).toPagedResponse { it.toResponse() }
+    }
 
     @Operation(operationId = "getServer")
     @GetMapping(value = ["/servers/{id}"])

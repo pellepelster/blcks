@@ -13,6 +13,7 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateDomainName
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.domains.DomainDeleteResult
 import de.solidblocks.cloud.model.domains.DomainEntity
 import de.solidblocks.cloud.model.domains.DomainsRepository
@@ -97,6 +98,14 @@ class DomainService(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ): List<DomainEntity> = repository.list(tenant, permissions)
+
+    /** One page of the tenant's domains, by name. */
+    fun page(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<DomainEntity> = repository.page(tenant, permissions, page, pageSize)
 
     fun get(
         id: DomainId,

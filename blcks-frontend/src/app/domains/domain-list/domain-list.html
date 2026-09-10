@@ -3,7 +3,7 @@
   [subtitle]="t().domains.list.subtitle"
   [loading]="domains.loading()"
   [error]="domains.error()"
-  [empty]="domains.value().length === 0"
+  [empty]="domains.items().length === 0"
   [errorText]="t().domains.list.errorText"
   [emptyText]="t().domains.list.emptyText"
 >
@@ -16,7 +16,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (domain of domains.value(); track domain.id) {
+    @for (domain of domains.items(); track domain.id) {
       <tr>
         <td>
           <a
@@ -31,4 +31,12 @@
       </tr>
     }
   </tbody>
+  <blcks-paginator
+    footer
+    class="d-block mt-3"
+    [page]="domains.page()"
+    [pageSize]="domains.pageSize()"
+    [total]="domains.total()"
+    (pageChange)="domains.goTo($event)"
+  />
 </blcks-resource-list-page>

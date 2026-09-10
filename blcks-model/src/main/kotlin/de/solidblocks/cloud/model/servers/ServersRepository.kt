@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
@@ -96,31 +97,38 @@ class ServersRepository(
         }
     }
 
+    private fun joins() =
+        SERVERS
+            .leftJoin(SERVER_TYPES)
+            .on(SERVERS.SERVER_TYPE.eq(SERVER_TYPES.ID))
+            .leftJoin(ENVIRONMENTS)
+            .on(SERVERS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
+            .leftJoin(TENANTS)
+            .on(TENANTS.ID.eq(DSL.coalesce(SERVERS.TENANT, ENVIRONMENTS.TENANT)))
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+    ) = DSL
+        .noCondition()
+        .and(filter)
+        .and(
+            createPermissionConditions(
+                permissions.permissions,
+                tenants = TENANTS,
+                environments = ENVIRONMENTS,
+            ),
+        )
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
     ) = dsl
         .select()
-        .from(SERVERS)
-        .leftJoin(SERVER_TYPES)
-        .on(SERVERS.SERVER_TYPE.eq(SERVER_TYPES.ID))
-        .leftJoin(ENVIRONMENTS)
-        .on(SERVERS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
-        .leftJoin(TENANTS)
-        .on(TENANTS.ID.eq(DSL.coalesce(SERVERS.TENANT, ENVIRONMENTS.TENANT)))
-        .where(
-            DSL
-                .noCondition()
-                .and(filter)
-                .and(
-                    createPermissionConditions(
-                        permissions.permissions,
-                        tenants = TENANTS,
-                        environments = ENVIRONMENTS,
-                    ),
-                ),
-        ).orderBy(SERVERS.CREATED.asc())
+        .from(joins())
+        .where(where(permissions, filter))
+        .orderBy(ORDER)
         .apply { limit?.let { this.limit(it) } }
         .fetch()
         .map {
@@ -168,6 +176,77 @@ class ServersRepository(
                 else -> ServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6, deletionRequested, deleted)
             }
         }
+
+    /** One page of the servers [filter] matches, oldest first, in the order [ORDER] fixes. */
+    fun page(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+        page: Int,
+        pageSize: Int,
+    ): Page<BaseServerEntity> {
+        val where = where(permissions, filter)
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .select()
+                    .from(joins())
+                    .where(where)
+                    .orderBy(ORDER)
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .map {
+                        val id = ServerId(it.get(SERVERS.ID)!!)
+                        val resourceId = ServerResourceId(it.get(SERVERS.RESOURCE_ID)!!)
+                        val name = ServerName(it.get(SERVERS.NAME)!!)
+                        val serverType =
+                            ServerTypeEntityReference(
+                                ServerTypeId(it.get(SERVERS.SERVER_TYPE)!!),
+                                ServerTypeName(it.get(SERVER_TYPES.NAME)!!),
+                            )
+                        val ipAddressV4 = it.get(SERVERS.IP_ADDRESS_V4)
+                        val ipAddressV6 = it.get(SERVERS.IP_ADDRESS_V6)
+                        val tenant = it.get(TENANTS.ID)?.let { _ -> it.toTenantEntityReference() }
+                        val deletionRequested = it.get(SERVERS.DELETION_REQUESTED)?.toInstant()
+                        val deleted = it.get(SERVERS.DELETED)?.toInstant()
+
+                        when {
+                            it.get(SERVERS.ENVIRONMENT) != null ->
+                                EnvironmentServerEntity(
+                                    id,
+                                    resourceId,
+                                    name,
+                                    serverType,
+                                    ipAddressV4,
+                                    ipAddressV6,
+                                    it.toEnvironmentEntityReference(tenant!!),
+                                    deletionRequested,
+                                    deleted,
+                                )
+
+                            it.get(SERVERS.TENANT) != null ->
+                                TenantServerEntity(
+                                    id,
+                                    resourceId,
+                                    name,
+                                    serverType,
+                                    ipAddressV4,
+                                    ipAddressV6,
+                                    tenant!!,
+                                    deletionRequested,
+                                    deleted,
+                                )
+
+                            else -> ServerEntity(id, resourceId, name, serverType, ipAddressV4, ipAddressV6, deletionRequested, deleted)
+                        }
+                    }
+            },
+        )
+    }
 
     /**
      * Records that a tenant asked for the server to be destroyed; the reconcile loop sets `deleted`
@@ -251,6 +330,13 @@ class ServersRepository(
     companion object {
         /** A server that still has its machine: not destroyed. One merely requested is still active. */
         val ACTIVE: Condition = SERVERS.DELETED.isNull
+
+        /**
+         * A total order over the servers, oldest first. `created` alone can tie at microsecond
+         * precision, so the id settles it; without a total order two reads of one page can answer
+         * different rows.
+         */
+        private val ORDER = listOf(SERVERS.CREATED.asc(), SERVERS.ID.asc())
     }
 
     @Transactional
@@ -339,4 +425,21 @@ class ServersRepository(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ) = list(permissions, SERVERS.TENANT.eq(tenant.uuid).or(ENVIRONMENTS.TENANT.eq(tenant.uuid)))
+
+    /**
+     * One page of the servers a tenant still has a machine for, assigned directly or via one of
+     * its environments. Destroyed ones are left out here rather than by the reader, so a page is
+     * full whenever there is more to show.
+     */
+    fun pageAll(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ) = page(
+        permissions,
+        ACTIVE.and(SERVERS.TENANT.eq(tenant.uuid).or(ENVIRONMENTS.TENANT.eq(tenant.uuid))),
+        page,
+        pageSize,
+    )
 }
