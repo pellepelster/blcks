@@ -136,9 +136,21 @@ describe('ServiceDeploy', () => {
     expect(menuItems(el).map((item) => item.disabled)).toEqual([false, false, true]);
   });
 
-  // a superseded deployment is history: its machine is gone
-  it('reads the version off the active deployment alone', () => {
-    const el = open([deployment('prod', 5, 'dep-newer'), deployment('prod', 3)]);
+  // A superseded deployment is history: its machine is gone. The backend leaves those out, so
+  // the menu asks for this service's active rollouts and plans against what it is given.
+  it('asks for the active rollouts of its own service alone', () => {
+    const el = render(true);
+    button(el, 'Deploy…').click();
+    fixture.detectChanges();
+
+    httpTesting.expectOne((req) => req.url.endsWith('/environments')).flush(ENVIRONMENTS);
+    const request = httpTesting.expectOne(
+      (req) => req.method === 'GET' && req.url.endsWith('/deployments'),
+    );
+    expect(request.request.params.get('active')).toBe('true');
+    expect(request.request.params.get('service')).toBe('service-1');
+    request.flush(pageOf([deployment('prod', 3)]));
+    fixture.detectChanges();
 
     expect(entries(el)[1]).toBe('prod v3 → v5');
   });

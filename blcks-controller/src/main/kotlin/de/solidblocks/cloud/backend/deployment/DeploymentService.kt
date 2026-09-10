@@ -30,6 +30,7 @@ import de.solidblocks.cloud.controller.utils.EntityNotFoundException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.Page
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
@@ -45,6 +46,7 @@ import de.solidblocks.core.tenant.TenantDeletionStep
 import de.solidblocks.core.tenant.TenantDeletionTarget
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.jooq.impl.DSL
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -110,10 +112,15 @@ class DeploymentService(
         page: Int,
         pageSize: Int,
         activeOnly: Boolean,
+        service: ServiceId? = null,
     ): Page<DeploymentEntity> =
         deploymentsRepository.page(
             permissions = permissions,
-            filter = if (activeOnly) DeploymentsRepository.ACTIVE else null,
+            filter =
+                DSL
+                    .noCondition()
+                    .and(if (activeOnly) DeploymentsRepository.ACTIVE else DSL.noCondition())
+                    .and(service?.let { DEPLOYMENTS.SERVICE.eq(it.uuid) } ?: DSL.noCondition()),
             page = page,
             pageSize = pageSize,
         )
@@ -129,6 +136,15 @@ class DeploymentService(
      * index the result rather than looking up per service.
      */
     fun listActive(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.activeDeployments(permissions)
+
+    /**
+     * The service's active deployments, by the name of the environment each runs in; the order the
+     * repository fixes, so a caller that pages them is handed one it can rely on.
+     */
+    fun listActiveByEnvironmentName(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<DeploymentEntity> = deploymentsRepository.activeDeploymentsByEnvironmentName(service, permissions)
 
     /** The service's non-superseded deployments; empty while it has never been deployed. */
     fun listActive(

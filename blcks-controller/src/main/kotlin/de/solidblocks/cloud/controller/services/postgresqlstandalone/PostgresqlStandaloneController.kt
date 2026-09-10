@@ -176,10 +176,7 @@ class PostgresqlStandaloneController(
         // The deployments are cut to the page before the instances are asked, because each row is
         // an ssh call to pgBackRest: reading them all and keeping a few would pay for every
         // environment to answer one.
-        val deployments =
-            deploymentService
-                .listActive(service.id, permissions)
-                .sortedBy { it.environment.name.name }
+        val deployments = deploymentService.listActiveByEnvironmentName(service.id, permissions)
 
         return Page
             .of(deployments, Paging.page(page), Paging.pageSize(pageSize))

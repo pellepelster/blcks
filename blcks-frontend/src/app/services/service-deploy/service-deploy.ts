@@ -13,7 +13,6 @@ import { toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { formatMemory, MenuKeyboard, Modal } from '../../shared';
 import { EnvironmentActionMenu } from '../environment-action-menu';
-import { isActiveDeployment } from '../service-environments';
 
 /** What deploying the service would do in one environment. */
 export type DeployAction = 'up-to-date' | 'redeploy' | 'first';
@@ -203,11 +202,10 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
     deployments: DeploymentResponse[],
   ): DeployChoice[] {
     return environments.map((environment) => {
+      // The read asks for this service's active rollouts alone, so the environment is all that
+      // is left to match on.
       const active = deployments.find(
-        (deployment) =>
-          isActiveDeployment(deployment) &&
-          deployment.service.id === this.serviceId() &&
-          deployment.environment.id === environment.id,
+        (deployment) => deployment.environment.id === environment.id,
       );
       const runningVersion = active?.version ?? null;
       return {

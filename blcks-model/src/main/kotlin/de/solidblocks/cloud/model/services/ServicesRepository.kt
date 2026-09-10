@@ -195,6 +195,13 @@ class ServicesRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, SERVICES.TENANT.eq(id.uuid))
 
+    /** The tenant's services of one type, narrowed in the query rather than after it. */
+    fun list(
+        id: TenantId,
+        type: String,
+        permissions: ResourcePermissions,
+    ) = list(permissions, SERVICES.TENANT.eq(id.uuid).and(SERVICES.TYPE.eq(type)))
+
     /**
      * The service's stored configuration at [version], or the newest when it is null. A deployment
      * reads the version it pinned rather than what the service points at now. Every version stores

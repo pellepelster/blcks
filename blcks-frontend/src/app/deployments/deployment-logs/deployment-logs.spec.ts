@@ -313,16 +313,14 @@ describe('DeploymentLogs', () => {
   it('a service source reads the first environment and offers the others', () => {
     const spy = configure(
       () => of(page([line('2026-08-25T09:00:00Z', 'x')])),
-      [
-        deployment('dep-prod', 'production'),
-        deployment('dep-def', 'default'),
-        { ...deployment('dep-old', 'default'), supersededBy: 'dep-def' },
-      ],
+      // The read asks for this service's active rollouts, so a superseded one never arrives; the
+      // backend leaves it out rather than the picker.
+      [deployment('dep-prod', 'production'), deployment('dep-def', 'default')],
     );
 
     const el = create({ kind: 'service', serviceId: 'svc-1' }).nativeElement as HTMLElement;
 
-    // by environment name, and only what is running: the superseded rollout has no machine left
+    // by environment name, whatever order they came back in
     const options = Array.from(el.querySelectorAll('option')).map((o) => o.textContent?.trim());
     expect(options).toEqual(['default', 'production']);
     // a service page reads every rollout in the environment, not just the newest one

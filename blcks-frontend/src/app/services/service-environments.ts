@@ -22,28 +22,23 @@ export interface ServiceEnvironment {
 }
 
 /**
- * The environments a service runs in now, by name: its active deployments, see
- * {@link isActiveDeployment}. There is no per-service deployments endpoint, so this asks for the
- * tenant's active rollouts and keeps the ones naming this service.
+ * The environments a service runs in now, by name: its active deployments.
  *
- * A service runs in at most as many environments as `solidblocks.limits` allows, so its own
- * rollouts always fit; the page is large because it is the tenant's whole active set that is read.
+ * The service and the active-only choice are both query parameters, so what comes back is already
+ * what this answers; a service runs in at most as many environments as `solidblocks.limits`
+ * allows, so its rollouts always fit in one page.
  */
 export function serviceEnvironments(
   deployments: DeploymentsControllerService,
   serviceId: string,
 ): Observable<ServiceEnvironment[]> {
   return deployments
-    .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true)
-    .pipe(map((page) => toEnvironments(page.items, serviceId)));
+    .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true, serviceId)
+    .pipe(map((page) => toEnvironments(page.items)));
 }
 
-function toEnvironments(
-  deployments: DeploymentResponse[],
-  serviceId: string,
-): ServiceEnvironment[] {
+function toEnvironments(deployments: DeploymentResponse[]): ServiceEnvironment[] {
   return deployments
-    .filter((deployment) => deployment.service.id === serviceId && isActiveDeployment(deployment))
     .map((deployment) => ({
       deploymentId: deployment.id,
       environmentId: deployment.environment.id,

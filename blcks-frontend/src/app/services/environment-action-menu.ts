@@ -105,11 +105,11 @@ export abstract class EnvironmentActionMenu<C extends { environmentId: string }>
 
     forkJoin({
       environments: this.environmentsService.listEnvironments(),
-      // What runs now: the menu offers an action per environment, and a superseded rollout says
-      // nothing about what is there. Environments are capped by `solidblocks.limits`, so the
-      // active rollouts across them fit in one page.
+      // The service and the choice of history are both query parameters, so the reader below is
+      // handed exactly the rollouts it plans against. Environments are capped by
+      // `solidblocks.limits`, so one service's rollouts across them fit in one page.
       deployments: this.deploymentsService
-        .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true)
+        .listDeployments(0, WHOLE_LIST_PAGE_SIZE, this.activeDeploymentsOnly, this.serviceId())
         .pipe(map((page) => page.items)),
     }).subscribe({
       next: ({ environments, deployments }) => {
@@ -129,4 +129,14 @@ export abstract class EnvironmentActionMenu<C extends { environmentId: string }>
 
   /** The menu is sorted by the name the reader sees, whatever the choice carries beside it. */
   protected abstract nameOf(choice: C): string;
+
+  /** The service the menu acts on; its rollouts are the ones [plan] is given. */
+  protected abstract serviceId(): string;
+
+  /**
+   * Whether [plan] is given only what runs now. True for a menu that offers an action against a
+   * running rollout; false for one that has to see a service's whole history, such as the secrets
+   * of an environment a service was taken down in.
+   */
+  protected readonly activeDeploymentsOnly: boolean = true;
 }

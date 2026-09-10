@@ -115,7 +115,7 @@ class ServiceService(
         tenant: TenantId,
         type: String,
         permissions: ResourcePermissions,
-    ): List<ServiceEntity> = list(tenant, permissions).filter { it.type == type }
+    ): List<ServiceEntity> = servicesRepository.list(tenant, type, permissions)
 
     /**
      * One page of the tenant's services, by name. [type] narrows the page to one service type, and

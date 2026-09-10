@@ -62,6 +62,9 @@ class DeploymentsController(
      * [active] keeps only what each service runs now. Left out, the page holds the whole history,
      * superseded and deleted rollouts included, which is what a reader of a service's past asks
      * for. The console's lists pass `true`, because they show what is running.
+     *
+     * [service] narrows the page to the rollouts of one service, in the query rather than in the
+     * reader; a caller that wants a service's own deployments names it here.
      */
     @Operation(operationId = "listDeployments")
     @GetMapping(value = ["/deployments"])
@@ -82,6 +85,7 @@ class DeploymentsController(
         )
         @RequestParam(required = false) pageSize: Int? = null,
         @RequestParam(required = false) active: Boolean? = null,
+        @RequestParam(required = false) service: UUID? = null,
     ): PagedResponse<DeploymentResponse> =
         deploymentService
             .page(
@@ -89,6 +93,7 @@ class DeploymentsController(
                 page = Paging.page(page),
                 pageSize = Paging.pageSize(pageSize),
                 activeOnly = active ?: false,
+                service = service?.let { ServiceId(it) },
             ).toPagedResponse { it.response() }
 
     @Operation(operationId = "getDeployment")

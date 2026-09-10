@@ -118,19 +118,24 @@ export class ServiceRotateSecrets extends EnvironmentActionMenu<RotateChoice> {
     });
   }
 
+  /**
+   * The whole history of the service, not just what runs now: an environment keeps its secrets
+   * after the service is taken down there, and the menu has to offer a rotation for it.
+   */
+  protected override readonly activeDeploymentsOnly = false;
+
   protected plan(
     environments: EnvironmentResponse[],
     deployments: DeploymentResponse[],
   ): RotateChoice[] {
     return environments.map((environment) => {
-      const own = deployments.filter(
-        (deployment) =>
-          deployment.service.id === this.serviceId() &&
-          deployment.environment.id === environment.id,
-      );
       // Any deployment at all, superseded and deleted ones included: the pair the secrets hang
       // off is made by the first deployment and outlives every one of them, so a service that
-      // was taken down still holds its secrets here.
+      // was taken down still holds its secrets here. That is why the read does not ask for the
+      // active ones alone; see [activeDeploymentsOnly].
+      const own = deployments.filter(
+        (deployment) => deployment.environment.id === environment.id,
+      );
       const active = own.find(isActiveDeployment);
       return {
         environmentId: environment.id,

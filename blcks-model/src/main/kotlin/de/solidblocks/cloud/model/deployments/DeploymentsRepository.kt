@@ -400,6 +400,28 @@ class DeploymentsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, DEPLOYMENTS.TENANT.eq(tenant.uuid))
 
+    /**
+     * The service's active deployments, by the name of the environment each runs in, which is the
+     * order a reader of one row per environment expects. An environment name is unique within a
+     * tenant, so the order is total.
+     *
+     * Ordered here rather than by the caller: a caller that cuts the answer into pages has to be
+     * given an order it can rely on, not one it sorts back into shape afterwards.
+     */
+    fun activeDeploymentsByEnvironmentName(
+        service: ServiceId,
+        permissions: ResourcePermissions,
+    ): List<DeploymentEntity> {
+        val where = where(permissions, ACTIVE.and(DEPLOYMENTS.SERVICE.eq(service.uuid)))
+
+        return dsl
+            .selectFrom(joins())
+            .where(where)
+            .orderBy(ENVIRONMENTS.NAME.asc(), DEPLOYMENTS.ID.asc())
+            .fetch()
+            .toDeploymentEntities()
+    }
+
     fun listActive(
         environment: EnvironmentId?,
         service: ServiceId?,
