@@ -91,3 +91,45 @@ variable "logs_volume_size" {
   type        = number
   default     = 32
 }
+
+variable "aws_region" {
+  description = "Region of the backup bucket and the image repositories; blcks-base's aws_region."
+  type        = string
+}
+
+variable "backup_bucket" {
+  description = "Bucket pgBackRest writes the database backups to; blcks-base's backup_bucket."
+  type        = string
+}
+
+variable "backup_access_key_id" {
+  description = "Access key pgBackRest reads and writes the backup bucket with; blcks-base's backup_access_key_id."
+  type        = string
+}
+
+variable "backup_secret_access_key" {
+  description = "Secret of backup_access_key_id."
+  type        = string
+  sensitive   = true
+}
+
+variable "keycloak_repository_url" {
+  description = "ECR repository the Keycloak image is pulled from; blcks-base's keycloak_repository_url."
+  type        = string
+}
+
+variable "controller_repository_url" {
+  description = "ECR repository the controller image is pulled from; blcks-base's controller_repository_url."
+  type        = string
+}
+
+variable "server_access_key_id" {
+  description = "Access key the server pulls its images with; blcks-base's server_access_key_id."
+  type        = string
+}
+
+variable "server_secret_access_key" {
+  description = "Secret of server_access_key_id."
+  type        = string
+  sensitive   = true
+}

@@ -1,8 +1,3 @@
-# AWS side of the environment: the backup bucket, the image registry and the
-# identities the server uses for both.
-
-data "aws_region" "current" {}
-
 resource "aws_s3_bucket" "backup" {
   bucket = "blcks-${var.name}-backup"
   tags   = var.labels
@@ -54,14 +49,10 @@ resource "aws_iam_access_key" "backup" {
   user = aws_iam_user.backup.name
 }
 
-# Registry for the images the environment runs, e.g. the Keycloak image with the
-# blcks login theme baked in.
 resource "aws_ecr_repository" "keycloak" {
   name = "blcks-${var.name}/keycloak"
   tags = var.labels
-
-  # the environment is disposable, so `terraform destroy` may drop the images
-  force_delete = true
+  force_delete = !var.prod
 
   image_scanning_configuration {
     scan_on_push = true
@@ -72,15 +63,13 @@ resource "aws_ecr_repository" "controller" {
   name = "blcks-${var.name}/controller"
   tags = var.labels
 
-  force_delete = true
+  force_delete = !var.prod
 
   image_scanning_configuration {
     scan_on_push = true
   }
 }
 
-# Untagged images are the leftovers of pushing a new :latest; nothing can pull
-# them, so keep only a short grace period for an accidental overwrite.
 resource "aws_ecr_lifecycle_policy" "images" {
   for_each = {
     keycloak   = aws_ecr_repository.keycloak.name
@@ -106,11 +95,6 @@ resource "aws_ecr_lifecycle_policy" "images" {
   })
 }
 
-# What the environment's server is allowed to do in AWS: pull its images and
-# read/write its own backups. The permissions sit directly on the user because
-# Hetzner has no instance profiles - a long lived key lives on the host either
-# way, so an assumable role would add an STS dependency without shrinking the
-# blast radius, and pgBackRest cannot assume a role at all.
 resource "aws_iam_user" "server" {
   name = "blcks-${var.name}-server"
   tags = var.labels
@@ -126,7 +110,6 @@ resource "aws_iam_user_policy" "server" {
       {
         Sid    = "AuthenticateAgainstEcr"
         Effect = "Allow"
-        # the token endpoint is account wide and cannot be scoped to a repository
         Action   = ["ecr:GetAuthorizationToken"]
         Resource = "*"
       },

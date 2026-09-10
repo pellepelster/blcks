@@ -29,7 +29,7 @@ tenant, which is what the code already assumed.
 
 ## The configuration
 
-`SolidblocksLimitsConfiguration` in `blcks-base`, bound to the prefix
+`SolidblocksLimitsConfiguration` in `blcks-env-base`, bound to the prefix
 `solidblocks.limits`.
 
 | Property | Default | Environment variable |

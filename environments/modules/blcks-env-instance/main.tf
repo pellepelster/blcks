@@ -292,21 +292,21 @@ resource "local_sensitive_file" "ansible_inventory" {
         postgres_standalone_superuser_password = random_password.postgres_superuser.result
 
         postgres_standalone_pgbackrest_enabled       = true
-        postgres_standalone_pgbackrest_s3_bucket     = aws_s3_bucket.backup.bucket
-        postgres_standalone_pgbackrest_s3_region     = data.aws_region.current.name
-        postgres_standalone_pgbackrest_s3_endpoint   = "s3.${data.aws_region.current.name}.amazonaws.com"
-        postgres_standalone_pgbackrest_s3_key        = aws_iam_access_key.backup.id
-        postgres_standalone_pgbackrest_s3_key_secret = aws_iam_access_key.backup.secret
+        postgres_standalone_pgbackrest_s3_bucket     = var.backup_bucket
+        postgres_standalone_pgbackrest_s3_region     = var.aws_region
+        postgres_standalone_pgbackrest_s3_endpoint   = "s3.${var.aws_region}.amazonaws.com"
+        postgres_standalone_pgbackrest_s3_key        = var.backup_access_key_id
+        postgres_standalone_pgbackrest_s3_key_secret = var.backup_secret_access_key
         postgres_standalone_pgbackrest_cipher_pass   = random_password.pgbackrest_cipher.result
 
         docker_quadlet_ecr_registries = [
-          { registry = split("/", aws_ecr_repository.keycloak.repository_url)[0], region = data.aws_region.current.name },
+          { registry = split("/", var.keycloak_repository_url)[0], region = var.aws_region },
         ]
-        docker_quadlet_ecr_access_key = aws_iam_access_key.server.id
-        docker_quadlet_ecr_secret_key = aws_iam_access_key.server.secret
+        docker_quadlet_ecr_access_key = var.server_access_key_id
+        docker_quadlet_ecr_secret_key = var.server_secret_access_key
 
-        blcks_keycloak_image   = "${aws_ecr_repository.keycloak.repository_url}:latest"
-        blcks_controller_image = "${aws_ecr_repository.controller.repository_url}:latest"
+        blcks_keycloak_image   = "${var.keycloak_repository_url}:latest"
+        blcks_controller_image = "${var.controller_repository_url}:latest"
 
         blcks_controller_admin_token  = random_password.controller_admin_token.result
         blcks_root_domain             = var.dns_zone

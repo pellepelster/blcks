@@ -13,11 +13,6 @@ output "ssh_config_file" {
   value       = local_file.ssh_config.filename
 }
 
-output "backup_bucket" {
-  description = "Bucket the database backups are written to."
-  value       = aws_s3_bucket.backup.bucket
-}
-
 output "ansible_inventory_file" {
   description = "Ansible inventory for the environment."
   value       = local_sensitive_file.ansible_inventory.filename
@@ -27,16 +22,6 @@ output "database_passwords" {
   description = "Passwords of the application database owner roles, keyed by role name."
   value       = { for name, password in random_password.database : name => password.result }
   sensitive   = true
-}
-
-output "keycloak_repository_url" {
-  description = "ECR repository the environment's Keycloak image is pushed to and pulled from."
-  value       = aws_ecr_repository.keycloak.repository_url
-}
-
-output "controller_repository_url" {
-  description = "ECR repository the environment's controller image is pushed to and pulled from."
-  value       = aws_ecr_repository.controller.repository_url
 }
 
 output "keycloak_admin_password" {

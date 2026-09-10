@@ -112,7 +112,7 @@ Two things a role may still do:
 
 `ModelConstants` is the only place a storage path is assembled - typed entity ids in,
 finished absolute path out. The directory names, the tenant chain and the two roots
-sit below it in `StorageConstants` in `blcks-base`, reachable by the model, the blob
+sit below it in `StorageConstants` in `blcks-env-base`, reachable by the model, the blob
 store and the roles alike, because `StorageRole` needs the root it prepares and cannot
 reach the model. Two implementations of one layout can disagree, and a disagreement
 puts a reader at a path the writer never wrote to - caddy serves a page from

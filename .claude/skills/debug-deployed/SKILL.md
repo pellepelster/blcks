@@ -33,7 +33,7 @@ ssh -F output/environments/dev/ssh/config blcks-dev-logs '<command>'
 Use `-o ConnectTimeout=15` so an unreachable host fails fast rather than hanging the tool call.
 
 The SSH config and key under `output/environments/<env>/ssh/` are written by terraform. Missing or
-stale (host key mismatch after a rebuild): re-run `mise run env:dev:tf:base:apply`, which rewrites
+stale (host key mismatch after a rebuild): re-run `mise run env:dev:tf:instance:apply`, which rewrites
 them. Never edit them by hand.
 
 ## Do not change a deployed host from the shell
