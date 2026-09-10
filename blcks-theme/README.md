@@ -24,3 +24,10 @@ therefore renders the same Bootstrap build, and the version is bumped here.
 
 Fonts (IBM Plex Sans/Mono) are not loaded by the theme - consumers self-host them via
 `@fontsource/ibm-plex-{sans,mono}` in their `angular.json` styles array.
+
+## Consumers that copy the tokens
+
+A consumer that no Sass build reaches repeats the values of `scss/_tokens.scss` as literals.
+There is one: the swagger ui theme in
+`blcks-controller/src/main/resources/swagger-ui/blcks-theme.css`. Change the palette here and
+change it there as well - `SwaggerUiThemeTest` fails on a color that is no longer a token.

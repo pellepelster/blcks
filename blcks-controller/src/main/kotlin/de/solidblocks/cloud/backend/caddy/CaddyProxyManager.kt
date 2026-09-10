@@ -88,6 +88,8 @@ class CaddyProxyManager(
 
     val consoleUrl: String get() = "${baseConfiguration.scheme()}://$consoleHost"
 
+    val apiUrl: String get() = "${baseConfiguration.scheme()}://$apiHost"
+
     val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
 
     /** A signed upload is not replayed against an http redirect, so this carries https already. */
@@ -209,6 +211,21 @@ class CaddyProxyManager(
                         redirect("https://{http.request.host}{http.request.uri}")
                         terminal()
                     }
+                }
+
+                // Nothing is served at the bare api host, so it lands on the swagger ui, which
+                // documents what the host does serve. The spec and the ui are reached under their
+                // own paths by the route below; only the root is redirected.
+                //
+                // First and terminal, so it is answered before that route. Temporary, like the
+                // redirect of the root domain, so it can be taken back without waiting out
+                // browser caches.
+                route {
+                    host(apiHost)
+                    path(ROOT_PATH)
+                    logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    redirect("$apiUrl$SWAGGER_UI_PATH", statusCode = FOUND)
+                    terminal()
                 }
 
                 // no active health checks: this application pushes the config, so it is up, and
@@ -348,6 +365,12 @@ class CaddyProxyManager(
         const val S3_PATH_PREFIX = "/s3"
 
         const val CONSOLE_PATH = "/console"
+
+        /** Matches the bare host and nothing below it. */
+        const val ROOT_PATH = "/"
+
+        /** The swagger ui, `springdoc.swagger-ui.path` in application.yml. */
+        const val SWAGGER_UI_PATH = "/swagger-ui.html"
 
         /** A temporary redirect, so it can be taken back without waiting out browser caches. */
         const val FOUND = 302
