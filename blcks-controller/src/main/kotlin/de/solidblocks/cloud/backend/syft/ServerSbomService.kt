@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.syft
 
+import de.solidblocks.cloud.backend.model.Paging
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.cloud.model.syft.ServerSyftReportsRepository
 import de.solidblocks.syft.SbomParseException
@@ -18,19 +20,6 @@ data class SbomPackageEntry(
     /** When the scan this package was read from was made, as the document itself says. */
     val reportCreated: Instant,
     val sbomPackage: SbomPackage,
-)
-
-/**
- * A window into the packages, and how many there are in total, so a reader can page through them.
- */
-data class SbomPackagePage(
-    val entries: List<SbomPackageEntry>,
-    /** How many packages match, not how many are in this window. */
-    val total: Int,
-    /** The 0-based page this window is. */
-    val page: Int,
-    /** How many entries a page holds, after [ServerSbomService.MAX_PAGE_SIZE] was applied. */
-    val pageSize: Int,
 )
 
 /**
@@ -67,7 +56,7 @@ class ServerSbomService(
         search: String? = null,
         page: Int = DEFAULT_PAGE,
         pageSize: Int = MAX_PAGE_SIZE,
-    ): SbomPackagePage {
+    ): Page<SbomPackageEntry> {
         val resolvedPageSize = pageSize.coerceIn(1, MAX_PAGE_SIZE)
         val resolvedPage = page.coerceAtLeast(0)
         val needle = search?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
@@ -78,12 +67,9 @@ class ServerSbomService(
                 .filter { needle == null || it.sbomPackage.matches(needle) }
                 .sortedWith(ORDER)
 
-        return SbomPackagePage(
-            entries = matching.drop(resolvedPage * resolvedPageSize).take(resolvedPageSize),
-            total = matching.size,
-            page = resolvedPage,
-            pageSize = resolvedPageSize,
-        )
+        // Cut in memory rather than in a query: an entry comes from a document parsed out of a
+        // blob, so there is nothing to offset until the whole match set exists.
+        return Page.of(matching, resolvedPage, resolvedPageSize)
     }
 
     /**
@@ -113,7 +99,7 @@ class ServerSbomService(
             purl?.value?.contains(needle, ignoreCase = true) == true
 
     companion object {
-        const val DEFAULT_PAGE = 0
+        const val DEFAULT_PAGE = Paging.DEFAULT_PAGE
 
         /**
          * The largest page anybody gets, and what a caller that names no size is given. Every entry

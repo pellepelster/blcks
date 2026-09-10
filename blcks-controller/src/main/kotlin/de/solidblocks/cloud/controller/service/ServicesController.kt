@@ -3,7 +3,10 @@ package de.solidblocks.cloud.controller.service
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.HostMetricCharts
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkGroupResponse
@@ -29,6 +32,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -59,21 +63,39 @@ class ServicesController(
         serviceService.validateWizardStep(request.type, request.stepId, request.attributes)
     }
 
+    /**
+     * The tenant's services, by name. [type] narrows the page to one service type, which is what a
+     * caller that only handles one asks for.
+     */
     @Operation(operationId = "list")
     @GetMapping(value = ["/services"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the tenant's services"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ServiceResponse> {
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+        @RequestParam(required = false) type: String? = null,
+    ): PagedResponse<ServiceResponse> {
         val permissions = principal.permissions()
         // one read for the whole list rather than a lookup per row
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
-        return serviceService.list(principal.tenant, permissions).map {
-            it.toResponse(
-                serviceManagerRegistry.capabilities(it.type).toResponse(),
-                environments[it.id.uuid.toString()].orEmpty(),
-            )
-        }
+        return serviceService
+            .page(
+                tenant = principal.tenant,
+                permissions = permissions,
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+                type = type,
+            ).toPagedResponse {
+                it.toResponse(
+                    serviceManagerRegistry.capabilities(it.type).toResponse(),
+                    environments[it.id.uuid.toString()].orEmpty(),
+                )
+            }
     }
 
     @Operation(operationId = "uiConfigurations")
@@ -101,14 +123,25 @@ class ServicesController(
 
     @Operation(operationId = "getServiceVersions")
     @GetMapping(value = ["/services/{id}/versions"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the service's configuration versions, newest first"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+        ApiResponse(responseCode = "404", description = "No such service"),
+    )
     fun versions(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
-    ): List<ServiceVersionResponse> =
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<ServiceVersionResponse> =
         (
-            serviceService.listConfigurationVersions(ServiceId(id), principal.permissions())
-                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        ).map { ServiceVersionResponse(it.version, it.timestamp) }
+            serviceService.pageConfigurationVersions(
+                id = ServiceId(id),
+                permissions = principal.permissions(),
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+            ) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toPagedResponse { ServiceVersionResponse(it.version, it.timestamp) }
 
     @Operation(operationId = "getServiceLinkVariables")
     @GetMapping(value = ["/services/{id}/link-variables"])

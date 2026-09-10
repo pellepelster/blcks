@@ -9,6 +9,7 @@ import {
   DeploymentResponse,
   DeploymentsControllerService,
 } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('DeploymentLogs', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -24,7 +25,10 @@ describe('DeploymentLogs', () => {
       providers: [
         {
           provide: DeploymentsControllerService,
-          useValue: { getDeploymentLogs, listDeployments: () => of(deployments) },
+          useValue: {
+            getDeploymentLogs,
+            listDeployments: () => of(pageOf(deployments)),
+          },
         },
       ],
     });
@@ -68,10 +72,10 @@ describe('DeploymentLogs', () => {
   });
 
   const page = (
-    lines: DeploymentLogPageResponse['lines'],
-    total = lines.length,
+    items: DeploymentLogPageResponse['items'],
+    total = items.length,
   ): DeploymentLogPageResponse => ({
-    lines,
+    items,
     total,
     page: 0,
     pageSize: 100,

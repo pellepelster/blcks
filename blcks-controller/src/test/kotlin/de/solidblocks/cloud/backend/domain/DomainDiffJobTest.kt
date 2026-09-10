@@ -63,7 +63,7 @@ class DomainDiffJobTest
             val entry =
                 activityLogService
                     .logs(adminPermissions(), domain.tenant.id)
-                    .entries
+                    .items
                     .first { it.line.contains("status changed") }
 
             entry.line shouldBe "provisioner for ${domain.logText()} status changed from error to ok"

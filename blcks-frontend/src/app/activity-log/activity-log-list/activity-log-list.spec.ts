@@ -3,7 +3,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ActivityLogList } from './activity-log-list';
-import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api';
+import { ActivityLogControllerService, PagedResponseActivityLogResponse } from '../../api';
 import { Translations } from '../../i18n';
 
 // What the table itself does is ActivityLog's, and tested there. This is the page around
@@ -17,8 +17,8 @@ describe('ActivityLogList', () => {
   });
 
   function configure() {
-    const response: ActivityLogPageResponse = {
-      entries: [
+    const response: PagedResponseActivityLogResponse = {
+      items: [
         {
           id: 'log-1',
           line: 'server created',

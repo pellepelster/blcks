@@ -75,14 +75,15 @@ export class DeploymentLogs implements OnInit {
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
   protected readonly pageData = signal<DeploymentLogPageResponse>({
-    lines: [],
+    items: [],
     total: 0,
     page: 0,
     pageSize: PAGE_SIZE,
     windowStart: '',
     windowEnd: '',
   });
-  protected readonly lines = computed(() => this.pageData().lines);
+  /** The lines of the page shown. `entries` on the wire, the field every paged answer uses. */
+  protected readonly lines = computed(() => this.pageData().items);
   protected readonly total = computed(() => this.pageData().total);
 
   /** A service that was never deployed has no machine and therefore no log. */
@@ -154,13 +155,13 @@ export class DeploymentLogs implements OnInit {
           return;
         }
 
-        if (result.value.lines.length === 0) {
+        if (result.value.items.length === 0) {
           return;
         }
         this.pageData.update((current) => ({
           ...current,
-          lines: [...result.value.lines, ...current.lines].slice(0, PAGE_SIZE),
-          total: current.total + result.value.lines.length,
+          items: [...result.value.items, ...current.items].slice(0, PAGE_SIZE),
+          total: current.total + result.value.items.length,
         }));
       });
   }

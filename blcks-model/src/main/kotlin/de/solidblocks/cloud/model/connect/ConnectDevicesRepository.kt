@@ -7,6 +7,7 @@ import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.references.CONNECT_DEVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -25,27 +26,56 @@ import org.springframework.transaction.annotation.Transactional
 class ConnectDevicesRepository(
     dsl: DSLContext,
 ) : BaseNamedRepository<ConnectDeviceEntity, ConnectDeviceId, ConnectDeviceName>(dsl) {
+    private fun joins() =
+        CONNECT_DEVICES
+            .leftJoin(TENANTS)
+            .on(CONNECT_DEVICES.TENANT.eq(TENANTS.ID))
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+    ) = DSL
+        .noCondition()
+        .and(filter)
+        .and(createPermissionConditions(permissions.permissions, tenants = TENANTS))
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
     ) = dsl
-        .selectFrom(
-            CONNECT_DEVICES
-                .leftJoin(TENANTS)
-                .on(CONNECT_DEVICES.TENANT.eq(TENANTS.ID)),
-        ).where(
-            DSL
-                .noCondition()
-                .and(filter)
-                .and(createPermissionConditions(permissions.permissions, tenants = TENANTS)),
-        )
-        // created alone can tie at microsecond precision, so the id settles it and the
-        // order is total
-        .orderBy(CONNECT_DEVICES.CREATED.asc(), CONNECT_DEVICES.ID.asc())
+        .selectFrom(joins())
+        .where(where(permissions, filter))
+        .orderBy(ORDER)
         .apply { limit?.let { this.limit(it) } }
         .fetch()
         .map { it.toConnectDeviceEntity() }
+
+    /** One page of the devices of [tenant], in the order [ORDER] fixes. */
+    fun page(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<ConnectDeviceEntity> {
+        val where = where(permissions, CONNECT_DEVICES.TENANT.eq(tenant.uuid))
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .selectFrom(joins())
+                    .where(where)
+                    .orderBy(ORDER)
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .map { it.toConnectDeviceEntity() }
+            },
+        )
+    }
 
     override fun get(
         id: ConnectDeviceId,
@@ -180,6 +210,12 @@ class ConnectDevicesRepository(
     }
 
     companion object {
+        /**
+         * A total order over the devices. `created` alone can tie at microsecond precision, so the
+         * id settles it; without a total order two reads of one page can answer different rows.
+         */
+        private val ORDER = listOf(CONNECT_DEVICES.CREATED.asc(), CONNECT_DEVICES.ID.asc())
+
         private const val ALLOCATION_ATTEMPTS = 5
 
         private const val MAX_NAME_ATTEMPTS = 100

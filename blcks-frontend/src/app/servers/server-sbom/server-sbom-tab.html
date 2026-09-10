@@ -23,9 +23,9 @@
   <p class="text-muted">{{ t().servers.view.sbom.description }}</p>
 
   <blcks-resource-list-body
-    [loading]="loading()"
-    [error]="loadError()"
-    [empty]="entries().length === 0"
+    [loading]="packages.loading()"
+    [error]="packages.error()"
+    [empty]="packages.items().length === 0"
     [errorText]="t().servers.view.sbom.errorText"
     [emptyText]="
       searching() ? t().servers.view.sbom.emptySearchText : t().servers.view.sbom.emptyText
@@ -38,7 +38,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (entry of entries(); track entry.id) {
+      @for (entry of packages.items(); track entry.id) {
         <tr>
           <td class="font-mono fw-semibold">{{ entry.name }}</td>
           <td class="font-mono text-nowrap">{{ entry.version ?? '-' }}</td>
@@ -48,10 +48,10 @@
     <blcks-paginator
       footer
       class="d-block mt-3"
-      [page]="page()"
-      [pageSize]="pageData().pageSize"
-      [total]="total()"
-      (pageChange)="onPageChange($event)"
+      [page]="packages.page()"
+      [pageSize]="packages.pageSize()"
+      [total]="packages.total()"
+      (pageChange)="packages.goTo($event)"
     />
   </blcks-resource-list-body>
 </div>

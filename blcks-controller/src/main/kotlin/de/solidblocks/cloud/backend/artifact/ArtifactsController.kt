@@ -6,7 +6,10 @@ import de.solidblocks.cloud.backend.artifact.model.ArtifactResponse
 import de.solidblocks.cloud.backend.artifact.model.toResponse
 import de.solidblocks.cloud.backend.download.blobDownload
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
@@ -34,6 +37,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
@@ -123,13 +127,21 @@ class ArtifactsController(
         return artifact.toResponse(artifactService.isReferenced(artifact))
     }
 
+    /** The stored generations of one artifact option of the service, newest first. */
     @Operation(operationId = "listServiceArtifacts")
     @GetMapping(value = ["/services/{id}/artifacts/{name}"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the artifact's generations"),
+        ApiResponse(responseCode = "400", description = "Unknown artifact, or a page or page size out of range"),
+        ApiResponse(responseCode = "404", description = "No such service"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
         @PathVariable name: String,
-    ): List<ArtifactResponse> {
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<ArtifactResponse> {
         val permissions = principal.permissions()
         val service = service(ServiceId(id), permissions)
         declaredOption(service, name)
@@ -140,7 +152,15 @@ class ArtifactsController(
 
         // one lookup for the whole service, rather than asking per generation
         val referenced = artifactService.referencedArtifacts(service.id)
-        return artifactService.list(type, service.id, permissions).map { it.toResponse(referenced.contains(it.id)) }
+
+        return artifactService
+            .page(
+                type = type,
+                scope = service.id,
+                permissions = permissions,
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+            ).toPagedResponse { it.toResponse(referenced.contains(it.id)) }
     }
 
     /**

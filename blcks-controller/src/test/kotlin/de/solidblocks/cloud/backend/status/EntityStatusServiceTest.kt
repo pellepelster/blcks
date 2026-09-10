@@ -26,7 +26,7 @@ class EntityStatusServiceTest
         private fun statusChanges(entity: TenantEntity) =
             activityLogService
                 .logs(adminPermissions(), entity.id)
-                .entries
+                .items
                 .filter { it.line.contains("status changed") }
 
         @Test
@@ -166,7 +166,7 @@ class EntityStatusServiceTest
             val entry =
                 activityLogService
                     .logs(adminPermissions(), server.id)
-                    .entries
+                    .items
                     .first { it.line.contains("status changed") }
 
             entry.line shouldBe "provisioner for ${server.logText()} status changed from pending to idle"

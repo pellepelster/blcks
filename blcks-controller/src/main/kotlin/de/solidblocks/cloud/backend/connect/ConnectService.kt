@@ -16,6 +16,7 @@ import de.solidblocks.cloud.controller.utils.EntityNotFoundException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateEntityName
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 import de.solidblocks.cloud.model.connect.ConnectDevicesRepository
 import de.solidblocks.cloud.model.connect.ConnectNetwork
@@ -85,6 +86,14 @@ class ConnectService(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ): List<ConnectDeviceEntity> = repository.list(tenant, permissions)
+
+    /** One page of the devices of [tenant], newest enrolment last, as the console's list reads them. */
+    fun page(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<ConnectDeviceEntity> = repository.page(tenant, permissions, page, pageSize)
 
     /**
      * The devices of [tenant] as the wireguard role takes them, which is what every server of the

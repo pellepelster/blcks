@@ -1,5 +1,5 @@
 import { Directive, ElementRef, computed, inject, signal } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 
 import {
   DeploymentResponse,
@@ -8,6 +8,7 @@ import {
   EnvironmentsControllerService,
   ErrorMessageResponse,
 } from '../api';
+import { WHOLE_LIST_PAGE_SIZE } from '../shared';
 
 /**
  * What every action that asks for its environment in its own menu shares (FRONTEND.md, "An action
@@ -104,7 +105,12 @@ export abstract class EnvironmentActionMenu<C extends { environmentId: string }>
 
     forkJoin({
       environments: this.environmentsService.listEnvironments(),
-      deployments: this.deploymentsService.listDeployments(),
+      // What runs now: the menu offers an action per environment, and a superseded rollout says
+      // nothing about what is there. Environments are capped by `solidblocks.limits`, so the
+      // active rollouts across them fit in one page.
+      deployments: this.deploymentsService
+        .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true)
+        .pipe(map((page) => page.items)),
     }).subscribe({
       next: ({ environments, deployments }) => {
         this.choices.set(

@@ -11,6 +11,7 @@ import {
 } from '../../api';
 import { ServiceLinkSelect } from './service-link-select';
 import { DynamicFormModel } from '../dynamic-form-model';
+import { pageOf } from '../../shared/testing/paged';
 
 const OPTION: ServiceLinkConfigurationOption = {
   type: 'servicelink',
@@ -91,7 +92,9 @@ describe('ServiceLinkSelect', () => {
     const fixture = TestBed.createComponent(TestHost);
     fixture.componentInstance.control.setValue(links);
     fixture.detectChanges();
-    httpTesting.match((req) => req.url.endsWith('/services')).forEach((req) => req.flush(SERVICES));
+    httpTesting
+      .match((req) => req.url.endsWith('/services'))
+      .forEach((req) => req.flush(pageOf(SERVICES)));
     fixture.detectChanges();
     return fixture;
   }

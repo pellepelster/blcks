@@ -2,6 +2,7 @@ package de.solidblocks.cloud.model.configuration
 
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.Page
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.jooq.DSLContext
@@ -85,6 +86,33 @@ abstract class VersionedConfigurationsRepository<R : Record, ID : EntityId>(
             .orderBy(versionField.asc())
             .fetch()
             .map { Version(it.get(versionField)!!, it.get(created)!!.toInstant()) }
+
+    /**
+     * One page of the stored versions of [id], newest first, which is what a reader of a history
+     * wants: the newest version is the configuration the service has now.
+     *
+     * The version number is unique within one owner, so ordering by it alone is already total and
+     * a page reads the same twice.
+     */
+    open fun pageVersions(
+        id: ID,
+        page: Int,
+        pageSize: Int,
+    ): Page<Version> =
+        Page(
+            items =
+                dsl
+                    .selectFrom(table)
+                    .where(ownerCondition(id))
+                    .orderBy(versionField.desc())
+                    .limit(pageSize)
+                    .offset(page * pageSize)
+                    .fetch()
+                    .map { Version(it.get(versionField)!!, it.get(created)!!.toInstant()) },
+            total = dsl.fetchCount(table, ownerCondition(id)).toLong(),
+            page = page,
+            pageSize = pageSize,
+        )
 
     private fun ownerCondition(id: ID) = owner.eq(id.uuid)
 }

@@ -11,7 +11,10 @@ import de.solidblocks.cloud.backend.deployment.model.DeploymentResponse
 import de.solidblocks.cloud.backend.deployment.model.DeploymentServiceResponse
 import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.metrics.MetricsRange
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.model.ServiceMetricsConfigResponse
@@ -52,11 +55,32 @@ class DeploymentsController(
     // lazy: the registry holds the managers, and one of them reaches back into deployments
     @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
+    /**
+     * The tenant's deployments, newest first.
+     *
+     * [active] keeps only what each service runs now. Left out, the page holds the whole history,
+     * superseded and deleted rollouts included, which is what a reader of a service's past asks
+     * for. The console's lists pass `true`, because they show what is running.
+     */
     @Operation(operationId = "listDeployments")
     @GetMapping(value = ["/deployments"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the tenant's deployments"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<DeploymentResponse> = deploymentService.list(principal.permissions()).map { it.response() }
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+        @RequestParam(required = false) active: Boolean? = null,
+    ): PagedResponse<DeploymentResponse> =
+        deploymentService
+            .page(
+                permissions = principal.permissions(),
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+                activeOnly = active ?: false,
+            ).toPagedResponse { it.response() }
 
     @Operation(operationId = "getDeployment")
     @GetMapping(value = ["/deployments/{id}"])
@@ -91,8 +115,8 @@ class DeploymentsController(
     fun logs(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
-        @RequestParam(required = false) page: Int?,
-        @RequestParam(required = false) pageSize: Int?,
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
         @RequestParam(required = false) search: String?,
         @RequestParam(required = false) until: Instant?,
         @RequestParam(required = false) since: Instant?,
@@ -105,10 +129,13 @@ class DeploymentsController(
         if (since != null && until != null) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "since and until exclude each other")
         }
-        val size = pageSize ?: DeploymentLogsService.DEFAULT_PAGE_SIZE
-        if ((page ?: 0) < 0 || size !in 1..DeploymentLogsService.MAX_PAGE_SIZE) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "page out of range")
-        }
+        val size =
+            Paging.pageSize(
+                pageSize,
+                max = DeploymentLogsService.MAX_PAGE_SIZE,
+                default = DeploymentLogsService.DEFAULT_PAGE_SIZE,
+            )
+        val requested = Paging.page(page)
         val term = search?.takeIf { it.isNotBlank() }
         val own = deploymentOnly ?: true
 
@@ -116,7 +143,7 @@ class DeploymentsController(
             if (since != null) {
                 deploymentLogsService.since(deployment, since, size, term, own)
             } else {
-                deploymentLogsService.page(deployment, page ?: 0, size, term, until, own)
+                deploymentLogsService.page(deployment, requested, size, term, until, own)
             }.toResponse()
         } catch (e: VictoriaLogsException) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the log store rejected the query", e)

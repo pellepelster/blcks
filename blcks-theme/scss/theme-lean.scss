@@ -80,7 +80,12 @@ $utilities: map-get-multiple(
     $utilities: map-merge(
       $utilities,
       (
-        $key: map-merge($utility, (responsive: false)),
+        $key: map-merge(
+            $utility,
+            (
+              responsive: false,
+            )
+          ),
       )
     );
   }

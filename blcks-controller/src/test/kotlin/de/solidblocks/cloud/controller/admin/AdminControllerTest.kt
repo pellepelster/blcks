@@ -4,12 +4,14 @@ import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.RegistrationService
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.detachedHealth
 import de.solidblocks.cloud.model.detachedStatus
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -91,9 +93,10 @@ class AdminControllerTest {
                 resourceGroups = emptyList(),
                 environments = emptyList(),
             )
-        `when`(tenantService.list(adminPermissions())).thenReturn(listOf(tenant))
+        `when`(tenantService.page(adminPermissions(), Paging.DEFAULT_PAGE, Paging.DEFAULT_PAGE_SIZE))
+            .thenReturn(Page(listOf(tenant), total = 1, page = 0, pageSize = Paging.DEFAULT_PAGE_SIZE))
 
-        val response = controller.listTenants(SolidblocksAdminPrincipal).single()
+        val response = controller.listTenants(SolidblocksAdminPrincipal).items.single()
         response.name shouldBe "tenant1"
         response.resourceId shouldBe "abcdefghijkl"
         response.status shouldBe TenantStatus.ok

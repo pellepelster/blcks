@@ -2,18 +2,6 @@ package de.solidblocks.cloud.backend.syft.model
 
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.syft.SbomPackageEntry
-import de.solidblocks.cloud.backend.syft.SbomPackagePage
-
-/** A window into the packages, and how many match, so a reader can page through them. */
-data class ServerSbomPackagePageResponse(
-    val entries: List<ServerSbomPackageResponse>,
-    /** How many packages match the search, not how many are in this window. */
-    val total: Int,
-    /** The 0-based page this window is. */
-    val page: Int,
-    /** How many entries a page holds; never more than 25. */
-    val pageSize: Int,
-)
 
 /**
  * One package a server has installed, as its newest SBOM reports it. The fields are what both SBOM
@@ -46,14 +34,6 @@ data class ServerSbomPackageResponse(
     val description: String?,
     val homepage: String?,
 )
-
-fun SbomPackagePage.toResponse() =
-    ServerSbomPackagePageResponse(
-        entries = entries.map { it.toResponse() },
-        total = total,
-        page = page,
-        pageSize = pageSize,
-    )
 
 fun SbomPackageEntry.toResponse() =
     ServerSbomPackageResponse(

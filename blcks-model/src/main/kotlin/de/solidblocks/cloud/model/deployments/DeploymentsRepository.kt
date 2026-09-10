@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
@@ -56,6 +57,13 @@ class DeploymentsRepository(
     private val instances: DeploymentInstancesRepository,
     private val servers: ServersRepository,
 ) : BaseRepository<DeploymentEntity, DeploymentId>(dsl) {
+    /**
+     * The deployment that superseded this one, joined in under its own alias so one query answers
+     * both rows. Held here rather than built per query, because the join and the row mapping have
+     * to name the same alias.
+     */
+    private val superseded = DEPLOYMENTS.`as`("superseded")
+
     /**
      * Creates a deployment of [service] into [environment] at [version].
      *
@@ -201,52 +209,88 @@ class DeploymentsRepository(
         }
     }
 
+    private fun joins() =
+        DEPLOYMENTS
+            .join(SERVICES)
+            .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
+            .join(RESOURCE_GROUPS)
+            .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+            .join(ENVIRONMENTS)
+            .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
+            .join(TENANTS)
+            .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
+            .leftJoin(superseded)
+            .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
+            .leftJoin(healthRepository.latestPerEntity(DEPLOYMENTS.ID))
+            .on(DSL.trueCondition())
+            .leftJoin(statusRepository.latestPerEntity(DEPLOYMENTS.ID))
+            .on(DSL.trueCondition())
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+    ) = DSL
+        .noCondition()
+        .and(filter)
+        .and(
+            createPermissionConditions(
+                permissions.permissions,
+                tenants = TENANTS,
+                resourceGroups = RESOURCE_GROUPS,
+                environments = ENVIRONMENTS,
+            ),
+        )
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
     ): List<DeploymentEntity> {
-        val superseded = DEPLOYMENTS.`as`("superseded")
-
-        // One tenant for both sides: the composite foreign keys on deployments.tenant hold the
-        // environment and the service to it, so a single join names the tenant of the whole row.
-        val joins =
-            DEPLOYMENTS
-                .join(SERVICES)
-                .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
-                .join(RESOURCE_GROUPS)
-                .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                .join(ENVIRONMENTS)
-                .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
-                .join(TENANTS)
-                .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
-                .leftJoin(superseded)
-                .on(DEPLOYMENTS.SUPERSEDED_BY.eq(superseded.ID))
-                .leftJoin(healthRepository.latestPerEntity(DEPLOYMENTS.ID))
-                .on(DSL.trueCondition())
-                .leftJoin(statusRepository.latestPerEntity(DEPLOYMENTS.ID))
-                .on(DSL.trueCondition())
-
-        val where =
-            DSL
-                .noCondition()
-                .and(filter)
-                .and(
-                    createPermissionConditions(
-                        permissions.permissions,
-                        tenants = TENANTS,
-                        resourceGroups = RESOURCE_GROUPS,
-                        environments = ENVIRONMENTS,
-                    ),
-                )
-
         val rows =
             dsl
-                .selectFrom(joins)
-                .where(where)
+                .selectFrom(joins())
+                .where(where(permissions, filter))
                 .orderBy(DEPLOYMENTS.CREATED.asc())
                 .apply { limit?.let { this.limit(it) } }
                 .fetch()
+
+        return rows.toDeploymentEntities()
+    }
+
+    /**
+     * One page of the deployments [filter] matches, newest first, which is the order a reader of a
+     * list wants: the rollout that happened last is the one being watched.
+     *
+     * The order here is the reverse of [list], which is oldest first because its callers walk a
+     * history. A page needs a total order, so the id settles a tie on `created`.
+     */
+    fun page(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+        page: Int,
+        pageSize: Int,
+    ): Page<DeploymentEntity> {
+        val where = where(permissions, filter)
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .selectFrom(joins())
+                    .where(where)
+                    .orderBy(DEPLOYMENTS.CREATED.desc(), DEPLOYMENTS.ID.desc())
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .toDeploymentEntities()
+            },
+        )
+    }
+
+    private fun org.jooq.Result<out org.jooq.Record>.toDeploymentEntities(): List<DeploymentEntity> {
+        val rows = this
 
         // The instances of every deployment on the page, in one query rather than one for each.
         // Joined in would multiply the row of a deployment by its machines.

@@ -26,6 +26,7 @@ import de.solidblocks.base.entities.UserId
 import de.solidblocks.cloud.model.BaseRepository.Companion.createPermissionConditions
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.ActivityLog
 import de.solidblocks.cloud.model.db.tables.references.ACTIVITY_LOG
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
@@ -151,7 +152,7 @@ class ActivityLogsRepository(
         pageSize: Int,
         since: Instant? = null,
         environment: EnvironmentId? = null,
-    ): ActivityLogPage {
+    ): Page<ActivityLogEntity> {
         val matched = ACTIVITY_LOG.`as`("matched")
         val matchingRoots =
             DSL
@@ -184,7 +185,7 @@ class ActivityLogsRepository(
                 .map { it.toActivityLogEntity() }
 
         if (roots.isEmpty()) {
-            return ActivityLogPage(roots, total, page, pageSize)
+            return Page(roots, total, page, pageSize)
         }
 
         val subEntries =
@@ -201,7 +202,7 @@ class ActivityLogsRepository(
                 .fetch()
                 .map { it.toActivityLogEntity() }
 
-        return ActivityLogPage(flatten(roots, subEntries), total, page, pageSize)
+        return Page(flatten(roots, subEntries), total, page, pageSize)
     }
 
     private fun entitiesFilter(

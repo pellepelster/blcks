@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { ServiceRotateSecrets } from './service-rotate-secrets';
+import { pageOf } from '../../shared/testing/paged';
 
 const ENVIRONMENTS = [
   { id: 'env-prod', resourceId: 'prod', name: 'prod', publicDefault: false },
@@ -60,7 +61,7 @@ describe('ServiceRotateSecrets', () => {
     httpTesting.expectOne((req) => req.url.endsWith('/environments')).flush(ENVIRONMENTS);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush(deployments);
+      .flush(pageOf(deployments));
     fixture.detectChanges();
     return el;
   }

@@ -9,7 +9,7 @@ import {
   ServicesControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { ServiceTypeLabelPipe } from '../../shared';
+import { ServiceTypeLabelPipe, WHOLE_LIST_PAGE_SIZE } from '../../shared';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 import { optionTitle } from '../wizard-form';
@@ -88,8 +88,10 @@ export class ServiceLinkSelect implements OnInit {
       this.loading.set(false);
       return;
     }
-    this.services.list().subscribe({
-      next: (services) => {
+    // A picker over the whole list rather than a paged one, so it asks for the largest page the
+    // backend serves. A tenant past that many services links out of the first page.
+    this.services.list(0, WHOLE_LIST_PAGE_SIZE).subscribe({
+      next: ({ items: services }) => {
         this.all.set(services);
         this.loading.set(false);
         // the stored links show their variables straight away, not only after a dialog

@@ -5,6 +5,9 @@ import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.backend.server.ServerService
@@ -23,6 +26,8 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.RegistrationService
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -32,6 +37,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -77,9 +83,21 @@ class AdminController(
 
     @Operation(operationId = "adminListTenants")
     @GetMapping(value = ["/tenants"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the installation's tenants"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun listTenants(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
-    ): List<AdminTenantResponse> = tenantService.list(adminPermissions()).map { it.toResponse() }
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<AdminTenantResponse> =
+        tenantService
+            .page(
+                permissions = adminPermissions(),
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+            ).toPagedResponse { it.toResponse() }
 
     /**
      * Records the delete request of a tenant and answers at once. The tenant's destroy job then

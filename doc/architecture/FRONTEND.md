@@ -28,6 +28,7 @@ the template reads.
 | `load(source, target)`              | one request into signals the component already has                          |
 | `poll(factory, intervalMs, target)` | a value that changes while the page is open                                 |
 | `loadOn(key, factory, target)`      | a request a click or a select runs again - only the newest answer is kept   |
+| `pagedList(read, options)`          | a list endpoint that answers a page - see below                             |
 
 A list page hands the three signals to `blcks-resource-list-page`, which renders them in
 order: loading, error, empty, table. A page that is not a list wraps its content in
@@ -50,6 +51,50 @@ protected readonly domains = loaded<DomainResponse[]>(
   [],
 );
 ```
+
+## A paginated list is one `pagedList`
+
+A list endpoint that answers `PagedResponse<T>` is read through `pagedList` in
+`shared/paged-list/paged-list.ts`. It owns which page is shown, the answer for it, and the loading
+and error flags, so a view declares a paged list in one statement.
+
+```ts
+protected readonly deployments = pagedList(
+  (page, pageSize) => this.deploymentsService.listDeployments(page, pageSize, true),
+  { pageSize: 25 },
+);
+```
+
+The template reads `x.items()`, `x.total()`, `x.page()`, `x.pageSize()`, `x.loading()` and
+`x.error()`, and hands the paginator `x.goTo`:
+
+```html
+<blcks-paginator
+  footer
+  class="d-block mt-3"
+  [page]="x.page()"
+  [pageSize]="x.pageSize()"
+  [total]="x.total()"
+  (pageChange)="x.goTo($event)"
+/>
+```
+
+`blcks-resource-list-page` and `blcks-resource-list-section` render the `[footer]` slot below the
+table in the loaded, non-empty state alone, which is where the paginator goes.
+
+Rules:
+
+- **A filter change calls `reset()`**, not `goTo(0)`: the page a reader was on says nothing about a
+  different list, and page four of a shorter one is empty.
+- **A refresh button calls `refresh()`.** `pollMs` is for a list that grows while it is open, such
+  as a log; without it a page is read once and then on demand.
+- **`autoRead: false` is for a component whose request reads an `input()`**, because an input is
+  bound after the constructor runs. Such a component calls `refresh()` from `ngOnInit`.
+- **A count beside a title comes from `total()`**, not from the rows drawn, so an overview showing
+  the first few of many still says how many there are.
+- **A lookup that needs the whole list asks for `WHOLE_LIST_PAGE_SIZE`**, the largest page the
+  backend serves. Use it for a picker over every option or an id-to-name map, never for a list a
+  reader pages.
 
 ## A view shares its entity with its tabs
 

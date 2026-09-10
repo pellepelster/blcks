@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { PageMetricsResponse } from '../../api';
 import { pagesRoutes } from '../pages.routes';
+import { pageOf } from '../../shared/testing/paged';
 
 function metricsResponse(overrides: Partial<PageMetricsResponse> = {}): PageMetricsResponse {
   return {
@@ -82,7 +83,7 @@ describe('PageMetrics', () => {
     // the PageView shell loads the page and its status alongside the tab
     const shellAnswer = (url: string) => {
       if (url.endsWith('/versions')) {
-        return [];
+        return pageOf([]);
       }
       if (url.endsWith('/metric/config')) {
         return metricsConfig;
@@ -113,7 +114,7 @@ describe('PageMetrics', () => {
       .forEach((req) =>
         req.flush(
           req.request.url.endsWith('/versions')
-            ? []
+            ? pageOf([])
             : req.request.url.endsWith('/metric/config')
               ? metricsConfig
               : {},
@@ -132,7 +133,7 @@ describe('PageMetrics', () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting
       .match((req) => !req.url.includes('/metric'))
-      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? [] : {}));
+      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? pageOf([]) : {}));
 
     // the config has not answered, so there is no window to ask for
     httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));

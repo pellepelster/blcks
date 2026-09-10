@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { postgresqlStandaloneRoutes } from './postgresql-standalone.routes';
+import { pageOf } from '../shared/testing/paged';
 
 const POSTGRESQL_CONFIG = {
   type: 'postgresql-standalone',
@@ -31,7 +32,7 @@ const POSTGRESQL_CONFIG = {
 };
 
 const EMPTY_PAGE = {
-  lines: [],
+  items: [],
   total: 0,
   page: 0,
   pageSize: 100,
@@ -121,10 +122,12 @@ describe('postgresql-standalone service view', () => {
     // reads the history - the response's own `version` is the PostgreSQL major version
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
-      .flush([
-        { version: 0, created: '2026-08-09T10:00:00Z' },
-        { version: 3, created: '2026-08-09T11:00:00Z' },
-      ]);
+      .flush(
+        pageOf([
+          { version: 0, created: '2026-08-09T10:00:00Z' },
+          { version: 3, created: '2026-08-09T11:00:00Z' },
+        ]),
+      );
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'))
       .forEach((req) => req.flush([POSTGRESQL_CONFIG]));
@@ -585,7 +588,7 @@ describe('postgresql-standalone service view', () => {
   function flushDeployments(deployments: unknown[]) {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush(deployments);
+      .flush(pageOf(deployments));
   }
 
   it('reads the log of the deployment the service currently runs', async () => {

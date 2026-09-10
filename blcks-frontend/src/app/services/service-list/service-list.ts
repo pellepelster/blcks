@@ -1,30 +1,36 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { ServicesControllerService, ServiceResponse } from '../../api';
+import { ServicesControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import {
+  Paginator,
   ResourceListPage,
   ServiceEnvironmentsCell,
   ServiceTypeLabelPipe,
-  loaded,
+  pagedList,
 } from '../../shared';
 
+/** How many services one page holds. */
+const PAGE_SIZE = 25;
+
 /**
- * Every service of the tenant, whatever its type - the type-scoped lists below
- * /services/<type> show one kind each. A name links into its own type's view, since
- * that is where a service is managed.
+ * Every service of the tenant, whatever its type, a page at a time - the type-scoped lists below
+ * /services/<type> show one kind each. A name links into its own type's view, since that is where
+ * a service is managed.
  */
 @Component({
   selector: 'blcks-service-list',
-  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell, ServiceTypeLabelPipe],
+  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell, ServiceTypeLabelPipe, Paginator],
   templateUrl: './service-list.html',
 })
 export class ServiceList {
   protected readonly t = inject(Translations).messages;
 
-  protected readonly services = loaded<ServiceResponse[]>(
-    inject(ServicesControllerService).list(),
-    [],
+  private readonly servicesService = inject(ServicesControllerService);
+
+  protected readonly services = pagedList(
+    (page, pageSize) => this.servicesService.list(page, pageSize),
+    { pageSize: PAGE_SIZE },
   );
 }

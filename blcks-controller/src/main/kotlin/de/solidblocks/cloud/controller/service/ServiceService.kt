@@ -15,7 +15,9 @@ import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
+import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -30,6 +32,7 @@ import de.solidblocks.core.tenant.TenantDeletionStep
 import de.solidblocks.core.tenant.TenantDeletionTarget
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.jooq.impl.DSL
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -114,6 +117,28 @@ class ServiceService(
         permissions: ResourcePermissions,
     ): List<ServiceEntity> = list(tenant, permissions).filter { it.type == type }
 
+    /**
+     * One page of the tenant's services, by name. [type] narrows the page to one service type, and
+     * narrows it in the query rather than after it, so a page is full whenever there is more to
+     * show.
+     */
+    fun page(
+        tenant: TenantId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+        type: String? = null,
+    ): Page<ServiceEntity> =
+        servicesRepository.page(
+            permissions = permissions,
+            filter =
+                SERVICES.TENANT
+                    .eq(tenant.uuid)
+                    .and(type?.let { SERVICES.TYPE.eq(it) } ?: DSL.noCondition()),
+            page = page,
+            pageSize = pageSize,
+        )
+
     fun get(
         id: ServiceId,
         permissions: ResourcePermissions,
@@ -134,6 +159,14 @@ class ServiceService(
         id: ServiceId,
         permissions: ResourcePermissions,
     ): List<VersionedConfigurationsRepository.Version>? = servicesRepository.listConfigurationVersions(id, permissions)
+
+    /** One page of the configuration versions, newest first, or null when [id] is not visible. */
+    fun pageConfigurationVersions(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<VersionedConfigurationsRepository.Version>? = servicesRepository.pageConfigurationVersions(id, permissions, page, pageSize)
 
     @Transactional
     fun update(

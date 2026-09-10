@@ -227,7 +227,7 @@ class DeploymentServiceTest
             deploymentService.listActive(fixture.service, adminPermissions()).shouldBeEmpty()
             activityLogService
                 .logs(adminPermissions(), deployment.id)
-                .entries
+                .items
                 .map { it.line }
                 .count { "deleted from" in it } shouldBe 1
 
@@ -236,7 +236,7 @@ class DeploymentServiceTest
             deploymentService.get(deployment.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted.deleted
             activityLogService
                 .logs(adminPermissions(), deployment.id)
-                .entries
+                .items
                 .map { it.line }
                 .count { "deleted from" in it } shouldBe 1
         }

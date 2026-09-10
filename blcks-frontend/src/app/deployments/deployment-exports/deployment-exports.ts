@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, filter, switchMap, timer } from 'rxjs';
+import { filter, timer } from 'rxjs';
 
 import {
   DeploymentsControllerService,
@@ -25,6 +25,8 @@ import {
   formatBytes,
   LocalDateTimePipe,
   MenuKeyboard,
+  pagedList,
+  Paginator,
   RequestState,
   saveBlob,
   StatusColorPipe,
@@ -35,6 +37,9 @@ import {
 const PENDING = ['created', 'running'];
 
 const POLL_INTERVAL_MS = 5000;
+
+/** How many archives one page holds. */
+const PAGE_SIZE = 25;
 
 /**
  * Whose archives are listed, and what a new one is taken of. A deployment page names the deployment
@@ -63,6 +68,7 @@ export type ExportsSource =
     FormErrors,
     LocalDateTimePipe,
     MenuKeyboard,
+    Paginator,
     RequestState,
     StatusColorPipe,
     StatusLabelPipe,
@@ -93,9 +99,22 @@ export class DeploymentExports implements OnInit {
   /** The menu's own element, so a click anywhere else closes it. */
   private readonly menu = viewChild<ElementRef<HTMLElement>>('exportMenu');
 
-  protected readonly takeouts = signal<TakeoutResponse[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
+  /**
+   * The archives of this source, newest first, a page at a time. Read once and then on demand:
+   * the timer below refreshes it only while an export is still on its way.
+   */
+  protected readonly exports = pagedList(
+    (page, pageSize) => {
+      const source = this.source();
+      return source.kind === 'deployment'
+        ? this.takeoutsService.listTakeouts(undefined, source.deploymentId, page, pageSize)
+        : this.takeoutsService.listTakeouts(source.serviceId, undefined, page, pageSize);
+    },
+    // The request names [source], an input, so the first read waits for `ngOnInit`.
+    { pageSize: PAGE_SIZE, autoRead: false },
+  );
+
+  protected readonly takeouts = this.exports.items;
   protected readonly submitting = signal(false);
   /** Id of the export currently being fetched, so only its own button waits. */
   protected readonly downloading = signal<string | null>(null);
@@ -137,41 +156,31 @@ export class DeploymentExports implements OnInit {
   );
 
   constructor() {
-    // deliberately not the shared poll(): it would keep asking forever, and an export
-    // reaches a terminal status within minutes while this tab may stay open for hours.
-    // A failed tick is reported and swallowed - an error would end the polling for good.
+    // deliberately not pagedList's own pollMs: it would keep asking forever, and an export
+    // reaches a terminal status within minutes while this tab may stay open for hours. The
+    // paged list reports a failed refresh itself, so one bad tick does not end the timer.
     timer(POLL_INTERVAL_MS, POLL_INTERVAL_MS)
       .pipe(
         filter(() => this.anyPending()),
-        switchMap(() =>
-          this.list().pipe(
-            catchError(() => {
-              this.loadError.set(true);
-              return EMPTY;
-            }),
-          ),
-        ),
         takeUntilDestroyed(),
       )
-      .subscribe({
-        next: (takeouts) => {
-          this.takeouts.set(takeouts);
-          this.loadError.set(false);
-        },
-      });
+      .subscribe(() => this.exports.refresh());
   }
 
   /** Not the constructor: an input is only set once the component is initialised. */
   ngOnInit(): void {
     const source = this.source();
     if (source.kind === 'service') {
-      // read alongside the list rather than before it: the archives are the tab's subject
-      // and do not depend on the answer, only the picker and the button do
+      // Read alongside the list rather than before it: the archives are the tab's subject and do
+      // not depend on the answer, only the picker and the button do. A failed read only withdraws
+      // the export button; the archive list carries its own error state.
       this.choice.read(this.deploymentsService, source.serviceId).subscribe({
-        error: () => this.loadError.set(true),
+        error: () => undefined,
       });
     }
-    this.reload();
+
+    // The inputs are in, so the archives can be asked for.
+    this.exports.refresh();
   }
 
   protected toggleMenu(): void {
@@ -278,24 +287,11 @@ export class DeploymentExports implements OnInit {
     }
   }
 
-  private list() {
-    const source = this.source();
-    return source.kind === 'deployment'
-      ? this.takeoutsService.listTakeouts(undefined, source.deploymentId)
-      : this.takeoutsService.listTakeouts(source.serviceId);
-  }
-
+  /**
+   * Reads the page shown again. A new export lands on the first page, which is where a reader who
+   * just asked for one is, so this does not move them.
+   */
   private reload(): void {
-    this.list().subscribe({
-      next: (takeouts) => {
-        this.takeouts.set(takeouts);
-        this.loadError.set(false);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
+    this.exports.refresh();
   }
 }

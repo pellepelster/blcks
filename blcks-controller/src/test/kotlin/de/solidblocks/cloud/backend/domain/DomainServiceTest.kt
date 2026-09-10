@@ -50,7 +50,7 @@ class DomainServiceTest
             val domain = domainService.create(tenant.id, "logged.example.com", adminPermissions())
 
             // the entry is filed under the domain, and under the tenant it belongs to
-            activityLogService.logs(adminPermissions(), tenant.id).entries.map { it.line } shouldContain
+            activityLogService.logs(adminPermissions(), tenant.id).items.map { it.line } shouldContain
                 "${domain.logText()} created"
         }
 
@@ -85,7 +85,7 @@ class DomainServiceTest
             domainService.delete(domain.id, adminPermissions()) shouldBe true
 
             // fk_activity_log_domain sets the reference to null, so the line stays under the tenant
-            activityLogService.logs(adminPermissions(), tenant.id).entries.map { it.line } shouldContain
+            activityLogService.logs(adminPermissions(), tenant.id).items.map { it.line } shouldContain
                 "${domain.logText()} deleted"
         }
 
@@ -107,7 +107,7 @@ class DomainServiceTest
 
             domainService.get(domain.id, adminPermissions()) shouldNotBe null
             // the refusal rolls its own log entry back, so nothing says the domain was deleted
-            activityLogService.logs(adminPermissions(), fixture.tenant.id).entries.map { it.line } shouldNotContain
+            activityLogService.logs(adminPermissions(), fixture.tenant.id).items.map { it.line } shouldNotContain
                 "${domain.logText()} deleted"
         }
 

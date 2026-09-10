@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { ServiceListOverview } from './service-list-overview';
 import { ServiceResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('ServiceListOverview', () => {
   let httpTesting: HttpTestingController;
@@ -31,7 +32,7 @@ describe('ServiceListOverview', () => {
   function flushList(services: ServiceResponse[]): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.includes('/services'))
-      .forEach((req) => req.flush(services));
+      .forEach((req) => req.flush(pageOf(services)));
   }
 
   it('lists the services returned by the API', () => {

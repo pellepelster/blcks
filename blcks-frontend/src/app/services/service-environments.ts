@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 import { map, Observable, tap } from 'rxjs';
 
 import { DeploymentResponse, DeploymentsControllerService } from '../api';
+import { WHOLE_LIST_PAGE_SIZE } from '../shared';
 
 /**
  * Whether a deployment is the one running now. A superseded deployment is history - its machine
@@ -22,16 +23,19 @@ export interface ServiceEnvironment {
 
 /**
  * The environments a service runs in now, by name: its active deployments, see
- * {@link isActiveDeployment}. There is no per-service deployments endpoint, so this filters the
- * tenant's list, which is the call the deployment list page makes.
+ * {@link isActiveDeployment}. There is no per-service deployments endpoint, so this asks for the
+ * tenant's active rollouts and keeps the ones naming this service.
+ *
+ * A service runs in at most as many environments as `solidblocks.limits` allows, so its own
+ * rollouts always fit; the page is large because it is the tenant's whole active set that is read.
  */
 export function serviceEnvironments(
   deployments: DeploymentsControllerService,
   serviceId: string,
 ): Observable<ServiceEnvironment[]> {
   return deployments
-    .listDeployments()
-    .pipe(map((all: DeploymentResponse[]) => toEnvironments(all, serviceId)));
+    .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true)
+    .pipe(map((page) => toEnvironments(page.items, serviceId)));
 }
 
 function toEnvironments(

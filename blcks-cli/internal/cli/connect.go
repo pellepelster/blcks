@@ -32,6 +32,10 @@ const (
 	// that is never coming up rather than hanging.
 	probeTimeout     = 15 * time.Second
 	handshakeTimeout = 2 * time.Second
+
+	// How many services one page of the name lookup asks for. The largest the backend serves, so
+	// the walk over the pages is one request for all but the largest tenants.
+	servicePageSize = 200
 )
 
 type connectOptions struct {
@@ -116,17 +120,33 @@ func runConnect(cmd *cobra.Command, opts *options, connectOpts *connectOptions, 
 // lookup belongs here rather than in the backend: the API addresses an entity by id,
 // and a CLI is one of the few places a human types a name.
 func resolveService(ctx context.Context, session *session, name string) (api.ServiceResponse, error) {
-	services, httpResponse, err := session.api(ctx).ServicesControllerAPI.List(ctx).Execute()
-	if err != nil {
-		return api.ServiceResponse{}, client.Error(err, httpResponse)
-	}
-
 	var known []string
-	for _, service := range services {
-		if service.Name == name {
-			return service, nil
+
+	// The services endpoint answers a page, so the pages are walked until the name is found or
+	// there are none left. A name is unique among a tenant's services, so the walk stops at the
+	// first match; the names collected along the way are what an unknown name is reported against.
+	for page := int32(0); ; page++ {
+		answer, httpResponse, err := session.api(ctx).ServicesControllerAPI.
+			List(ctx).
+			Page(page).
+			PageSize(servicePageSize).
+			Execute()
+		if err != nil {
+			return api.ServiceResponse{}, client.Error(err, httpResponse)
 		}
-		known = append(known, service.Name)
+
+		for _, service := range answer.Items {
+			if service.Name == name {
+				return service, nil
+			}
+			known = append(known, service.Name)
+		}
+
+		// A short page is the last one, and so is a full page that reaches the total. Both are
+		// checked, so a list that shrinks between two reads still ends the walk.
+		if len(answer.Items) < int(servicePageSize) || int64(len(known)) >= answer.Total {
+			break
+		}
 	}
 
 	if len(known) == 0 {

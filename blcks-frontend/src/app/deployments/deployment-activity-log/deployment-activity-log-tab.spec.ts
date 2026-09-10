@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { DeploymentActivityLogTab } from './deployment-activity-log-tab';
-import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api';
+import { ActivityLogControllerService, PagedResponseActivityLogResponse } from '../../api';
 import { Translations } from '../../i18n';
 
 // The tab adds one thing to the shared table: the deployment the route names, as the scope.
@@ -16,7 +16,7 @@ describe('DeploymentActivityLogTab', () => {
     vi.useRealTimers();
   });
 
-  const empty: ActivityLogPageResponse = { entries: [], total: 0, page: 0, pageSize: 50 };
+  const empty: PagedResponseActivityLogResponse = { items: [], total: 0, page: 0, pageSize: 50 };
 
   function configure() {
     const listActivityLog = vi.fn(() => of(empty));

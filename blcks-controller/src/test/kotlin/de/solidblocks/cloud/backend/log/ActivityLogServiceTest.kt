@@ -46,7 +46,7 @@ class ActivityLogServiceTest
 
             activityLogService.log(tenant, ActivityLogSeverity.info, "did a thing")
 
-            val entry = activityLogService.logs(adminPermissions(), tenant.id).entries.first { it.line == "did a thing" }
+            val entry = activityLogService.logs(adminPermissions(), tenant.id).items.first { it.line == "did a thing" }
             entry.actor shouldBe user.id
         }
 
@@ -56,7 +56,7 @@ class ActivityLogServiceTest
 
             activityLogService.log(tenant, ActivityLogSeverity.info, "system action")
 
-            val entry = activityLogService.logs(adminPermissions(), tenant.id).entries.first { it.line == "system action" }
+            val entry = activityLogService.logs(adminPermissions(), tenant.id).items.first { it.line == "system action" }
             entry.actor.shouldBeNull()
         }
 
@@ -71,7 +71,7 @@ class ActivityLogServiceTest
                     scope.id
                 }
 
-            val entries = activityLogService.logs(adminPermissions(), tenant.id).entries
+            val entries = activityLogService.logs(adminPermissions(), tenant.id).items
 
             entries.map { it.line } shouldBe listOf("creating server", "creating disk", "attaching disk")
             entries.map { it.parent } shouldBe listOf(null, id, id)
@@ -87,7 +87,7 @@ class ActivityLogServiceTest
                 }
             }
 
-            val entries = activityLogService.logs(adminPermissions(), tenant.id).entries
+            val entries = activityLogService.logs(adminPermissions(), tenant.id).items
             val byLine = entries.associateBy { it.line }
 
             entries.map { it.line } shouldBe listOf("creating server", "creating disk", "formatting disk")
@@ -105,7 +105,7 @@ class ActivityLogServiceTest
                 }
             }
 
-            val entries = activityLogService.logs(adminPermissions(), tenant.id).entries
+            val entries = activityLogService.logs(adminPermissions(), tenant.id).items
 
             entries.map { it.line } shouldBe listOf("creating server", "no capacity left")
             entries.last().severity shouldBe ActivityLogSeverity.error
@@ -125,7 +125,7 @@ class ActivityLogServiceTest
 
             activityLogService.log(tenant, "rotating key", "rotation failed", "rotation succeeded") { true } shouldBe true
 
-            val entries = activityLogService.logs(adminPermissions(), tenant.id).entries
+            val entries = activityLogService.logs(adminPermissions(), tenant.id).items
 
             entries.map { it.line } shouldBe listOf("rotating key", "rotation succeeded")
             entries.last().parent shouldBe entries.first().id
@@ -137,7 +137,7 @@ class ActivityLogServiceTest
 
             activityLogService.log(tenant, "rotating key", "rotation failed", "rotation succeeded") { false } shouldBe false
 
-            val entries = activityLogService.logs(adminPermissions(), tenant.id).entries
+            val entries = activityLogService.logs(adminPermissions(), tenant.id).items
 
             entries.map { it.line } shouldBe listOf("rotating key", "rotation failed")
             entries.last().severity shouldBe ActivityLogSeverity.error
@@ -152,7 +152,7 @@ class ActivityLogServiceTest
 
             activityLogService.scope(tenant, "creating server") { it.log(ActivityLogSeverity.info, "creating disk") }
 
-            activityLogService.logs(adminPermissions(), tenant.id).entries.forEach { it.actor shouldBe user.id }
+            activityLogService.logs(adminPermissions(), tenant.id).items.forEach { it.actor shouldBe user.id }
         }
 
         @Test

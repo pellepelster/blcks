@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { serversRoutes } from '../servers.routes';
 import { ServerResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('ServerView', () => {
   let httpTesting: HttpTestingController;
@@ -49,10 +50,10 @@ describe('ServerView', () => {
       .forEach((req) => req.flush(server));
   }
 
-  function flushSbom(entries: unknown[] = [], total = entries.length): void {
+  function flushSbom(items: unknown[] = [], total = items.length): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.includes('/servers/sbom'))
-      .forEach((req) => req.flush({ entries, total, page: 0, pageSize: 25 }));
+      .forEach((req) => req.flush({ items, total, page: 0, pageSize: 25 }));
   }
 
   it('opens on the SBOM tab and says what the machine is', async () => {
@@ -94,7 +95,7 @@ describe('ServerView', () => {
     flushServer();
     httpTesting
       .match((req) => req.method === 'GET' && req.url.includes('/activity-log/srv1'))
-      .forEach((req) => req.flush({ entries: [], total: 0, page: 0, pageSize: 50 }));
+      .forEach((req) => req.flush({ items: [], total: 0, page: 0, pageSize: 50 }));
     harness.detectChanges();
     await harness.fixture.whenStable();
     harness.detectChanges();

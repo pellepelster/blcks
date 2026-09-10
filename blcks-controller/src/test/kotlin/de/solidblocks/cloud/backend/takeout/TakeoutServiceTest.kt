@@ -342,7 +342,7 @@ class TakeoutServiceTest
             takeoutLines(stranded) shouldContain abandoned
             activityLogService
                 .logs(adminPermissions(), stranded.service.id)
-                .entries
+                .items
                 .single { it.line == abandoned }
                 .severity shouldBe ActivityLogSeverity.error
         }
@@ -355,7 +355,7 @@ class TakeoutServiceTest
         private fun takeoutLines(takeout: TakeoutEntity) =
             activityLogService
                 .logs(adminPermissions(), takeout.service.id)
-                .entries
+                .items
                 .map { it.line }
                 .filter { it.startsWith("takeout") }
     }

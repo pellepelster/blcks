@@ -2,7 +2,10 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
 import de.solidblocks.cloud.backend.server.model.ServerResponse
@@ -10,7 +13,7 @@ import de.solidblocks.cloud.backend.server.model.ServerTypeResponse
 import de.solidblocks.cloud.backend.server.model.toResponse
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.syft.ServerSbomService
-import de.solidblocks.cloud.backend.syft.model.ServerSbomPackagePageResponse
+import de.solidblocks.cloud.backend.syft.model.ServerSbomPackageResponse
 import de.solidblocks.cloud.backend.syft.model.toResponse
 import de.solidblocks.cloud.model.servers.BaseServerEntity
 import io.swagger.v3.oas.annotations.Operation
@@ -60,20 +63,25 @@ class ServersController(
      */
     @Operation(operationId = "listServerSbom")
     @GetMapping(value = ["/servers/sbom"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the packages the servers report"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+        ApiResponse(responseCode = "404", description = "No such server"),
+    )
     fun sbom(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestParam(required = false) server: UUID?,
         @RequestParam(required = false) search: String?,
-        @RequestParam(required = false) page: Int?,
-        @RequestParam(required = false) pageSize: Int?,
-    ): ServerSbomPackagePageResponse =
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<ServerSbomPackageResponse> =
         serverSbomService
             .packages(
                 servers = sbomServers(principal, server),
                 search = search,
-                page = page ?: ServerSbomService.DEFAULT_PAGE,
-                pageSize = pageSize ?: ServerSbomService.MAX_PAGE_SIZE,
-            ).toResponse()
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize, max = ServerSbomService.MAX_PAGE_SIZE, default = ServerSbomService.MAX_PAGE_SIZE),
+            ).toPagedResponse { it.toResponse() }
 
     /**
      * The servers a SBOM read covers: the one [server] names, or every server of the workspace. An

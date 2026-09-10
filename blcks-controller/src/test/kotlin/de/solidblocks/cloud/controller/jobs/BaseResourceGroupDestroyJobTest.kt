@@ -97,7 +97,7 @@ class BaseResourceGroupDestroyJobTest
             return resource
         }
 
-        private fun logLines(tenant: TenantEntity) = activityLogService.logs(adminPermissions(), tenant.id).entries.map { it.line }
+        private fun logLines(tenant: TenantEntity) = activityLogService.logs(adminPermissions(), tenant.id).items.map { it.line }
 
         @Test
         fun `destroys dependents before what they depend on`(modelTestbed: ModelTestbed) {

@@ -1,14 +1,17 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { ServicesControllerService, ServiceResponse } from '../../api';
+import { ServicesControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import {
   ResourceListSection,
   ServiceEnvironmentsCell,
   ServiceTypeLabelPipe,
-  loaded,
+  pagedList,
 } from '../../shared';
+
+/** How many rows the overview shows before the full list takes over. */
+const OVERVIEW_SIZE = 5;
 
 /**
  * Embeddable read-only services overview: the shared {@link ResourceListSection} shell
@@ -25,15 +28,22 @@ export class ServiceListOverview {
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
-  protected readonly services = loaded<ServiceResponse[]>(
-    inject(ServicesControllerService).list(),
-    [],
+  private readonly servicesService = inject(ServicesControllerService);
+
+  /**
+   * The first page alone: an overview shows a few rows and the full list is one link away. The
+   * count beside the title is the whole list, which the page's own total reports, so it stays
+   * right however many services there are.
+   */
+  protected readonly services = pagedList(
+    (page, pageSize) => this.servicesService.list(page, pageSize),
+    { pageSize: OVERVIEW_SIZE },
   );
 
   protected readonly subtitle = computed(() => {
     const messages = this.translations.messages().services.listOverview;
     return this.services.loading() || this.services.error()
       ? messages.subtitle
-      : this.translations.plural(messages.count, this.services.value().length);
+      : this.translations.plural(messages.count, this.services.total());
   });
 }

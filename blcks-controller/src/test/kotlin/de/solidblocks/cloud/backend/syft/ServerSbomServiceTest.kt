@@ -39,9 +39,9 @@ class ServerSbomServiceTest {
 
         val page = service.packages(listOf(web))
 
-        page.entries.map { it.sbomPackage.name } shouldContainExactly listOf("bash", "openssl", "zlib")
+        page.items.map { it.sbomPackage.name } shouldContainExactly listOf("bash", "openssl", "zlib")
         page.total shouldBe 3
-        page.entries.map { it.server.name.name }.toSet() shouldBe setOf("web-1")
+        page.items.map { it.server.name.name }.toSet() shouldBe setOf("web-1")
     }
 
     /** Only the newest scan is read; the repository is the one that decides which that is. */
@@ -49,7 +49,7 @@ class ServerSbomServiceTest {
     fun `reads only the report the machine made last`() {
         `when`(repository.latest(web.id)).thenReturn(report(NOW, "jq" to "1.8"))
 
-        service.packages(listOf(web)).entries.map { it.sbomPackage.name } shouldContainExactly listOf("jq")
+        service.packages(listOf(web)).items.map { it.sbomPackage.name } shouldContainExactly listOf("jq")
     }
 
     @Test
@@ -59,7 +59,7 @@ class ServerSbomServiceTest {
 
         val page = service.packages(listOf(web, db))
 
-        page.entries.map { it.sbomPackage.name to it.server.name.name } shouldContainExactly
+        page.items.map { it.sbomPackage.name to it.server.name.name } shouldContainExactly
             listOf("nginx" to "web-1", "postgresql" to "db-1")
     }
 
@@ -72,7 +72,7 @@ class ServerSbomServiceTest {
         val page = service.packages(listOf(web, db))
 
         page.total shouldBe 1
-        page.entries
+        page.items
             .single()
             .server.name.name shouldBe "web-1"
     }
@@ -91,7 +91,7 @@ class ServerSbomServiceTest {
         val page = service.packages(listOf(web, db))
 
         page.total shouldBe 1
-        page.entries
+        page.items
             .single()
             .sbomPackage.name shouldBe "postgresql"
     }
@@ -100,7 +100,7 @@ class ServerSbomServiceTest {
     fun `search keeps the packages whose name contains it, whatever the case`() {
         reported(web, "openssl" to "3.5", "libssl3" to "3.5", "bash" to "5.2")
 
-        service.packages(listOf(web), search = "SSL").entries.map { it.sbomPackage.name } shouldContainExactly
+        service.packages(listOf(web), search = "SSL").items.map { it.sbomPackage.name } shouldContainExactly
             listOf("libssl3", "openssl")
     }
 
@@ -108,9 +108,9 @@ class ServerSbomServiceTest {
     fun `search also matches the version and the package url`() {
         reported(web, "bash" to "5.2.37", "jq" to "1.8.1")
 
-        service.packages(listOf(web), search = "5.2.37").entries.map { it.sbomPackage.name } shouldContainExactly
+        service.packages(listOf(web), search = "5.2.37").items.map { it.sbomPackage.name } shouldContainExactly
             listOf("bash")
-        service.packages(listOf(web), search = "pkg:deb/debian/jq").entries.map { it.sbomPackage.name } shouldContainExactly
+        service.packages(listOf(web), search = "pkg:deb/debian/jq").items.map { it.sbomPackage.name } shouldContainExactly
             listOf("jq")
     }
 
@@ -129,15 +129,15 @@ class ServerSbomServiceTest {
         val first = service.packages(listOf(web), pageSize = 500)
 
         first.pageSize shouldBe ServerSbomService.MAX_PAGE_SIZE
-        first.entries.size shouldBe 25
+        first.items.size shouldBe 25
         first.total shouldBe 60
-        first.entries
+        first.items
             .first()
             .sbomPackage.name shouldBe "pkg-01"
 
         val third = service.packages(listOf(web), page = 2)
-        third.entries.size shouldBe 10
-        third.entries
+        third.items.size shouldBe 10
+        third.items
             .first()
             .sbomPackage.name shouldBe "pkg-51"
     }
@@ -150,12 +150,12 @@ class ServerSbomServiceTest {
         // 40 match, and the window still holds a page of them
         val all = service.packages(listOf(web), search = "pkg-")
         all.total shouldBe 40
-        all.entries.size shouldBe 25
+        all.items.size shouldBe 25
 
         // pkg-10 to pkg-19
         val narrowed = service.packages(listOf(web), search = "pkg-1")
         narrowed.total shouldBe 10
-        narrowed.entries.size shouldBe 10
+        narrowed.items.size shouldBe 10
     }
 
     /** A search that narrowed the list under the open page is told there is nothing, not refused. */
@@ -165,7 +165,7 @@ class ServerSbomServiceTest {
 
         val page = service.packages(listOf(web), page = 7)
 
-        page.entries.shouldContainExactly(emptyList())
+        page.items.shouldContainExactly(emptyList())
         page.total shouldBe 1
         page.page shouldBe 7
     }
@@ -175,7 +175,7 @@ class ServerSbomServiceTest {
         val page = service.packages(emptyList())
 
         page.total shouldBe 0
-        page.entries.shouldContainExactly(emptyList())
+        page.items.shouldContainExactly(emptyList())
     }
 
     private fun reported(

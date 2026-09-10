@@ -82,7 +82,7 @@ class BaseResourceGroupDiffJobTest
             }
         }
 
-        private fun allEntries(tenant: TenantEntity) = activityLogService.logs(adminPermissions(), tenant.id).entries
+        private fun allEntries(tenant: TenantEntity) = activityLogService.logs(adminPermissions(), tenant.id).items
 
         /**
          * What [block] added to [tenant]'s log, oldest first - by id, because uuid v7 ids order a

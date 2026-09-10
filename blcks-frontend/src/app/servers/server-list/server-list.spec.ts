@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { ServerList } from './server-list';
 import { DeploymentResponse, ServerResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('ServerList', () => {
   let httpTesting: HttpTestingController;
@@ -73,24 +74,17 @@ describe('ServerList', () => {
       .flush(servers);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush(deployments);
+      .flush(pageOf(deployments));
     fixture.detectChanges();
     return fixture;
   }
 
+  // The read asks for the active rollouts alone, so a superseded one never reaches this column;
+  // a server with none of them reads as un-deployed.
   it('derives the deployment column from the active deployment targeting each server', () => {
     const el = boot(
       [server(), server({ id: 'srv2', resourceId: 'def456', name: 'web-2' })],
-      [
-        deployment({ server: { id: 'srv1', resourceId: 'abc123', name: 'web-1' } }),
-        // superseded deployments do not count as the server's current deployment
-        deployment({
-          id: 'dep2',
-          resourceId: 'depres2',
-          supersededBy: 'depres1',
-          server: { id: 'srv2', resourceId: 'def456', name: 'web-2' },
-        }),
-      ],
+      [deployment({ server: { id: 'srv1', resourceId: 'abc123', name: 'web-1' } })],
     ).nativeElement as HTMLElement;
 
     const cells = [...el.querySelectorAll('tbody tr')].map((row) =>

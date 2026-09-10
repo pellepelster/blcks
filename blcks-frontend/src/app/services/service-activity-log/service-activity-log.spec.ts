@@ -6,11 +6,12 @@ import { vi } from 'vitest';
 import { ServiceActivityLog } from './service-activity-log';
 import {
   ActivityLogControllerService,
-  ActivityLogPageResponse,
+  PagedResponseActivityLogResponse,
   DeploymentResponse,
   DeploymentsControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
+import { pageOf } from '../../shared/testing/paged';
 
 /**
  * The tab adds two things to the shared table: the service the route names as the scope, and the
@@ -24,7 +25,7 @@ describe('ServiceActivityLog', () => {
     vi.useRealTimers();
   });
 
-  const empty: ActivityLogPageResponse = { entries: [], total: 0, page: 0, pageSize: 50 };
+  const empty: PagedResponseActivityLogResponse = { items: [], total: 0, page: 0, pageSize: 50 };
 
   /** What the deployments endpoint answers: one active rollout of this service, in prod. */
   const deployment = (environmentId: string, environmentName: string) =>
@@ -37,7 +38,7 @@ describe('ServiceActivityLog', () => {
   function configure(deployments: DeploymentResponse[] = []) {
     const listActivityLog = vi.fn(() => of(empty));
     const listTenantActivityLog = vi.fn(() => of(empty));
-    const listDeployments = vi.fn(() => of(deployments));
+    const listDeployments = vi.fn(() => of(pageOf(deployments)));
     TestBed.configureTestingModule({
       imports: [ServiceActivityLog],
       providers: [

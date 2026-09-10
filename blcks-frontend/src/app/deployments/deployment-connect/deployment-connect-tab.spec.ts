@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { deploymentsRoutes } from '../deployments.routes';
+import { pageOf } from '../../shared/testing/paged';
 
 /**
  * The connect tab is reached through the deployment's route, whose `id` is the deployment's -
@@ -74,7 +75,7 @@ describe('DeploymentConnectTab', () => {
         ports: [{ name: 'postgresql', port: 5432, title: 'PostgreSQL', description: '' }],
         environments: [{ id: 'e1', name: 'default' }],
       });
-    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush([]);
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush(pageOf([]));
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;

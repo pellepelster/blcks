@@ -1,9 +1,9 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 
 import { ServicesControllerService, ServiceStatusResponse, ServiceVersionResponse } from '../api';
-import { loaded } from '../shared';
+import { loaded, WHOLE_LIST_PAGE_SIZE } from '../shared';
 import { SERVICE_TYPE_VIEW, ServiceTypeView, ViewableService } from './service-type-view';
 import { newestVersion, sortedVersions } from './service-versions';
 
@@ -37,7 +37,12 @@ export class ServiceStore<T extends ViewableService = ViewableService> {
     forkJoin({
       service: this.typeView.load(this.id),
       status: this.serviceService.getServiceStatus(this.id),
-      versions: this.serviceService.getServiceVersions(this.id),
+      // The newest versions: the shell walks previous/next through them and names the current
+      // one. The console has no version list to page, so it reads the largest page rather than a
+      // window of one.
+      versions: this.serviceService
+        .getServiceVersions(this.id, 0, WHOLE_LIST_PAGE_SIZE)
+        .pipe(map((page) => page.items)),
     }),
     { service: null, status: null, versions: [] },
   );

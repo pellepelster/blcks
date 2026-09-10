@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 
 import {
   DeploymentResponse,
@@ -9,7 +9,6 @@ import {
   ServersControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { isActiveDeployment } from '../../services/service-environments';
 import {
   formatDisk,
   formatMemory,
@@ -17,6 +16,7 @@ import {
   loaded,
   ResourceListPage,
   StatusCell,
+  WHOLE_LIST_PAGE_SIZE,
 } from '../../shared';
 
 @Component({
@@ -37,7 +37,11 @@ export class ServerList {
   protected readonly data = loaded(
     forkJoin({
       servers: this.serverService.listServers(),
-      deployments: this.deploymentService.listDeployments(),
+      // What runs now, which is what the column shows. Servers are capped per environment by
+      // `solidblocks.limits`, so the rollouts naming them fit in one page.
+      deployments: this.deploymentService
+        .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true)
+        .pipe(map((page) => page.items)),
     }),
     { servers: [] as ServerResponse[], deployments: [] as DeploymentResponse[] },
   );
@@ -45,12 +49,12 @@ export class ServerList {
   protected readonly servers = computed(() => this.data.value().servers);
 
   // Deployments own the server link, so the column is derived from the active deployments
-  // pointing at each server. A list rather than one: a server is meant to carry one rollout,
+  // pointing at each server; the read asks for the active ones alone. A list rather than one: a server is meant to carry one rollout,
   // and a second one naming it is exactly what a reader of this column has to see.
   protected readonly deploymentsByServer = computed(() => {
     const byServer = new Map<string, DeploymentResponse[]>();
     for (const deployment of this.data.value().deployments) {
-      if (isActiveDeployment(deployment) && deployment.server) {
+      if (deployment.server) {
         const named = byServer.get(deployment.server.id) ?? [];
         named.push(deployment);
         byServer.set(deployment.server.id, named);

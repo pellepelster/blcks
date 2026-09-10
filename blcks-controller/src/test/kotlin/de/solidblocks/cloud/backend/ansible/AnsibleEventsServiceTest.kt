@@ -67,7 +67,7 @@ class AnsibleEventsServiceTest
             // the play-by-play of the machine being provisioned
             activityLogService
                 .logs(adminPermissions(), server.id)
-                .entries
+                .items
                 .none { it.line.contains("ansible") } shouldBe true
         }
 
@@ -79,7 +79,7 @@ class AnsibleEventsServiceTest
 
             activityLogService
                 .logs(adminPermissions(), server.id)
-                .entries
+                .items
                 .none { it.line.startsWith("ansible") } shouldBe true
         }
 

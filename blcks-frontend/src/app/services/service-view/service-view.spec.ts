@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { of, throwError } from 'rxjs';
 
 import { ServiceView } from './service-view';
+import { pageOf } from '../../shared/testing/paged';
 
 const PAGES_CONFIG = {
   type: 'pages',
@@ -199,7 +200,7 @@ describe('ServiceView', () => {
       .expectOne(
         (req) => req.method === 'GET' && req.url.endsWith('/services/1/artifacts/application-jar'),
       )
-      .flush(generations);
+      .flush(pageOf(generations));
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -251,7 +252,7 @@ describe('ServiceView', () => {
     fixture.detectChanges();
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
-      .flush([{ id: 'db-1', name: 'database-1', type: 'postgresql-standalone' }]);
+      .flush(pageOf([{ id: 'db-1', name: 'database-1', type: 'postgresql-standalone' }]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/db-1/link-variables'))
       .flush([

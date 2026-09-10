@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { DeploymentList } from './deployment-list';
 import { DeploymentResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('DeploymentList', () => {
   let httpTesting: HttpTestingController;
@@ -50,10 +51,19 @@ describe('DeploymentList', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /**
+   * Answers the list request with one page. The filtering is the backend's, so what is flushed
+   * here is what a page of active rollouts looks like.
+   */
   function flushList(deployments: DeploymentResponse[]): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .forEach((req) => req.flush(deployments));
+      .forEach((req) => req.flush(pageOf(deployments)));
+  }
+
+  /** The list request, so a test can read what it asked the backend for. */
+  function listRequest() {
+    return httpTesting.expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'));
   }
 
   it('lists deployments with their service, version and environment', () => {
@@ -63,23 +73,17 @@ describe('DeploymentList', () => {
     expect(el.textContent).toContain('default');
   });
 
-  it('hides superseded deployments, showing only the active one', () => {
-    const el = render(() =>
-      flushList([
-        deployment({ id: 'dep-old', version: 1, supersededBy: 'res2' }),
-        deployment({ id: 'dep-new', version: 2 }),
-      ]),
-    );
-    expect(el.textContent).toContain('v2');
-    expect(el.textContent).not.toContain('v1');
+  // The superseded and the deleted are left out by the backend, not here: a page of rows the
+  // reader then throws away can come back empty while there is still something to show.
+  it('asks the backend for the active rollouts alone', () => {
+    render(() => {
+      const request = listRequest();
+      expect(request.request.params.get('active')).toBe('true');
+      request.flush(pageOf([deployment({ id: 'dep-new', version: 2 })]));
+    });
   });
 
-  it('shows the empty state when only superseded deployments exist', () => {
-    const el = render(() => flushList([deployment({ supersededBy: 'res2' })]));
-    expect(el.textContent).toContain('No deployments yet');
-  });
-
-  it('shows the empty state when there are no deployments', () => {
+  it('shows the empty state when no rollout is active', () => {
     const el = render(() => flushList([]));
     expect(el.textContent).toContain('No deployments yet');
   });

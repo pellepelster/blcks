@@ -10,6 +10,7 @@ import {
   ServerTypeResponse,
   ServiceResponse,
 } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('DeploymentWizard', () => {
   let httpTesting: HttpTestingController;
@@ -92,13 +93,13 @@ describe('DeploymentWizard', () => {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
-      .flush([service]);
+      .flush(pageOf([service]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
       .flush([environment]);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush(deployments);
+      .flush(pageOf(deployments));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
       .flush([serverType]);
@@ -117,10 +118,12 @@ describe('DeploymentWizard', () => {
     (el.querySelector('.option') as HTMLButtonElement).click();
     httpTesting
       .expectOne((req) => req.url.includes('/services/svc1/versions'))
-      .flush([
-        { version: 0, timestamp: '2026-06-01T00:00:00Z' },
-        { version: 1, timestamp: '2026-06-02T00:00:00Z' },
-      ]);
+      .flush(
+        pageOf([
+          { version: 0, timestamp: '2026-06-01T00:00:00Z' },
+          { version: 1, timestamp: '2026-06-02T00:00:00Z' },
+        ]),
+      );
     fixture.detectChanges();
 
     primary(el).click(); // continue to version step (latest version pre-selected)
@@ -155,13 +158,13 @@ describe('DeploymentWizard', () => {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
-      .flush([shared]);
+      .flush(pageOf([shared]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
       .flush([environment]);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush([]);
+      .flush(pageOf([]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
       .flush([serverType]);
@@ -174,7 +177,7 @@ describe('DeploymentWizard', () => {
     (el.querySelector('.option') as HTMLButtonElement).click();
     httpTesting
       .expectOne((req) => req.url.includes('/services/svc1/versions'))
-      .flush([{ version: 0, timestamp: '2026-06-01T00:00:00Z' }]);
+      .flush(pageOf([{ version: 0, timestamp: '2026-06-01T00:00:00Z' }]));
     fixture.detectChanges();
 
     const steps = Array.from(el.querySelectorAll('.stepper-item')).map((step) => step.textContent);
@@ -186,13 +189,13 @@ describe('DeploymentWizard', () => {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
-      .flush([service, { ...service, id: 'svc2', name: 'beta' }]);
+      .flush(pageOf([service, { ...service, id: 'svc2', name: 'beta' }]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
       .flush([environment]);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush([]);
+      .flush(pageOf([]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
       .flush([serverType]);
@@ -205,11 +208,13 @@ describe('DeploymentWizard', () => {
     options[1].click();
     const beta = httpTesting.expectOne((req) => req.url.includes('/services/svc2/versions'));
 
-    beta.flush([{ version: 2, timestamp: '2026-06-02T00:00:00Z' }]);
-    alpha.flush([
-      { version: 0, timestamp: '2026-06-01T00:00:00Z' },
-      { version: 7, timestamp: '2026-06-03T00:00:00Z' },
-    ]);
+    beta.flush(pageOf([{ version: 2, timestamp: '2026-06-02T00:00:00Z' }]));
+    alpha.flush(
+      pageOf([
+        { version: 0, timestamp: '2026-06-01T00:00:00Z' },
+        { version: 7, timestamp: '2026-06-03T00:00:00Z' },
+      ]),
+    );
     fixture.detectChanges();
 
     primary(el).click(); // to the version step
@@ -311,7 +316,7 @@ describe('DeploymentWizard', () => {
     const fixture = TestBed.createComponent(DeploymentWizard);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
-      .flush([service]);
+      .flush(pageOf([service]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/environments'))
       .flush([
@@ -320,7 +325,7 @@ describe('DeploymentWizard', () => {
       ]);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush([]);
+      .flush(pageOf([]));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/server-types'))
       .flush([]);
@@ -328,7 +333,7 @@ describe('DeploymentWizard', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     (el.querySelector('.option') as HTMLButtonElement).click();
-    httpTesting.expectOne((req) => req.url.includes('/services/svc1/versions')).flush([]);
+    httpTesting.expectOne((req) => req.url.includes('/services/svc1/versions')).flush(pageOf([]));
     fixture.detectChanges();
     primary(el).click();
     fixture.detectChanges();

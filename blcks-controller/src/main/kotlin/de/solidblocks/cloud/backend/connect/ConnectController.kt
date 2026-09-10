@@ -7,7 +7,10 @@ import de.solidblocks.cloud.backend.connect.model.ConnectInfoResponse
 import de.solidblocks.cloud.backend.connect.model.ConnectRequest
 import de.solidblocks.cloud.backend.connect.model.ConnectResponse
 import de.solidblocks.cloud.backend.connect.model.toResponse
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -82,9 +86,22 @@ class ConnectController(
 
     @Operation(operationId = "listConnectDevices")
     @GetMapping(value = ["/connect/devices"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the tenant's connect devices"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<ConnectDeviceResponse> = connectService.list(principal.tenant, principal.permissions()).map { it.toResponse() }
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<ConnectDeviceResponse> =
+        connectService
+            .page(
+                tenant = principal.tenant,
+                permissions = principal.permissions(),
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+            ).toPagedResponse { it.toResponse() }
 
     @Operation(operationId = "getConnectDevice")
     @GetMapping(value = ["/connect/devices/{id}"])

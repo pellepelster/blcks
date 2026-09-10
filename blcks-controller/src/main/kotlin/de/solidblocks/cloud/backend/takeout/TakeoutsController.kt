@@ -4,6 +4,9 @@ import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.download.blobDownload
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.takeout.model.CreateTakeoutRequest
 import de.solidblocks.cloud.backend.takeout.model.TakeoutResponse
@@ -79,16 +82,25 @@ class TakeoutsController(
      */
     @Operation(operationId = "listTakeouts")
     @GetMapping(value = ["/takeouts"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the takeouts"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestParam(required = false) service: UUID?,
         @RequestParam(required = false) deployment: UUID?,
-    ): List<TakeoutResponse> =
-        when {
-            deployment != null -> takeoutService.list(DeploymentId(deployment), principal.permissions())
-            service != null -> takeoutService.list(ServiceId(service), principal.permissions())
-            else -> takeoutService.list(principal.permissions())
-        }.map { it.toResponse(takeoutService.expiresAt(it)) }
+        @RequestParam(required = false) page: Int? = null,
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<TakeoutResponse> =
+        takeoutService
+            .page(
+                permissions = principal.permissions(),
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+                service = service?.let { ServiceId(it) },
+                deployment = deployment?.let { DeploymentId(it) },
+            ).toPagedResponse { it.toResponse(takeoutService.expiresAt(it)) }
 
     /**
      * The takeout itself; the archive is served from `/takeouts/{id}`, which is why this

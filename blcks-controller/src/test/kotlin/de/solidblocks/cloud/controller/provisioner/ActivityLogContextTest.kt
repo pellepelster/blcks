@@ -28,7 +28,7 @@ class ActivityLogContextTest
         private fun entries(tenant: TenantEntity): List<ActivityLogEntity> =
             activityLogService
                 .logs(adminPermissions(), tenant.id)
-                .entries
+                .items
                 .filter { it.line.startsWith("test:") }
                 .sortedBy { it.id.uuid.toString() }
 

@@ -48,8 +48,25 @@ export function poll<T>(
   target: LoadTarget<T>,
   refresh: Observable<unknown> = EMPTY,
 ): void {
+  feed(sourceFactory, merge(timer(0, intervalMs), refresh), target);
+}
+
+/**
+ * Re-runs `sourceFactory` for every emission of `trigger` and stores the newest answer alone:
+ * `switchMap` drops a request still in flight, so the answer that lands is the one the last
+ * trigger asked for. A failed run sets `error` and the next success clears it, so a list that
+ * recovers stops showing a stale message.
+ *
+ * The shared engine of {@link poll} and the paged lists. Call it in an injection context; the
+ * subscription stops on destroy.
+ */
+export function feed<T>(
+  sourceFactory: () => Observable<T>,
+  trigger: Observable<unknown>,
+  target: LoadTarget<T>,
+): void {
   target.loading.set(true);
-  merge(timer(0, intervalMs), refresh)
+  trigger
     .pipe(
       switchMap(() =>
         sourceFactory().pipe(

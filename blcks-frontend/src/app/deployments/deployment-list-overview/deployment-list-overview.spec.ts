@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { DeploymentListOverview } from './deployment-list-overview';
 import { DeploymentResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('DeploymentListOverview', () => {
   let httpTesting: HttpTestingController;
@@ -27,7 +28,7 @@ describe('DeploymentListOverview', () => {
   function flushList(deployments: DeploymentResponse[]): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush(deployments);
+      .flush(pageOf(deployments));
   }
 
   function service(name: string, type = 'pages'): DeploymentResponse['service'] {
@@ -76,29 +77,40 @@ describe('DeploymentListOverview', () => {
     expect(el.querySelector('a[href="/deployments/add"]')?.textContent).toContain('New deployment');
   });
 
-  it('lists what runs now, not what a rollout replaced or removed', () => {
-    const el = render(() =>
-      flushList([
-        deployment(),
-        deployment({ id: '2', version: 2, supersededBy: '1' }),
-        deployment({ id: '3', version: 1, deleted: '2026-08-08T10:00:00Z' }),
-      ]),
-    );
-
-    expect(el.textContent).toContain('1 deployment');
-    expect(el.querySelector('a[href="/deployments/2"]')).toBeNull();
-    expect(el.querySelector('a[href="/deployments/3"]')).toBeNull();
+  // What runs now is what the backend answers: the overview asks for the active rollouts and
+  // draws the page it gets, rather than reading a whole history and keeping part of it.
+  it('asks for what runs now, a page at a time', () => {
+    render(() => {
+      const request = httpTesting.expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/deployments'),
+      );
+      expect(request.request.params.get('active')).toBe('true');
+      expect(request.request.params.get('pageSize')).toBe('5');
+      request.flush(pageOf([deployment()]));
+    });
   });
 
-  it('shows the newest first', () => {
+  // The count is the whole active set, not the rows on this page, so it stays right when the
+  // overview shows the first few of many.
+  it('counts every active rollout, not the rows it draws', () => {
+    const el = render(() =>
+      httpTesting
+        .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
+        .flush(pageOf([deployment()], { total: 12 })),
+    );
+
+    expect(el.textContent).toContain('12 deployments');
+  });
+
+  it('draws the rows in the order the page gives them, newest first', () => {
     const el = render(() =>
       flushList([
-        deployment({ id: '1', created: '2026-08-09T10:00:00Z' }),
         deployment({
           id: '2',
           service: service('api', 'java-spring'),
           created: '2026-08-10T10:00:00Z',
         }),
+        deployment({ id: '1', created: '2026-08-09T10:00:00Z' }),
       ]),
     );
 

@@ -3,7 +3,7 @@
   [subtitle]="t().services.list.subtitle"
   [loading]="services.loading()"
   [error]="services.error()"
-  [empty]="services.value().length === 0"
+  [empty]="services.items().length === 0"
   [errorText]="t().services.list.errorText"
   [emptyText]="t().services.list.emptyText"
 >
@@ -18,7 +18,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (service of services.value(); track service.id) {
+    @for (service of services.items(); track service.id) {
       <tr>
         <td>
           <a
@@ -34,4 +34,12 @@
       </tr>
     }
   </tbody>
+  <blcks-paginator
+    footer
+    class="d-block mt-3"
+    [page]="services.page()"
+    [pageSize]="services.pageSize()"
+    [total]="services.total()"
+    (pageChange)="services.goTo($event)"
+  />
 </blcks-resource-list-page>

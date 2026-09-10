@@ -13,6 +13,9 @@ import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.utils.RateLimitedException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.ModelConstants.modelNow
+import de.solidblocks.cloud.model.Page
+import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.TAKEOUTS
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -191,6 +194,29 @@ class TakeoutService(
     ) = repository.get(id, permissions)
 
     fun list(permissions: ResourcePermissions) = repository.list(permissions)
+
+    /**
+     * One page of the takeouts, newest first. [service] or [deployment] narrows the page to one
+     * resource; naming neither reads every takeout the permissions cover.
+     */
+    fun page(
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+        service: ServiceId? = null,
+        deployment: DeploymentId? = null,
+    ): Page<TakeoutEntity> =
+        repository.page(
+            permissions = permissions,
+            filter =
+                when {
+                    deployment != null -> TAKEOUTS.DEPLOYMENT.eq(deployment.uuid)
+                    service != null -> DEPLOYMENTS.SERVICE.eq(service.uuid)
+                    else -> null
+                },
+            page = page,
+            pageSize = pageSize,
+        )
 
     fun list(
         deployment: DeploymentId,

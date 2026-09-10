@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { ServiceDeploy } from './service-deploy';
+import { pageOf } from '../../shared/testing/paged';
 
 const ENVIRONMENTS = [
   { id: 'env-prod', resourceId: 'prod', name: 'prod', publicDefault: false },
@@ -78,7 +79,7 @@ describe('ServiceDeploy', () => {
     httpTesting.expectOne((req) => req.url.endsWith('/environments')).flush(ENVIRONMENTS);
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush(deployments);
+      .flush(pageOf(deployments));
     fixture.detectChanges();
     return el;
   }

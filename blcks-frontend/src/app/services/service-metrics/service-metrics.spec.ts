@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ServiceMetrics } from './service-metrics';
+import { pageOf } from '../../shared/testing/paged';
 
 const DEPLOYMENTS = [
   {
@@ -116,7 +117,7 @@ describe('ServiceMetrics', () => {
     fixture.detectChanges();
     // the environments first: they name the machine, and what can be drawn is read for that
     // machine rather than for the type
-    httpTesting.expectOne((req) => req.url.endsWith('/deployments')).flush(DEPLOYMENTS);
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments')).flush(pageOf(DEPLOYMENTS));
     fixture.detectChanges();
     httpTesting
       .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metric/config'))

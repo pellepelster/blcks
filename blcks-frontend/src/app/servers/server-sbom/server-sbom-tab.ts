@@ -3,9 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
-import { ServerSbomPackagePageResponse, ServersControllerService } from '../../api';
+import { ServersControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { LocalDateTimePipe, Paginator, loadOn } from '../../shared';
+import { LocalDateTimePipe, Paginator, pagedList } from '../../shared';
 import { ResourceListBody } from '../../shared/resource-list/resource-list-body';
 
 /** What the endpoint answers at most, so asking for more would only be refused down to this. */
@@ -40,22 +40,20 @@ export class ServerSbomTab {
   private readonly appliedSearch = signal('');
   private readonly searchTyped = new Subject<string>();
 
-  protected readonly page = signal(0);
-
-  /** Bumped by the refresh button, so asking for the same page again is still a new request. */
-  private readonly nonce = signal(0);
-
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
-  protected readonly pageData = signal<ServerSbomPackagePageResponse>({
-    entries: [],
-    total: 0,
-    page: 0,
-    pageSize: PAGE_SIZE,
-  });
-
-  protected readonly entries = computed(() => this.pageData().entries);
-  protected readonly total = computed(() => this.pageData().total);
+  /**
+   * The packages of the page shown. The search is read inside the request, so applying a new one
+   * and resetting to the first page is one call.
+   */
+  protected readonly packages = pagedList(
+    (page, pageSize) =>
+      this.serversService.listServerSbom(
+        this.serverId,
+        this.appliedSearch() || undefined,
+        page,
+        pageSize,
+      ),
+    { pageSize: PAGE_SIZE },
+  );
 
   /** Set once a search is in force, which is what tells the empty state which of the two it is. */
   protected readonly searching = computed(() => this.appliedSearch().length > 0);
@@ -64,28 +62,12 @@ export class ServerSbomTab {
    * When the scan behind this page was made. Read off the rows rather than from the page, because
    * only a row knows - a page with no rows was answered by no scan.
    */
-  protected readonly scannedAt = computed(() => this.entries()[0]?.reportCreated ?? null);
-
-  /** What a read is: change any part of it and another read is due. */
-  private readonly request = computed(() => ({
-    page: this.page(),
-    search: this.appliedSearch(),
-    nonce: this.nonce(),
-  }));
+  protected readonly scannedAt = computed(() => this.packages.items()[0]?.reportCreated ?? null);
 
   constructor() {
     this.searchTyped
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((term) => this.applySearch(term));
-
-    // loadOn drops the read before it, so a reader who keeps typing sees what they last asked
-    // for, whatever order the answers arrive in.
-    loadOn(
-      this.request,
-      ({ page, search }) =>
-        this.serversService.listServerSbom(this.serverId, search || undefined, page, PAGE_SIZE),
-      { loading: this.loading, error: this.loadError, value: this.pageData },
-    );
   }
 
   protected onSearchInput(term: string): void {
@@ -98,12 +80,8 @@ export class ServerSbomTab {
     this.applySearch(this.search());
   }
 
-  protected onPageChange(page: number): void {
-    this.page.set(page);
-  }
-
   protected refresh(): void {
-    this.nonce.update((value) => value + 1);
+    this.packages.refresh();
   }
 
   /** A different search is a different list, so it starts at its first page. */
@@ -112,6 +90,7 @@ export class ServerSbomTab {
       return;
     }
     this.appliedSearch.set(term);
-    this.page.set(0);
+    // A different search is a different list: back to its first page, read at once.
+    this.packages.reset();
   }
 }

@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { javaSpringRoutes } from '../java-spring.routes';
+import { pageOf } from '../../shared/testing/paged';
 
 const JAVA_SPRING_CONFIG = {
   type: 'java-spring',
@@ -58,7 +59,7 @@ describe('JavaSpringVersion', () => {
       .flush({ id: '1', name: 'my-api', type: 'java-spring', port });
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
-      .flush(versions);
+      .flush(pageOf(versions));
     harness.detectChanges();
     httpTesting
       .expectOne(
@@ -160,7 +161,7 @@ describe('JavaSpringVersion', () => {
       .forEach((req) => req.flush({ id: '1', name: 'my-api', type: 'java-spring', port: 9090 }));
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
-      .flush(VERSIONS);
+      .flush(pageOf(VERSIONS));
     await harness.fixture.whenStable();
     harness.detectChanges();
 

@@ -12,8 +12,9 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
-import de.solidblocks.cloud.backend.syft.SbomPackagePage
+import de.solidblocks.cloud.backend.syft.SbomPackageEntry
 import de.solidblocks.cloud.backend.syft.ServerSbomService
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.references.ServerTypeEntityReference
 import de.solidblocks.cloud.model.servers.ServerEntity
@@ -144,7 +145,7 @@ class ServersControllerTest {
         )
 
     companion object {
-        private val EMPTY_PAGE = SbomPackagePage(emptyList(), total = 0, page = 0, pageSize = 25)
+        private val EMPTY_PAGE = Page(emptyList<SbomPackageEntry>(), total = 0, page = 0, pageSize = 25)
 
         private val SERVER_TYPE =
             ServerTypeEntity(

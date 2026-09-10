@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { DeploymentExports, ExportsSource } from './deployment-exports';
 import { DeploymentResponse, TakeoutResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 const SERVICE = 'service-1';
 
@@ -82,14 +83,14 @@ describe('DeploymentExports', () => {
   function flushList(takeouts: TakeoutResponse[]): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/takeouts'))
-      .flush(takeouts);
+      .flush(pageOf(takeouts));
   }
 
   /** The read a service source makes to fill the button's environment menu. */
   function flushEnvironments(deployments: DeploymentResponse[] = ENVIRONMENTS): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
-      .flush(deployments);
+      .flush(pageOf(deployments));
   }
 
   function render(source: ExportsSource, respond: () => void) {
@@ -127,16 +128,18 @@ describe('DeploymentExports', () => {
       // hides exports that were taken before
       expect(request.request.params.get('service')).toBe(SERVICE);
       expect(request.request.params.has('deployment')).toBe(false);
-      request.flush([
-        takeout(),
-        takeout({
-          id: 'takeout-2',
-          resourceId: 'tko-def456',
-          deployment: PRODUCTION_DEPLOYMENT,
-          environment: 'environment-production',
-          environmentName: 'production',
-        }),
-      ]);
+      request.flush(
+        pageOf([
+          takeout(),
+          takeout({
+            id: 'takeout-2',
+            resourceId: 'tko-def456',
+            deployment: PRODUCTION_DEPLOYMENT,
+            environment: 'environment-production',
+            environmentName: 'production',
+          }),
+        ]),
+      );
     });
 
     const el = fixture.nativeElement as HTMLElement;
@@ -193,7 +196,7 @@ describe('DeploymentExports', () => {
       const request = httpTesting.expectOne((req) => req.url.endsWith('/takeouts'));
       expect(request.request.params.get('deployment')).toBe(STAGING_DEPLOYMENT);
       expect(request.request.params.has('service')).toBe(false);
-      request.flush([takeout()]);
+      request.flush(pageOf([takeout()]));
     });
     const el = fixture.nativeElement as HTMLElement;
 

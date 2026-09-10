@@ -14,7 +14,7 @@ import { PageHeader } from '../../page-header/page-header';
 import { ServiceLoader } from '../../services/editable-service';
 import { ServiceView } from '../../services/service-view/service-view';
 import { newestVersion, sortedVersions } from '../../services/service-versions';
-import { EntityOverviewPanel, loadOn, serviceTitle } from '../../shared';
+import { EntityOverviewPanel, loadOn, serviceTitle, WHOLE_LIST_PAGE_SIZE } from '../../shared';
 
 /**
  * One stored configuration version of a java-spring service, read-only. The service's own view
@@ -124,8 +124,10 @@ export class JavaSpringVersion {
         value: this.versioned,
       },
     );
-    this.serviceService.getServiceVersions(this.id).subscribe({
-      next: (versions) => {
+    // The newest versions, which is what the previous/next navigation walks. The console has no
+    // version list to page, so it reads the largest page the backend serves rather than a window.
+    this.serviceService.getServiceVersions(this.id, 0, WHOLE_LIST_PAGE_SIZE).subscribe({
+      next: ({ items: versions }) => {
         this.versions.set(sortedVersions(versions));
         this.versionsLoaded.set(true);
       },

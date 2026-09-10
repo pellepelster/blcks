@@ -23,7 +23,14 @@ export { statusTone, type EntityStatusTone, type StatusTone } from './entity-sta
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { ServiceTypeLabelPipe, serviceTypeLabel } from './service-type-label.pipe';
 export { serviceListTitle, serviceTitle } from './service-title';
-export { load, loaded, loadOn, poll, type LoadTarget } from './load';
+export { load, loaded, loadOn, poll, feed, type LoadTarget } from './load';
+export {
+  pagedList,
+  WHOLE_LIST_PAGE_SIZE,
+  type PagedList,
+  type PagedListOptions,
+  type PageEnvelope,
+} from './paged-list/paged-list';
 export { saveBlob } from './download';
 export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } from './format';
 // Charts live behind their own entry point (./charts) and are deliberately NOT

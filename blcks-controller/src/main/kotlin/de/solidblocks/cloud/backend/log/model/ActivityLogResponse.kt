@@ -3,14 +3,6 @@ package de.solidblocks.cloud.backend.log.model
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.model.toResponse
 import de.solidblocks.cloud.model.log.ActivityLogEntity
-import de.solidblocks.cloud.model.log.ActivityLogPage
-
-data class ActivityLogPageResponse(
-    val entries: List<ActivityLogResponse>,
-    val total: Long,
-    val page: Int,
-    val pageSize: Int,
-)
 
 data class ActivityLogResponse(
     val id: String,
@@ -28,14 +20,6 @@ data class ActivityLogResponse(
     val domain: NamedResourceReferenceResponse?,
     val actor: String?,
 )
-
-fun ActivityLogPage.toResponse() =
-    ActivityLogPageResponse(
-        entries = entries.map { it.toResponse() },
-        total = total,
-        page = page,
-        pageSize = pageSize,
-    )
 
 fun ActivityLogEntity.toResponse() =
     ActivityLogResponse(

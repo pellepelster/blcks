@@ -9,6 +9,7 @@ import {
 import { ErrorMessageResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { formatBytes } from '../../shared/format';
+import { WHOLE_LIST_PAGE_SIZE } from '../../shared/paged-list/paged-list';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 import { optionTitle } from '../wizard-form';
@@ -148,16 +149,20 @@ export class ArtifactUpload implements OnInit {
       return;
     }
     this.loading.set(true);
-    this.artifacts.listServiceArtifacts(this.serviceId(), this.option().artifactType).subscribe({
-      next: (artifacts) => {
-        this.generations.set(artifacts);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadFailed.set(true);
-        this.loading.set(false);
-      },
-    });
+    // The newest generations alone: the picker offers what a rollout would use, and an older
+    // generation is reached from the service's own artifact history.
+    this.artifacts
+      .listServiceArtifacts(this.serviceId(), this.option().artifactType, 0, WHOLE_LIST_PAGE_SIZE)
+      .subscribe({
+        next: ({ items: artifacts }) => {
+          this.generations.set(artifacts);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.loadFailed.set(true);
+          this.loading.set(false);
+        },
+      });
   }
 }
 

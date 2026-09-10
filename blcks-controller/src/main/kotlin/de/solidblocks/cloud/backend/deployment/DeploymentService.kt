@@ -29,6 +29,7 @@ import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.utils.EntityNotFoundException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
@@ -96,6 +97,26 @@ class DeploymentService(
     }
 
     fun list(permissions: ResourcePermissions): List<DeploymentEntity> = deploymentsRepository.list(permissions)
+
+    /**
+     * One page of the tenant's deployments, newest first.
+     *
+     * [activeOnly] keeps what each service runs now and leaves out the superseded and the deleted.
+     * The filter belongs here rather than in the reader: a page of rows that the reader then throws
+     * away is a page that can come back empty while there is still something to show.
+     */
+    fun page(
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+        activeOnly: Boolean,
+    ): Page<DeploymentEntity> =
+        deploymentsRepository.page(
+            permissions = permissions,
+            filter = if (activeOnly) DeploymentsRepository.ACTIVE else null,
+            page = page,
+            pageSize = pageSize,
+        )
 
     /** Every deployment the service ever had, superseded ones included. */
     fun list(

@@ -88,10 +88,10 @@ class DeploymentsControllerTest
                     deploymentOnly = null,
                 )
 
-            page.lines shouldHaveSize 1
-            page.lines.single().message shouldBe "Started"
+            page.items shouldHaveSize 1
+            page.items.single().message shouldBe "Started"
             // the record's own word, not the level its priority would have named
-            page.lines.single().level shouldBe LogLevel.error
+            page.items.single().level shouldBe LogLevel.error
             page.page shouldBe 0
             page.pageSize shouldBe DeploymentLogsService.DEFAULT_PAGE_SIZE
             // the end the following pages hand back

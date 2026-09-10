@@ -29,6 +29,21 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
                 )
         }
 
+    /**
+     * One paged read: the count of everything that matches, and the window the caller asked for.
+     *
+     * [count] and [window] must run the same filter, and [window] must order by something total, or
+     * two reads of one page can answer different rows. Both are passed in rather than built here,
+     * because every table joins its own way; this holds only the arithmetic, so an offset is never
+     * computed twice from the same page in two places.
+     */
+    protected fun <T> pageOf(
+        page: Int,
+        pageSize: Int,
+        count: () -> Int,
+        window: (limit: Int, offset: Int) -> List<T>,
+    ): Page<T> = Page(window(pageSize, page * pageSize), count().toLong(), page, pageSize)
+
     companion object {
         /** The condition restricting a row to what [permissions] cover. */
         fun createPermissionConditions(

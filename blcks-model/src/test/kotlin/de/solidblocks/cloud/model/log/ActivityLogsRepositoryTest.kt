@@ -105,7 +105,7 @@ class ActivityLogsRepositoryTest
             entry.resourceGroup.shouldBeNull()
 
             // Filed under its tenant alone, a domain's own log came back empty.
-            repository.list(adminPermissions(), domain.id, 0, 10).entries.map { it.line } shouldBe listOf("domain created")
+            repository.list(adminPermissions(), domain.id, 0, 10).items.map { it.line } shouldBe listOf("domain created")
         }
 
         @Test
@@ -128,7 +128,7 @@ class ActivityLogsRepositoryTest
             repository.log(artifact, ActivityLogSeverity.info, "artifact uploaded", actor = null)
             repository.log(takeout, ActivityLogSeverity.info, "takeout requested", actor = null)
 
-            repository.list(adminPermissions(), fixture.service.id, 0, 10).entries.map { it.line } shouldBe
+            repository.list(adminPermissions(), fixture.service.id, 0, 10).items.map { it.line } shouldBe
                 listOf("takeout requested", "artifact uploaded")
         }
 
@@ -152,7 +152,7 @@ class ActivityLogsRepositoryTest
             val page = repository.list(adminPermissions(), tenant.id, 0, 10)
 
             page.total shouldBe 2
-            page.entries.map { it.line } shouldBe listOf("second", "first")
+            page.items.map { it.line } shouldBe listOf("second", "first")
         }
 
         @Test
@@ -161,14 +161,14 @@ class ActivityLogsRepositoryTest
             val otherTenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             repository.log(tenant, ActivityLogSeverity.info, "scoped", actor = null)
 
-            repository.list("srn:*:${tenant.name.name}:*:*:*".parsePermissions(), tenant.id, 0, 10).entries shouldHaveSize 1
+            repository.list("srn:*:${tenant.name.name}:*:*:*".parsePermissions(), tenant.id, 0, 10).items shouldHaveSize 1
             repository
                 .list(
                     "srn:*:${otherTenant.name.name}:*:*:*".parsePermissions(),
                     tenant.id,
                     0,
                     10,
-                ).entries shouldHaveSize 0
+                ).items shouldHaveSize 0
         }
 
         @Test
@@ -177,7 +177,7 @@ class ActivityLogsRepositoryTest
             val id = repository.log(tenant, ActivityLogSeverity.info, "logged", actor = null)
             val entry = repository.get(id, adminPermissions()).shouldNotBeNull()
 
-            repository.list(adminPermissions(), tenant.id, 0, 10, since = entry.timestamp).entries shouldHaveSize 1
+            repository.list(adminPermissions(), tenant.id, 0, 10, since = entry.timestamp).items shouldHaveSize 1
             repository
                 .list(
                     adminPermissions(),
@@ -185,7 +185,7 @@ class ActivityLogsRepositoryTest
                     0,
                     10,
                     since = entry.timestamp.plusSeconds(60),
-                ).entries shouldHaveSize 0
+                ).items shouldHaveSize 0
         }
 
         /**
@@ -213,12 +213,12 @@ class ActivityLogsRepositoryTest
             // the service's own line, which happened in no environment at all
             repository.log(fixture.service, ActivityLogSeverity.info, "service created", actor = null)
 
-            repository.list(adminPermissions(), fixture.service.id, 0, 10).entries.map { it.line } shouldBe
+            repository.list(adminPermissions(), fixture.service.id, 0, 10).items.map { it.line } shouldBe
                 listOf("service created", "rolled out there", "rolled out here")
 
             repository
                 .list(adminPermissions(), fixture.service.id, 0, 10, environment = fixture.environment.id)
-                .entries
+                .items
                 .map { it.line } shouldBe listOf("rolled out here")
 
             // narrowing and not replacing the id: the other service in the same environment is
@@ -226,7 +226,7 @@ class ActivityLogsRepositoryTest
             val elsewhere = modelTestbed.serviceFixture()
             repository
                 .list(adminPermissions(), elsewhere.service.id, 0, 10, environment = fixture.environment.id)
-                .entries
+                .items
                 .shouldBeEmpty()
         }
 
@@ -239,11 +239,11 @@ class ActivityLogsRepositoryTest
 
             val firstPage = repository.list(adminPermissions(), tenant.id, 0, 2)
             firstPage.total shouldBe 3
-            firstPage.entries.map { it.line } shouldBe listOf("third", "second")
+            firstPage.items.map { it.line } shouldBe listOf("third", "second")
 
             val secondPage = repository.list(adminPermissions(), tenant.id, 1, 2)
             secondPage.total shouldBe 3
-            secondPage.entries.map { it.line } shouldBe listOf("first")
+            secondPage.items.map { it.line } shouldBe listOf("first")
         }
 
         @Test
@@ -298,7 +298,7 @@ class ActivityLogsRepositoryTest
 
             val page = repository.list(adminPermissions(), tenant.id, 0, 10)
 
-            page.entries.map { it.line } shouldBe
+            page.items.map { it.line } shouldBe
                 listOf("deleting server", "creating server", "creating disk", "attaching disk")
         }
 
@@ -313,7 +313,7 @@ class ActivityLogsRepositoryTest
             val page = repository.list(adminPermissions(), tenant.id, 0, 10)
 
             page.total shouldBe 1
-            page.entries shouldHaveSize 3
+            page.items shouldHaveSize 3
         }
 
         @Test
@@ -332,12 +332,12 @@ class ActivityLogsRepositoryTest
 
             // A long running operation logs its start once and its steps for minutes afterwards, so
             // a poller asking for "everything since" must still get the entry they nest under.
-            repository.list(adminPermissions(), tenant.id, 0, 10, since = childTimestamp).entries.map { it.line } shouldBe
+            repository.list(adminPermissions(), tenant.id, 0, 10, since = childTimestamp).items.map { it.line } shouldBe
                 listOf("creating server", "creating disk")
 
             repository
                 .list(adminPermissions(), tenant.id, 0, 10, since = childTimestamp.plusSeconds(60))
-                .entries
+                .items
                 .shouldBeEmpty()
         }
 
@@ -367,7 +367,7 @@ class ActivityLogsRepositoryTest
 
             // The sub-entry is the only one recorded against the server, so matching roots alone
             // would drop it from the server's log entirely.
-            repository.list(adminPermissions(), server.id, 0, 10).entries.map { it.line } shouldBe
+            repository.list(adminPermissions(), server.id, 0, 10).items.map { it.line } shouldBe
                 listOf("applying environment", "creating disk")
         }
 

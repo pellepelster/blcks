@@ -18,9 +18,9 @@
 </div>
 
 <blcks-resource-list-body
-  [loading]="loading()"
-  [error]="loadError()"
-  [empty]="entries().length === 0"
+  [loading]="logs.loading()"
+  [error]="logs.error()"
+  [empty]="logs.items().length === 0"
   [errorText]="t().activityLog.list.errorText"
   [emptyText]="t().activityLog.list.emptyText"
 >
@@ -54,9 +54,9 @@
   <blcks-paginator
     footer
     class="d-block mt-3"
-    [page]="page()"
-    [pageSize]="pageData().pageSize"
-    [total]="total()"
-    (pageChange)="onPageChange($event)"
+    [page]="logs.page()"
+    [pageSize]="logs.pageSize()"
+    [total]="logs.total()"
+    (pageChange)="logs.goTo($event)"
   />
 </blcks-resource-list-body>

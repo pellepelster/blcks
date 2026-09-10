@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { pagesRoutes } from './pages.routes';
+import { pageOf } from '../shared/testing/paged';
 
 const PAGES_CONFIG = {
   type: 'pages',
@@ -118,7 +119,7 @@ describe('pages service view', () => {
     // the header's deploy action rolls out the newest stored version, so it reads the history
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
-      .flush([{ version: 1, created: '2026-08-09T11:00:00Z' }]);
+      .flush(pageOf([{ version: 1, created: '2026-08-09T11:00:00Z' }]));
   }
 
   it('shows title, summary and tabs, redirecting to the configuration tab', async () => {

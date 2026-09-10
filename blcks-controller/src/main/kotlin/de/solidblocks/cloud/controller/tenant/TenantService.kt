@@ -14,6 +14,7 @@ import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ModelConstants.DEFAULT_RESOURCE_GROUP_NAME
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -211,6 +212,13 @@ class TenantService(
     }
 
     fun list(permissions: ResourcePermissions): List<TenantEntity> = repository.list(permissions)
+
+    /** One page of the tenants of the installation, by name. */
+    fun page(
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<TenantEntity> = repository.page(permissions, filter = null, page = page, pageSize = pageSize)
 
     @PostConstruct
     fun createJobs() = jobManager.createJobsForExisting("tenant", { repository.list(adminPermissions()) }, ::createJobs)

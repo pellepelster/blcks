@@ -93,8 +93,9 @@ class ArtifactsControllerTest
             controller.upload(tenantPrincipal(tenant), id, name, jar("second"))
 
             val listed = controller.list(tenantPrincipal(tenant), id, name)
-            listed shouldHaveSize 2
-            listed.map { it.generation } shouldBe listOf(2, 1)
+            listed.items shouldHaveSize 2
+            listed.total shouldBe 2
+            listed.items.map { it.generation } shouldBe listOf(2, 1)
         }
 
         @Test
@@ -232,7 +233,7 @@ class ArtifactsControllerTest
 
             controller.delete(tenantPrincipal(tenant), UUID.fromString(artifact.id))
 
-            controller.list(tenantPrincipal(tenant), id, name).shouldBeEmpty()
+            controller.list(tenantPrincipal(tenant), id, name).items.shouldBeEmpty()
         }
 
         @Test
@@ -255,7 +256,7 @@ class ArtifactsControllerTest
         private fun artifactLines(service: UUID) =
             activityLogService
                 .logs(adminPermissions(), ServiceId(service))
-                .entries
+                .items
                 .map { it.line }
                 .filter { it.startsWith("artifact") }
 

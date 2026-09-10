@@ -70,7 +70,7 @@ class ActivityLogControllerTest
 
             page.page shouldBe 0
             page.pageSize shouldBe 1
-            page.entries.size shouldBe 1
+            page.items.size shouldBe 1
         }
 
         @Test

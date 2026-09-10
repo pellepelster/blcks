@@ -1,17 +1,12 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Component, computed, effect, inject, input, output } from '@angular/core';
 
-import {
-  ActivityLogControllerService,
-  ActivityLogPageResponse,
-  ActivityLogResponse,
-} from '../../api';
+import { ActivityLogControllerService, ActivityLogResponse } from '../../api';
 import { Translations } from '../../i18n';
 import {
   EnvironmentPicker,
   PickableEnvironment,
 } from '../../services/environment-picker/environment-picker';
-import { LocalDateTimePipe, Paginator, poll } from '../../shared';
+import { LocalDateTimePipe, Paginator, pagedList } from '../../shared';
 import { ResourceListBody } from '../../shared/resource-list/resource-list-body';
 
 const PAGE_SIZE = 50;
@@ -79,17 +74,26 @@ export class ActivityLog {
    */
   private readonly environment = computed(() => this.selectedEnvironment() || undefined);
 
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
-  protected readonly page = signal(0);
-  protected readonly pageData = signal<ActivityLogPageResponse>({
-    entries: [],
-    total: 0,
-    page: 0,
-    pageSize: PAGE_SIZE,
-  });
-
-  protected readonly entries = computed(() => this.pageData().entries);
+  /**
+   * The entries of the page shown. Polled rather than loaded: the log grows while the page is
+   * open. The scope and the chosen environment are read inside the request, so changing either is
+   * a reset rather than a second wiring.
+   */
+  protected readonly logs = pagedList(
+    (page, pageSize) => {
+      const entityId = this.entityId();
+      return entityId === undefined
+        ? this.activityLogService.listTenantActivityLog(page, pageSize)
+        : this.activityLogService.listActivityLog(
+            entityId,
+            page,
+            pageSize,
+            undefined,
+            this.environment(),
+          );
+    },
+    { pageSize: PAGE_SIZE, pollMs: REFRESH_INTERVAL_MS },
+  );
 
   /**
    * A parent always precedes its sub-entries, so one pass over the page is enough. A root's
@@ -97,33 +101,17 @@ export class ActivityLog {
    */
   protected readonly rows = computed(() => {
     const depths = new Map<string, number>();
-    return this.entries().map((entry) => {
+    return this.logs.items().map((entry) => {
       const depth = entry.parent == null ? 0 : (depths.get(entry.parent) ?? 0) + 1;
       depths.set(entry.id, depth);
       return { entry, depth };
     });
   });
-  protected readonly total = computed(() => this.pageData().total);
-
-  /** A page change and the refresh button both ask for the next read now, not on the next tick. */
-  private readonly reload = new Subject<void>();
 
   /** What the picker stood at when it was last seen; [FIRST_RUN] until it has been. */
   private lastEnvironment: string | undefined | typeof FIRST_RUN = FIRST_RUN;
 
-  /**
-   * The log grows while the page is open, so it is polled rather than loaded. Started here rather
-   * than in `ngOnInit`, which is no injection context: the first read is a timer emission and
-   * lands after the pass that binds [entityId].
-   */
   constructor() {
-    poll(
-      () => this.read(),
-      REFRESH_INTERVAL_MS,
-      { loading: this.loading, error: this.loadError, value: this.pageData },
-      this.reload,
-    );
-
     // A different environment is a different log, so it is read at once and from its first page
     // rather than from whichever page the previous one was on. Not on the first run: the poll's
     // own first tick reads that one, and a second read of it would only be a wasted request.
@@ -133,37 +121,13 @@ export class ActivityLog {
       this.lastEnvironment = environment;
 
       if (changed) {
-        this.page.set(0);
-        this.reload.next();
+        this.logs.reset();
       }
     });
   }
 
-  /**
-   * The scoped endpoint when there is a scope, the tenant-wide one when there is not. The
-   * chosen environment narrows the scoped read; the tenant-wide one takes no environment,
-   * because nothing there offers one to pick.
-   */
-  private read() {
-    const entityId = this.entityId();
-    return entityId === undefined
-      ? this.activityLogService.listTenantActivityLog(this.page(), PAGE_SIZE)
-      : this.activityLogService.listActivityLog(
-          entityId,
-          this.page(),
-          PAGE_SIZE,
-          undefined,
-          this.environment(),
-        );
-  }
-
-  protected onPageChange(page: number): void {
-    this.page.set(page);
-    this.reload.next();
-  }
-
   protected refresh(): void {
-    this.reload.next();
+    this.logs.refresh();
   }
 
   /** The severity in the reader's language; one the catalog has not learned yet reads as it is. */

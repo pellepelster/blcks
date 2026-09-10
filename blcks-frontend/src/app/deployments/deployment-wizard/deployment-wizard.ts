@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 
 import {
   DeploymentResponse,
@@ -18,13 +18,13 @@ import {
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { isActiveDeployment } from '../../services/service-environments';
 import { newestVersion } from '../../services/service-versions';
 import {
   LocalDateTimePipe,
   RequestState,
   ServerTypePicker,
   ServiceTypeLabelPipe,
+  WHOLE_LIST_PAGE_SIZE,
   WizardShell,
   loaded,
   stepNav,
@@ -84,9 +84,13 @@ export class DeploymentWizard {
     serverTypes: ServerTypeResponse[];
   }>(
     forkJoin({
-      services: this.servicesService.list(),
+      // The wizard picks out of the whole list rather than paging it, so it asks for the largest
+      // page the backend serves. A tenant past that many services picks out of the first page.
+      services: this.servicesService.list(0, WHOLE_LIST_PAGE_SIZE).pipe(map((page) => page.items)),
       environments: this.environmentsService.listEnvironments(),
-      deployments: this.deploymentService.listDeployments(),
+      deployments: this.deploymentService
+        .listDeployments(0, WHOLE_LIST_PAGE_SIZE, true)
+        .pipe(map((page) => page.items)),
       serverTypes: this.serversService.listServerTypes(),
     }),
     { services: [], environments: [], deployments: [], serverTypes: [] },
@@ -102,6 +106,8 @@ export class DeploymentWizard {
    * The active deployment of the chosen service/environment pair. When it exists the
    * service stays on that deployment's server, so the server step is display-only;
    * the server type chooser appears only on the first deployment of the pair.
+   *
+   * Every deployment read here is already an active one, because the read asks for those alone.
    */
   protected readonly activeDeployment = computed(
     () =>
@@ -109,7 +115,6 @@ export class DeploymentWizard {
         .value()
         .deployments.find(
           (deployment) =>
-            isActiveDeployment(deployment) &&
             deployment.service.id === this.selectedService()?.id &&
             deployment.environment.id === this.selectedEnvironment()?.id,
         ) ?? null,
@@ -157,8 +162,10 @@ export class DeploymentWizard {
     this.versionsError.set(false);
     // a slow answer for a service the user has moved on from must not land on the new one
     const current = () => this.selectedService()?.id === service.id;
-    this.servicesService.getServiceVersions(service.id).subscribe({
-      next: (versions) => {
+    // The newest versions alone: the picker offers what a reader would roll out, and the newest
+    // is the default. An older one is reached from the service's own version history.
+    this.servicesService.getServiceVersions(service.id, 0, WHOLE_LIST_PAGE_SIZE).subscribe({
+      next: ({ items: versions }) => {
         if (!current()) {
           return;
         }

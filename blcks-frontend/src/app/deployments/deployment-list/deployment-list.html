@@ -3,7 +3,7 @@
   [subtitle]="t().deployments.list.subtitle"
   [loading]="deployments.loading()"
   [error]="deployments.error()"
-  [empty]="active().length === 0"
+  [empty]="deployments.items().length === 0"
   [errorText]="t().deployments.list.errorText"
   [emptyText]="t().deployments.list.emptyText"
 >
@@ -19,7 +19,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (deployment of active(); track deployment.id) {
+    @for (deployment of deployments.items(); track deployment.id) {
       <tr>
         <td>
           <a class="font-mono fw-semibold text-decoration-none" [routerLink]="[deployment.id]">
@@ -34,4 +34,12 @@
       </tr>
     }
   </tbody>
+  <blcks-paginator
+    footer
+    class="d-block mt-3"
+    [page]="deployments.page()"
+    [pageSize]="deployments.pageSize()"
+    [total]="deployments.total()"
+    (pageChange)="deployments.goTo($event)"
+  />
 </blcks-resource-list-page>

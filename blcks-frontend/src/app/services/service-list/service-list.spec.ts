@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { ServiceList } from './service-list';
 import { ServiceResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 function service(overrides: Partial<ServiceResponse>): ServiceResponse {
   return {
@@ -41,7 +42,7 @@ describe('ServiceList', () => {
   function flushList(services: ServiceResponse[]): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
-      .flush(services);
+      .flush(pageOf(services));
   }
 
   // the column names the environments each service runs in: the service entity's own status and

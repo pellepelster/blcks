@@ -57,9 +57,9 @@ describe('ServerSbomTab', () => {
   }
 
   /** The one read of a page, whatever query it carried. */
-  function answer(entries: ServerSbomPackageResponse[], total = entries.length, pageSize = 25) {
+  function answer(items: ServerSbomPackageResponse[], total = items.length, pageSize = 25) {
     const request = httpTesting.expectOne((req) => req.url.includes('/servers/sbom'));
-    request.flush({ entries, total, page: 0, pageSize });
+    request.flush({ items, total, page: 0, pageSize });
     return request.request;
   }
 

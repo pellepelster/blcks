@@ -80,7 +80,7 @@ describe('DeploymentView', () => {
       .match((req) => req.method === 'GET' && req.url.endsWith('/deployments/1/logs'))
       .forEach((req) =>
         req.flush({
-          lines: [],
+          items: [],
           total: 0,
           page: 0,
           pageSize: 100,

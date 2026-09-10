@@ -1,35 +1,40 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { DeploymentResponse, DeploymentsControllerService } from '../../api';
+import { DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { isActiveDeployment } from '../../services/service-environments';
 import {
   HealthCell,
+  Paginator,
   ResourceListPage,
   ServiceTypeLabelPipe,
   StatusCell,
-  loaded,
+  pagedList,
 } from '../../shared';
 
+/** How many rollouts one page holds. */
+const PAGE_SIZE = 25;
+
+/**
+ * What each service runs now, newest rollout first, a page at a time.
+ *
+ * The backend answers the active rollouts alone (`active=true`) and orders them; a superseded or
+ * deleted one is history and belongs in a service's own view. Asking for the whole list and
+ * keeping the active rows here would leave a page that can come back empty while there is still
+ * something to show.
+ */
 @Component({
   selector: 'blcks-deployment-list',
-  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell, ServiceTypeLabelPipe],
+  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell, ServiceTypeLabelPipe, Paginator],
   templateUrl: './deployment-list.html',
 })
 export class DeploymentList {
   protected readonly t = inject(Translations).messages;
 
-  protected readonly deployments = loaded<DeploymentResponse[]>(
-    inject(DeploymentsControllerService).listDeployments(),
-    [],
-  );
+  private readonly deploymentsService = inject(DeploymentsControllerService);
 
-  /** Only the current deployment of each service, newest first. */
-  protected readonly active = computed(() =>
-    this.deployments
-      .value()
-      .filter(isActiveDeployment)
-      .sort((a, b) => b.created.localeCompare(a.created)),
+  protected readonly deployments = pagedList(
+    (page, pageSize) => this.deploymentsService.listDeployments(page, pageSize, true),
+    { pageSize: PAGE_SIZE },
   );
 }

@@ -59,7 +59,7 @@ class DomainHealthCheckJobTest
             fun healthChanges() =
                 activityLogService
                     .logs(adminPermissions(), tenant.id)
-                    .entries
+                    .items
                     .filter { it.line.contains("health changed") }
 
             runCheck(domain, pointsTo = false)

@@ -54,6 +54,34 @@ in - a conversion that holds a service can only live where that service is injec
 - **An id enters a request as a `UUID`**, never as a `String` a handler parses: an unparseable one is then the
   same 400 a missing field is, answered by `ApiExceptionHandler`.
 
+## Paginated lists
+
+**A list endpoint that can grow without bound answers `PagedResponse<T>`**, the one envelope in
+`de.solidblocks.cloud.backend.model`. It carries `items`, `total`, `page` and `pageSize`, and the
+window is called `items` because the Kotlin client generator renames a field called `entries`.
+
+- `page` is 0-based, `total` counts every entry the request matches, and a page past the end is an
+  empty `items` with the same `total` rather than an error.
+- `Paging.page` and `Paging.pageSize` read the two query parameters and refuse a negative page or a
+  page size outside `1..max` with a 400. Nothing else validates them.
+- The model side is `de.solidblocks.cloud.model.Page`, which a repository or service hands around;
+  `Page.toPagedResponse { }` maps it onto the wire.
+- A repository pages in the query. `BaseRepository.pageOf` takes the count and the window so the
+  offset is computed once, and the window's `ORDER BY` must be total - a timestamp alone can tie,
+  so the id settles it, or two reads of one page answer different rows.
+- A list that cannot be paged in the query, such as one parsed out of a stored document, cuts the
+  matched list with `Page.of`.
+- The exception is `/deployments/{id}/logs`. Its answer carries the same four fields under the same
+  names plus `windowStart` and `windowEnd`, because a log grows while it is read and a page is cut
+  out of a window frozen at the first read.
+
+**Filtering that decides which rows a reader sees belongs in the query, not in the reader.** A page
+of rows the caller then discards can come back empty while there is still something to show, which
+is why `/deployments` takes `active` rather than answering the whole history.
+
+Lists that a configured limit already bounds (`solidblocks.limits`) and catalogues such as the
+server types and the providers stay plain arrays.
+
 ## Entity types
 
 **An entity's id, resource id and name are always carried in their wrapper class.

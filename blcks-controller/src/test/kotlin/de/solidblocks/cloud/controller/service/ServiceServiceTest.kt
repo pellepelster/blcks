@@ -179,7 +179,7 @@ class ServiceServiceTest
             val entry =
                 activityLogService
                     .logs(adminPermissions(), service.id)
-                    .entries
+                    .items
                     .single { it.line == "${service.logText()} deleted" }
             entry.severity shouldBe ActivityLogSeverity.warning
         }
@@ -438,7 +438,7 @@ class ServiceServiceTest
                 validatingServiceManager.afterUpdateMessages = emptyList()
             }
 
-            val entries = activityLogService.logs(adminPermissions(), service.id).entries
+            val entries = activityLogService.logs(adminPermissions(), service.id).items
             entries.map { it.line } shouldBe
                 listOf(
                     "configuration for ${service.logText()} updated to version 1",
@@ -459,7 +459,7 @@ class ServiceServiceTest
 
             serviceService.update(service.id, mapOf("image" to "nginx"), tenant.permissions)
 
-            val entries = activityLogService.logs(adminPermissions(), service.id).entries
+            val entries = activityLogService.logs(adminPermissions(), service.id).items
             entries.map { it.line } shouldBe
                 listOf(
                     "configuration for ${service.logText()} updated to version 1",

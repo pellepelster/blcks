@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { javaSpringRoutes } from './java-spring.routes';
+import { pageOf } from '../shared/testing/paged';
 
 const JAVA_SPRING_CONFIG = {
   type: 'java-spring',
@@ -83,7 +84,7 @@ describe('java-spring service view', () => {
       });
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
-      .flush(versions);
+      .flush(pageOf(versions));
     // only then does the configuration tab ask for the editor definition it renders through
     harness.detectChanges();
     httpTesting

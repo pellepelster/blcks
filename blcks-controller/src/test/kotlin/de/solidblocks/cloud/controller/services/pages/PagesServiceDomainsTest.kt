@@ -166,7 +166,7 @@ class PagesServiceDomainsTest
 
             // the page's log also holds the entries of the deployments each update triggers,
             // so only the update trees are looked at here
-            val entries = activityLogService.logs(adminPermissions(), page.id).entries
+            val entries = activityLogService.logs(adminPermissions(), page.id).items
             val subEntries = entries.filter { it.parent != null }.groupBy { it.parent }
 
             entries

@@ -107,6 +107,15 @@ open class ArtifactService(
         permissions: ResourcePermissions,
     ) = repository.list(type, scope, permissions)
 
+    /** One page of the generations of [type] for [scope], newest first. */
+    open fun <ID : EntityId> page(
+        type: ArtifactType<ID>,
+        scope: ID,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ) = repository.page(type, scope, permissions, page, pageSize)
+
     open fun get(
         id: ArtifactId,
         permissions: ResourcePermissions,

@@ -70,8 +70,8 @@
   <blcks-form-errors [errors]="errors()" />
 
   <blcks-request-state
-    [loading]="loading()"
-    [error]="loadError()"
+    [loading]="exports.loading()"
+    [error]="exports.error()"
     [errorText]="t().services.exports.errorText"
   >
     @if (takeouts().length === 0) {
@@ -129,6 +129,13 @@
           </tbody>
         </table>
       </div>
+      <blcks-paginator
+        class="d-block mt-3"
+        [page]="exports.page()"
+        [pageSize]="exports.pageSize()"
+        [total]="exports.total()"
+        (pageChange)="exports.goTo($event)"
+      />
     }
   </blcks-request-state>
 </div>

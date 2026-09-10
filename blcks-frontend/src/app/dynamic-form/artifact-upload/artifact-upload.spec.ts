@@ -7,6 +7,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ArtifactConfigurationOption, ArtifactResponse } from '../../api';
 import { ArtifactUpload } from './artifact-upload';
 import { DynamicFormModel } from '../dynamic-form-model';
+import { pageOf } from '../../shared/testing/paged';
 
 const OPTION: ArtifactConfigurationOption = {
   type: 'artifact',
@@ -66,7 +67,7 @@ describe('ArtifactUpload', () => {
     fixture.detectChanges();
     httpTesting
       .match((req) => req.url.endsWith('/services/svc-1/artifacts/application-jar'))
-      .forEach((req) => req.flush(artifacts));
+      .forEach((req) => req.flush(pageOf(artifacts)));
     fixture.detectChanges();
     return fixture;
   }

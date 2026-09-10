@@ -1,9 +1,17 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs';
 
 import { ConnectControllerService, ConnectDeviceResponse, ConnectInfoResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { CopyButton, load, loadOn, LocalDateTimePipe, RequestState } from '../../shared';
+import {
+  CopyButton,
+  load,
+  loadOn,
+  LocalDateTimePipe,
+  RequestState,
+  WHOLE_LIST_PAGE_SIZE,
+} from '../../shared';
 import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/environment-picker';
 
 /**
@@ -131,11 +139,21 @@ export class ServiceConnect {
     });
   }
 
+  /**
+   * The enrolled devices. A tenant enrols a device per machine it connects from, so the whole
+   * list is read rather than paged; past the largest page the backend serves, the first page is
+   * shown.
+   */
   private loadDevices(): void {
-    load(this.connectService.listConnectDevices(), {
-      loading: this.devicesLoading,
-      error: this.devicesError,
-      value: this.devices,
-    });
+    load(
+      this.connectService
+        .listConnectDevices(0, WHOLE_LIST_PAGE_SIZE)
+        .pipe(map((page) => page.items)),
+      {
+        loading: this.devicesLoading,
+        error: this.devicesError,
+        value: this.devices,
+      },
+    );
   }
 }

@@ -98,7 +98,7 @@ class ServicesControllerStatusTest
             val deployment = deploymentService.create(deployed.id, environment.id, null, tenant.permissions)
             seedOkStatus(entityStatusService, entityHealthService, deployment, DeploymentStatus.idle)
 
-            val listed = controller.list(tenantPrincipal(tenant)).associateBy { it.name }
+            val listed = controller.list(tenantPrincipal(tenant)).items.associateBy { it.name }
 
             val answered = listed.getValue("deployed").environmentStatus.single()
             answered.environment.name shouldBe environment.name.name

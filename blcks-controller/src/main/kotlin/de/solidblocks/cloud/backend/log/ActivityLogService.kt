@@ -5,9 +5,11 @@ import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.UserId
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.model.log.ActivityLogPage
+import de.solidblocks.cloud.model.Page
+import de.solidblocks.cloud.model.log.ActivityLogEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.log.ActivityLogsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -92,7 +94,7 @@ class ActivityLogService(
         pageSize: Int = DEFAULT_PAGE_SIZE,
         since: Instant? = null,
         environment: EnvironmentId? = null,
-    ): ActivityLogPage {
+    ): Page<ActivityLogEntity> {
         require(page >= 0) { "page must not be negative" }
         require(pageSize in 1..MAX_PAGE_SIZE) { "page size must be between 1 and $MAX_PAGE_SIZE" }
 
@@ -106,14 +108,15 @@ class ActivityLogService(
     }
 
     companion object {
-        const val DEFAULT_PAGE = 0
+        const val DEFAULT_PAGE = Paging.DEFAULT_PAGE
 
-        const val DEFAULT_PAGE_SIZE = 50
+        const val DEFAULT_PAGE_SIZE = Paging.DEFAULT_PAGE_SIZE
 
         /**
-         * The most root entries one page holds. Lower than the deployment log's bound because a
-         * root entry brings its whole sub-entry tree with it, so a page is more rows than its size.
+         * The most root entries one page holds. The shared bound: a root entry brings its whole
+         * sub-entry tree with it, so a page is more rows than its size, and the deployment log
+         * raises its own bound above this one rather than this one being lowered.
          */
-        const val MAX_PAGE_SIZE = 200
+        const val MAX_PAGE_SIZE = Paging.MAX_PAGE_SIZE
     }
 }

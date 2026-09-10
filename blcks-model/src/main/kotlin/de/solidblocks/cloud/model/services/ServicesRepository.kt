@@ -9,6 +9,7 @@ import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
@@ -100,40 +101,73 @@ class ServicesRepository(
         limit: Int?,
     ) = list(permissions, filter, limit, showDeleted = false)
 
+    private fun joins() =
+        SERVICES
+            .leftJoin(RESOURCE_GROUPS)
+            .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+            // the service's own tenant column, which fk_services_resource_group_tenant holds
+            // to its resource group's
+            .leftJoin(TENANTS)
+            .on(SERVICES.TENANT.eq(TENANTS.ID))
+            .leftJoin(entityHealthRepository.latestPerEntity(SERVICES.ID))
+            .on(DSL.trueCondition())
+            .leftJoin(entityStatusRepository.latestPerEntity(SERVICES.ID))
+            .on(DSL.trueCondition())
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+        showDeleted: Boolean,
+    ) = (if (showDeleted) DSL.noCondition() else SERVICES.DELETED.isNull)
+        .and(filter)
+        .and(
+            createPermissionConditions(
+                permissions.permissions,
+                tenants = TENANTS,
+                resourceGroups = RESOURCE_GROUPS,
+            ),
+        )
+
     fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
         showDeleted: Boolean,
     ) = dsl
-        .selectFrom(
-            SERVICES
-                .leftJoin(RESOURCE_GROUPS)
-                .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                // the service's own tenant column, which fk_services_resource_group_tenant holds
-                // to its resource group's
-                .leftJoin(TENANTS)
-                .on(SERVICES.TENANT.eq(TENANTS.ID))
-                .leftJoin(entityHealthRepository.latestPerEntity(SERVICES.ID))
-                .on(DSL.trueCondition())
-                .leftJoin(entityStatusRepository.latestPerEntity(SERVICES.ID))
-                .on(DSL.trueCondition()),
-        ).where(
-            (if (showDeleted) DSL.noCondition() else SERVICES.DELETED.isNull)
-                .and(filter)
-                .and(
-                    createPermissionConditions(
-                        permissions.permissions,
-                        tenants = TENANTS,
-                        resourceGroups = RESOURCE_GROUPS,
-                    ),
-                ),
-        ).orderBy(SERVICES.NAME.asc())
+        .selectFrom(joins())
+        .where(where(permissions, filter, showDeleted))
+        .orderBy(ORDER)
         .apply { limit?.let { this.limit(it) } }
         .fetch()
         .map {
             it.toServiceEntity(entityHealthRepository, entityStatusRepository)
         }
+
+    /** One page of the services [filter] matches, by name, in the order [ORDER] fixes. */
+    fun page(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+        page: Int,
+        pageSize: Int,
+    ): Page<ServiceEntity> {
+        val where = where(permissions, filter, showDeleted = false)
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .selectFrom(joins())
+                    .where(where)
+                    .orderBy(ORDER)
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .map { it.toServiceEntity(entityHealthRepository, entityStatusRepository) }
+            },
+        )
+    }
 
     override fun get(
         name: ServiceName,
@@ -195,6 +229,17 @@ class ServicesRepository(
     ): List<VersionedConfigurationsRepository.Version>? {
         get(id, permissions) ?: return null
         return configurationRepository.listVersions(id)
+    }
+
+    /** One page of the stored configuration versions, newest first, or null when [id] is not visible. */
+    fun pageConfigurationVersions(
+        id: ServiceId,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<VersionedConfigurationsRepository.Version>? {
+        get(id, permissions) ?: return null
+        return configurationRepository.pageVersions(id, page, pageSize)
     }
 
     data class UpdateResult(
@@ -312,4 +357,12 @@ class ServicesRepository(
             .filterNotNull()
             .map(::ServiceId)
             .toSet()
+
+    companion object {
+        /**
+         * A total order over the services, by name. A name is unique among a tenant's live
+         * services, but a page can span tenants for an admin read, so the id settles a tie.
+         */
+        private val ORDER = listOf(SERVICES.NAME.asc(), SERVICES.ID.asc())
+    }
 }

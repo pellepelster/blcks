@@ -13,6 +13,7 @@ import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.references.ARTIFACTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
@@ -93,33 +94,63 @@ class ArtifactsRepository(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-    ): List<ArtifactEntity> {
-        val joins =
-            ARTIFACTS
-                .join(SERVICES)
-                .on(ARTIFACTS.SERVICE.eq(SERVICES.ID))
-                .join(RESOURCE_GROUPS)
-                .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                .join(TENANTS)
-                .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
-
-        return dsl
-            .selectFrom(joins)
-            .where(
-                DSL
-                    .noCondition()
-                    .and(filter)
-                    .and(
-                        createPermissionConditions(
-                            permissions.permissions,
-                            tenants = TENANTS,
-                            resourceGroups = RESOURCE_GROUPS,
-                        ),
-                    ),
-            ).orderBy(ARTIFACTS.GENERATION.desc())
+    ): List<ArtifactEntity> =
+        dsl
+            .selectFrom(joins())
+            .where(where(permissions, filter))
+            .orderBy(ORDER)
             .apply { limit?.let { this.limit(it) } }
             .fetch()
             .map { it.toArtifactEntity() }
+
+    private fun joins() =
+        ARTIFACTS
+            .join(SERVICES)
+            .on(ARTIFACTS.SERVICE.eq(SERVICES.ID))
+            .join(RESOURCE_GROUPS)
+            .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+            .join(TENANTS)
+            .on(RESOURCE_GROUPS.TENANT.eq(TENANTS.ID))
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+    ) = DSL
+        .noCondition()
+        .and(filter)
+        .and(
+            createPermissionConditions(
+                permissions.permissions,
+                tenants = TENANTS,
+                resourceGroups = RESOURCE_GROUPS,
+            ),
+        )
+
+    /** One page of the generations of [type] for [scope], newest first. */
+    fun <ID : EntityId> page(
+        type: ArtifactType<ID>,
+        scope: ID,
+        permissions: ResourcePermissions,
+        page: Int,
+        pageSize: Int,
+    ): Page<ArtifactEntity> {
+        val where = where(permissions, scopeCondition(type, scope))
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .selectFrom(joins())
+                    .where(where)
+                    .orderBy(ORDER)
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .map { it.toArtifactEntity() }
+            },
+        )
     }
 
     override fun get(
@@ -188,6 +219,14 @@ class ArtifactsRepository(
         .where(scopeCondition(type, scope))
         .fetchSingle()
         .value1()!! + 1
+
+    companion object {
+        /**
+         * A total order over the generations, newest first. A generation is unique within one
+         * scope, so ordering by it alone is already total for a scoped read.
+         */
+        private val ORDER = listOf(ARTIFACTS.GENERATION.desc())
+    }
 }
 
 fun org.jooq.Record.toArtifactEntity(): ArtifactEntity {

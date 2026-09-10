@@ -3,7 +3,7 @@
   [subtitle]="subtitle()"
   [loading]="deployments.loading()"
   [error]="deployments.error()"
-  [empty]="active().length === 0"
+  [empty]="deployments.items().length === 0"
   [errorText]="t().deployments.listOverview.errorText"
   [emptyText]="t().deployments.listOverview.emptyText"
 >
@@ -20,7 +20,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (deployment of active(); track deployment.id) {
+    @for (deployment of deployments.items(); track deployment.id) {
       <tr>
         <td>
           <a

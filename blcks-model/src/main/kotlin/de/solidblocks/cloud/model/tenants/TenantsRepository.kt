@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.BaseNamedRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
@@ -58,26 +59,68 @@ class TenantsRepository(
         }
     }
 
+    private fun joins() =
+        TENANTS
+            .leftJoin(entityHealthRepository.latestPerEntity(TENANTS.ID))
+            .on(DSL.trueCondition())
+            .leftJoin(entityStatusRepository.latestPerEntity(TENANTS.ID))
+            .on(DSL.trueCondition())
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+    ) = DSL
+        .noCondition()
+        .and(filter)
+        .and(createPermissionConditions(permissions.permissions, tenants = TENANTS))
+
+    /**
+     * One page of the tenants [filter] matches, by name, in the order [ORDER] fixes. An
+     * installation-wide read, so it is paged: nothing bounds how many tenants there are.
+     */
+    fun page(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+        page: Int,
+        pageSize: Int,
+    ): Page<TenantEntity> {
+        val where = where(permissions, filter)
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .selectFrom(joins())
+                    .where(where)
+                    .orderBy(ORDER)
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .toTenantEntities(permissions)
+            },
+        )
+    }
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
     ) = dsl
-        .selectFrom(
-            TENANTS
-                .leftJoin(entityHealthRepository.latestPerEntity(TENANTS.ID))
-                .on(DSL.trueCondition())
-                .leftJoin(entityStatusRepository.latestPerEntity(TENANTS.ID))
-                .on(DSL.trueCondition()),
-        ).where(
-            DSL
-                .noCondition()
-                .and(filter)
-                .and(createPermissionConditions(permissions.permissions, tenants = TENANTS)),
-        ).orderBy(TENANTS.NAME.asc())
+        .selectFrom(joins())
+        .where(where(permissions, filter))
+        .orderBy(ORDER)
         .apply { limit?.let { this.limit(it) } }
         .fetch()
-        .map {
+        .toTenantEntities(permissions)
+
+    /**
+     * The rows as entities, breadcrumbs attached. Shared by [list] and [page] so both answer the
+     * same entity, including the batched breadcrumb reads.
+     */
+    private fun org.jooq.Result<out org.jooq.Record>.toTenantEntities(permissions: ResourcePermissions) =
+        map {
             val tenant = it.get(TENANTS.ID)!!
             TenantEntity(
                 id = TenantId(tenant),
@@ -239,5 +282,11 @@ class TenantsRepository(
     companion object {
         /** Asked for and not wiped: the tenant its destroy job works on. */
         val PENDING_DELETION: Condition = TENANTS.DELETION_REQUESTED.isNotNull.and(TENANTS.DELETED.isNull)
+
+        /**
+         * A total order over the tenants, by name. A name is unique among live tenants, but a
+         * wiped one keeps its row, so the id settles a tie.
+         */
+        private val ORDER = listOf(TENANTS.NAME.asc(), TENANTS.ID.asc())
     }
 }

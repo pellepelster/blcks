@@ -14,6 +14,7 @@ import de.solidblocks.cloud.model.BaseRepository
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
+import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
@@ -98,44 +99,73 @@ class TakeoutsRepository(
      * The one query; every accessor below narrows it with a filter. A deployment's tenant is the
      * tenant of its service and environment alike, so a takeout is read under that one tenant.
      */
+    private fun joins() =
+        TAKEOUTS
+            .join(DEPLOYMENTS)
+            .on(TAKEOUTS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
+            .join(SERVICES)
+            .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
+            .join(RESOURCE_GROUPS)
+            .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
+            .join(ENVIRONMENTS)
+            .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
+            .join(TENANTS)
+            .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
+            .leftJoin(entityStatusRepository.latestPerEntity(TAKEOUTS.ID))
+            .on(DSL.trueCondition())
+
+    private fun where(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+    ) = DSL
+        .noCondition()
+        .and(filter)
+        .and(
+            createPermissionConditions(
+                permissions.permissions,
+                tenants = TENANTS,
+                resourceGroups = RESOURCE_GROUPS,
+                environments = ENVIRONMENTS,
+            ),
+        )
+
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
         limit: Int?,
-    ): List<TakeoutEntity> {
-        val joins =
-            TAKEOUTS
-                .join(DEPLOYMENTS)
-                .on(TAKEOUTS.DEPLOYMENT.eq(DEPLOYMENTS.ID))
-                .join(SERVICES)
-                .on(DEPLOYMENTS.SERVICE.eq(SERVICES.ID))
-                .join(RESOURCE_GROUPS)
-                .on(SERVICES.RESOURCE_GROUP.eq(RESOURCE_GROUPS.ID))
-                .join(ENVIRONMENTS)
-                .on(DEPLOYMENTS.ENVIRONMENT.eq(ENVIRONMENTS.ID))
-                .join(TENANTS)
-                .on(DEPLOYMENTS.TENANT.eq(TENANTS.ID))
-                .leftJoin(entityStatusRepository.latestPerEntity(TAKEOUTS.ID))
-                .on(DSL.trueCondition())
-
-        return dsl
-            .selectFrom(joins)
-            .where(
-                DSL
-                    .noCondition()
-                    .and(filter)
-                    .and(
-                        createPermissionConditions(
-                            permissions.permissions,
-                            tenants = TENANTS,
-                            resourceGroups = RESOURCE_GROUPS,
-                            environments = ENVIRONMENTS,
-                        ),
-                    ),
-            ).orderBy(TAKEOUTS.CREATED.desc())
+    ): List<TakeoutEntity> =
+        dsl
+            .selectFrom(joins())
+            .where(where(permissions, filter))
+            .orderBy(ORDER)
             .apply { limit?.let { this.limit(it) } }
             .fetch()
             .map { it.toTakeoutEntity(entityStatusRepository) }
+
+    /** One page of the takeouts [filter] matches, newest first, in the order [ORDER] fixes. */
+    fun page(
+        permissions: ResourcePermissions,
+        filter: Condition?,
+        page: Int,
+        pageSize: Int,
+    ): Page<TakeoutEntity> {
+        val where = where(permissions, filter)
+
+        return pageOf(
+            page,
+            pageSize,
+            count = { dsl.fetchCount(joins(), where) },
+            window = { limit, offset ->
+                dsl
+                    .selectFrom(joins())
+                    .where(where)
+                    .orderBy(ORDER)
+                    .limit(limit)
+                    .offset(offset)
+                    .fetch()
+                    .map { it.toTakeoutEntity(entityStatusRepository) }
+            },
+        )
     }
 
     override fun get(
@@ -265,6 +295,12 @@ class TakeoutsRepository(
     }
 
     companion object {
+        /**
+         * A total order over the takeouts, newest first. `created` alone can tie, so the id settles
+         * it; without a total order two reads of one page can answer different rows.
+         */
+        private val ORDER = listOf(TAKEOUTS.CREATED.desc(), TAKEOUTS.ID.desc())
+
         private const val MAX_ERROR_LENGTH = 4096
     }
 }

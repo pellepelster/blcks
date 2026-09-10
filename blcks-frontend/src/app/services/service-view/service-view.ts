@@ -23,7 +23,7 @@ import {
 } from '../../dynamic-form';
 import { OPTION_TYPE } from '../../dynamic-form/wizard-form';
 import { Translations } from '../../i18n';
-import { RequestState } from '../../shared';
+import { RequestState, WHOLE_LIST_PAGE_SIZE } from '../../shared';
 
 interface ViewEntry {
   label: string;
@@ -175,8 +175,11 @@ export class ServiceView {
           continue;
         }
         this.requested.add(type);
-        this.artifacts.listServiceArtifacts(this.id, type).subscribe({
-          next: (artifacts) => this.generations.update((all) => ({ ...all, [type]: artifacts })),
+        // The newest generations, which is what a rollout picks from; the older ones are the
+        // artifact history and are not shown here.
+        this.artifacts.listServiceArtifacts(this.id, type, 0, WHOLE_LIST_PAGE_SIZE).subscribe({
+          next: ({ items: artifacts }) =>
+            this.generations.update((all) => ({ ...all, [type]: artifacts })),
           error: () => this.generations.update((all) => ({ ...all, [type]: [] })),
         });
       }
@@ -196,8 +199,10 @@ export class ServiceView {
       }
       if (!this.servicesRequested) {
         this.servicesRequested = true;
-        this.serviceService.list().subscribe({
-          next: (services) => this.services.set(services),
+        // A lookup that turns a link's service id into a name, so it reads the whole list rather
+        // than a window of it.
+        this.serviceService.list(0, WHOLE_LIST_PAGE_SIZE).subscribe({
+          next: ({ items: services }) => this.services.set(services),
           error: () => this.services.set([]),
         });
       }

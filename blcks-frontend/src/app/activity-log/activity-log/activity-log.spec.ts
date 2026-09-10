@@ -3,7 +3,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ActivityLog } from './activity-log';
-import { ActivityLogControllerService, ActivityLogPageResponse } from '../../api';
+import { ActivityLogControllerService, PagedResponseActivityLogResponse } from '../../api';
 import { Translations } from '../../i18n';
 
 describe('ActivityLog', () => {
@@ -15,7 +15,7 @@ describe('ActivityLog', () => {
   });
 
   function configure(
-    response: (page?: number, pageSize?: number) => Observable<ActivityLogPageResponse>,
+    response: (page?: number, pageSize?: number) => Observable<PagedResponseActivityLogResponse>,
   ) {
     const listTenantActivityLog = vi.fn(response);
     const listActivityLog = vi.fn(
@@ -58,16 +58,16 @@ describe('ActivityLog', () => {
   ];
 
   const page = (
-    entries: ActivityLogPageResponse['entries'],
-    total = entries.length,
-  ): ActivityLogPageResponse => ({
-    entries,
+    items: PagedResponseActivityLogResponse['items'],
+    total = items.length,
+  ): PagedResponseActivityLogResponse => ({
+    items,
     total,
     page: 0,
     pageSize: 50,
   });
 
-  const entry = (id: string, line: string): ActivityLogPageResponse['entries'][number] => ({
+  const entry = (id: string, line: string): PagedResponseActivityLogResponse['items'][number] => ({
     id,
     line,
     severity: 'info',

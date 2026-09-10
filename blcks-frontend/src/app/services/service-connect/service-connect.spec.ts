@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ServiceConnect } from './service-connect';
+import { pageOf } from '../../shared/testing/paged';
 
 const PORT = {
   name: 'postgresql',
@@ -58,7 +59,7 @@ describe('ServiceConnect', () => {
     const fixture = TestBed.createComponent(ServiceConnect);
     fixture.detectChanges();
     httpTesting.expectOne((req) => req.url.endsWith('/services/1/connect')).flush(connectInfo);
-    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush(devices);
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush(pageOf(devices));
     fixture.detectChanges();
     return fixture;
   }
@@ -159,7 +160,7 @@ describe('ServiceConnect', () => {
     fixture.detectChanges();
 
     httpTesting.expectOne((req) => req.url.endsWith('/connect/devices/device-1')).flush(null);
-    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush([]);
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush(pageOf([]));
     fixture.detectChanges();
 
     expect(text(fixture)).not.toContain('pelle-laptop');
@@ -178,7 +179,7 @@ describe('ServiceConnect', () => {
     httpTesting
       .expectOne((req) => req.url.endsWith('/services/1/connect'))
       .flush(null, { status: 500, statusText: 'error' });
-    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush([]);
+    httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush(pageOf([]));
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('Could not load');
