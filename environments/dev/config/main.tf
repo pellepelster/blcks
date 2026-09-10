@@ -7,7 +7,18 @@ locals {
   dns_zone = "blcks-test.de"
 }
 
-# The base stack owns the keycloak bootstrap admin password.
+# The instance stack owns the keycloak bootstrap admin password.
+data "terraform_remote_state" "instance" {
+  backend = "s3"
+
+  config = {
+    bucket = "blcks-dev-terraform-state"
+    key    = "environments/dev/instance/terraform.tfstate"
+    region = "eu-central-1"
+  }
+}
+
+# The base stack owns the mail domain the realm sends through.
 data "terraform_remote_state" "base" {
   backend = "s3"
 
@@ -36,7 +47,7 @@ provider "keycloak" {
   url       = var.keycloak_url
   client_id = "admin-cli"
   username  = "admin"
-  password  = data.terraform_remote_state.base.outputs.keycloak_admin_password
+  password  = data.terraform_remote_state.instance.outputs.keycloak_admin_password
 }
 
 module "blcks-keycloak" {

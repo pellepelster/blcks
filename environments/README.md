@@ -14,15 +14,27 @@ What the platform runs on. Three of them:
   roles from the [`blcks.cloud`](../blcks-ansible/ansible_collections/blcks/cloud)
   collection.
 
+Each deployed environment is more than one terraform stack, each with its own state:
+
+- **`base`** - what outlives a rebuild. In `dev` this is only the mail domain
+  ([`modules/blcks-mail`](modules/blcks-mail)); `prod` still keeps its servers here
+  too.
+- **`instance`** (`dev` only) - the servers, volumes, network, DNS records and ECR
+  repositories. Destroy and apply it as often as necessary, the mail domain in `base`
+  stays verified.
+- **`config`** - the keycloak realm, applied after the playbook. It reads the other
+  stacks' outputs through their remote state.
+
 ## Creating an environment
 
 ```sh
 mise env:dev:create     # terraform apply, then the ansible playbook
 ```
 
-The two steps also run separately - `mise env:dev:tf:base apply` and
-`mise env:dev:ansible:run` - which is what to do when only the provisioning changed.
-Both are idempotent: creating an environment that exists changes only what drifted.
+The steps also run separately - `mise env:dev:tf:base apply`,
+`mise env:dev:tf:instance apply` and `mise env:dev:ansible:run` - which is what to do
+when only the servers or only the provisioning changed. All are idempotent: creating
+an environment that exists changes only what drifted.
 
 **Beforehand:**
 
@@ -31,7 +43,7 @@ Both are idempotent: creating an environment that exists changes only what drift
   bucket and the ECR repositories (`aws/pelle/blcks-<env>/admin/*`), and the Scaleway
   keys the mail module uses.
 - **The terraform state bucket** (`blcks-<env>-terraform-state`) and, on a fresh
-  checkout, `mise env:dev:tf:base:init`.
+  checkout, `mise env:dev:tf:base:init` and `mise env:dev:tf:instance:init`.
 - **The DNS zone** the environment names (`blcks-test.de` for dev) hosted at Hetzner
   DNS. Terraform writes `@`, `*`, `logs` and `logs.internal` into it.
 
@@ -103,8 +115,11 @@ playbook never installs a static directory that has no binaries in it.
 ## Destroying one
 
 ```sh
-mise env:dev:tf:base destroy
+mise env:dev:tf:instance:destroy     # the servers, volumes and backup bucket
+mise env:dev:tf:base:destroy         # the mail domain
 ```
 
 Nothing outside terraform's state is removed: the ECR images, the S3 backup bucket's
-contents and whatever the log store still holds outlive it.
+contents and whatever the log store still holds outlive it. `env:dev:tf:instance:taint`
+and `env:dev:tf:instance:destroy:server` replace or remove only the controller, and
+keep its volume.

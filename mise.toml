@@ -187,8 +187,8 @@ env = {
 run = '''
 # the machine ships to the log store over tls on its public name, the test reads back
 # through the tunnel to its loopback port
-export BLCKS_TEST_VICTORIALOGS_INGEST_URL="$(mise run env:dev:tf -- base output -raw victorialogs_url)"
-export BLCKS_TEST_VICTORIALOGS_SIGNING_KEY="$(mise run env:dev:tf -- base output -raw victorialogs_signing_key)"
+export BLCKS_TEST_VICTORIALOGS_INGEST_URL="$(mise run env:dev:tf -- instance output -raw victorialogs_url)"
+export BLCKS_TEST_VICTORIALOGS_SIGNING_KEY="$(mise run env:dev:tf -- instance output -raw victorialogs_signing_key)"
 export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
 ./gradlew :blcks-controller:test --tests '*JavaSpringServiceHetznerIntegrationTest*'
 '''
@@ -215,7 +215,7 @@ run = """
 set -eu
 
 image="{{arg(name="image")}}"
-repository="$(terraform -chdir=environments/dev/base output -raw '{{arg(name="repository_output")}}')"
+repository="$(terraform -chdir=environments/dev/instance output -raw '{{arg(name="repository_output")}}')"
 registry="${repository%%/*}"
 # <account>.dkr.ecr.<region>.amazonaws.com
 region="$(echo "$registry" | cut -d. -f4)"
@@ -549,9 +549,10 @@ terraform -chdir="environments/prod/$stack" "$@"
 '''
 
 [tasks."env:dev:create"]
-description = "Create the dev environment from nothing: its infrastructure, then its provisioning"
+description = "Create the dev environment from nothing: its mail domain, its servers, then its provisioning"
 run = [
     "mise run env:dev:tf:base apply -input=false -auto-approve",
+    "mise run env:dev:tf:instance apply -input=false -auto-approve",
     "mise run env:dev:ansible:run",
 ]
 
@@ -563,7 +564,7 @@ run = [
 ]
 
 [tasks."env:dev:tf:base"]
-description = "Run terraform in the dev base stack"
+description = "Run terraform in the dev base stack (the mail domain)"
 usage = '''
 arg "<args>" var=#true help="arguments passed to terraform"
 '''
@@ -584,29 +585,51 @@ run = 'mise run env:prod:tf -- base init -input=false -reconfigure'
 description = "Apply the dev base stack"
 run = "mise run env:dev:tf -- base apply -input=false"
 
+[tasks."env:dev:tf:base:destroy"]
+description = "Destroy the dev base stack; the mail domain and its DNS records"
+run = "mise run env:dev:tf -- base destroy"
+
+[tasks."env:dev:tf:instance"]
+description = "Run terraform in the dev instance stack (the servers, volumes, network, DNS records and ECR repositories)"
+usage = '''
+arg "<args>" var=#true help="arguments passed to terraform"
+'''
+run = '''
+eval "set -- ${usage_args}"
+mise run env:dev:tf -- instance "$@"
+'''
+
+[tasks."env:dev:tf:instance:init"]
+description = "Initialize terraform for the dev instance stack"
+run = 'mise run env:dev:tf -- instance init -input=false -reconfigure'
+
+[tasks."env:dev:tf:instance:apply"]
+description = "Apply the dev instance stack"
+run = "mise run env:dev:tf -- instance apply -input=false"
+
 [tasks."env:prod:tf:base:apply"]
 description = "Apply the prod base stack"
 run = "mise run env:prod:tf -- base apply -input=false"
 
-[tasks."env:dev:tf:base:taint"]
+[tasks."env:dev:tf:instance:taint"]
 description = "Taint the dev server so the next apply replaces it"
-run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.blcks"
+run = "mise run env:dev:tf -- instance taint module.blcks-dev.hcloud_server.blcks"
 
-[tasks."env:dev:tf:base:taint:logs"]
+[tasks."env:dev:tf:instance:taint:logs"]
 description = "Taint the dev logs server so the next apply replaces it"
-run = "mise run env:dev:tf -- base taint module.blcks-dev.hcloud_server.logs"
+run = "mise run env:dev:tf -- instance taint module.blcks-dev.hcloud_server.logs"
 
-[tasks."env:dev:tf:base:destroy:server"]
+[tasks."env:dev:tf:instance:destroy:server"]
 description = "Destroy the dev server, keeping its volume and backups"
-run = "mise run env:dev:tf -- base destroy -target=module.blcks-dev.hcloud_server.blcks"
+run = "mise run env:dev:tf -- instance destroy -target=module.blcks-dev.hcloud_server.blcks"
 
-[tasks."env:dev:tf:base:destroy:volume"]
+[tasks."env:dev:tf:instance:destroy:volume"]
 description = "Destroy the dev server and its data volume"
-run = "mise run env:dev:tf -- base destroy -target=module.blcks-dev.hcloud_server.blcks -target=module.blcks-dev.hcloud_volume.data"
+run = "mise run env:dev:tf -- instance destroy -target=module.blcks-dev.hcloud_server.blcks -target=module.blcks-dev.hcloud_volume.data"
 
-[tasks."env:dev:tf:base:destroy"]
-description = "Destroy the dev base infrastructure"
-run = "mise run env:dev:tf -- base destroy"
+[tasks."env:dev:tf:instance:destroy"]
+description = "Destroy the dev instance stack; the servers, volumes and backup bucket, not the mail domain"
+run = "mise run env:dev:tf -- instance destroy"
 
 [tasks."env:dev:tf:config"]
 description = "Run terraform in the dev config stack"
@@ -655,6 +678,8 @@ description = "Provision the dev environment end to end"
 run = [
     "mise run env:dev:tf:base:init",
     "mise run env:dev:tf:base:apply",
+    "mise run env:dev:tf:instance:init",
+    "mise run env:dev:tf:instance:apply",
     "mise run env:dev:ansible:run",
     "mise run env:dev:tf:config:init",
     "mise run env:dev:tf:config:apply",
@@ -695,7 +720,7 @@ env = {
 run = '''
 run_cli() {
   export BLCKS_API_URL="https://api.blcks-test.de"
-  export BLCKS_TOKEN="$(terraform -chdir=environments/dev/base output -raw controller_admin_token)"
+  export BLCKS_TOKEN="$(terraform -chdir=environments/dev/instance output -raw controller_admin_token)"
   mise run admin-cli -- "$@"
 }
 run_cli

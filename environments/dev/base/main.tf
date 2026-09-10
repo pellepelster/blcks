@@ -1,15 +1,5 @@
-module "blcks-dev" {
-  source = "../../modules/blcks-env"
-
-  name   = "dev"
-  labels = { "environment" = "dev" }
-
-  databases = ["blcks", "keycloak"]
-  dns_zone  = "blcks-test.de"
-
-  output_dir = abspath("${path.root}/../../../output/environments/dev")
-}
-
+# The dev mail domain at Scaleway and its DNS records. The servers are in the
+# instance stack, so they can be rebuilt while the mail domain stays verified.
 module "blcks_dev_mail" {
   source              = "../../modules/blcks-mail"
   root_domain         = "blcks-test.de"
