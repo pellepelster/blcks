@@ -25,6 +25,12 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.time.Duration
 
 /**
+ * Long enough that two fire times computed from `now` differ by more than the millisecond a
+ * [java.util.Date] compares at, short enough not to slow the suite.
+ */
+private const val RESCHEDULE_GAP_MILLIS = 50L
+
+/**
  * The drain is what makes "the jobs are gone" true, so these run against the real scheduler: the
  * job executes on a quartz worker while the test drains it from its own thread.
  */
@@ -220,6 +226,24 @@ class JobManagerTest
 
             // What a restart does: the same job is scheduled again, and the fire must not move
             // further away every round.
+            jittered.createAndScheduleJob(tenant, CooperativeTestJob::class.java, interval = 3600)
+
+            nextFireTime(tenant, CooperativeTestJob::class.java) shouldBe first
+        }
+
+        /**
+         * The one above passes on its own whenever both calls land in the same millisecond, which
+         * is what hid the drift: the phase was measured from `now`, so the fire moved by however
+         * long the two calls were apart. This one puts a measurable gap between them.
+         */
+        @Test
+        fun `a job scheduled again later keeps the fire it already had`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            jittered.createAndScheduleJob(tenant, CooperativeTestJob::class.java, interval = 3600)
+            val first = nextFireTime(tenant, CooperativeTestJob::class.java)
+
+            Thread.sleep(RESCHEDULE_GAP_MILLIS)
             jittered.createAndScheduleJob(tenant, CooperativeTestJob::class.java, interval = 3600)
 
             nextFireTime(tenant, CooperativeTestJob::class.java) shouldBe first

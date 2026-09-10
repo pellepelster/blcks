@@ -92,6 +92,15 @@ class JobManager(
      * The first fire is moved by a phase of this job's own, so the recurring jobs of all entities
      * do not run together; see [jitterMillis]. A caller that needs work done now schedules a
      * one-shot with [scheduleOneShot], which carries no phase.
+     *
+     * A trigger that is already there is left alone, fire time and cadence both. The phase moves
+     * the first fire away from *now*, so rebuilding the trigger would move it away from the new
+     * now: the job would come due a little later every time it was scheduled again, and an entity
+     * whose jobs are rebuilt more often than its interval would never come due at all. Only the
+     * offset is stable by itself (see [jitterMillis]), not the instant it is measured from.
+     *
+     * A trigger whose interval is to change goes through [rescheduleJob], which is the one place
+     * that moves an existing fire on purpose.
      */
     fun <T : Entity<ID>, ID : EntityId> createAndScheduleJob(
         entity: T,
@@ -99,10 +108,15 @@ class JobManager(
         interval: Int,
     ) {
         afterCommitOrNow {
+            val triggerKey = TriggerKey.triggerKey(jobName(jobClazz), jobGroupName(entity))
+            if (scheduler.checkExists(triggerKey)) {
+                return@afterCommitOrNow
+            }
+
             val trigger =
                 TriggerBuilder
                     .newTrigger()
-                    .withIdentity(jobName(jobClazz), jobGroupName(entity))
+                    .withIdentity(triggerKey)
                     .startAt(Date.from(Instant.now().plusMillis(jitterMillis(entity, jobClazz, interval))))
                     .withSchedule(repeatingSchedule(interval))
 
