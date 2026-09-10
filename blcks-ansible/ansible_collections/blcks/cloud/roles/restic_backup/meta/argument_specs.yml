@@ -11,8 +11,17 @@ argument_specs:
         repository at a new path instead of failing against the old one; the
         old repository stays untouched and remains readable with the old
         password.
-      - The role may be applied multiple times per host (with different job
-        names) to run several backup jobs side by side.
+      - The role may be applied multiple times per host to run several backup
+        jobs side by side. Each job needs a name of its own, because the name
+        gives the units, the environment file and the repository path; the role
+        fails a play that applies one name twice.
+      - Each job gets the command C(/usr/local/sbin/restic-<name>), which runs
+        restic against the repository of that job alone. It is what restores one
+        job without touching the others.
+      - A backup path that holds nothing (it does not exist, or it is a
+        directory with no entries) and has a snapshot in the repository is
+        restored when the role is applied, before the timer is installed. A path
+        that holds anything is left as it is.
     options:
       restic_backup_name:
         type: str
@@ -21,16 +30,20 @@ argument_specs:
           Name of the backup job; part of the systemd unit names
           (C(restic-<name>.service/.timer)), the environment file and the
           default repository path. Lowercase letters, digits and dashes.
+      # raw, not list: the Kotlin role can only pass strings, so it hands the
+      # list over as JSON and the role decodes it. A list value coerced from a
+      # string would split on commas and take the JSON text apart.
       restic_backup_paths:
-        type: list
-        elements: path
+        type: raw
         required: true
-        description: Absolute paths to back up.
+        description:
+          - Absolute paths to back up, as a list or as the same list in JSON text.
       restic_backup_exclude:
-        type: list
-        elements: str
+        type: raw
         default: []
-        description: restic exclude patterns left out of the backup.
+        description:
+          - restic exclude patterns left out of the backup, as a list or as the
+            same list in JSON text.
       restic_backup_password:
         type: str
         required: true
@@ -90,8 +103,20 @@ argument_specs:
           the old repository with the new password.
       restic_backup_on_calendar:
         type: str
-        default: "*-*-* 03:00:00"
-        description: systemd OnCalendar expression for the backup timer.
+        default: "*-*-* 03:00:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the backup timer. Name a zone, as
+          the default does: a timer without one runs in the local time of the
+          machine.
+      restic_backup_lock_wait_seconds:
+        type: int
+        default: 3600
+        description: >-
+          How long a backup or a restore of this job waits for the other one to
+          end. The two never run together: a backup taken during a restore would
+          snapshot a directory that is half restored, and restic does not prevent
+          it (both take a shared repository lock). A wait that runs out fails the
+          command rather than waiting forever.
       restic_backup_keep_daily:
         type: int
         default: 7

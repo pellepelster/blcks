@@ -1,0 +1,38 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# restic for the {{ restic_backup_name }} backup job. It holds the repository,
+# the password, the S3 credentials and the bucket lookup of this job alone, so
+# the backup unit and a manual restore reach the same repository in the same
+# way. Every other job on this host has a command of its own.
+#
+#   {{ restic_backup_command }} snapshots
+#   {{ restic_backup_command }} restore latest --target /
+set -eu
+
+. {{ restic_backup_env_file }}
+export {{ restic_backup_environment.keys() | join(' ') }}
+
+# the binary and its option, split into words on purpose below
+restic='/usr/bin/restic -o s3.bucket-lookup={{ restic_backup_s3_bucket_lookup }}'
+
+# A backup taken while a restore runs snapshots a directory that is half
+# restored, and that snapshot is what the next restore would read. restic does
+# not prevent it: backup and restore both take a shared repository lock, and
+# only prune takes an exclusive one. So the commands that write files or
+# snapshots wait for each other, per job. The commands that only read (for
+# example snapshots and cat) take no lock and answer while a backup runs.
+case "${1:-}" in
+  backup | restore | forget | prune | init)
+    set +e
+    flock --wait {{ restic_backup_lock_wait_seconds }} --conflict-exit-code {{ restic_backup_lock_conflict_exit_code }} \
+      {{ restic_backup_lock_file }} $restic "$@"
+    status=$?
+    set -e
+    if [ "$status" -eq {{ restic_backup_lock_conflict_exit_code }} ]; then
+      echo "restic-{{ restic_backup_name }}: another backup or restore of this job held the lock for more than {{ restic_backup_lock_wait_seconds }}s" >&2
+    fi
+    exit "$status"
+    ;;
+esac
+
+exec $restic "$@"

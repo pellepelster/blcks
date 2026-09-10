@@ -19,12 +19,63 @@ Key behaviours:
 - Retention (`restic forget --prune`) runs in the same oneshot service after
   the backup, so a failing backup never expires the snapshots needed to recover
   from it.
-- The role may be applied several times per host with different
-  `restic_backup_name`s to run independent backup jobs; each job gets its own
-  environment file (`/etc/restic/<name>.env`, root-only - it holds the
-  password and the S3 credentials) and systemd units.
+- **A backup and a restore of one job never run together**: both go through
+  `/usr/local/sbin/restic-<name>`, which takes a lock of that job. restic does
+  not prevent it on its own - a backup and a restore both take a shared
+  repository lock - and a backup taken during a restore would snapshot a
+  directory that is half restored. Two different jobs still run at the same
+  time, and a command that only reads (`snapshots`, `cat`) takes no lock.
+- **A path that holds nothing is restored on apply**: when a backup path does
+  not exist, or is a directory with no entries, and the repository has a
+  snapshot of it, the role restores the latest snapshot of that path before it
+  installs the timer. A replacement machine therefore comes back with its data,
+  and no backup of an empty path is ever taken. A path that holds anything is
+  left as it is, and a path with no snapshot yet is a job that never ran.
 
-Restore manually with the same environment, e.g.
-`. /etc/restic/<name>.env && restic restore latest --target /`.
+## Several jobs on one host
+
+Apply the role once per backup job. Each job needs a `restic_backup_name` of
+its own, and then keeps its own paths, its own schedule and its own repository:
+
+```
+environment file       /etc/restic/<name>.env     (root only: password and keys)
+command                /usr/local/sbin/restic-<name>
+units                  restic-<name>.service, restic-<name>.timer
+repository path        <bucket>/restic/<name>/<sha256(password)[:16]>
+```
+
+Two jobs with one name would share all of that, and the second application
+would silently replace the first. The role therefore fails a play that applies
+one name twice to a host.
+
+```yaml
+roles:
+  - role: blcks.cloud.restic_backup
+    restic_backup_name: documents
+    restic_backup_paths: [/srv/documents]
+    restic_backup_on_calendar: "*-*-* 01:00:00 UTC"
+    # ... bucket, keys and password
+  - role: blcks.cloud.restic_backup
+    restic_backup_name: pictures
+    restic_backup_paths: [/srv/pictures]
+    restic_backup_on_calendar: "*-*-* 02:00:00 UTC"
+    # ... bucket, keys and password
+```
+
+## Restore
+
+The role restores a path that holds nothing on its own (see above). Restore
+anything else by hand.
+
+Each job installs `/usr/local/sbin/restic-<name>`, which runs restic against
+the repository of that job with the settings the backup used. Restore one job
+without touching the others:
+
+```
+sudo restic-documents snapshots
+sudo restic-documents restore latest --target /
+```
+
+Give `--target` a different directory to restore beside the live data.
 
 See `meta/argument_specs.yml` for all variables.

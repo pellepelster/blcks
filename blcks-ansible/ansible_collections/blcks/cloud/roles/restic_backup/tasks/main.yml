@@ -7,15 +7,28 @@
       the restic_backup role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
+# The Kotlin role wrapper can only pass string variables, so a caller from there
+# hands the lists over as JSON; a playbook passes plain lists.
+- name: Normalize the path lists of {{ restic_backup_name }}
+  ansible.builtin.set_fact:
+    # Trailing slashes go: restic stores a cleaned path in the snapshot, and the
+    # restore below selects the snapshot by exactly that path.
+    restic_backup_paths_normalized: >-
+      {{ ((restic_backup_paths | from_json) if restic_backup_paths is string else restic_backup_paths)
+         | map('regex_replace', '(.)/+$', '\\1') | list }}
+    restic_backup_exclude_normalized: >-
+      {{ (restic_backup_exclude | from_json) if restic_backup_exclude is string
+         else restic_backup_exclude }}
+
 - name: Ensure the restic settings for {{ restic_backup_name }} are usable
   ansible.builtin.assert:
     that:
       # the name names systemd units, files and the S3 path
       - restic_backup_name is match('^[a-z0-9][a-z0-9-]*\Z')
-      - restic_backup_paths | length > 0
+      - restic_backup_paths_normalized | length > 0
       # absolute, single-line and free of the double quotes ExecStart wraps them in
-      - restic_backup_paths | select('match', '^/[^"\n\r]*\Z') | list | length == restic_backup_paths | length
-      - restic_backup_exclude | select('match', '^[^"\n\r]+\Z') | list | length == restic_backup_exclude | length
+      - restic_backup_paths_normalized | select('match', '^/[^"\n\r]*\Z') | list | length == restic_backup_paths_normalized | length
+      - restic_backup_exclude_normalized | select('match', '^[^"\n\r]+\Z') | list | length == restic_backup_exclude_normalized | length
       # these all end up in the environment file (see
       # restic_backup_env_value_pattern in vars/main.yml for what that demands)
       - restic_backup_password is match(restic_backup_env_value_pattern)
@@ -31,71 +44,143 @@
       S3 settings and the password must be single-line values that do not start
       with whitespace or "#" and do not contain "'" or "\"
 
-- name: Install restic
-  ansible.builtin.apt:
-    name: restic
-    update_cache: true
-    cache_valid_time: 3600
+# Two jobs with the same name share the units, the environment file and the
+# repository: the second application replaces the first, and only its paths and
+# its schedule stay. The fact holds for the play, so a run that applies the role
+# twice with one name fails here instead of dropping a job without a word.
+- name: Ensure the job name {{ restic_backup_name }} is used only once on this host
+  ansible.builtin.assert:
+    that:
+      - restic_backup_name not in (restic_backup_applied_names | default([]))
+    fail_msg: >-
+      the restic backup job '{{ restic_backup_name }}' is applied more than once
+      to this host; every job needs a name of its own, because the name gives the
+      units, the environment file and the repository path
 
-- name: Ensure the restic configuration directory exists
-  ansible.builtin.file:
-    path: /etc/restic
-    state: directory
-    owner: root
-    group: root
-    mode: "0700"
+- name: Record the restic backup job {{ restic_backup_name }}
+  ansible.builtin.set_fact:
+    restic_backup_applied_names: "{{ (restic_backup_applied_names | default([])) + [restic_backup_name] }}"
 
-# Holds the repository password and the S3 credentials, so root-only.
-- name: Install the restic environment for {{ restic_backup_name }}
-  ansible.builtin.template:
-    src: restic.env.j2
-    dest: "/etc/restic/{{ restic_backup_name }}.env"
-    owner: root
-    group: root
-    mode: "0600"
-  no_log: true
+- name: Back up {{ restic_backup_name }} to restic
+  become: true
+  block:
+    - name: Install restic
+      ansible.builtin.apt:
+        name: restic
+        update_cache: true
+        cache_valid_time: 3600
 
-# cat config is the cheapest command that proves the repository exists and the
-# password opens it. It fails for "no repository yet" as well as for an
-# unreachable bucket or rejected credentials - init below tells those apart: on
-# a missing repository it initialises it, on anything else it fails the play
-# with restic's error. A changed password never hits an existing repository
-# here, because its hash moves the default repository path (see defaults).
-- name: Check whether the restic repository for {{ restic_backup_name }} exists
-  ansible.builtin.command:
-    cmd: "restic -o s3.bucket-lookup={{ restic_backup_s3_bucket_lookup }} cat config"
-  environment: "{{ restic_backup_environment }}"
-  register: restic_backup_repo_check
-  changed_when: false
-  failed_when: false
-  check_mode: false
+    - name: Ensure the restic configuration directory exists
+      ansible.builtin.file:
+        path: /etc/restic
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
 
-- name: Initialise the restic repository for {{ restic_backup_name }}
-  ansible.builtin.command:
-    cmd: "restic -o s3.bucket-lookup={{ restic_backup_s3_bucket_lookup }} init"
-  environment: "{{ restic_backup_environment }}"
-  when: restic_backup_repo_check.rc != 0
-  changed_when: true
+    # Holds the repository password and the S3 credentials, so root-only.
+    - name: Install the restic environment for {{ restic_backup_name }}
+      ansible.builtin.template:
+        src: restic.env.j2
+        dest: "{{ restic_backup_env_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
 
-- name: Install the restic backup service for {{ restic_backup_name }}
-  ansible.builtin.template:
-    src: restic-backup.service.j2
-    dest: "/etc/systemd/system/restic-{{ restic_backup_name }}.service"
-    owner: root
-    group: root
-    mode: "0644"
+    # One command per job that reaches the job's repository: the backup unit, the
+    # bootstrap below and a manual restore all go through it, so a restore cannot
+    # reach the repository with settings the backup never used.
+    - name: Install the restic command for {{ restic_backup_name }}
+      ansible.builtin.template:
+        src: restic-command.sh.j2
+        dest: "{{ restic_backup_command }}"
+        owner: root
+        group: root
+        mode: "0700"
 
-- name: Install the restic backup timer for {{ restic_backup_name }}
-  ansible.builtin.template:
-    src: restic-backup.timer.j2
-    dest: "/etc/systemd/system/restic-{{ restic_backup_name }}.timer"
-    owner: root
-    group: root
-    mode: "0644"
+    # cat config is the cheapest command that proves the repository exists and the
+    # password opens it. It fails for "no repository yet" as well as for an
+    # unreachable bucket or rejected credentials - init below tells those apart: on
+    # a missing repository it initialises it, on anything else it fails the play
+    # with restic's error. A changed password never hits an existing repository
+    # here, because its hash moves the default repository path (see defaults).
+    - name: Check whether the restic repository for {{ restic_backup_name }} exists
+      ansible.builtin.command:
+        cmd: "{{ restic_backup_command }} cat config"
+      register: restic_backup_repo_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
 
-- name: Enable and start the restic backup timer for {{ restic_backup_name }}
-  ansible.builtin.systemd:
-    name: "restic-{{ restic_backup_name }}.timer"
-    enabled: true
-    state: started
-    daemon_reload: true
+    - name: Initialise the restic repository for {{ restic_backup_name }}
+      ansible.builtin.command:
+        cmd: "{{ restic_backup_command }} init"
+      when: restic_backup_repo_check.rc != 0
+      changed_when: true
+
+    # A path that holds nothing is a path whose data is gone: a replacement
+    # machine, a new volume, a directory somebody emptied. When the repository has
+    # a snapshot of such a path, the machine gets its data back here, before the
+    # timer can take a backup of the empty path. A path that holds anything is
+    # never touched.
+    - name: Find the backup paths of {{ restic_backup_name }} that hold nothing
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          for path in {{ restic_backup_paths_normalized | map('quote') | join(' ') }}; do
+            if [ ! -e "$path" ] || { [ -d "$path" ] && [ -z "$(ls -A "$path")" ]; }; then
+              printf '%s\n' "$path"
+            fi
+          done
+      register: restic_backup_empty_paths
+      changed_when: false
+      check_mode: false
+
+    # An empty path with no snapshot is a job that never ran, not a loss: restic
+    # fails "restore latest" with no matching snapshot, so ask before restoring.
+    - name: Look for a snapshot of the empty backup paths of {{ restic_backup_name }}
+      ansible.builtin.command:
+        cmd: '{{ restic_backup_command }} snapshots --json --latest 1 --path "{{ item }}"'
+      loop: "{{ restic_backup_empty_paths.stdout_lines }}"
+      register: restic_backup_path_snapshots
+      changed_when: false
+      check_mode: false
+
+    # --path selects the latest snapshot that backed up this path, --include keeps
+    # the restore to that path: a job of several paths restores the empty ones and
+    # leaves the others as they are.
+    - name: Restore the empty backup paths of {{ restic_backup_name }}
+      ansible.builtin.command:
+        cmd: '{{ restic_backup_command }} restore latest --target / --path "{{ item.item }}" --include "{{ item.item }}"'
+      loop: "{{ restic_backup_path_snapshots.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item | default('') }}"
+      when: (item.stdout | from_json | length) > 0
+      changed_when: true
+
+    - name: Install the restic backup service for {{ restic_backup_name }}
+      ansible.builtin.template:
+        src: restic-backup.service.j2
+        dest: "/etc/systemd/system/{{ restic_backup_unit }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install the restic backup timer for {{ restic_backup_name }}
+      ansible.builtin.template:
+        src: restic-backup.timer.j2
+        dest: "/etc/systemd/system/{{ restic_backup_unit }}.timer"
+        owner: root
+        group: root
+        mode: "0644"
+      register: restic_backup_timer_file
+
+    # A timer that is already running keeps the schedule it started with, so a
+    # changed OnCalendar only applies after a restart of the timer unit.
+    - name: Enable and start the restic backup timer for {{ restic_backup_name }}
+      ansible.builtin.systemd:
+        name: "{{ restic_backup_unit }}.timer"
+        enabled: true
+        state: "{{ 'restarted' if restic_backup_timer_file.changed else 'started' }}"
+        daemon_reload: true

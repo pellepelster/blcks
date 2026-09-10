@@ -21,8 +21,10 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
   PostgreSQL instance from the PGDG apt repository, with optional encrypted
   pgBackRest backups to S3.
 - [`restic_backup`](roles/restic_backup/README.md) - scheduled, encrypted
-  restic file backups to S3; a changed encryption password lands in a fresh
-  repository via a password-hash segment in the repository path.
+  restic file backups to S3, one job per application of the role; a job restores
+  a backup path that holds nothing when it is applied, and a changed encryption
+  password lands in a fresh repository via a password-hash segment in the
+  repository path.
 - [`vector_controller`](roles/vector_controller/README.md) - Vector as a quadlet
   container on the controller, shipping caddy's access logs to VictoriaLogs.
 - [`vector_service`](roles/vector_service/README.md) - Vector installed natively
