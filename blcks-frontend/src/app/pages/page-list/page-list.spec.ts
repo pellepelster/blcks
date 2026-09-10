@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { PageList } from './page-list';
 import { PageListResponse, ServiceEnvironmentStatusResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 /**
  * What the one environment of a deployed page reports. A page takes no health readings, so the
@@ -54,7 +55,9 @@ describe('PageList', () => {
   }
 
   function flushList(pages: PageListResponse[]): void {
-    httpTesting.expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages')).flush(pages);
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages'))
+      .flush(pageOf(pages));
   }
 
   // the column names the environments the page is deployed in; a page takes no health readings,

@@ -64,6 +64,9 @@ window is called `items` because the Kotlin client generator renames a field cal
   empty `items` with the same `total` rather than an error.
 - `Paging.page` and `Paging.pageSize` read the two query parameters and refuse a negative page or a
   page size outside `1..max` with a 400. Nothing else validates them.
+- Both parameters carry an `@Parameter` that states the endpoint's own default and ceiling, because
+  the ceilings differ: 200 for a list of rows, 25 for the SBOM packages, 500 for a deployment log.
+  A caller reads them off the published spec rather than guessing.
 - The model side is `de.solidblocks.cloud.model.Page`, which a repository or service hands around;
   `Page.toPagedResponse { }` maps it onto the wire.
 - A repository pages in the query. `BaseRepository.pageOf` takes the count and the window so the
@@ -81,6 +84,9 @@ is why `/deployments` takes `active` rather than answering the whole history.
 
 Lists that a configured limit already bounds (`solidblocks.limits`) and catalogues such as the
 server types and the providers stay plain arrays.
+
+`ControllerConventionsTest` holds both halves of this over every controller: an endpoint that
+answers a page takes `page` and `pageSize`, and an endpoint that takes them answers a page.
 
 ## Entity types
 

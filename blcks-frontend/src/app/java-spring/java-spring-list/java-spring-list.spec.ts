@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { JavaSpringList } from './java-spring-list';
 import { JavaSpringResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('JavaSpringList', () => {
   let httpTesting: HttpTestingController;
@@ -63,7 +64,7 @@ describe('JavaSpringList', () => {
   function flushList(services: JavaSpringResponse[]): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/services/java-spring'))
-      .forEach((req) => req.flush(services));
+      .forEach((req) => req.flush(pageOf(services)));
   }
 
   // the columns name the environments the service runs in, not the service entity's own status

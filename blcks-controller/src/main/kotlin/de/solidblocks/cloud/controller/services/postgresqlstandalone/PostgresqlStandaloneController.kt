@@ -2,7 +2,10 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.status.EntityStatusService
@@ -30,6 +33,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -69,17 +73,36 @@ class PostgresqlStandaloneController(
 ) {
     @Operation(operationId = "listPostgresqlStandaloneServices")
     @GetMapping(value = ["/services/postgresql-standalone"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the tenant's PostgreSQL services"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<PostgresqlStandaloneListResponse> {
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
+        @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<PostgresqlStandaloneListResponse> {
         val permissions = principal.permissions()
         // one read for the whole list rather than a lookup per row; the endpoints and the passwords
         // are read by [get] alone, so the list decrypts nothing
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
-            .listByType(principal.tenant, PostgresqlStandaloneService.TYPE, permissions)
-            .map {
+            .page(
+                tenant = principal.tenant,
+                permissions = permissions,
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+                type = PostgresqlStandaloneService.TYPE,
+            ).toPagedResponse {
                 it.toListResponse(
                     // the version is configuration, which the entity does not carry
                     version = PostgresqlStandaloneServiceConfig.from(serviceService.getConfiguration(it.id, permissions).orEmpty()).version,

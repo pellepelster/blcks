@@ -1,13 +1,22 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { JavaSpringControllerService, JavaSpringResponse } from '../../api';
+import { JavaSpringControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { ResourceListPage, ServiceEnvironmentsCell, loaded, serviceListTitle } from '../../shared';
+import {
+  Paginator,
+  ResourceListPage,
+  ServiceEnvironmentsCell,
+  pagedList,
+  serviceListTitle,
+} from '../../shared';
+
+/** How many services one page holds. */
+const PAGE_SIZE = 25;
 
 @Component({
   selector: 'blcks-java-spring-list',
-  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell],
+  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell, Paginator],
   templateUrl: './java-spring-list.html',
 })
 export class JavaSpringList {
@@ -17,8 +26,10 @@ export class JavaSpringList {
   /** "javaSpring services", named the way a reader knows the type. */
   protected readonly title = computed(() => serviceListTitle(this.translations, 'java-spring'));
 
-  protected readonly services = loaded<JavaSpringResponse[]>(
-    inject(JavaSpringControllerService).listJavaSpringServices(),
-    [],
+  private readonly javaSpringControllerService = inject(JavaSpringControllerService);
+
+  protected readonly services = pagedList(
+    (page, pageSize) => this.javaSpringControllerService.listJavaSpringServices(page, pageSize),
+    { pageSize: PAGE_SIZE },
   );
 }

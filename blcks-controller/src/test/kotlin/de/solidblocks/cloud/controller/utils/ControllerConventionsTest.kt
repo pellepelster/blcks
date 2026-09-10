@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.controller.utils
 
+import de.solidblocks.cloud.backend.deployment.model.DeploymentLogPageResponse
+import de.solidblocks.cloud.backend.model.PagedResponse
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -7,9 +9,11 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.core.type.filter.AnnotationTypeFilter
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.lang.reflect.Method
+import kotlin.reflect.jvm.kotlinFunction
 
 /**
  * The response conventions every controller follows, checked over all of them so a new endpoint
@@ -34,7 +38,57 @@ class ControllerConventionsTest {
             .map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
     }
 
-    /** `de.solidblocks.cloud` only: the s3 endpoints speak the S3 protocol, which says what they answer. */
+    /**
+     * A paginated endpoint takes the two parameters that page it. The envelope alone is not the
+     * convention: an answer a caller cannot ask for a second page of is a list with extra fields.
+     *
+     * [DeploymentLogPageResponse] answers the same four fields under the same names and is checked
+     * with the rest; it is a separate type only because it carries its window as well.
+     */
+    @Test
+    fun `a paginated endpoint takes page and pageSize`() {
+        val paged =
+            endpoints().filter {
+                it.returnType == PagedResponse::class.java || it.returnType == DeploymentLogPageResponse::class.java
+            }
+
+        paged.shouldNotBeEmpty()
+        paged
+            .filterNot { pagingParameters(it).containsAll(setOf("page", "pageSize")) }
+            .map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
+    }
+
+    /**
+     * The other way round: an endpoint that takes `page` and `pageSize` answers a page. A list that
+     * takes them and answers an array has no total, so a reader cannot tell that more is waiting.
+     */
+    @Test
+    fun `an endpoint that takes page and pageSize answers a page`() {
+        val takesPaging = endpoints().filter { pagingParameters(it).containsAll(setOf("page", "pageSize")) }
+
+        takesPaging.shouldNotBeEmpty()
+        takesPaging
+            .filterNot {
+                it.returnType == PagedResponse::class.java || it.returnType == DeploymentLogPageResponse::class.java
+            }.map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
+    }
+
+    /** The names of the method's `@RequestParam` parameters, read through Kotlin so they are not erased. */
+    private fun pagingParameters(method: Method): Set<String> =
+        method.kotlinFunction
+            ?.parameters
+            .orEmpty()
+            .filter { parameter -> parameter.annotations.any { it is RequestParam } }
+            .mapNotNull { it.name }
+            .toSet()
+
+    /**
+     * `de.solidblocks.cloud` only: the s3 endpoints speak the S3 protocol, which says what they answer.
+     *
+     * Synthetic methods are left out. A handler whose parameters have Kotlin defaults also compiles
+     * to a `…$default` bridge that carries the same return type without the annotations, and only
+     * the declared handler is an endpoint.
+     */
     private fun endpoints(): List<Method> {
         val scanner = ClassPathScanningCandidateComponentProvider(false)
         scanner.addIncludeFilter(AnnotationTypeFilter(RestController::class.java))
@@ -42,5 +96,6 @@ class ControllerConventionsTest {
             .findCandidateComponents("de.solidblocks.cloud")
             .mapNotNull { it.beanClassName }
             .flatMap { Class.forName(it).declaredMethods.toList() }
+            .filterNot { it.isSynthetic }
     }
 }

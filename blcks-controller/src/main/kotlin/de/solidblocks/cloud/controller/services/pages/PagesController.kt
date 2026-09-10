@@ -10,7 +10,10 @@ import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
@@ -31,6 +34,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -60,17 +64,36 @@ class PagesController(
 ) {
     @Operation(operationId = "listPages")
     @GetMapping(value = ["/services/pages"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the tenant's pages services"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<PageListResponse> {
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
+        @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<PageListResponse> {
         val permissions = principal.permissions()
         // one read for the whole list rather than a lookup per row; the buckets, the addresses and
         // the publish keys are read by [get] alone, so the list decrypts nothing
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
-            .listByType(principal.tenant, PagesService.TYPE, permissions)
-            .map { it.toListResponse(environments[it.id.uuid.toString()].orEmpty()) }
+            .page(
+                tenant = principal.tenant,
+                permissions = permissions,
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+                type = PagesService.TYPE,
+            ).toPagedResponse { it.toListResponse(environments[it.id.uuid.toString()].orEmpty()) }
     }
 
     @Operation(operationId = "getPage")

@@ -14,6 +14,7 @@ import de.solidblocks.cloud.backend.takeout.model.toResponse
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutStatus
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -90,7 +91,15 @@ class TakeoutsController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestParam(required = false) service: UUID?,
         @RequestParam(required = false) deployment: UUID?,
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
         @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
         @RequestParam(required = false) pageSize: Int? = null,
     ): PagedResponse<TakeoutResponse> =
         takeoutService

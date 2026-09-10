@@ -98,7 +98,7 @@ class PagesControllerTest
             val serviceEnvironment =
                 deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
 
-            val response = controller.list(tenantPrincipal(tenant))
+            val response = controller.list(tenantPrincipal(tenant)).items
             val pages = response.associateBy { it.name }
 
             pages.keys shouldBe setOf("with-status", "without-status")
@@ -167,7 +167,7 @@ class PagesControllerTest
             // and no keys either: they are minted by the first deployment into an environment
             response.environments.single().accessKey shouldBe ""
             response.environments.single().secretKey shouldBe ""
-            controller.list(tenantPrincipal(tenant)).map { it.name } shouldBe listOf("fresh")
+            controller.list(tenantPrincipal(tenant)).items.map { it.name } shouldBe listOf("fresh")
         }
 
         // the bucket a page publishes to is derived from its name, so the name has to stay

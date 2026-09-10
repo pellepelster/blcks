@@ -24,6 +24,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.victorialogs.VictoriaLogsException
 import de.solidblocks.victorialogs.VictoriaMetricsException
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -70,7 +71,15 @@ class DeploymentsController(
     )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
         @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
         @RequestParam(required = false) pageSize: Int? = null,
         @RequestParam(required = false) active: Boolean? = null,
     ): PagedResponse<DeploymentResponse> =
@@ -109,13 +118,21 @@ class DeploymentsController(
     @GetMapping(value = ["/deployments/{id}/logs"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "A page of the deployment's log"),
-        ApiResponse(responseCode = "400", description = "since and until together, or a page out of range"),
+        ApiResponse(responseCode = "400", description = "since and until together, or a page or page size out of range"),
         ApiResponse(responseCode = "503", description = "The log store is unavailable"),
     )
     fun logs(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
         @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 500, and 100 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "500", defaultValue = "100"),
+        )
         @RequestParam(required = false) pageSize: Int? = null,
         @RequestParam(required = false) search: String?,
         @RequestParam(required = false) until: Instant?,

@@ -9,6 +9,8 @@ import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.MediaType
@@ -26,16 +28,24 @@ import java.util.UUID
 class ActivityLogController(
     private val activityLogService: ActivityLogService,
 ) {
-    /** [page] is 0-based and [pageSize] is held to [Paging.MAX_PAGE_SIZE]. */
+    /** [page] is 0-based and [pageSize] is held to [Paging.MAX_PAGE_SIZE]; see [Paging]. */
     @Operation(operationId = "listTenantActivityLog")
     @GetMapping(value = ["/activity-log"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "A page of the tenant's activity log"),
-        ApiResponse(responseCode = "400", description = "A page out of range"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
     )
     fun listForTenant(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
         @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
         @RequestParam(required = false) pageSize: Int? = null,
         @RequestParam(required = false) since: Instant?,
     ): PagedResponse<ActivityLogResponse> =
@@ -57,12 +67,20 @@ class ActivityLogController(
     @GetMapping(value = ["/activity-log/{entityId}"])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "A page of the resource's activity log"),
-        ApiResponse(responseCode = "400", description = "A page out of range"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
     )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable entityId: UUID,
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
         @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
         @RequestParam(required = false) pageSize: Int? = null,
         @RequestParam(required = false) since: Instant?,
         @RequestParam(required = false) environment: UUID?,

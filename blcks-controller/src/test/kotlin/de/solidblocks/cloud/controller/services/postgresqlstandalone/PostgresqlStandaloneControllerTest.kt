@@ -135,7 +135,7 @@ class PostgresqlStandaloneControllerTest
             controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("first", 16))
             serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
 
-            val listed = controller.list(tenantPrincipal(tenant)).single()
+            val listed = controller.list(tenantPrincipal(tenant)).items.single()
 
             listed.name shouldBe "first"
             listed.version shouldBe 16

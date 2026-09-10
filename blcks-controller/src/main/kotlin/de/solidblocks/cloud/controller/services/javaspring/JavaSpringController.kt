@@ -2,7 +2,10 @@ package de.solidblocks.cloud.controller.services.javaspring
 
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.model.PagedResponse
+import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
+import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
@@ -20,6 +23,7 @@ import de.solidblocks.cloud.controller.services.javaspring.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -56,16 +60,35 @@ class JavaSpringController(
 ) {
     @Operation(operationId = "listJavaSpringServices")
     @GetMapping(value = ["/services/java-spring"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "A page of the tenant's java-spring services"),
+        ApiResponse(responseCode = "400", description = "A page or page size out of range"),
+    )
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<JavaSpringResponse> {
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
+        @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<JavaSpringResponse> {
         val permissions = principal.permissions()
         // one read for the whole list rather than a lookup per row
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
-            .listByType(principal.tenant, JavaSpringService.TYPE, permissions)
-            .map { it.withConfiguration(permissions, environments[it.id.uuid.toString()].orEmpty()) }
+            .page(
+                tenant = principal.tenant,
+                permissions = permissions,
+                page = Paging.page(page),
+                pageSize = Paging.pageSize(pageSize),
+                type = JavaSpringService.TYPE,
+            ).toPagedResponse { it.withConfiguration(permissions, environments[it.id.uuid.toString()].orEmpty()) }
     }
 
     /**

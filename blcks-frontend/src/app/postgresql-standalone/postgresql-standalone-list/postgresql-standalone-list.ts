@@ -1,13 +1,22 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { PostgresqlStandaloneControllerService, PostgresqlStandaloneListResponse } from '../../api';
+import { PostgresqlStandaloneControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { ResourceListPage, ServiceEnvironmentsCell, loaded, serviceListTitle } from '../../shared';
+import {
+  Paginator,
+  ResourceListPage,
+  ServiceEnvironmentsCell,
+  pagedList,
+  serviceListTitle,
+} from '../../shared';
+
+/** How many services one page holds. */
+const PAGE_SIZE = 25;
 
 @Component({
   selector: 'blcks-postgresql-standalone-list',
-  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell],
+  imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell, Paginator],
   templateUrl: './postgresql-standalone-list.html',
 })
 export class PostgresqlStandaloneList {
@@ -19,8 +28,13 @@ export class PostgresqlStandaloneList {
     serviceListTitle(this.translations, 'postgresql-standalone'),
   );
 
-  protected readonly services = loaded<PostgresqlStandaloneListResponse[]>(
-    inject(PostgresqlStandaloneControllerService).listPostgresqlStandaloneServices(),
-    [],
+  private readonly postgresqlStandaloneControllerService = inject(
+    PostgresqlStandaloneControllerService,
+  );
+
+  protected readonly services = pagedList(
+    (page, pageSize) =>
+      this.postgresqlStandaloneControllerService.listPostgresqlStandaloneServices(page, pageSize),
+    { pageSize: PAGE_SIZE },
   );
 }

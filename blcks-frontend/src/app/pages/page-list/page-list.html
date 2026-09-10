@@ -3,7 +3,7 @@
   [subtitle]="t().pages.list.subtitle"
   [loading]="pages.loading()"
   [error]="pages.error()"
-  [empty]="pages.value().length === 0"
+  [empty]="pages.items().length === 0"
   [errorText]="t().pages.list.errorText"
   [emptyText]="t().pages.list.emptyText"
 >
@@ -22,7 +22,7 @@
     </tr>
   </thead>
   <tbody>
-    @for (page of pages.value(); track page.id) {
+    @for (page of pages.items(); track page.id) {
       <tr>
         <td>
           <a
@@ -37,4 +37,12 @@
       </tr>
     }
   </tbody>
+  <blcks-paginator
+    footer
+    class="d-block mt-3"
+    [page]="pages.page()"
+    [pageSize]="pages.pageSize()"
+    [total]="pages.total()"
+    (pageChange)="pages.goTo($event)"
+  />
 </blcks-resource-list-page>

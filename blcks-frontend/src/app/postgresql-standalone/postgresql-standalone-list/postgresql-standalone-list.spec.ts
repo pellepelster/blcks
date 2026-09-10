@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { PostgresqlStandaloneList } from './postgresql-standalone-list';
 import { PostgresqlStandaloneListResponse } from '../../api';
+import { pageOf } from '../../shared/testing/paged';
 
 describe('PostgresqlStandaloneList', () => {
   let httpTesting: HttpTestingController;
@@ -59,7 +60,7 @@ describe('PostgresqlStandaloneList', () => {
   function flushList(services: PostgresqlStandaloneListResponse[]): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/services/postgresql-standalone'))
-      .forEach((req) => req.flush(services));
+      .forEach((req) => req.flush(pageOf(services)));
   }
 
   it('lists the services returned by the API with their version and environments', () => {

@@ -91,7 +91,7 @@ class JavaSpringControllerTest
             controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("first"))
             serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
 
-            controller.list(tenantPrincipal(tenant)).map { it.name } shouldBe listOf("first")
+            controller.list(tenantPrincipal(tenant)).items.map { it.name } shouldBe listOf("first")
         }
 
         @Test
