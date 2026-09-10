@@ -20,6 +20,10 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.util.UUID
 
 /**
@@ -137,5 +141,33 @@ class ApiAuthenticationTest
             response.json()["authenticated"].asBoolean() shouldBe false
         }
 
+        /** The spec and the ui that renders it are the contract of the api, open to any caller. */
+        @Test
+        fun `the openapi spec and the swagger ui need no token`() {
+            anonymousGet("/api-docs/core").statusCode() shouldBe 200
+            anonymousGet("/api-docs/frontend").statusCode() shouldBe 200
+            anonymousGet("/api-docs/swagger-config").statusCode() shouldBe 200
+            anonymousGet("/swagger-ui/index.html").statusCode() shouldBe 200
+            // springdoc answers the configured ui path with a redirect into the ui
+            anonymousGet("/swagger-ui.html").statusCode() shouldBe 302
+        }
+
+        /** The old springdoc default is gone, not left as a second door. */
+        @Test
+        fun `the previous spec path is no longer served`() {
+            anonymousGet("/v3/api-docs").statusCode() shouldBe 401
+        }
+
         private fun adminApi() = ApiClient("http://localhost:$port", "Admin ${IntegrationAuth.ADMIN_TOKEN}")
+
+        /** A request with no Authorization header at all, which [ApiClient] cannot send. */
+        private fun anonymousGet(path: String): HttpResponse<String> =
+            HttpClient
+                .newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build()
+                .send(
+                    HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString(),
+                )
     }

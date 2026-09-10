@@ -98,8 +98,8 @@ openApi {
 
     groupedApiMappings.set(
         mapOf(
-            "http://localhost:8080/v3/api-docs/core" to "openapi.json",
-            "http://localhost:8080/v3/api-docs/frontend" to "frontend-openapi.json",
+            "http://localhost:8080/api-docs/core" to "openapi.json",
+            "http://localhost:8080/api-docs/frontend" to "frontend-openapi.json",
         ),
     )
 

@@ -62,7 +62,9 @@ class SecurityConfig(
                     // both are rate limited by the controller that serves them
                     .requestMatchers(HttpMethod.POST, "/api/v1/register", "/api/v1/register/resend")
                     .permitAll()
-                    .requestMatchers("/v3/api-docs/**")
+                    // the OpenAPI spec and the swagger ui that renders it (paths from
+                    // application.yml); a spec is the contract, not a secret
+                    .requestMatchers("/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
                     .permitAll()
                     // health is unauthenticated for caddy's upstream probes; it is only
                     // served on the management port, which is never proxied nor published
