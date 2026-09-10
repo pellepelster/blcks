@@ -95,7 +95,8 @@ server:
 # The OpenAPI spec and the swagger ui, both unauthenticated (see SecurityConfig). The spec
 # is split into groups (see OpenApiGroupsConfig), so the documents are /api-docs/core and
 # /api-docs/frontend; the ui reads the group list from /api-docs/swagger-config. The gradle
-# `generateOpenApiDocs` task dumps the same urls.
+# `generateOpenApiDocs` task dumps the same urls. The ui is rendered in the blcks colors, which
+# springdoc has no property for - see SwaggerUiThemeConfig.
 springdoc:
   api-docs:
     path: /api-docs
