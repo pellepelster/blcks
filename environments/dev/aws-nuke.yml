@@ -24,27 +24,17 @@ accounts:
     filters:
       S3Bucket:
         - "s3://blcks-dev-terraform-state"
-        - "s3://blcks-dev-backup"
         - property: Name
           type: exact
           value: blcks-dev-terraform-state
-        - property: Name
-          type: exact
-          value: blcks-dev-backup
       S3Object:
         - property: Bucket
           type: exact
           value: blcks-dev-terraform-state
-        - property: Bucket
-          type: exact
-          value: blcks-dev-backup
       S3MultipartUpload:
         - property: Bucket
           type: exact
           value: blcks-dev-terraform-state
-        - property: Bucket
-          type: exact
-          value: blcks-dev-backup
       ECRRepository:
         - "Repository: blcks-dev/controller"
         - "Repository: blcks-dev/keycloak"

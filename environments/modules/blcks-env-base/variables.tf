@@ -18,3 +18,7 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "prod" {
+  description = "this env is a prod env"
+}

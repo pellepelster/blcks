@@ -1,5 +1,5 @@
 module "blcks_prod_base" {
-  source = "../../modules/blcks-base"
+  source = "../../modules/blcks-env-base"
 
   name                = "prod"
   labels              = { "environment" = "prod" }
@@ -8,7 +8,7 @@ module "blcks_prod_base" {
 }
 
 module "blcks_prod" {
-  source = "../../modules/blcks-env"
+  source = "../../modules/blcks-env-instance"
 
   name   = "prod"
   labels = { "environment" = "prod" }

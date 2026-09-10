@@ -1,6 +1,3 @@
-# The dev servers, volumes, network and dns records. Split from the base stack so
-# the servers can be replaced or destroyed without touching the mail domain, the
-# backup bucket and the image repositories, which it reads from the base state.
 data "terraform_remote_state" "base" {
   backend = "s3"
 
@@ -11,8 +8,8 @@ data "terraform_remote_state" "base" {
   }
 }
 
-module "blcks-dev" {
-  source = "../../modules/blcks-env"
+module "blcks_env_instance" {
+  source = "../../modules/blcks-env-instance"
 
   name   = "dev"
   labels = { "environment" = "dev" }

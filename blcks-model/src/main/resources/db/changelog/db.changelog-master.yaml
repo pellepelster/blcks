@@ -68,10 +68,11 @@ databaseChangeLog:
                   defaultValueComputed: nextval('tenants_logs_account_id_seq')
                   constraints:
                     nullable: false
-              # Deleted by its own reconcile loop, like an environment: the request has to survive
-              # the restart that empties entity_status, so both ends are columns of the row. The
-              # purge removes the row at the end, so `deleted` is only ever read by a wipe that
-              # failed after its data was gone.
+              # Deleted by its own reconcile loop, like an environment. Both ends are columns of
+              # the row rather than a status: the destroy job a restart schedules again finds its
+              # work by `deletion_requested`, and no index or check reaches into entity_status.
+              # The purge removes the row at the end, so `deleted` is only ever read by a wipe
+              # that failed after its data was gone.
               - column:
                   name: deletion_requested
                   type: timestamptz
@@ -287,8 +288,10 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: fk_environments_tenant
                     references: tenants(id)
-              # Deleted by its own reconcile loop, like a deployment: the request has to survive
-              # the restart that empties entity_status, so both ends are columns of the row.
+              # Deleted by its own reconcile loop, like a deployment. Both ends are columns of the
+              # row rather than a status: the destroy job a restart schedules again finds its work
+              # by `deletion_requested`, the partial name index below reads `deleted`, and no index
+              # reaches into entity_status.
               - column:
                   name: deletion_requested
                   type: timestamptz
@@ -717,8 +720,10 @@ databaseChangeLog:
                     nullable: true
                     foreignKeyName: fk_servers_environment
                     references: environments(id)
-              # Deleted by its own reconcile loop, like a deployment: the request has to survive
-              # the restart that empties entity_status, so both ends are columns of the row.
+              # Deleted by its own reconcile loop, like a deployment. Both ends are columns of the
+              # row rather than a status: the destroy job a restart schedules again finds its work
+              # by `deletion_requested`, the partial name indexes below read `deleted`, and no
+              # index reaches into entity_status.
               - column:
                   name: deletion_requested
                   type: timestamptz
@@ -1021,9 +1026,11 @@ databaseChangeLog:
                   type: uuid
                   constraints:
                     nullable: false
-              # A deployment is deleted by its own reconcile loop, and the request has to survive
-              # the restart that empties entity_status, so both ends of the deletion are columns of
-              # the row: when a tenant asked for it, and when it was complete.
+              # A deployment is deleted by its own reconcile loop. Both ends of the deletion are
+              # columns of the row rather than a status - when a tenant asked for it, and when it
+              # was complete - because the destroy job a restart schedules again finds its work by
+              # `deletion_requested`, the active index below reads `deleted`, and no index reaches
+              # into entity_status.
               - column:
                   name: deletion_requested
                   type: timestamptz

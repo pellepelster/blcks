@@ -9,7 +9,7 @@ What the platform runs on. Three of them:
   machine's records under its tenant; the store itself is on `127.0.0.1:9430`, which
   is the vmui and the only way to read a tenant that is not your own.
 - **`dev`** and **`prod`** - a controller and a logs server at Hetzner, described by
-  the shared [`modules/blcks-env`](modules/blcks-env) terraform module and
+  the shared [`modules/blcks-env-instance`](modules/blcks-env-instance) terraform module and
   provisioned by [`modules/ansible/site.yml`](modules/ansible/site.yml) with the
   roles from the [`blcks.cloud`](../blcks-ansible/ansible_collections/blcks/cloud)
   collection.
@@ -17,11 +17,11 @@ What the platform runs on. Three of them:
 Each deployed environment is more than one terraform stack, each with its own state:
 
 - **`base`** - what outlives a rebuild, described by
-  [`modules/blcks-base`](modules/blcks-base): the mail domain, the backup bucket, the
+  [`modules/blcks-env-base`](modules/blcks-env-base): the mail domain, the backup bucket, the
   ECR repositories and the AWS users the server reaches them with. `prod` still keeps
   its servers here too.
 - **`instance`** (`dev` only) - the servers, volumes, network and DNS records,
-  described by [`modules/blcks-env`](modules/blcks-env). Destroy and apply it as often
+  described by [`modules/blcks-env-instance`](modules/blcks-env-instance). Destroy and apply it as often
   as necessary, the mail domain, backups and images in `base` stay in place.
 - **`config`** - the keycloak realm, applied after the playbook. It reads the other
   stacks' outputs through their remote state.

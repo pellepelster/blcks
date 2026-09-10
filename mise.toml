@@ -342,7 +342,7 @@ run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
 description = "Push blcks-controller to the prod ECR repository"
 run = "mise run publish:ecr:prod -- blcks-controller controller_repository_url"
 
-[tasks."dev:build-publish"]
+[tasks."env:dev:publish"]
 description = "Build and push all images to the dev environment"
 run = [
     "mise run dev:frontend:build",
@@ -352,7 +352,7 @@ run = [
     "mise run dev:controller:publish:dev",
 ]
 
-[tasks."dev:publish:prod"]
+[tasks."env:prod:publish"]
 description = "Build and push all images to the prod environment"
 run = [
     "mise run dev:frontend:build",
