@@ -9,7 +9,6 @@ import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
-import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlBackupsResponse
@@ -20,10 +19,12 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserCredentialsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlEndpointResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneListResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBackupsResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toListResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -70,14 +71,21 @@ class PostgresqlStandaloneController(
     @GetMapping(value = ["/services/postgresql-standalone"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<PostgresqlStandaloneResponse> {
+    ): List<PostgresqlStandaloneListResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row
+        // one read for the whole list rather than a lookup per row; the endpoints and the passwords
+        // are read by [get] alone, so the list decrypts nothing
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
             .listByType(principal.tenant, PostgresqlStandaloneService.TYPE, permissions)
-            .map { it.withConfiguration(permissions, environments[it.id.uuid.toString()].orEmpty()) }
+            .map {
+                it.toListResponse(
+                    // the version is configuration, which the entity does not carry
+                    version = PostgresqlStandaloneServiceConfig.from(serviceService.getConfiguration(it.id, permissions).orEmpty()).version,
+                    environmentStatus = environments[it.id.uuid.toString()].orEmpty(),
+                )
+            }
     }
 
     /**
@@ -219,19 +227,17 @@ class PostgresqlStandaloneController(
         return updated.withConfiguration(permissions)
     }
 
-    /**
-     * Reads the newest stored configuration, which the conversion cannot do for itself.
-     * [environmentStatus] is read by the caller: a list reads it once for every service it holds.
-     */
-    private fun ServiceEntity.withConfiguration(
-        permissions: ResourcePermissions,
-        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
-    ): PostgresqlStandaloneResponse = response(serviceService.getConfiguration(id, permissions).orEmpty(), permissions, environmentStatus)
+    /** Reads the newest stored configuration, which the conversion cannot do for itself. */
+    private fun ServiceEntity.withConfiguration(permissions: ResourcePermissions): PostgresqlStandaloneResponse =
+        response(serviceService.getConfiguration(id, permissions).orEmpty(), permissions)
 
+    /**
+     * The single-service response. It decrypts the passwords of every environment the service runs
+     * in, which is why the list does not use it.
+     */
     private fun ServiceEntity.response(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
-        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),
     ): PostgresqlStandaloneResponse {
         // every environment the service runs in: each is a machine of its own, reached at its own
         // address, and the console lets the reader pick between them
@@ -290,7 +296,7 @@ class PostgresqlStandaloneController(
                         )
                     }.sortedBy { it.environmentName },
             capabilities = serviceManagerRegistry.capabilities(type).capabilitiesToResponse(),
-            environmentStatus = environmentStatus,
+            environmentStatus = environmentStatusService.forService(id, permissions),
         )
     }
 }

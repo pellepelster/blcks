@@ -15,16 +15,17 @@ import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.controller.service.ServiceEnvironmentStatusService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
-import de.solidblocks.cloud.controller.service.model.ServiceEnvironmentStatusResponse
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.DomainAssignmentConfig
 import de.solidblocks.cloud.controller.services.pages.model.PageDomainResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageEnvironmentResponse
+import de.solidblocks.cloud.controller.services.pages.model.PageListResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageMetricsResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageResponse
 import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig
 import de.solidblocks.cloud.controller.services.pages.model.UpdatePageRequest
+import de.solidblocks.cloud.controller.services.pages.model.toListResponse
 import de.solidblocks.cloud.controller.services.pages.model.toResponse
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -61,14 +62,15 @@ class PagesController(
     @GetMapping(value = ["/services/pages"])
     fun list(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
-    ): List<PageResponse> {
+    ): List<PageListResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row
+        // one read for the whole list rather than a lookup per row; the buckets, the addresses and
+        // the publish keys are read by [get] alone, so the list decrypts nothing
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
             .listByType(principal.tenant, PagesService.TYPE, permissions)
-            .map { pageResponse(it, principal.tenantName.name, permissions, environments[it.id.uuid.toString()].orEmpty()) }
+            .map { it.toListResponse(environments[it.id.uuid.toString()].orEmpty()) }
     }
 
     @Operation(operationId = "getPage")
@@ -192,12 +194,14 @@ class PagesController(
         )
     }
 
-    /** Reads what the conversion cannot read for itself, then hands it over. */
+    /**
+     * Reads what the conversion cannot read for itself, then hands it over. This is the single-page
+     * read: it decrypts the publish keys of every environment, which is why the list does not use it.
+     */
     private fun pageResponse(
         page: ServiceEntity,
         tenantName: String,
         permissions: ResourcePermissions,
-        environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(page.id, permissions),
     ): PageResponse {
         val domains =
             domainService.listForService(page.id, permissions).mapNotNull { domain ->
@@ -231,15 +235,16 @@ class PagesController(
             "${baseConfiguration.scheme()}://${caddyProxyManager.pageHost(tenantName, page.name.name)}"
         val domainsByEnvironment = domains.groupBy { it.environment.id }
 
+        val tenantEnvironments = environmentService.list(page.resourceGroup.tenant.id, permissions)
+
         val credentials =
-            environmentService
-                .list(page.resourceGroup.tenant.id, permissions)
+            tenantEnvironments
                 .mapNotNull { environment ->
                     pagesService.credentials(page.id, environment.id, permissions)?.let { environment.id to it }
                 }.toMap()
 
         val environments =
-            environmentService.list(page.resourceGroup.tenant.id, permissions).map { environment ->
+            tenantEnvironments.map { environment ->
                 val environmentId = environment.id.uuid.toString()
                 PageEnvironmentResponse(
                     environment =
@@ -268,7 +273,7 @@ class PagesController(
             environments = environments,
             s3Endpoint = caddyProxyManager.s3Endpoint,
             capabilities = serviceManagerRegistry.capabilities(page.type).capabilitiesToResponse(),
-            environmentStatus = environmentStatus,
+            environmentStatus = environmentStatusService.forService(page.id, permissions),
         )
     }
 }

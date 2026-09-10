@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { PostgresqlStandaloneList } from './postgresql-standalone-list';
-import { PostgresqlStandaloneResponse } from '../../api';
+import { PostgresqlStandaloneListResponse } from '../../api';
 
 describe('PostgresqlStandaloneList', () => {
   let httpTesting: HttpTestingController;
@@ -17,19 +17,17 @@ describe('PostgresqlStandaloneList', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
+  /**
+   * One row of the list. The endpoints and the passwords are not among its fields: the list is
+   * what the console shows, the single-service read is what a client connects with.
+   */
   function service(
-    overrides: Partial<PostgresqlStandaloneResponse> = {},
-  ): PostgresqlStandaloneResponse {
+    overrides: Partial<PostgresqlStandaloneListResponse> = {},
+  ): PostgresqlStandaloneListResponse {
     return {
       id: 'svc-1',
       name: 'orders',
       type: 'postgresql-standalone',
-      capabilities: {
-        requiresServer: true,
-        supportsTakeout: true,
-        supportsHealthCheck: true,
-        supportsSecretRotation: false,
-      },
       environmentStatus: [
         {
           deployment: 'dep-1',
@@ -47,12 +45,6 @@ describe('PostgresqlStandaloneList', () => {
       health: 'healthy',
       created: '2026-08-09T10:00:00Z',
       version: 18,
-      port: 5432,
-      superuser: 'rds',
-      password: 'secret',
-      databases: [],
-      users: [],
-      endpoints: [],
       ...overrides,
     };
   }
@@ -64,7 +56,7 @@ describe('PostgresqlStandaloneList', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function flushList(services: PostgresqlStandaloneResponse[]): void {
+  function flushList(services: PostgresqlStandaloneListResponse[]): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/services/postgresql-standalone'))
       .forEach((req) => req.flush(services));

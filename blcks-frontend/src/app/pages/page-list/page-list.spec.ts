@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { PageList } from './page-list';
-import { PageResponse, ServiceEnvironmentStatusResponse } from '../../api';
+import { PageListResponse, ServiceEnvironmentStatusResponse } from '../../api';
 
 /**
  * What the one environment of a deployed page reports. A page takes no health readings, so the
@@ -23,30 +23,15 @@ const ENVIRONMENT_STATUS: ServiceEnvironmentStatusResponse[] = [
   },
 ];
 
-/** The publish coordinates and service attributes every page response carries. */
-function publish(name: string) {
+/**
+ * The service attributes every row of the list carries. The publish coordinates and keys are not
+ * among them: the list is what the console shows, the single-page read is what it publishes with.
+ */
+function row() {
   return {
     type: 'pages',
-    capabilities: {
-      requiresServer: false,
-      supportsTakeout: true,
-      supportsHealthCheck: false,
-      supportsSecretRotation: false,
-    },
     environmentStatus: ENVIRONMENT_STATUS,
     created: '2026-08-09T10:00:00Z',
-    domains: [],
-    environments: [
-      {
-        environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
-        bucket: `tenant1-default-${name}`,
-        endpoints: ['http://my-site.tenant1.blcks.local'],
-        deployed: true,
-        accessKey: 'the-access-key',
-        secretKey: 'the-secret-key',
-      },
-    ],
-    s3Endpoint: 'http://s3.blcks.local',
   };
 }
 
@@ -68,7 +53,7 @@ describe('PageList', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function flushList(pages: PageResponse[]): void {
+  function flushList(pages: PageListResponse[]): void {
     httpTesting.expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages')).flush(pages);
   }
 
@@ -83,7 +68,7 @@ describe('PageList', () => {
           status: 'ok',
           statusTone: 'ok',
           health: 'healthy',
-          ...publish('blog'),
+          ...row(),
         },
         {
           id: '2',
@@ -91,7 +76,7 @@ describe('PageList', () => {
           status: 'error',
           statusTone: 'error',
           health: 'unhealthy',
-          ...publish('docs'),
+          ...row(),
         },
       ]),
     );

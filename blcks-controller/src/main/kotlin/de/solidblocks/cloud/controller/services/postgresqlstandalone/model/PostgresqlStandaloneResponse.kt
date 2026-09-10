@@ -8,6 +8,10 @@ import de.solidblocks.cloud.model.status.StatusTone
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 
+/**
+ * One service in full: the single-service read, and what create and update answer with. This is the
+ * only response that carries the passwords; the list answers with [PostgresqlStandaloneListResponse].
+ */
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class PostgresqlStandaloneResponse(
     val id: String,
@@ -129,5 +133,42 @@ fun ServiceEntity.toResponse(
     databases = databases,
     endpoints = endpoints,
     capabilities = capabilities,
+    environmentStatus = environmentStatus,
+)
+
+/**
+ * One row of the postgresql-standalone list: what the list shows and nothing more. The endpoints
+ * and the passwords of a service are only on [PostgresqlStandaloneResponse], the single-service
+ * read, so a list never carries a secret.
+ */
+data class PostgresqlStandaloneListResponse(
+    val id: String,
+    val name: String,
+    val type: String,
+    val status: ServiceStatus,
+    val statusTone: StatusTone,
+    val health: String,
+    val created: Instant,
+    val updated: Instant?,
+    /** See [PostgresqlStandaloneResponse.version]. */
+    val version: Int,
+    /** See [PostgresqlStandaloneResponse.environmentStatus]. */
+    val environmentStatus: List<ServiceEnvironmentStatusResponse>,
+)
+
+/** The version and the environment status are read by the caller; the latter once for the whole list. */
+fun ServiceEntity.toListResponse(
+    version: Int,
+    environmentStatus: List<ServiceEnvironmentStatusResponse>,
+) = PostgresqlStandaloneListResponse(
+    id = id.uuid.toString(),
+    name = name.name,
+    type = type,
+    status = status.status,
+    statusTone = status.status.tone,
+    health = health.status.name,
+    created = created,
+    updated = updated,
+    version = version,
     environmentStatus = environmentStatus,
 )

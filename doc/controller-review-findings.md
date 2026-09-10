@@ -51,12 +51,6 @@ range validator (PR #54). Remove an item when it is fixed.
 - **`CaddyProxyManager.pages()` grows with the estate.** It runs every 30
   seconds and reads the environments, the pages and the domains of each tenant,
   one tenant at a time.
-- **The service list endpoints read and decrypt too much.**
-  `PagesController.pageResponse` and `PostgresqlStandaloneController.response`
-  read the deployments, the domains and the environments, and decrypt every
-  stored password of one service. The `list` operations call them for every
-  service of the tenant. A list of ten pages does that work ten times, and the
-  response carries every password of every service in it.
 
 ## Code and rules do not agree
 
