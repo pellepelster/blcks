@@ -16,9 +16,9 @@ What the platform runs on. Three of them:
 
 Each deployed environment is more than one terraform stack, each with its own state:
 
-- **`base`** - what outlives a rebuild. In `dev` this is only the mail domain
-  ([`modules/blcks-mail`](modules/blcks-mail)); `prod` still keeps its servers here
-  too.
+- **`base`** - what outlives a rebuild, described by
+  [`modules/blcks-base`](modules/blcks-base). In `dev` this is only the mail domain;
+  `prod` still keeps its servers here too.
 - **`instance`** (`dev` only) - the servers, volumes, network, DNS records and ECR
   repositories. Destroy and apply it as often as necessary, the mail domain in `base`
   stays verified.
