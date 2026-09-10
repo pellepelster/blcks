@@ -2,16 +2,31 @@
 # Derived values, not meant to be overridden.
 
 # What a value written to the environment file must look like to survive both
-# systemd (EnvironmentFile) and shell (manual restore) parsing of the
-# single-quoted form: single-line, not starting with whitespace or "#", free of
-# "'" and "\". \Z rather than $, which would still accept a trailing newline.
+# systemd (EnvironmentFile) and shell (the wrapper below, manual restore)
+# parsing of the single-quoted form: single-line, not starting with whitespace
+# or "#", free of "'" and "\". \Z rather than $, which would still accept a
+# trailing newline.
 restic_backup_env_value_pattern: "^[^\\s#'\\\\][^\\n\\r'\\\\]*\\Z"
+
+# Everything the job names after itself. One job per name, so a host runs as
+# many jobs side by side as it is given names (see the duplicate-name assert in
+# tasks/main.yml).
+restic_backup_env_file: "/etc/restic/{{ restic_backup_name }}.env"
+restic_backup_command: "/usr/local/sbin/restic-{{ restic_backup_name }}"
+restic_backup_unit: "restic-{{ restic_backup_name }}"
+# Keeps the backup and the restore of one job apart (see the command template).
+# On the tmpfs, so a machine that was reset never inherits a lock.
+restic_backup_lock_file: "/run/lock/restic-{{ restic_backup_name }}.lock"
+# What the command exits with when the wait for that lock ran out. Nothing
+# restic itself exits with, so the two are told apart.
+restic_backup_lock_conflict_exit_code: 75
 
 # Full repository URL the job reads and writes.
 restic_backup_repository: "s3:https://{{ restic_backup_s3_endpoint }}/{{ restic_backup_s3_bucket }}{{ restic_backup_repo_path }}"
 
-# Environment restic needs; written to the job's environment file and passed to
-# the repository bootstrap commands, so both use the exact same configuration.
+# Environment restic needs; written to the job's environment file, which the
+# wrapper command reads. The backup unit, the repository bootstrap and a manual
+# restore therefore all use the exact same configuration.
 restic_backup_environment:
   RESTIC_REPOSITORY: "{{ restic_backup_repository }}"
   RESTIC_PASSWORD: "{{ restic_backup_password }}"

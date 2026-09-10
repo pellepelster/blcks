@@ -16,16 +16,23 @@ restic_backup_s3_bucket_lookup: auto
 restic_backup_repo_path: >-
   /restic/{{ restic_backup_name }}/{{ (restic_backup_password | hash('sha256'))[:16] }}
 # Files matching these restic exclude patterns are left out of the backup.
+# A list, or the same list as JSON text (what the Kotlin role hands over).
 restic_backup_exclude: []
-# systemd OnCalendar schedule for the backup timer.
-restic_backup_on_calendar: "*-*-* 03:00:00"
+# systemd OnCalendar schedule for the backup timer. The expression names UTC,
+# because a timer without a zone runs in the local time of the machine, and two
+# machines in different zones would then back up at different moments.
+restic_backup_on_calendar: "*-*-* 03:00:00 UTC"
+# How long a backup or a restore of this job waits for the other one to end
+# before it gives up (see restic_backup_lock_file). It gives up rather than
+# waits forever, so a run of the role cannot hang on a backup that never ends.
+restic_backup_lock_wait_seconds: 3600
 # Retention applied (restic forget --prune) after every successful backup.
 restic_backup_keep_daily: 7
 restic_backup_keep_weekly: 4
 restic_backup_keep_monthly: 12
 # Required, no default (see meta/argument_specs.yml):
 #   restic_backup_name           name of the backup job; part of unit names and the repo path
-#   restic_backup_paths          absolute paths to back up
+#   restic_backup_paths          absolute paths to back up (list, or JSON text)
 #   restic_backup_s3_bucket      target S3 bucket
 #   restic_backup_s3_key         S3 access key id
 #   restic_backup_s3_key_secret  S3 secret access key

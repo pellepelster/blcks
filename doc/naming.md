@@ -266,7 +266,9 @@ backup timers          pgbackrest-<instance>-full.timer
 
 ```
 environment file       /etc/restic/<name>.env
+command                /usr/local/sbin/restic-<name>
 systemd unit and timer restic-<name>.service, restic-<name>.timer
+repository path        <bucket>/restic/<name>/<sha256(password)[:16]>
 ```
 
 **`docker_quadlet`** writes `/etc/containers/systemd/<container>.container` and

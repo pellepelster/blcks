@@ -6,10 +6,9 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-EnvironmentFile=/etc/restic/{{ restic_backup_name }}.env
-ExecStart=/usr/bin/restic -o s3.bucket-lookup={{ restic_backup_s3_bucket_lookup }} backup {% for pattern in restic_backup_exclude %}--exclude "{{ pattern }}" {% endfor %}{% for path in restic_backup_paths %}"{{ path }}"{{ " " if not loop.last }}{% endfor %}
+ExecStart={{ restic_backup_command }} backup {% for pattern in restic_backup_exclude_normalized %}--exclude "{{ pattern }}" {% endfor %}{% for path in restic_backup_paths_normalized %}"{{ path }}"{{ " " if not loop.last }}{% endfor %}
 
 # Retention runs only after a successful backup (oneshot stops at the first
 # failing ExecStart), so a broken backup never expires the snapshots that
 # would be needed to recover from it.
-ExecStart=/usr/bin/restic -o s3.bucket-lookup={{ restic_backup_s3_bucket_lookup }} forget --prune --keep-daily {{ restic_backup_keep_daily }} --keep-weekly {{ restic_backup_keep_weekly }} --keep-monthly {{ restic_backup_keep_monthly }}
+ExecStart={{ restic_backup_command }} forget --prune --keep-daily {{ restic_backup_keep_daily }} --keep-weekly {{ restic_backup_keep_weekly }} --keep-monthly {{ restic_backup_keep_monthly }}
