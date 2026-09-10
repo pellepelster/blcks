@@ -7,7 +7,7 @@ output "volume_device" {
 }
 
 output "backup_bucket" {
-  value = module.blcks_prod.backup_bucket
+  value = module.blcks_prod_base.backup_bucket
 }
 
 output "ssh_config_file" {
@@ -24,11 +24,11 @@ output "database_passwords" {
 }
 
 output "keycloak_repository_url" {
-  value = module.blcks_prod.keycloak_repository_url
+  value = module.blcks_prod_base.keycloak_repository_url
 }
 
 output "controller_repository_url" {
-  value = module.blcks_prod.controller_repository_url
+  value = module.blcks_prod_base.controller_repository_url
 }
 
 output "keycloak_admin_password" {
@@ -37,19 +37,19 @@ output "keycloak_admin_password" {
 }
 
 output "smtp_host" {
-  value = module.blcks_prod_mail.smtp_host
+  value = module.blcks_prod_base.smtp_host
 }
 
 output "smtp_port" {
-  value = module.blcks_prod_mail.smtp_port
+  value = module.blcks_prod_base.smtp_port
 }
 
 output "smtp_user" {
-  value = module.blcks_prod_mail.smtp_user
+  value = module.blcks_prod_base.smtp_user
 }
 
 output "smtp_password" {
-  value     = module.blcks_prod_mail.smtp_password
+  value     = module.blcks_prod_base.smtp_password
   sensitive = true
 }
 

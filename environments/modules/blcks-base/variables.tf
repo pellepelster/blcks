@@ -12,3 +12,9 @@ variable "scaleway_project_id" {
   description = "Scaleway project the mail domain is created in."
   type        = string
 }
+
+variable "labels" {
+  description = "Tags applied to every AWS resource of the environment."
+  type        = map(string)
+  default     = {}
+}

@@ -6,10 +6,6 @@ output "volume_device" {
   value = module.blcks-dev.volume_device
 }
 
-output "backup_bucket" {
-  value = module.blcks-dev.backup_bucket
-}
-
 output "ssh_config_file" {
   value = module.blcks-dev.ssh_config_file
 }
@@ -21,14 +17,6 @@ output "ansible_inventory_file" {
 output "database_passwords" {
   value     = module.blcks-dev.database_passwords
   sensitive = true
-}
-
-output "keycloak_repository_url" {
-  value = module.blcks-dev.keycloak_repository_url
-}
-
-output "controller_repository_url" {
-  value = module.blcks-dev.controller_repository_url
 }
 
 output "keycloak_admin_password" {

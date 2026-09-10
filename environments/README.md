@@ -17,11 +17,12 @@ What the platform runs on. Three of them:
 Each deployed environment is more than one terraform stack, each with its own state:
 
 - **`base`** - what outlives a rebuild, described by
-  [`modules/blcks-base`](modules/blcks-base). In `dev` this is only the mail domain;
-  `prod` still keeps its servers here too.
-- **`instance`** (`dev` only) - the servers, volumes, network, DNS records and ECR
-  repositories. Destroy and apply it as often as necessary, the mail domain in `base`
-  stays verified.
+  [`modules/blcks-base`](modules/blcks-base): the mail domain, the backup bucket, the
+  ECR repositories and the AWS users the server reaches them with. `prod` still keeps
+  its servers here too.
+- **`instance`** (`dev` only) - the servers, volumes, network and DNS records,
+  described by [`modules/blcks-env`](modules/blcks-env). Destroy and apply it as often
+  as necessary, the mail domain, backups and images in `base` stay in place.
 - **`config`** - the keycloak realm, applied after the playbook. It reads the other
   stacks' outputs through their remote state.
 
@@ -115,8 +116,8 @@ playbook never installs a static directory that has no binaries in it.
 ## Destroying one
 
 ```sh
-mise env:dev:tf:instance:destroy     # the servers, volumes and backup bucket
-mise env:dev:tf:base:destroy         # the mail domain
+mise env:dev:tf:instance:destroy     # the servers and volumes
+mise env:dev:tf:base:destroy         # the mail domain, backup bucket and image repositories
 ```
 
 Nothing outside terraform's state is removed: the ECR images, the S3 backup bucket's

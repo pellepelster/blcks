@@ -1,5 +1,5 @@
-# AWS side of the environment: the backup bucket, the image registry and the
-# identities the server uses for both.
+# The backup bucket, the image registry and the identities the server uses for
+# both; blcks-env writes them into the ansible inventory.
 
 data "aws_region" "current" {}
 

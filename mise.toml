@@ -215,7 +215,7 @@ run = """
 set -eu
 
 image="{{arg(name="image")}}"
-repository="$(terraform -chdir=environments/dev/instance output -raw '{{arg(name="repository_output")}}')"
+repository="$(terraform -chdir=environments/dev/base output -raw '{{arg(name="repository_output")}}')"
 registry="${repository%%/*}"
 # <account>.dkr.ecr.<region>.amazonaws.com
 region="$(echo "$registry" | cut -d. -f4)"
@@ -564,7 +564,7 @@ run = [
 ]
 
 [tasks."env:dev:tf:base"]
-description = "Run terraform in the dev base stack (the mail domain)"
+description = "Run terraform in the dev base stack (the mail domain, backup bucket and image repositories)"
 usage = '''
 arg "<args>" var=#true help="arguments passed to terraform"
 '''
@@ -586,11 +586,11 @@ description = "Apply the dev base stack"
 run = "mise run env:dev:tf -- base apply -input=false"
 
 [tasks."env:dev:tf:base:destroy"]
-description = "Destroy the dev base stack; the mail domain and its DNS records"
+description = "Destroy the dev base stack; the mail domain, the backup bucket and the image repositories"
 run = "mise run env:dev:tf -- base destroy"
 
 [tasks."env:dev:tf:instance"]
-description = "Run terraform in the dev instance stack (the servers, volumes, network, DNS records and ECR repositories)"
+description = "Run terraform in the dev instance stack (the servers, volumes, network and DNS records)"
 usage = '''
 arg "<args>" var=#true help="arguments passed to terraform"
 '''
@@ -628,7 +628,7 @@ description = "Destroy the dev server and its data volume"
 run = "mise run env:dev:tf -- instance destroy -target=module.blcks-dev.hcloud_server.blcks -target=module.blcks-dev.hcloud_volume.data"
 
 [tasks."env:dev:tf:instance:destroy"]
-description = "Destroy the dev instance stack; the servers, volumes and backup bucket, not the mail domain"
+description = "Destroy the dev instance stack; the servers and volumes, not the mail domain, backups or images"
 run = "mise run env:dev:tf -- instance destroy"
 
 [tasks."env:dev:tf:config"]
