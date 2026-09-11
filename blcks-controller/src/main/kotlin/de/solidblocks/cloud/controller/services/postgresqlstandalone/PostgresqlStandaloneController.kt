@@ -178,6 +178,13 @@ class PostgresqlStandaloneController(
         // environment to answer one.
         val deployments = deploymentService.listActiveByEnvironmentName(service.id, permissions)
 
+        // Read once for the page: the window is a service setting, so every row of every
+        // environment answers with the same number.
+        val recoveryWindowDays =
+            PostgresqlStandaloneServiceConfig
+                .from(serviceService.getConfiguration(service.id, permissions).orEmpty())
+                .backupRetentionDays
+
         return Page
             .of(deployments, Paging.page(page), Paging.pageSize(pageSize))
             .toPagedResponse { deployment ->
@@ -188,6 +195,7 @@ class PostgresqlStandaloneController(
                     environmentName = deployment.environment.name.name,
                     deployment = deployment.id.uuid.toString(),
                     stanza = PgbackrestInfo.stanza(deployment),
+                    recoveryWindowDays = recoveryWindowDays,
                     firstRolloutComplete = entityStatusService.wasEver(deployment, DeploymentStatus.idle),
                 )
             }
@@ -240,20 +248,26 @@ class PostgresqlStandaloneController(
         // only what was posted reaches the update, which merges it over the stored configuration;
         // the manager is what holds the two lists to each other
         val configuration =
-            request.databases
-                ?.let { databases ->
-                    mapOf<String, Any>(
-                        PostgresqlStandaloneServiceConfig.DATABASES to
-                            PostgresqlStandaloneServiceConfig.databaseAttributes(
-                                databases.map { database ->
-                                    PostgresqlDatabaseConfiguration(
-                                        database.name,
-                                        database.users.map { PostgresqlDatabaseUserConfiguration(it.name, it.admin, it.read, it.write) },
-                                    )
-                                },
-                            ),
+            buildMap<String, Any> {
+                request.databases?.let { databases ->
+                    put(
+                        PostgresqlStandaloneServiceConfig.DATABASES,
+                        PostgresqlStandaloneServiceConfig.databaseAttributes(
+                            databases.map { database ->
+                                PostgresqlDatabaseConfiguration(
+                                    database.name,
+                                    database.users.map { PostgresqlDatabaseUserConfiguration(it.name, it.admin, it.read, it.write) },
+                                )
+                            },
+                        ),
                     )
-                }.orEmpty()
+                }
+
+                // as a string, which is how the editor writes a number and how the document keeps it
+                request.backupRetentionDays?.let {
+                    put(PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS, "$it")
+                }
+            }
 
         val updated =
             serviceService.update(ServiceId(id), configuration, permissions)
@@ -282,6 +296,7 @@ class PostgresqlStandaloneController(
 
         return toResponse(
             version = config.version,
+            backupRetentionDays = config.backupRetentionDays,
             port = PostgresqlStandaloneService.PORT,
             superuser = PostgresqlStandaloneService.SUPERUSER,
             // what the service is configured to hold; the passwords go with each environment's

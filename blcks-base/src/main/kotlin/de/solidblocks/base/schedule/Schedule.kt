@@ -2,6 +2,10 @@ package de.solidblocks.base.schedule
 
 import java.time.DayOfWeek
 import java.time.LocalTime
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * How often a repeating job runs, and at which moment of that period.
@@ -48,6 +52,22 @@ sealed interface Schedule {
             require(60 % minutes == 0) { "minutes must divide 60, was $minutes" }
         }
     }
+
+    /**
+     * How much time passes between two runs.
+     *
+     * The moment within the period does not change the period, so only the case matters. A caller
+     * that has to size something against a schedule reads this rather than matching the cases
+     * again; see `PgbackrestRetention`, which turns a recovery window into a number of backups.
+     */
+    val interval: Duration
+        get() =
+            when (this) {
+                is Hourly -> 1.hours
+                is Daily -> 1.days
+                is Weekly -> 7.days
+                is EveryMinutes -> this.minutes.minutes
+            }
 
     companion object {
         /** Every hour, on the hour. */

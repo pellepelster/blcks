@@ -16,6 +16,7 @@ import de.solidblocks.cloud.ansible.kotest.createDogsTable
 import de.solidblocks.cloud.ansible.kotest.insertDog
 import de.solidblocks.cloud.ansible.kotest.postgresConnection
 import de.solidblocks.cloud.ansible.kotest.shouldBeListeningOn
+import de.solidblocks.cloud.ansible.roles.PgbackrestRetention
 import de.solidblocks.cloud.ansible.roles.PgbackrestS3Config
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.infra.test.SolidblocksTest
@@ -71,9 +72,11 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         region = System.getenv("AWS_REGION"),
         // These tests take their own backups and assert the exact set the repository holds, so the
         // role's timers must not take one while a test runs. The default incremental timer fires at
-        // *:30:00 UTC, which adds an unexpected backup and holds the stanza lock (exit code 50). A
-        // weekly moment keeps both out of the way; ScheduledRoleVarsTest covers the defaults.
+        // *:30:00 UTC and the differential one daily, either of which adds an unexpected backup and
+        // holds the stanza lock (exit code 50). A weekly moment keeps all three out of the way;
+        // ScheduledRoleVarsTest covers the defaults.
         fullSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(3, 0)),
+        diffSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(5, 0)),
         incrSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(4, 0)),
     )
 
@@ -282,6 +285,62 @@ public class AnsiblePostgresStandaloneBackupAndRestoreTest {
         keys.forAll { it shouldStartWith prefix }
         keys.any { it.startsWith("${repository}backup/") } shouldBe true
         keys.any { it.startsWith("${repository}archive/") } shouldBe true
+    }
+
+    /**
+     * That the recovery window reaches the repository as pgBackRest's own counts, and that a
+     * lowered window is applied by the run that lowers it.
+     *
+     * The second half is the point: pgBackRest expires only at the end of a successful backup, and
+     * with weekly full backups the next one is a week away. Without the role's own expire a
+     * lowered window would be a promise the repository does not keep until then.
+     */
+    @Test
+    fun `writes the retention of the recovery window and applies a lowered one at once`(
+        context: SolidblocksTestContext,
+        vm: LibvirtWrapper.LibVirtVm,
+    ) {
+        val bucket = context.aws().createBucket()
+        val instanceId = generateTestId()
+
+        fun roleWith(windowDays: Int) =
+            PostgresStandaloneRole(
+                instanceId,
+                "/data",
+                "backup-secret",
+                pgbackrest = pgbackrestConfig(bucket).copy(retention = PgbackrestRetention(windowDays)),
+            )
+
+        fun apply(role: PostgresStandaloneRole) =
+            Ansible().applyRoles(
+                Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
+                listOf(role),
+                notifyUrl,
+            )
+
+        // a month of window on weekly full backups: six full backups, and their WAL with them
+        apply(roleWith(30))
+
+        val wide = ssh(vm, "sudo cat /etc/pgbackrest/conf.d/$instanceId.conf")
+        wide shouldContain "repo1-retention-full=6"
+        wide shouldContain "repo1-retention-archive=6"
+        wide shouldContain "repo1-retention-archive-type=full"
+        wide shouldContain "repo1-retention-diff=14"
+
+        // The role took the initial full backup, and two more so the lowered window has something
+        // to expire: at a window of a week only the newest two full backups may survive.
+        backup(context, vm, instanceId)
+        backup(context, vm, instanceId)
+        backups(vm, instanceId).count { it.first == "full" } shouldBe 3
+
+        apply(roleWith(7))
+
+        val narrow = ssh(vm, "sudo cat /etc/pgbackrest/conf.d/$instanceId.conf")
+        narrow shouldContain "repo1-retention-full=2"
+        narrow shouldContain "repo1-retention-diff=8"
+
+        // expired by the run itself, not by the next weekly timer
+        backups(vm, instanceId).count { it.first == "full" } shouldBe 2
     }
 
     /** The backups the repository holds for [instanceId], oldest first, as type to label. */

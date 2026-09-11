@@ -17,6 +17,14 @@ data class PostgresqlBackupsResponse(
     /** The stanza pgBackRest keeps the backups of this instance under. */
     val stanza: String,
     /**
+     * How far back a restore may reach, in days, as the service is configured.
+     *
+     * What the instance is asked to keep, never what it already holds: a repository reaches its
+     * window one weekly backup at a time, so a young instance answers a smaller span of [backups]
+     * than this. A reader that shows both has to say which is which.
+     */
+    val recoveryWindowDays: Int,
+    /**
      * Null when the instance could not be asked, and while the first rollout of the deployment is
      * not complete; [error] tells the two apart. No status and no error therefore means exactly
      * one thing: the instance is still being deployed, which is not a fault and reads the way an
@@ -92,23 +100,25 @@ fun PgbackrestReadResult.toBackupsResponse(
     environmentName: String,
     deployment: String,
     stanza: String,
+    recoveryWindowDays: Int,
     firstRolloutComplete: Boolean,
 ): PostgresqlBackupsResponse =
     when (this) {
-        PgbackrestReadResult.NoMachine -> pendingBackups(environmentId, environmentName, deployment, stanza)
+        PgbackrestReadResult.NoMachine ->
+            pendingBackups(environmentId, environmentName, deployment, stanza, recoveryWindowDays)
 
         is PgbackrestReadResult.NotAnswered ->
             if (firstRolloutComplete) {
-                unreachableBackups(environmentId, environmentName, deployment, stanza)
+                unreachableBackups(environmentId, environmentName, deployment, stanza, recoveryWindowDays)
             } else {
-                pendingBackups(environmentId, environmentName, deployment, stanza)
+                pendingBackups(environmentId, environmentName, deployment, stanza, recoveryWindowDays)
             }
 
         is PgbackrestReadResult.Repository ->
             if (firstRolloutComplete || this.stanza.status.readable) {
-                this.stanza.toBackupsResponse(environmentId, environmentName, deployment)
+                this.stanza.toBackupsResponse(environmentId, environmentName, deployment, recoveryWindowDays)
             } else {
-                pendingBackups(environmentId, environmentName, deployment, stanza)
+                pendingBackups(environmentId, environmentName, deployment, stanza, recoveryWindowDays)
             }
     }
 
@@ -117,11 +127,13 @@ fun PgbackrestStanza.toBackupsResponse(
     environmentId: String,
     environmentName: String,
     deployment: String,
+    recoveryWindowDays: Int,
 ) = PostgresqlBackupsResponse(
     environmentId = environmentId,
     environmentName = environmentName,
     deployment = deployment,
     stanza = name,
+    recoveryWindowDays = recoveryWindowDays,
     status = PostgresqlBackupStatusResponse(status.code, status.message, status.backupRunning),
     backups =
         backups
@@ -151,11 +163,13 @@ fun unreachableBackups(
     environmentName: String,
     deployment: String,
     stanza: String,
+    recoveryWindowDays: Int,
 ) = PostgresqlBackupsResponse(
     environmentId = environmentId,
     environmentName = environmentName,
     deployment = deployment,
     stanza = stanza,
+    recoveryWindowDays = recoveryWindowDays,
     status = null,
     backups = emptyList(),
     error = true,
@@ -170,11 +184,13 @@ fun pendingBackups(
     environmentName: String,
     deployment: String,
     stanza: String,
+    recoveryWindowDays: Int,
 ) = PostgresqlBackupsResponse(
     environmentId = environmentId,
     environmentName = environmentName,
     deployment = deployment,
     stanza = stanza,
+    recoveryWindowDays = recoveryWindowDays,
     status = null,
     backups = emptyList(),
     error = false,

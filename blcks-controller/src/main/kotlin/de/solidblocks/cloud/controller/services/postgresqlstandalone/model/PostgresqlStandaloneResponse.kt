@@ -24,6 +24,11 @@ data class PostgresqlStandaloneResponse(
     val updated: Instant?,
     /** The major version the instance runs; chosen on create and fixed afterwards. */
     val version: Int,
+    /**
+     * How far back a restore may reach, in days. A repository reaches this as its backups
+     * accumulate, so a young instance answers for less than it says; see `PgbackrestRetention`.
+     */
+    val backupRetentionDays: Int,
     /** Where the instance listens on its machine. */
     val port: Int,
     /** The superuser the role creates. Its password is per environment, in [endpoints]. */
@@ -112,6 +117,7 @@ data class PostgresqlDatabaseUserCredentialsResponse(
  */
 fun ServiceEntity.toResponse(
     version: Int,
+    backupRetentionDays: Int,
     port: Int,
     superuser: String,
     databases: List<PostgresqlDatabaseResponse>,
@@ -128,6 +134,7 @@ fun ServiceEntity.toResponse(
     created = created,
     updated = updated,
     version = version,
+    backupRetentionDays = backupRetentionDays,
     port = port,
     superuser = superuser,
     databases = databases,

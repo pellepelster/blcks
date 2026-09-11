@@ -206,14 +206,57 @@ argument_specs:
         type: int
         default: 2
         description: >-
-          Number of full backups to retain; older full backups and the WAL
-          needed to recover them are expired.
+          Number of full backups to retain. The oldest retained full is the far
+          end of the recovery window: older full backups, and the WAL needed to
+          recover them, are expired. pgBackRest applies this with its C(expire)
+          command, which runs at the end of every successful backup; the role
+          also runs it when this configuration changes, so a lowered retention
+          applies at rollout instead of at the next timer.
+      postgres_standalone_pgbackrest_retention_archive:
+        type: int
+        default: 2
+        description: >-
+          Number of backups worth of WAL to retain, counted in units of
+          postgres_standalone_pgbackrest_retention_archive_type. Set equal to
+          the full retention by default, so every retained full backup can be
+          recovered to any point after it rather than only to its own consistent
+          moment. Set lower to keep old full backups without the WAL that makes
+          them a point in time.
+      postgres_standalone_pgbackrest_retention_archive_type:
+        type: str
+        default: full
+        choices:
+          - full
+          - diff
+          - incr
+        description: >-
+          What postgres_standalone_pgbackrest_retention_archive counts. C(full)
+          keeps WAL from the n-th newest full backup onwards.
+      postgres_standalone_pgbackrest_retention_diff:
+        type: int
+        default: 8
+        description: >-
+          Number of differential backups to retain. Differentials only shorten a
+          restore: a point they no longer cover is still reachable from an older
+          full backup plus WAL, which simply replays more. Kept low because a
+          differential taken late in a full backup's interval approaches the size
+          of a full one.
       postgres_standalone_pgbackrest_full_on_calendar:
         type: str
-        default: "*-*-* 02:00:00 UTC"
+        default: "Sun *-*-* 02:00:00 UTC"
         description: >-
-          systemd OnCalendar expression for the full backup timer. Name the zone,
-          or the timer follows the local time of the machine.
+          systemd OnCalendar expression for the full backup timer. Weekly by
+          default: a recovery window is measured in retained full backups, and a
+          month of daily full backups is a month of whole copies of the cluster.
+          Name the zone, or the timer follows the local time of the machine.
+      postgres_standalone_pgbackrest_diff_on_calendar:
+        type: str
+        default: "*-*-* 04:00:00 UTC"
+        description: >-
+          systemd OnCalendar expression for the differential backup timer. Kept
+          away from the full backup's moment, because the two share the
+          repository lock. Name the zone, or the timer follows the local time of
+          the machine.
       postgres_standalone_pgbackrest_incr_on_calendar:
         type: str
         default: "*-*-* *:30:00 UTC"

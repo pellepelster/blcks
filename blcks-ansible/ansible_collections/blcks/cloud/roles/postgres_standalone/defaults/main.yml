@@ -53,13 +53,35 @@ postgres_standalone_pgbackrest_s3_uri_style: host
 # repository is encrypted with (see vars/main.yml).
 postgres_standalone_pgbackrest_repo_path: >-
   /pgbackrest/{{ postgres_standalone_instance_id }}/{{ postgres_standalone_version }}
-# Number of full backups to retain (older ones and their WAL are expired).
+# --- retention ---
+# pgBackRest applies retention with its "expire" command, which runs at the end of
+# every successful backup. The three counts below together set how far back a
+# restore reaches. The controller derives them from a recovery window in days; see
+# PgbackrestRetention.
+# Full backups to keep. The oldest one is the far end of the recovery window:
+# nothing before it can be restored, because its WAL goes with it.
 postgres_standalone_pgbackrest_retention_full: 2
-# systemd OnCalendar schedules: daily full, hourly incremental (offset to :30 so
-# the hourly run never collides with the daily full's repository lock). Rendered
-# from a Schedule in the controller; name the zone, or the timers follow the local
-# time of the machine.
-postgres_standalone_pgbackrest_full_on_calendar: "*-*-* 02:00:00 UTC"
+# Backups worth of WAL to keep, counted in units of retention_archive_type. Equal
+# to retention_full by default, so every retained full stays restorable to any
+# point after it rather than only to its own consistent moment.
+postgres_standalone_pgbackrest_retention_archive: 2
+# What retention_archive counts. "full" keeps WAL from the n-th newest full backup.
+postgres_standalone_pgbackrest_retention_archive_type: full
+# Differential backups to keep. Diffs only shorten a restore: a point the diffs no
+# longer cover is still reachable from an older full plus WAL, it just replays
+# more. Kept low because a diff taken late in a full's interval approaches the
+# size of a full.
+postgres_standalone_pgbackrest_retention_diff: 8
+# --- schedules ---
+# systemd OnCalendar schedules: weekly full, daily differential, hourly
+# incremental. Weekly fulls rather than daily ones because a recovery window is
+# measured in retained fulls, and a month of daily fulls is a month of whole
+# copies of the cluster. The three moments are kept apart because they share the
+# repository lock; a run that meets a held lock exits 50 and takes no backup.
+# Rendered from a Schedule in the controller; name the zone, or the timers follow
+# the local time of the machine.
+postgres_standalone_pgbackrest_full_on_calendar: "Sun *-*-* 02:00:00 UTC"
+postgres_standalone_pgbackrest_diff_on_calendar: "*-*-* 04:00:00 UTC"
 postgres_standalone_pgbackrest_incr_on_calendar: "*-*-* *:30:00 UTC"
 # Required when postgres_standalone_pgbackrest_enabled (see argument_specs.yml):
 #   postgres_standalone_pgbackrest_s3_bucket      target S3 bucket

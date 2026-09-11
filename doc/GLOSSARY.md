@@ -385,6 +385,11 @@ restore reads them there. This is the one place where the word "backup" is
 correct, because it is the word of the tool. A backup is not a takeout: a tenant
 does not download a backup.
 
+**recovery window** - How far back a restore of an instance may reach, in days.
+It is what a tenant chooses, and the pgBackRest retention counts are derived from
+it and from the backup schedule. A repository reaches its window as its backups
+build up, so a new instance answers for less than the window it is given.
+
 **stanza** - The name pgBackRest keeps the backups of one instance under. The
 stanza is the id of the instance on its server.
 

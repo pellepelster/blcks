@@ -7,6 +7,7 @@ import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceEnvironmentId
+import de.solidblocks.cloud.ansible.roles.PgbackrestRetention
 import de.solidblocks.cloud.ansible.roles.PgbackrestS3Config
 import de.solidblocks.cloud.ansible.roles.PostgresStandaloneRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
@@ -38,6 +39,8 @@ import de.solidblocks.cloud.controller.service.model.MetricChartStyle
 import de.solidblocks.cloud.controller.service.model.MetricLineDefinition
 import de.solidblocks.cloud.controller.service.model.MetricsQueryContext
 import de.solidblocks.cloud.controller.service.model.MetricsUnit
+import de.solidblocks.cloud.controller.service.model.NumberConfigurationOption
+import de.solidblocks.cloud.controller.service.model.RangeValidator
 import de.solidblocks.cloud.controller.service.model.RegexValidator
 import de.solidblocks.cloud.controller.service.model.RequiredValidator
 import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
@@ -50,9 +53,11 @@ import de.solidblocks.cloud.controller.service.model.TextConfigurationOption
 import de.solidblocks.cloud.controller.service.model.validate
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.ADMIN
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.BACKUP_RETENTION_DAYS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.DATABASES
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.NAME
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.READ
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.RETENTION_RANGE
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.USERS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.VERSION
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.WRITE
@@ -119,6 +124,26 @@ class PostgresqlStandaloneService(
             title = "Version",
             description = "The PostgreSQL major version this instance runs; chosen on create.",
             readonly = true,
+        )
+
+    /**
+     * The recovery window, in days. A number rather than a set of choices: the bounds are a range,
+     * and a tenant that wants 21 days has no reason to be pushed to 14 or 30.
+     */
+    private val backupRetentionOption =
+        NumberConfigurationOption(
+            BACKUP_RETENTION_DAYS,
+            required = true,
+            title = "Recovery window (days)",
+            description =
+                "How far back a restore of this instance may reach. Backups older than the window " +
+                    "are deleted at the next rollout, and a window that is raised is not true straight " +
+                    "away: the repository reaches it one weekly backup at a time.",
+            validators =
+                listOf(
+                    RequiredValidator(),
+                    RangeValidator(min = RETENTION_RANGE.first, max = RETENTION_RANGE.last),
+                ),
         )
 
     private val usersOption =
@@ -209,6 +234,15 @@ class PostgresqlStandaloneService(
                         description = "What the instance holds, and who may use it.",
                         options = listOf(databasesOption),
                     ),
+                    ConfigurationOptionContainer(
+                        id = BACKUPS_SECTION,
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Backups",
+                        description =
+                            "The instance is backed up to encrypted object storage without being asked. " +
+                                "This is how long those backups are kept.",
+                        options = listOf(backupRetentionOption),
+                    ),
                 ),
             ),
         )
@@ -217,7 +251,16 @@ class PostgresqlStandaloneService(
         val withVersion =
             if (configuration.containsKey(VERSION)) configuration else configuration + (VERSION to "$DEFAULT_VERSION")
 
-        return if (withVersion.containsKey(DATABASES)) withVersion else withVersion + (DATABASES to emptyList<Any>())
+        val withDatabases =
+            if (withVersion.containsKey(DATABASES)) withVersion else withVersion + (DATABASES to emptyList<Any>())
+
+        // Written in rather than left absent, so the editor shows the window the instance actually
+        // runs with and an update that does not touch it cannot read as "unset".
+        return if (withDatabases.containsKey(BACKUP_RETENTION_DAYS)) {
+            withDatabases
+        } else {
+            withDatabases + (BACKUP_RETENTION_DAYS to "${PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS}")
+        }
     }
 
     override fun validateStep(
@@ -263,6 +306,14 @@ class PostgresqlStandaloneService(
     }
 
     private fun validateContents(configuration: Map<String, Any>): List<ErrorMessage> {
+        // With the defaults applied: a service created before the recovery window existed has no
+        // such key in its document, and defaultConfiguration only runs on create. Validating the
+        // posted document as it stands would refuse every update of those services over a setting
+        // nobody could have set.
+        val retentionErrors =
+            frontendConfiguration.editor.validate(defaultConfiguration(configuration), backupRetentionOption)
+        if (retentionErrors.isNotEmpty()) return retentionErrors
+
         val optionErrors = frontendConfiguration.editor.validate(configuration, databasesOption)
         if (optionErrors.isNotEmpty()) return optionErrors
 
@@ -561,7 +612,7 @@ class PostgresqlStandaloneService(
                 // (see the role's undeploy.yml), so a missing machine must not read as removed.
                 holdsData = true,
             ) {
-                val postgres = postgresRole(it, deployment, version(deployment))
+                val postgres = postgresRole(it, deployment, config(deployment))
 
                 listOfNotNull(
                     // The server's own group applies this too, but each group is reconciled by
@@ -647,11 +698,13 @@ class PostgresqlStandaloneService(
     private fun postgresRole(
         context: ProvisionerLookupContext,
         deployment: DeploymentEntity,
-        version: Int,
+        config: PostgresqlStandaloneServiceConfig,
     ): PostgresStandaloneRole {
         val password =
             password(deployment)
                 ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
+
+        val version = config.version
 
         return PostgresStandaloneRole(
             id = ModelConstants.postgresInstanceResourceName(deployment),
@@ -668,7 +721,7 @@ class PostgresqlStandaloneService(
                 victoriaLogsProperties.effectiveMetricsIngestUrl?.let {
                     PostgresStandaloneRole.DEFAULT_EXPORTER_PORT
                 },
-            pgbackrest = pgbackrestConfig(context, deployment, version),
+            pgbackrest = pgbackrestConfig(context, deployment, config),
         )
     }
 
@@ -686,13 +739,16 @@ class PostgresqlStandaloneService(
      *
      * The path follows the tenant tree of the server's storage, so instances sharing a bucket
      * never write into each other's repository and a replacement server finds the repository the
-     * old one wrote. [version] is the last segment, because a backup restores only into the major
-     * version it was taken from; see [ModelConstants.pgbackrestRepositoryPath].
+     * old one wrote. The major version is the last segment, because a backup restores only into the
+     * major version it was taken from; see [ModelConstants.pgbackrestRepositoryPath].
+     *
+     * The recovery window of [config] becomes the repository's retention. It is a service setting,
+     * so every environment the service runs in answers for the same window.
      */
     private fun pgbackrestConfig(
         context: ProvisionerLookupContext,
         deployment: DeploymentEntity,
-        version: Int,
+        config: PostgresqlStandaloneServiceConfig,
     ): PgbackrestS3Config {
         val environment = deployment.environment
 
@@ -712,7 +768,8 @@ class PostgresqlStandaloneService(
             keySecret = repository.keySecret,
             cipherPass = repository.cipherPass,
             region = awsConfiguration.region,
-            repoPath = ModelConstants.pgbackrestRepositoryPath(deployment, version),
+            repoPath = ModelConstants.pgbackrestRepositoryPath(deployment, config.version),
+            retention = PgbackrestRetention(config.backupRetentionDays),
         )
     }
 
@@ -853,6 +910,8 @@ class PostgresqlStandaloneService(
         const val TYPE = "postgresql-standalone"
 
         const val CONTENTS_SECTION = "contents"
+
+        const val BACKUPS_SECTION = "backups"
 
         val RESERVED_NAMES = setOf(SUPERUSER, "postgres", "template0", "template1")
 

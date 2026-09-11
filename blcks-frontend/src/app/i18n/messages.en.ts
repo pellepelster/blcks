@@ -491,6 +491,16 @@ export const en = {
         'The backup repository of this instance cannot be read. Ask an operator to look at it.',
       running: 'a backup is running',
       failed: 'failed',
+      /**
+       * What the instance is asked to keep, which is not what it already holds: a repository
+       * reaches its window one weekly backup at a time, so a young instance lists less than this.
+       * Saying so here is what keeps a young repository from reading as a broken one.
+       */
+      recoveryWindow: plural({
+        one: 'Backups are kept for {count} day. A new instance reaches that as its backups build up.',
+        other:
+          'Backups are kept for {count} days. A new instance reaches that as its backups build up.',
+      }),
       type: { full: 'full', diff: 'differential', incr: 'incremental' },
       column: {
         label: 'Backup',
