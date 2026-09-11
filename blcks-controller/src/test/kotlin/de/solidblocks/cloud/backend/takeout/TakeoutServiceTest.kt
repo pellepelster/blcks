@@ -30,6 +30,7 @@ import de.solidblocks.storage.BlobPath
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -153,6 +154,31 @@ class TakeoutServiceTest
             takeoutService
                 .request(deployment.service.id, deployment.environment.name.name, adminPermissions())
                 .deployment.id shouldBe deployment.id
+        }
+
+        /**
+         * The exports tab reads one environment at a time, so the page is narrowed by the
+         * environment rather than by its current deployment: every deployment the service had
+         * there counts, so a redeploy hides no earlier export.
+         */
+        @Test
+        fun `a page of a service narrows to one environment across its deployments`() {
+            val deployment = pagesDeployment()
+            val service = deployment.service.id
+            val staging = deployAlsoInto(deployment, "staging")
+
+            val inDefault = takeoutService.request(deployment.id, adminPermissions())
+            val inStaging = takeoutService.request(staging.id, adminPermissions())
+
+            fun idsIn(environment: de.solidblocks.base.entities.EnvironmentId?) =
+                takeoutService
+                    .page(adminPermissions(), page = 0, pageSize = 50, service = service, environment = environment)
+                    .items
+                    .map { it.id }
+
+            idsIn(null) shouldContainExactlyInAnyOrder listOf(inDefault.id, inStaging.id)
+            idsIn(deployment.environment.id) shouldBe listOf(inDefault.id)
+            idsIn(staging.environment.id) shouldBe listOf(inStaging.id)
         }
 
         @Test

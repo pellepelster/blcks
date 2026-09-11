@@ -4,6 +4,7 @@ import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.SolidblocksTakeoutConfiguration
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -26,6 +27,7 @@ import de.solidblocks.core.utils.isOpenApiProfile
 import de.solidblocks.storage.BinaryStorage
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.jooq.Condition
 import org.springframework.core.env.Environment
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.scheduling.annotation.Scheduled
@@ -198,6 +200,10 @@ class TakeoutService(
     /**
      * One page of the takeouts, newest first. [service] or [deployment] narrows the page to one
      * resource; naming neither reads every takeout the permissions cover.
+     *
+     * [environment] narrows further, to the takeouts a service holds in one environment. It spans
+     * every deployment the service had there, so a redeploy hides no earlier export - which is why
+     * it is a filter of its own and not the environment's current deployment.
      */
     fun page(
         permissions: ResourcePermissions,
@@ -205,15 +211,19 @@ class TakeoutService(
         pageSize: Int,
         service: ServiceId? = null,
         deployment: DeploymentId? = null,
+        environment: EnvironmentId? = null,
     ): Page<TakeoutEntity> =
         repository.page(
             permissions = permissions,
             filter =
-                when {
-                    deployment != null -> TAKEOUTS.DEPLOYMENT.eq(deployment.uuid)
-                    service != null -> DEPLOYMENTS.SERVICE.eq(service.uuid)
-                    else -> null
-                },
+                listOfNotNull(
+                    when {
+                        deployment != null -> TAKEOUTS.DEPLOYMENT.eq(deployment.uuid)
+                        service != null -> DEPLOYMENTS.SERVICE.eq(service.uuid)
+                        else -> null
+                    },
+                    environment?.let { DEPLOYMENTS.ENVIRONMENT.eq(it.uuid) },
+                ).reduceOrNull(Condition::and),
             page = page,
             pageSize = pageSize,
         )

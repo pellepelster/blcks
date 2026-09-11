@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.takeout
 
 import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.download.blobDownload
@@ -80,6 +81,9 @@ class TakeoutsController(
     /**
      * Every takeout the caller may see, or those of one [service] or one [deployment]. A service's
      * list spans all its deployments, so a redeploy hides no earlier export.
+     *
+     * [environment] narrows a service's list to the takeouts it holds in that one environment, and
+     * spans every deployment it had there for the same reason.
      */
     @Operation(operationId = "listTakeouts")
     @GetMapping(value = ["/takeouts"])
@@ -91,6 +95,7 @@ class TakeoutsController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestParam(required = false) service: UUID?,
         @RequestParam(required = false) deployment: UUID?,
+        @RequestParam(required = false) environment: UUID?,
         @Parameter(
             description = "The 0-based page to read; the first page when left out.",
             schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
@@ -109,6 +114,7 @@ class TakeoutsController(
                 pageSize = Paging.pageSize(pageSize),
                 service = service?.let { ServiceId(it) },
                 deployment = deployment?.let { DeploymentId(it) },
+                environment = environment?.let { EnvironmentId(it) },
             ).toPagedResponse { it.toResponse(takeoutService.expiresAt(it)) }
 
     /**
