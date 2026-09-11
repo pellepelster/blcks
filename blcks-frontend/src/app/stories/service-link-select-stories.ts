@@ -18,16 +18,18 @@ const OPTION: ServiceLinkConfigurationOption = {
 
 /** Stands in for the backend: the tenant's services and what a link to each exports. */
 class StubServices {
-  list() {
-    return of([
+  /** The paged shape the control reads, so the stub answers what the client answers. */
+  listServices() {
+    const items = [
       { id: 'app-1', name: 'shop', type: 'java-spring' },
       { id: 'db-1', name: 'database-1', type: 'postgresql-standalone' },
       { id: 'db-2', name: 'database-2', type: 'postgresql-standalone' },
       { id: 'site-1', name: 'site', type: 'pages' },
-    ]);
+    ];
+    return of({ items, total: items.length, page: 0, pageSize: items.length });
   }
 
-  getServiceLinkVariables(id: string) {
+  listServiceLinkVariables(id: string) {
     const name = id === 'db-1' ? 'DATABASE_1' : 'DATABASE_2';
     return of([
       {
