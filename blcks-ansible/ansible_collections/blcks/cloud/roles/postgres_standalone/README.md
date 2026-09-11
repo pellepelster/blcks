@@ -129,10 +129,21 @@ S3 bucket with [pgBackRest](https://pgbackrest.org/):
   instance stay idempotent. "Still being provisioned" is tracked with a marker
   file that only a completed run removes, so a run that aborts after creating
   the cluster is retried rather than leaving an empty instance behind.
-- Installs two systemd timers per instance - `pgbackrest-<instance_id>-full.timer`
-  (daily full) and `pgbackrest-<instance_id>-incr.timer` (hourly incremental).
-  The incremental schedule defaults to `:30` past each hour so it never collides
-  with the daily full's repository lock.
+- Installs three systemd timers per instance - `pgbackrest-<instance_id>-full.timer`
+  (weekly full), `pgbackrest-<instance_id>-diff.timer` (daily differential) and
+  `pgbackrest-<instance_id>-incr.timer` (hourly incremental). The three moments are
+  kept apart because they share the repository lock; a run that meets a held lock
+  exits 50 and takes no backup.
+- Retains backups by count: `postgres_standalone_pgbackrest_retention_full`,
+  `_retention_diff` and `_retention_archive`. The oldest retained full backup is
+  the far end of the recovery window, and the archive retention keeps the WAL that
+  makes every point inside that window reachable, not only the moment each backup
+  was taken. Full backups are weekly rather than daily because the window is
+  measured in retained fulls, and a month of daily fulls is a month of whole copies
+  of the cluster.
+- Expires the repository when the stanza configuration changed. pgBackRest applies
+  retention only at the end of a successful backup, so without this a lowered
+  retention would wait for the next timer, a week away for a weekly full backup.
 
 When enabled, `postgres_standalone_pgbackrest_s3_bucket`,
 `postgres_standalone_pgbackrest_s3_key`,
@@ -213,7 +224,7 @@ Two instances of different major versions on one host:
         postgres_standalone_superuser_password: "{{ vault_beta_password }}"
 ```
 
-A single instance with daily/hourly pgBackRest backups to S3:
+A single instance with weekly/daily/hourly pgBackRest backups to S3:
 
 ```yaml
 - hosts: all

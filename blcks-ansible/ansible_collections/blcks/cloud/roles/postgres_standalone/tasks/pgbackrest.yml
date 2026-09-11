@@ -134,6 +134,8 @@
   loop: &postgres_standalone_pgbackrest_backups
     - type: full
       on_calendar: "{{ postgres_standalone_pgbackrest_full_on_calendar }}"
+    - type: diff
+      on_calendar: "{{ postgres_standalone_pgbackrest_diff_on_calendar }}"
     - type: incr
       on_calendar: "{{ postgres_standalone_pgbackrest_incr_on_calendar }}"
 
@@ -153,3 +155,22 @@
     state: started
     daemon_reload: true
   loop: *postgres_standalone_pgbackrest_backups
+
+# pgBackRest applies retention with "expire", and runs it only at the end of a
+# successful backup. A lowered retention would therefore not take effect until the
+# next timer fires, which is a week away for a weekly full backup. Run it here so
+# the retention this run configured is the retention the repository holds.
+#
+# Only when the stanza configuration actually changed, so a converged instance
+# does not touch its repository on every run. Only against a repository that holds
+# backups: on code 1 the stanza is not created yet and on code 2 it holds nothing,
+# and expire has nothing to do in either case.
+- name: Apply the pgBackRest retention of {{ postgres_standalone_instance_id }}
+  ansible.builtin.command:
+    cmd: "pgbackrest --stanza={{ postgres_standalone_instance_id }} expire"
+  become_user: postgres
+  changed_when: true
+  when:
+    - postgres_standalone_pgbackrest_stanza_config is changed
+    - postgres_standalone_pgbackrest_readable | bool
+    - postgres_standalone_pgbackrest_status.code | int == 0

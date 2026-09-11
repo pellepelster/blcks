@@ -37,11 +37,12 @@ class ScheduledRoleVarsTest {
     }
 
     @Test
-    fun `pgbackrest backs up fully by day and incrementally by hour`() {
+    fun `pgbackrest backs up fully by week, differentially by day and incrementally by hour`() {
         val vars = PostgresStandaloneRole(id = "db", baseDataDir = "/data", password = "pw", pgbackrest = pgbackrest()).vars
 
-        vars shouldContain ("postgres_standalone_pgbackrest_full_on_calendar" to "*-*-* 02:00:00 UTC")
-        // offset from the full backup: the two share the lock of the repository
+        vars shouldContain ("postgres_standalone_pgbackrest_full_on_calendar" to "Sun *-*-* 02:00:00 UTC")
+        // the three are offset from one another: they share the lock of the repository
+        vars shouldContain ("postgres_standalone_pgbackrest_diff_on_calendar" to "*-*-* 04:00:00 UTC")
         vars shouldContain ("postgres_standalone_pgbackrest_incr_on_calendar" to "*-*-* *:30:00 UTC")
     }
 
@@ -50,12 +51,52 @@ class ScheduledRoleVarsTest {
         val backups =
             pgbackrest().copy(
                 fullSchedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(1, 0)),
+                diffSchedule = Schedule.Daily(LocalTime.of(5, 30)),
                 incrSchedule = Schedule.EveryMinutes(15),
             )
         val vars = PostgresStandaloneRole(id = "db", baseDataDir = "/data", password = "pw", pgbackrest = backups).vars
 
         vars shouldContain ("postgres_standalone_pgbackrest_full_on_calendar" to "Sun *-*-* 01:00:00 UTC")
+        vars shouldContain ("postgres_standalone_pgbackrest_diff_on_calendar" to "*-*-* 05:30:00 UTC")
         vars shouldContain ("postgres_standalone_pgbackrest_incr_on_calendar" to "*-*-* *:00/15:00 UTC")
+    }
+
+    /**
+     * The counts the role is given are derived from the window and the full backup schedule, so a
+     * schedule change moves them without anyone restating a count.
+     */
+    @Test
+    fun `pgbackrest retention counts follow the window and the full backup schedule`() {
+        fun countsFor(
+            windowDays: Int,
+            fullSchedule: Schedule,
+        ) = PostgresStandaloneRole(
+            id = "db",
+            baseDataDir = "/data",
+            password = "pw",
+            pgbackrest =
+                pgbackrest().copy(
+                    retention = PgbackrestRetention(windowDays),
+                    fullSchedule = fullSchedule,
+                ),
+        ).vars
+
+        // weekly fulls, a week of window: one full to cover the week, one more so the far end of
+        // the week is inside the oldest retained full rather than beyond it
+        val weekly = countsFor(7, Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(2, 0)))
+        weekly shouldContain ("postgres_standalone_pgbackrest_retention_full" to "2")
+        weekly shouldContain ("postgres_standalone_pgbackrest_retention_archive" to "2")
+        weekly shouldContain ("postgres_standalone_pgbackrest_retention_diff" to "8")
+
+        // a month of window on the same schedule: five weeks of fulls, and the diffs stay capped
+        val monthly = countsFor(30, Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(2, 0)))
+        monthly shouldContain ("postgres_standalone_pgbackrest_retention_full" to "6")
+        monthly shouldContain ("postgres_standalone_pgbackrest_retention_archive" to "6")
+        monthly shouldContain ("postgres_standalone_pgbackrest_retention_diff" to "14")
+
+        // the same window on daily fulls needs a full for every day of it
+        val daily = countsFor(7, Schedule.Daily(LocalTime.of(2, 0)))
+        daily shouldContain ("postgres_standalone_pgbackrest_retention_full" to "8")
     }
 
     private fun pgbackrest() =

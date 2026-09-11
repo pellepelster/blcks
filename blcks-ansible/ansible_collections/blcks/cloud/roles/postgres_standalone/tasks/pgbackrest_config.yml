@@ -20,11 +20,19 @@
       - postgres_standalone_pgbackrest_s3_bucket is match('^[^\s#][^\n\r]*\Z')
       - postgres_standalone_pgbackrest_s3_endpoint is match('^[^\s#][^\n\r]*\Z')
       - postgres_standalone_pgbackrest_repo_path is match('^[^\s#][^\n\r]*\Z')
+      # A retention of zero means "keep nothing" to pgBackRest, which would expire
+      # every backup at the end of the next one and leave the instance with no
+      # recoverable history at all.
+      - postgres_standalone_pgbackrest_retention_full | int >= 1
+      - postgres_standalone_pgbackrest_retention_archive | int >= 1
+      - postgres_standalone_pgbackrest_retention_diff | int >= 1
     fail_msg: >-
       postgres_standalone_pgbackrest_enabled requires
       postgres_standalone_pgbackrest_s3_bucket, _s3_key, _s3_key_secret and
       _cipher_pass (the repository is always encrypted) to be set, and the two
-      secrets must be single-line values that do not start with whitespace or "#"
+      secrets must be single-line values that do not start with whitespace or "#".
+      The three retention counts must each be at least 1, because 0 tells
+      pgBackRest to keep nothing.
 
 - name: Install pgBackRest
   ansible.builtin.apt:
@@ -65,4 +73,8 @@
     owner: root
     group: postgres
     mode: "0640"
+  # Registered because the retention lives in this file, and pgBackRest only
+  # applies retention at the end of a backup. pgbackrest.yml expires the
+  # repository when this changed, so a lowered retention applies at rollout.
+  register: postgres_standalone_pgbackrest_stanza_config
   no_log: true

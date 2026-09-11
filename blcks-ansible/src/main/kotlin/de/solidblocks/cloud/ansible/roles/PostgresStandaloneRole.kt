@@ -2,7 +2,88 @@ package de.solidblocks.cloud.ansible.roles
 
 import de.solidblocks.base.schedule.Schedule
 import de.solidblocks.pki.CertificateWithKey
+import java.time.DayOfWeek
 import java.time.LocalTime
+import kotlin.math.ceil
+import kotlin.math.min
+import kotlin.time.DurationUnit
+
+/**
+ * How far back a restore of an instance may reach, and the pgBackRest retention counts that
+ * deliver it.
+ *
+ * Stated as a window in days rather than as a number of backups. A count of backups only means
+ * something together with the schedule that takes them, and the schedule is not a caller's to
+ * know. The window is also what pgBackRest actually delivers: WAL archiving makes every point
+ * inside it restorable, not only the moment each backup was taken.
+ *
+ * A window is reached as backups accumulate, not at the moment it is set. A repository can only
+ * serve a window once it holds a full backup older than that window, so a new instance, and an
+ * instance whose window was raised, reaches the configured window one full backup interval at a
+ * time. Anything reading these counts back to a person has to say so, or a young repository reads
+ * as a broken one.
+ */
+data class PgbackrestRetention(
+    val recoveryWindowDays: Int = DEFAULT_RECOVERY_WINDOW_DAYS,
+) {
+    init {
+        require(recoveryWindowDays in MIN_RECOVERY_WINDOW_DAYS..MAX_RECOVERY_WINDOW_DAYS) {
+            "recoveryWindowDays must be $MIN_RECOVERY_WINDOW_DAYS..$MAX_RECOVERY_WINDOW_DAYS, was $recoveryWindowDays"
+        }
+    }
+
+    /**
+     * Full backups to keep, for a schedule that takes one every [fullSchedule].
+     *
+     * One more than the window divides into. To restore to a point [recoveryWindowDays] back there
+     * has to be a full backup at least that old, and the newest full backup that is at least that
+     * old is one step beyond the count the window divides into. Without the extra one the oldest
+     * retained full backup would sit inside the window, and the far end of the window would not be
+     * restorable.
+     */
+    fun fullCount(fullSchedule: Schedule): Int = ceil(recoveryWindowDays / fullSchedule.interval.toDouble(DurationUnit.DAYS)).toInt() + 1
+
+    /**
+     * Backups worth of WAL to keep.
+     *
+     * Equal to [fullCount], because WAL is what makes the span between two full backups reachable.
+     * A lower count would keep old full backups that can only be restored to their own consistent
+     * moment, which is a different promise from a recovery window.
+     */
+    fun archiveCount(fullSchedule: Schedule): Int = fullCount(fullSchedule)
+
+    /**
+     * Differential backups to keep.
+     *
+     * Differentials do not set the window, they shorten a restore inside it: a point the retained
+     * differentials no longer cover is still reachable from an older full backup plus WAL, which
+     * simply replays more. So this is capped rather than scaled with the window. A differential
+     * taken late in a full backup's interval approaches the size of a full one, and paying for a
+     * month of those to save replay time on the oldest day of the window is not a trade worth
+     * making.
+     */
+    fun diffCount(): Int = min(recoveryWindowDays + 1, MAX_DIFF_COUNT)
+
+    companion object {
+        /**
+         * The window an instance gets when nobody chooses one. The lower bound, because it is the
+         * cheapest window that still covers a fault noticed after a weekend.
+         */
+        const val DEFAULT_RECOVERY_WINDOW_DAYS = 7
+
+        /** A week. Below this a fault found on Monday could already be beyond recovery. */
+        const val MIN_RECOVERY_WINDOW_DAYS = 7
+
+        /**
+         * A month. Beyond this the WAL of the window, rather than the backups, is what the
+         * repository is mostly made of, and no tenant has asked for more.
+         */
+        const val MAX_RECOVERY_WINDOW_DAYS = 30
+
+        /** Two weeks of daily differentials. See [diffCount]. */
+        const val MAX_DIFF_COUNT = 14
+    }
+}
 
 data class PgbackrestS3Config(
     val bucket: String,
@@ -21,11 +102,21 @@ data class PgbackrestS3Config(
     // bucket cannot write into one repository. The role appends a digest of [cipherPass] below
     // whatever it is given.
     val repoPath: String? = null,
-    val retentionFull: Int = 2,
-    /** When the full backup runs. The early morning keeps it away from the busy hours. */
-    val fullSchedule: Schedule = Schedule.Daily(LocalTime.of(2, 0)),
+    /** How far back a restore may reach. The counts the role is given are derived from it. */
+    val retention: PgbackrestRetention = PgbackrestRetention(),
     /**
-     * When the incremental backup runs. Offset from the full backup, because the two share the
+     * When the full backup runs. Weekly, because [retention] is measured in retained full backups
+     * and a month of daily ones is a month of whole copies of the cluster. The early morning of a
+     * quiet day keeps it away from the busy hours.
+     */
+    val fullSchedule: Schedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(2, 0)),
+    /**
+     * When the differential backup runs. Offset from the full backup, because the two share the
+     * repository lock.
+     */
+    val diffSchedule: Schedule = Schedule.Daily(LocalTime.of(4, 0)),
+    /**
+     * When the incremental backup runs. Offset from the other two, because all three share the
      * repository lock.
      */
     val incrSchedule: Schedule = Schedule.Hourly(minute = 30),
@@ -128,8 +219,13 @@ data class PostgresStandaloneRole(
                 it.repoPath?.let { repoPath ->
                     put("postgres_standalone_pgbackrest_repo_path", repoPath)
                 }
-                put("postgres_standalone_pgbackrest_retention_full", "${it.retentionFull}")
+                // Counts, not the window: pgBackRest expires by count, and only the schedule
+                // says what a count is worth in days.
+                put("postgres_standalone_pgbackrest_retention_full", "${it.retention.fullCount(it.fullSchedule)}")
+                put("postgres_standalone_pgbackrest_retention_archive", "${it.retention.archiveCount(it.fullSchedule)}")
+                put("postgres_standalone_pgbackrest_retention_diff", "${it.retention.diffCount()}")
                 put("postgres_standalone_pgbackrest_full_on_calendar", it.fullSchedule.onCalendar())
+                put("postgres_standalone_pgbackrest_diff_on_calendar", it.diffSchedule.onCalendar())
                 put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrSchedule.onCalendar())
             }
         }

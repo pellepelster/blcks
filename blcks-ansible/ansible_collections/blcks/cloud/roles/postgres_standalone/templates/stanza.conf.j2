@@ -16,7 +16,13 @@ repo1-path={{ postgres_standalone_pgbackrest_repo_path }}/{{ postgres_standalone
 # repository never holds readable data. Losing the passphrase loses the backups.
 repo1-cipher-type=aes-256-cbc
 repo1-cipher-pass={{ postgres_standalone_pgbackrest_cipher_pass }}
+# Retention. The oldest retained full backup is the far end of the recovery window,
+# and the archive retention is what keeps the WAL that turns that window into any
+# point inside it rather than a handful of consistent moments.
 repo1-retention-full={{ postgres_standalone_pgbackrest_retention_full }}
+repo1-retention-diff={{ postgres_standalone_pgbackrest_retention_diff }}
+repo1-retention-archive={{ postgres_standalone_pgbackrest_retention_archive }}
+repo1-retention-archive-type={{ postgres_standalone_pgbackrest_retention_archive_type }}
 repo1-s3-bucket={{ postgres_standalone_pgbackrest_s3_bucket }}
 repo1-s3-endpoint={{ postgres_standalone_pgbackrest_s3_endpoint }}
 repo1-s3-region={{ postgres_standalone_pgbackrest_s3_region }}
