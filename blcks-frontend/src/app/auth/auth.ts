@@ -5,6 +5,20 @@ import Keycloak from 'keycloak-js';
 import { environment } from '../../environments/environment';
 
 const REAUTH_MARKER_KEY = 'blcks.reauth';
+
+/**
+ * How long keycloak-js waits for its third-party cookie probe, an invisible iframe on the realm,
+ * before it gives up. The library's own default is 10 seconds, and because the app renders nothing
+ * until {@link Auth.init} answers, a realm that cannot answer the probe costs every reader ten
+ * blank seconds. The local stack cannot answer it: the endpoint is a 404 there, and the realm's
+ * `frame-ancestors` refuses the console's origin.
+ *
+ * Shortening the wait does not change what a timed-out probe costs, only how long it costs it. On
+ * a timeout keycloak-js rejects `init`, so nothing after the probe runs and the reader is treated
+ * as signed out until they sign in again - which is what the catch below already allowed for. A
+ * probe that answers is unaffected, whether it reports support or reports none.
+ */
+const THIRD_PARTY_COOKIE_PROBE_MS = 2_500;
 /**
  * How long after an automatic re-authentication a fresh 401 is treated as a loop
  * rather than as a new expiry.
@@ -41,13 +55,17 @@ export class Auth {
   /** The user's account language from the token's `locale` claim, if available. */
   readonly localeClaim = signal<string | undefined>(undefined);
 
-  /** Runs once on startup (see blcks.config.ts app initializer). */
+  /**
+   * Runs once on startup (see blcks.config.ts app initializer), and the app renders nothing until
+   * it answers, so everything it waits for is a blank page for the reader.
+   */
   async init(): Promise<void> {
     try {
       const authenticated = await this.keycloak.init({
         onLoad: 'check-sso',
         pkceMethod: 'S256',
         silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
+        messageReceiveTimeout: THIRD_PARTY_COOKIE_PROBE_MS,
       });
       this.authenticated.set(authenticated);
       this.localeClaim.set(this.keycloak.tokenParsed?.['locale']);

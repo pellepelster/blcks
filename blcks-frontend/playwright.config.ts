@@ -8,6 +8,11 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   reporter: 'list',
+  // An assertion waits for the app to boot before it can see anything: the router renders a story
+  // only once the startup initializer answered, and that waits on keycloak. Playwright's own
+  // default of 5 seconds is an assertion budget, not a page budget, and is too tight for the
+  // first assertion of a spec.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: 'http://localhost:4200',
   },
