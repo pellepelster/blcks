@@ -3,6 +3,7 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.ansible.roles.PgbackrestRetention
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
@@ -20,6 +21,7 @@ import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
+import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -40,6 +42,7 @@ class PostgresqlStandaloneControllerTest
         private val serviceService: ServiceService,
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
+        private val servicesRepository: ServicesRepository,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -256,6 +259,83 @@ class PostgresqlStandaloneControllerTest
             UUID.fromString(id),
             UpdatePostgresqlStandaloneRequest(databases.toList()),
         )
+
+        @Test
+        fun `a service nobody chose a recovery window for keeps a week`() {
+            val tenant = provisionTenant()
+
+            controller
+                .create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+                .backupRetentionDays shouldBe PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS
+        }
+
+        @Test
+        fun `an update sets the recovery window`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+
+            val updated =
+                controller.update(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(created.id),
+                    UpdatePostgresqlStandaloneRequest(databases = null, backupRetentionDays = 21),
+                )
+
+            updated.backupRetentionDays shouldBe 21
+        }
+
+        /** A null field leaves the stored one alone, like the databases beside it. */
+        @Test
+        fun `an update that names no window keeps the stored one`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+            controller.update(
+                tenantPrincipal(tenant),
+                UUID.fromString(created.id),
+                UpdatePostgresqlStandaloneRequest(databases = null, backupRetentionDays = 30),
+            )
+
+            update(tenant, created.id, PostgresqlDatabaseRequest("orders")).backupRetentionDays shouldBe 30
+        }
+
+        @Test
+        fun `an update refuses a window outside the bounds`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+
+            listOf(PgbackrestRetention.MIN_RECOVERY_WINDOW_DAYS - 1, PgbackrestRetention.MAX_RECOVERY_WINDOW_DAYS + 1)
+                .forEach { window ->
+                    shouldThrow<ValidationErrorsException> {
+                        controller.update(
+                            tenantPrincipal(tenant),
+                            UUID.fromString(created.id),
+                            UpdatePostgresqlStandaloneRequest(databases = null, backupRetentionDays = window),
+                        )
+                    }
+                }
+        }
+
+        /**
+         * A service created before the recovery window existed has no such key in its document, and
+         * the defaults are only applied on create. Its updates must not be refused over a setting
+         * nobody could have set.
+         */
+        @Test
+        fun `a service whose document predates the recovery window can still be updated`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("shop", null))
+            val id = ServiceId(UUID.fromString(created.id))
+
+            val withoutWindow =
+                serviceService.getConfiguration(id, tenant.permissions).orEmpty() -
+                    PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS
+            servicesRepository.update(id, withoutWindow, tenant.permissions)
+
+            val updated = update(tenant, created.id, PostgresqlDatabaseRequest("orders"))
+
+            updated.databases.map { it.name } shouldBe listOf("orders")
+            updated.backupRetentionDays shouldBe PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS
+        }
 
         /** No deployment, no server, so there is no repository anywhere to ask. */
         @Test

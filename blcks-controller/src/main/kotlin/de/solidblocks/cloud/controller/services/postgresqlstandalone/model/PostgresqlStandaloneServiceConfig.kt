@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
+import de.solidblocks.cloud.ansible.roles.PgbackrestRetention
+
 data class PostgresqlDatabaseConfiguration(
     val name: String,
     val users: List<PostgresqlDatabaseUserConfiguration>,
@@ -15,11 +17,23 @@ data class PostgresqlDatabaseUserConfiguration(
 data class PostgresqlStandaloneServiceConfig(
     val version: Int,
     val databases: List<PostgresqlDatabaseConfiguration>,
+    /**
+     * How far back a restore of this service's instances may reach, in days. One setting for the
+     * service, so its instances answer for the same window in every environment it runs in.
+     */
+    val backupRetentionDays: Int = PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS,
 ) {
+    init {
+        require(backupRetentionDays in RETENTION_RANGE) {
+            "backupRetentionDays must be ${RETENTION_RANGE.first}..${RETENTION_RANGE.last}, was $backupRetentionDays"
+        }
+    }
+
     fun toConfiguration(): Map<String, Any> =
         mapOf(
             VERSION to version.toString(),
             DATABASES to databaseAttributes(databases),
+            BACKUP_RETENTION_DAYS to backupRetentionDays.toString(),
         )
 
     fun roleNames(): List<String> =
@@ -29,6 +43,12 @@ data class PostgresqlStandaloneServiceConfig(
 
     companion object {
         const val VERSION = "version"
+
+        const val BACKUP_RETENTION_DAYS = "backup_retention_days"
+
+        /** What a caller may choose as the recovery window, in days. */
+        val RETENTION_RANGE =
+            PgbackrestRetention.MIN_RECOVERY_WINDOW_DAYS..PgbackrestRetention.MAX_RECOVERY_WINDOW_DAYS
 
         const val DATABASES = "databases"
         const val USERS = "users"
@@ -51,12 +71,28 @@ data class PostgresqlStandaloneServiceConfig(
         fun from(configuration: Map<String, Any?>) =
             PostgresqlStandaloneServiceConfig(
                 version =
-                    versionOf(configuration[VERSION])
+                    intOf(configuration[VERSION])
                         ?: throw IllegalStateException("postgresql-standalone configuration names no major version"),
                 databases = databasesOf(configuration[DATABASES]),
+                // Unlike the version, an absent window is read as the default rather than refused.
+                // Every document written before the setting existed has no such key, and the
+                // default is what those instances were already given.
+                backupRetentionDays = retentionOf(configuration[BACKUP_RETENTION_DAYS]),
             )
 
-        private fun versionOf(value: Any?): Int? =
+        /**
+         * The stored window, clamped into range.
+         *
+         * Clamped and not refused: the bounds are a product decision and may move, and a document
+         * written under wider bounds must not make its service unreadable. A value out of range
+         * costs the service the window it asked for, never the service itself.
+         */
+        private fun retentionOf(value: Any?): Int =
+            (intOf(value) ?: PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS)
+                .coerceIn(RETENTION_RANGE)
+
+        /** A stored number, whether it was written as a number or as a string. */
+        private fun intOf(value: Any?): Int? =
             when (value) {
                 is Number -> value.toInt()
                 is String -> value.toIntOrNull()

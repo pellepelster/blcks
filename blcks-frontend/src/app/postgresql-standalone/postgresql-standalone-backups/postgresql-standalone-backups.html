@@ -10,7 +10,11 @@
     </div>
   }
 
-  <p class="text-muted">{{ t().postgresql.backups.description }}</p>
+  <p class="text-muted mb-1">{{ t().postgresql.backups.description }}</p>
+
+  @if (recoveryWindow(); as recoveryWindow) {
+    <p class="text-muted small">{{ recoveryWindow }}</p>
+  }
 
   <blcks-request-state
     [loading]="loading()"

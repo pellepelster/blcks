@@ -441,6 +441,11 @@ export const de: Messages = {
         'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitte einen Operator darum, es zu prüfen.',
       running: 'ein Backup läuft',
       failed: 'fehlgeschlagen',
+      recoveryWindow: plural({
+        one: 'Backups werden {count} Tag lang aufbewahrt. Eine neue Instanz erreicht das, sobald ihre Backups sich ansammeln.',
+        other:
+          'Backups werden {count} Tage lang aufbewahrt. Eine neue Instanz erreicht das, sobald ihre Backups sich ansammeln.',
+      }),
       type: { full: 'vollständig', diff: 'differenziell', incr: 'inkrementell' },
       column: {
         label: 'Backup',

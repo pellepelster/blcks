@@ -2,15 +2,25 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
 /**
  * What is editable about a postgresql-standalone service: the databases it holds, each with the
- * users that may reach it. The name and the major version are chosen on create.
+ * users that may reach it, and how far back its backups reach. The name and the major version are
+ * chosen on create.
  *
- * A null list leaves the stored one untouched; a posted list replaces it whole, empty included.
+ * A null field leaves the stored one untouched; a posted list replaces it whole, empty included.
  *
  * Removing a database or a user here only stops blcks reconciling it. Neither is dropped on the
  * instance, because a database is the data in it.
  */
 data class UpdatePostgresqlStandaloneRequest(
     val databases: List<PostgresqlDatabaseRequest>?,
+    /**
+     * How far back a restore may reach, in days, within the bounds
+     * `PostgresqlStandaloneServiceConfig.RETENTION_RANGE`.
+     *
+     * Lowering it deletes backups beyond the new window at the next rollout, and raising it cannot
+     * bring back what is already expired. A raised window is also not true straight away: the
+     * repository reaches it one full backup at a time.
+     */
+    val backupRetentionDays: Int? = null,
 )
 
 /**

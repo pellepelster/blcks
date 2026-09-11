@@ -434,6 +434,22 @@ describe('postgresql-standalone service view', () => {
   });
 
   /**
+   * What the instance is asked to keep, not what it already holds. A young repository lists fewer
+   * backups than the window, and without this line that reads as something being wrong.
+   */
+  it('says how long backups are kept, even when the repository could not be read', async () => {
+    const harness = await RouterTestingHarness.create('/services/postgresql-standalone/1/backups');
+
+    flushCommon();
+    harness.detectChanges();
+    flushBackups([{ ...entry('env-default', []), status: null, error: true }]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Backups are kept for 14 days');
+  });
+
+  /**
    * A first rollout that is not complete: the backend answers no status and no error, so this says
    * what the reader waits for rather than that something is wrong.
    */
@@ -497,6 +513,7 @@ describe('postgresql-standalone service view', () => {
       stanza: 'tenant1_default_orders',
       status: { code: 0, message: 'ok', backupRunning: false },
       backups,
+      recoveryWindowDays: 14,
       error: false,
     };
   }

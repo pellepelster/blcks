@@ -34,7 +34,8 @@ interface BackupRow {
   templateUrl: './postgresql-standalone-backups.html',
 })
 export class PostgresqlStandaloneBackups {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   readonly backups = input.required<PostgresqlBackupsResponse | null>();
   readonly loading = input(false);
@@ -49,6 +50,21 @@ export class PostgresqlStandaloneBackups {
 
   /** A host that named the environment has nothing to pick between. */
   protected readonly picksEnvironment = computed(() => this.choices().length > 0);
+
+  /**
+   * How long the instance is asked to keep its backups, in the reader's words.
+   *
+   * Stated whatever the repository says, because it is what the service is configured for and not
+   * what the repository already holds. Null only while there is no answer at all to read it from.
+   */
+  protected readonly recoveryWindow = computed(() => {
+    const backups = this.backups();
+    if (!backups) return null;
+    return this.translations.plural(
+      this.t().postgresql.backups.recoveryWindow,
+      backups.recoveryWindowDays,
+    );
+  });
 
   protected readonly rows = computed<BackupRow[]>(() =>
     (this.backups()?.backups ?? []).map((backup) => ({

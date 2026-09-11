@@ -16,8 +16,10 @@ import java.time.Instant
 class PostgresqlBackupsResponseTest {
     private val stanza = "env1_pg1"
 
+    private val recoveryWindowDays = 14
+
     private fun PgbackrestReadResult.response(firstRolloutComplete: Boolean) =
-        toBackupsResponse("env-1", "default", "deployment-1", stanza, firstRolloutComplete)
+        toBackupsResponse("env-1", "default", "deployment-1", stanza, recoveryWindowDays, firstRolloutComplete)
 
     private fun repository(
         code: Int,
@@ -122,5 +124,27 @@ class PostgresqlBackupsResponseTest {
 
         response.error shouldBe false
         response.backups.map { it.label } shouldBe listOf("20260901-020000F")
+    }
+
+    /**
+     * The window is what the service asks for, so it is stated whatever the repository says. A
+     * reader that is told the backups could not be read still has to be told what is meant to be
+     * kept.
+     */
+    @Test
+    fun `every outcome carries the configured recovery window`() {
+        val outcomes =
+            listOf(
+                PgbackrestReadResult.NoMachine,
+                PgbackrestReadResult.NotAnswered("connection refused"),
+                repository(0, "ok", listOf(backup("20260101-020000F"))),
+                repository(99, "unable to read the repository"),
+            )
+
+        outcomes.forEach { outcome ->
+            listOf(true, false).forEach { firstRolloutComplete ->
+                outcome.response(firstRolloutComplete).recoveryWindowDays shouldBe recoveryWindowDays
+            }
+        }
     }
 }

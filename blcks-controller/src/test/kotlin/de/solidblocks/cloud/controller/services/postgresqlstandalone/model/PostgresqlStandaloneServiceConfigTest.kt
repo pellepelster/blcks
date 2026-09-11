@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
+import de.solidblocks.cloud.ansible.roles.PgbackrestRetention
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -85,5 +86,50 @@ class PostgresqlStandaloneServiceConfigTest {
             )
 
         shared.roleNames() shouldBe listOf("a", "a_admin", "u", "b", "b_admin")
+    }
+
+    /**
+     * Unlike the version, an absent window is read as the default rather than refused. Every
+     * document written before the setting existed has no such key, and the default is the window
+     * those instances were already given.
+     */
+    @Test
+    fun `a document without a recovery window is read as the default`() {
+        val stored = config.toConfiguration() - PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS
+
+        PostgresqlStandaloneServiceConfig.from(stored).backupRetentionDays shouldBe
+            PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS
+    }
+
+    /**
+     * Clamped and not refused. The bounds are a product decision and may move, and a document
+     * written under wider bounds must not make its service unreadable: an out of range value costs
+     * the service the window it asked for, never the service itself.
+     */
+    @Test
+    fun `a recovery window outside the bounds is clamped rather than refused`() {
+        fun windowOf(value: String) =
+            PostgresqlStandaloneServiceConfig
+                .from(config.toConfiguration() + (PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS to value))
+                .backupRetentionDays
+
+        windowOf("1") shouldBe PgbackrestRetention.MIN_RECOVERY_WINDOW_DAYS
+        windowOf("365") shouldBe PgbackrestRetention.MAX_RECOVERY_WINDOW_DAYS
+        windowOf("14") shouldBe 14
+    }
+
+    /** The editor posts numbers as strings, and the document keeps them that way. */
+    @Test
+    fun `the document keeps the recovery window as the editor writes it`() {
+        PostgresqlStandaloneServiceConfig(version = 17, databases = emptyList(), backupRetentionDays = 21)
+            .toConfiguration()[PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS] shouldBe "21"
+    }
+
+    /** No caller can build a config that asks pgBackRest for a window nobody agreed to. */
+    @Test
+    fun `a recovery window outside the bounds cannot be constructed`() {
+        shouldThrow<IllegalArgumentException> {
+            PostgresqlStandaloneServiceConfig(version = 17, databases = emptyList(), backupRetentionDays = 1)
+        }
     }
 }
