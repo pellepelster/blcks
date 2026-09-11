@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 
 import {
   PostgresqlEndpointResponse,
@@ -6,8 +6,8 @@ import {
   PostgresqlStandaloneResponse,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
-import { ServiceEnvironment } from '../../services/service-environments';
+import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
+import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { CopyButton, RequestState, SecretValue } from '../../shared';
 
 /** The database every instance holds, which the superuser connects to. */
@@ -47,7 +47,7 @@ interface EndpointWay {
  */
 @Component({
   selector: 'blcks-postgresql-standalone-endpoints',
-  imports: [CopyButton, EnvironmentPicker, RequestState, SecretValue],
+  imports: [CopyButton, EnvironmentScope, RequestState, SecretValue],
   templateUrl: './postgresql-standalone-endpoints.html',
 })
 export class PostgresqlStandaloneEndpoints {
@@ -62,24 +62,13 @@ export class PostgresqlStandaloneEndpoints {
   readonly loadError = input(false);
   readonly environment = input<string | null>(null);
 
-  /** A host that named the environment has nothing to pick between; see [environment]. */
-  protected readonly picksEnvironment = computed(() => this.environment() === null);
+  /**
+   * Which environment this is about. The instance's own answer carries the environments it runs
+   * in, one endpoint each, so the choice is given them rather than reading the deployments.
+   */
+  protected readonly choice = new ServiceEnvironmentChoice();
 
-  /** Null until a choice is made; the host's environment, else the first one, until then. */
-  private readonly picked = signal<string | null>(null);
-  private readonly selectedEnvironment = computed(
-    () =>
-      this.picked() ?? this.environment() ?? this.service()?.endpoints[0]?.environmentId ?? null,
-  );
-
-  /** The environments the instance runs in, as the shared picker takes them. */
-  protected readonly choices = computed<ServiceEnvironment[]>(() =>
-    (this.service()?.endpoints ?? []).map((endpoint) => ({
-      deploymentId: endpoint.deployment,
-      environmentId: endpoint.environmentId,
-      environmentName: endpoint.environmentName,
-    })),
-  );
+  private readonly selectedEnvironment = this.choice.selected;
 
   protected readonly selected = computed<PostgresqlEndpointResponse | null>(
     () =>
@@ -145,7 +134,19 @@ export class PostgresqlStandaloneEndpoints {
     return service && host ? `jdbc:postgresql://${host}:${service.port}/${database}` : null;
   }
 
-  protected onEnvironmentChange(environmentId: string): void {
-    this.picked.set(environmentId);
+  constructor() {
+    // the host's environment, where there is one: then nothing is picked and nothing is offered
+    effect(() => this.choice.fix(this.environment()));
+
+    effect(() =>
+      this.choice.set(
+        (this.service()?.endpoints ?? []).map((endpoint) => ({
+          deploymentId: endpoint.deployment,
+          environmentId: endpoint.environmentId,
+          environmentName: endpoint.environmentName,
+          deployed: true,
+        })),
+      ),
+    );
   }
 }

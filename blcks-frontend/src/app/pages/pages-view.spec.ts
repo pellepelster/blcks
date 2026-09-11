@@ -210,7 +210,9 @@ describe('pages service view', () => {
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
   });
 
-  it('groups the addresses by the environment they reach', async () => {
+  // one environment at a time: an address reaches one environment's content, and a mixed list
+  // would invite a reader to try a staging address and be served production
+  it('shows the addresses of the environment that is picked', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
 
     flushCommon();
@@ -220,19 +222,20 @@ describe('pages service view', () => {
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Endpoints');
     expect(el.textContent).toContain('Served at');
 
-    // one group per environment, named by it
+    // the environment on screen, named by the group and offered by the picker
     const groups = Array.from(el.querySelectorAll('blcks-page-endpoints .detail-list dt'));
-    expect(groups.map((group) => group.textContent?.trim())).toEqual(['default', 'staging']);
+    expect(groups.map((group) => group.textContent?.trim())).toEqual(['default']);
+    const options = Array.from(
+      el.querySelectorAll<HTMLOptionElement>('blcks-environment-picker option'),
+    );
+    expect(options.map((option) => option.textContent?.trim())).toEqual(['default', 'staging']);
 
     // the page address and the connected domain are listed the same way, in the
-    // order the backend sends them, under the environment they reach
+    // order the backend sends them
     const links = Array.from(el.querySelectorAll('blcks-page-endpoints a[href]'));
     const served = PAGE.environments[0].endpoints;
     expect(links.map((link) => link.getAttribute('href'))).toEqual(served);
     expect(links.map((link) => link.textContent?.trim())).toEqual(served);
-
-    // an environment nothing routes to says so rather than showing an empty line
-    expect(el.textContent).toContain('No address yet');
 
     // every address opens in a new tab, so the console stays put (the tab nav
     // above is router navigation and stays in place)
@@ -240,6 +243,23 @@ describe('pages service view', () => {
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener');
     });
+  });
+
+  /** An environment nothing routes to says so rather than showing an empty line. */
+  it('says an environment has no address when the reader picks it', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
+
+    flushCommon();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const select = el.querySelector('blcks-environment-picker select') as HTMLSelectElement;
+    select.value = 'environment-2';
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    expect(el.textContent).toContain('No address yet');
+    expect(el.querySelectorAll('blcks-page-endpoints a[href]')).toHaveLength(0);
   });
 
   // an empty summary and a summary that could not be read look the same; only one of them
@@ -278,15 +298,37 @@ describe('pages service view', () => {
   it('says an environment is reachable but not rolled out yet', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
 
+    // the page runs in the default environment, so the tab is about an environment rather than
+    // about a page that runs nowhere; staging has an address of its own and no rollout
     flushCommon({
       ...PAGE,
-      environments: [{ ...PAGE.environments[0], deployed: false }],
+      environments: [
+        PAGE.environments[0],
+        { ...PAGE.environments[1], endpoints: ['http://staging.example.com'] },
+      ],
     });
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.querySelectorAll('blcks-page-endpoints a[href]')).toHaveLength(2);
+    const select = el.querySelector('blcks-environment-picker select') as HTMLSelectElement;
+    select.value = 'environment-2';
+    select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    expect(el.querySelectorAll('blcks-page-endpoints a[href]')).toHaveLength(1);
     expect(el.textContent).toContain('Nothing is rolled out here yet');
+  });
+
+  it('says so when the page is deployed nowhere, and offers no environment', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
+
+    flushCommon({ ...PAGE, environments: [{ ...PAGE.environments[1], deployed: false }] });
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('blcks-page-endpoints a[href]')).toBeNull();
+    expect(el.textContent).toContain('This page is not deployed anywhere');
+    expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 
   it('shows a placeholder when the page has no environments at all', async () => {
@@ -297,6 +339,7 @@ describe('pages service view', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('blcks-page-endpoints a[href]')).toBeNull();
-    expect(el.textContent).toContain('This page has no environments');
+    // no environment at all is deployed nowhere too, and the sentence says the same thing
+    expect(el.textContent).toContain('This page is not deployed anywhere');
   });
 });

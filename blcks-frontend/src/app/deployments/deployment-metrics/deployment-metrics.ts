@@ -7,9 +7,9 @@ import {
   ServiceMetricsConfigResponse,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
 import { MetricsWindowPicker } from '../../shared';
-import { ServiceEnvironment, serviceEnvironments } from '../../services/service-environments';
+import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
+import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { formatBytes, formatCount, formatPercent, loadOn, RequestState } from '../../shared';
 import {
   CATEGORICAL_COLORS,
@@ -112,7 +112,7 @@ export interface MetricsChart {
  */
 @Component({
   selector: 'blcks-deployment-metrics',
-  imports: [EnvironmentPicker, MetricsWindowPicker, RequestState, TimeSeriesChart],
+  imports: [EnvironmentScope, MetricsWindowPicker, RequestState, TimeSeriesChart],
   templateUrl: './deployment-metrics.html',
 })
 export class DeploymentMetrics implements OnInit {
@@ -123,12 +123,12 @@ export class DeploymentMetrics implements OnInit {
   private readonly deploymentsService = inject(DeploymentsControllerService);
 
   protected readonly config = signal<ServiceMetricsConfigResponse | null>(null);
-  protected readonly choices = signal<ServiceEnvironment[]>([]);
-  protected readonly loaded = signal(false);
   protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
 
-  protected readonly selectedEnvironment = signal<string | null>(null);
+  /** Which machine's readings are drawn; a deployment source names its own environment. */
+  protected readonly choice = new ServiceEnvironmentChoice();
+
   protected readonly range = signal<string | null>(null);
   protected readonly metrics = signal<DeploymentMetricsResponse | null>(null);
 
@@ -140,18 +140,10 @@ export class DeploymentMetrics implements OnInit {
    */
   protected readonly awaitingReadings = computed(() => !this.metrics() && !this.loadError());
 
-  /** The chosen environment of a service source; a deployment source leaves it null. */
-  protected readonly selected = computed(
-    () =>
-      this.choices().find((choice) => choice.environmentId === this.selectedEnvironment()) ?? null,
-  );
-
   /** The machine whose readings are drawn, once there is one to ask about. */
   protected readonly deploymentId = computed(() => {
     const source = this.source();
-    return source.kind === 'deployment'
-      ? source.deploymentId
-      : (this.selected()?.deploymentId ?? null);
+    return source.kind === 'deployment' ? source.deploymentId : this.choice.selectedDeployment();
   });
 
   /**
@@ -219,8 +211,7 @@ export class DeploymentMetrics implements OnInit {
     this.loadConfig(source.deploymentId);
   }
 
-  protected onEnvironmentChange(environmentId: string): void {
-    this.selectedEnvironment.set(environmentId);
+  protected onEnvironmentChange(): void {
     // another environment is another machine, set up in its own way, so what it can draw is asked
     // about again
     const deploymentId = this.deploymentId();
@@ -250,12 +241,8 @@ export class DeploymentMetrics implements OnInit {
         if (current === null || !offered.includes(current)) {
           this.range.set(offered[0] ?? null);
         }
-        this.loaded.set(true);
       },
-      error: () => {
-        this.loadError.set(true);
-        this.loaded.set(true);
-      },
+      error: () => this.loadError.set(true),
     });
   }
 
@@ -264,22 +251,15 @@ export class DeploymentMetrics implements OnInit {
     if (source.kind !== 'service') {
       return;
     }
-    serviceEnvironments(this.deploymentsService, source.serviceId).subscribe({
-      next: (choices) => {
-        this.choices.set(choices);
-        this.selectedEnvironment.set(choices[0]?.environmentId ?? null);
+    this.choice.read(this.deploymentsService, source.serviceId).subscribe({
+      next: () => {
         const deploymentId = this.deploymentId();
         if (deploymentId) {
           this.loadConfig(deploymentId);
-          return;
         }
-        // the service runs nowhere, so there is no machine to ask about
-        this.loaded.set(true);
+        // else the service runs nowhere: the scope says so, and no machine is asked about
       },
-      error: () => {
-        this.loadError.set(true);
-        this.loaded.set(true);
-      },
+      error: () => this.loadError.set(true),
     });
   }
 

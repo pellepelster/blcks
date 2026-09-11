@@ -107,7 +107,7 @@ describe('DeploymentView', () => {
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Metrics', 'Endpoints', 'Activity log']);
+    ).toEqual(['Logs', 'Metrics', 'Endpoints', 'Connect', 'Activity log']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Logs');
     expect(el.textContent).toContain('No log lines');
   });
@@ -133,7 +133,34 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Endpoints', 'Exports', 'Activity log']);
+    ).toEqual(['Logs', 'Endpoints', 'Connect', 'Exports', 'Activity log']);
+  });
+
+  /**
+   * A page owns no machine, so it has no readings of one - it is read for the traffic of the
+   * environment this rollout is of, and published to in that same environment.
+   */
+  it('offers a page rollout its publish hint and its traffic', async () => {
+    const harness = await RouterTestingHarness.create('/deployments/1');
+
+    flushDeployment(
+      {
+        requiresServer: false,
+        supportsTakeout: true,
+        supportsHealthCheck: false,
+        supportsSecretRotation: false,
+      },
+      'pages',
+    );
+    flushLogs();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
+    ).toEqual(['Publish', 'Logs', 'Metrics', 'Endpoints', 'Exports', 'Activity log']);
   });
 
   /** A host, a port and an account are what this one type's clients need; see deployment-tabs.ts. */

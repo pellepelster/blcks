@@ -37,6 +37,7 @@ describe('the deployment tabs', () => {
   /** The one list the tab bar and the routes are both built from. */
   it('has a route for every tab whatever the deployment is', () => {
     expect(DEPLOYMENT_TABS.map((tab) => tab.path)).toEqual([
+      'publish',
       'logs',
       'metrics',
       'endpoints',
@@ -45,6 +46,20 @@ describe('the deployment tabs', () => {
       'exports',
       'activity-log',
     ]);
+  });
+
+  /**
+   * A deployment is one environment of its service, so every tab the service view scopes to an
+   * environment is answered here - with the environment named rather than picked.
+   */
+  it('answers every environment tab of the service view', () => {
+    const page = paths(deployment('pages', { requiresServer: false, supportsTakeout: true }));
+    expect(page).toContain('publish');
+    expect(page).toContain('endpoints');
+    expect(page).toContain('metrics');
+    expect(page).toContain('exports');
+
+    expect(paths(deployment('java-spring'))).toContain('connect');
   });
 
   it('gives every deployment its journal', () => {
@@ -56,10 +71,16 @@ describe('the deployment tabs', () => {
     expect(paths(deployment('pages', { requiresServer: false }))).toContain('activity-log');
   });
 
-  // the readings are the machine's, so a type that runs on no server of its own has none
-  it('leaves the readings out where the type runs on no machine', () => {
+  // a machine's readings for a type that has one, a page's traffic for the type that has none
+  it('reads a machine where there is one, and the traffic of a page where there is not', () => {
     expect(paths(deployment('java-spring'))).toContain('metrics');
-    expect(paths(deployment('pages', { requiresServer: false }))).not.toContain('metrics');
+    expect(paths(deployment('pages', { requiresServer: false }))).toContain('metrics');
+  });
+
+  /** The publish hint belongs to the one type that is published to. */
+  it('offers the publish hint only to a page', () => {
+    expect(paths(deployment('pages', { requiresServer: false }))).toContain('publish');
+    expect(paths(deployment('java-spring'))).not.toContain('publish');
   });
 
   it('offers the archive only where the type can export what it holds', () => {
@@ -68,10 +89,11 @@ describe('the deployment tabs', () => {
   });
 
   /**
-   * Where a rollout is reached is a question two types answer, so both carry the endpoints tab -
-   * the tunnel and the repository stay the one type's own.
+   * Where a rollout is reached is a question every type answers, so all of them carry the
+   * endpoints tab - the repository stays the one type's own, and the tunnel the two that run on
+   * a machine.
    */
-  it('offers the endpoints to both types that are reached, and the tunnel to one', () => {
+  it('offers the endpoints to every type, and the repository to one', () => {
     expect(paths(deployment('postgresql-standalone'))).toEqual([
       'logs',
       'metrics',
@@ -84,9 +106,16 @@ describe('the deployment tabs', () => {
       'logs',
       'metrics',
       'endpoints',
+      'connect',
       'activity-log',
     ]);
-    expect(paths(deployment('pages', { requiresServer: false }))).not.toContain('endpoints');
+    expect(paths(deployment('pages', { requiresServer: false }))).toEqual([
+      'publish',
+      'logs',
+      'metrics',
+      'endpoints',
+      'activity-log',
+    ]);
   });
 
   it('has nothing to show before the deployment is read', () => {

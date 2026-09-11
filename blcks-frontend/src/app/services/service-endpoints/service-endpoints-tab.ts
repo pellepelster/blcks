@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 
-import { JavaSpringResponse, PostgresqlStandaloneResponse } from '../../api';
+import { JavaSpringResponse, PageResponse, PostgresqlStandaloneResponse } from '../../api';
 import { JavaSpringEndpoints } from '../../java-spring/java-spring-endpoints/java-spring-endpoints';
 import { PageEndpoints } from '../../pages/page-endpoints/page-endpoints';
 import { PostgresqlStandaloneEndpoints } from '../../postgresql-standalone/postgresql-standalone-endpoints/postgresql-standalone-endpoints';
@@ -26,7 +26,11 @@ const POSTGRESQL_STANDALONE = 'postgresql-standalone';
   template: `
     @switch (store.type) {
       @case (PAGES) {
-        <blcks-page-endpoints />
+        <blcks-page-endpoints
+          [page]="pages()"
+          [loading]="store.view.loading()"
+          [loadError]="store.view.error()"
+        />
       }
       @case (JAVA_SPRING) {
         <blcks-java-spring-endpoints
@@ -52,6 +56,7 @@ export class ServiceEndpointsTab {
 
   protected readonly store = injectServiceStore();
 
+  protected readonly pages = () => this.store.service() as PageResponse | null;
   protected readonly javaSpring = () => this.store.service() as JavaSpringResponse | null;
   protected readonly postgresql = () => this.store.service() as PostgresqlStandaloneResponse | null;
 }

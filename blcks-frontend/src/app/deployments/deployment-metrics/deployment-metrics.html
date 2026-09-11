@@ -1,21 +1,17 @@
-@if (deploymentId()) {
-  <div class="page page-full">
-    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-      <!-- Only a service source has an environment to choose; a deployment runs in exactly one. -->
-      @if (selected(); as choice) {
-        <blcks-environment-picker
-          [choices]="choices()"
-          [selected]="choice.environmentId"
-          (selectedChange)="onEnvironmentChange($event)"
-        />
-      }
-
-      <blcks-metrics-window-picker
-        [choices]="ranges()"
-        [selected]="range()"
-        (selectedChange)="onRangeChange($event)"
-      />
-    </div>
+<div class="page page-full">
+  <blcks-environment-scope
+    [choice]="choice"
+    [hasControls]="true"
+    [notDeployedText]="t().services.logs.notDeployed"
+    (environmentChange)="onEnvironmentChange()"
+  >
+    <!-- the window the readings are drawn over, beside the environment they are from -->
+    <blcks-metrics-window-picker
+      scopeControls
+      [choices]="ranges()"
+      [selected]="range()"
+      (selectedChange)="onRangeChange($event)"
+    />
 
     <blcks-request-state
       [loading]="awaitingReadings()"
@@ -44,17 +40,5 @@
         }
       }
     </blcks-request-state>
-  </div>
-} @else {
-  <div class="page">
-    <!-- No machine to ask about: the config read is the only one that has happened, and it
-         says whether there is nothing deployed or nothing readable. -->
-    <blcks-request-state
-      [loading]="!loaded()"
-      [error]="loadError()"
-      [errorText]="t().services.metrics.errorText"
-    >
-      <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
-    </blcks-request-state>
-  </div>
-}
+  </blcks-environment-scope>
+</div>

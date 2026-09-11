@@ -6,7 +6,7 @@
         <!-- Which environment is exported is the choice the button itself offers: a control
              beside it reads as unrelated to the action it governs, and the archive is always
              of one environment. A deployment source is exactly one, and has no menu. -->
-        @if (showsEnvironment()) {
+        @if (picksEnvironment()) {
           <div class="dropdown" #exportMenu>
             <button
               type="button"
@@ -63,79 +63,76 @@
     </div>
   </div>
 
-  @if (notDeployed()) {
-    <p class="text-muted">{{ t().services.exports.notDeployed }}</p>
-  }
-
-  <blcks-form-errors [errors]="errors()" />
-
-  <blcks-request-state
-    [loading]="exports.loading()"
-    [error]="exports.error()"
-    [errorText]="t().services.exports.errorText"
+  <!-- the archives of a service that has since been undeployed stay listed and downloadable, so
+       the sentence stands above them rather than in their place -->
+  <blcks-environment-scope
+    [choice]="choice"
+    [keepsContent]="true"
+    [notDeployedText]="t().services.exports.notDeployed"
+    (environmentChange)="onEnvironmentChange()"
   >
-    @if (takeouts().length === 0) {
-      <p class="text-muted">{{ t().services.exports.emptyText }}</p>
-    } @else {
-      <div class="card overflow-hidden">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th scope="col" class="label-mono">{{ t().services.exports.column.export }}</th>
-              @if (showsEnvironment()) {
-                <th scope="col" class="label-mono">
-                  {{ t().services.exports.column.environment }}
-                </th>
-              }
-              <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
-              <th scope="col" class="label-mono">{{ t().services.exports.column.size }}</th>
-              <th scope="col" class="label-mono">{{ t().common.column.created }}</th>
-              <th scope="col" class="label-mono">{{ t().services.exports.column.expires }}</th>
-              <th scope="col"></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (takeout of takeouts(); track takeout.id) {
+    <blcks-form-errors [errors]="errors()" />
+
+    <blcks-request-state
+      [loading]="exports.loading()"
+      [error]="exports.error()"
+      [errorText]="t().services.exports.errorText"
+    >
+      @if (takeouts().length === 0) {
+        <p class="text-muted">{{ t().services.exports.emptyText }}</p>
+      } @else {
+        <div class="card overflow-hidden">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
               <tr>
-                <td class="font-mono">{{ takeout.resourceId }}</td>
-                @if (showsEnvironment()) {
-                  <td class="font-mono">{{ takeout.environmentName }}</td>
-                }
-                <td>
-                  <span class="font-mono" [class]="takeout.statusTone | statusColor">
-                    {{ takeout.status | statusLabel }}
-                  </span>
-                  @if (takeout.error) {
-                    <div class="small text-muted">{{ takeout.error }}</div>
-                  }
-                </td>
-                <td class="font-mono">{{ size(takeout) }}</td>
-                <td class="font-mono">{{ takeout.created | localDateTime }}</td>
-                <td class="font-mono">{{ takeout.expires | localDateTime }}</td>
-                <td class="text-end">
-                  @if (isFinished(takeout)) {
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-secondary"
-                      [disabled]="downloading() === takeout.id"
-                      (click)="download(takeout)"
-                    >
-                      {{ t().services.exports.download }}
-                    </button>
-                  }
-                </td>
+                <th scope="col" class="label-mono">{{ t().services.exports.column.export }}</th>
+                <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+                <th scope="col" class="label-mono">{{ t().services.exports.column.size }}</th>
+                <th scope="col" class="label-mono">{{ t().common.column.created }}</th>
+                <th scope="col" class="label-mono">{{ t().services.exports.column.expires }}</th>
+                <th scope="col"></th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <blcks-paginator
-        class="d-block mt-3"
-        [page]="exports.page()"
-        [pageSize]="exports.pageSize()"
-        [total]="exports.total()"
-        (pageChange)="exports.goTo($event)"
-      />
-    }
-  </blcks-request-state>
+            </thead>
+            <tbody>
+              @for (takeout of takeouts(); track takeout.id) {
+                <tr>
+                  <td class="font-mono">{{ takeout.resourceId }}</td>
+                  <td>
+                    <span class="font-mono" [class]="takeout.statusTone | statusColor">
+                      {{ takeout.status | statusLabel }}
+                    </span>
+                    @if (takeout.error) {
+                      <div class="small text-muted">{{ takeout.error }}</div>
+                    }
+                  </td>
+                  <td class="font-mono">{{ size(takeout) }}</td>
+                  <td class="font-mono">{{ takeout.created | localDateTime }}</td>
+                  <td class="font-mono">{{ takeout.expires | localDateTime }}</td>
+                  <td class="text-end">
+                    @if (isFinished(takeout)) {
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-secondary"
+                        [disabled]="downloading() === takeout.id"
+                        (click)="download(takeout)"
+                      >
+                        {{ t().services.exports.download }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <blcks-paginator
+          class="d-block mt-3"
+          [page]="exports.page()"
+          [pageSize]="exports.pageSize()"
+          [total]="exports.total()"
+          (pageChange)="exports.goTo($event)"
+        />
+      }
+    </blcks-request-state>
+  </blcks-environment-scope>
 </div>

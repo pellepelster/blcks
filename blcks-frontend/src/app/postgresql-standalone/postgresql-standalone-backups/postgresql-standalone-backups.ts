@@ -1,9 +1,9 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 
 import { PostgresqlBackupsResponse } from '../../api';
 import { Translations } from '../../i18n';
-import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
-import { ServiceEnvironment } from '../../services/service-environments';
+import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
+import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { LocalDateTimePipe, RequestState, formatBytes } from '../../shared';
 
 /** One backup as the table draws it: what pgbackrest said, in the words a reader uses. */
@@ -30,7 +30,7 @@ interface BackupRow {
  */
 @Component({
   selector: 'blcks-postgresql-standalone-backups',
-  imports: [EnvironmentPicker, LocalDateTimePipe, RequestState],
+  imports: [EnvironmentScope, LocalDateTimePipe, RequestState],
   templateUrl: './postgresql-standalone-backups.html',
 })
 export class PostgresqlStandaloneBackups {
@@ -41,15 +41,11 @@ export class PostgresqlStandaloneBackups {
   readonly loading = input(false);
   readonly loadError = input(false);
 
-  /** The environments the instance runs in; empty for a host that names its own. */
-  readonly choices = input<ServiceEnvironment[]>([]);
-  readonly selected = input<string | null>(null);
-
-  /** The environment the reader picked; the host reads that one's repository. */
-  readonly selectedChange = output<string>();
-
-  /** A host that named the environment has nothing to pick between. */
-  protected readonly picksEnvironment = computed(() => this.choices().length > 0);
+  /**
+   * Which environment's repository is read. The host fills it: a service view from the
+   * environments that answered, a deployment view by naming its own.
+   */
+  readonly choice = input.required<ServiceEnvironmentChoice>();
 
   /**
    * How long the instance is asked to keep its backups, in the reader's words.

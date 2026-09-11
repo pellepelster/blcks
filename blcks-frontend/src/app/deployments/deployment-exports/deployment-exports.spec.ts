@@ -120,20 +120,18 @@ describe('DeploymentExports', () => {
     expect(serviceElement([]).textContent).toContain(DESCRIPTION);
   });
 
-  it('lists every export of the service, across the environments it runs in', () => {
+  it('lists the exports of the environment that is picked', () => {
     const fixture = render(service, () => {
       flushEnvironments();
       const request = httpTesting.expectOne((req) => req.url.endsWith('/takeouts'));
-      // the list is service scoped, so neither a redeploy nor the chosen environment
-      // hides exports that were taken before
+      // the environment rather than its deployment: every deployment the service had there
+      // took archives, and a redeploy must not hide them
       expect(request.request.params.get('service')).toBe(SERVICE);
+      expect(request.request.params.get('environment')).toBe('environment-production');
       expect(request.request.params.has('deployment')).toBe(false);
       request.flush(
         pageOf([
-          takeout(),
           takeout({
-            id: 'takeout-2',
-            resourceId: 'tko-def456',
             deployment: PRODUCTION_DEPLOYMENT,
             environment: 'environment-production',
             environmentName: 'production',
@@ -149,12 +147,30 @@ describe('DeploymentExports', () => {
     expect(el.textContent).toContain('3.6 MB');
     expect(el.textContent).toContain('Download');
 
-    // the environment each archive came from is a column of its own, so two rows of the
-    // same service can be told apart
-    const environments = [...el.querySelectorAll('tbody tr')].map((row) =>
-      row.querySelector('td:nth-child(2)')?.textContent?.trim(),
-    );
-    expect(environments).toEqual(['staging', 'production']);
+    // one environment at a time, so the picker names which one and the rows need no column
+    expect(el.querySelector('blcks-environment-picker')).not.toBeNull();
+    expect(el.querySelector('thead')?.textContent).not.toContain('Environment');
+  });
+
+  /** The reader moves the list with the picker, and the archives of that environment answer. */
+  it('reads the exports again when the reader picks another environment', () => {
+    const fixture = render(service, () => {
+      flushEnvironments();
+      flushList([]);
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const select = el.querySelector('blcks-environment-picker select') as HTMLSelectElement;
+    select.value = 'environment-staging';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const request = httpTesting.expectOne((req) => req.url.endsWith('/takeouts'));
+    expect(request.request.params.get('environment')).toBe('environment-staging');
+    request.flush(pageOf([takeout()]));
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('tko-abc123');
   });
 
   it('names the environments in the button, and exports the one that is chosen', () => {
@@ -205,6 +221,7 @@ describe('DeploymentExports', () => {
     expect(el.querySelector('.dropdown-toggle')).toBeNull();
     expect(el.textContent).not.toContain('staging');
     expect(el.querySelector('tbody td:nth-child(2)')?.textContent).toContain('finished');
+    expect(el.querySelector('blcks-environment-picker')).toBeNull();
 
     el.querySelector<HTMLButtonElement>('.btn-primary')!.click();
     const create = httpTesting.expectOne((req) => req.method === 'POST');
@@ -281,7 +298,8 @@ describe('DeploymentExports', () => {
 
     expect(el.querySelector('.status-text-provisioning')?.textContent).toContain('running');
     expect(el.textContent).not.toContain('null');
-    expect(el.querySelector('tbody td:nth-child(4)')?.textContent?.trim()).toBe('-');
+    // the size, one column earlier now that the rows name no environment of their own
+    expect(el.querySelector('tbody td:nth-child(3)')?.textContent?.trim()).toBe('-');
     expect(el.textContent).not.toContain('Download');
   });
 

@@ -1,18 +1,12 @@
-@if (notDeployed()) {
-  <div class="page">
-    <p class="text-muted mb-0">{{ t().services.logs.notDeployed }}</p>
-  </div>
-} @else {
-  <div class="page page-full">
-    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-      <!-- Only a service source has an environment to choose; a deployment runs in exactly one. -->
-      @if (choice.picked(); as environmentId) {
-        <blcks-environment-picker
-          [choices]="choice.environments()"
-          [selected]="environmentId"
-          (selectedChange)="onEnvironmentChange($event)"
-        />
-      }
+<div class="page page-full">
+  <blcks-environment-scope
+    [choice]="choice"
+    [hasControls]="true"
+    [notDeployedText]="t().services.logs.notDeployed"
+    (environmentChange)="onEnvironmentChange($event)"
+  >
+    <!-- the tab's own controls, in the row the scope opens with the picker -->
+    <ng-container scopeControls>
       <input
         type="search"
         class="form-control form-control-sm w-auto flex-grow-1"
@@ -55,7 +49,7 @@
       <button type="button" class="btn btn-sm btn-outline-secondary" (click)="refresh()">
         {{ t().common.refresh }}
       </button>
-    </div>
+    </ng-container>
 
     @if (loadError()) {
       <div class="alert alert-danger" role="alert">{{ t().deployments.view.logs.errorText }}</div>
@@ -112,5 +106,5 @@
         />
       }
     }
-  </div>
-}
+  </blcks-environment-scope>
+</div>

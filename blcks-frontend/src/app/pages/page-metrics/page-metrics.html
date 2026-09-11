@@ -1,106 +1,103 @@
 <div class="page">
-  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-    @if (environments().length > 0) {
-      <blcks-environment-picker
-        [choices]="environments()"
-        [selected]="environment()"
-        (selectedChange)="selectEnvironment($event)"
-      />
-    }
-
+  <blcks-environment-scope
+    [choice]="choice"
+    [hasControls]="true"
+    [notDeployedText]="t().pages.metrics.notDeployed"
+  >
     <blcks-metrics-window-picker
+      scopeControls
       [choices]="ranges()"
       [selected]="window()"
       (selectedChange)="select($event)"
     />
-  </div>
 
-  @if (loading() && !metrics()) {
-    <p class="text-muted">{{ t().common.loading }}</p>
-  } @else if (loadError()) {
-    <div class="alert alert-danger" role="alert">{{ t().pages.metrics.errorText }}</div>
-  } @else if (metrics(); as m) {
-    <div class="metrics-kpis mb-3">
-      <div class="card">
-        <div class="card-body">
-          <div class="label-mono">{{ t().pages.metrics.kpi.totalRequests }}</div>
-          <div class="metrics-kpi-value font-mono">{{ total(m) }}</div>
+    @if (loading() && !metrics()) {
+      <p class="text-muted">{{ t().common.loading }}</p>
+    } @else if (loadError()) {
+      <div class="alert alert-danger" role="alert">{{ t().pages.metrics.errorText }}</div>
+    } @else if (metrics(); as m) {
+      <div class="metrics-kpis mb-3">
+        <div class="card">
+          <div class="card-body">
+            <div class="label-mono">{{ t().pages.metrics.kpi.totalRequests }}</div>
+            <div class="metrics-kpi-value font-mono">{{ total(m) }}</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <div class="label-mono">{{ t().pages.metrics.kpi.errorRate }}</div>
+            <div class="metrics-kpi-value font-mono">{{ errorRate(m) }}</div>
+            <div class="label-mono text-secondary">{{ t().pages.metrics.kpi.errorHint }}</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <div class="label-mono">{{ t().pages.metrics.kpi.totalBytes }}</div>
+            <div class="metrics-kpi-value font-mono">{{ formatBytes(m.totalBytes) }}</div>
+          </div>
         </div>
       </div>
-      <div class="card">
-        <div class="card-body">
-          <div class="label-mono">{{ t().pages.metrics.kpi.errorRate }}</div>
-          <div class="metrics-kpi-value font-mono">{{ errorRate(m) }}</div>
-          <div class="label-mono text-secondary">{{ t().pages.metrics.kpi.errorHint }}</div>
+
+      @if (m.totalRequests === 0) {
+        <div class="card">
+          <div class="card-body text-center text-secondary">{{ t().pages.metrics.emptyText }}</div>
         </div>
-      </div>
-      <div class="card">
-        <div class="card-body">
-          <div class="label-mono">{{ t().pages.metrics.kpi.totalBytes }}</div>
-          <div class="metrics-kpi-value font-mono">{{ formatBytes(m.totalBytes) }}</div>
-        </div>
-      </div>
-    </div>
-
-    @if (m.totalRequests === 0) {
-      <div class="card">
-        <div class="card-body text-center text-secondary">{{ t().pages.metrics.emptyText }}</div>
-      </div>
-    } @else {
-      <blcks-time-series-chart
-        class="d-block mb-3"
-        [title]="t().pages.metrics.requests.title"
-        [ariaLabel]="t().pages.metrics.chartLabel"
-        [buckets]="m.buckets"
-        [stepSeconds]="m.stepSeconds"
-        [series]="requestSeries()"
-        [valueFormatter]="formatCount"
-        [tooltipLines]="statusCodeLines"
-      />
-
-      <blcks-time-series-chart
-        class="d-block mb-3"
-        [title]="t().pages.metrics.sizes.title"
-        [ariaLabel]="t().pages.metrics.sizes.chartLabel"
-        [buckets]="m.buckets"
-        [stepSeconds]="m.stepSeconds"
-        [series]="bytesSeries()"
-        [valueFormatter]="formatBytes"
-      />
-
-      @if (clientSeries().length > 0) {
+      } @else {
         <blcks-time-series-chart
           class="d-block mb-3"
-          [title]="t().pages.metrics.agents.historyTitle"
-          [ariaLabel]="t().pages.metrics.agents.historyChartLabel"
+          [title]="t().pages.metrics.requests.title"
+          [ariaLabel]="t().pages.metrics.chartLabel"
           [buckets]="m.buckets"
           [stepSeconds]="m.stepSeconds"
-          [series]="clientSeries()"
+          [series]="requestSeries()"
           [valueFormatter]="formatCount"
+          [tooltipLines]="statusCodeLines"
         />
-      }
 
-      <div class="card">
-        <div class="card-body">
-          <h2 class="h6 mb-3">{{ t().pages.metrics.agents.title }}</h2>
-          @if (agentShares().length === 0) {
-            <div class="text-secondary">{{ t().pages.metrics.agents.emptyText }}</div>
-          } @else {
-            <div class="agent-shares" [attr.aria-label]="t().pages.metrics.agents.chartLabel">
-              @for (agent of agentShares(); track agent.key) {
-                <div class="agent-share-label">{{ agent.label }}</div>
-                <div class="agent-share-track">
-                  <div class="agent-share-bar" [style.width.%]="agent.width"></div>
-                </div>
-                <div class="agent-share-value font-mono">{{ formatCount(agent.requests) }}</div>
-                <div class="agent-share-percent font-mono text-secondary">
-                  {{ formatPercent(agent.share) }}
-                </div>
-              }
-            </div>
-          }
+        <blcks-time-series-chart
+          class="d-block mb-3"
+          [title]="t().pages.metrics.sizes.title"
+          [ariaLabel]="t().pages.metrics.sizes.chartLabel"
+          [buckets]="m.buckets"
+          [stepSeconds]="m.stepSeconds"
+          [series]="bytesSeries()"
+          [valueFormatter]="formatBytes"
+        />
+
+        @if (clientSeries().length > 0) {
+          <blcks-time-series-chart
+            class="d-block mb-3"
+            [title]="t().pages.metrics.agents.historyTitle"
+            [ariaLabel]="t().pages.metrics.agents.historyChartLabel"
+            [buckets]="m.buckets"
+            [stepSeconds]="m.stepSeconds"
+            [series]="clientSeries()"
+            [valueFormatter]="formatCount"
+          />
+        }
+
+        <div class="card">
+          <div class="card-body">
+            <h2 class="h6 mb-3">{{ t().pages.metrics.agents.title }}</h2>
+            @if (agentShares().length === 0) {
+              <div class="text-secondary">{{ t().pages.metrics.agents.emptyText }}</div>
+            } @else {
+              <div class="agent-shares" [attr.aria-label]="t().pages.metrics.agents.chartLabel">
+                @for (agent of agentShares(); track agent.key) {
+                  <div class="agent-share-label">{{ agent.label }}</div>
+                  <div class="agent-share-track">
+                    <div class="agent-share-bar" [style.width.%]="agent.width"></div>
+                  </div>
+                  <div class="agent-share-value font-mono">{{ formatCount(agent.requests) }}</div>
+                  <div class="agent-share-percent font-mono text-secondary">
+                    {{ formatPercent(agent.share) }}
+                  </div>
+                }
+              </div>
+            }
+          </div>
         </div>
-      </div>
+      }
     }
-  }
+  </blcks-environment-scope>
 </div>

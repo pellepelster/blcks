@@ -101,6 +101,21 @@ describe('PageHugoDeploymentHint', () => {
     expect(deploySnippet).toContain('hugo deploy --target tenant1-default-my-site');
   });
 
+  // The keys are minted by the first deployment into the environment, so an environment the page
+  // never ran in has none; a command with two empty variables would only fail on the reader.
+  it('names the missing deployment instead of a command without credentials', () => {
+    fixture.componentRef.setInput('environmentId', 'environment-2');
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('.terminal__body pre')).toHaveLength(1);
+    expect(element().textContent).not.toContain('AWS_ACCESS_KEY_ID');
+    expect(element().textContent).toContain('Deploy the page into this environment first');
+    // the target is known without a deployment, so the hugo.toml snippet stays
+    expect(element().querySelector('.terminal__body pre')!.textContent).toContain(
+      's3://tenant1-staging-my-site',
+    );
+  });
+
   it('copies the rendered snippet to the clipboard', async () => {
     const button = element().querySelector('.copy-button') as HTMLButtonElement;
     button.click();

@@ -7,6 +7,10 @@ import { type Messages } from '../i18n';
  * One tab of a deployment's view: where it sits, what it is called, what renders it, and which
  * deployments have it.
  *
+ * Every tab a service's view scopes to an environment has one here, because a deployment is one
+ * environment of that service: the same component, with the environment named rather than picked.
+ * See `services/service-tabs.ts`, which is the list this one answers.
+ *
  * The registrations below are the one list: the view's tab bar and the routes under
  * `/deployments/:id` are both built from it, so a tab cannot be in the bar without a route or the
  * other way round. What a tab depends on is asked in [appliesTo] alone, which keeps the condition
@@ -29,7 +33,21 @@ const POSTGRESQL_STANDALONE = 'postgresql-standalone';
 /** The type whose deployments are reached at an address of their own. */
 const JAVA_SPRING = 'java-spring';
 
+/** The type that is published to rather than run on a machine. */
+const PAGES = 'pages';
+
+/** The types whose service view carries a tunnel, which their deployments carry too. */
+const ON_A_SERVER = [JAVA_SPRING, POSTGRESQL_STANDALONE] as const;
+
 export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
+  {
+    // how a page's content gets into the bucket of this rollout's environment
+    path: 'publish',
+    label: (messages) => messages.services.view.tab.publish,
+    component: () =>
+      import('./deployment-publish/deployment-publish-tab').then((m) => m.DeploymentPublishTab),
+    appliesTo: (deployment) => deployment.service.type === PAGES,
+  },
   {
     path: 'logs',
     label: (messages) => messages.deployments.view.tab.logs,
@@ -37,12 +55,13 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
       import('./deployment-logs/deployment-logs-tab').then((m) => m.DeploymentLogsTab),
   },
   {
-    // the readings are the machine's, so a type that runs on no server of its own has none
     path: 'metrics',
     label: (messages) => messages.deployments.view.tab.metrics,
     component: () =>
       import('./deployment-metrics/deployment-metrics-tab').then((m) => m.DeploymentMetricsTab),
-    appliesTo: (deployment) => deployment.service.capabilities.requiresServer,
+    // a page owns no machine, and is read for the traffic of its environment instead
+    appliesTo: (deployment) =>
+      deployment.service.capabilities.requiresServer || deployment.service.type === PAGES,
   },
   {
     // Where this rollout is reached. Two types answer that, in their own words - a host, a port
@@ -56,15 +75,17 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
         (m) => m.DeploymentEndpointsTab,
       ),
     appliesTo: (deployment) =>
-      deployment.service.type === POSTGRESQL_STANDALONE || deployment.service.type === JAVA_SPRING,
+      deployment.service.type === POSTGRESQL_STANDALONE ||
+      deployment.service.type === JAVA_SPRING ||
+      deployment.service.type === PAGES,
   },
   {
-    // the tunnel reaches something that listens on its machine alone, which is this type
+    // the tunnel reaches something that listens on its machine alone, which these types do
     path: 'connect',
     label: (messages) => messages.services.view.tab.connect,
     component: () =>
       import('./deployment-connect/deployment-connect-tab').then((m) => m.DeploymentConnectTab),
-    appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
+    appliesTo: (deployment) => (ON_A_SERVER as readonly string[]).includes(deployment.service.type),
   },
   {
     // the repository is written by the machine of this one type, and read back off it

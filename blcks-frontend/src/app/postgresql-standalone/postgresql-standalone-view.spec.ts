@@ -386,8 +386,10 @@ describe('postgresql-standalone service view', () => {
     flushBackups([]);
     harness.detectChanges();
 
+    // the service view answers for the whole service, where "here" would name no environment
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('not deployed here');
+    expect(el.textContent).toContain('not deployed anywhere');
+    expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 
   /**
@@ -658,7 +660,8 @@ describe('postgresql-standalone service view', () => {
     httpTesting.expectNone((req) => req.url.includes('/deployments/'));
   });
 
-  it('says the instance has no address while nothing is deployed', async () => {
+  /** Deployed here, but the machine has not reported its address yet; see the tab's two states. */
+  it('says the machine has no address yet', async () => {
     const harness = await RouterTestingHarness.create(
       '/services/postgresql-standalone/1/endpoints',
     );
@@ -677,8 +680,23 @@ describe('postgresql-standalone service view', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('gets an address when the service is deployed');
+    expect(el.textContent).toContain('has not reported an address yet');
     // a url naming no machine reaches nothing, so none is offered
     expect(el.textContent).not.toContain('jdbc:');
+  });
+
+  /** Nothing deployed at all is a different answer: there is no environment to name. */
+  it('says so when the instance is deployed nowhere, and shows no credentials', async () => {
+    const harness = await RouterTestingHarness.create(
+      '/services/postgresql-standalone/1/endpoints',
+    );
+
+    flushCommon({ ...SERVICE, endpoints: [] });
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('gets an address when the service is deployed');
+    expect(el.textContent).not.toContain('Superuser');
+    expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 });

@@ -115,9 +115,22 @@ describe('ServiceConnect', () => {
     expect(text(fixture)).toContain('blcks connect --environment staging postgres-1');
   });
 
-  it('offers no environment to pick when the service runs in one', () => {
+  // The command names the machine the tunnel reaches, so the environment is on screen even where
+  // there is nothing to choose; the command itself still omits the flag the CLI can guess.
+  it('offers the environment to pick when the service runs in one', () => {
     const fixture = render();
 
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('blcks-environment-picker'),
+    ).not.toBeNull();
+    expect(text(fixture)).toContain('blcks connect postgres-1');
+  });
+
+  it('says so when the service is deployed nowhere, and offers no command', () => {
+    const fixture = render(info({ environments: [] }));
+
+    expect(text(fixture)).toContain('Deploy the service first');
+    expect(text(fixture)).not.toContain('blcks connect');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('blcks-environment-picker'),
     ).toBeNull();

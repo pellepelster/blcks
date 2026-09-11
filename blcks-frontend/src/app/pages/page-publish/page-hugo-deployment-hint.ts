@@ -34,6 +34,16 @@ export class PageHugoDeploymentHint {
   protected readonly bucket = computed(() => this.environment()?.['bucket'] ?? '');
 
   /**
+   * Whether this environment has publish keys. They are minted by the first deployment into the
+   * environment, together with the bucket, so an environment the page never ran in has none and
+   * the deploy command cannot be built. See the pages service, which mints them before a deploy.
+   */
+  protected readonly hasCredentials = computed(() => {
+    const environment = this.environment();
+    return !!environment?.['accessKey'] && !!environment['secretKey'];
+  });
+
+  /**
    * What the target is called in hugo.toml and on the deploy command line.
    *
    * The bucket name, which is `<tenant>-<environment>-<page>`: a hugo.toml holds every target a

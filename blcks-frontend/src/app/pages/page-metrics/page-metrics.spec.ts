@@ -65,18 +65,23 @@ describe('PageMetrics', () => {
     charts: [],
   };
 
+  /** One environment of a page as the shell answers it; `deployed` is what the tab reads. */
+  function environment(id: string, name: string, deployed = true) {
+    return { environment: { id, resourceId: `e0000000000${id.at(-1)}`, name }, deployed };
+  }
+
   /** What the shell answers for a page that is served in two environments. */
   const twoEnvironments = {
-    environments: [
-      { environment: { id: 'env-1', resourceId: 'e00000000001', name: 'default' } },
-      { environment: { id: 'env-2', resourceId: 'e00000000002', name: 'staging' } },
-    ],
+    environments: [environment('env-1', 'default'), environment('env-2', 'staging')],
   };
+
+  /** A page rolled out in one environment, which is the usual shape of a tenant. */
+  const oneEnvironment = { environments: [environment('env-1', 'default')] };
 
   /** Navigates to the tab and answers the shell's page load plus the metrics load. */
   async function open(
     response: PageMetricsResponse | 'error' = metricsResponse(),
-    page: Record<string, unknown> = {},
+    page: Record<string, unknown> = oneEnvironment,
   ) {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
 
@@ -88,7 +93,7 @@ describe('PageMetrics', () => {
       if (url.endsWith('/metric/config')) {
         return metricsConfig;
       }
-      return url.endsWith('/pages/1') ? page : {};
+      return url.endsWith('/pages/1') ? { id: '1', ...page } : {};
     };
     httpTesting
       .match((req) => !req.url.includes('/metrics'))
@@ -117,7 +122,7 @@ describe('PageMetrics', () => {
             ? pageOf([])
             : req.request.url.endsWith('/metric/config')
               ? metricsConfig
-              : {},
+              : { id: '1', ...oneEnvironment },
         ),
       );
     harness.detectChanges();
@@ -133,7 +138,11 @@ describe('PageMetrics', () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting
       .match((req) => !req.url.includes('/metric'))
-      .forEach((req) => req.flush(req.request.url.endsWith('/versions') ? pageOf([]) : {}));
+      .forEach((req) =>
+        req.flush(
+          req.request.url.endsWith('/versions') ? pageOf([]) : { id: '1', ...oneEnvironment },
+        ),
+      );
 
     // the config has not answered, so there is no window to ask for
     httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));
@@ -226,28 +235,22 @@ describe('PageMetrics', () => {
     el.querySelector('blcks-environment-picker select') as HTMLSelectElement | null;
 
   /** The environments come from the page the shell already read, so this asks for no more. */
-  it('offers every environment the page is served in, and all of them together', async () => {
+  // one environment at a time and never all of them added together: a number that does not name
+  // its environment is one the reader has to guess the origin of
+  it('offers every environment of the page, and no entry for all of them', async () => {
     const { el } = await open(metricsResponse(), twoEnvironments);
 
     const options = Array.from(picker(el)!.options).map((o) => o.textContent?.trim());
-    expect(options).toEqual(['All', 'default', 'staging']);
+    expect(options).toEqual(['default', 'staging']);
   });
 
   // a single environment is the usual shape of a tenant, and the chooser has to be there to
   // say which environment the numbers are from
-  it('offers the one environment a page is served in, and all of them together', async () => {
-    const { el } = await open(metricsResponse(), {
-      environments: [{ environment: { id: 'env-1', resourceId: 'e00000000001', name: 'default' } }],
-    });
+  it('offers the one environment a page is served in', async () => {
+    const { el } = await open(metricsResponse(), oneEnvironment);
 
     const options = Array.from(picker(el)!.options).map((o) => o.textContent?.trim());
-    expect(options).toEqual(['All', 'default']);
-  });
-
-  it('offers nothing for a page whose environments are not known', async () => {
-    const { el } = await open();
-
-    expect(picker(el)).toBeNull();
+    expect(options).toEqual(['default']);
   });
 
   it('reads the window of the environment that was picked', async () => {
@@ -265,24 +268,29 @@ describe('PageMetrics', () => {
     request.flush(metricsResponse());
   });
 
-  it('asks for the page as a whole again when all environments are picked', async () => {
-    const { harness, el } = await open(metricsResponse(), twoEnvironments);
-    const pick = (value: string) => {
-      const select = picker(el)!;
-      select.value = value;
-      select.dispatchEvent(new Event('change'));
-      harness.detectChanges();
-    };
-
-    pick('env-2');
-    httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics')).flush(metricsResponse());
+  /**
+   * A page that was never rolled out served nothing, so there is nothing to count - and the
+   * reader is told that rather than shown a quiet period that looks the same.
+   */
+  it('says so when the page is deployed nowhere, and asks for no readings', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
+    httpTesting
+      .match((req) => !req.url.includes('/metrics'))
+      .forEach((req) =>
+        req.flush(
+          req.request.url.endsWith('/versions')
+            ? pageOf([])
+            : req.request.url.endsWith('/metric/config')
+              ? metricsConfig
+              : { id: '1', environments: [environment('env-1', 'default', false)] },
+        ),
+      );
     harness.detectChanges();
 
-    pick('');
-
-    const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
-    expect(request.request.params.has('environment')).toBe(false);
-    request.flush(metricsResponse());
+    const el = harness.routeNativeElement!;
+    expect(el.textContent).toContain('not deployed anywhere');
+    expect(picker(el)).toBeNull();
+    httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));
   });
 
   /** The window is a dropdown like the environment, see the rule in FRONTEND.md. */

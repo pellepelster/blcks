@@ -1,8 +1,9 @@
 import { map } from 'rxjs';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 
 import { PostgresqlBackupsResponse, PostgresqlStandaloneControllerService } from '../../api';
 import { PostgresqlStandaloneBackups } from '../../postgresql-standalone/postgresql-standalone-backups/postgresql-standalone-backups';
+import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { WHOLE_LIST_PAGE_SIZE, loadOn } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 
@@ -20,6 +21,7 @@ import { DeploymentStore } from '../deployment-store';
     [backups]="selected()"
     [loading]="loading()"
     [loadError]="loadError()"
+    [choice]="choice"
   />`,
 })
 export class DeploymentBackupsTab {
@@ -40,7 +42,12 @@ export class DeploymentBackupsTab {
     () => this.backups().find((entry) => entry.environmentId === this.environmentId()) ?? null,
   );
 
+  /** The deployment's own environment, named rather than picked; see the shared choice. */
+  protected readonly choice = new ServiceEnvironmentChoice();
+
   constructor() {
+    effect(() => this.choice.fix(this.environmentId()));
+
     // One row per environment the service runs in, which the picker enumerates, so the whole
     // list is read rather than a window of it; `solidblocks.limits` bounds how many there are.
     loadOn(

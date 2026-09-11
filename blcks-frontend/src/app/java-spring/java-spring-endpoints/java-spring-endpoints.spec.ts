@@ -121,5 +121,25 @@ describe('JavaSpringEndpoints', () => {
     expect(el.querySelectorAll('a')).toHaveLength(1);
     expect(el.textContent).toContain('production');
     expect(el.textContent).not.toContain('default');
+    // the host chose, so there is nothing to offer
+    expect(el.querySelector('blcks-environment-picker')).toBeNull();
+  });
+
+  /** A url reaches one environment, so the tab shows one and the picker says which. */
+  it('shows one environment at a time where the reader picks', async () => {
+    const el = await render([
+      {
+        environmentId: 'env-1',
+        environmentName: 'default',
+        deployment: 'dep-1',
+        url: 'http://10.0.0.5:8080',
+      },
+      production,
+    ]);
+
+    const options = Array.from(el.querySelectorAll('blcks-environment-picker option'));
+    expect(options.map((option) => option.textContent?.trim())).toEqual(['default', 'production']);
+    expect(el.querySelectorAll('a')).toHaveLength(1);
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('http://10.0.0.5:8080');
   });
 });

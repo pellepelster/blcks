@@ -1,11 +1,13 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 
 import { JavaSpringEndpointResponse, JavaSpringResponse } from '../../api';
 import { Translations } from '../../i18n';
+import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
+import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { RequestState } from '../../shared';
 
 /**
- * The "Endpoints" tab: where the application is reached, one row per environment it runs in.
+ * The "Endpoints" tab: where the application is reached, for the one environment the tab is about.
  *
  * The controller decides the address, by the rule that decides what the server serves, so this
  * renders what it was given: `https://<name>` where the provider hosts dns, and the server's own
@@ -15,11 +17,12 @@ import { RequestState } from '../../shared';
  * states either way.
  *
  * [environment] is the one environment this is about, for a host that already chose it. Left null,
- * every environment is listed.
+ * the reader picks between the environments the application runs in - one at a time, because a url
+ * reaches one environment and a mixed list invites a staging address to be read as production.
  */
 @Component({
   selector: 'blcks-java-spring-endpoints',
-  imports: [RequestState],
+  imports: [EnvironmentScope, RequestState],
   template: `
     <div class="page">
       <blcks-request-state
@@ -27,13 +30,16 @@ import { RequestState } from '../../shared';
         [error]="loadError()"
         [errorText]="t().javaSpring.endpoints.errorText"
       >
-        @if (endpoints().length) {
-          <div class="card">
-            <div class="card-body">
-              <div class="label-mono">{{ t().javaSpring.endpoints.servedAt }}</div>
+        <blcks-environment-scope
+          [choice]="choice"
+          [notDeployedText]="t().javaSpring.endpoints.notDeployedText"
+        >
+          @if (selected(); as endpoint) {
+            <div class="card">
+              <div class="card-body">
+                <div class="label-mono">{{ t().javaSpring.endpoints.servedAt }}</div>
 
-              <dl class="detail-list endpoint-groups mt-3">
-                @for (endpoint of endpoints(); track endpoint.deployment) {
+                <dl class="detail-list endpoint-groups mt-3">
                   <dt class="label-mono">{{ endpoint.environmentName }}</dt>
                   <dd>
                     @if (endpoint.url) {
@@ -47,13 +53,11 @@ import { RequestState } from '../../shared';
                       }}</span>
                     }
                   </dd>
-                }
-              </dl>
+                </dl>
+              </div>
             </div>
-          </div>
-        } @else {
-          <p class="text-muted">{{ t().javaSpring.endpoints.notDeployedText }}</p>
-        }
+          }
+        </blcks-environment-scope>
       </blcks-request-state>
     </div>
   `,
@@ -66,10 +70,28 @@ export class JavaSpringEndpoints {
   readonly loadError = input(false);
   readonly environment = input<string | null>(null);
 
-  /** Every environment the service runs in, or the one the host named. */
-  protected readonly endpoints = computed<JavaSpringEndpointResponse[]>(() => {
-    const all = this.service()?.endpoints ?? [];
-    const environment = this.environment();
-    return environment === null ? all : all.filter((it) => it.environmentId === environment);
-  });
+  /** Which environment's url is shown; the answer carries one endpoint per environment. */
+  protected readonly choice = new ServiceEnvironmentChoice();
+
+  protected readonly selected = computed<JavaSpringEndpointResponse | null>(
+    () =>
+      this.service()?.endpoints.find(
+        (endpoint) => endpoint.environmentId === this.choice.selected(),
+      ) ?? null,
+  );
+
+  constructor() {
+    effect(() => this.choice.fix(this.environment()));
+
+    effect(() =>
+      this.choice.set(
+        (this.service()?.endpoints ?? []).map((endpoint) => ({
+          deploymentId: endpoint.deployment,
+          environmentId: endpoint.environmentId,
+          environmentName: endpoint.environmentName,
+          deployed: true,
+        })),
+      ),
+    );
+  }
 }

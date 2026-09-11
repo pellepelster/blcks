@@ -21,7 +21,7 @@ import {
   DeploymentsControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { EnvironmentPicker } from '../../services/environment-picker/environment-picker';
+import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
 import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { LocalDateTimePipe, Paginator } from '../../shared';
 
@@ -58,7 +58,7 @@ export type LogSource =
  */
 @Component({
   selector: 'blcks-deployment-logs',
-  imports: [EnvironmentPicker, LocalDateTimePipe, Paginator],
+  imports: [EnvironmentScope, LocalDateTimePipe, Paginator],
   templateUrl: './deployment-logs.html',
 })
 export class DeploymentLogs implements OnInit {
@@ -85,9 +85,6 @@ export class DeploymentLogs implements OnInit {
   /** The lines of the page shown. `entries` on the wire, the field every paged answer uses. */
   protected readonly lines = computed(() => this.pageData().items);
   protected readonly total = computed(() => this.pageData().total);
-
-  /** A service that was never deployed has no machine and therefore no log. */
-  protected readonly notDeployed = computed(() => this.choice.none() && !this.loadError());
 
   private readonly deploymentId = computed(() => {
     const source = this.source();

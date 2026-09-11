@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 /**
  * Story for the publish panel: the deployment target and the deploy command, each
  * rendered as a terminal styled file with its own copy action. Assertions are scoped
- * to one panel at a time - the panels share every class, so an unscoped locator
- * matches both.
+ * to one panel at a time - the panels share every class and the story renders the
+ * panel twice, once per environment, so an unscoped locator matches several.
  */
 test.describe('Publish panel story', () => {
   test.beforeEach(async ({ page }) => {
@@ -34,9 +34,19 @@ test.describe('Publish panel story', () => {
     );
   });
 
+  test('names the missing deployment where the environment has no keys', async ({ page }) => {
+    const story = page.locator('[data-story="publish-not-deployed"]');
+
+    await expect(story.locator('.terminal')).toHaveCount(1);
+    await expect(story).toContainText('Deploy the page into this environment first');
+    await expect(story).not.toContainText('AWS_ACCESS_KEY_ID');
+  });
+
   test('copies the deployment target to the clipboard', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const button = page.getByRole('button', { name: 'Copy the deployment target' });
+    const button = page
+      .locator('[data-story="publish"]')
+      .getByRole('button', { name: 'Copy the deployment target' });
 
     await button.click();
 
@@ -47,7 +57,9 @@ test.describe('Publish panel story', () => {
 
   test('copies the deploy command to the clipboard', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const button = page.getByRole('button', { name: 'Copy the deploy command' });
+    const button = page
+      .locator('[data-story="publish"]')
+      .getByRole('button', { name: 'Copy the deploy command' });
 
     await button.click();
 

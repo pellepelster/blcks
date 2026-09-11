@@ -7,108 +7,104 @@
     @if (service(); as service) {
       <!-- The tab's own control, above the ways of connecting: every one of them reaches the
            machine of one environment, so the choice belongs to the tab and not to a way. -->
-      @if (picksEnvironment() && selected(); as endpoint) {
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-          <blcks-environment-picker
-            [choices]="choices()"
-            [selected]="endpoint.environmentId"
-            (selectedChange)="onEnvironmentChange($event)"
-          />
-        </div>
-      }
+      <blcks-environment-scope
+        [choice]="choice"
+        [notDeployedText]="t().postgresql.endpoints.notDeployed"
+      >
+        <nav class="nav nav-underline tab-nav">
+          @for (way of ways(); track way.id) {
+            <button
+              type="button"
+              class="nav-link"
+              [class.active]="activeWay().id === way.id"
+              (click)="openWay(way)"
+            >
+              {{ way.label }}
+            </button>
+          }
+        </nav>
 
-      <nav class="nav nav-underline tab-nav">
-        @for (way of ways(); track way.id) {
-          <button
-            type="button"
-            class="nav-link"
-            [class.active]="activeWay().id === way.id"
-            (click)="openWay(way)"
-          >
-            {{ way.label }}
-          </button>
-        }
-      </nav>
-
-      <!-- Every way names a database and an account, and which of them this one is is not read
+        <!-- Every way names a database and an account, and which of them this one is is not read
            off the rows below - two of them differ only in the values they carry. -->
-      <p class="text-muted mt-3">{{ description() }}</p>
+        <p class="text-muted mt-3">{{ description() }}</p>
 
-      <div class="card">
-        <div class="card-body">
-          <dl class="detail-list">
-            <dt class="label-mono">{{ t().postgresql.endpoints.host }}</dt>
-            <dd class="font-mono">{{ host() }}</dd>
+        <div class="card">
+          <div class="card-body">
+            <dl class="detail-list">
+              <dt class="label-mono">{{ t().postgresql.endpoints.host }}</dt>
+              <dd class="font-mono">{{ host() }}</dd>
 
-            <dt class="label-mono">{{ t().postgresql.endpoints.port }}</dt>
-            <dd class="font-mono">{{ service.port }}</dd>
+              <dt class="label-mono">{{ t().postgresql.endpoints.port }}</dt>
+              <dd class="font-mono">{{ service.port }}</dd>
 
-            @if (activeWay().database; as database) {
-              <!-- The account blcks creates with the database, which owns what is in it; an
+              @if (activeWay().database; as database) {
+                <!-- The account blcks creates with the database, which owns what is in it; an
                    application connects with this one and not with the superuser. -->
-              <dt class="label-mono">{{ t().postgresql.endpoints.database }}</dt>
-              <dd class="font-mono">{{ database.name }}</dd>
+                <dt class="label-mono">{{ t().postgresql.endpoints.database }}</dt>
+                <dd class="font-mono">{{ database.name }}</dd>
 
-              <dt class="label-mono">{{ t().postgresql.endpoints.user }}</dt>
-              <dd class="font-mono">{{ database.adminUser }}</dd>
+                <dt class="label-mono">{{ t().postgresql.endpoints.user }}</dt>
+                <dd class="font-mono">{{ database.adminUser }}</dd>
 
-              <dt class="label-mono">{{ t().postgresql.endpoints.password }}</dt>
-              <dd>
-                <blcks-secret-value
-                  [value]="database.adminPassword"
-                  [label]="t().postgresql.endpoints.copyPassword"
-                />
-              </dd>
-
-              @if (jdbcUrl(database.name); as databaseJdbcUrl) {
-                <dt class="label-mono">{{ t().postgresql.endpoints.jdbc }}</dt>
-                <dd class="font-mono d-flex flex-wrap align-items-baseline gap-3">
-                  <span #databaseJdbcText>{{ databaseJdbcUrl }}</span>
-                  <blcks-copy-button
-                    [text]="databaseJdbcUrl"
-                    [selectTarget]="databaseJdbcText"
-                    [label]="t().postgresql.endpoints.copyJdbc"
-                  />
-                </dd>
-              }
-            } @else {
-              <dt class="label-mono">{{ t().postgresql.endpoints.database }}</dt>
-              <dd class="font-mono">{{ maintenanceDatabase }}</dd>
-
-              <dt class="label-mono">{{ t().postgresql.endpoints.user }}</dt>
-              <dd class="font-mono">{{ service.superuser }}</dd>
-
-              <dt class="label-mono">{{ t().postgresql.endpoints.password }}</dt>
-              <dd>
-                @if (password(); as password) {
+                <dt class="label-mono">{{ t().postgresql.endpoints.password }}</dt>
+                <dd>
                   <blcks-secret-value
-                    [value]="password"
+                    [value]="database.adminPassword"
                     [label]="t().postgresql.endpoints.copyPassword"
                   />
-                } @else {
-                  <span class="font-mono">-</span>
-                }
-              </dd>
-
-              @if (jdbcUrl(); as generalJdbcUrl) {
-                <dt class="label-mono">{{ t().postgresql.endpoints.jdbc }}</dt>
-                <dd class="font-mono d-flex flex-wrap align-items-baseline gap-3">
-                  <span #jdbcText>{{ generalJdbcUrl }}</span>
-                  <blcks-copy-button
-                    [text]="generalJdbcUrl"
-                    [selectTarget]="jdbcText"
-                    [label]="t().postgresql.endpoints.copyJdbc"
-                  />
                 </dd>
-              }
-            }
-          </dl>
-        </div>
-      </div>
 
-      @if (!selected()?.host) {
-        <p class="text-muted mt-3 mb-0">{{ t().postgresql.endpoints.notDeployed }}</p>
-      }
+                @if (jdbcUrl(database.name); as databaseJdbcUrl) {
+                  <dt class="label-mono">{{ t().postgresql.endpoints.jdbc }}</dt>
+                  <dd class="font-mono d-flex flex-wrap align-items-baseline gap-3">
+                    <span #databaseJdbcText>{{ databaseJdbcUrl }}</span>
+                    <blcks-copy-button
+                      [text]="databaseJdbcUrl"
+                      [selectTarget]="databaseJdbcText"
+                      [label]="t().postgresql.endpoints.copyJdbc"
+                    />
+                  </dd>
+                }
+              } @else {
+                <dt class="label-mono">{{ t().postgresql.endpoints.database }}</dt>
+                <dd class="font-mono">{{ maintenanceDatabase }}</dd>
+
+                <dt class="label-mono">{{ t().postgresql.endpoints.user }}</dt>
+                <dd class="font-mono">{{ service.superuser }}</dd>
+
+                <dt class="label-mono">{{ t().postgresql.endpoints.password }}</dt>
+                <dd>
+                  @if (password(); as password) {
+                    <blcks-secret-value
+                      [value]="password"
+                      [label]="t().postgresql.endpoints.copyPassword"
+                    />
+                  } @else {
+                    <span class="font-mono">-</span>
+                  }
+                </dd>
+
+                @if (jdbcUrl(); as generalJdbcUrl) {
+                  <dt class="label-mono">{{ t().postgresql.endpoints.jdbc }}</dt>
+                  <dd class="font-mono d-flex flex-wrap align-items-baseline gap-3">
+                    <span #jdbcText>{{ generalJdbcUrl }}</span>
+                    <blcks-copy-button
+                      [text]="generalJdbcUrl"
+                      [selectTarget]="jdbcText"
+                      [label]="t().postgresql.endpoints.copyJdbc"
+                    />
+                  </dd>
+                }
+              }
+            </dl>
+          </div>
+        </div>
+
+        <!-- Deployed here, but the machine has not reported its address yet. -->
+        @if (!selected()?.host) {
+          <p class="text-muted mt-3 mb-0">{{ t().postgresql.endpoints.noHost }}</p>
+        }
+      </blcks-environment-scope>
     }
   </blcks-request-state>
 </div>

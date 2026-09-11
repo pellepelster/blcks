@@ -21,25 +21,31 @@
         </div>
       </div>
 
-      <p class="text-muted mb-2">{{ t().pages.publish.commandHint }}</p>
+      <!-- The keys are made by the first deployment into the environment, so a command without
+           them would only fail; the reader is told what to do first instead. -->
+      @if (hasCredentials()) {
+        <p class="text-muted mb-2">{{ t().pages.publish.commandHint }}</p>
 
-      <div class="terminal mb-3">
-        <div class="terminal__bar">
-          <span class="dot dot--g"></span>
-          <span class="dot dot--y"></span>
-          <span class="dot dot--a"></span>
-          <span>hugo deploy</span>
-          <blcks-copy-button
-            class="ms-auto"
-            [text]="deploySnippet()"
-            [selectTarget]="deployText"
-            [label]="t().pages.publish.copyCommand"
-          />
+        <div class="terminal mb-3">
+          <div class="terminal__bar">
+            <span class="dot dot--g"></span>
+            <span class="dot dot--y"></span>
+            <span class="dot dot--a"></span>
+            <span>hugo deploy</span>
+            <blcks-copy-button
+              class="ms-auto"
+              [text]="deploySnippet()"
+              [selectTarget]="deployText"
+              [label]="t().pages.publish.copyCommand"
+            />
+          </div>
+          <div class="terminal__body">
+            <pre class="mb-0" #deployText>{{ deploySnippet() }}</pre>
+          </div>
         </div>
-        <div class="terminal__body">
-          <pre class="mb-0" #deployText>{{ deploySnippet() }}</pre>
-        </div>
-      </div>
+      } @else {
+        <p class="text-muted mb-0">{{ t().pages.publish.notDeployed }}</p>
+      }
     </div>
   </div>
 }

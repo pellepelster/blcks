@@ -169,7 +169,9 @@ always with `blcks-metrics-window-picker`, side by side in the tab's control row
 | always a dropdown             | never a button group or cards: how many environments or windows there are is not ours to assume, and three today are ten later     |
 | always the shared component   | it carries the label, the size and the element ids; a hand-written select repeats all three and drifts                             |
 | rendered for one environment  | a reading that does not name its environment is one the reader has to guess the origin of                                          |
-| every environment together    | a view that reads all of them offers that as the first entry of the same dropdown, with an empty id                                |
+| one environment at a time     | a tab shows the data of the environment that is chosen and never of all of them at once, which would name no origin at all        |
+| the state is shared too       | `ServiceEnvironmentChoice` holds it and `blcks-environment-scope` renders it, so a tab writes no picker logic of its own           |
+| a history is the exception    | the activity log keeps the whole service as its default, because its own entries belong to no environment; it is the only one     |
 | a row of a form picks its own | `environment-entity-list-select` gives each row a `form-select`, for the "pick one" placeholder the shared picker has no place for |
 | the window may be null        | a tab reads its windows from the type's metrics config, so `selected` takes a null and the tab asks for nothing until one lands    |
 | it scopes what is shown       | a picker is for a tab that reads one scope at a time; a scope that belongs to an _action_ goes in that action's menu               |
@@ -222,6 +224,24 @@ built from it, so a tab cannot exist in the bar without a route or the other way
 | an address that does not apply   | every tab has a route, matched before the deployment is read; the shell sends that reader to the first tab it carries                                                     |
 | two gates, two moments           | a service tab gated on `types` is in the bar before the read lands, so a failed read can be left through it; one gated on `requires` (a capability) waits for the service |
 | one component per tab            | a tab two types render differently (endpoints, metrics) is one registration whose component switches on the type, because a route is built per entry                      |
+| a counterpart on the deployment  | every service tab that picks an environment has one in `deployment-tabs.ts`, rendering the same component with the environment named rather than picked                   |
+
+## A tab that reads an environment says when there is none
+
+A service that was rolled out nowhere has no machine, no bucket, no repository and no key, so a
+tab that reads one of those has nothing to show. It says so in its own words, and never through an
+empty list, a blank card or a command that cannot work.
+
+`blcks-environment-scope` is that state, together with the picker; a tab hands it a
+`ServiceEnvironmentChoice` and the sentence to say.
+
+| Rule                          | Detail                                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| the sentence replaces the tab | the picker and the content go with it; half a tab beside an explanation reads as a tab that is loading                          |
+| unless the tab still holds    | `keepsContent` puts the sentence above the content, for the archives an undeployed service still has                            |
+| a failed read is not this     | `ServiceEnvironmentChoice.failed` keeps an unanswered read from reading as "deployed nowhere"; the tab shows its own error      |
+| it waits for the answer       | the sentence is gated on `loaded`, so it never flashes before the environments are in                                           |
+| the tab's own words           | "no repository to read", "nothing to export yet"; what is missing is what the reader came for, not a shared sentence            |
 
 ## A secret is hidden until the reader asks for it
 

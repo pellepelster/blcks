@@ -482,6 +482,9 @@ export const en = {
       errorText: 'Could not read the backups.',
       /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there is no repository to read.',
+      /** The service view answers for the whole service, where "here" names no environment. */
+      notDeployedAnywhere:
+        'This service is not deployed anywhere, so there is no repository to read.',
       emptyText: 'No backup yet. The first one is taken shortly after the instance is deployed.',
       /** The rollout is still running, so there is nothing on the machine to ask yet. */
       deploying:
@@ -525,6 +528,8 @@ export const en = {
       describeGeneral: 'Connect to database "{database}" as the superuser.',
       describeDatabase: 'Connect to database "{database}" as the admin user.',
       notDeployed: 'The instance gets an address when the service is deployed.',
+      /** Deployed here, but the machine has not reported its address yet. */
+      noHost: 'The machine in this environment has not reported an address yet.',
     },
   },
   pages: {
@@ -547,6 +552,8 @@ export const en = {
       noAddressText:
         'No address yet. Connect a domain to this environment on the configuration tab.',
       emptyText: 'This page has no environments.',
+      /** No rollout in any environment, so every address answers the maintenance page. */
+      notDeployed: 'This page is not deployed anywhere, so no address serves it yet.',
     },
     exports: {
       description:
@@ -555,10 +562,10 @@ export const en = {
     metrics: {
       errorText: 'Could not load the metrics.',
       emptyText: 'No requests in the selected period.',
+      /** No rollout anywhere, which is not a quiet period; see [emptyText]. */
+      notDeployed:
+        'This page is not deployed anywhere, so nothing was served and there is nothing to count.',
       chartLabel: 'Requests grouped by HTTP status class',
-      environment: {
-        all: 'All',
-      },
       kpi: {
         totalRequests: 'Total requests',
         errorRate: 'Error rate',
@@ -629,6 +636,12 @@ export const en = {
       commandHint: "then publish with the page's S3 credentials:",
       copyTarget: 'the deployment target',
       copyCommand: 'the deploy command',
+      /** The keys come with the first deployment into the environment, so there is none before. */
+      notDeployed:
+        'Deploy the page into this environment first. The publish keys are made with the first deployment.',
+      /** No rollout in any environment, so there is no bucket and no key to publish with. */
+      notDeployedAnywhere:
+        'This page is not deployed anywhere, so there is nothing to publish to yet. Deploy it into an environment first.',
     },
   },
   servers: {
@@ -755,7 +768,6 @@ export const en = {
       emptyText: 'No exports yet.',
       column: {
         export: 'Export',
-        environment: 'Environment',
         size: 'Size',
         expires: 'Expires',
       },

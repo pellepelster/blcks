@@ -1,7 +1,8 @@
 import { map } from 'rxjs';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 
 import { PostgresqlBackupsResponse, PostgresqlStandaloneControllerService } from '../../api';
+import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { ServiceStore } from '../../services/service-store';
 import { WHOLE_LIST_PAGE_SIZE, loadOn } from '../../shared';
 import { PostgresqlStandaloneBackups } from './postgresql-standalone-backups';
@@ -18,9 +19,7 @@ import { PostgresqlStandaloneBackups } from './postgresql-standalone-backups';
     [backups]="selected()"
     [loading]="loading()"
     [loadError]="loadError()"
-    [choices]="choices()"
-    [selected]="selectedEnvironment()"
-    (selectedChange)="picked.set($event)"
+    [choice]="choice"
   />`,
 })
 export class PostgresqlStandaloneBackupsTab {
@@ -33,28 +32,25 @@ export class PostgresqlStandaloneBackupsTab {
 
   private readonly serviceId = computed(() => this.store.service()?.id ?? null);
 
-  /** The environments that answered, as the shared picker takes them. */
-  protected readonly choices = computed(() =>
-    this.backups().map((entry) => ({
-      deploymentId: entry.deployment,
-      environmentId: entry.environmentId,
-      environmentName: entry.environmentName,
-    })),
-  );
-
-  /** Null until a choice is made; the first environment is shown until then. */
-  protected readonly picked = signal<string | null>(null);
-
-  protected readonly selectedEnvironment = computed(
-    () => this.picked() ?? this.choices()[0]?.environmentId ?? null,
-  );
+  /** The environments that answered are the ones to pick between; the endpoint gives one each. */
+  protected readonly choice = new ServiceEnvironmentChoice();
 
   protected readonly selected = computed(
-    () =>
-      this.backups().find((entry) => entry.environmentId === this.selectedEnvironment()) ?? null,
+    () => this.backups().find((entry) => entry.environmentId === this.choice.selected()) ?? null,
   );
 
   constructor() {
+    effect(() =>
+      this.choice.set(
+        this.backups().map((entry) => ({
+          deploymentId: entry.deployment,
+          environmentId: entry.environmentId,
+          environmentName: entry.environmentName,
+          deployed: true,
+        })),
+      ),
+    );
+
     // One row per environment the service runs in, which the picker enumerates, so the whole
     // list is read rather than a window of it; `solidblocks.limits` bounds how many there are.
     loadOn(

@@ -6,6 +6,7 @@ import { DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import { PickableEnvironment } from '../environment-picker/environment-picker';
 import { ServiceEnvironment, serviceEnvironments } from '../service-environments';
+import { load } from '../../shared';
 
 /**
  * The "Activity log" tab a service type's view hosts: everything blcks recorded against the
@@ -58,12 +59,20 @@ export class ServiceActivityLog {
   /** Empty is "every environment", which is where a reader starts. */
   protected readonly selectedEnvironment = signal<string>('');
 
+  /**
+   * The states of that read, which nothing renders: the log is the tab's subject and does not
+   * depend on the environments, so a read that is on its way or failed only leaves the picker out.
+   */
+  private readonly loading = signal(true);
+  private readonly failed = signal(false);
+
   constructor() {
     // Only the choices: the log itself starts on the whole service, so it is readable before this
     // answers and does not have to be read again when it does.
-    serviceEnvironments(this.deploymentsService, this.serviceId).subscribe({
-      next: (environments) => this.environments.set(environments),
-      error: () => this.environments.set([]),
+    load(serviceEnvironments(this.deploymentsService, this.serviceId), {
+      loading: this.loading,
+      error: this.failed,
+      value: this.environments,
     });
   }
 

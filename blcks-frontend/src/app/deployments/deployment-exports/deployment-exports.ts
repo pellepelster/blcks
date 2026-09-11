@@ -20,6 +20,7 @@ import {
 } from '../../api';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
+import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
 import { ServiceEnvironment, ServiceEnvironmentChoice } from '../../services/service-environments';
 import {
   formatBytes,
@@ -58,13 +59,18 @@ export type ExportsSource =
  * the same endpoints whatever produced it, and only [description] says what is exported.
  *
  * [source] is what differs. A deployment page lists that deployment's archives and exports it
- * again; a service page lists every archive the service produced and names the environment each
- * came from. That list spans environments while an export is of one, so the button's own menu asks
- * for the environment, and the table keeps the whole history in view.
+ * again; a service page reads one environment at a time, picked in the shared
+ * {@link EnvironmentScope}, and lists every archive taken there - across every deployment the
+ * service had in that environment, so a redeploy hides none.
+ *
+ * The button keeps its own environment menu, because what an action works on is asked for by the
+ * action; choosing an entry moves the list to that environment, so the archive it starts is in
+ * view rather than behind a picker the reader has to move themselves.
  */
 @Component({
   selector: 'blcks-deployment-exports',
   imports: [
+    EnvironmentScope,
     FormErrors,
     LocalDateTimePipe,
     MenuKeyboard,
@@ -107,8 +113,22 @@ export class DeploymentExports implements OnInit {
     (page, pageSize) => {
       const source = this.source();
       return source.kind === 'deployment'
-        ? this.takeoutsService.listTakeouts(undefined, source.deploymentId, page, pageSize)
-        : this.takeoutsService.listTakeouts(source.serviceId, undefined, page, pageSize);
+        ? this.takeoutsService.listTakeouts(
+            undefined,
+            source.deploymentId,
+            undefined,
+            page,
+            pageSize,
+          )
+        : this.takeoutsService.listTakeouts(
+            source.serviceId,
+            undefined,
+            // the environment rather than its deployment: every deployment the service had there
+            // took archives, and a redeploy must not hide them
+            this.choice.picked() ?? undefined,
+            page,
+            pageSize,
+          );
     },
     // The request names [source], an input, so the first read waits for `ngOnInit`.
     { pageSize: PAGE_SIZE, autoRead: false },
@@ -120,14 +140,14 @@ export class DeploymentExports implements OnInit {
   protected readonly downloading = signal<string | null>(null);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  /** Only a service source spans environments, so only its list has one to name. */
-  protected readonly showsEnvironment = computed(() => this.source().kind === 'service');
+  /** Nothing deployed anywhere is nothing to take an export of, so the button is withdrawn. */
+  protected readonly notDeployed = this.choice.none;
 
   /**
-   * A service with nothing running has nothing to take an export of. Its older archives are
-   * still listed and still downloadable, so this only withdraws the button.
+   * Whether the export button asks for the environment in its own menu. Only a service page does:
+   * a deployment is one environment, and the button acts on it without a question.
    */
-  protected readonly notDeployed = this.choice.none;
+  protected readonly picksEnvironment = computed(() => this.source().kind === 'service');
 
   /** The deployment a new export is taken of: the one named, or the one running in the choice. */
   private readonly targetDeployment = computed(() => {
@@ -170,16 +190,25 @@ export class DeploymentExports implements OnInit {
   /** Not the constructor: an input is only set once the component is initialised. */
   ngOnInit(): void {
     const source = this.source();
-    if (source.kind === 'service') {
-      // Read alongside the list rather than before it: the archives are the tab's subject and do
-      // not depend on the answer, only the picker and the button do. A failed read only withdraws
-      // the export button; the archive list carries its own error state.
-      this.choice.read(this.deploymentsService, source.serviceId).subscribe({
-        error: () => undefined,
-      });
+    if (source.kind === 'deployment') {
+      // nothing is read, so the choice stays empty: no environments to pick between, and no
+      // answer that could say the service runs nowhere
+      this.exports.refresh();
+      return;
     }
 
-    // The inputs are in, so the archives can be asked for.
+    // The environments come first here, because the list is the archives of one of them: reading
+    // before the choice lands would answer the whole service and be replaced at once. A failed
+    // read leaves the environment unnamed, so the list is the whole service and says so through
+    // the picker's own absence rather than pretending the service runs nowhere.
+    this.choice.read(this.deploymentsService, source.serviceId).subscribe({
+      next: () => this.exports.refresh(),
+      error: () => this.exports.refresh(),
+    });
+  }
+
+  /** Another environment is another set of archives, so the list is asked for again. */
+  protected onEnvironmentChange(): void {
     this.exports.refresh();
   }
 
@@ -213,9 +242,12 @@ export class DeploymentExports implements OnInit {
 
   /**
    * Choosing an environment is what starts the export: another environment is another machine's
-   * data, and so another export slot. The list below stays the service's whole history.
+   * data, and so another export slot. The list below moves to that environment with it.
    */
   protected createFor(environment: ServiceEnvironment): void {
+    // The list follows the export that was just asked for, so the new archive is on screen rather
+    // than behind a picker the reader has to move themselves. No read of its own: the export's
+    // own reload reads the environment that is picked by then, which is this one.
     this.choice.picked.set(environment.environmentId);
     this.closeMenu();
     this.create();

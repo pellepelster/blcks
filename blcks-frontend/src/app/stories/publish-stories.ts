@@ -13,11 +13,17 @@ import { PageHugoDeploymentHint } from '../pages/page-publish/page-hugo-deployme
         <!-- the publish tab owns the environment control and hands the choice down -->
         <blcks-page-hugo-deployment-hint [page]="page" [environmentId]="environmentId" />
       </section>
+
+      <!-- the same panel for an environment the page never ran in, which therefore has no keys -->
+      <section data-story="publish-not-deployed" class="mt-4">
+        <blcks-page-hugo-deployment-hint [page]="page" [environmentId]="notDeployedEnvironmentId" />
+      </section>
     </div>
   `,
 })
 export class PublishStories {
   protected readonly environmentId = 'environment-1';
+  protected readonly notDeployedEnvironmentId = 'environment-2';
 
   protected readonly page: PageResponse = {
     id: '1',

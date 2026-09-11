@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
@@ -12,7 +12,8 @@ import {
   RequestState,
   WHOLE_LIST_PAGE_SIZE,
 } from '../../shared';
-import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/environment-picker';
+import { EnvironmentScope } from '../environment-picker/environment-scope';
+import { ServiceEnvironmentChoice } from '../service-environments';
 
 /**
  * The "Connect" tab a service type's view hosts: how to reach a service that listens on its own
@@ -29,7 +30,7 @@ import { EnvironmentPicker, PickableEnvironment } from '../environment-picker/en
  */
 @Component({
   selector: 'blcks-service-connect',
-  imports: [CopyButton, LocalDateTimePipe, EnvironmentPicker, RequestState],
+  imports: [CopyButton, LocalDateTimePipe, EnvironmentScope, RequestState],
   templateUrl: './service-connect.html',
 })
 export class ServiceConnect {
@@ -70,22 +71,13 @@ export class ServiceConnect {
 
   protected readonly connectable = computed(() => this.info()?.connectable ?? false);
 
-  /** The environments the service runs in, as the shared picker takes them. */
-  protected readonly choices = computed<PickableEnvironment[]>(() =>
-    (this.info()?.environments ?? []).map((environment) => ({
-      environmentId: environment.id,
-      environmentName: environment.name,
-    })),
-  );
+  /**
+   * Which environment this is about. The connect info carries the environments rather than the
+   * deployments endpoint, so the choice is given them rather than reading them itself.
+   */
+  protected readonly choice = new ServiceEnvironmentChoice();
 
-  /** Null until a choice is made; the host's environment, else the first one, until then. */
-  private readonly picked = signal<string | null>(null);
-  protected readonly selectedEnvironment = computed(
-    () => this.picked() ?? this.environment() ?? this.info()?.environments[0]?.id ?? null,
-  );
-
-  /** A host that named the environment has nothing to pick between; see [environment]. */
-  protected readonly picksEnvironment = computed(() => this.environment() === null);
+  protected readonly selectedEnvironment = this.choice.selected;
 
   /** More than one environment is exactly when the CLI refuses to guess, so it is named. */
   protected readonly needsEnvironment = computed(
@@ -109,11 +101,22 @@ export class ServiceConnect {
     return `blcks connect${environment} ${info.serviceName}`;
   });
 
-  protected onEnvironmentChange(environmentId: string): void {
-    this.picked.set(environmentId);
-  }
-
   constructor() {
+    // the host's environment, where there is one: then nothing is picked and nothing is offered
+    effect(() => this.choice.fix(this.environment()));
+
+    // the environments the connect info answered with, which is the list to pick between
+    effect(() =>
+      this.choice.set(
+        (this.info()?.environments ?? []).map((environment) => ({
+          deploymentId: null,
+          environmentId: environment.id,
+          environmentName: environment.name,
+          deployed: true,
+        })),
+      ),
+    );
+
     // loadOn drops the read before it: a service handed over late replaces whatever the route's
     // id was read for, and the later answer is the one on screen
     loadOn(this.serviceId, (id) => this.connectService.getServiceConnectInfo(id), {

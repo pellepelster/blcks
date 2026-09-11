@@ -434,6 +434,8 @@ export const de: Messages = {
       description: 'Was die Instanz in ihrem Backup-Repository hat.',
       errorText: 'Die Backups konnten nicht gelesen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
+      notDeployedAnywhere:
+        'Dieser Service ist nirgends deployt, es gibt also kein Repository zu lesen.',
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
       deploying:
         'Diese Instanz wird gerade deployt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
@@ -470,6 +472,7 @@ export const de: Messages = {
       describeGeneral: 'Verbinde dich als Superuser mit der Datenbank „{database}“.',
       describeDatabase: 'Verbinde dich als Admin-Benutzer mit der Datenbank „{database}“.',
       notDeployed: 'Die Instanz bekommt eine Adresse, sobald der Service deployt ist.',
+      noHost: 'Die Maschine in dieser Umgebung hat noch keine Adresse gemeldet.',
     },
   },
   pages: {
@@ -492,6 +495,8 @@ export const de: Messages = {
       noAddressText:
         'Noch keine Adresse. Verbinde auf dem Tab Konfiguration eine Domain mit dieser Umgebung.',
       emptyText: 'Diese Page hat keine Umgebungen.',
+      notDeployed:
+        'Diese Page ist nirgends ausgerollt, es liefert sie also noch keine Adresse aus.',
     },
     exports: {
       description:
@@ -499,11 +504,10 @@ export const de: Messages = {
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',
+      notDeployed:
+        'Diese Page ist nirgends ausgerollt, es wurde also nichts ausgeliefert und es gibt nichts zu zählen.',
       emptyText: 'Keine Requests im gewählten Zeitraum.',
       chartLabel: 'Requests nach HTTP-Statusklasse',
-      environment: {
-        all: 'Alle',
-      },
       kpi: {
         totalRequests: 'Requests gesamt',
         errorRate: 'Fehlerquote',
@@ -571,6 +575,10 @@ export const de: Messages = {
       commandHint: 'dann mit den S3-Zugangsdaten der Page veröffentlichen:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
+      notDeployed:
+        'Deploye die Page zuerst in diese Umgebung. Die Publish-Keys entstehen mit dem ersten Deployment.',
+      notDeployedAnywhere:
+        'Diese Page ist nirgends ausgerollt, es gibt also noch nichts, wohin veröffentlicht werden kann. Deploye sie zuerst in eine Umgebung.',
     },
   },
   servers: {
@@ -696,7 +704,6 @@ export const de: Messages = {
       emptyText: 'Noch keine Exporte.',
       column: {
         export: 'Export',
-        environment: 'Umgebung',
         size: 'Größe',
         expires: 'Läuft ab',
       },
@@ -711,7 +718,8 @@ export const de: Messages = {
     },
     logs: {
       environment: 'Umgebung',
-      notDeployed: 'Dieser Service ist nirgends ausgerollt, es gibt also noch kein Protokoll.',
+      notDeployed:
+        'Dieser Service ist nirgends ausgerollt, es gibt also noch kein Protokoll und keine Metriken.',
     },
     metrics: {
       window: 'Zeitraum',
