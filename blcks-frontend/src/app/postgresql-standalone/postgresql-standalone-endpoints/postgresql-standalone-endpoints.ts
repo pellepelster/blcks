@@ -29,6 +29,8 @@ interface EndpointWay {
 /**
  * The "Endpoints" tab: what a client needs to reach the instance. The port and the superuser's name
  * are the same wherever it runs; the host and the password belong to one environment's cluster.
+ * The host is the machine's private address wherever it has one - the instance is reached from
+ * inside its environment, not over the public interface - and the controller decides that.
  *
  * Whoever hosts this reads the instance and the state of that read, so the tab shows the same three
  * states either way.

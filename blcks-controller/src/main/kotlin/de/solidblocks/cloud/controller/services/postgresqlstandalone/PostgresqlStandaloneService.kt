@@ -69,6 +69,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.secrets.SecretType.ServicePostgresqlUserPassword
+import de.solidblocks.cloud.model.servers.BaseServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
@@ -547,16 +548,12 @@ class PostgresqlStandaloneService(
         val server =
             deployment.server
                 ?: throw IllegalStateException("${deployment.logText()} has no server to link to")
-        // The private address, where the provider gave the server one: a linked service runs in
-        // the same environment, thus on the same private network, and the instance is not opened
-        // to the public interface for it. A server with none, a libvirt domain, is reached at the
-        // address it reported, which is the one on the network of its host.
+        // a linked service runs in the same environment, thus on the same private network
         val linked =
             serverService.get(server.id, adminPermissions())?.server
                 ?: throw IllegalStateException("${deployment.logText()} has no server to link to")
         val host =
-            (linked as? EnvironmentServerEntity)?.privateIp
-                ?: linked.ipAddressV4
+            reachedAt(linked)
                 ?: throw IllegalStateException("${deployment.logText()} has no address to link to yet")
         // The linked instance is the one in this deployment's environment, so a service linked
         // in staging never learns the production password.
@@ -936,6 +933,17 @@ class PostgresqlStandaloneService(
         const val PORT = 5432
 
         const val SUPERUSER = "rds"
+
+        /**
+         * The address a client reaches the instance on [server] at: the private one, where the
+         * provider gave the server one, since the instance is not opened to the public interface -
+         * a client of it runs in the same environment, thus on the same private network. A server
+         * with none, a libvirt domain, is reached at the address it reported, which is the one on
+         * the network of its host. Null while the machine has not reported one yet.
+         *
+         * The endpoints tab and a service link name the same address, so both read this.
+         */
+        fun reachedAt(server: BaseServerEntity): String? = (server as? EnvironmentServerEntity)?.privateIp ?: server.ipAddressV4
 
         /** The database the cluster keeps for itself, which is where a probe and a dump connect. */
         const val MAINTENANCE_DATABASE = "postgres"

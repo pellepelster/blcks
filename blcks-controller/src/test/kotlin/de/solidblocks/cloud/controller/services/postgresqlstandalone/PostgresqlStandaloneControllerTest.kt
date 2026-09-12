@@ -18,6 +18,7 @@ import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceStatus
@@ -109,6 +110,38 @@ class PostgresqlStandaloneControllerTest
             response.port shouldBe PostgresqlStandaloneService.PORT
             // nothing deployed yet, so there is no machine to name and no password to report
             response.endpoints.shouldBeEmpty()
+        }
+
+        /**
+         * The endpoints tab names the address a link hands over: the private one, since a client
+         * runs in the same environment and the instance is not opened to the public interface.
+         */
+        @Test
+        fun `an endpoint names the private address of its machine, not the public one`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val server =
+                modelTestbed.environmentServersRepository.create(
+                    fixture.serverType.id,
+                    "database-server",
+                    fixture.environment.id,
+                    adminPermissions(),
+                    privateIp = "10.0.1.7",
+                )
+            modelTestbed.serversRepository.updateIpAddresses(server.id, "203.0.113.5", null, adminPermissions())
+            val service =
+                modelTestbed.servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    "reached",
+                    PostgresqlStandaloneService.TYPE,
+                    adminPermissions(),
+                    mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"),
+                )
+            modelTestbed.serviceEnvironmentsRepository.create(service.id, fixture.environment.id, adminPermissions(), server.id)
+            modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            val response = controller.get(tenantPrincipal(fixture.tenant), service.id.uuid)
+
+            response.endpoints.map { it.host } shouldBe listOf("10.0.1.7")
         }
 
         @Test

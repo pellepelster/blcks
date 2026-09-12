@@ -64,7 +64,11 @@ data class PostgresqlEndpointResponse(
     val environmentId: String,
     val environmentName: String,
     val deployment: String,
-    /** Null while the machine of that deployment has not reported its address back yet. */
+    /**
+     * The private address of that deployment's machine, where its provider gave it one, else the
+     * address the machine reported. Null while there is none yet. See
+     * [de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.reachedAt].
+     */
     val host: String?,
     /** The superuser password of this environment's instance; empty while it has none. */
     val password: String,

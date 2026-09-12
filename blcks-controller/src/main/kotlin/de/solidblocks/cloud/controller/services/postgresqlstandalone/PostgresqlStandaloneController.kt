@@ -319,8 +319,12 @@ class PostgresqlStandaloneController(
                                     .toString(),
                             environmentName = deployment.environment.name.name,
                             deployment = deployment.id.uuid.toString(),
-                            // null while the machine has not reported its address back yet
-                            host = deployment.server?.let { serverService.get(it.id, permissions)?.server?.ipAddressV4 },
+                            // the private address where there is one, as a link hands it over;
+                            // null while the machine has not reported an address back yet
+                            host =
+                                deployment.server?.let {
+                                    serverService.get(it.id, permissions)?.server?.let(PostgresqlStandaloneService::reachedAt)
+                                },
                             // What this deployment rolled out with, which is what the instance
                             // answers to - not whichever generation is active. An instance whose
                             // secret went missing reads as an empty password rather than failing
