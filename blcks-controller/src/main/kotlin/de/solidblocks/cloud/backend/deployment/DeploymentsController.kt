@@ -240,8 +240,8 @@ class DeploymentsController(
 
     /**
      * Asks for the deployment to be undeployed, and answers it with the request recorded. Each
-     * refusal - superseded or deleted, a takeout in progress, a linked service - comes back as a
-     * validation error with its own code.
+     * refusal - superseded or deleted, a takeout in progress, a service that links to it and runs
+     * beside it - comes back as a validation error with its own code.
      */
     @Operation(operationId = "requestDeploymentDeletion")
     @DeleteMapping(value = ["/deployments/{id}"])

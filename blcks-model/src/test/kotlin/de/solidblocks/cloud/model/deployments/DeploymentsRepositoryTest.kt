@@ -16,6 +16,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenant
 import de.solidblocks.cloud.model.resources.parsePermissions
 import de.solidblocks.cloud.model.servers.ServerDeletionResult
 import de.solidblocks.cloud.model.services.ServiceDeleteResult
+import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -127,11 +128,11 @@ class DeploymentsRepositoryTest
                 .shouldBeNull()
         }
 
-        /** The rule a service delete applies: the linking service was configured with this one. */
-        @Test
-        fun `requestDeletion refuses while another service links to the service`(modelTestbed: ModelTestbed) {
-            val fixture = modelTestbed.serviceFixture()
-            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+        /** A second service of the fixture's group whose version 0 links to the fixture's service. */
+        private fun linkingService(
+            modelTestbed: ModelTestbed,
+            fixture: ModelTestbed.ServiceFixture,
+        ): ServiceEntity {
             val source =
                 modelTestbed.servicesRepository.create(
                     fixture.resourceGroup.id,
@@ -140,8 +141,72 @@ class DeploymentsRepositoryTest
                     adminPermissions(),
                 )
             modelTestbed.serviceLinksRepository.link(source.id, fixture.tenant.id, 0, listOf(fixture.service.id))
+            return source
+        }
 
-            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Linked
+        /** The linking service reads its variables from this deployment while it runs beside it. */
+        @Test
+        fun `requestDeletion refuses while a service that links to the service runs in the environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val source = linkingService(modelTestbed, fixture)
+            modelTestbed.serviceEnvironmentsRepository.create(source.id, fixture.environment.id, adminPermissions())
+            repository.create(source.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Linked(source.name)
+
+            repository
+                .get(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldBeNull()
+        }
+
+        /** A link that runs nowhere reads nothing; the service delete is what holds that one. */
+        @Test
+        fun `requestDeletion allows an undeploy while the linking service is not deployed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            linkingService(modelTestbed, fixture)
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+        }
+
+        /** A link resolves in one environment, so a rollout elsewhere does not read this one. */
+        @Test
+        fun `requestDeletion allows an undeploy while the linking service runs only in another environment`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val source = linkingService(modelTestbed, fixture)
+            val other =
+                modelTestbed.environmentsRepository
+                    .create(fixture.tenant.id, randomName("staging"), false, adminPermissions())
+                    .created()
+            modelTestbed.serviceEnvironmentsRepository.create(source.id, other.id, adminPermissions())
+            repository.create(source.id, other.id, adminPermissions(), version = 0)
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
+        }
+
+        /** The link belongs to a version; once the rollout that holds it is superseded, it holds nothing. */
+        @Test
+        fun `requestDeletion allows an undeploy once the linking rollout is superseded by a version without the link`(
+            modelTestbed: ModelTestbed,
+        ) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            val source = linkingService(modelTestbed, fixture)
+            modelTestbed.serviceEnvironmentsRepository.create(source.id, fixture.environment.id, adminPermissions())
+            repository.create(source.id, fixture.environment.id, adminPermissions(), version = 0)
+            val unlinked = modelTestbed.servicesRepository.update(source.id, emptyMap(), adminPermissions()).shouldNotBeNull()
+            repository.create(
+                source.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = unlinked.configurationVersion.shouldNotBeNull(),
+            )
+
+            repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
         }
 
         /** Superseding it would strand the request on a row nothing reconciles. */

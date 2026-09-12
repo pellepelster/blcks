@@ -149,7 +149,11 @@ deployment and is named after it, so the delete of the deployment asks for the
 delete of the machines of the pair, and leaves the slots vacant. A resource that
 no provisioner can destroy stays behind, and the activity log names it. While the
 undeploy runs, the deployment takes no takeout, and no new deployment supersedes
-it.
+it. blcks refuses the undeploy while a service that links to this service runs in
+the same environment, because that deployment reads its variables from this one.
+A link in a configuration version that runs nowhere, or only in a different
+environment, does not block the undeploy. Undeploy or unlink the linking service
+first.
 
 **deleted deployment** - A deployment whose undeploy is complete. It stays as
 history, like a superseded deployment, and the service can be deployed into the

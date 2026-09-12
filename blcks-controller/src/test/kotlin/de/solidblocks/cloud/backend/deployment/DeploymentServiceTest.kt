@@ -30,6 +30,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
+import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServicesRepository
 import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.secret.SecretService
@@ -411,12 +412,11 @@ class DeploymentServiceTest
                 .shouldNotBeNull()
         }
 
-        /** The linking service was configured with this one; undeploying it would break that service. */
-        @Test
-        fun `requestDeletion refuses while another service links to the service`(modelTestbed: ModelTestbed) {
-            val fixture = fixture(modelTestbed)
-            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
-            // the linking service is a second one of the deployed service's own group
+        /** A second service of the deployed service's own group whose version 0 links to it. */
+        private fun linkingService(
+            modelTestbed: ModelTestbed,
+            fixture: Fixture,
+        ): ServiceEntity {
             val source =
                 servicesRepository.create(
                     servicesRepository.get(fixture.service, adminPermissions())!!.resourceGroup.id,
@@ -425,16 +425,44 @@ class DeploymentServiceTest
                     adminPermissions(),
                 )
             modelTestbed.serviceLinksRepository.link(source.id, fixture.tenant, 0, listOf(fixture.service))
+            return source
+        }
 
-            shouldThrow<ValidationErrorsException> {
-                deploymentService.requestDeletion(deployment.id, adminPermissions())
-            }.errors.single().code shouldBe ErrorCodes.SERVICE_LINKED
+        /** The linking service runs beside this one and reads its variables from it; the refusal names it. */
+        @Test
+        fun `requestDeletion refuses while a service that links to the service runs beside it`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            val source = linkingService(modelTestbed, fixture)
+            modelTestbed.serviceEnvironmentsRepository.create(source.id, fixture.environment, adminPermissions())
+            modelTestbed.deploymentsRepository.create(source.id, fixture.environment, adminPermissions(), version = 0)
+
+            val error =
+                shouldThrow<ValidationErrorsException> {
+                    deploymentService.requestDeletion(deployment.id, adminPermissions())
+                }.errors.single()
+            error.code shouldBe ErrorCodes.SERVICE_LINKED
+            error.message shouldContain source.name.name
 
             deploymentService
                 .get(deployment.id, adminPermissions())
                 .shouldNotBeNull()
                 .deletionRequested
                 .shouldBeNull()
+        }
+
+        /** A link that runs nowhere in the environment reads nothing from this deployment. */
+        @Test
+        fun `requestDeletion allows an undeploy while the linking service does not run beside it`(modelTestbed: ModelTestbed) {
+            val fixture = fixture(modelTestbed)
+            val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
+            linkingService(modelTestbed, fixture)
+
+            deploymentService
+                .requestDeletion(deployment.id, adminPermissions())
+                .shouldNotBeNull()
+                .deletionRequested
+                .shouldNotBeNull()
         }
 
         /** Superseding it would strand the request on a row nothing reconciles. */

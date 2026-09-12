@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.model.deployments
 
+import de.solidblocks.base.entities.ServiceName
+
 /**
  * What [DeploymentsRepository.requestDeletion] did, or why it did nothing. Typed rather than
  * thrown so a caller maps each refusal to its own error without reading a message.
@@ -19,6 +21,11 @@ sealed interface DeploymentDeletionResult {
     /** A takeout of the deployment is pending or running: the export reads what the destroy would remove. */
     data object TakeoutPending : DeploymentDeletionResult
 
-    /** A configuration version of another service links to the deployment's service. */
-    data object Linked : DeploymentDeletionResult
+    /**
+     * Another service links to the deployment's service and runs beside it: [linkingService] has
+     * an active deployment in the same environment whose configuration version holds the link.
+     */
+    data class Linked(
+        val linkingService: ServiceName,
+    ) : DeploymentDeletionResult
 }

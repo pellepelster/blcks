@@ -490,14 +490,42 @@ class DeploymentsRepository(
     ): DeploymentEntity? = list(permissions, DEPLOYMENTS.SUPERSEDED_BY.eq(id.uuid)).singleOrNull()
 
     /**
+     * A service whose active deployment in [deployment]'s environment links to its service, by
+     * the configuration version that deployment rolled out with; null when none does. The first
+     * by name when several do, so the refusal names one.
+     */
+    private fun linkingService(deployment: DeploymentEntity): ServiceName? =
+        dsl
+            .select(SERVICES.NAME)
+            .from(SERVICE_LINKS)
+            .join(DEPLOYMENTS)
+            .on(DEPLOYMENTS.SERVICE.eq(SERVICE_LINKS.SERVICE).and(DEPLOYMENTS.VERSION.eq(SERVICE_LINKS.VERSION)))
+            .join(SERVICES)
+            .on(SERVICES.ID.eq(SERVICE_LINKS.SERVICE))
+            .where(
+                SERVICE_LINKS.TARGET
+                    .eq(deployment.service.id.uuid)
+                    .and(DEPLOYMENTS.ENVIRONMENT.eq(deployment.environment.id.uuid))
+                    .and(ACTIVE),
+            ).orderBy(SERVICES.NAME)
+            .limit(1)
+            .fetchOne(SERVICES.NAME)
+            ?.let(::ServiceName)
+
+    /**
      * Records that a tenant asked for the deployment to be undeployed; the reconcile loop sets
      * `deleted` when it is done. Only an active deployment holds resources. Refused while a takeout
-     * is pending or running, and while another service's configuration version links to this one.
+     * is pending or running, and while a service that links to this one runs beside it: an active
+     * deployment in the same environment whose configuration version holds the link. A link in a
+     * version that runs nowhere, or only in another environment, reads nothing from this
+     * deployment and does not refuse.
      *
      * Two rows are taken `FOR UPDATE` until commit, the service then the deployment, the order
-     * [create] uses. A link being written waits on the service, which it holds `FOR KEY SHARE`
-     * (see [ServicesRepository.lockCurrent]); a takeout insert and a superseding [create] wait on
-     * the deployment. So none of them arrives between the checks and the write.
+     * [create] uses. A takeout insert and a superseding [create] wait on the deployment, so neither
+     * arrives between the checks and the write. A rollout of the linking service locks its own
+     * rows, not this service's; the rollout's placement check reads this deployment as still
+     * active until the request is written, so the two can cross. The linking service then starts
+     * against a target that is on its way out, which its health check reports.
      *
      * [ignoreLinks] is for the tenant delete, which asks for every deployment of a tenant at once
      * (see [de.solidblocks.core.tenant.TenantDeletionStep]). A link refuses an undeploy so that the
@@ -533,8 +561,8 @@ class DeploymentsRepository(
             return DeploymentDeletionResult.TakeoutPending
         }
 
-        if (!ignoreLinks && dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(deployment.service.id.uuid))) {
-            return DeploymentDeletionResult.Linked
+        if (!ignoreLinks) {
+            linkingService(deployment)?.let { return DeploymentDeletionResult.Linked(it) }
         }
 
         val now = modelNow()

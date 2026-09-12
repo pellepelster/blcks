@@ -423,7 +423,7 @@ class DeploymentService(
     ): DeploymentEntity? {
         val deployment = deploymentsRepository.get(id, permissions) ?: return null
 
-        when (deploymentsRepository.requestDeletion(id, permissions, ignoreLinks = ignoreLinks)) {
+        when (val result = deploymentsRepository.requestDeletion(id, permissions, ignoreLinks = ignoreLinks)) {
             DeploymentDeletionResult.NotFound -> return null
             DeploymentDeletionResult.NotActive ->
                 refuse(ErrorCodes.DEPLOYMENT_NOT_ACTIVE, "${deployment.logText()} is superseded or deleted, there is nothing to undeploy")
@@ -432,8 +432,12 @@ class DeploymentService(
                     ErrorCodes.TAKEOUT_PENDING,
                     "${deployment.logText()} has a takeout in progress; undeploy it once the export is finished",
                 )
-            DeploymentDeletionResult.Linked ->
-                refuse(ErrorCodes.SERVICE_LINKED, "another service links to '${deployment.service.name.name}', so it cannot be undeployed")
+            is DeploymentDeletionResult.Linked ->
+                refuse(
+                    ErrorCodes.SERVICE_LINKED,
+                    "service '${result.linkingService.name}' runs in ${deployment.environment.logText()} and links to " +
+                        "'${deployment.service.name.name}', so it cannot be undeployed; undeploy or unlink that service first",
+                )
             DeploymentDeletionResult.AlreadyRequested -> return deployment
             DeploymentDeletionResult.Requested -> {}
         }
