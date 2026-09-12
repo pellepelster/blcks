@@ -47,7 +47,7 @@ class DomainsController(
         ApiResponse(responseCode = "201", description = "Domain created"),
         ApiResponse(
             responseCode = "400",
-            description = "Name is not a valid domain or already registered",
+            description = "Name is not a valid domain, is already registered, or is below the platform's root domain",
             content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
         ),
     )

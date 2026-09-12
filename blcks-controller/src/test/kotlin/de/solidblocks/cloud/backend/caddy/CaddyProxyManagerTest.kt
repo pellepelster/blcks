@@ -517,7 +517,7 @@ class CaddyProxyManagerTest {
         val routes =
             hostRoutes(
                 listOf(
-                    page("acme", "blog", "tenant-1", "environment-1", "service-1", domains = listOf("example.com")),
+                    page("acme", "blog", "tenant-1", "environment-1", "service-1", domains = listOf("acme.test")),
                     page(
                         "acme",
                         "blog",
@@ -525,7 +525,7 @@ class CaddyProxyManagerTest {
                         "environment-2",
                         "service-1",
                         environmentName = "staging",
-                        domains = listOf("staging.example.com"),
+                        domains = listOf("staging.acme.test"),
                         default = false,
                     ),
                 ),
@@ -538,7 +538,7 @@ class CaddyProxyManagerTest {
                 .single()
                 .host!!
                 .single()
-        } shouldBe listOf("blog.acme.example.com", "example.com", "staging.example.com")
+        } shouldBe listOf("blog.acme.example.com", "acme.test", "staging.acme.test")
 
         pageRoutes.map {
             it.handle
@@ -551,6 +551,45 @@ class CaddyProxyManagerTest {
                 "/srv/pages/tenants/tenant-1/environments/environment-1/services/service-1/s3/data",
                 "/srv/pages/tenants/tenant-1/environments/environment-2/services/service-1/s3/data",
             )
+    }
+
+    /**
+     * DomainService refuses such a domain; this is the backstop for a row that predates the
+     * refusal. Without it the route would serve one tenant's content under another tenant's page
+     * host, or under a host of the platform.
+     */
+    @Test
+    fun `a domain below the root domain is never routed`() {
+        val routes =
+            hostRoutes(
+                listOf(
+                    page(
+                        "aaa-mallory",
+                        "site",
+                        "tenant-1",
+                        "environment-1",
+                        "service-1",
+                        domains = listOf("blog.acme.example.com", "login.example.com", "example.com", "mallory.org"),
+                    ),
+                    page(
+                        "aaa-mallory",
+                        "site",
+                        "tenant-1",
+                        "environment-2",
+                        "service-1",
+                        environmentName = "staging",
+                        domains = listOf("shop.default.acme.example.com"),
+                        default = false,
+                    ),
+                ),
+            )
+
+        routes.drop(platformRouteCount).map {
+            it.match!!
+                .single()
+                .host!!
+                .single()
+        } shouldBe listOf("site.aaa-mallory.example.com", "mallory.org")
     }
 
     // a domain is assigned before the first rollout: the host exists so its certificate is
@@ -567,7 +606,7 @@ class CaddyProxyManagerTest {
                         "environment-2",
                         "service-1",
                         environmentName = "staging",
-                        domains = listOf("staging.example.com"),
+                        domains = listOf("staging.acme.test"),
                         default = false,
                         deployed = false,
                     ),

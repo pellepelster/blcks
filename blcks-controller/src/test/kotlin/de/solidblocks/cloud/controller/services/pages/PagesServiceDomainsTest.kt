@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.pages
 
 import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.TenantName
@@ -14,6 +15,7 @@ import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.model.domains.DomainsRepository
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -39,7 +41,29 @@ class PagesServiceDomainsTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
         private val activityLogService: ActivityLogService,
+        private val domainsRepository: DomainsRepository,
+        private val baseConfiguration: SolidblocksBaseConfiguration,
     ) {
+        /**
+         * A domain below the root domain cannot be made through the service any more; this is a row
+         * from before that refusal, written the way the repository alone would.
+         */
+        @Test
+        fun `a stored domain below the root domain is rejected when assigned`() {
+            val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
+            val domain = domainsRepository.create(tenant.id, "blog.acme.${baseConfiguration.rootDomain}", adminPermissions())!!
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
+                }
+            exception.errors.single().code shouldBe ErrorCodes.NAME_RESERVED
+
+            domainService.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+        }
+
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())

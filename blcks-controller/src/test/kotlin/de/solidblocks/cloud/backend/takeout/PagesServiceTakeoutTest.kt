@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.takeout
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DeploymentId
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.EnvironmentId
@@ -93,6 +94,7 @@ class PagesServiceTakeoutTest {
             mock(DomainService::class.java),
             storage,
             mock(ServiceEnvironmentsRepository::class.java),
+            SolidblocksBaseConfiguration(),
         )
 
     private val target get() = directory.resolve("takeout.zip")

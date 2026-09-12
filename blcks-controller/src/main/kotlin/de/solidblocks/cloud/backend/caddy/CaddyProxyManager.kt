@@ -296,13 +296,18 @@ class CaddyProxyManager(
                 }
 
                 pages.forEach { page ->
+                    // A domain below the root domain is never routed: it would put a tenant's
+                    // content under a name of the platform or of another tenant. DomainService
+                    // refuses such a domain; this holds for a row that predates the refusal.
+                    val domains = page.domains.filterNot { baseConfiguration.isPlatformDomain(it) }
+
                     // the page host serves the default environment; the others are reached
                     // through the domains assigned to them
                     val hosts =
                         if (page.default) {
-                            listOf(pageHost(page.tenantName, page.pageName)) + page.domains
+                            listOf(pageHost(page.tenantName, page.pageName)) + domains
                         } else {
-                            page.domains
+                            domains
                         }
 
                     // one route per host, all with the same fields: a host name alone does not

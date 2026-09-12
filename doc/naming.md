@@ -105,6 +105,12 @@ The host of a page does not name the environment, but the bucket of the same pag
 does. The domains that are assigned to an environment serve the content of that
 environment.
 
+Every name below the root domain belongs to the platform: the wildcard record of
+the zone points all of them at the platform host. A tenant cannot register such a
+name as a custom domain (`DomainService` refuses it with `NAME_RESERVED`), and
+`CaddyProxyManager` does not route one that is assigned. Without this rule, a tenant
+could serve its page under the page host or the service host of another tenant.
+
 ## Buckets
 
 **Page bucket**, in the S3 API of blcks (`PagesService.bucket`):
