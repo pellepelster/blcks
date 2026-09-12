@@ -70,13 +70,13 @@ class DeploymentDiffJobTest
 
         /** A diff of a deployment being deleted would schedule the apply that puts everything back. */
         @Test
-        fun `a deployment whose delete was asked for is retired for the diff`(modelTestbed: ModelTestbed) {
+        fun `the diff is done with a deployment whose delete was asked for`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
-            job.isRetired(deployment) shouldBe false
+            job.isDone(deployment) shouldBe false
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
 
-            job.isRetired(modelTestbed.deploymentsRepository.get(deployment.id, adminPermissions())!!) shouldBe true
+            job.isDone(modelTestbed.deploymentsRepository.get(deployment.id, adminPermissions())!!) shouldBe true
         }
 
         @Test

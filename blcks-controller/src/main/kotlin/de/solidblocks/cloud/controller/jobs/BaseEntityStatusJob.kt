@@ -74,7 +74,7 @@ abstract class BaseEntityStatusJob<T, ID, S>(
                 entityStatus(entity, current, jobData)
             } catch (e: JobInterruptedException) {
                 // Rethrown rather than mapped to [errorStatus]: an interrupted run is abandoned,
-                // and recording an error would attribute a failure to an entity that was retired.
+                // and recording an error would attribute a failure to an entity the job was stopped for.
                 throw e
             } catch (e: Exception) {
                 logger.error(e) { "failed to execute job for ${entity.logText()}" }

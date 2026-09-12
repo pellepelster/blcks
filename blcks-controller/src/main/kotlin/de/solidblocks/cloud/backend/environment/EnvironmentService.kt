@@ -404,7 +404,7 @@ class EnvironmentService(
      *
      * An environment goes last: the repository refuses while it holds a server or a deployment.
      * Once recorded, the diff and health check jobs are stopped and [EnvironmentDestroyJob] takes
-     * their place. The stop is best effort, with [BaseEntityJob.isRetired] as the backstop.
+     * their place. The stop is best effort, with [BaseEntityJob.isDone] as the backstop.
      */
     fun requestDeletion(
         id: EnvironmentId,
@@ -437,7 +437,7 @@ class EnvironmentService(
         )
 
         if (!jobManager.stopAndDeleteAllJobsForEntity(environment)) {
-            logger.warn { "a job of ${environment.logText()} outlived the stop, it retires itself on its next run" }
+            logger.warn { "a job of ${environment.logText()} outlived the stop, it removes itself on its next run" }
         }
         jobManager.createAndScheduleJobNow(environment, EnvironmentDestroyJob::class.java, environmentsConfiguration.diffCheckInterval)
 

@@ -16,7 +16,7 @@ import java.util.UUID
  * Takes down what a deployment provisions once its delete was asked for, and marks the deployment
  * deleted when everything that could go is gone. [DeploymentService.requestDeletion] schedules it
  * in place of the diff and apply jobs, and a restart schedules it again. It recurs until the
- * removal went through and then retires itself.
+ * removal went through and then removes itself.
  */
 @Component
 class DeploymentDestroyJob(

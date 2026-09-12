@@ -364,7 +364,7 @@ class ServerService(
 
     /**
      * Only active servers get their jobs back after a restart. A destroyed one holds no machine,
-     * and a destroy job for it would fire once and retire itself. A server with a delete request
+     * and a destroy job for it would fire once and remove itself. A server with a delete request
      * that did not go through is active and gets the destroy job again; see [createJobs].
      */
     @PostConstruct
@@ -398,7 +398,7 @@ class ServerService(
      *
      * Refused while a service is deployed on the server: delete the deployment first. Once
      * recorded, the diff, apply and health check jobs are stopped and [ServerDestroyJob] takes
-     * their place. The stop is best effort, with [BaseEntityJob.isRetired] as the backstop.
+     * their place. The stop is best effort, with [BaseEntityJob.isDone] as the backstop.
      */
     fun requestDeletion(
         id: ServerId,
@@ -435,14 +435,14 @@ class ServerService(
      * [de.solidblocks.cloud.model.deployments.DeploymentsRepository.markDeleted] and brought here
      * by [de.solidblocks.cloud.backend.deployment.DeploymentService].
      *
-     * The stop is best effort, with [BaseEntityJob.isRetired] as the backstop. Only an environment
+     * The stop is best effort, with [BaseEntityJob.isDone] as the backstop. Only an environment
      * server carries jobs, so a server in another assignment state is left alone.
      */
     fun startDestroy(id: ServerId) {
         val server = environmentServersRepository.get(id, adminPermissions()) ?: return
 
         if (!jobManager.stopAndDeleteAllJobsForEntity(server)) {
-            logger.warn { "a job of ${server.logText()} outlived the stop, it retires itself on its next run" }
+            logger.warn { "a job of ${server.logText()} outlived the stop, it removes itself on its next run" }
         }
         jobManager.createAndScheduleJobNow(server, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
     }

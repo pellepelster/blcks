@@ -88,10 +88,10 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             return
         }
 
-        if (isRetired(entity)) {
+        if (isDone(entity)) {
             // The entity is there, but this job no longer reconciles it. A stop that missed a job
             // would fire it until the next restart, so removing itself is the backstop.
-            logger.info { "${entity.logText()} is retired for ${javaClass.simpleName}, removing its job" }
+            logger.info { "${javaClass.simpleName} is done with ${entity.logText()}, removing its job" }
             context.scheduler.deleteJob(context.jobDetail.key)
             return
         }
@@ -154,7 +154,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
                             false
                         }
                     } catch (e: JobInterruptedException) {
-                        // Not a failure: the entity was retired mid-run, so the run is abandoned
+                        // Not a failure: the job was stopped mid-run, so the run is abandoned
                         // without a status of its own.
                         logger.info { "entity job interrupted for ${entity.logText()}: ${e.message}" }
                         true
@@ -206,19 +206,20 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     }
 
     /**
-     * Whether [entity] has moved on from what this job does. A job that fires on a retired entity
+     * Whether this job has nothing left to do for [entity]. A job that fires when it is done
      * removes itself before it takes a lock; see [execute].
      *
-     * A delete request retires every job that keeps an entity as it should be: a diff would find
-     * what the destroy removed missing and put it back. So the default is the request, read off
-     * [DeletableEntity], and [BaseResourceGroupDestroyJob] moves the line to the completed delete
-     * for the one job that does the removing. An entity that is not deletable retires no job of its
-     * own: it goes in one step, and its jobs go with its row (see [execute]).
+     * A delete request ends every job that keeps an entity as it should be: a diff would find
+     * what the destroy removed missing and put it back. So the default is
+     * [DeletableEntity.deletionRequested], and [BaseResourceGroupDestroyJob] moves the line to
+     * [DeletableEntity.deleted] for the one job that does the removing. An entity that is not
+     * deletable ends no job of its own: it goes in one step, and its jobs go with its row (see
+     * [execute]).
      */
-    open fun isRetired(entity: T): Boolean = entity is DeletableEntity && entity.deletionRequested != null
+    open fun isDone(entity: T): Boolean = entity is DeletableEntity && entity.deletionRequested != null
 
     /**
-     * Whether this fire runs or lets something else go first; see [JobTurn]. Unlike [isRetired]
+     * Whether this fire runs or lets something else go first; see [JobTurn]. Unlike [isDone]
      * the job stays scheduled and picks up again on its next tick, so this is for a wait rather
      * than for an end.
      *

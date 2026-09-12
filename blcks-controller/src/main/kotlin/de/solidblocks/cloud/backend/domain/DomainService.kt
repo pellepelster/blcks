@@ -197,9 +197,9 @@ class DomainService(
         }
 
         // Waits for a run in flight: the health check writes for an entity that is now gone. A job
-        // that outlives the wait retires itself on its next fire, because its entity is not there.
+        // that outlives the wait removes itself on its next fire, because its entity is not there.
         if (!jobManager.stopAndDeleteAllJobsForEntity(domain)) {
-            logger.warn { "a job of ${domain.logText()} outlived the stop, it retires itself on its next run" }
+            logger.warn { "a job of ${domain.logText()} outlived the stop, it removes itself on its next run" }
         }
 
         return true

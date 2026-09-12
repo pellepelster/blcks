@@ -176,7 +176,7 @@ class TenantService(
         )
 
         if (!jobManager.stopAndDeleteAllJobsForEntity(tenant)) {
-            logger.warn { "a job of ${tenant.logText()} outlived the stop, it retires itself on its next run" }
+            logger.warn { "a job of ${tenant.logText()} outlived the stop, it removes itself on its next run" }
         }
         jobManager.createAndScheduleJobNow(tenant, TenantDestroyJob::class.java, tenantsConfiguration.diffCheckInterval)
 

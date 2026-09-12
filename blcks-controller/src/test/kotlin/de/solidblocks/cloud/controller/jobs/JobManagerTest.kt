@@ -112,10 +112,10 @@ class JobManagerTest
         }
 
         @Test
-        fun `a job whose entity is retired removes itself without running`(modelTestbed: ModelTestbed) {
+        fun `a job that is done with its entity removes itself without running`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            jobManager.createAndScheduleJob(tenant, RetiredTestJob::class.java, interval = 1)
+            jobManager.createAndScheduleJob(tenant, DoneTestJob::class.java, interval = 1)
 
             await atMost Duration.ofSeconds(10) until { jobKeys(tenant).isEmpty() }
             // the entity is there, but no longer this job's to work on
@@ -201,7 +201,7 @@ class JobManagerTest
             jobManager.stopAndDeleteAllJobsForEntity(tenant) shouldBe true
 
             // Neither the job's own status nor the error the generic catch would have recorded:
-            // the entity was retired, so the run leaves nothing behind.
+            // the job was stopped, so the run leaves nothing behind.
             entityStatusService.latestRaw(tenant.id).shouldBeNull()
             DrainTestJobState.completedNormally.get() shouldBe false
         }

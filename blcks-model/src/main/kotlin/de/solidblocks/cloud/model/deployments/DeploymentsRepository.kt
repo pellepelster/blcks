@@ -628,7 +628,7 @@ class DeploymentsRepository(
 
         /**
          * The deployment a destroy job still has work on: the delete was asked for, and the row is
-         * not marked deleted yet. The same window in which the destroy job runs and is not retired.
+         * not marked deleted yet. The same window in which the destroy job runs and is not done.
          */
         val DESTROYING: Condition = ACTIVE.and(DEPLOYMENTS.DELETION_REQUESTED.isNotNull)
 

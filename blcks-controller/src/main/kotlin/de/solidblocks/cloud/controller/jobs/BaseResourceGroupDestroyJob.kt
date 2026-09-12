@@ -29,7 +29,7 @@ import kotlin.reflect.KClass
  *
  * Meant to recur until it goes through: a removal fails as readily as a creation, and a run that
  * stopped at the first failure leaves the rest for the next. What is gone is skipped, so a repeat
- * costs nothing. The job retires itself once [afterDestroy] recorded the removal (see [isRetired]).
+ * costs nothing. The job removes itself once [afterDestroy] recorded the removal (see [isDone]).
  *
  * A resource nobody can destroy is not a failure: no retry would close that gap, so the run says so
  * in the activity log and goes on.
@@ -61,11 +61,11 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
     private val activityLogService = applicationContext.getBean(ActivityLogService::class.java)
 
     /**
-     * The destroy is the one job a delete request does not retire; it is what the request starts.
-     * It ends at the other mark instead: once the row says the delete is complete, a run that
-     * fires after that has nothing left to do.
+     * The destroy is the one job a delete request does not end; it is what the request starts.
+     * It ends at [DeletableEntity.deleted] instead: once the row says the delete is complete, a
+     * run that fires after that has nothing left to do.
      */
-    override fun isRetired(entity: T) = entity is DeletableEntity && entity.deleted != null
+    override fun isDone(entity: T) = entity is DeletableEntity && entity.deleted != null
 
     /**
      * Whether the entity may be recorded as removed once every resource that could be destroyed

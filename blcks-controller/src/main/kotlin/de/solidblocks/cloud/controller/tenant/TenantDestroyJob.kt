@@ -18,7 +18,7 @@ import java.util.UUID
  * One family of entities per run, in delete order (see
  * [de.solidblocks.core.tenant.TenantDeletionStages]), and the run only asks: the entity destroy
  * jobs do the work, and this job comes back on its interval to see whether the family is through.
- * The wipe follows once every family is, and the row it removes is what retires this job:
+ * The wipe follows once every family is, and the row it removes is what ends this job:
  * [BaseEntityJob.execute] deletes a job whose entity is gone.
  *
  * It reports no status of its own. A tenant provisions nothing, so there is nothing to diff and
@@ -39,17 +39,18 @@ class TenantDestroyJob(
     }
 
     /**
-     * Retired only by a withdrawn request. The job is made for a tenant whose delete was asked
-     * for, so a row without the request is one where it was withdrawn by hand, and there is
+     * Done only once the request is withdrawn. The job is made for a tenant whose delete was
+     * asked for, so a row without [TenantEntity.deletionRequested] is one where it was withdrawn
+     * by hand, and there is
      * nothing left for this job to advance; a new request schedules it again
      * ([TenantService.requestDeletion]).
      *
      * Not by `deleted`, unlike every other destroy job: on a tenant it means the wipe removed the
      * data and left the rows, so the run that reads it is the one that has the purge left to do.
-     * Past that, what retires this job is the purge taking the row: [BaseEntityJob.execute]
+     * Past that, what ends this job is the purge taking the row: [BaseEntityJob.execute]
      * deletes a job whose entity is gone.
      */
-    override fun isRetired(entity: TenantEntity) = entity.deletionRequested == null
+    override fun isDone(entity: TenantEntity) = entity.deletionRequested == null
 
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 

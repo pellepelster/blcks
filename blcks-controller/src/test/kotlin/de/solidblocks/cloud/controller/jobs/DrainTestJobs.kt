@@ -70,12 +70,12 @@ class CooperativeTestJob(
     override fun entityId(uuid: UUID) = TenantId(uuid)
 }
 
-/** Retires every entity, to pin down what a job of a retired entity does with itself. */
-class RetiredTestJob(
+/** Done with every entity, to pin down what a job that is done does with itself. */
+class DoneTestJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
-) : BaseEntityJob<TenantEntity, TenantId>(applicationContext, repository, RetiredTestJob::class) {
-    override fun isRetired(entity: TenantEntity) = true
+) : BaseEntityJob<TenantEntity, TenantId>(applicationContext, repository, DoneTestJob::class) {
+    override fun isDone(entity: TenantEntity) = true
 
     override fun executeForEntity(
         entity: TenantEntity,

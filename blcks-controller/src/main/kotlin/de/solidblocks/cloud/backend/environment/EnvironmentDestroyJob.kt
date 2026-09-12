@@ -17,7 +17,7 @@ import java.util.UUID
  * Destroys what an environment provisions, its network and its bucket, once its delete was asked
  * for, and marks the environment deleted when everything that could go is gone.
  * [EnvironmentService.requestDeletion] schedules it in place of the other jobs, and a restart
- * schedules it again. It recurs until the destroy went through and then retires itself.
+ * schedules it again. It recurs until the destroy went through and then removes itself.
  *
  * The servers and deployments are gone by now, because the repository refuses the request while
  * either is there.

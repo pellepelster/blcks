@@ -13,7 +13,7 @@ import java.time.Instant
  *
  * This is what the jobs of an entity read to know whether they still own it: the jobs that keep the
  * entity as it should be stop at the request, and the destroy job stops at the completed delete.
- * `BaseEntityJob.isRetired` in the controller draws that line once for all of them.
+ * `BaseEntityJob.isDone` in the controller draws that line once for all of them.
  */
 interface DeletableEntity {
     /**

@@ -413,8 +413,8 @@ class DeploymentService(
      * [permissions] cannot see it. Asking twice is not an error; the request stands.
      *
      * Once recorded, the diff, apply and health check jobs are stopped and [DeploymentDestroyJob]
-     * takes their place. The stop is best effort: a run that outlives it retires itself (see
-     * [BaseEntityJob.isRetired]), and the destroy takes the apply's lock so the two never run
+     * takes their place. The stop is best effort: a run that outlives it removes itself (see
+     * [BaseEntityJob.isDone]), and the destroy takes the apply's lock so the two never run
      * together. The request is committed first, so a failed stop cannot lose it.
      */
     fun requestDeletion(
@@ -459,11 +459,11 @@ class DeploymentService(
      * Hands a deployment whose delete request is recorded from its diff, apply and health check
      * jobs to [DeploymentDestroyJob]. The request is written first, and in another transaction, so
      * a failed stop cannot lose it. The stop is best effort, with
-     * [BaseEntityJob.isRetired] as the backstop.
+     * [BaseEntityJob.isDone] as the backstop.
      */
     private fun startDestroy(deployment: DeploymentEntity) {
         if (!jobManager.stopAndDeleteAllJobsForEntity(deployment)) {
-            logger.warn { "a job of ${deployment.logText()} outlived the stop, it retires itself on its next run" }
+            logger.warn { "a job of ${deployment.logText()} outlived the stop, it removes itself on its next run" }
         }
         jobManager.createAndScheduleJobNow(deployment, DeploymentDestroyJob::class.java, deploymentsConfiguration.diffCheckInterval)
     }
@@ -497,7 +497,7 @@ class DeploymentService(
      * Records that the delete went through and starts the destroy of the machines it leaves
      * behind. Called by [DeploymentDestroyJob] when every resource it could remove is gone.
      * [skipped] names what stays behind, so the log does not report a clean removal that was not
-     * one. The destroy job then retires itself.
+     * one. The destroy job then removes itself.
      *
      * A machine is made for a deployment and named after it, so a service deleted from an
      * environment leaves none behind to pay for. Only the slots stay: each waits for the machine
