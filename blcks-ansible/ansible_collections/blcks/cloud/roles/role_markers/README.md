@@ -5,7 +5,9 @@ itself instead of trusting a record kept somewhere else.
 
 The role writes one file per applied role below
 `role_markers_dir/role_markers_scope`, named after the role and holding a
-fingerprint of the role and the inputs it was applied with:
+fingerprint of the role, the inputs it was applied with, and the files the role
+itself holds - so a release that changed a role's tasks or templates applies
+that role again, even when every input stayed the same:
 
 ```
 /var/lib/blcks/roles/<scope>/blcks.cloud.storage    <fingerprint>
@@ -35,4 +37,7 @@ the roles ran on the host before it. That is the case this exists for: it is wha
 no record kept beside the host can answer.
 
 `RoleMarkersRole` fills the two required vars, and `RoleMarkers` in the same
-module defines the fingerprint and reads the markers back.
+module defines the fingerprint and reads the markers back. `RoleContent`, beside
+it, digests what a role holds; a role that applies another one through
+`import_role` answers for that role's files as well, which it states in a map
+because `meta/main.yml` declares `dependencies: []` for every role here.

@@ -6,10 +6,10 @@ import java.security.MessageDigest
  * What a machine says about the roles that were applied to it.
  *
  * ansible-playbook has no plan mode, so a machine cannot be asked what a role would change. It can
- * be asked what was applied last: every run writes one marker per role holding a fingerprint of
- * the
- * role and its inputs, and a later diff compares. A machine that was deleted and created again
- * carries no markers, which no record kept beside the machine can answer.
+ * be asked what was applied last: every run writes one marker per role holding a fingerprint of the
+ * role, its inputs and its own files (see [RoleContent]), and a later diff compares. A machine that
+ * was deleted and created again carries no markers, which no record kept beside the machine can
+ * answer.
  *
  * The `blcks.cloud.role_markers` role writes them as the last role of the run, so a run that failed
  * anywhere leaves the markers of the run before it.
@@ -51,14 +51,36 @@ object RoleMarkers {
     }
 
     /**
-     * The fingerprints a run of [roles] leaves behind, by role name. A role applied more than once
-     * has one marker over all its occurrences, in the order they are applied, because the marker is
-     * named after the role.
+     * What [roles] were told, by role name. A role applied more than once has one marker over all
+     * its occurrences, in the order they are applied, because the marker is named after the role.
+     *
+     * Half of a marker: what a run writes and a diff compares is [of] with a [RoleContent], which
+     * also answers for the role's own files.
      */
     fun of(roles: List<TypedRole>): Map<String, String> =
         roles
             .groupBy { it.name }
             .mapValues { (_, occurrences) -> fingerprint(occurrences) }
+
+    /**
+     * The fingerprints of [roles] as [of] takes them, each one taken together with what the role
+     * itself holds in [content].
+     *
+     * This is the form a run writes and a diff compares: a role is applied again both when it is
+     * told something else and when the role's own files changed. [of] alone answers only the first,
+     * and the roles travel inside the application jar - so a release that changed nothing but a
+     * role's tasks would leave every machine on the roles of the release before it.
+     */
+    fun of(
+        roles: List<TypedRole>,
+        content: RoleContent,
+    ): Map<String, String> =
+        of(roles).mapValues { (role, vars) ->
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(vars.toByteArray())
+            digest.update(content.digest(role).toByteArray())
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
 
     /**
      * Reads every marker of [scope] as `<role name> <fingerprint>` lines. A scope with no directory

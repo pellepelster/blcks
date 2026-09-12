@@ -6,10 +6,28 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldMatch
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
 class RoleMarkersTest {
     private val storage = StorageRole(volumeDevice = "/dev/vdb")
+
+    @TempDir
+    lateinit var root: Path
+
+    /** A collection of its own, so these say what a marker answers for, not what a role holds today. */
+    private val content by lazy { RoleContent(root) }
+
+    private val tasks by lazy { root.resolve("ansible_collections/blcks/cloud/roles/storage/tasks/main.yml") }
+
+    @BeforeEach
+    fun writeCollection() {
+        Files.createDirectories(tasks.parent)
+        Files.writeString(tasks, "- name: mount it")
+    }
 
     @Test
     fun `a marker per applied role, named after it`() {
@@ -136,5 +154,29 @@ class RoleMarkersTest {
         RoleMarkers.parse("\n\n") shouldBe emptyMap()
         // a marker file that is there but empty says nothing about a role
         RoleMarkers.parse("blcks.cloud.common ") shouldBe emptyMap()
+    }
+
+    @Test
+    fun `the marker of a run is named after the role and is still a hash`() {
+        val markers = RoleMarkers.of(listOf(CommonRole(), storage), content)
+
+        markers.keys shouldBe setOf("blcks.cloud.common", "blcks.cloud.storage")
+        markers.values.forEach { it shouldMatch Regex("[0-9a-f]{64}") }
+    }
+
+    /** What the role holds is an input beside what it was told, so either one moving is a new marker. */
+    @Test
+    fun `a role whose own files changed leaves another marker`() {
+        val before = RoleMarkers.of(listOf(storage), content)
+
+        Files.writeString(tasks, "- name: mount it differently")
+
+        RoleMarkers.of(listOf(storage), RoleContent(root)) shouldNotBe before
+    }
+
+    @Test
+    fun `a role told something else leaves another marker, as it does without the content`() {
+        RoleMarkers.of(listOf(storage), content) shouldNotBe
+            RoleMarkers.of(listOf(StorageRole(volumeDevice = "/dev/vdc")), content)
     }
 }

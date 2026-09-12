@@ -26,12 +26,17 @@ import org.junit.jupiter.api.extension.ExtendWith
 class AnsibleRoleMarkersTest {
     private val storage = StorageRole(LibvirtWrapper.DATA_DISK_DEVICE)
 
+    private val ansible = Ansible()
+
+    /** The markers [roles] would leave, as the diff computes them before comparing. */
+    private fun expected(roles: List<TypedRole>) = RoleMarkers.of(roles, ansible.roleContent)
+
     private fun apply(
         vm: LibvirtWrapper.LibVirtVm,
         roles: List<TypedRole>,
         scope: String? = "deployment1",
     ) {
-        Ansible().applyRoles(
+        ansible.applyRoles(
             Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             roles,
             markerScope = scope,
@@ -51,8 +56,7 @@ class AnsibleRoleMarkersTest {
 
         apply(vm, applied)
 
-        // the fingerprints the roles would leave, as the diff computes them before comparing
-        markers(vm) shouldBe RoleMarkers.of(applied)
+        markers(vm) shouldBe expected(applied)
         markers(vm).keys shouldBe setOf("blcks.cloud.common", "blcks.cloud.storage")
         ssh(vm, "ls /var/lib/blcks/roles/deployment1") shouldContain "blcks.cloud.storage"
     }
@@ -66,7 +70,7 @@ class AnsibleRoleMarkersTest {
 
         ssh(vm, "stat -c '%U %a' /var/lib/blcks/roles/deployment1/blcks.cloud.storage") shouldBe "root 644"
         ssh(vm, "cat /var/lib/blcks/roles/deployment1/blcks.cloud.storage") shouldBe
-            RoleMarkers.of(listOf(storage)).values.single()
+            expected(listOf(storage)).values.single()
     }
 
     /** What a rotated password or a changed port comes to: the same role, applied differently. */
@@ -79,7 +83,7 @@ class AnsibleRoleMarkersTest {
         val elsewhere = StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = false)
         apply(vm, listOf(elsewhere))
 
-        markers(vm) shouldBe RoleMarkers.of(listOf(elsewhere))
+        markers(vm) shouldBe expected(listOf(elsewhere))
         markers(vm) shouldNotBe before
     }
 
@@ -94,7 +98,7 @@ class AnsibleRoleMarkersTest {
 
         apply(vm, listOf(storage))
 
-        markers(vm) shouldBe RoleMarkers.of(listOf(storage))
+        markers(vm) shouldBe expected(listOf(storage))
         ssh(vm, "test -e /var/lib/blcks/roles/deployment1/blcks.cloud.common && echo yes || echo no") shouldBe "no"
     }
 
@@ -110,8 +114,8 @@ class AnsibleRoleMarkersTest {
         apply(vm, listOf(storage), scope = "deployment1")
         apply(vm, listOf(elsewhere), scope = "deployment2")
 
-        markers(vm, "deployment1") shouldBe RoleMarkers.of(listOf(storage))
-        markers(vm, "deployment2") shouldBe RoleMarkers.of(listOf(elsewhere))
+        markers(vm, "deployment1") shouldBe expected(listOf(storage))
+        markers(vm, "deployment2") shouldBe expected(listOf(elsewhere))
     }
 
     /** A run with nobody to answer to applies the roles and records nothing. */
@@ -133,7 +137,7 @@ class AnsibleRoleMarkersTest {
     fun `a machine created again carries no markers`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM(dataDisk = 1)
         apply(vm, listOf(storage))
-        markers(vm) shouldBe RoleMarkers.of(listOf(storage))
+        markers(vm) shouldBe expected(listOf(storage))
 
         val recreated = testbed.recreate(vm)
 
@@ -156,7 +160,7 @@ class AnsibleRoleMarkersTest {
         apply(vm, listOf(storage), scope = "deployment1")
         apply(vm, listOf(storage), scope = "deployment2")
 
-        Ansible().removeRoles(
+        ansible.removeRoles(
             Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(storage),
             markerScope = "deployment1",
@@ -164,7 +168,7 @@ class AnsibleRoleMarkersTest {
 
         markers(vm, "deployment1") shouldBe emptyMap()
         ssh(vm, "test -e /var/lib/blcks/roles/deployment1 && echo yes || echo no") shouldBe "no"
-        markers(vm, "deployment2") shouldBe RoleMarkers.of(listOf(storage))
+        markers(vm, "deployment2") shouldBe expected(listOf(storage))
         // the storage role has no removal: the volume is the machine's, and stays mounted
         ssh(vm, "findmnt -n -o TARGET /storage/volume || echo unmounted") shouldBe "/storage/volume"
     }

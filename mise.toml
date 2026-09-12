@@ -219,7 +219,9 @@ repository="$(terraform -chdir=environments/dev/base output -raw '{{arg(name="re
 registry="${repository%%/*}"
 # <account>.dkr.ecr.<region>.amazonaws.com
 region="$(echo "$registry" | cut -d. -f4)"
-revision="$(git rev-parse --short HEAD)"
+# the same rule the build stamps the jar with (dev:controller:build), so the tag and
+# the version the image answers with are the same string
+revision="${VERSION:-$(git rev-parse --short HEAD)}"
 
 if ! docker manifest inspect "$repository:latest" > /dev/null 2>&1; then
   echo "authenticating against $registry"
@@ -248,7 +250,9 @@ repository="$(terraform -chdir=environments/prod/base output -raw '{{arg(name="r
 registry="${repository%%/*}"
 # <account>.dkr.ecr.<region>.amazonaws.com
 region="$(echo "$registry" | cut -d. -f4)"
-revision="$(git rev-parse --short HEAD)"
+# the same rule the build stamps the jar with (dev:controller:build), so the tag and
+# the version the image answers with are the same string
+revision="${VERSION:-$(git rev-parse --short HEAD)}"
 
 if ! docker manifest inspect "$repository:latest" > /dev/null 2>&1; then
   echo "authenticating against $registry"
@@ -296,6 +300,12 @@ set -eu
 publish_dir="../static/cli"
 mkdir -p "$publish_dir"
 
+# What `blcks-cli version` prints: the revision it was built from, or VERSION when the
+# caller names one - the same rule the controller's version follows
+# (dev:controller:build). Without the stamp the binary reports the `dev` default.
+version="${VERSION:-$(git rev-parse --short HEAD)}"
+ldflags="-X github.com/pellepelster/blcks/blcks-cli/internal/cli.Version=$version"
+
 for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
   os="${target%/*}"
   arch="${target#*/}"
@@ -306,9 +316,9 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 wi
     name="$name.exe"
   fi
 
-  GOOS="$os" GOARCH="$arch" go build -o "build/$name" .
+  GOOS="$os" GOARCH="$arch" go build -ldflags "$ldflags" -o "build/$name" .
   cp "build/$name" "$publish_dir/$name"
-  echo "built build/$name and published it to static/cli/$name"
+  echo "built build/$name ($version) and published it to static/cli/$name"
 done
 '''
 
@@ -332,7 +342,21 @@ description = "Build the blcks-controller image"
 # the base image carries the account the controller runs as and the JRE, and
 # `docker build` resolves it from the local daemon, so it has to exist first
 depends = ["dev:base:build"]
-run = "./gradlew :blcks-controller:dockerBuild"
+run = """
+set -eu
+
+# What the controller answers as its version (/api/v1/info): the revision it was
+# built from, or VERSION when the caller names one. The gradle build stamps it into
+# the jar manifest; it asks git nothing itself, so no build task shells out.
+#
+# The same rule computes the revision the image is tagged with (publish:ecr:*), so
+# the tag and the version inside the image always agree.
+version="${VERSION:-$(git rev-parse --short HEAD)}"
+
+./gradlew -PblcksVersion="$version" :blcks-controller:dockerBuild
+
+echo "built blcks-controller:latest ($version)"
+"""
 
 [tasks."dev:controller:publish:dev"]
 description = "Push blcks-controller to the dev ECR repository"

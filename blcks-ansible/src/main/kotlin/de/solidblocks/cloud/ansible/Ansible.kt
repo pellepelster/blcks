@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.ansible
 
+import de.solidblocks.cloud.ansible.roles.RoleContent
 import de.solidblocks.cloud.ansible.roles.RoleMarkers
 import de.solidblocks.cloud.ansible.roles.RoleMarkersRole
 import de.solidblocks.cloud.ansible.roles.TypedRole
@@ -15,6 +16,13 @@ import kotlin.io.path.absolutePathString
 class Ansible(
     private val collectionsRoot: Path = BundledAnsibleCollections.root,
 ) {
+    /**
+     * What the roles this runs hold, for the markers it writes. Read from the same collection the
+     * runs are given, so the diff that compares the markers - which reads it from here - cannot
+     * digest a different tree than the run that wrote them.
+     */
+    val roleContent = RoleContent(collectionsRoot)
+
     companion object {
         /**
          * Ansible's own default collection path, restated because naming
@@ -58,7 +66,7 @@ class Ansible(
     ) {
         // last, so the markers are only written once every role before them ran through
         val applied =
-            roles + listOfNotNull(markerScope?.let { RoleMarkersRole(it, RoleMarkers.of(roles)) })
+            roles + listOfNotNull(markerScope?.let { RoleMarkersRole(it, RoleMarkers.of(roles, roleContent)) })
 
         run(vm, applied, httpNotifyUrl, httpNotifyToken, eventMetadata, isCancelled, log)
     }

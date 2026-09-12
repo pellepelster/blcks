@@ -231,6 +231,21 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
   `de.solidblocks.cloud.model.references`**, not beside its entity. `LogTextTest` renders them all as one overview and
   fails when one is missing.
 
+### Version
+
+- **A build states the revision it came from**, as the short commit hash of `HEAD`, or as `VERSION` when the build is
+  given one. Uncommitted changes do not show in it.
+- The rule lives in mise, not in the build: `dev:controller:build` computes the value and hands it to gradle as
+  `-PblcksVersion`, and `dev:cli:build` stamps the same value over `-ldflags`. No task in the `assemble` or `check`
+  chain asks git.
+- Gradle writes it into `Implementation-Version` of every jar of `blcks-controller`. `ControllerVersion` reads it back
+  from that manifest, `/api/v1/info` answers it, and every start states it in the log - a deployed environment runs the
+  image tagged `latest`, so the log is the only place that says what the container holds. `blcks-cli version` prints
+  the CLI's own.
+- A build that is given no revision reports `dev`: an IDE build, `bootRun`, a test, and `dev:cli:build:host`.
+- `publish:ecr:dev` and `publish:ecr:prod` tag the image with the same value, so the tag and the version the image
+  answers with are one string.
+
 ## Code style
 
 * No comments in generated code; sparse comments in hand-written code, only where intent isn't obvious.

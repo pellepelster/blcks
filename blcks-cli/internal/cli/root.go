@@ -19,7 +19,10 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/environment"
 )
 
-// Version is stamped at build time; see the dev:cli:build mise task.
+// Version is the revision this binary was built from: the short commit hash, or VERSION when the
+// build was given one. The dev:cli:build mise task stamps it over -ldflags; a build that does not,
+// dev:cli:build:host or a plain `go build`, keeps the default below. The controller reports its own
+// version the same way (/api/v1/info).
 var Version = "dev"
 
 // EnvironmentVariable names the installation to reach: prod, test or local. It is the only way to
