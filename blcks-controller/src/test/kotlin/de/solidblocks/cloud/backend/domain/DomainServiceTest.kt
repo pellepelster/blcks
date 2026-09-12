@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
 import de.solidblocks.cloud.backend.log.ActivityLogService
@@ -28,6 +29,7 @@ class DomainServiceTest
         private val domainService: DomainService,
         private val activityLogService: ActivityLogService,
         private val scheduler: Scheduler,
+        private val baseConfiguration: SolidblocksBaseConfiguration,
     ) {
         @Test
         fun `create persists the canonical lowercase domain`(modelTestbed: ModelTestbed) {
@@ -127,6 +129,30 @@ class DomainServiceTest
                     domainService.create(tenant.id, "not_a_domain", adminPermissions())
                 }
             exception.errors.single().code shouldBe ErrorCodes.PATTERN
+        }
+
+        /**
+         * Every name below the root domain resolves to the platform, so registering one would let a
+         * tenant serve its page under another tenant's page host, or under a host of the platform.
+         */
+        @Test
+        fun `create rejects a name below the platform's root domain`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val root = baseConfiguration.rootDomain
+
+            listOf(root, "blog.acme.$root", "shop.default.acme.$root", "api.$root", "Blog.Acme.${root.uppercase()}")
+                .forEach { name ->
+                    val exception =
+                        shouldThrow<ValidationErrorsException> {
+                            domainService.create(tenant.id, name, adminPermissions())
+                        }
+                    exception.errors.single().code shouldBe ErrorCodes.NAME_RESERVED
+                    exception.errors.single().field shouldBe "name"
+                }
+
+            // nothing of a refused domain is made, and a name that only ends in the same letters is fine
+            domainService.list(tenant.id, adminPermissions()) shouldHaveSize 0
+            domainService.create(tenant.id, "not$root", adminPermissions()).name shouldBe DomainName("not$root")
         }
 
         @Test

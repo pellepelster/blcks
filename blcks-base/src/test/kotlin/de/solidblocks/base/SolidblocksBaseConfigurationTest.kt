@@ -61,6 +61,27 @@ class SolidblocksBaseConfigurationTest {
     }
 
     @Test
+    fun `the root domain and every name below it are platform domains`() {
+        val configuration = SolidblocksBaseConfiguration(rootDomain = "blcks.de")
+
+        configuration.isPlatformDomain("blcks.de") shouldBe true
+        configuration.isPlatformDomain("blog.acme.blcks.de") shouldBe true
+        configuration.isPlatformDomain("shop.default.acme.blcks.de") shouldBe true
+        configuration.isPlatformDomain("api.blcks.de") shouldBe true
+        // domain names are case-insensitive, so the check is
+        configuration.isPlatformDomain("Blog.Acme.BLCKS.DE") shouldBe true
+    }
+
+    @Test
+    fun `a name that merely ends with the root domain's letters is not a platform domain`() {
+        val configuration = SolidblocksBaseConfiguration(rootDomain = "blcks.de")
+
+        configuration.isPlatformDomain("example.com") shouldBe false
+        configuration.isPlatformDomain("notblcks.de") shouldBe false
+        configuration.isPlatformDomain("blcks.de.example.com") shouldBe false
+    }
+
+    @Test
     fun `keyForVersion resolves configured keys and rejects unknown versions`() {
         val configuration =
             SolidblocksBaseConfiguration(secretKeys = mapOf(1 to "old-key", 2 to "new-key"))

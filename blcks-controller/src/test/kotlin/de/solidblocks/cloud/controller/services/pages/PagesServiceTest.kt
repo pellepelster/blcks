@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.services.pages
 
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
@@ -35,6 +36,7 @@ class PagesServiceTest {
             mock(DomainService::class.java),
             mock(S3StorageBackend::class.java),
             mock(ServiceEnvironmentsRepository::class.java),
+            SolidblocksBaseConfiguration(),
         )
 
     @Test

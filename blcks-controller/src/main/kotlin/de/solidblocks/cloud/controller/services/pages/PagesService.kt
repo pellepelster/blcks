@@ -3,6 +3,7 @@ package de.solidblocks.cloud.controller.services.pages
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
 import de.solidblocks.base.RandomSecrets
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceId
@@ -61,6 +62,7 @@ class PagesService(
     private val domainService: DomainService,
     private val s3StorageBackend: S3StorageBackend,
     private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) : ServiceManager {
     private val logger = KotlinLogging.logger {}
 
@@ -125,6 +127,9 @@ class PagesService(
     /**
      * The environment need not have a deployment: a domain is assigned before the first one, and
      * answers with the maintenance page until then.
+     *
+     * A domain below the root domain is refused here as well as on its create: a row that
+     * predates that refusal must not reach the proxy through an assignment.
      */
     override fun validateOnUpdate(
         existing: ServiceEntity,
@@ -154,6 +159,15 @@ class PagesService(
                         )
 
                 buildList {
+                    if (baseConfiguration.isPlatformDomain(domain.name.name)) {
+                        add(
+                            ErrorMessage(
+                                ErrorCodes.NAME_RESERVED,
+                                domainsOption.attribute,
+                                "'${domain.name.name}' is below the platform's root domain and cannot serve a page",
+                            ),
+                        )
+                    }
                     val service = domain.assignment?.service
                     if (service != null && service.id != existing.id) {
                         add(

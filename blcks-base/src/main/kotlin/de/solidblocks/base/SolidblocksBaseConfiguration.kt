@@ -40,4 +40,20 @@ data class SolidblocksBaseConfiguration(
     }
 
     fun scheme() = if (sslDisable) "http" else "https"
+
+    /**
+     * Whether [name] is the root domain or a name below it. Every name below the root domain is
+     * the platform's: the hosts it serves itself, the page hosts `<page>.<tenant>.<root>` and
+     * the service hosts `<service>.<environment>.<tenant>.<root>`, all of which the wildcard
+     * record of the zone points at the platform. A tenant that could register one as a custom
+     * domain would have the proxy serve its content under another tenant's name, so
+     * `DomainService` refuses these and `CaddyProxyManager` routes none of them.
+     *
+     * Case-insensitive, as domain names are.
+     */
+    fun isPlatformDomain(name: String): Boolean {
+        val root = rootDomain.lowercase()
+        val candidate = name.trim().lowercase()
+        return candidate == root || candidate.endsWith(".$root")
+    }
 }

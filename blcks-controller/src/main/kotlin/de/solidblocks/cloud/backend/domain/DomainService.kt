@@ -2,6 +2,7 @@ package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.ErrorMessage
+import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.SolidblocksDomainsConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
@@ -34,11 +35,19 @@ class DomainService(
     private val jobManager: JobManager,
     private val activityLogService: ActivityLogService,
     private val domainsConfiguration: SolidblocksDomainsConfiguration,
+    private val baseConfiguration: SolidblocksBaseConfiguration,
 ) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
 
     fun validate(name: String) = validateDomainName(name)
 
+    /**
+     * Creates the domain for [tenant]. A name below the platform's root domain is refused with
+     * [ErrorCodes.NAME_RESERVED]: the zone's wildcard record points every such name at the
+     * platform, and the proxy routes an assigned domain without asking who the name belongs to,
+     * so a tenant could serve its page under another tenant's page or service host. See
+     * [SolidblocksBaseConfiguration.isPlatformDomain].
+     */
     @Transactional
     fun create(
         tenant: TenantId,
@@ -49,6 +58,10 @@ class DomainService(
         val canonicalName = name.trim().lowercase()
 
         validate(canonicalName).throwIfInvalid()
+
+        if (baseConfiguration.isPlatformDomain(canonicalName)) {
+            nameReserved()
+        }
 
         // Uniqueness is global across all tenants, only meaningful once the input is well-formed.
         // Read first for the message, but the index behind the create is what decides: between this
@@ -75,6 +88,18 @@ class DomainService(
     private fun nameTaken(): Nothing =
         throw ValidationErrorsException(
             listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is already registered")),
+        )
+
+    /** The answer for a name below the root domain; nothing of the domain is made, as in [nameTaken]. */
+    private fun nameReserved(): Nothing =
+        throw ValidationErrorsException(
+            listOf(
+                ErrorMessage(
+                    ErrorCodes.NAME_RESERVED,
+                    "name",
+                    "names below '${baseConfiguration.rootDomain}' belong to the platform and cannot be registered",
+                ),
+            ),
         )
 
     @PostConstruct
