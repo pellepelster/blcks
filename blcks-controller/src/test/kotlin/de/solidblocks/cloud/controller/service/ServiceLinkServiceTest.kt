@@ -114,6 +114,30 @@ class ServiceLinkServiceTest
         }
 
         @Test
+        fun `a target on a server with a private address is handed over at that address`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            // what a provider with a network of ours gives a server: both addresses, and the
+            // public one is not the one a service beside it reaches
+            val server =
+                modelTestbed.environmentServersRepository.create(
+                    fixture.serverType.id,
+                    "database-server",
+                    fixture.environment.id,
+                    adminPermissions(),
+                    privateIp = "10.0.1.7",
+                )
+            modelTestbed.serversRepository.updateIpAddresses(server.id, "203.0.113.5", null, adminPermissions())
+            val target = postgres(modelTestbed, fixture, "database-1", server = server)
+            modelTestbed.deploymentsRepository.create(target.id, fixture.environment.id, adminPermissions(), version = 0)
+            val source =
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            val variables = serviceLinkService.variables(source, link(target, "connection"), adminPermissions())
+
+            variables shouldContainExactly mapOf("BLCKS_DATABASE_1_HOST" to "10.0.1.7", "BLCKS_DATABASE_1_PORT" to "5432")
+        }
+
+        @Test
         fun `a type nothing can link to offers no groups`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
 
@@ -328,6 +352,29 @@ class ServiceLinkServiceTest
 
             errors.map { it.code } shouldContainExactly
                 listOf(ErrorCodes.LINK_PROVIDER_MISMATCH, ErrorCodes.LINK_NOT_IN_ENVIRONMENT)
+        }
+
+        /**
+         * The rule is held where the address is handed over as well, and not only when a
+         * deployment is planned: [ServiceLinkService.validatePlacement] passes a side that holds
+         * no machine yet, and either side can be made again on another provider after it passed.
+         */
+        @Test
+        fun `a link whose target runs at another provider fails the resolution`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val (other, server) = machine(modelTestbed, fixture, "other-provider-server")
+            val target = postgres(modelTestbed, fixture, "database-1", server = server)
+            deploy(modelTestbed, fixture, target)
+            val source =
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            val message =
+                shouldThrow<IllegalStateException> {
+                    serviceLinkService.variables(source, link(target, "connection"), adminPermissions())
+                }.message
+
+            message shouldContain "the same provider"
+            message shouldContain other.name.name
         }
 
         @Test

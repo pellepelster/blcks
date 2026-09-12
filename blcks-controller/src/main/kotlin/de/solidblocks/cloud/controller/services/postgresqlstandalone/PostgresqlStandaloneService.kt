@@ -69,6 +69,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.secrets.SecretType.ServicePostgresqlUserPassword
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -504,7 +505,10 @@ class PostgresqlStandaloneService(
                 segment = null,
                 variables =
                     listOf(
-                        ServiceLinkVariable(HOST_VARIABLE, "The address of the machine the instance runs on."),
+                        ServiceLinkVariable(
+                            HOST_VARIABLE,
+                            "The address of the machine the instance runs on, on the private network of the environment where the provider has one.",
+                        ),
                         ServiceLinkVariable(PORT_VARIABLE, "The port the instance listens on."),
                     ),
             ),
@@ -543,8 +547,16 @@ class PostgresqlStandaloneService(
         val server =
             deployment.server
                 ?: throw IllegalStateException("${deployment.logText()} has no server to link to")
+        // The private address, where the provider gave the server one: a linked service runs in
+        // the same environment, thus on the same private network, and the instance is not opened
+        // to the public interface for it. A server with none, a libvirt domain, is reached at the
+        // address it reported, which is the one on the network of its host.
+        val linked =
+            serverService.get(server.id, adminPermissions())?.server
+                ?: throw IllegalStateException("${deployment.logText()} has no server to link to")
         val host =
-            serverService.get(server.id, adminPermissions())?.server?.ipAddressV4
+            (linked as? EnvironmentServerEntity)?.privateIp
+                ?: linked.ipAddressV4
                 ?: throw IllegalStateException("${deployment.logText()} has no address to link to yet")
         // The linked instance is the one in this deployment's environment, so a service linked
         // in staging never learns the production password.

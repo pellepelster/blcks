@@ -13,7 +13,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.BaseEntityJob
 import de.solidblocks.cloud.controller.jobs.JobManager
-import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.providers.NetworkResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.providers.aws.AwsProviderService
 import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
@@ -60,8 +60,8 @@ class EnvironmentService(
     private val limits: SolidblocksLimitsConfiguration,
     private val awsProviderService: AwsProviderService,
     private val awsConfiguration: SolidblocksAwsConfiguration,
+    private val networkResourcesFactoryRegistry: NetworkResourcesFactoryRegistry,
     // lazy: servers are created into environments, so the server service depends on this one
-    @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
     @Lazy private val serverService: ServerService,
 ) : TenantDeletionStep {
     private val logger = KotlinLogging.logger {}
@@ -279,10 +279,15 @@ class EnvironmentService(
     ) = repository.list(tenant, permissions)
 
     /**
-     * The network the environment's servers share, one per provider they sit on, and the group the
-     * environment's diff and apply jobs reconcile. An environment has no provider of its own, so
-     * the network appears with the first server whose provider has one. Two providers of one type
-     * would want the same network under the same name, which the provisioner cannot tell apart.
+     * The network the environment's servers share, one per provider they sit on, with the subnet
+     * the machines take their address in, and the group the environment's diff and apply jobs
+     * reconcile. An environment has no provider of its own, so the network appears with the first
+     * server whose provider has one. Two providers of one type would want the same network under
+     * the same name, which the provisioner cannot tell apart.
+     *
+     * The machines are not here. Each server reconciles its own group and refers to the subnet by a
+     * lookup, so a machine applied before this group is applied fails that lookup and the next
+     * reconcile cycle recovers from it.
      */
     fun createResourceGroup(environment: EnvironmentEntity): ResourceGroup {
         val providers =
@@ -300,7 +305,9 @@ class EnvironmentService(
 
         return ResourceGroup(
             ModelConstants.resourceGroupName(environment),
-            providers.flatMap { serverResourcesFactoryRegistry.forProvider(it).networkResources(name, labels) } +
+            providers
+                .mapNotNull { networkResourcesFactoryRegistry.forProvider(it) }
+                .flatMap { it.create(name, labels).resources } +
                 backupStorageResources(environment),
         )
     }

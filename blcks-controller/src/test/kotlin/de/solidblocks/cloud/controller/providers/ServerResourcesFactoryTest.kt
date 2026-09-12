@@ -5,9 +5,11 @@ import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
+import de.solidblocks.cloud.controller.providers.hetzner.HetznerNetworkResourcesFactory
 import de.solidblocks.cloud.controller.providers.hetzner.HetznerServerResourcesFactory
 import de.solidblocks.cloud.controller.providers.libvirt.LibvirtServerResourcesFactory
 import de.solidblocks.cloud.model.ModelConstants.newId
+import de.solidblocks.cloud.model.network.PrivateNetwork
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.servertypes.DiskType
@@ -15,7 +17,6 @@ import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
-import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
 import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolume
@@ -23,6 +24,7 @@ import de.solidblocks.provisioner.libvirt.LibvirtVm
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -59,6 +61,7 @@ class ServerResourcesFactoryTest {
         typeName: String,
         providerType: String,
         labels: Map<String, String> = LABELS,
+        privateNetwork: PrivateNetworkPlacement? = null,
     ) = ServerRequest(
         name,
         labels,
@@ -71,6 +74,7 @@ class ServerResourcesFactoryTest {
         sshHostPublicKey = HOST_PUBLIC_KEY,
         sshHostPrivateKeyLookup = SecretLookup(SecretType.ServerSshHostPrivateKey, serverId),
         sshHostPublicKeyLookup = SecretLookup(SecretType.ServerSshHostPublicKey, serverId),
+        privateNetwork = privateNetwork,
     )
 
     @Test
@@ -138,19 +142,54 @@ class ServerResourcesFactoryTest {
     }
 
     @Test
-    fun `hetzner contributes a network for an environment`() {
-        val network =
-            HetznerServerResourcesFactory(
-                mock(),
-            ).networkResources("tenant-default", LABELS).filterIsInstance<HetznerNetwork>().single()
+    fun `hetzner puts the machine on the subnet of its environment`() {
+        val subnet = HetznerNetworkResourcesFactory().subnetLookup("tenant-default")
+        val request = request("machine", "CX23", "hetzner-cloud", privateNetwork = PrivateNetworkPlacement(subnet, "10.0.1.7"))
 
-        network.name shouldBe "tenant-default"
-        network.ipRange shouldBe "10.0.0.0/16"
+        val server =
+            HetznerServerResourcesFactory(mock())
+                .create(request)
+                .resources
+                .filterIsInstance<HetznerServer>()
+                .single()
+
+        server.privateIp shouldBe "10.0.1.7"
+        server.subnet.shouldNotBeNull().name shouldBe PrivateNetwork.SUBNET
+        // the network of the environment, which another group provisions
+        server.subnet
+            .shouldNotBeNull()
+            .network.name shouldBe "tenant-default"
+        // the machine waits for the subnet, which resolves by name when the machine is applied
+        server.dependsOn shouldContain subnet
     }
 
     @Test
-    fun `libvirt contributes nothing for an environment's network`() {
-        LibvirtServerResourcesFactory(mock()).networkResources("tenant-default", LABELS).shouldBeEmpty()
+    fun `hetzner builds a machine with no private address when it is given none`() {
+        val server =
+            HetznerServerResourcesFactory(mock())
+                .create(request("machine", "CX23", "hetzner-cloud"))
+                .resources
+                .filterIsInstance<HetznerServer>()
+                .single()
+
+        server.privateIp.shouldBeNull()
+        server.subnet.shouldBeNull()
+    }
+
+    @Test
+    fun `libvirt ignores a private network`() {
+        val subnet = HetznerNetworkResourcesFactory().subnetLookup("tenant-default")
+        val request = request("machine", "small", "libvirt", privateNetwork = PrivateNetworkPlacement(subnet, "10.0.1.7"))
+
+        // a domain has an address on the network of its host, and takes none of ours
+        val vm =
+            LibvirtServerResourcesFactory(mock())
+                .create(request)
+                .resources
+                .filterIsInstance<LibvirtVm>()
+                .single()
+
+        vm.name shouldBe "machine"
     }
 
     @Test

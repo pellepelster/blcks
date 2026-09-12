@@ -19,7 +19,7 @@ output "ansible_inventory_file" {
 }
 
 output "database_passwords" {
-  value     = module.blcks_prod.database_passwords
+  value     = module.blcks_prod_base.database_passwords
   sensitive = true
 }
 
@@ -32,7 +32,7 @@ output "controller_repository_url" {
 }
 
 output "keycloak_admin_password" {
-  value     = module.blcks_prod.keycloak_admin_password
+  value     = module.blcks_prod_base.keycloak_admin_password
   sensitive = true
 }
 
@@ -54,7 +54,7 @@ output "smtp_password" {
 }
 
 output "controller_admin_token" {
-  value     = module.blcks_prod.controller_admin_token
+  value     = module.blcks_prod_base.controller_admin_token
   sensitive = true
 }
 
@@ -71,16 +71,16 @@ output "victorialogs_url" {
 }
 
 output "victorialogs_search_password" {
-  value     = module.blcks_prod.victorialogs_search_password
+  value     = module.blcks_prod_base.victorialogs_search_password
   sensitive = true
 }
 
 output "victorialogs_signing_key" {
-  value     = module.blcks_prod.victorialogs_signing_key
+  value     = module.blcks_prod_base.victorialogs_signing_key
   sensitive = true
 }
 
 output "victorialogs_ingest_password" {
-  value     = module.blcks_prod.victorialogs_ingest_password
+  value     = module.blcks_prod_base.victorialogs_ingest_password
   sensitive = true
 }

@@ -193,24 +193,24 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         private var tenantUnderTest: String? = null
 
         /**
-         * Every environment of that tenant that got a bucket, by name: the default one from the
-         * registration, plus what [newEnvironment] adds. Each has a bucket to clean up.
+         * The resource id of that tenant, which every bucket of its environments carries - the one
+         * from the registration as well as what [newEnvironment] adds. See
+         * [BackupRepository.deleteObjectStorage], which reads the buckets back by that prefix.
          */
-        private val environmentsUnderTest = linkedSetOf<String>()
+        private var tenantResourceIdUnderTest: String? = null
 
         /** Registers a tenant and remembers it, so [deleteTenantAndItsObjectStorage] finds it. */
         private fun registerTrackedTenant() =
             registerTenant().also {
                 tenantUnderTest = it.tenant.name.name
-                environmentsUnderTest.clear()
-                environmentsUnderTest.add(ModelConstants.DEFAULT_ENVIRONMENT_NAME)
+                tenantResourceIdUnderTest = "${it.tenant.resourceId}"
             }
 
-        /** Adds an environment to the tenant under test and tracks the bucket it will get. */
+        /** Adds an environment to the tenant under test, whose bucket goes with the tenant's. */
         private fun newEnvironment(
             api: ApiClient,
             name: String,
-        ) = createEnvironment(api, name).also { environmentsUnderTest.add(it["name"].asText()) }
+        ) = createEnvironment(api, name)
 
         /**
          * Waits until [environment] holds the repository a deployment of this type needs, and
@@ -232,12 +232,12 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val tenant = tenantUnderTest ?: return
             tenantUnderTest = null
 
-            val environments = environmentsUnderTest.toList()
-            environmentsUnderTest.clear()
+            val resourceId = tenantResourceIdUnderTest ?: return
+            tenantResourceIdUnderTest = null
 
             runCatching { adminApi().delete("/api/v1/admin/tenants/$tenant") }
 
-            BackupRepository.deleteObjectStorage(tenant, environments)
+            BackupRepository.deleteObjectStorage(resourceId)
         }
 
         /**

@@ -74,6 +74,12 @@ class AwsTestContext(
     /** The same for an IAM user, which a failed test would otherwise leave with a live key. */
     fun trackIamUser(name: String) = name.also { iamUsers.add(it) }
 
+    /**
+     * The names of the buckets of the account that start with [prefix]. For a caller that knows
+     * how the resources it made are named, but not how many of them there are.
+     */
+    fun bucketNames(prefix: String): List<String> = s3.listBuckets().map { it.name }.filter { it.startsWith(prefix) }
+
     override fun afterAll() {
         buckets.forEach { clean(it) }
         iamUsers.forEach { cleanIamUser(it) }

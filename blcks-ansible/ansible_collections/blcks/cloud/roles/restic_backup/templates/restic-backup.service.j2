@@ -6,9 +6,11 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart={{ restic_backup_command }} backup {% for pattern in restic_backup_exclude_normalized %}--exclude "{{ pattern }}" {% endfor %}{% for path in restic_backup_paths_normalized %}"{{ path }}"{{ " " if not loop.last }}{% endfor %}
+# The paths and the excludes are the command's, which leaves out a path that holds
+# nothing and takes no snapshot when none of them hold anything.
+ExecStart={{ restic_backup_command }} backup
 
 # Retention runs only after a successful backup (oneshot stops at the first
 # failing ExecStart), so a broken backup never expires the snapshots that
 # would be needed to recover from it.
-ExecStart={{ restic_backup_command }} forget --prune --keep-daily {{ restic_backup_keep_daily }} --keep-weekly {{ restic_backup_keep_weekly }} --keep-monthly {{ restic_backup_keep_monthly }}
+ExecStart={{ restic_backup_command }} forget --prune --keep-hourly {{ restic_backup_keep_hourly }} --keep-daily {{ restic_backup_keep_daily }} --keep-weekly {{ restic_backup_keep_weekly }} --keep-monthly {{ restic_backup_keep_monthly }}

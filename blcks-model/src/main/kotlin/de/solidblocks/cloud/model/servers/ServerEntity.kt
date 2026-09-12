@@ -73,6 +73,15 @@ data class EnvironmentServerEntity(
     val environment: EnvironmentEntityReference,
     override val deletionRequested: Instant? = null,
     override val deleted: Instant? = null,
+    /**
+     * The address the machine holds on the private network of its environment. Given when the
+     * server is made and not changed, thus a re-created machine comes back at the same address.
+     * Null for a server whose provider has no network of ours, which is every libvirt domain.
+     *
+     * This is what blcks wants, not what a machine reports: nothing reads it back from a machine,
+     * and no API answers it. See [de.solidblocks.cloud.model.network.PrivateNetwork].
+     */
+    val privateIp: String? = null,
 ) : BaseServerEntity,
     HasEntityStatus<ServerStatus> {
     // No status field: the diff and apply jobs write a server's status, and the deployment jobs

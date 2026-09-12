@@ -1,36 +1,3 @@
-resource "random_password" "postgres_superuser" {
-  length  = 32
-  special = false
-}
-
-# One password per application database's owner role; kept in state (like the
-# superuser password) so it survives server replacement and stays the single
-# source every consumer (ansible, app configs, terraform output) reads from.
-resource "random_password" "database" {
-  for_each = var.databases
-
-  length  = 32
-  special = false
-}
-
-resource "random_password" "controller_admin_token" {
-  length  = 48
-  special = false
-}
-
-resource "random_password" "keycloak_admin" {
-  length  = 32
-  special = false
-}
-
-# Passphrase for the pgBackRest repository encryption. It belongs to the
-# repository, not the server: it is kept in state so a replaced server can still
-# restore, and changing it makes the existing backups unreadable.
-resource "random_password" "pgbackrest_cipher" {
-  length  = 32
-  special = false
-}
-
 locals {
   ssh_dir          = "${var.output_dir}/ssh"
   ansible_dir      = "${var.output_dir}/ansible"
@@ -289,7 +256,7 @@ resource "local_sensitive_file" "ansible_inventory" {
 
         # no dash: systemd unescapes it to "/" in the postgresql@ unit instance name
         postgres_standalone_instance_id        = "blcks_${var.name}"
-        postgres_standalone_superuser_password = random_password.postgres_superuser.result
+        postgres_standalone_superuser_password = var.postgres_superuser_password
 
         postgres_standalone_pgbackrest_enabled       = true
         postgres_standalone_pgbackrest_s3_bucket     = var.backup_bucket
@@ -297,7 +264,17 @@ resource "local_sensitive_file" "ansible_inventory" {
         postgres_standalone_pgbackrest_s3_endpoint   = "s3.${var.aws_region}.amazonaws.com"
         postgres_standalone_pgbackrest_s3_key        = var.backup_access_key_id
         postgres_standalone_pgbackrest_s3_key_secret = var.backup_secret_access_key
-        postgres_standalone_pgbackrest_cipher_pass   = random_password.pgbackrest_cipher.result
+        postgres_standalone_pgbackrest_cipher_pass   = var.pgbackrest_cipher_pass
+
+        # What every restic job of this host shares: the bucket pgBackRest already
+        # writes to, its credentials, and the repository password. Which paths are
+        # backed up under which job name is the playbook's, one role application each.
+        restic_backup_s3_bucket     = var.backup_bucket
+        restic_backup_s3_region     = var.aws_region
+        restic_backup_s3_endpoint   = "s3.${var.aws_region}.amazonaws.com"
+        restic_backup_s3_key        = var.backup_access_key_id
+        restic_backup_s3_key_secret = var.backup_secret_access_key
+        restic_backup_password      = var.restic_password
 
         docker_quadlet_ecr_registries = [
           { registry = split("/", var.keycloak_repository_url)[0], region = var.aws_region },
@@ -308,28 +285,26 @@ resource "local_sensitive_file" "ansible_inventory" {
         blcks_keycloak_image   = "${var.keycloak_repository_url}:latest"
         blcks_controller_image = "${var.controller_repository_url}:latest"
 
-        blcks_controller_admin_token  = random_password.controller_admin_token.result
+        blcks_controller_admin_token  = var.controller_admin_token
         blcks_root_domain             = var.dns_zone
-        blcks_keycloak_admin_password = random_password.keycloak_admin.result
+        blcks_keycloak_admin_password = var.keycloak_admin_password
 
         blcks_postgres_databases = [
           for name in sort(var.databases) : { name = name, owner = name }
         ]
-        blcks_postgres_databases_passwords = {
-          for name, password in random_password.database : name => password.result
-        }
+        blcks_postgres_databases_passwords = var.database_passwords
 
         # how the controller and every shipper reach the log store: tls on its
         # public name, so the machines outside the private network reach it the
         # same way. The shippers write with the ingest password, the page
         # metrics endpoint queries with the search one.
         blcks_victorialogs_url             = local.victorialogs_url
-        blcks_victorialogs_search_password = random_password.victorialogs_search.result
-        blcks_victorialogs_ingest_password = random_password.victorialogs_ingest.result
+        blcks_victorialogs_search_password = var.victorialogs_search_password
+        blcks_victorialogs_ingest_password = var.victorialogs_ingest_password
         # the pem's body alone, on one line: it travels into a quadlet unit file,
         # whose format is one key=value per line (see docker_quadlet)
         blcks_victorialogs_signing_key = replace(replace(replace(
-          tls_private_key.victorialogs_signing.private_key_pem_pkcs8,
+          var.victorialogs_signing_key,
         "-----BEGIN PRIVATE KEY-----", ""), "-----END PRIVATE KEY-----", ""), "\n", "")
       }
     }
@@ -346,6 +321,15 @@ resource "local_sensitive_file" "ansible_inventory" {
       vars = {
         storage_volume_device = hcloud_volume.logs_data.linux_device
 
+        # As on the controller. Both hosts write into the one bucket, so a job name is
+        # unique per environment rather than per host: the repository path holds it.
+        restic_backup_s3_bucket     = var.backup_bucket
+        restic_backup_s3_region     = var.aws_region
+        restic_backup_s3_endpoint   = "s3.${var.aws_region}.amazonaws.com"
+        restic_backup_s3_key        = var.backup_access_key_id
+        restic_backup_s3_key_secret = var.backup_secret_access_key
+        restic_backup_password      = var.restic_password
+
         # on every address: what faces the network is caddy's tls listener,
         # with vmauth behind it (see logs.tf for the firewall)
         victorialogs_listen_address = "0.0.0.0"
@@ -355,19 +339,19 @@ resource "local_sensitive_file" "ansible_inventory" {
         victorialogs_users = [
           {
             username = "controller"
-            password = random_password.victorialogs_search.result
+            password = var.victorialogs_search_password
             paths    = ["/select/.*"]
           },
           {
             username = "ingestion"
-            password = random_password.victorialogs_ingest.result
+            password = var.victorialogs_ingest_password
             paths    = ["/insert/.*"]
             # the controller host's own writer, pinned to the root tenant
             headers = ["AccountID: 0", "ProjectID: 0"]
           },
         ]
         # what the machines' write tokens are verified with
-        victorialogs_jwt_public_keys = [tls_private_key.victorialogs_signing.public_key_pem]
+        victorialogs_jwt_public_keys = [var.victorialogs_signing_public_key]
       }
     }
   })

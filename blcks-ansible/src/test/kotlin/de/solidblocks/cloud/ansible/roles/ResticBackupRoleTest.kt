@@ -48,6 +48,8 @@ class ResticBackupRoleTest {
         val role = ResticBackupRole(jobName = "documents", paths = listOf("/srv/documents"), password = "pw", s3 = s3())
 
         role.vars shouldContain ("restic_backup_on_calendar" to "*-*-* 03:00:00 UTC")
+        // no hourly count for a job that runs once a day: the daily one keeps that run
+        role.vars shouldContain ("restic_backup_keep_hourly" to "0")
         role.vars shouldContain ("restic_backup_keep_daily" to "7")
         role.vars shouldContain ("restic_backup_keep_weekly" to "4")
         role.vars shouldContain ("restic_backup_keep_monthly" to "12")
@@ -62,12 +64,15 @@ class ResticBackupRoleTest {
                 password = "pw",
                 s3 = s3(),
                 schedule = Schedule.Hourly(minute = 20),
+                // a job that runs every hour keeps its hours, or a day of them is one snapshot
+                keepHourly = 24,
                 keepDaily = 2,
                 keepWeekly = 1,
                 keepMonthly = 0,
             )
 
         role.vars shouldContain ("restic_backup_on_calendar" to "*-*-* *:20:00 UTC")
+        role.vars shouldContain ("restic_backup_keep_hourly" to "24")
         role.vars shouldContain ("restic_backup_keep_daily" to "2")
         role.vars shouldContain ("restic_backup_keep_weekly" to "1")
         role.vars shouldContain ("restic_backup_keep_monthly" to "0")
@@ -148,6 +153,20 @@ class ResticBackupRoleTest {
                 paths = listOf("/srv/documents"),
                 password = "pw",
                 s3 = s3().copy(keySecret = "secret\nmore"),
+            )
+        }
+    }
+
+    /** A count below zero is not a policy restic can apply, and the role would render it verbatim. */
+    @Test
+    fun `refuses a retention count below zero`() {
+        shouldThrow<IllegalArgumentException> {
+            ResticBackupRole(
+                jobName = "documents",
+                paths = listOf("/srv/documents"),
+                password = "pw",
+                s3 = s3(),
+                keepHourly = -1,
             )
         }
     }

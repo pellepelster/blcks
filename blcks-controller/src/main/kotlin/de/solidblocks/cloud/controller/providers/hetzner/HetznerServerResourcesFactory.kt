@@ -9,7 +9,7 @@ import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
 import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZoneLookup
-import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
+import de.solidblocks.provisioner.hetzner.cloud.network.HetznerSubnetLookup
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerLookup
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
@@ -37,6 +37,10 @@ class HetznerServerResourcesFactory(
     override fun create(request: ServerRequest): ServerResources {
         val sshKey = HetznerSSHKey(request.name, request.sshPublicKey, request.labels)
 
+        // The network of the environment comes from the network factory of this same provider, and
+        // both registries are keyed by the provider type, thus the lookup is a hetzner one.
+        val subnet = request.privateNetwork?.subnet as HetznerSubnetLookup?
+
         // Every machine gets one, because every machine has a volume storage root: the data that
         // has to survive the machine cannot live on a disk that goes with it (see doc/architecture/STORAGE.md).
         val volume =
@@ -62,6 +66,12 @@ class HetznerServerResourcesFactory(
                 sshKeys = setOf(sshKey.asLookup()),
                 volumes = setOf(volume.asLookup()),
                 dependsOn = setOf(sshKey, volume),
+                // The subnet belongs to the resource group of the environment, thus this is a
+                // lookup: it resolves by name when the machine is applied. A machine applied
+                // before the network of its environment exists fails here, and the next reconcile
+                // cycle recovers from it.
+                subnet = subnet,
+                privateIp = request.privateNetwork?.address,
                 labels = request.labels,
                 // every apply reports the machine's address back to the entity it belongs to,
                 // which is what the health check and everything else reads it from
@@ -74,11 +84,6 @@ class HetznerServerResourcesFactory(
     }
 
     override fun lookup(name: String) = HetznerServerLookup(name)
-
-    override fun networkResources(
-        name: String,
-        labels: Map<String, String>,
-    ) = listOf(HetznerNetwork(name, DEFAULT_NETWORK_IP_RANGE, labels))
 
     /** Hetzner serves the dns of a zone under the same token the machines come from. */
     override val hostsDns = true
@@ -104,8 +109,6 @@ class HetznerServerResourcesFactory(
 
     companion object {
         val DEFAULT_LOCATION = HetznerLocation.nbg1
-
-        const val DEFAULT_NETWORK_IP_RANGE = "10.0.0.0/16"
 
         /** Size of the storage volume every machine is given. */
         const val DEFAULT_VOLUME_SIZE_GB = 10

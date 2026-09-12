@@ -38,6 +38,12 @@ data class ServerRequest(
     val sshHostPublicKey: String,
     val sshHostPrivateKeyLookup: SecretLookup<*>,
     val sshHostPublicKeyLookup: SecretLookup<*>,
+    /**
+     * Where the machine sits in the private network of its environment; null for a provider that
+     * has none. See [PrivateNetworkPlacement] - both halves are what blcks wants, not what a
+     * machine reports.
+     */
+    val privateNetwork: PrivateNetworkPlacement? = null,
 )
 
 interface ServerResourcesFactory {
@@ -48,15 +54,6 @@ interface ServerResourcesFactory {
     fun create(request: ServerRequest): ServerResources
 
     fun lookup(name: String): BaseResourceLookup<out ServerResourceRuntime>
-
-    /**
-     * What the provider contributes for an environment's network; empty when it has none. [labels]
-     * travel with it, because [name] is made of resource ids and says nothing at the provider.
-     */
-    fun networkResources(
-        name: String,
-        labels: Map<String, String>,
-    ): List<BaseInfrastructureResource<*>>
 
     /**
      * Whether the provider hosts dns, and so whether a service on one of its machines can be

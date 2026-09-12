@@ -19,9 +19,13 @@ argument_specs:
         restic against the repository of that job alone. It is what restores one
         job without touching the others.
       - A backup path that holds nothing (it does not exist, or it is a
-        directory with no entries) and has a snapshot in the repository is
-        restored when the role is applied, before the timer is installed. A path
-        that holds anything is left as it is.
+        directory with no entries) is left out of a backup, and a run whose paths
+        all hold nothing takes no snapshot at all. A machine that lost its data
+        would otherwise snapshot the loss over the backup of it. Emptying a path
+        on purpose is therefore not recorded.
+      - Such a path, when it has a snapshot in the repository, is restored when
+        the role is applied, before the timer is installed. A path that holds
+        anything is left as it is.
     options:
       restic_backup_name:
         type: str
@@ -117,6 +121,16 @@ argument_specs:
           snapshot a directory that is half restored, and restic does not prevent
           it (both take a shared repository lock). A wait that runs out fails the
           command rather than waiting forever.
+      restic_backup_keep_hourly:
+        type: int
+        default: 0
+        description: >-
+          Hourly snapshots to retain (restic forget --keep-hourly). Zero, the
+          default, leaves the hours out of the policy altogether, which suits the
+          nightly schedule: one run a day is what the daily count keeps anyway. A
+          job that runs several times a day keeps its hours only if this says how
+          many; without it the runs of one day are thinned to what the daily,
+          weekly and monthly counts name.
       restic_backup_keep_daily:
         type: int
         default: 7

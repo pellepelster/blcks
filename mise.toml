@@ -168,7 +168,7 @@ env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
 
 [tasks."dev:controller:test:integration:libvirt"]
-description = "Run the libvirt java-spring integration test against the local stack's log store (needs `mise env:local:clean-start`)"
+description = "Run the libvirt java-spring integration tests against the local stack's log store (needs `mise env:local:clean-start`); the linked database backs up to the real AWS account"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :blcks-controller:test --tests '*JavaSpringServiceLibVirtIntegrationTest*'"
 
@@ -178,7 +178,7 @@ env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtIntegrationTest*'"
 
 [tasks."dev:controller:test:integration:hetzner"]
-description = "Run the hetzner java-spring integration test against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled)"
+description = "Run the hetzner java-spring integration tests against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled); the linked database backs up to the real AWS account"
 env = {
     TEST_INCLUDE_INTEGRATION = "1",
     TEST_INCLUDE_HETZNER = "1",
@@ -188,7 +188,7 @@ run = '''
 # the machine ships to the log store over tls on its public name, the test reads back
 # through the tunnel to its loopback port
 export BLCKS_TEST_VICTORIALOGS_INGEST_URL="$(mise run env:dev:tf -- instance output -raw victorialogs_url)"
-export BLCKS_TEST_VICTORIALOGS_SIGNING_KEY="$(mise run env:dev:tf -- instance output -raw victorialogs_signing_key)"
+export BLCKS_TEST_VICTORIALOGS_SIGNING_KEY="$(mise run env:dev:tf -- base output -raw victorialogs_signing_key)"
 export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
 ./gradlew :blcks-controller:test --tests '*JavaSpringServiceHetznerIntegrationTest*'
 '''
@@ -720,10 +720,40 @@ env = {
 run = '''
 run_cli() {
   export BLCKS_API_URL="https://api.blcks-test.de"
-  export BLCKS_TOKEN="$(terraform -chdir=environments/dev/instance output -raw controller_admin_token)"
+  export BLCKS_TOKEN="$(terraform -chdir=environments/dev/base output -raw controller_admin_token)"
   mise run admin-cli -- "$@"
 }
 run_cli
+'''
+
+[tasks."env:dev:seed"]
+description = "Register the aws and hetzner-cloud providers and their server types in the dev environment"
+env = {
+    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+run = '''
+export BLCKS_API_URL="https://api.blcks-test.de"
+export BLCKS_TOKEN="$(terraform -chdir=environments/dev/base output -raw controller_admin_token)"
+
+# What is already there is left alone: a rebuilt controller restores its database, so the
+# providers of the environment before it are usually still in place.
+providers="$(mise run admin-cli -- provider list | awk '{print $1}')"
+server_types="$(mise run admin-cli -- server-type list | awk '{print $1}')"
+
+missing() { ! echo "$2" | grep -qx "$1"; }
+
+if missing aws-shared "$providers"; then
+    mise run admin-cli -- provider create-aws --name aws-shared --description 'AWS, eu-central-1'
+fi
+
+if missing hetzner-cloud-shared "$providers"; then
+    mise run admin-cli -- provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner Cloud, Falkenstein'
+fi
+
+if missing CX23 "$server_types"; then
+    mise run admin-cli -- server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme
+fi
 '''
 
 [tasks."env:dev:controller:ssh"]

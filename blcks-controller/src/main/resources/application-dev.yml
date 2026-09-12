@@ -1,24 +1,10 @@
-# The profile of the deployed dev environment. The ansible playbook sets
-# SPRING_PROFILES_ACTIVE to the name of the environment, thus `dev` selects this file
-# (see environments/modules/ansible/site.yml).
-#
-# Each recurring job runs at two times its default interval. The dev environment holds
-# the same entities as production, but no person waits there for a diff or a health
-# check. The slower cadence decreases the load on the one machine that keeps the
-# environment.
-#
-# There is no arithmetic in a configuration value, thus each number below is written
-# out. If you change a default, change the number here also.
 solidblocks:
-  # The job cadences of an entity type (see JobConfiguration). The defaults are 30
-  # seconds for a diff, 30 seconds for a health check, and 15 seconds for a health
-  # check after a failure.
   tenants:
-    diff-check-interval: 60
-    health-check-interval: 60
-    health-check-failed-interval: 30
+    diff-check-interval: 300
+    health-check-interval: 300
+    health-check-failed-interval: 60
   environments:
-    diff-check-interval: 60
+    diff-check-interval: 300
     health-check-interval: 60
     health-check-failed-interval: 30
   servers:
@@ -38,6 +24,4 @@ solidblocks:
     health-check-interval: 60
     health-check-failed-interval: 30
   takeout:
-    # How many seconds the takeout job waits before it tries a requested takeout again
-    # (see SolidblocksTakeoutConfiguration). The default is 60 seconds.
     interval: 120

@@ -18,24 +18,6 @@ output "ansible_inventory_file" {
   value       = local_sensitive_file.ansible_inventory.filename
 }
 
-output "database_passwords" {
-  description = "Passwords of the application database owner roles, keyed by role name."
-  value       = { for name, password in random_password.database : name => password.result }
-  sensitive   = true
-}
-
-output "keycloak_admin_password" {
-  description = "Keycloak bootstrap admin password, consumed by the config stack's keycloak provider"
-  value       = random_password.keycloak_admin.result
-  sensitive   = true
-}
-
-output "controller_admin_token" {
-  description = "Admin API token of the deployed controller, for the admin CLI"
-  value       = random_password.controller_admin_token.result
-  sensitive   = true
-}
-
 output "logs_ipv4_address" {
   description = "Public IPv4 address of the environment's logs server."
   value       = hcloud_primary_ip.logs_ipv4.ip_address
@@ -51,20 +33,3 @@ output "victorialogs_url" {
   value       = local.victorialogs_url
 }
 
-output "victorialogs_search_password" {
-  description = "Password of the VictoriaLogs 'controller' account, which may query logs."
-  value       = random_password.victorialogs_search.result
-  sensitive   = true
-}
-
-output "victorialogs_signing_key" {
-  description = "PKCS#8 private key the controller signs the machines' log write tokens with."
-  value       = tls_private_key.victorialogs_signing.private_key_pem_pkcs8
-  sensitive   = true
-}
-
-output "victorialogs_ingest_password" {
-  description = "Password of the VictoriaLogs 'ingestion' account, which may ship logs."
-  value       = random_password.victorialogs_ingest.result
-  sensitive   = true
-}

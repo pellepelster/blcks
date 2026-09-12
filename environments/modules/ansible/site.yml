@@ -37,6 +37,19 @@
       vars:
         storage_volume_dir: /storage/volume
         storage_local_dir: /storage/local
+    # Before the store below, not after: the role restores a backup path that holds
+    # nothing, so a rebuilt machine comes back with its logs before the store opens on
+    # them. The bucket, its credentials and the repository password are group vars of
+    # the inventory; this states only what this job is.
+    - role: blcks.cloud.restic_backup
+      vars:
+        restic_backup_name: victorialogs
+        restic_backup_paths: ["{{ storage_volume_data_dir }}/victorialogs"]
+        # Hourly rather than the role's nightly default: an hour of logs is what a
+        # failure costs. A day of those hours is kept, and the counts of the role thin
+        # the days before it.
+        restic_backup_on_calendar: "*-*-* *:00:00 UTC"
+        restic_backup_keep_hourly: 24
     - role: blcks.cloud.victorialogs
       vars:
         victorialogs_base_data_dir: "{{ storage_volume_data_dir }}/victorialogs"
@@ -293,6 +306,32 @@
       vars:
         storage_volume_dir: /storage/volume
         storage_local_dir: /storage/local
+    # The two paths of this machine that cannot be rebuilt from the repository: caddy's
+    # certificates and the pushed config beside them, and what the tenants published.
+    # Both stand before the tasks that create those directories and the containers that
+    # write them, so a rebuilt machine restores them first; the tasks below then hand
+    # what a restore wrote as root to the container account, as they do for the
+    # containers' own files. The database is pgBackRest's, further down.
+    #
+    # A job name is unique per environment, not per host: both machines write into the
+    # one bucket and the name is a segment of the repository path.
+    - role: blcks.cloud.restic_backup
+      vars:
+        restic_backup_name: caddy
+        restic_backup_paths: ["{{ caddy_dir }}"]
+        # Hourly rather than the role's nightly default: an hour of published content
+        # or of issued certificates is what a failure costs. A day of those hours is
+        # kept, and the counts of the role thin the days before it.
+        restic_backup_on_calendar: "*-*-* *:00:00 UTC"
+        restic_backup_keep_hourly: 24
+    - role: blcks.cloud.restic_backup
+      vars:
+        restic_backup_name: tenants
+        restic_backup_paths: ["{{ storage_volume_data_dir }}/tenants"]
+        # twenty past, so the two of this machine do not read the volume and write the
+        # bucket together every hour
+        restic_backup_on_calendar: "*-*-* *:20:00 UTC"
+        restic_backup_keep_hourly: 24
     - role: blcks.cloud.postgres_standalone
       vars:
         postgres_standalone_base_data_dir: "{{ storage_volume_data_dir }}/postgresql/data"

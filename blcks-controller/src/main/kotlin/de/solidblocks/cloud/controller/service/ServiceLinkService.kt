@@ -85,6 +85,22 @@ class ServiceLinkService(
             serviceManagerRegistry.byType(target.type)
                 ?: throw IllegalStateException("${target.logText()} has unknown type '${target.type}'")
 
+        // The variables below carry the address of the target's machine, which routes only inside
+        // the network of one provider. [validatePlacement] refuses such a link when a deployment
+        // is planned, but it can only compare the machines the two sides hold at that moment: a
+        // side that held none is let through, and either side can be made again on another
+        // provider afterwards. Thus the rule is held again here, where the address is handed
+        // over, and a link across providers fails the rollout instead of giving the service a
+        // host it cannot open.
+        val provider = providerOf(deployment, permissions)
+        val targetProvider = providerOf(targetDeployment, permissions)
+        if (provider != null && targetProvider != null && provider.id != targetProvider.id) {
+            throw IllegalStateException(
+                "${deployment.logText()} runs at ${provider.logText()} and links to ${target.logText()}, which runs " +
+                    "at ${targetProvider.logText()}; two services can only link when they run at the same provider",
+            )
+        }
+
         val offered = groups(target, targetConfiguration).associateBy { it.group.id }
         val values = manager.linkVariableValues(targetDeployment, targetConfiguration)
 
@@ -109,9 +125,10 @@ class ServiceLinkService(
     /**
      * The links of [service] that a deployment at [placement] could not resolve.
      *
-     * A link publishes the address of the target's server (see `linkVariableValues`), which routes
-     * only from a server in the same environment at the same provider. A link across either
-     * boundary gives the linking service a host it cannot open.
+     * A link publishes the address of the target's server (see `linkVariableValues`) - its private
+     * address where the provider has a network of ours - which routes only from a server in the
+     * same environment at the same provider. A link across either boundary gives the linking
+     * service a host it cannot open.
      *
      * Neither condition is a property of a service, and a service reaches an environment only
      * through a deployment, so this is answered when a deployment says where it goes. Every link is

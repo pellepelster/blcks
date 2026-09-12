@@ -111,6 +111,12 @@ class AnsibleResticBackupTest {
             .jsonArray
             .flatMap { snapshot -> snapshot.jsonObject["paths"]!!.jsonArray.map { it.jsonPrimitive.content } }
 
+    /** How many snapshots the repository of [job] holds, which a skipped backup must not change. */
+    private fun snapshotCount(
+        vm: LibvirtWrapper.LibVirtVm,
+        job: ResticBackupRole,
+    ): Int = Json.parseToJsonElement(ssh(vm, "sudo ${job.command} snapshots --json")).jsonArray.size
+
     private fun entries(
         vm: LibvirtWrapper.LibVirtVm,
         dir: String,
@@ -212,6 +218,42 @@ class AnsibleResticBackupTest {
 
         read(vm, "$DOCUMENTS/letter.txt") shouldBe "a letter"
         entries(vm, PICTURES) shouldBe "beach.jpg forest.jpg"
+    }
+
+    /**
+     * What a machine does between losing its data and being restored. A snapshot of the loss would
+     * be the newest one of that path, so the next restore would read it and bring nothing back -
+     * which is how a rebuilt controller came back with no tenant data.
+     */
+    @Test
+    fun `takes no snapshot of a path that holds nothing`(
+        context: SolidblocksTestContext,
+        vm: LibvirtWrapper.LibVirtVm,
+    ) {
+        val bucket = context.aws().createBucket()
+        val documents = documents(bucket)
+
+        ssh(vm, "sudo install -d $DOCUMENTS")
+        write(vm, "$DOCUMENTS/letter.txt", "a letter")
+
+        apply(vm, documents)
+        backup(vm, documents)
+        snapshotPaths(vm, documents) shouldBe listOf(DOCUMENTS)
+
+        // the data is gone: a replaced volume, or a machine that came back without it
+        ssh(vm, "sudo find $DOCUMENTS -mindepth 1 -delete")
+        entries(vm, DOCUMENTS) shouldBe ""
+
+        backup(vm, documents)
+
+        // The run says what it did and leaves the repository as it was, so the snapshot that
+        // holds the letter is still the newest one - which is what a restore reads.
+        ssh(vm, "sudo journalctl -u ${documents.unit}.service --no-pager | tail -20") shouldContain
+            "every backup path holds nothing"
+        snapshotCount(vm, documents) shouldBe 1
+
+        ssh(vm, "sudo ${documents.command} restore latest --target /")
+        read(vm, "$DOCUMENTS/letter.txt") shouldBe "a letter"
     }
 
     /**

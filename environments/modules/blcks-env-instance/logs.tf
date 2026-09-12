@@ -1,25 +1,3 @@
-# Passwords of the two VictoriaLogs accounts, kept in state (like the database
-# passwords) so they survive server replacement and stay the single source every
-# consumer reads from: the logs server's vmauth config and, later, whatever ships
-# the logs from the controller.
-resource "random_password" "victorialogs_search" {
-  length  = 32
-  special = false
-}
-
-resource "random_password" "victorialogs_ingest" {
-  length  = 32
-  special = false
-}
-
-# The key the controller signs the machines' write tokens with; its public half
-# is what the log store's proxy verifies them against. In state like the
-# passwords, so a replaced controller keeps minting tokens the store accepts.
-resource "tls_private_key" "victorialogs_signing" {
-  algorithm   = "ECDSA"
-  ecdsa_curve = "P256"
-}
-
 # Ssh, the log store's tls port and the certificate authority's challenge port
 # reach the logs server from the internet; the store itself is caddy in front of
 # vmauth, so what faces the network is encrypted and authenticated.

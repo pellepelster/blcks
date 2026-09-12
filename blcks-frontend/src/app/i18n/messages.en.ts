@@ -826,7 +826,7 @@ export const en = {
       chooseServerType: 'Choose a server type',
       submit: 'Deploy version {version}',
       submitting: 'Deploying…',
-      deployed: 'Version {version} is on its way to {environment}.',
+      deployed: 'Version {version} is on its way to environment {environment}.',
       failed: 'Could not deploy.',
       allDeployments: 'Go to deployments',
     },

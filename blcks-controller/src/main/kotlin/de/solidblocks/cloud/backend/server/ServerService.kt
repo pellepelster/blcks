@@ -15,6 +15,7 @@ import de.solidblocks.cloud.ansible.roles.CommonRole
 import de.solidblocks.cloud.ansible.roles.SbomReportConfig
 import de.solidblocks.cloud.ansible.roles.SshdRole
 import de.solidblocks.cloud.ansible.roles.StorageRole
+import de.solidblocks.cloud.ansible.roles.TcpForwarding
 import de.solidblocks.cloud.ansible.roles.WireguardRole
 import de.solidblocks.cloud.api.ensureDataVolumeDevice
 import de.solidblocks.cloud.api.health.HealthStatus
@@ -28,6 +29,8 @@ import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.BaseEntityJob
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.providers.NetworkResourcesFactoryRegistry
+import de.solidblocks.cloud.controller.providers.PrivateNetworkPlacement
 import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
@@ -40,6 +43,7 @@ import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
+import de.solidblocks.cloud.model.network.PrivateNetwork
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
@@ -117,6 +121,8 @@ class ServerService(
     private val apiAddresses: SolidblocksApiAddresses,
     // lazy: the factories report applied addresses back through this service
     @Lazy private val serverResourcesFactoryRegistry: ServerResourcesFactoryRegistry,
+    // not lazy: a network factory holds nothing that reports back through this service
+    private val networkResourcesFactoryRegistry: NetworkResourcesFactoryRegistry,
     // lazy: connect resolves a server through this service, and this service builds the
     // wireguard peers out of the devices connect owns
     @Lazy private val connectService: ConnectService,
@@ -292,12 +298,24 @@ class ServerService(
             listOf(limitReached(resolvedEnvironment.name.name)).throwIfInvalid()
         }
 
+        // Under the lock the count above took, and in the transaction the insert below is in:
+        // two creates into one environment are ordered against each other, thus neither can read
+        // one address as free and both then take it.
+        //
+        // Null for a provider with no network of ours - a libvirt domain has an address on the
+        // network of its host and takes none of ours.
+        val privateIp =
+            networkResourcesFactoryRegistry.forProvider(resolvedServerType.provider)?.let {
+                PrivateNetwork.nextFreeAddress(environmentServersRepository.privateIps(environment))
+            }
+
         val server =
             environmentServersRepository.create(
                 resolvedServerType.id,
                 name,
                 resolvedEnvironment.id,
                 permissions,
+                privateIp,
             )
         activityLogService.log(
             server,
@@ -518,6 +536,20 @@ class ServerService(
             secretService.get(SecretType.ServerSshHostPublicKey, server.id)
                 ?: throw IllegalStateException("${server.logText()} has no ssh host public key")
 
+        // The subnet belongs to the resource group of the environment; this group holds a lookup
+        // into it, which resolves by name when the machine is applied. A machine applied before
+        // that network exists fails its lookup, and the next reconcile cycle recovers from it -
+        // the same window [EnvironmentService.backupBucket] describes for the backup bucket.
+        val privateNetwork =
+            networkResourcesFactoryRegistry.forProvider(serverType.provider)?.let { factory ->
+                server.privateIp?.let {
+                    PrivateNetworkPlacement(
+                        factory.subnetLookup(ModelConstants.environmentResourceName(server.environment)),
+                        it,
+                    )
+                }
+            }
+
         val machine =
             serverResourcesFactoryRegistry
                 .forProvider(serverType.provider)
@@ -534,6 +566,7 @@ class ServerService(
                         sshHostPublicKey = hostPublicKey,
                         sshHostPrivateKeyLookup = SecretLookup(SecretType.ServerSshHostPrivateKey, server.id),
                         sshHostPublicKeyLookup = SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
+                        privateNetwork = privateNetwork,
                     ),
                 )
 
@@ -578,9 +611,11 @@ class ServerService(
         ) {
             listOf(
                 CommonRole(sbomReport = sbomReport(server)),
-                // No tunnel is opened into a service machine, so it keeps the role's
-                // default of no port forwarding at all.
-                SshdRole(),
+                // The controller reaches what runs on the machine through `ssh -L` into its
+                // loopback: every deployment health check, and a takeout of a database. Thus
+                // local forwarding, which is what those need, and no more - a remote forward
+                // would make the machine a way into whatever it can reach.
+                SshdRole(tcpForwarding = TcpForwarding.LOCAL),
                 StorageRole(it.ensureDataVolumeDevice(machine.server)),
             )
         },

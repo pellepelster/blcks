@@ -36,8 +36,9 @@ private const val ACTIVITY_LOG_PAGE_SIZE = 100
  * raised, whether or not a later attempt got through. Other assertions read the end state, which a
  * timed diff reaches even after a step failed once; the log tells the two apart.
  *
- * Read as the tenant, so it asserts what a tenant is shown. A test that induces a failure on
- * purpose calls this before it does so.
+ * A health check that failed and then passed again is not one of those failures - see
+ * [recoveredHealthLoss]. Read as the tenant, so it asserts what a tenant is shown. A test that
+ * induces a failure on purpose calls this before it does so.
  */
 fun ApiClient.verifyNoActivityLogErrors() {
     val entries = activityLog()
@@ -46,12 +47,44 @@ fun ApiClient.verifyNoActivityLogErrors() {
     // The filter below would be satisfied by either.
     entries.shouldNotBeEmpty()
 
+    val errors = entries.filter { it["severity"].asText() == ActivityLogSeverity.error.name }
+
     // rendered before the assertion, so a failure names the lines
-    entries
-        .filter { it["severity"].asText() == ActivityLogSeverity.error.name }
+    errors
+        .filterNot { recoveredHealthLoss(it, entries) }
         .map { "${it["timestamp"].asText()} ${it["line"].asText()}" }
         .shouldBeEmpty()
 }
+
+/**
+ * Whether [entry] is an entity being unhealthy and becoming healthy after it.
+ *
+ * Two of those happen in every rollout. A machine is not answering yet when the first check of it
+ * runs, which reads as unknown becoming unhealthy; and a machine is busy while its own roles are
+ * applied - a package upgrade, a service restart - so a check that lands in that window reads as
+ * healthy becoming unhealthy. Both are recorded at the severity of an error, because a tenant is
+ * meant to see them.
+ *
+ * The health the rollout ends in is what a test asserts elsewhere, so a loss that was made good
+ * again says nothing about the rollout, while one that stands does.
+ *
+ * Paired by the entity the line names and by time: the return has to come after the loss.
+ */
+private fun recoveredHealthLoss(
+    entry: JsonNode,
+    entries: List<JsonNode>,
+): Boolean {
+    val entity = HEALTH_LOST.find(entry["line"].asText())?.groupValues?.get(1) ?: return false
+
+    return entries.any {
+        HEALTH_REGAINED.find(it["line"].asText())?.groupValues?.get(1) == entity &&
+            it["timestamp"].asText() > entry["timestamp"].asText()
+    }
+}
+
+/** What the platform writes when an entity is not answering its health check, and when it answers. */
+private val HEALTH_LOST = Regex("""'([^']+)' health changed from \w+ to unhealthy""")
+private val HEALTH_REGAINED = Regex("""'([^']+)' health changed from \w+ to healthy""")
 
 /**
  * Every line of the tenant's log, sub-entries included, over as many pages as it takes. `total`
@@ -63,7 +96,8 @@ private fun ApiClient.activityLog(): List<JsonNode> {
 
     while (true) {
         val response = get("/api/v1/activity-log?page=$page&pageSize=$ACTIVITY_LOG_PAGE_SIZE").successful().json()
-        entries += response["entries"].toList()
+        // the shared envelope of every paginated endpoint names its page "items"
+        entries += response["items"].toList()
 
         if ((page + 1).toLong() * ACTIVITY_LOG_PAGE_SIZE >= response["total"].asLong()) {
             return entries

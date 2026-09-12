@@ -70,6 +70,10 @@ data class ResticS3Config(
  * @param exclude restic exclude patterns the job leaves out.
  * @param schedule when the backup runs. Two jobs on one machine are better given moments of their
  *   own: they read the same disk and write over the same connection.
+ * @param keepHourly hourly snapshots kept by `restic forget`. Zero leaves the hours out of the
+ *   policy, which suits a job that runs once a day, where the daily count keeps that run anyway. A
+ *   job that runs several times a day keeps its hours only by naming how many of them; without it
+ *   the runs of one day are thinned to what the counts below name.
  * @param keepDaily daily snapshots kept by `restic forget`.
  * @param keepWeekly weekly snapshots kept by `restic forget`.
  * @param keepMonthly monthly snapshots kept by `restic forget`.
@@ -81,6 +85,7 @@ data class ResticBackupRole(
     val s3: ResticS3Config,
     val exclude: List<String> = emptyList(),
     val schedule: Schedule = Schedule.Daily(LocalTime.of(3, 0)),
+    val keepHourly: Int = 0,
     val keepDaily: Int = 7,
     val keepWeekly: Int = 4,
     val keepMonthly: Int = 12,
@@ -110,7 +115,9 @@ data class ResticBackupRole(
         require(s3.repoPath == null || ENV_VALUE.matches(s3.repoPath)) {
             "the repository path must be a single-line value free of quotes and backslashes"
         }
-        require(keepDaily >= 0 && keepWeekly >= 0 && keepMonthly >= 0) { "a retention count cannot be negative" }
+        require(keepHourly >= 0 && keepDaily >= 0 && keepWeekly >= 0 && keepMonthly >= 0) {
+            "a retention count cannot be negative"
+        }
     }
 
     /** The command that reaches this job's repository, and nothing else. What restores this job. */
@@ -145,6 +152,7 @@ data class ResticBackupRole(
             put("restic_backup_s3_bucket_lookup", s3.bucketLookup)
             s3.repoPath?.let { put("restic_backup_repo_path", it) }
             put("restic_backup_on_calendar", schedule.onCalendar())
+            put("restic_backup_keep_hourly", "$keepHourly")
             put("restic_backup_keep_daily", "$keepDaily")
             put("restic_backup_keep_weekly", "$keepWeekly")
             put("restic_backup_keep_monthly", "$keepMonthly")

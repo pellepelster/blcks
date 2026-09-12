@@ -1,3 +1,9 @@
+variable "databases" {
+  description = "Databases the environment holds, one owner role and one generated password each; blcks-env-instance takes both back for the inventory."
+  type        = set(string)
+  default     = []
+}
+
 variable "name" {
   description = "Name of the environment; the mail domain's Scaleway resources are named after it."
   type        = string
@@ -20,5 +26,6 @@ variable "labels" {
 }
 
 variable "prod" {
-  description = "this env is a prod env"
+  description = "Whether this is the production environment. Only the image repositories read it, which a prod environment does not let terraform empty."
+  type        = bool
 }

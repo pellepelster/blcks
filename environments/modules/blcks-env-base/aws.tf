@@ -50,8 +50,8 @@ resource "aws_iam_access_key" "backup" {
 }
 
 resource "aws_ecr_repository" "keycloak" {
-  name = "blcks-${var.name}/keycloak"
-  tags = var.labels
+  name         = "blcks-${var.name}/keycloak"
+  tags         = var.labels
   force_delete = !var.prod
 
   image_scanning_configuration {
@@ -108,8 +108,8 @@ resource "aws_iam_user_policy" "server" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "AuthenticateAgainstEcr"
-        Effect = "Allow"
+        Sid      = "AuthenticateAgainstEcr"
+        Effect   = "Allow"
         Action   = ["ecr:GetAuthorizationToken"]
         Resource = "*"
       },

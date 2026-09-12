@@ -141,12 +141,24 @@ hetzner server    k3m9qz1a7fv2-p8x4tw6c2nd5-s5f1hd8pzq7r
 hetzner ssh key   the same name
 hetzner volume    the same name
 hetzner network   k3m9qz1a7fv2-p8x4tw6c2nd5   (environmentResourceName)
+hetzner subnet    10.0.1.0/24                 (PrivateNetwork.SUBNET)
 
 libvirt domain    k3m9qz1a7fv2-p8x4tw6c2nd5-s5f1hd8pzq7r
 ```
 
 The ssh key and the volume of a machine take the name of the machine. Hetzner
 installs a key only at the creation of a server, and each machine has one volume.
+
+The subnet has no name of its own. Hetzner addresses a subnet by its range, thus
+the range is the name. One network and one subnet belong to one environment, and
+each machine of that environment holds one address in the subnet, from `10.0.1.1`
+up. `PrivateNetwork` in `blcks-model` gives the network, the subnet and each
+address. The first address of the network, `10.0.0.1`, is the gateway of hetzner,
+and the subnet starts above it - thus no address in the subnet is reserved.
+
+blcks gives the address when it makes the server, and the machine keeps it. A
+destroyed server gives its address back. A libvirt domain gets no address of ours:
+it uses the network of its host.
 
 `LibvirtWrapper` makes each other name on the host from the domain name:
 
@@ -186,7 +198,8 @@ The keys that a resource carries follow the thing that makes it:
 | Resource                        | Made in                              | Keys                        |
 |---------------------------------|--------------------------------------|-----------------------------|
 | AWS bucket, AWS IAM user        | `EnvironmentService`                 | tenant, environment         |
-| hetzner network                 | `EnvironmentService`                 | tenant, environment         |
+| hetzner network                 | `HetznerNetworkResourcesFactory`     | tenant, environment         |
+| hetzner subnet                  | `HetznerNetworkResourcesFactory`     | none - a subnet takes no labels |
 | hetzner server, ssh key, volume | `ServerService`                      | tenant, environment, service|
 | hetzner DNS record              | `JavaSpringService`                  | tenant, environment, service, deployment |
 

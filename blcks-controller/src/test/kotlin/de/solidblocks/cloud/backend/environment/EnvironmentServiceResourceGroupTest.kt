@@ -5,6 +5,7 @@ import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.network.PrivateNetwork
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.secret.SecretService
@@ -12,6 +13,7 @@ import de.solidblocks.provisioner.aws.iam.AwsIamPolicies
 import de.solidblocks.provisioner.aws.iam.AwsIamUser
 import de.solidblocks.provisioner.aws.s3.AwsS3Bucket
 import de.solidblocks.provisioner.hetzner.cloud.network.HetznerNetwork
+import de.solidblocks.provisioner.hetzner.cloud.network.HetznerSubnet
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
@@ -51,7 +53,7 @@ class EnvironmentServiceResourceGroupTest
         }
 
         @Test
-        fun `an environment with a hetzner server provisions its network under its resource name`(modelTestbed: ModelTestbed) {
+        fun `an environment with a hetzner server provisions its network and subnet under its resource name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
             val hetzner = modelTestbed.providersRepository.create("hetzner", "hetzner-cloud", adminPermissions())
             val serverType = modelTestbed.serverTypeFixture(hetzner).serverType
@@ -70,6 +72,15 @@ class EnvironmentServiceResourceGroupTest
             // the name says nothing to whoever reads it at the provider, so the names travel
             // beside it as labels
             network.labels shouldBe ResourceLabels.environment(fixture.environment)
+
+            // hetzner puts no machine into a network that has no subnet, so the two come together;
+            // one subnet holds however many machines the environment has
+            val subnet = group.resources.filterIsInstance<HetznerSubnet>().single()
+            subnet.subnet shouldBe PrivateNetwork.SUBNET
+            subnet.network.isLookupFor(network) shouldBe true
+
+            // the destroy of the environment has to remove the network, which protection refuses
+            network.protected shouldBe false
         }
 
         @Test

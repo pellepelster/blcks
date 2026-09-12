@@ -31,6 +31,7 @@ class EnvironmentServersRepository(
         name: String,
         environment: EnvironmentId,
         permissions: ResourcePermissions,
+        privateIp: String? = null,
     ): EnvironmentServerEntity =
         servers.create(
             serverType,
@@ -39,6 +40,7 @@ class EnvironmentServersRepository(
             environment = environment,
             permissions,
             ServerResourceId(ModelConstants.newResourceId()),
+            privateIp,
         ) as EnvironmentServerEntity
 
     override fun list(
@@ -77,6 +79,26 @@ class EnvironmentServersRepository(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ) = list(permissions, ENVIRONMENTS.TENANT.eq(tenant.uuid))
+
+    /**
+     * The private addresses the servers of [environment] hold now - what a new address is chosen
+     * against, see [de.solidblocks.cloud.model.network.PrivateNetwork].
+     *
+     * Read in the transaction that [lockAndCountActive] locked the environment row in, thus an
+     * address this reports as free is still free when the row that takes it is inserted. Two
+     * creates into one environment are ordered against each other by that lock.
+     *
+     * Counts the servers that hold a machine, the way the count does: a destroyed server gives its
+     * address back, and one whose destroy was only asked for keeps its machine and its address.
+     */
+    fun privateIps(environment: EnvironmentId): Set<String> =
+        dsl
+            .select(SERVERS.PRIVATE_IP)
+            .from(SERVERS)
+            .where(SERVERS.ENVIRONMENT.eq(environment.uuid).and(ServersRepository.ACTIVE))
+            .fetch()
+            .mapNotNull { it.value1() }
+            .toSet()
 
     /**
      * The servers [environment] holds now, with the environment row taken `FOR NO KEY UPDATE`

@@ -76,25 +76,21 @@ object BackupRepository {
     }
 
     /**
-     * Deletes the bucket and the writer each of [environments] of [tenant] was given.
+     * Deletes the bucket and the writer of every environment of [tenantResourceId].
      *
-     * The environments are named rather than looked up, because the tenant is gone by then - the
-     * environment's diff re-creates a missing bucket within moments.
-     *
-     * Best effort by way of [de.solidblocks.infra.test.aws.AwsTestContext].
+     * The controller names a bucket after the environment's resource name,
+     * `<tenant resource id>-<environment resource id>` (see `EnvironmentService.backupBucket`),
+     * and the writer of a bucket after the bucket. Thus every bucket of one tenant carries the
+     * tenant's resource id, and they are read back by that prefix rather than from a list of
+     * environments the caller keeps - which cannot name the resource ids the controller gave.
      */
-    fun deleteObjectStorage(
-        tenant: String,
-        environments: Collection<String>,
-    ) {
+    fun deleteObjectStorage(tenantResourceId: String) {
         if (!CONFIGURED) return
 
         val resources = awsTestContext()
-        environments.forEach { environment ->
-            // one bucket per environment, and one writer per bucket, both carrying its name
-            val bucket = "$tenant-$environment"
-            resources.trackBucket(bucket)
-            resources.trackIamUser(bucket)
+        resources.bucketNames("$tenantResourceId-").forEach {
+            resources.trackBucket(it)
+            resources.trackIamUser(it)
         }
         resources.afterAll()
     }

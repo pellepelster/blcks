@@ -115,6 +115,14 @@ abstract class ServiceDeploymentIntegrationTestBase(
     /** The name of the server type the deployment lands on, seeded by [seedServerTypes]. */
     protected abstract val serverTypeName: String
 
+    /**
+     * How long [deploy] gives a rollout to settle. A rollout moves from one phase to the next on
+     * the tick of a diff job, so a provider whose test slows those jobs down - to stay inside what
+     * its api answers in an hour, say - waits out several of its own intervals on top of the work
+     * itself, and raises this.
+     */
+    protected open val rolloutTimeout: Duration = ofMinutes(15)
+
     /** Registers the provider through the admin api, the way `mise dev:seed` does. */
     protected abstract fun seedProvider(admin: ApiClient)
 
@@ -292,7 +300,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
         // deployment's status tells the two runs apart.
         val settled =
             await
-                .atMost(ofMinutes(15))
+                .atMost(rolloutTimeout)
                 .pollInterval(ofSeconds(10))
                 .until({ deploymentStatus(api, deployment) }, { it !in UNSETTLED })
 
@@ -442,7 +450,8 @@ abstract class ServiceDeploymentIntegrationTestBase(
         val deployments = createdDeployments.toList()
         createdDeployments.clear()
 
-        deployments.forEach { destroyDeploymentResources(it) }
+        // one deployment's resources failing to go must not leave the machines of the others
+        deployments.forEach { runCatching { destroyDeploymentResources(it) } }
 
         names.forEach { name ->
             if (machineExists(name)) {

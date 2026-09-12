@@ -18,11 +18,15 @@ Each deployed environment is more than one terraform stack, each with its own st
 
 - **`base`** - what outlives a rebuild, described by
   [`modules/blcks-env-base`](modules/blcks-env-base): the mail domain, the backup bucket, the
-  ECR repositories and the AWS users the server reaches them with. `prod` still keeps
-  its servers here too.
+  ECR repositories, the AWS users the server reaches them with, and every generated
+  secret of the environment - the database and keycloak passwords, the controller's
+  admin token, the two backup repository passwords and the log store's accounts and
+  signing key. `prod` still keeps its servers here too.
 - **`instance`** (`dev` only) - the servers, volumes, network and DNS records,
   described by [`modules/blcks-env-instance`](modules/blcks-env-instance). Destroy and apply it as often
-  as necessary, the mail domain, backups and images in `base` stay in place.
+  as necessary, the mail domain, backups, images and secrets in `base` stay in place.
+  It generates nothing but the machines' own ssh identity; the secrets reach it from
+  `base` and it only writes them into the ansible inventory.
 - **`config`** - the keycloak realm, applied after the playbook. It reads the other
   stacks' outputs through their remote state.
 
@@ -55,10 +59,16 @@ addresses along with the files naming them.
 
 **After the playbook:**
 
-- **The database is empty.** A rebuilt environment has no tenant, providers or server
-  types; `mise dev:seed` seeds the *local* stack, so seeding a deployed one means the
-  admin cli with `BLCKS_API_URL` and `BLCKS_TOKEN` (the `controller_admin_token`
-  output) pointed at it.
+- **The providers and server types are seeded**, by `mise env:dev:seed`: the aws and
+  hetzner-cloud providers and the two Hetzner server types. It leaves alone whatever is
+  already there, so it is safe to run after every rebuild - a controller that restored
+  its database usually has them. It registers no tenant, because a console that faces
+  the internet is where a tenant registers itself, and no libvirt provider, because that
+  hypervisor is the developer's machine. `mise dev:seed` is the counterpart for the
+  local stack, and seeds both of those as well.
+- **The controller admin token** is what the admin cli authenticates with; it is the
+  `controller_admin_token` output of the `base` stack, and `mise env:dev:admin-cli`
+  points the cli at the environment with it.
 - **The controller and keycloak images must exist** in the environment's ECR
   repositories, or their containers cannot start.
 - **Caddy needs DNS to have propagated** before it can answer the certificate
@@ -112,6 +122,51 @@ because the playbook deletes all other content.
 output, not tracked content: `mise dev:cli:build` writes them, and both
 `mise env:dev:ansible:run` and `mise env:prod:ansible:run` run that task first, so the
 playbook never installs a static directory that has no binaries in it.
+
+## Backups
+
+Everything an environment cannot rebuild from this repository is backed up into
+`blcks-<env>-backup`, the bucket the `base` stack owns. Two mechanisms write into it,
+each with its own repository layout:
+
+| What | How | Where in the bucket |
+| ------------------------------- | ------------------------------------ | --------------------------------- |
+| the controller's own database   | pgBackRest, full at 02:00 UTC        | `pgbackrest/<instance>/<version>` |
+| caddy's certificates and config | restic, job `caddy`, hourly at `:00` | `restic/caddy/<hash>`             |
+| what the tenants published      | restic, job `tenants`, hourly at `:20` | `restic/tenants/<hash>`         |
+| the log store                   | restic, job `victorialogs`, hourly at `:00` | `restic/victorialogs/<hash>` |
+
+The restic repositories are encrypted, so the bucket only ever holds ciphertext; the
+password is terraform's and is kept in its state. `<hash>` is the first sixteen
+characters of its sha256, which is what makes a rotated password start a fresh
+repository instead of failing against the old one.
+
+The three run every hour, so an hour is what a failure costs. Retention is applied after
+a backup that succeeded and keeps twenty-four hourly, seven daily, four weekly and
+twelve monthly snapshots: the last day hour by hour, and the days before it thinned to
+what those counts name. The two of the controller are twenty minutes apart, so they
+never read the volume and write the bucket together.
+
+What is deliberately **not** backed up: `data/static`, which the playbook rewrites from
+this repository's [`static/`](../static) on every run, and `data/vector`, which holds
+the log shipper's read offsets - restoring a stale offset onto a rebuilt machine makes
+it ship a file twice or skip part of one.
+
+A machine that is rebuilt restores itself: the
+[`restic_backup`](../blcks-ansible/ansible_collections/blcks/cloud/roles/restic_backup/README.md)
+role restores a backup path that holds nothing before it installs the timer, and it
+stands before the store and the containers in the playbook for that reason. A path that
+holds anything is left as it is, so restoring over live data is a hand operation:
+
+```sh
+mise env:dev:controller:ssh
+restic-tenants snapshots                       # what there is
+restic-tenants restore latest --target /       # over the live path
+```
+
+Every job installs `/usr/local/sbin/restic-<name>`, which runs restic against that job's
+repository with its password and keys, and takes the job's lock so a restore and a
+backup never run together.
 
 ## Destroying one
 

@@ -67,8 +67,10 @@ The service that links gets environment variables from the target service. A lin
 is part of the configuration of the service that links, so each configuration
 version has its own links.
 
-A link gives the address of the machine of the target service. That address is
-available only in one environment at one provider. Thus blcks refuses a rollout if
+A link gives the address of the machine of the target service: the **private
+address** of the machine if the provider has a **private network**, and the
+address that the machine reported if not. That address is available only in one
+environment at one provider. Thus blcks refuses a rollout if
 the target service does not run in the same environment, or if the two services run
 on machines of different providers. blcks does this check at the rollout, because a
 service gets an environment only from a deployment.
@@ -209,6 +211,17 @@ environment. An environment can also own servers of its own.
 
 **server type** - The size of a machine: the cpus, the memory and the disk.
 Server types are global, and not part of a tenant.
+
+**private network** - The network that the machines of one environment share at
+their provider. blcks makes one network and one subnet for each environment, and
+each machine of that environment gets an address in that subnet. A provider that
+has no such network, libvirt for example, makes none, and its machines use the
+network of the host.
+
+**private address** - The address of one machine on the private network of its
+environment. blcks gives the address when it makes the server, and the machine
+keeps it. This is not the address that a person or a service outside the
+environment connects to.
 
 **ssh host identity** - The ssh key pair that a machine answers with. blcks makes
 the key pair when it makes the server, and cloud-init installs the private half on

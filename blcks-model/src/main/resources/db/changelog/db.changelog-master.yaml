@@ -1,6 +1,7 @@
 databaseChangeLog:
-  # The whole schema in one changeset: the database is made from nothing and never migrated.
-  # A change to the schema is a change here, applied to a fresh database.
+  # The schema blcks started from, in one changeset. It is deployed, thus it is applied and must
+  # not change: liquibase reads its checksum and refuses a changeset that is not what it applied.
+  # A change to the schema is a new changeset below this one.
   - changeSet:
       id: initial-blcks-schema
       author: pelle
@@ -2359,3 +2360,23 @@ databaseChangeLog:
                   name: tenant
             indexName: idx_service_domains_tenant
             tableName: service_domains
+
+  # The address blcks wants a machine to hold on the private network of its environment. Given when
+  # the row is made, under the environment row lock, and not changed afterwards. This is what blcks
+  # wants, not what a machine reports: `ip_address_v4` alone is written back from a machine.
+  #
+  # Null for a server whose provider has no network of ours, which is every libvirt domain, and null
+  # for each server that was made before this column. Such a server stays off the network: its
+  # factory passes no subnet, and the machine goes on as it did. Nothing backfills the column,
+  # because an address written for a machine that is not attached would be reported by every diff
+  # and repaired by no apply.
+  - changeSet:
+      id: servers-private-ip
+      author: pelle
+      changes:
+        - addColumn:
+            tableName: servers
+            columns:
+              - column:
+                  name: private_ip
+                  type: varchar(64)

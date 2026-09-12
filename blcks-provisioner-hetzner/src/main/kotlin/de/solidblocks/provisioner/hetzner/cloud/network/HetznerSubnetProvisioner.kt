@@ -14,6 +14,7 @@ import de.solidblocks.hetzner.cloud.HetznerApi
 import de.solidblocks.hetzner.cloud.resources.NetworkType
 import de.solidblocks.hetzner.cloud.resources.NetworkZone
 import de.solidblocks.hetzner.cloud.resources.NetworksSubnetCreateRequest
+import de.solidblocks.hetzner.cloud.resources.NetworksSubnetDeleteRequest
 import de.solidblocks.provisioner.hetzner.cloud.BaseHetznerProvisioner
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.reflect.KClass
@@ -22,7 +23,8 @@ class HetznerSubnetProvisioner(
     api: HetznerApi,
 ) : BaseHetznerProvisioner(api),
     ResourceLookupProvider<HetznerSubnetLookup, HetznerSubnetRuntime>,
-    ResourceProvisioner<HetznerSubnet, HetznerSubnetRuntime, HetznerSubnetLookup> {
+    ResourceProvisioner<HetznerSubnet, HetznerSubnetRuntime, HetznerSubnetLookup>,
+    DestroyableResourceProvisioner<HetznerSubnetLookup> {
     constructor(hcloudToken: String) : this(HetznerApi(hcloudToken))
 
     private val logger = KotlinLogging.logger {}
@@ -80,6 +82,32 @@ class HetznerSubnetProvisioner(
                 ResourceDiff(resource, up_to_date)
             },
         )
+    }
+
+    /**
+     * Removes the subnet from the network it belongs to. A subnet whose network is already gone
+     * reports as removed: deleting a network takes its subnets with it, thus nothing is left.
+     *
+     * A subnet no provisioner can destroy is not free of cost. The resource group of an environment
+     * holds the subnet, and [de.solidblocks.cloud.controller.provisioner.Provisioner] reports a
+     * resource it cannot destroy as left behind in the activity log of that environment - which the
+     * network delete would make untrue.
+     */
+    override suspend fun destroy(
+        lookup: HetznerSubnetLookup,
+        context: ProvisionerDestroyContext,
+    ): Boolean {
+        val network = context.lookup(lookup.network) ?: return true
+
+        val response =
+            api.networks.deleteSubnet(
+                network.id,
+                NetworksSubnetDeleteRequest(lookup.name, NetworkZone.`eu-central`),
+            )
+
+        return api.networks.waitForAction(response) {
+            logger.info("waiting for the removal of ${lookup.logText()}")
+        }
     }
 
     override val supportedLookupType: KClass<*> = HetznerSubnetLookup::class

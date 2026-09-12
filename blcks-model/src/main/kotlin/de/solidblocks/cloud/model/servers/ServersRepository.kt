@@ -67,6 +67,7 @@ class ServersRepository(
         environment: EnvironmentId?,
         permissions: ResourcePermissions,
         resourceId: ServerResourceId = ServerResourceId(newResourceId()),
+        privateIp: String? = null,
     ): BaseServerEntity {
         EntityName.requireValid(name)
 
@@ -82,6 +83,7 @@ class ServersRepository(
                 SERVERS.TENANT,
                 SERVERS.ENVIRONMENT,
                 SERVERS.CREATED,
+                SERVERS.PRIVATE_IP,
             ).values(
                 id.uuid,
                 resourceId.id,
@@ -90,6 +92,7 @@ class ServersRepository(
                 tenant?.uuid,
                 environment?.uuid,
                 modelNow(),
+                privateIp,
             ).execute()
 
         return checkNotNull(get(id, permissions)) {
@@ -145,6 +148,7 @@ class ServersRepository(
             val tenant = it.get(TENANTS.ID)?.let { _ -> it.toTenantEntityReference() }
             val deletionRequested = it.get(SERVERS.DELETION_REQUESTED)?.toInstant()
             val deleted = it.get(SERVERS.DELETED)?.toInstant()
+            val privateIp = it.get(SERVERS.PRIVATE_IP)
 
             when {
                 it.get(SERVERS.ENVIRONMENT) != null ->
@@ -158,6 +162,7 @@ class ServersRepository(
                         it.toEnvironmentEntityReference(tenant!!),
                         deletionRequested,
                         deleted,
+                        privateIp,
                     )
 
                 it.get(SERVERS.TENANT) != null ->
@@ -213,6 +218,7 @@ class ServersRepository(
                         val tenant = it.get(TENANTS.ID)?.let { _ -> it.toTenantEntityReference() }
                         val deletionRequested = it.get(SERVERS.DELETION_REQUESTED)?.toInstant()
                         val deleted = it.get(SERVERS.DELETED)?.toInstant()
+                        val privateIp = it.get(SERVERS.PRIVATE_IP)
 
                         when {
                             it.get(SERVERS.ENVIRONMENT) != null ->
@@ -226,6 +232,7 @@ class ServersRepository(
                                     it.toEnvironmentEntityReference(tenant!!),
                                     deletionRequested,
                                     deleted,
+                                    privateIp,
                                 )
 
                             it.get(SERVERS.TENANT) != null ->

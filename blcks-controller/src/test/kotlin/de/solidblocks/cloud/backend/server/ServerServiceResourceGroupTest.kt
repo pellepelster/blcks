@@ -12,13 +12,19 @@ import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.network.PrivateNetwork
+import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
+import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
+import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.libvirt.LibvirtVm
 import de.solidblocks.provisioner.libvirt.LibvirtVmRuntime
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -47,6 +53,21 @@ class ServerServiceResourceGroupTest
             secretService.create(SecretType.ServerSshHostPrivateKey, server, "the-host-private-key")
             secretService.create(SecretType.ServerSshHostPublicKey, server, "ssh-ed25519 AAAA host")
         }
+
+        /**
+         * A hetzner server type under a hetzner provider of this testbed. The name is a real
+         * hetzner size, because the factory resolves it to one when it builds the machine.
+         */
+        private fun hetznerServerType(modelTestbed: ModelTestbed) =
+            modelTestbed.serverTypesRepository.create(
+                "cx23",
+                modelTestbed.providersRepository.create(randomName("hetzner"), "hetzner-cloud", adminPermissions()).id,
+                cpus = 2,
+                memory = 4096,
+                diskSize = 40,
+                diskType = DiskType.SSD,
+                adminPermissions(),
+            )
 
         /** What the block sees when it resolves the machine it applies to. */
         private fun machineRuntime(device: String?) =
@@ -87,8 +108,9 @@ class ServerServiceResourceGroupTest
 
             val machine = resolved.single { roles -> roles.any { it is CommonRole } }
             machine.filterIsInstance<StorageRole>().single().volumeDevice shouldBe "/dev/vdb"
-            // no tunnel is opened into a service machine, so it forwards no port at all
-            machine.filterIsInstance<SshdRole>().single().tcpForwarding shouldBe TcpForwarding.NONE
+            // the health check of every deployment on the machine, and a takeout of a database,
+            // reach it through `ssh -L` into its loopback
+            machine.filterIsInstance<SshdRole>().single().tcpForwarding shouldBe TcpForwarding.LOCAL
             // and nothing of a service's in there
             machine.size shouldBe 3
 
@@ -137,5 +159,85 @@ class ServerServiceResourceGroupTest
             val fixture = modelTestbed.serviceFixture()
 
             shouldThrow<IllegalStateException> { serverService.createResourceGroup(fixture.server) }
+        }
+
+        /**
+         * The machine joins the network its environment provisions, at the address the server row
+         * was given. The subnet is a lookup: it belongs to the environment's own group.
+         */
+        @Test
+        fun `a hetzner server joins the subnet of its environment at the address it was given`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = hetznerServerType(modelTestbed)
+
+            val view = serverService.create(fixture.environment.id, "web-1", serverType.id, adminPermissions())
+
+            val server = view.server.shouldBeInstanceOf<EnvironmentServerEntity>()
+            server.privateIp shouldBe "10.0.1.1"
+
+            val machine =
+                serverService
+                    .createResourceGroup(server)
+                    .resources
+                    .filterIsInstance<HetznerServer>()
+                    .single()
+
+            machine.privateIp shouldBe "10.0.1.1"
+            machine.subnet.shouldNotBeNull().name shouldBe PrivateNetwork.SUBNET
+            machine.subnet
+                .shouldNotBeNull()
+                .network.name shouldBe ModelConstants.environmentResourceName(fixture.environment)
+        }
+
+        @Test
+        fun `two servers of one environment take different addresses`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = hetznerServerType(modelTestbed)
+
+            val first = serverService.create(fixture.environment.id, "web-1", serverType.id, adminPermissions())
+            val second = serverService.create(fixture.environment.id, "web-2", serverType.id, adminPermissions())
+
+            first.server.shouldBeInstanceOf<EnvironmentServerEntity>().privateIp shouldBe "10.0.1.1"
+            second.server.shouldBeInstanceOf<EnvironmentServerEntity>().privateIp shouldBe "10.0.1.2"
+        }
+
+        /**
+         * A destroyed server holds no machine, thus its address goes back and the next server takes
+         * it again. A server whose destroy was only asked for keeps its machine, and its address.
+         */
+        @Test
+        fun `a destroyed server gives its address back`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = hetznerServerType(modelTestbed)
+
+            val first = serverService.create(fixture.environment.id, "web-1", serverType.id, adminPermissions())
+            serverService.create(fixture.environment.id, "web-2", serverType.id, adminPermissions())
+
+            modelTestbed.serversRepository.requestDeletion(first.server.id, adminPermissions())
+            // still holds its machine, so the address is still taken
+            serverService
+                .create(fixture.environment.id, "web-3", serverType.id, adminPermissions())
+                .server
+                .shouldBeInstanceOf<EnvironmentServerEntity>()
+                .privateIp shouldBe "10.0.1.3"
+
+            modelTestbed.serversRepository.markDeleted(first.server.id) shouldBe true
+
+            serverService
+                .create(fixture.environment.id, "web-4", serverType.id, adminPermissions())
+                .server
+                .shouldBeInstanceOf<EnvironmentServerEntity>()
+                .privateIp shouldBe "10.0.1.1"
+        }
+
+        /** A domain has an address on the network of its host, and takes none of ours. */
+        @Test
+        fun `a libvirt server is given no private address`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            fixture.server
+                .shouldBeInstanceOf<EnvironmentServerEntity>()
+                .privateIp
+                .shouldBeNull()
         }
     }

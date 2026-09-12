@@ -15,6 +15,37 @@ export {{ restic_backup_environment.keys() | join(' ') }}
 # the binary and its option, split into words on purpose below
 restic='/usr/bin/restic -o s3.bucket-lookup={{ restic_backup_s3_bucket_lookup }}'
 
+# The job's backup, which is what the unit runs: "backup" with nothing after it takes the
+# paths of this job, and no others. A path that holds nothing is left out, and a run with
+# nothing left to back up takes no snapshot at all.
+#
+# A snapshot of a path that holds nothing is what a machine takes between losing its data
+# and being restored, and it would then be the newest snapshot of that path - the one a
+# restore reads. So the loss would hide the backup of it. The test is the one the role
+# applies before it restores, so the two halves cannot disagree.
+#
+# "backup" with arguments is restic's own, for whoever means to snapshot something else.
+if [ "${1:-}" = backup ] && [ "$#" -eq 1 ]; then
+  set --
+{% for pattern in restic_backup_exclude_normalized %}
+  set -- "$@" --exclude {{ pattern | quote }}
+{% endfor %}
+  held=
+  for path in {{ restic_backup_paths_normalized | map('quote') | join(' ') }}; do
+    if [ -e "$path" ] && { [ ! -d "$path" ] || [ -n "$(ls -A "$path")" ]; }; then
+      set -- "$@" "$path"
+      held=yes
+    fi
+  done
+
+  if [ -z "$held" ]; then
+    echo "restic-{{ restic_backup_name }}: every backup path holds nothing, so no snapshot was taken" >&2
+    exit 0
+  fi
+
+  set -- backup "$@"
+fi
+
 # A backup taken while a restore runs snapshots a directory that is half
 # restored, and that snapshot is what the next restore would read. restic does
 # not prevent it: backup and restore both take a shared repository lock, and

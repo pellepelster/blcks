@@ -27,6 +27,10 @@ restic_backup_on_calendar: "*-*-* 03:00:00 UTC"
 # waits forever, so a run of the role cannot hang on a backup that never ends.
 restic_backup_lock_wait_seconds: 3600
 # Retention applied (restic forget --prune) after every successful backup.
+# Hourly is off by default, for the nightly schedule above, and zero leaves the
+# hours out of the policy altogether. It is what a job that runs several times a
+# day sets to keep its hours rather than let the counts below thin them.
+restic_backup_keep_hourly: 0
 restic_backup_keep_daily: 7
 restic_backup_keep_weekly: 4
 restic_backup_keep_monthly: 12
