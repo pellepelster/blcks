@@ -23,8 +23,9 @@ data class VictoriaLogsProperties(
      */
     val ingestUrl: String = "",
     /**
-     * Base url of the metric store the machines' host metrics go to, empty to ship none. The
-     * controller does not read from it yet - it only tells the machines where it is.
+     * Base url of the metric store the machines' host metrics go to, empty to ship none. This is
+     * the writing side alone: the controller reads the series back through [url], because the two
+     * stores sit behind one proxy that routes them by path (see `VictoriaMetricsManager`).
      */
     val metricsUrl: String = "",
     /** Where a machine's shipper writes its metrics, when that differs - see [effectiveIngestUrl]. */

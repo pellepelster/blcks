@@ -1,6 +1,6 @@
 # vmauth in front of the local stack's VictoriaLogs, which authenticates nothing of
 # its own. The same shape a deployed environment renders from the victorialogs role
-# (see environments/modules/blcks-env/main.tf), for the one thing that shape decides:
+# (see environments/modules/blcks-env-instance/main.tf), for the one thing that shape decides:
 # which tenant a record is filed under. A machine writes with the token the
 # controller minted for it, vmauth reads the tenant out of that token, and the
 # deployment log view finds the records under the tenant it asks for. Without vmauth

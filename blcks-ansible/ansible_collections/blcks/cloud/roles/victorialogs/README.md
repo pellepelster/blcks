@@ -1,11 +1,13 @@
 # `victorialogs` role
 
-Deploys [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/) as a podman
-quadlet container, with a [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/)
-proxy in front of it that turns `victorialogs_users` into accounts, and
+Deploys [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/) and
+[VictoriaMetrics](https://docs.victoriametrics.com/) as podman quadlet containers,
+with a [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/) proxy in
+front of both that turns `victorialogs_users` into accounts, and
 [Caddy](https://caddyserver.com/) in front of vmauth terminating TLS. The log
-storage lives in `<victorialogs_base_data_dir>/data`, which is expected to be on
-a mounted data volume (see the [`storage`](../storage/README.md) role).
+storage lives in `<victorialogs_base_data_dir>/data` and the metric storage in
+`<victorialogs_base_data_dir>/metrics`, which are expected to be on a mounted data
+volume (see the [`storage`](../storage/README.md) role).
 
 Key behaviours:
 
@@ -15,6 +17,15 @@ Key behaviours:
   optional: each user is limited to the request paths it may reach (typically
   `/select/.*` for querying and `/insert/.*` for ingestion), and a request matching
   none of them is rejected instead of proxied.
+- **The two stores share one proxy, and the path decides which answers.** A user's
+  `paths` reach the log store and its `metrics_paths` the metric store, so one
+  address and one account serve both: the controller reads a deployment's charts
+  with `/api/v1/query_range` and its logs with `/select/.*`. VictoriaMetrics has no
+  tenants of its own - multitenancy is a cluster feature - so what separates one
+  tenant's series from another's is a label. For a machine's token that label is
+  not a convention but a boundary: `extra_label` is applied to everything the
+  request carries and overwrites whatever the machine put there, so a machine that
+  relabels itself still writes into its own tenant.
 - **From the network, caddy is the only way in.** It serves https on the
   VictoriaLogs port (`victorialogs_port`, 9428) and proxies to vmauth over the
   podman network; neither vmauth nor VictoriaLogs publishes a port any other host

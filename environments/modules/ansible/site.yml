@@ -440,6 +440,10 @@
               VICTORIALOGS_URL: "{{ blcks_victorialogs_url }}"
               VICTORIALOGS_USERNAME: controller
               VICTORIALOGS_PASSWORD: "{{ blcks_victorialogs_search_password }}"
+              # Where the machines ship the readings the charts of a deployment
+              # are drawn from. The same address: the metric store sits behind the
+              # same vmauth, which routes it by path.
+              VICTORIALOGS_METRICS_URL: "{{ blcks_victorialogs_url }}"
               # what the controller signs the write tokens of the shippers it
               # deploys onto service machines with (see the vector_service role)
               VICTORIALOGS_SIGNING_KEY: "{{ blcks_victorialogs_signing_key }}"

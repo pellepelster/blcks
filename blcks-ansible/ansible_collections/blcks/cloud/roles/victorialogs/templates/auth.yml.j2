@@ -1,14 +1,16 @@
 # {{ ansible_managed }}
-# vmauth fronts VictoriaLogs, which has no authentication of its own. A request is
-# routed only when its whole path matches one of the user's src_paths, and no
-# default_url is configured, so everything else is rejected rather than proxied.
-# Values are rendered as JSON so a password containing YAML metacharacters cannot
-# break the document.
+# vmauth fronts VictoriaLogs and VictoriaMetrics, neither of which has
+# authentication of its own. A request is routed only when its whole path matches
+# one of the user's src_paths, and no default_url is configured, so everything else
+# is rejected rather than proxied. Which store answers is decided by the path: the
+# log paths of a user go to the one, its metric paths to the other. Values are
+# rendered as JSON so a password containing YAML metacharacters cannot break the
+# document.
 #
-# The store files records per tenant, named by the AccountID and ProjectID request
-# headers. A user's headers pin the tenant it may reach: the platform's own writer
-# is pinned to the root tenant, and a machine token's entry takes the tenant from
-# the token, overriding whatever the machine sent.
+# The log store files records per tenant, named by the AccountID and ProjectID
+# request headers. A user's headers pin the tenant it may reach: the platform's own
+# writer is pinned to the root tenant, and a machine token's entry takes the tenant
+# from the token, overriding whatever the machine sent.
 users:
 {% for user in victorialogs_users %}
   - username: {{ user.username | to_json }}
@@ -18,6 +20,13 @@ users:
         url_prefix: "http://{{ victorialogs_container_name }}:{{ victorialogs_port }}/"
 {% if user.headers | default([]) | length > 0 %}
         headers: {{ user.headers | to_json }}
+{% endif %}
+{% if user.metrics_paths | default([]) | length > 0 %}
+
+      # what this account reads out of the metric store, which the charts of a
+      # deployment are drawn from
+      - src_paths: {{ user.metrics_paths | to_json }}
+        url_prefix: "http://{{ victorialogs_metrics_container_name }}:{{ victorialogs_metrics_port }}/"
 {% endif %}
 {% endfor %}
 {% if victorialogs_jwt_public_keys | length > 0 %}
@@ -39,4 +48,16 @@ users:
         headers:
           - "AccountID: {{ '{{' }}.LogsAccountID{{ '}}' }}"
           - "ProjectID: {{ '{{' }}.LogsProjectID{{ '}}' }}"
+{% if victorialogs_jwt_metrics_paths | length > 0 %}
+
+      # The same machines' host metrics. The metric store has no tenants, so the
+      # boundary is a label: extra_label is applied to everything the request
+      # carries and overwrites the label the machine sent, thus a machine cannot
+      # write into another tenant by relabelling itself. The value is the token's.
+      #
+      # The matched path is appended to the prefix, as it is above, so this names
+      # the host and the query argument only.
+      - src_paths: {{ victorialogs_jwt_metrics_paths | to_json }}
+        url_prefix: "http://{{ victorialogs_metrics_container_name }}:{{ victorialogs_metrics_port }}/?extra_label={{ '{{' }}.MetricsExtraLabels{{ '}}' }}"
+{% endif %}
 {% endif %}

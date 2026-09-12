@@ -341,6 +341,9 @@ resource "local_sensitive_file" "ansible_inventory" {
             username = "controller"
             password = var.victorialogs_search_password
             paths    = ["/select/.*"]
+            # what the charts of a deployment are drawn from, in the metric store
+            # behind the same proxy
+            metrics_paths = ["/api/v1/query_range"]
           },
           {
             username = "ingestion"

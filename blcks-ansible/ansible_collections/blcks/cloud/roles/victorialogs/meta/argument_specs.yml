@@ -43,7 +43,15 @@ argument_specs:
             required: true
             description: >-
               Regular expressions matched against the whole request path, e.g.
-              C(/select/.*) for querying and C(/insert/.*) for ingestion.
+              C(/select/.*) for querying and C(/insert/.*) for ingestion. These
+              reach the log store.
+          metrics_paths:
+            type: list
+            elements: str
+            required: false
+            description: >-
+              The same for the metric store, e.g. C(/api/v1/query_range) for the
+              charts of a deployment. Absent gives the account no metrics at all.
           headers:
             type: list
             elements: str
@@ -73,7 +81,17 @@ argument_specs:
         elements: str
         default:
           - "/insert/.*"
-        description: What a token may reach; writing, and nothing else, by default.
+        description: What a token may reach in the log store; writing, and nothing else, by default.
+      victorialogs_jwt_metrics_paths:
+        type: list
+        elements: str
+        default:
+          - "/api/v1/write"
+        description: >-
+          What a token may reach in the metric store. The store has no tenants of
+          its own, so vmauth applies the label the token carries to everything the
+          request holds, overwriting the one the machine sent. Empty routes no
+          metrics at all.
       victorialogs_tls_hostname:
         type: str
         required: true
@@ -151,6 +169,45 @@ argument_specs:
         description: >-
           Port caddy serves https on, and the port VictoriaLogs listens on
           inside the podman network.
+      victorialogs_metrics_image:
+        type: str
+        default: docker.io/victoriametrics/victoria-metrics:v1.149.0
+        description: >-
+          VictoriaMetrics image, pinned to an exact release for the reason the
+          VictoriaLogs one is: it owns the format of its own data directory.
+      victorialogs_metrics_container_name:
+        type: str
+        default: victoriametrics
+        description: >-
+          Name of the VictoriaMetrics container, which is also the name vmauth
+          reaches it under on the shared podman network.
+      victorialogs_metrics_port:
+        type: int
+        default: 8428
+        description: Port VictoriaMetrics listens on inside the podman network.
+      victorialogs_metrics_loopback_port:
+        type: int
+        default: 8429
+        description: >-
+          Host port the VictoriaMetrics container is published on, bound to
+          C(127.0.0.1) only. It skips vmauth and is therefore unauthenticated
+          access to every tenant's series; it is the vmui, gated by an ssh tunnel
+          to the host.
+      victorialogs_metrics_retention_period:
+        type: str
+        default: 35d
+        description: How long a series is kept before it is dropped.
+      victorialogs_metrics_max_disk_usage:
+        type: str
+        default: ""
+        description: >-
+          Cap on the disk space the metric storage may occupy (e.g. C(25GB)); the
+          oldest data goes once it is reached. Empty means uncapped.
+      victorialogs_metrics_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: Additional VictoriaMetrics command line flags, appended verbatim.
       victorialogs_loopback_port:
         type: int
         default: 9429

@@ -71,6 +71,17 @@
       register: victorialogs_storage_ownership
       changed_when: victorialogs_storage_ownership.stdout | length > 0
 
+    # Beside the logs rather than below them: the log storage engine owns every
+    # file under its own data path, so the metric store gets a directory of its
+    # own on the same volume.
+    - name: Ensure the metrics storage directory exists
+      ansible.builtin.file:
+        path: "{{ victorialogs_base_data_dir }}/metrics"
+        state: directory
+        owner: "{{ victorialogs_container_uid }}"
+        group: "{{ victorialogs_container_gid }}"
+        mode: "0750"
+
     # Group readable by the container account, which has to traverse the directory
     # to read the configuration mounted out of it.
     - name: Ensure the configuration directory exists
@@ -171,6 +182,34 @@
           }}
         volumes:
           - "{{ victorialogs_base_data_dir }}/data:/victoria-logs-data"
+        # the storage path is the only thing it writes, and that is a bind mount
+        read_only: true
+
+      # The metric store beside the log store, reached the same way: vmauth routes
+      # the metric paths of a user here, and its own port is on the loopback for
+      # the reason the log store's is - it authenticates nothing and answers for
+      # every tenant, so an ssh tunnel to this host is what gates it.
+      - name: "{{ victorialogs_metrics_container_name }}"
+        image: "{{ victorialogs_metrics_image }}"
+        ports:
+          - "127.0.0.1:{{ victorialogs_metrics_loopback_port }}:{{ victorialogs_metrics_port }}"
+        command: >-
+          {{
+            (
+              [
+                '-storageDataPath=/victoria-metrics-data',
+                '-httpListenAddr=:' ~ victorialogs_metrics_port,
+                '-retentionPeriod=' ~ victorialogs_metrics_retention_period,
+              ]
+              + (
+                ['-storage.maxDiskSpaceUsageBytes=' ~ victorialogs_metrics_max_disk_usage]
+                if victorialogs_metrics_max_disk_usage | length > 0 else []
+              )
+              + victorialogs_metrics_extra_args
+            ) | join(' ')
+          }}
+        volumes:
+          - "{{ victorialogs_base_data_dir }}/metrics:/victoria-metrics-data"
         # the storage path is the only thing it writes, and that is a bind mount
         read_only: true
 
