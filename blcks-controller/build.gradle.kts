@@ -155,6 +155,30 @@ application {
     mainClass = "de.solidblocks.cloud.backend.SolidblocksApplicationKt"
 }
 
+// What the controller states as its version (see `ControllerVersion`): the short commit hash, or
+// `VERSION` when the build was given one - the `dev:controller:build` mise task computes both. A
+// build that passes neither, an IDE build or a test, says `dev`.
+//
+// Gradle never asks git itself: the value arrives as a property, so no task in the `assemble` or
+// `check` chain runs a command (see CLAUDE.md). Deliberately not `project.version`, which would put
+// the value into every archive name - `distZip` is named `dist.zip` on purpose.
+val blcksVersion =
+    providers
+        .gradleProperty("blcksVersion")
+        .orElse(providers.environmentVariable("VERSION"))
+        .orElse("dev")
+
+// Stamped on every jar this module builds, `jar` (the one the distribution ships) and `bootJar`
+// alike. `ControllerVersion` reads it back from the manifest at runtime.
+tasks.withType<Jar>().configureEach {
+    manifest {
+        attributes(
+            "Implementation-Title" to "blcks-controller",
+            "Implementation-Version" to blcksVersion,
+        )
+    }
+}
+
 // The deliverable is always `dist.zip`, whatever the module is versioned - the same
 // name the example service under contrib/examples uses. Dropping the version also
 // takes it off the archive's single root directory, so the image has a stable path.

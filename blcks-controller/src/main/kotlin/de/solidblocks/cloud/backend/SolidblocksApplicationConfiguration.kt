@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend
 
 import de.solidblocks.caddy.CaddyConfiguration
+import de.solidblocks.cloud.backend.info.ControllerVersion
 import de.solidblocks.cloud.model.ModelConfiguration
 import de.solidblocks.core.CoreConfiguration
 import de.solidblocks.keycloak.KeycloakConfig
@@ -11,6 +12,7 @@ import de.solidblocks.s3.S3Configuration
 import de.solidblocks.victorialogs.VictoriaLogsConfiguration
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.scheduling.annotation.EnableScheduling
@@ -32,4 +34,11 @@ import org.springframework.scheduling.annotation.EnableScheduling
 )
 @EnableConfigurationProperties
 @ConfigurationPropertiesScan(basePackageClasses = [SolidblocksApplicationConfiguration::class])
-class SolidblocksApplicationConfiguration
+class SolidblocksApplicationConfiguration {
+    /**
+     * The revision this controller runs. A bean rather than a component, so that what reads the
+     * manifest stays in one place and a test can hand its consumers any version.
+     */
+    @Bean
+    fun controllerVersion() = ControllerVersion.fromManifest()
+}

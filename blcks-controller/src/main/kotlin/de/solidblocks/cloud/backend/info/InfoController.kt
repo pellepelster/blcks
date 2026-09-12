@@ -17,8 +17,9 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1")
 class InfoController(
     private val baseConfiguration: SolidblocksBaseConfiguration,
+    private val controllerVersion: ControllerVersion,
 ) {
     @Operation(operationId = "getInfo")
     @GetMapping(value = ["/info"], produces = [MediaType.APPLICATION_JSON_VALUE])
-    fun getInfo(): InfoResponse = InfoResponse(baseConfiguration.rootDomain)
+    fun getInfo(): InfoResponse = InfoResponse(baseConfiguration.rootDomain, controllerVersion.version)
 }
