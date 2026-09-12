@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupApplyJob
+import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
@@ -55,12 +56,16 @@ class ServerApplyJob(
      * An apply queued before the delete was asked for stands aside rather than provisioning the
      * machine a destroy is emptying.
      */
-    override fun skip(entity: EnvironmentServerEntity) =
-        applicationContext
-            .getBean(DeploymentService::class.java)
-            .deploymentsToDestroy(entity.id)
-            .takeIf { it.isNotEmpty() }
-            ?.let { "a deployment is being taken off the machine (${it.joinToString { deployment -> deployment.logText() }})" }
+    override fun turn(entity: EnvironmentServerEntity): JobTurn {
+        val leaving = applicationContext.getBean(DeploymentService::class.java).deploymentsToDestroy(entity.id)
+        if (leaving.isEmpty()) {
+            return JobTurn.Run
+        }
+
+        return JobTurn.StandAside(
+            "a deployment is being taken off the machine (${leaving.joinToString { deployment -> deployment.logText() }})",
+        )
+    }
 
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 

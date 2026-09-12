@@ -2,15 +2,15 @@ package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.hasJob
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.ServerStatus
-import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
@@ -43,14 +43,14 @@ class ServerDiffJobTest
                 )
 
             // nothing is going, so the diff runs
-            job.skip(fixture.server).shouldBeNull()
+            job.turn(fixture.server) shouldBe JobTurn.Run
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            job.skip(fixture.server).shouldNotBeNull()
+            job.turn(fixture.server).shouldBeInstanceOf<JobTurn.StandAside>()
 
             // and it picks up again on the tick after the destroy finished
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
-            job.skip(fixture.server).shouldBeNull()
+            job.turn(fixture.server) shouldBe JobTurn.Run
         }
 
         @Test

@@ -96,10 +96,13 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             return
         }
 
-        val standAside = skip(entity)
-        if (standAside != null) {
-            logger.info { "standing aside for ${entity.logText()}: $standAside" }
-            return
+        when (val turn = turn(entity)) {
+            is JobTurn.StandAside -> {
+                logger.info { "standing aside for ${entity.logText()}: ${turn.reason}" }
+                return
+            }
+
+            JobTurn.Run -> Unit
         }
 
         logger.info { "starting job for ${entity.logText()}" }
@@ -215,15 +218,16 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     open fun isRetired(entity: T): Boolean = entity is DeletableEntity && entity.deletionRequested != null
 
     /**
-     * Why this fire lets something else go first, or null to run. Unlike [isRetired] the job stays
-     * scheduled and picks up again on its next tick, so this is for a wait rather than for an end.
+     * Whether this fire runs or lets something else go first; see [JobTurn]. Unlike [isRetired]
+     * the job stays scheduled and picks up again on its next tick, so this is for a wait rather
+     * than for an end.
      *
      * It is read before the lock is taken, because a job that stands aside must not compete for
      * one: two jobs that share a lock and repeat on the same interval can fall into step, and the
      * one that fires inside the other's window then never wins it. The reason is logged, so it
      * says what is being waited for. The default stands aside for nothing.
      */
-    open fun skip(entity: T): String? = null
+    open fun turn(entity: T): JobTurn = JobTurn.Run
 
     /**
      * What this run excludes other runs from. The entity by default; a job that works on a machine

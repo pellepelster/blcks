@@ -6,6 +6,7 @@ import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
 import de.solidblocks.cloud.backend.Constants.jobName
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
+import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainerType
@@ -25,10 +26,9 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServicesRepository
 import io.kotest.matchers.collections.shouldContain
-import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -186,7 +186,7 @@ class DeploymentHealthCheckJobTest
 
             // The machine answers long before the rollout onto it is complete, thus a reading taken
             // now tells nothing about the service.
-            job.skip(fixture.deployment).shouldNotBeNull()
+            job.turn(fixture.deployment).shouldBeInstanceOf<JobTurn.StandAside>()
         }
 
         @Test
@@ -194,7 +194,7 @@ class DeploymentHealthCheckJobTest
             val fixture = deploy(modelTestbed)
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.idle)
 
-            job.skip(fixture.deployment).shouldBeNull()
+            job.turn(fixture.deployment) shouldBe JobTurn.Run
         }
 
         @Test
@@ -205,10 +205,10 @@ class DeploymentHealthCheckJobTest
             // A subsequent rollout, and a diff that fails, must not take the health of a service
             // that runs away.
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.working)
-            job.skip(fixture.deployment).shouldBeNull()
+            job.turn(fixture.deployment) shouldBe JobTurn.Run
 
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.error)
-            job.skip(fixture.deployment).shouldBeNull()
+            job.turn(fixture.deployment) shouldBe JobTurn.Run
         }
 
         @Test
@@ -216,13 +216,13 @@ class DeploymentHealthCheckJobTest
             val fixture = deploy(modelTestbed)
 
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.pending)
-            job.skip(fixture.deployment).shouldNotBeNull()
+            job.turn(fixture.deployment).shouldBeInstanceOf<JobTurn.StandAside>()
 
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.working)
-            job.skip(fixture.deployment).shouldNotBeNull()
+            job.turn(fixture.deployment).shouldBeInstanceOf<JobTurn.StandAside>()
 
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.error)
-            job.skip(fixture.deployment).shouldNotBeNull()
+            job.turn(fixture.deployment).shouldBeInstanceOf<JobTurn.StandAside>()
         }
 
         @Test
@@ -236,7 +236,7 @@ class DeploymentHealthCheckJobTest
 
             // A redeploy is a new deployment with a timeline of its own, and it gets a new machine.
             redeployed.id shouldNotBe fixture.deployment.id
-            job.skip(redeployed).shouldNotBeNull()
+            job.turn(redeployed).shouldBeInstanceOf<JobTurn.StandAside>()
         }
 
         @Test

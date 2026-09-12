@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupDiffJob
+import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
@@ -40,12 +41,16 @@ class ServerDiffJob(
      * the lock every time and starve it. The diff has nothing to add while a deployment is going
      * anyway, and resumes on the tick after the last one is gone.
      */
-    override fun skip(entity: EnvironmentServerEntity) =
-        applicationContext
-            .getBean(DeploymentService::class.java)
-            .deploymentsToDestroy(entity.id)
-            .takeIf { it.isNotEmpty() }
-            ?.let { "a deployment is being taken off the machine (${it.joinToString { deployment -> deployment.logText() }})" }
+    override fun turn(entity: EnvironmentServerEntity): JobTurn {
+        val leaving = applicationContext.getBean(DeploymentService::class.java).deploymentsToDestroy(entity.id)
+        if (leaving.isEmpty()) {
+            return JobTurn.Run
+        }
+
+        return JobTurn.StandAside(
+            "a deployment is being taken off the machine (${leaving.joinToString { deployment -> deployment.logText() }})",
+        )
+    }
 
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 

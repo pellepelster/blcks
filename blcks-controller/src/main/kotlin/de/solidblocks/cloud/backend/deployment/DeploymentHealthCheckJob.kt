@@ -6,6 +6,7 @@ import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.controller.jobs.JobInterruptedException
+import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.DeploymentUnreachableException
@@ -68,8 +69,12 @@ class DeploymentHealthCheckJob(
      * A redeploy is a new deployment with a timeline of its own, thus it waits for its own first
      * rollout. This is correct, because a redeploy gets a new machine.
      */
-    override fun skip(entity: DeploymentEntity) =
-        "the first rollout is not complete".takeUnless { entityStatusService.wasEver(entity, DeploymentStatus.idle) }
+    override fun turn(entity: DeploymentEntity): JobTurn =
+        if (entityStatusService.wasEver(entity, DeploymentStatus.idle)) {
+            JobTurn.Run
+        } else {
+            JobTurn.StandAside("the first rollout is not complete")
+        }
 
     override fun healthCheck(
         entity: DeploymentEntity,

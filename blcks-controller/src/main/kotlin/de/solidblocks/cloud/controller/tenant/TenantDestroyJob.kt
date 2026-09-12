@@ -39,18 +39,17 @@ class TenantDestroyJob(
     }
 
     /**
-     * Retired by nothing the row says, unlike every other destroy job. `deleted` on a tenant means
-     * the wipe removed its data and left the rows, so the run that reads it is the one that has the
-     * purge left to do. What retires this job is the purge taking the row: [BaseEntityJob.execute]
+     * Retired only by a withdrawn request. The job is made for a tenant whose delete was asked
+     * for, so a row without the request is one where it was withdrawn by hand, and there is
+     * nothing left for this job to advance; a new request schedules it again
+     * ([TenantService.requestDeletion]).
+     *
+     * Not by `deleted`, unlike every other destroy job: on a tenant it means the wipe removed the
+     * data and left the rows, so the run that reads it is the one that has the purge left to do.
+     * Past that, what retires this job is the purge taking the row: [BaseEntityJob.execute]
      * deletes a job whose entity is gone.
      */
-    override fun isRetired(entity: TenantEntity) = false
-
-    /**
-     * Stands aside for a tenant nobody asked to delete. The job is only made for one that was
-     * asked for, so this is the case where the request was withdrawn by hand.
-     */
-    override fun skip(entity: TenantEntity) = if (entity.deletionRequested == null) "no delete was requested" else null
+    override fun isRetired(entity: TenantEntity) = entity.deletionRequested == null
 
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 
