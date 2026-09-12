@@ -36,6 +36,8 @@ import java.util.UUID
 class AnsibleRolesProvisionerTest {
     private val serverId = ServerId(UUID.randomUUID())
 
+    private val ansible = Ansible()
+
     private val vm =
         LibvirtVm(
             "server1",
@@ -49,6 +51,9 @@ class AnsibleRolesProvisionerTest {
         )
 
     private val applied = listOf(CommonRole(), StorageRole(volumeDevice = "/dev/vdb"))
+
+    /** The markers a run of [roles] leaves, as the provisioner computes them to compare. */
+    private fun expected(roles: List<TypedRole>) = RoleMarkers.of(roles, ansible.roleContent)
 
     /**
      * Stands in for the machine's own provider: a runtime when the machine is there, null when it
@@ -145,14 +150,14 @@ class AnsibleRolesProvisionerTest {
                 } else {
                     TestProvisionerContext(providers, attributes)
                 }
-            val diff = AnsibleRolesProvisioner(Ansible(), markers).diff(resource, context)
+            val diff = AnsibleRolesProvisioner(ansible, markers).diff(resource, context)
             diff.shouldBeInstanceOf<Success<ResourceDiff>>()
             diff.data
         }
 
     @Test
     fun `a machine carrying the markers of the roles being applied is up to date`() {
-        val diff = diffFor(PreviousRun.SUCCEEDED, markers = Markers(RoleMarkers.of(applied)))
+        val diff = diffFor(PreviousRun.SUCCEEDED, markers = Markers(expected(applied)))
 
         diff.status shouldBe ResourceDiffStatus.up_to_date
         diff.changes.shouldBeEmpty()
@@ -171,7 +176,7 @@ class AnsibleRolesProvisionerTest {
 
     @Test
     fun `a role the machine does not carry a marker for has changes`() {
-        val partial = RoleMarkers.of(listOf(CommonRole()))
+        val partial = expected(listOf(CommonRole()))
 
         diffFor(PreviousRun.SUCCEEDED, markers = Markers(partial)).status shouldBe ResourceDiffStatus.has_changes
     }
@@ -179,7 +184,7 @@ class AnsibleRolesProvisionerTest {
     /** What a rotated password or a changed port comes to: the same roles, applied differently. */
     @Test
     fun `roles whose inputs changed since they were applied have changes`() {
-        val ranWith = RoleMarkers.of(listOf(CommonRole(), StorageRole(volumeDevice = "/dev/vdc")))
+        val ranWith = expected(listOf(CommonRole(), StorageRole(volumeDevice = "/dev/vdc")))
 
         diffFor(PreviousRun.SUCCEEDED, markers = Markers(ranWith)).status shouldBe ResourceDiffStatus.has_changes
     }
@@ -190,7 +195,7 @@ class AnsibleRolesProvisionerTest {
      */
     @Test
     fun `a failed previous run means changes, whatever the machine carries`() {
-        diffFor(PreviousRun.FAILED, markers = Markers(RoleMarkers.of(applied))).status shouldBe ResourceDiffStatus.has_changes
+        diffFor(PreviousRun.FAILED, markers = Markers(expected(applied))).status shouldBe ResourceDiffStatus.has_changes
         diffFor(PreviousRun.FAILED).status shouldBe ResourceDiffStatus.has_changes
     }
 
@@ -219,7 +224,7 @@ class AnsibleRolesProvisionerTest {
                     listOf(PreviousRun.SUCCEEDED),
                 )
 
-            val diff = AnsibleRolesProvisioner(Ansible(), foreignMachine).diff(resource, context)
+            val diff = AnsibleRolesProvisioner(ansible, foreignMachine).diff(resource, context)
 
             diff
                 .shouldBeInstanceOf<Error<ResourceDiff>>()
@@ -251,7 +256,7 @@ class AnsibleRolesProvisionerTest {
 
     @Test
     fun `the markers are read over a session pinned to the machine's own identity`() {
-        val markers = Markers(RoleMarkers.of(applied))
+        val markers = Markers(expected(applied))
 
         diffFor(PreviousRun.SUCCEEDED, markers = markers)
 
@@ -266,7 +271,7 @@ class AnsibleRolesProvisionerTest {
      */
     @Test
     fun `a machine with a pending change has changes, whatever it carries`() {
-        val markers = Markers(RoleMarkers.of(applied))
+        val markers = Markers(expected(applied))
 
         diffFor(PreviousRun.SUCCEEDED, machineHasPendingChange = true, markers = markers).status shouldBe
             ResourceDiffStatus.has_changes
@@ -298,7 +303,7 @@ class AnsibleRolesProvisionerTest {
                     listOf(PreviousRun.SUCCEEDED),
                 )
 
-            val diff = AnsibleRolesProvisioner(Ansible(), Markers(emptyMap())).diff(resource, context)
+            val diff = AnsibleRolesProvisioner(ansible, Markers(emptyMap())).diff(resource, context)
 
             diff.shouldBeInstanceOf<Success<ResourceDiff>>().data.status shouldBe ResourceDiffStatus.has_changes
         }
@@ -314,7 +319,7 @@ class AnsibleRolesProvisionerTest {
                     throw RuntimeException("no storage volume to mount")
                 }
 
-            val result = AnsibleRolesProvisioner(Ansible(), unreachable).apply(resource, TestProvisionerContext(emptyList()))
+            val result = AnsibleRolesProvisioner(ansible, unreachable).apply(resource, TestProvisionerContext(emptyList()))
 
             result
                 .shouldBeInstanceOf<Error<AnsibleRolesRuntime>>()
@@ -325,7 +330,7 @@ class AnsibleRolesProvisionerTest {
     @Test
     fun `lookup returns null`() {
         runBlocking {
-            AnsibleRolesProvisioner(Ansible(), unreachable)
+            AnsibleRolesProvisioner(ansible, unreachable)
                 .lookup(AnsibleRolesLookup("server1-machine-ansible-roles"), TestLookupContext)
                 .shouldBeNull()
         }
@@ -334,14 +339,14 @@ class AnsibleRolesProvisionerTest {
     /** The lookup finds nothing, so a destroy over a group has to ask rather than skip. */
     @Test
     fun `is asked to destroy without a lookup`() {
-        AnsibleRolesProvisioner(Ansible(), unreachable).destroysWithoutLookup shouldBe true
+        AnsibleRolesProvisioner(ansible, unreachable).destroysWithoutLookup shouldBe true
     }
 
     @Test
     fun `a lookup that carries no resource cannot be destroyed`() {
         runBlocking {
             val destroyed =
-                AnsibleRolesProvisioner(Ansible(), unreachable)
+                AnsibleRolesProvisioner(ansible, unreachable)
                     .destroy(AnsibleRolesLookup("server1-machine-ansible-roles"), TestProvisionerContext(emptyList()))
 
             destroyed shouldBe false
@@ -360,7 +365,7 @@ class AnsibleRolesProvisionerTest {
                 }
             val context = TestProvisionerContext(listOf(VmLookup(null), Secrets))
 
-            val destroyed = AnsibleRolesProvisioner(Ansible(), unreachable).destroy(resource.asLookup(), context)
+            val destroyed = AnsibleRolesProvisioner(ansible, unreachable).destroy(resource.asLookup(), context)
 
             destroyed shouldBe true
             // there is no machine to run against, so the roles are never even assembled
@@ -385,7 +390,7 @@ class AnsibleRolesProvisionerTest {
                 }
             val context = TestProvisionerContext(listOf(VmLookup(null), Secrets))
 
-            val destroyed = AnsibleRolesProvisioner(Ansible(), unreachable).destroy(resource.asLookup(), context)
+            val destroyed = AnsibleRolesProvisioner(ansible, unreachable).destroy(resource.asLookup(), context)
 
             destroyed shouldBe false
             // nothing to run against, so nothing is assembled; the decision is the resource's
@@ -402,7 +407,7 @@ class AnsibleRolesProvisionerTest {
                 }
             val context = TestProvisionerContext(listOf(VmLookup(LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4)), Secrets))
 
-            AnsibleRolesProvisioner(Ansible(), unreachable).destroy(resource.asLookup(), context) shouldBe false
+            AnsibleRolesProvisioner(ansible, unreachable).destroy(resource.asLookup(), context) shouldBe false
         }
     }
 }

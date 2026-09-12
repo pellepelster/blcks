@@ -164,7 +164,7 @@ class AnsibleRolesProvisioner(
         return MarkerOutcome.Known(
             when {
                 markers.isEmpty() -> missing
-                markers != RoleMarkers.of(roles) -> has_changes
+                markers != RoleMarkers.of(roles, ansible.roleContent) -> has_changes
                 else -> up_to_date
             },
         )
