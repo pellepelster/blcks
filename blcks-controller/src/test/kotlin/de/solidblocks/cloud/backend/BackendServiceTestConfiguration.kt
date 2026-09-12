@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
+import de.solidblocks.cloud.backend.info.ControllerVersion
 import de.solidblocks.cloud.backend.s3.TenantStorageManager
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.jobs.JobsContextConfiguration
@@ -104,6 +105,11 @@ class BackendServiceTestConfiguration {
      */
     @Bean
     fun jobsBeforeSchemaCleanup(jobManager: JobManager) = BeforeSchemaCleanup { jobManager.cancelAndRemoveAllJobs() }
+
+    // The application configuration that declares it is excluded above; the info controller
+    // that the scan brings in still asks for one. What an unstamped build reports, see [ControllerVersion].
+    @Bean
+    fun controllerVersion() = ControllerVersion(ControllerVersion.DEV)
 
     @Bean
     fun keycloakManager(): KeycloakManager {
