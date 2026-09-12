@@ -239,7 +239,9 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
   `-PblcksVersion`, and `dev:cli:build` stamps the same value over `-ldflags`. No task in the `assemble` or `check`
   chain asks git.
 - Gradle writes it into `Implementation-Version` of every jar of `blcks-controller`. `ControllerVersion` reads it back
-  from that manifest, and `/api/v1/info` answers it. `blcks-cli version` prints the CLI's own.
+  from that manifest, `/api/v1/info` answers it, and every start states it in the log - a deployed environment runs the
+  image tagged `latest`, so the log is the only place that says what the container holds. `blcks-cli version` prints
+  the CLI's own.
 - A build that is given no revision reports `dev`: an IDE build, `bootRun`, a test, and `dev:cli:build:host`.
 - `publish:ecr:dev` and `publish:ecr:prod` tag the image with the same value, so the tag and the version the image
   answers with are one string.

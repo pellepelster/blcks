@@ -1,5 +1,9 @@
 package de.solidblocks.cloud.backend.info
 
+import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.boot.context.event.ApplicationReadyEvent
+import org.springframework.context.event.EventListener
+
 /**
  * The revision this controller was built from: the short commit hash, or the `VERSION` the build was
  * given. [DEV] when the classes did not come from a stamped jar - an IDE build, `bootRun`, or a
@@ -10,7 +14,18 @@ package de.solidblocks.cloud.backend.info
 data class ControllerVersion(
     val version: String,
 ) {
+    /**
+     * States the revision in the log of every start. A deployed environment runs the image tagged
+     * `latest`, so the log is the only place that says which revision the container actually holds.
+     */
+    @EventListener(ApplicationReadyEvent::class)
+    fun logVersion() {
+        logger.info { "controller version $version" }
+    }
+
     companion object {
+        private val logger = KotlinLogging.logger {}
+
         /** What an unstamped build reports. Also the default of the gradle property that stamps. */
         const val DEV = "dev"
 
