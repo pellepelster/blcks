@@ -275,10 +275,20 @@ run = "mise run publish:ecr:dev -- blcks-keycloak keycloak_repository_url"
 description = "Push blcks-keycloak to the prod ECR repository"
 run = "mise run publish:ecr:prod -- blcks-keycloak keycloak_repository_url"
 
-[tasks."dev:frontend:build"]
-description = "Production build of the Angular frontend"
+# One build task per deployed environment: the angular configuration picks the
+# environment file (see `fileReplacements` in angular.json), which is where the
+# console learns its keycloak and api hosts. `dev:controller:build` bakes whatever
+# the last build left in `blcks-frontend/dist` into the image, so the build must
+# match the environment the image is published to.
+[tasks."dev:frontend:build:dev"]
+description = "Production build of the Angular frontend for the dev environment"
 dir = "{{config_root}}/blcks-frontend"
 run = "npm run build -- --configuration production,dev"
+
+[tasks."dev:frontend:build:prod"]
+description = "Production build of the Angular frontend for the prod environment"
+dir = "{{config_root}}/blcks-frontend"
+run = "npm run build -- --configuration production"
 
 [tasks."dev:cli:build:host"]
 description = "Build the connect CLI for the host platform"
@@ -369,7 +379,7 @@ run = "mise run publish:ecr:prod -- blcks-controller controller_repository_url"
 [tasks."env:dev:publish"]
 description = "Build and push all images to the dev environment"
 run = [
-    "mise run dev:frontend:build",
+    "mise run dev:frontend:build:dev",
     "mise run dev:controller:build",
     "mise run dev:keycloak:build",
     "mise run dev:keycloak:publish:dev",
@@ -379,7 +389,7 @@ run = [
 [tasks."env:prod:publish"]
 description = "Build and push all images to the prod environment"
 run = [
-    "mise run dev:frontend:build",
+    "mise run dev:frontend:build:prod",
     "mise run dev:controller:build",
     "mise run dev:keycloak:build",
     "mise run dev:keycloak:publish:prod",
