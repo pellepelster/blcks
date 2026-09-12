@@ -3,6 +3,9 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone
 import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.controller.jobs.DeletionDecision
+import de.solidblocks.cloud.controller.jobs.DeletionDecision.Hold
+import de.solidblocks.cloud.controller.jobs.DeletionDecision.Proceed
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestReadResult
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -36,7 +39,7 @@ class PostgresqlFinalBackupCheck(
     private val logger = KotlinLogging.logger {}
 
     /**
-     * What keeps [deployment] from being recorded as deleted, or null when nothing does.
+     * Whether [deployment] may be recorded as deleted.
      *
      * A deployment that never had a server wrote nothing anywhere and is not held. One with a
      * server is held while the server cannot be asked, while its instance directory holds a
@@ -44,18 +47,18 @@ class PostgresqlFinalBackupCheck(
      * and while the repository cannot be read. An instance directory without a cluster is a deploy
      * that never got as far as `initdb`, and has nothing to back up.
      */
-    fun hold(deployment: DeploymentEntity): String? {
-        val server = deployment.server ?: return null
+    fun decide(deployment: DeploymentEntity): DeletionDecision {
+        val server = deployment.server ?: return Proceed
         val requestedAt =
             deployment.deletionRequested
-                ?: return "no delete was requested for it, so there is no final backup to look for"
+                ?: return Hold("no delete was requested for it, so there is no final backup to look for")
 
         val view =
             serverService.get(server.id, adminPermissions())
-                ?: return "it references ${server.logText()}, which is not there, so its final backup cannot be confirmed"
+                ?: return Hold("it references ${server.logText()}, which is not there, so its final backup cannot be confirmed")
         val access =
             serverService.sshAccess(view.server)
-                ?: return "${server.logText()} cannot be reached over ssh to confirm its final backup"
+                ?: return Hold("${server.logText()} cannot be reached over ssh to confirm its final backup")
 
         val clusterPresent =
             try {
@@ -74,7 +77,7 @@ class PostgresqlFinalBackupCheck(
                 }
             } catch (e: Exception) {
                 logger.warn(e) { "${deployment.logText()} could not be asked whether its cluster's data is there" }
-                return "${server.logText()} did not answer whether the cluster's data is there"
+                return Hold("${server.logText()} did not answer whether the cluster's data is there")
             }
 
         return decide(clusterPresent, requestedAt, pgbackrestInfo.readNow(deployment))
@@ -107,8 +110,8 @@ class PostgresqlFinalBackupCheck(
         }
 
         /**
-         * The decision, from what the server and the repository said: null lets the delete go on,
-         * a reason holds it. Here without the ssh, so the cases can be read and tested as a table.
+         * The decision, from what the server and the repository said. Here without the ssh, so
+         * the cases can be read and tested as a table.
          *
          * [requestedAt] is compared against the backup's own stop time, which the server's clock
          * wrote. A server whose clock runs behind holds its delete until a backup reads as later;
@@ -119,17 +122,17 @@ class PostgresqlFinalBackupCheck(
             clusterPresent: Boolean,
             requestedAt: Instant,
             repository: PgbackrestReadResult,
-        ): String? {
+        ): DeletionDecision {
             if (!clusterPresent) {
-                return null
+                return Proceed
             }
 
             return when (repository) {
                 is PgbackrestReadResult.NoMachine ->
-                    "its cluster's data is there, but its server cannot be asked for the final backup"
+                    Hold("its cluster's data is there, but its server cannot be asked for the final backup")
 
                 is PgbackrestReadResult.NotAnswered ->
-                    "its cluster's data is there, but its server did not answer for the final backup"
+                    Hold("its cluster's data is there, but its server did not answer for the final backup")
 
                 is PgbackrestReadResult.Repository -> {
                     val stanza = repository.stanza
@@ -138,18 +141,20 @@ class PostgresqlFinalBackupCheck(
 
                     when {
                         !stanza.status.readable ->
-                            "its cluster's data is there, but the backup repository cannot be read (code ${stanza.status.code})"
+                            Hold("its cluster's data is there, but the backup repository cannot be read (code ${stanza.status.code})")
 
                         stanza.status.backupRunning ->
-                            "a backup of its cluster is still running"
+                            Hold("a backup of its cluster is still running")
 
                         final.isEmpty() ->
-                            "its cluster's data is there, but the repository holds no full backup taken since the delete " +
-                                "was requested at $requestedAt (${stanza.backups.size} backup(s)" +
-                                (stanza.backups.lastOrNull()?.let { ", newest '${it.label}' stopped at ${it.stopped}" } ?: "") +
-                                ")"
+                            Hold(
+                                "its cluster's data is there, but the repository holds no full backup taken since the delete " +
+                                    "was requested at $requestedAt (${stanza.backups.size} backup(s)" +
+                                    (stanza.backups.lastOrNull()?.let { ", newest '${it.label}' stopped at ${it.stopped}" } ?: "") +
+                                    ")",
+                            )
 
-                        else -> null
+                        else -> Proceed
                     }
                 }
             }

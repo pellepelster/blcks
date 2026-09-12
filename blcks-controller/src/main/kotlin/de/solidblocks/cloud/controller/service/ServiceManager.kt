@@ -9,6 +9,7 @@ import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
+import de.solidblocks.cloud.controller.jobs.DeletionDecision
 import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
@@ -115,18 +116,18 @@ interface ServiceManager {
     }
 
     /**
-     * What still keeps [deployment] from being recorded as deleted once its resources are taken
-     * down, or null when nothing does. Asked by the destroy job after a removal that went through
+     * Whether [deployment] may be recorded as deleted once its resources are taken down; see
+     * [DeletionDecision]. Asked by the destroy job after a removal that went through
      * and before the deployment is marked deleted, which is what starts the destroy of its
      * machine and the volume the data lives on.
      *
      * A type whose removal secures data answers here whether it really did, from a source of its
      * own rather than from the run's exit code: a database confirms its final backup in the
      * repository. A hold fails the run, is written to the activity log, and is asked again on the
-     * next run of the destroy job. Nothing by default: a type that keeps no data has nothing to
-     * confirm.
+     * next run of the destroy job. [DeletionDecision.Proceed] by default: a type that keeps no
+     * data has nothing to confirm.
      */
-    fun deletionHold(deployment: DeploymentEntity): String? = null
+    fun deletionHold(deployment: DeploymentEntity): DeletionDecision = DeletionDecision.Proceed
 
     fun validateStep(
         stepId: String,

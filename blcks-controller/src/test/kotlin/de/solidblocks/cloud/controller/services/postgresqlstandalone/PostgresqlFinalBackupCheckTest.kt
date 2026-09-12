@@ -1,14 +1,15 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
+import de.solidblocks.cloud.controller.jobs.DeletionDecision.Hold
+import de.solidblocks.cloud.controller.jobs.DeletionDecision.Proceed
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestBackup
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestReadResult
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestStanza
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestStatus
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
@@ -52,24 +53,24 @@ class PostgresqlFinalBackupCheckTest {
     /** An instance that never got as far as initdb wrote nothing worth a backup, whatever the repository says. */
     @Test
     fun `no cluster data means nothing to hold, whatever the repository says`() {
-        PostgresqlFinalBackupCheck.decide(false, requestedAt, PgbackrestReadResult.NoMachine).shouldBeNull()
-        PostgresqlFinalBackupCheck.decide(false, requestedAt, PgbackrestReadResult.NotAnswered("down")).shouldBeNull()
-        PostgresqlFinalBackupCheck.decide(false, requestedAt, repository(code = 1)).shouldBeNull()
+        PostgresqlFinalBackupCheck.decide(false, requestedAt, PgbackrestReadResult.NoMachine) shouldBe Proceed
+        PostgresqlFinalBackupCheck.decide(false, requestedAt, PgbackrestReadResult.NotAnswered("down")) shouldBe Proceed
+        PostgresqlFinalBackupCheck.decide(false, requestedAt, repository(code = 1)) shouldBe Proceed
     }
 
     @Test
     fun `a full backup taken since the request lets the delete go on`() {
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest, finalBackup)).shouldBeNull()
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest, finalBackup)) shouldBe Proceed
         // exactly at the request is since the request
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(backup("x", stoppedAt = requestedAt))).shouldBeNull()
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(backup("x", stoppedAt = requestedAt))) shouldBe Proceed
     }
 
     @Test
     fun `only a backup from before the request holds the delete and names what it found`() {
-        val hold = PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest)).shouldNotBeNull()
+        val hold = PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest)).shouldBeInstanceOf<Hold>()
 
-        hold shouldContain "no full backup taken since"
-        hold shouldContain "20260909-020000F"
+        hold.reason shouldContain "no full backup taken since"
+        hold.reason shouldContain "20260909-020000F"
     }
 
     /** The final backup is a full one so it stands on its own; an incremental since the request is not it. */
@@ -78,27 +79,29 @@ class PostgresqlFinalBackupCheckTest {
         val incremental = backup("20260909-200500I", type = "incr", stoppedAt = requestedAt.plusSeconds(300))
         val failed = backup("20260909-200500F", stoppedAt = requestedAt.plusSeconds(300), error = true)
 
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest, incremental)).shouldNotBeNull()
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest, failed)).shouldNotBeNull()
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest, incremental)).shouldBeInstanceOf<Hold>()
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest, failed)).shouldBeInstanceOf<Hold>()
     }
 
     @Test
     fun `a repository that cannot be read, a running backup or a silent server holds the delete`() {
         PostgresqlFinalBackupCheck
             .decide(true, requestedAt, repository(finalBackup, code = 99))
-            .shouldNotBeNull() shouldContain "cannot be read"
+            .shouldBeInstanceOf<Hold>()
+            .reason shouldContain "cannot be read"
         PostgresqlFinalBackupCheck
             .decide(true, requestedAt, repository(finalBackup, backupRunning = true))
-            .shouldNotBeNull() shouldContain "still running"
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, PgbackrestReadResult.NoMachine).shouldNotBeNull()
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, PgbackrestReadResult.NotAnswered("down")).shouldNotBeNull()
+            .shouldBeInstanceOf<Hold>()
+            .reason shouldContain "still running"
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, PgbackrestReadResult.NoMachine).shouldBeInstanceOf<Hold>()
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, PgbackrestReadResult.NotAnswered("down")).shouldBeInstanceOf<Hold>()
     }
 
     /** A stanza that was never created, or holds nothing, over a cluster that is there is data without a backup. */
     @Test
     fun `a stanza without backups over cluster data holds the delete`() {
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(code = 1)).shouldNotBeNull()
-        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(code = 2)).shouldNotBeNull()
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(code = 1)).shouldBeInstanceOf<Hold>()
+        PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(code = 2)).shouldBeInstanceOf<Hold>()
     }
 
     @Test

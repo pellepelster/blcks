@@ -18,6 +18,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.BaseEntityJob
+import de.solidblocks.cloud.controller.jobs.DeletionDecision
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
 import de.solidblocks.cloud.controller.provisioner.AnsibleTarget
@@ -655,10 +656,10 @@ class DeploymentService(
     }
 
     /**
-     * What keeps [deployment] from being marked deleted after its resources went, as its type's
-     * manager sees it; see [ServiceManager.deletionHold]. Null when nothing does.
+     * Whether [deployment] may be marked deleted after its resources went, as its type's manager
+     * sees it; see [ServiceManager.deletionHold].
      */
-    fun deletionHold(deployment: DeploymentEntity): String? {
+    fun deletionHold(deployment: DeploymentEntity): DeletionDecision {
         val manager =
             serviceManagerRegistry.byType(deployment.service.type)
                 ?: throw IllegalStateException("no manager for service type '${deployment.service.type}'")

@@ -836,7 +836,7 @@ class PostgresqlStandaloneService(
      * [PostgresqlFinalBackupCheck]. The volume is the last copy of the data once the machine goes,
      * and marking the deployment deleted is what lets it go.
      */
-    override fun deletionHold(deployment: DeploymentEntity) = finalBackupCheck.hold(deployment)
+    override fun deletionHold(deployment: DeploymentEntity) = finalBackupCheck.decide(deployment)
 
     override val supportsHealthCheck = true
 

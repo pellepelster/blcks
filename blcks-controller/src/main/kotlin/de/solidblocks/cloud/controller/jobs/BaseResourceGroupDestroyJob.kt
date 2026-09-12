@@ -68,18 +68,18 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
     override fun isRetired(entity: T) = entity is DeletableEntity && entity.deleted != null
 
     /**
-     * What still keeps the entity from being recorded as removed once every resource that could
-     * be destroyed is gone, or null when nothing does. Asked after a removal that went through and
+     * Whether the entity may be recorded as removed once every resource that could be destroyed
+     * is gone; see [DeletionDecision]. Asked after a removal that went through and
      * before [afterDestroy], so a subclass can confirm from a source of its own that the removal
      * did what it had to, a final backup say, before the record that starts the next destroy is
      * written. A hold fails the run, is written to the activity log, and is asked again on the
-     * next run. Nothing by default.
+     * next run. [DeletionDecision.Proceed] by default.
      */
-    open fun holdAfterDestroy(entity: T): String? = null
+    open fun holdAfterDestroy(entity: T): DeletionDecision = DeletionDecision.Proceed
 
     /**
-     * Called once every resource that could be destroyed is gone and [holdAfterDestroy] holds
-     * nothing back; [skipped] names the ones that could not be, so a subclass can record what
+     * Called once every resource that could be destroyed is gone and [holdAfterDestroy] says
+     * proceed; [skipped] names the ones that could not be, so a subclass can record what
      * stays behind. Not called for a run that failed.
      */
     open fun afterDestroy(
@@ -138,11 +138,14 @@ abstract class BaseResourceGroupDestroyJob<T, ID, RESOURCE, S>(
             }
 
         checkInterrupted("holdAfterDestroy")
-        val hold = holdAfterDestroy(entity)
-        if (hold != null) {
-            logger.warn { "${entity.logText()} is not recorded as removed: $hold" }
-            activityLogService.log(entity, ActivityLogSeverity.warning, "not recorded as removed: $hold")
-            return errorStatus
+        when (val decision = holdAfterDestroy(entity)) {
+            is DeletionDecision.Hold -> {
+                logger.warn { "${entity.logText()} is not recorded as removed: ${decision.reason}" }
+                activityLogService.log(entity, ActivityLogSeverity.warning, "not recorded as removed: ${decision.reason}")
+                return errorStatus
+            }
+
+            DeletionDecision.Proceed -> Unit
         }
 
         checkInterrupted("afterDestroy")
