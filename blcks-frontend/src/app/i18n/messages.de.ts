@@ -760,7 +760,7 @@ export const de: Messages = {
       chooseServerType: 'Servertyp wählen',
       submit: 'Version {version} ausrollen',
       submitting: 'Wird ausgerollt…',
-      deployed: 'Version {version} ist auf dem Weg nach {environment}.',
+      deployed: 'Version {version} ist auf dem Weg in die Umgebung {environment}.',
       failed: 'Der Rollout ist fehlgeschlagen.',
       allDeployments: 'Zu den Rollouts',
     },

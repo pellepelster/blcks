@@ -181,7 +181,7 @@ describe('ServiceDeploy', () => {
 
     created[0].flush(deployment('prod', 5));
     fixture.detectChanges();
-    expect(el.textContent).toContain('Version 5 is on its way to prod');
+    expect(el.textContent).toContain('Version 5 is on its way to environment prod');
   });
 
   it('asks for a server type where the service has never run, and brings it', () => {
