@@ -158,8 +158,10 @@ export const en = {
     loginText: 'Log in if you already have an account.',
   },
   home: {
-    // Fallback only - the page is titled after the tenant once whoami answers.
+    // Fallback only - the page is titled with `tenantTitle` once whoami answers.
     title: 'Account',
+    /** The heading once the tenant is known; `name` is the tenant name. */
+    tenantTitle: 'Account {name}',
     // Names the three things the page lists, in the order a reader meets them. The
     // environment limit stays out of it: the backend owns it
     // (`solidblocks.limits.environments-per-tenant`), and a number repeated here would drift

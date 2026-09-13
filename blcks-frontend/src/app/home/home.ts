@@ -13,8 +13,15 @@ import { ServiceListOverview } from '../services/service-list-overview/service-l
   templateUrl: './home.html',
 })
 export class Home {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
   private readonly whoami = inject(Whoami);
 
-  protected readonly title = computed(() => this.whoami.tenant() ?? this.t().home.title);
+  /** `Account <tenant>` once whoami answers, the plain fallback before. */
+  protected readonly title = computed(() => {
+    const tenant = this.whoami.tenant();
+    return tenant
+      ? this.translations.format(this.t().home.tenantTitle, { name: tenant })
+      : this.t().home.title;
+  });
 }

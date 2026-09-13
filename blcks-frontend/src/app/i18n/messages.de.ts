@@ -130,6 +130,7 @@ export const de: Messages = {
   },
   home: {
     title: 'Konto',
+    tenantTitle: 'Konto {name}',
     subtitle:
       'Beginne mit einem Service, der beschreibt, was du laufen lassen willst. Lege eine Umgebung an, in der es läuft. Ein Deployment bringt dann eine Version dieses Services in die Umgebung und hält sie in Betrieb.',
   },
