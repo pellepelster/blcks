@@ -218,6 +218,26 @@ describe('ServiceDeploy', () => {
     });
   });
 
+  // the description says what a provider is in the words a tenant knows; a provider without one
+  // is named alone
+  it('labels a group with the provider description where the provider has one', () => {
+    const el = open([deployment('prod', 3)]);
+
+    choose(el, 'dev');
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/server-types'))
+      .flush([
+        { ...serverType('type-1', 'cx22', 'hetzner'), providerDescription: 'Hetzner, Falkenstein' },
+        serverType('type-2', 'small', 'libvirt-lab', 1, 2048),
+      ]);
+    fixture.detectChanges();
+
+    expect([...el.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
+      'hetzner - Hetzner, Falkenstein',
+      'libvirt-lab',
+    ]);
+  });
+
   // a type's name only says what it is within its provider: two of them have a 'small'
   it('groups the server types under the provider they come from', () => {
     const el = open([deployment('prod', 3)]);

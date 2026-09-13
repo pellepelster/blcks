@@ -78,7 +78,7 @@
           >
             <option value="">{{ t().services.deploy.chooseServerType }}</option>
             @for (group of serverTypeGroups(); track group.provider) {
-              <optgroup [label]="group.provider">
+              <optgroup [label]="group.label">
                 @for (serverType of group.types; track serverType.id) {
                   <option [value]="serverType.id">{{ serverTypeLabel(serverType) }}</option>
                 }
