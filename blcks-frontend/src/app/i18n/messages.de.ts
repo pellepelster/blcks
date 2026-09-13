@@ -684,8 +684,8 @@ export const de: Messages = {
       action: 'Neuer Service',
     },
     wizard: {
-      title: 'Service erstellen',
-      subtitle: 'Wähle, was du betreiben willst. Die Details ergänzt du im nächsten Schritt.',
+      title: 'Neuen Service erstellen',
+      subtitle: 'Wähle, welchen Service-Typ du erstellen willst. Die Details ergänzt du im nächsten Schritt.',
       errorText: 'Die Service-Konfiguration konnte nicht geladen werden.',
       submit: 'Service erstellen',
       validateFailed: 'Der Schritt konnte nicht geprüft werden.',

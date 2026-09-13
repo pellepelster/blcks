@@ -81,7 +81,7 @@ class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun handleTenantExists(exception: TenantAlreadyExistsException): ValidationErrorResponse =
         ValidationErrorResponse(
-            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an organization with this name already exists").toResponse()),
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an account with this name already exists").toResponse()),
         )
 
     // A required request field that is missing or null fails Jackson deserialization

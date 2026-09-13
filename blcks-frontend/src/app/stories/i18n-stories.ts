@@ -92,7 +92,7 @@ export class I18nStories {
       { key: 'domains.view.subtitle', title: 'example.com', text: messages.domains.view.subtitle },
       {
         key: 'services.wizard.subtitle',
-        title: 'Create service',
+        title: 'Create a new service',
         text: messages.services.wizard.subtitle,
       },
     ];
