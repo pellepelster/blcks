@@ -54,7 +54,7 @@
         (next)="next()"
         (previous)="previous()"
       >
-        <blcks-form-errors [errors]="errors()" />
+        <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields()" />
 
         @if (currentStep(); as step) {
           <blcks-wizard-step [step]="step" [stepGroup]="stepGroup()" [errors]="errors()" />

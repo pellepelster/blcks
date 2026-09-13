@@ -1,9 +1,9 @@
 import { Injectable } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { Translations } from '../../i18n';
 import { ServiceCreator, provideServiceCreator } from '../service-creator';
@@ -13,10 +13,14 @@ import { ServiceWizard } from './service-wizard';
 @Injectable()
 class StubPagesCreator implements ServiceCreator {
   static created: { name: string; configuration: Record<string, unknown> }[] = [];
+  /** The refusal the next create answers with, in place of a created service. */
+  static failure: HttpErrorResponse | null = null;
 
   create(name: string, configuration: Record<string, unknown>): Observable<{ id: string }> {
     StubPagesCreator.created.push({ name, configuration });
-    return of({ id: 'svc-new' });
+    return StubPagesCreator.failure
+      ? throwError(() => StubPagesCreator.failure)
+      : of({ id: 'svc-new' });
   }
 }
 
@@ -45,6 +49,7 @@ describe('ServiceWizard', () => {
 
   function configure(queryParams: Record<string, string>): void {
     StubPagesCreator.created = [];
+    StubPagesCreator.failure = null;
     TestBed.configureTestingModule({
       imports: [ServiceWizard],
       providers: [
@@ -160,6 +165,53 @@ describe('ServiceWizard', () => {
 
     expect(el.querySelector('.invalid-feedback')?.textContent).toContain('This field is required');
     expect(StubPagesCreator.created).toEqual([]);
+  });
+
+  // a create refused on the name after the wizard moved past the general step: no visible
+  // control carries that field, so the alert says it rather than nothing happening
+  it('shows a refusal naming a field of an earlier step in the alert', () => {
+    configure({ type: 'pages' });
+    StubPagesCreator.failure = new HttpErrorResponse({
+      status: 400,
+      error: {
+        errors: [
+          { code: 'NAME_TAKEN', field: 'name', message: 'a service with this name already exists' },
+        ],
+      },
+    });
+    const el = render([
+      {
+        ...PAGES_CONFIG,
+        create: {
+          ...PAGES_CONFIG.create,
+          steps: [
+            ...PAGES_CONFIG.create.steps,
+            {
+              id: 'extra',
+              children: [
+                { id: 'extra', type: 'vertical', options: [{ type: 'text', attribute: 'note' }] },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+    const button = (text: string) =>
+      Array.from(el.querySelectorAll('button')).find((candidate) =>
+        candidate.textContent?.includes(text),
+      )!;
+
+    (el.querySelector('input') as HTMLInputElement).value = 'taken';
+    (el.querySelector('input') as HTMLInputElement).dispatchEvent(new Event('input'));
+    button('Continue').click();
+    httpTesting.expectOne((req) => req.url.endsWith('/services/wizard/validate-step')).flush({});
+    fixture.detectChanges();
+    button('Create service').click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.alert')?.textContent).toContain(
+      'a service with this name already exists',
+    );
   });
 
   it("creates through the selected type's creator", () => {

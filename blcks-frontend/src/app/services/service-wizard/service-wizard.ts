@@ -23,6 +23,7 @@ import {
 } from '../../shared';
 import { ServiceCreatorRegistry } from '../service-creator-registry';
 import { WizardStep } from './wizard-step/wizard-step';
+import { flattenContainers, OPTION_TYPE } from '../../dynamic-form/wizard-form';
 import {
   buildForm,
   displayTitle,
@@ -124,6 +125,18 @@ export class ServiceWizard implements DynamicFormModel {
   protected readonly stepTitles = computed(() => this.steps().map(displayTitle));
   protected readonly stepGroup = computed(
     () => this.form()?.get(this.currentStep()?.id ?? '') as FormGroup,
+  );
+
+  /**
+   * The fields the current step renders a control for. A backend error naming any other field -
+   * the name once the wizard moved past the general step, a field inside a list item - has no
+   * control to appear under, and the alert shows it instead of it being lost.
+   */
+  protected readonly inlineFields = computed(() =>
+    flattenContainers(this.currentStep()?.children ?? [])
+      .flatMap((container) => container.options ?? [])
+      .filter((option) => option.type !== OPTION_TYPE.list)
+      .map((option) => option.attribute),
   );
 
   /** Type to preselect (`?type=pages`), so callers can skip the type chooser. */
