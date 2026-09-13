@@ -165,7 +165,7 @@ export const en = {
     // (`solidblocks.limits.environments-per-tenant`), and a number repeated here would drift
     // from the enforced one.
     subtitle:
-      'A service says what to run. An environment says where it runs. A deployment puts one version of a service into one environment and keeps it running.',
+      'Start with a service, which describes what you want to run. Add an environment, which is where it runs. A deployment then puts one version of that service into the environment and keeps it running.',
   },
   register: {
     title: 'Register',

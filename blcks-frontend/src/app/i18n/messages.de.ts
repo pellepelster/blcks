@@ -131,7 +131,7 @@ export const de: Messages = {
   home: {
     title: 'Konto',
     subtitle:
-      'Ein Service sagt, was läuft. Eine Umgebung sagt, wo es läuft. Ein Deployment bringt eine Version eines Services in eine Umgebung und hält sie in Betrieb.',
+      'Beginne mit einem Service, der beschreibt, was du laufen lassen willst. Lege eine Umgebung an, in der es läuft. Ein Deployment bringt dann eine Version dieses Services in die Umgebung und hält sie in Betrieb.',
   },
   register: {
     title: 'Registrieren',
