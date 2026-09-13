@@ -249,7 +249,7 @@ export const en = {
   environments: {
     listOverview: {
       title: 'Environments',
-      subtitle: 'places your services run in',
+      subtitle: 'environments where your services can be deployed to',
       count: plural({ one: '{count} environment', other: '{count} environments' }),
       errorText: 'Could not load environments.',
       emptyText: 'No environments yet.',
@@ -258,7 +258,7 @@ export const en = {
     list: {
       title: 'Environments',
       subtitle:
-        'A place in your account where services run, for example default or staging. Each environment keeps its own servers, backups, secrets and logs.',
+        'An environment is where your services run. Start with one, such as default, and add another, such as staging, when you want to try changes on the side. Each environment keeps its own servers, backups, secrets and logs.',
       action: 'Add environment',
       errorText: 'Could not load environments.',
       emptyText: 'No environments yet.',
@@ -328,7 +328,7 @@ export const en = {
     },
     listOverview: {
       title: 'Deployments',
-      subtitle: 'service configurations in operation',
+      subtitle: 'your services as they run right now, one version per environment',
       count: plural({ one: '{count} deployment', other: '{count} deployments' }),
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
@@ -385,7 +385,7 @@ export const en = {
       action: 'Add domain',
     },
     listOverview: {
-      subtitle: 'domains',
+      subtitle: 'your own addresses for your services',
       count: plural({ one: '{count} domain', other: '{count} domains' }),
     },
     view: {
@@ -647,7 +647,7 @@ export const en = {
   servers: {
     listOverview: {
       title: 'Servers',
-      subtitle: 'machines your deployments run on',
+      subtitle: 'the machines that were created for your deployments',
       count: plural({ one: '{count} server', other: '{count} servers' }),
       errorText: 'Could not load servers.',
       emptyText: 'No servers yet. The first deployment of a service creates one.',
@@ -739,7 +739,7 @@ export const en = {
     },
     listOverview: {
       title: 'Services',
-      subtitle: 'managed service instances',
+      subtitle: 'what you run: applications, static sites and databases',
       count: plural({ one: '{count} managed service', other: '{count} managed services' }),
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',

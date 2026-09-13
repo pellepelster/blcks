@@ -203,7 +203,7 @@ export const de: Messages = {
   environments: {
     listOverview: {
       title: 'Umgebungen',
-      subtitle: 'Orte, an denen deine Services laufen',
+      subtitle: 'Umgebungen, in die deine Services ausgerollt werden können',
       count: plural({ one: '{count} Umgebung', other: '{count} Umgebungen' }),
       errorText: 'Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
@@ -212,7 +212,7 @@ export const de: Messages = {
     list: {
       title: 'Umgebungen',
       subtitle:
-        'Ein Ort in deinem Konto, an dem Services laufen, zum Beispiel default oder staging. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
+        'In einer Umgebung laufen deine Services. Beginne mit einer, zum Beispiel default, und lege eine weitere wie staging an, wenn du Änderungen nebenher ausprobieren willst. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
       action: 'Umgebung anlegen',
       errorText: 'Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
@@ -280,7 +280,7 @@ export const de: Messages = {
     },
     listOverview: {
       title: 'Deployments',
-      subtitle: 'Service-Konfigurationen in Betrieb',
+      subtitle: 'deine Services, wie sie gerade laufen, eine Version je Umgebung',
       count: plural({ one: '{count} Deployment', other: '{count} Deployments' }),
       errorText: 'Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
@@ -338,7 +338,7 @@ export const de: Messages = {
       action: 'Domain hinzufügen',
     },
     listOverview: {
-      subtitle: 'Domains',
+      subtitle: 'deine eigenen Adressen für deine Services',
       count: plural({ one: '{count} Domain', other: '{count} Domains' }),
     },
     view: {
@@ -584,7 +584,7 @@ export const de: Messages = {
   servers: {
     listOverview: {
       title: 'Server',
-      subtitle: 'Maschinen, auf denen deine Deployments laufen',
+      subtitle: 'die Maschinen, die für deine Deployments angelegt wurden',
       count: plural({ one: '{count} Server', other: '{count} Server' }),
       errorText: 'Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
@@ -676,7 +676,7 @@ export const de: Messages = {
     },
     listOverview: {
       title: 'Services',
-      subtitle: 'verwaltete Service-Instanzen',
+      subtitle: 'was du betreibst: Anwendungen, statische Websites und Datenbanken',
       count: plural({ one: '{count} verwalteter Service', other: '{count} verwaltete Services' }),
       errorText: 'Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstelle deinen ersten.',
