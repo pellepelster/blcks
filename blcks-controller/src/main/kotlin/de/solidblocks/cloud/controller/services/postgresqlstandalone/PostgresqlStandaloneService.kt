@@ -116,7 +116,7 @@ class PostgresqlStandaloneService(
             choices = versionChoices,
             required = true,
             title = "Version",
-            description = "The PostgreSQL major version this instance runs. It cannot be changed afterwards.",
+            description = "The PostgreSQL major version.",
         )
 
     private val versionOption =
@@ -124,7 +124,7 @@ class PostgresqlStandaloneService(
             VERSION,
             choices = versionChoices,
             title = "Version",
-            description = "The PostgreSQL major version this instance runs; chosen on create.",
+            description = "The PostgreSQL major version.",
             readonly = true,
         )
 
@@ -203,7 +203,7 @@ class PostgresqlStandaloneService(
                     ConfigurationWizardStep(
                         id = INSTANCE_STEP,
                         title = "Instance",
-                        description = "The version is fixed for the life of the instance.",
+                        description = "Initial configuration for the PostgreSQL instance",
                         children =
                             listOf(
                                 ConfigurationOptionContainer(
@@ -214,7 +214,7 @@ class PostgresqlStandaloneService(
                             ),
                     ),
                 ),
-                description = "Managed PostgreSQL databases",
+                description = "Managed PostgreSQL databases, backups included",
             ),
             ServiceFrontendConfigurationEditor(
                 "PostgreSQL",
