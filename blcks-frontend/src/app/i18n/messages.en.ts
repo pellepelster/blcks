@@ -337,7 +337,7 @@ export const en = {
     list: {
       title: 'Deployments',
       subtitle:
-        'One rollout of a service into an environment. The deployment holds the configuration version that you roll out, and it brings the machine that runs it. A newer deployment of the same service and environment replaces the previous one, which stays as history.',
+        'This is what runs right now. A deployment is one rollout of a service into an environment. It holds the configuration version you rolled out and creates the machine that runs it. Deploy a newer version of the same service to replace it.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'New deployment',
@@ -379,7 +379,7 @@ export const en = {
   domains: {
     list: {
       title: 'Domains',
-      subtitle: 'Add your own domains to make managed services available on your own address.',
+      subtitle: 'Here you connect your own domains. Add a domain and point it at a service in an environment.',
       errorText: 'Could not load domains.',
       emptyText: 'No domains yet. Add your first one.',
       action: 'Add domain',
@@ -431,7 +431,7 @@ export const en = {
   javaSpring: {
     list: {
       title: 'Java Spring',
-      subtitle: 'Add Java Spring services to run Spring applications on blcks.',
+      subtitle: 'Add Java Spring services and deploy them into an environment. blcks brings the machine and keeps the application running.',
       errorText: 'Could not load Java Spring services.',
       emptyText: 'No Java Spring services yet. Add your first one.',
       action: 'Add service',
@@ -462,7 +462,7 @@ export const en = {
   postgresql: {
     list: {
       title: 'PostgreSQL',
-      subtitle: 'Add PostgreSQL services to run databases on blcks.',
+      subtitle: 'Your PostgreSQL services. Add one to get a managed database, then deploy it into an environment. blcks takes care of the server, the backups and the updates.',
       errorText: 'Could not load PostgreSQL services.',
       emptyText: 'No PostgreSQL services yet. Add your first one.',
       action: 'Add service',
@@ -535,7 +535,7 @@ export const en = {
   pages: {
     list: {
       title: 'Pages',
-      subtitle: 'Add pages to publish static websites and let blcks serve them.',
+      subtitle: 'Your pages. Add a page to publish a static website, upload your site, and blcks serves it with HTTPS. Connect one of your domains to serve it on your own address.',
       errorText: 'Could not load pages.',
       emptyText: 'No pages yet. Add your first one.',
       action: 'Add page',
@@ -655,7 +655,7 @@ export const en = {
     list: {
       title: 'Servers',
       subtitle:
-        'The machines your deployments run on, created with the first deployment into an environment.',
+        'These are the machines your deployments run on. The first deployment into an environment brings its server along. Open a server to see what runs on it and how it is doing.',
       errorText: 'Could not load servers.',
       emptyText: 'No servers yet. The first deployment of a service creates one.',
       column: {
@@ -732,7 +732,7 @@ export const en = {
     list: {
       title: 'Services',
       subtitle:
-        'What you run: an application, a static site or a database. A service holds no machine and no address of its own.',
+        'A service describes what you want to run: an application, a static site or a database. It has no machine and no address of its own yet. Add a service here, then deploy it into an environment to bring it online.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
       action: 'New service',

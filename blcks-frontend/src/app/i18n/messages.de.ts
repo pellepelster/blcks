@@ -289,7 +289,7 @@ export const de: Messages = {
     list: {
       title: 'Deployments',
       subtitle:
-        'Ein Rollout eines Services in eine Umgebung. Das Deployment hält die Konfigurationsversion, die du ausrollst, und bringt die Maschine, auf der sie läuft. Ein neueres Deployment desselben Services in derselben Umgebung ersetzt das vorherige, das als Historie bleibt.',
+        'Das läuft gerade. Ein Deployment ist ein Rollout eines Services in eine Umgebung. Es hält die Konfigurationsversion, die du ausgerollt hast, und legt die Maschine an, auf der sie läuft. Rolle eine neuere Version desselben Services aus, um es zu ersetzen.',
       errorText: 'Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
       action: 'Neues Deployment',
@@ -332,7 +332,7 @@ export const de: Messages = {
     list: {
       title: 'Domains',
       subtitle:
-        'Füge eigene Domains hinzu, um Services unter deiner eigenen Adresse verfügbar zu machen.',
+        'Hier verbindest du deine eigenen Domains. Füge eine Domain hinzu und richte sie auf einen Service in einer Umgebung.',
       errorText: 'Domains konnten nicht geladen werden.',
       emptyText: 'Noch keine Domains. Füge deine erste hinzu.',
       action: 'Domain hinzufügen',
@@ -385,7 +385,7 @@ export const de: Messages = {
   javaSpring: {
     list: {
       title: 'Java Spring',
-      subtitle: 'Füge Java-Spring-Services hinzu, um Spring-Anwendungen auf blcks zu betreiben.',
+      subtitle: 'Füge Java-Spring-Services hinzu und rolle sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
       errorText: 'Java-Spring-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Java-Spring-Services. Füge deinen ersten hinzu.',
       action: 'Service hinzufügen',
@@ -415,7 +415,7 @@ export const de: Messages = {
   postgresql: {
     list: {
       title: 'PostgreSQL',
-      subtitle: 'Füge PostgreSQL-Services hinzu, um Datenbanken auf blcks zu betreiben.',
+      subtitle: 'Deine PostgreSQL-Services. Füge einen hinzu, um eine verwaltete Datenbank zu bekommen, und rolle ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
       errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine PostgreSQL-Services. Füge deinen ersten hinzu.',
       action: 'Service hinzufügen',
@@ -479,7 +479,7 @@ export const de: Messages = {
     list: {
       title: 'Pages',
       subtitle:
-        'Füge Pages hinzu, um statische Websites zu veröffentlichen und von blcks ausliefern zu lassen.',
+        'Deine Pages. Füge eine Page hinzu, um eine statische Website zu veröffentlichen, lade deine Website hoch, und blcks liefert sie mit HTTPS aus. Verbinde eine deiner Domains, um sie unter deiner eigenen Adresse auszuliefern.',
       errorText: 'Pages konnten nicht geladen werden.',
       emptyText: 'Noch keine Pages. Füge deine erste hinzu.',
       action: 'Page hinzufügen',
@@ -592,7 +592,7 @@ export const de: Messages = {
     list: {
       title: 'Server',
       subtitle:
-        'Die Maschinen, auf denen deine Deployments laufen, angelegt mit dem ersten Deployment in eine Umgebung.',
+        'Das sind die Maschinen, auf denen deine Deployments laufen. Das erste Deployment in eine Umgebung bringt seinen Server mit. Öffne einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
       errorText: 'Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
       column: {
@@ -669,7 +669,7 @@ export const de: Messages = {
     list: {
       title: 'Services',
       subtitle:
-        'Was du betreibst: eine Anwendung, eine statische Website oder eine Datenbank. Ein Service hat weder eine eigene Maschine noch eine eigene Adresse.',
+        'Ein Service beschreibt, was du betreiben willst: eine Anwendung, eine statische Website oder eine Datenbank. Er hat noch keine eigene Maschine und keine eigene Adresse. Lege hier einen Service an und rolle ihn dann in eine Umgebung aus, um ihn online zu bringen.',
       errorText: 'Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstelle deinen ersten.',
       action: 'Neuer Service',
