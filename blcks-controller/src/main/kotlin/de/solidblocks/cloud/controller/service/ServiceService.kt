@@ -72,6 +72,12 @@ class ServiceService(
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
 
+        // The partial unique index refuses a duplicate too, but as a constraint violation the
+        // console can only show as a failed create; answered here, it lands on the name field.
+        if (servicesRepository.list(resourceGroup.id, permissions).any { it.name.name == name }) {
+            throw ValidationErrorsException(listOf(nameTaken()))
+        }
+
         val effective = manager.defaultConfiguration(configuration)
 
         manager.validateOnCreate(resourceGroup.tenant, name, effective).throwIfInvalid()
@@ -88,6 +94,9 @@ class ServiceService(
             }.also { manager.afterCreate(it, effective, permissions) }
             .also { createJobs(it) }
     }
+
+    /** The one wording for a name the resource group already uses, among the services not deleted. */
+    private fun nameTaken() = ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "a service with this name already exists")
 
     @PostConstruct
     fun createJobs() = jobManager.createJobsForExisting("service", { servicesRepository.list(adminPermissions()) }, ::createJobs)

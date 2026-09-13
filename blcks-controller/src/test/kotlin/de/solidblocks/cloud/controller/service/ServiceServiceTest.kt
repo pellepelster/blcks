@@ -138,6 +138,31 @@ class ServiceServiceTest
         }
 
         @Test
+        fun `create refuses a name the tenant already uses, as a validation error on the name`() {
+            val tenant = provisionTenant()
+            serviceService.create(tenant.id, "validating", "svc", emptyMap(), tenant.permissions)
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.create(tenant.id, "validating", "svc", emptyMap(), tenant.permissions)
+                }
+
+            exception.errors.single().code shouldBe ErrorCodes.NAME_TAKEN
+            exception.errors.single().field shouldBe "name"
+            serviceService.list(tenant.id, tenant.permissions) shouldHaveSize 1
+        }
+
+        @Test
+        fun `create lets another tenant use the same name`() {
+            val tenant = provisionTenant()
+            val other = provisionTenant()
+            serviceService.create(tenant.id, "validating", "svc", emptyMap(), tenant.permissions)
+
+            serviceService.create(other.id, "validating", "svc", emptyMap(), other.permissions).name shouldBe
+                ServiceName("svc")
+        }
+
+        @Test
         fun `create rejects an unknown service type`() {
             val tenant = provisionTenant()
 
