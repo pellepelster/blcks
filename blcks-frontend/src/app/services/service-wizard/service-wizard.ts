@@ -100,7 +100,7 @@ export class ServiceWizard implements DynamicFormModel {
   );
   protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
 
-  /** Types whose `logo.png` failed to load - rendered as a monogram instead. */
+  /** Types whose `logo.svg` failed to load - rendered as a monogram instead. */
   protected readonly logos = new FailedImages();
 
   private readonly form = signal<FormGroup | null>(null);
@@ -139,9 +139,9 @@ export class ServiceWizard implements DynamicFormModel {
 
   /** Display title for a step: its `title` or the capitalized `id` (see {@link displayTitle}). */
 
-  /** Public-folder path for a service type's logo (see `public/services/<type>/logo.png`). */
+  /** Public-folder path for a service type's logo (see `public/services/<type>/logo.svg`). */
   protected logoUrl(type: string): string {
-    return `services/${type}/logo.png`;
+    return `services/${type}/logo.svg`;
   }
 
   protected monogram(type: string): string {
