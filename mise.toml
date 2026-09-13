@@ -40,7 +40,7 @@ env = {
     AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = """
 ./gradlew -q :blcks-admin-cli:run --args="provider create-aws --name aws-shared --description 'AWS, eu-central-1'"
-./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner Cloud, Falkenstein'"
+./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner'"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX33 --provider hetzner-cloud-shared --cpus 4 --memory 8192 --disk-size 80 --disk-type nvme"
 ./gradlew -q :blcks-admin-cli:run --args="provider create-libvirt --name libvirt-local --description 'Local libvirt host'"
@@ -782,7 +782,7 @@ if missing aws-shared "$providers"; then
 fi
 
 if missing hetzner-cloud-shared "$providers"; then
-    mise run admin-cli -- provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner Cloud, Falkenstein'
+    mise run admin-cli -- provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner'
 fi
 
 if missing CX23 "$server_types"; then
