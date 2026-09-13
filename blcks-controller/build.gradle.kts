@@ -77,7 +77,7 @@ dependencies {
     testImplementation(testFixtures(project(":blcks-api")))
     testImplementation(testFixtures(project(":blcks-model")))
     testImplementation(testFixtures(project(":blcks-provisioner-libvirt")))
-    // builds the contrib/examples/java-spring artifacts the service tests deploy
+    // builds the contrib/examples/java-spring-wuphf artifacts the service tests deploy
     testImplementation(project(":blcks-infra-test"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.awaitility:awaitility-kotlin:4.2.2")
@@ -130,15 +130,15 @@ tasks.processResources {
 val javaSpringExampleDist by
     tasks.registering(Exec::class) {
         group = "build"
-        description = "Builds contrib/examples/java-spring into dist.zip."
+        description = "Builds contrib/examples/java-spring-wuphf into java-spring-wuphf.zip."
 
-        val example = rootProject.layout.projectDirectory.dir("contrib/examples/java-spring")
+        val example = rootProject.layout.projectDirectory.dir("contrib/examples/java-spring-wuphf")
         workingDir = example.asFile
         commandLine("./gradlew", "--quiet", "dist")
 
         inputs.dir(example.dir("src"))
         inputs.file(example.file("build.gradle.kts"))
-        outputs.file(example.file("build/distributions/dist.zip"))
+        outputs.file(example.file("build/distributions/java-spring-wuphf.zip"))
     }
 
 tasks.test {

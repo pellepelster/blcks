@@ -168,7 +168,7 @@ env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew test"
 
 [tasks."dev:controller:test:integration:libvirt"]
-description = "Run the libvirt java-spring integration tests against the local stack's log store (needs `mise env:local:clean-start`); the linked database backs up to the real AWS account"
+description = "Run the libvirt java-spring-wuphf integration tests against the local stack's log store (needs `mise env:local:clean-start`); the linked database backs up to the real AWS account"
 env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :blcks-controller:test --tests '*JavaSpringServiceLibVirtIntegrationTest*'"
 
@@ -178,7 +178,7 @@ env = { TEST_INCLUDE_INTEGRATION = "1" }
 run = "./gradlew :blcks-controller:test --tests '*PostgresqlStandaloneLibVirtIntegrationTest*'"
 
 [tasks."dev:controller:test:integration:hetzner"]
-description = "Run the hetzner java-spring integration tests against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled); the linked database backs up to the real AWS account"
+description = "Run the hetzner java-spring-wuphf integration tests against the dev stack's log store (needs `mise env:dev:logs:ui` tunnelled); the linked database backs up to the real AWS account"
 env = {
     TEST_INCLUDE_INTEGRATION = "1",
     TEST_INCLUDE_HETZNER = "1",

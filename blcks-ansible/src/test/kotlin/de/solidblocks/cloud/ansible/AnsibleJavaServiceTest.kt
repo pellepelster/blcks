@@ -98,7 +98,7 @@ class AnsibleJavaServiceTest {
 
     @Test
     fun `runs an application zip as a systemd service`(vm: LibvirtWrapper.LibVirtVm) {
-        apply(vm, JavaServiceRole("visits", zip = RoleFile.of(example.distZip), zipBin = "dist/bin/java-spring-example"))
+        apply(vm, JavaServiceRole("visits", zip = RoleFile.of(example.distZip), zipBin = "java-spring-wuphf/bin/java-spring-wuphf"))
 
         awaitVisitJson(vm.ip).shouldBeAVisitCountedInMemory()
         ssh(vm, "ps -o user= -C java") shouldBe "visits"

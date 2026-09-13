@@ -5,15 +5,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The example application in `contrib/examples/java-spring`, shared by every test
+ * The example application in `contrib/examples/java-spring-wuphf`, shared by every test
  * that deploys a real java service (the ansible `java_service` role tests, the
  * controller's java-spring service tests).
  */
 object JavaSpringExample {
     data class Artifacts(
-        /** The standalone (fat) jar, `build/libs/app.jar`. */
+        /** The standalone (fat) jar, `build/libs/java-spring-wuphf.jar`. */
         val jar: Path,
-        /** The `distZip` archive, `build/distributions/dist.zip`. */
+        /** The `distZip` archive, `build/distributions/java-spring-wuphf.zip`. */
         val distZip: Path,
     )
 
@@ -25,14 +25,14 @@ object JavaSpringExample {
     @Synchronized
     fun ensureBuilt(): Artifacts {
         val exampleDir = exampleDir()
-        val jar = exampleDir.resolve("build/libs/app.jar")
-        val distZip = exampleDir.resolve("build/distributions/dist.zip")
+        val jar = exampleDir.resolve("build/libs/java-spring-wuphf.jar")
+        val distZip = exampleDir.resolve("build/distributions/java-spring-wuphf.zip")
 
         if (!Files.exists(jar) || !Files.exists(distZip)) {
             // gradle locks the project directory, so concurrent test jvms
             // building at the same time serialize instead of clashing
             val result = runProcess(listOf("./gradlew", "--quiet", "bootJar", "dist"), directory = exampleDir.toFile())
-            check(result.exitCode == 0) { "building the java-spring example in $exampleDir failed (exit ${result.exitCode})" }
+            check(result.exitCode == 0) { "building the java-spring-wuphf example in $exampleDir failed (exit ${result.exitCode})" }
         }
 
         check(Files.exists(jar)) { "expected the example jar at $jar" }
@@ -45,10 +45,10 @@ object JavaSpringExample {
     private fun exampleDir(): Path {
         var dir: Path? = Path.of(System.getProperty("user.dir")).toAbsolutePath()
         while (dir != null) {
-            val candidate = dir.resolve("contrib/examples/java-spring")
+            val candidate = dir.resolve("contrib/examples/java-spring-wuphf")
             if (Files.isDirectory(candidate)) return candidate
             dir = dir.parent
         }
-        error("contrib/examples/java-spring not found above ${System.getProperty("user.dir")}")
+        error("contrib/examples/java-spring-wuphf not found above ${System.getProperty("user.dir")}")
     }
 }

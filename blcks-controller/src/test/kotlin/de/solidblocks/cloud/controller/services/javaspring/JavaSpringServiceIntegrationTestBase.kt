@@ -43,7 +43,7 @@ import java.util.UUID
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.Companion.PORT as POSTGRES_PORT
 
 /**
- * Walks the whole java-spring path over http with the archive `contrib/examples/java-spring`
+ * Walks the whole java-spring path over http with the archive `contrib/examples/java-spring-wuphf`
  * produces: create the service, upload its distribution, select it and deploy it. The tenant, the
  * provider and the machine are [ServiceDeploymentIntegrationTestBase]'s, and what differs per
  * provider is the subclass's.
@@ -131,7 +131,7 @@ abstract class JavaSpringServiceIntegrationTestBase(
         // upload the distribution the example project builds
         val zip = exampleDistZip()
         val uploaded = uploadDistribution(api, serviceId, zip)
-        uploaded["filename"].asText() shouldBe "dist.zip"
+        uploaded["filename"].asText() shouldBe "java-spring-wuphf.zip"
         uploaded["generation"].asInt() shouldBe 1
         uploaded["sizeBytes"].asLong() shouldBe Files.size(zip)
 
@@ -185,7 +185,7 @@ abstract class JavaSpringServiceIntegrationTestBase(
             .postFile(
                 "/api/v1/services/$serviceId/artifacts/${ArtifactType.JavaSpringJar.artifactName}",
                 partName = "file",
-                filename = "dist.zip",
+                filename = "java-spring-wuphf.zip",
                 contentType = "application/zip",
                 bytes = Files.readAllBytes(zip),
             ).successful()
