@@ -748,8 +748,8 @@ export const en = {
       action: 'New service',
     },
     wizard: {
-      title: 'Create service',
-      subtitle: 'Pick what you want to run. You add the details in the next step.',
+      title: 'Create a new service',
+      subtitle: 'Pick which service type you want to create. You add the details in the next step.',
       errorText: 'Could not load service configuration.',
       submit: 'Create service',
       validateFailed: 'Could not validate step.',

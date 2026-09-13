@@ -37,7 +37,7 @@ class KeycloakManager(
                 add(ErrorMessage(ErrorCodes.USER_EXISTS, "email", "a user with this email already exists"))
             }
             if (findGroupId(name) != null) {
-                add(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an organization with this name already exists"))
+                add(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an account with this name already exists"))
             }
         }
 

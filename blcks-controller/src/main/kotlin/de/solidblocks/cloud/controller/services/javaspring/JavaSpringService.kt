@@ -170,7 +170,7 @@ class JavaSpringService(
             ServiceFrontendConfigurationCreateWizard(
                 "Java Spring",
                 emptyList(),
-                description = "Spring Boot applications, deployed and run",
+                description = "Spring Boot applications",
             ),
             ServiceFrontendConfigurationEditor(
                 "Java Spring",

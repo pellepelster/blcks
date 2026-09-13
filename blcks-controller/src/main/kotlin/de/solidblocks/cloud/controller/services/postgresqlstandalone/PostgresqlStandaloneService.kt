@@ -214,7 +214,7 @@ class PostgresqlStandaloneService(
                             ),
                     ),
                 ),
-                description = "PostgreSQL databases, installed and kept running",
+                description = "Managed PostgreSQL databases",
             ),
             ServiceFrontendConfigurationEditor(
                 "PostgreSQL",
