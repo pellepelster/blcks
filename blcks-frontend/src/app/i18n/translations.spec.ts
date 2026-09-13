@@ -24,14 +24,14 @@ describe('Translations', () => {
 
   it('serves the English catalog by default', () => {
     expect(translations().messages().domains.view.subtitle).toBe(
-      'Serves one service in one environment.',
+      'This domain points at one service in one environment. Here you see what it serves and whether the address is set up correctly.',
     );
   });
 
   it('serves the German catalog after switching the locale', async () => {
     await translations().setLocale('de');
     expect(translations().messages().domains.view.subtitle).toBe(
-      'Verweist auf einen Service in einer Umgebung.',
+      'Diese Domain verweist auf einen Service in einer Umgebung. Hier siehst du, was sie ausliefert und ob die Adresse richtig eingerichtet ist.',
     );
   });
 
@@ -69,11 +69,11 @@ describe('Translations', () => {
     const fixture = TestBed.createComponent(TranslationsHost);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('Serves one service');
+    expect(element.textContent).toContain('This domain points at one service');
 
     await translations().setLocale('de');
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Verweist auf');
+    expect(element.textContent).toContain('Diese Domain verweist auf');
   });
 });

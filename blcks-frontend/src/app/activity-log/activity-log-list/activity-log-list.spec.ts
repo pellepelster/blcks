@@ -69,7 +69,7 @@ describe('ActivityLogList', () => {
   it('describes what the page shows rather than counting its rows', () => {
     configure();
     const subtitle = (create().nativeElement as HTMLElement).querySelector('.page-subtitle');
-    expect(subtitle?.textContent).toContain('Follow what changed in this account');
+    expect(subtitle?.textContent).toContain('Everything that happened in this account');
     expect(subtitle?.textContent).not.toContain('137');
   });
 
@@ -80,7 +80,7 @@ describe('ActivityLogList', () => {
     const el = create().nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('Protokoll');
     expect(el.querySelector('.page-subtitle')?.textContent).toContain(
-      'Verfolge, was sich in diesem Konto',
+      'Alles, was in diesem Konto passiert ist',
     );
   });
 });

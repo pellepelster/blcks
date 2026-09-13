@@ -193,7 +193,7 @@ export const en = {
   activityLog: {
     list: {
       title: 'Activity log',
-      subtitle: 'Follow what changed in this account, newest first.',
+      subtitle: 'Everything that happened in this account, newest first. Use it to check what a deployment did or when something went wrong.',
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
@@ -224,7 +224,7 @@ export const en = {
   },
   cli: {
     title: 'CLI',
-    subtitle: 'the command line tool that reaches a service on its own machine',
+    subtitle: 'the command line tool that connects your machine to a running service',
     /** What the tool is for, before the reader decides to download it. */
     intro:
       'The CLI opens a port on your machine and sends what it receives through a tunnel to the machine the service runs on. Download the binary for your machine, install it, and log in with it.',
@@ -279,7 +279,7 @@ export const en = {
     },
     view: {
       subtitle:
-        'Run your services in a separate place, with its own servers, backups, secrets and logs.',
+        'One environment, with its own servers, backups, secrets and logs. Below you see what is deployed into it and the servers it runs on.',
       errorText: 'Could not load the environment.',
     },
   },
@@ -298,7 +298,7 @@ export const en = {
       deleted: 'deleted',
     },
     view: {
-      subtitle: 'One version of a service, running in one environment.',
+      subtitle: 'One version of a service, running in one environment. This page shows how it is doing and which machine it runs on.',
       errorText: 'Could not load the deployment.',
       tab: {
         logs: 'Logs',
@@ -349,7 +349,7 @@ export const en = {
     },
     wizard: {
       title: 'New deployment',
-      subtitle: 'Deploy a service to an environment',
+      subtitle: 'Pick a service and an environment, and blcks rolls it out for you.',
       errorText: 'Could not load the deployment options.',
       step: {
         service: 'Service',
@@ -390,7 +390,7 @@ export const en = {
     },
     view: {
       actions: 'Domain actions',
-      subtitle: 'Serves one service in one environment.',
+      subtitle: 'This domain points at one service in one environment. Here you see what it serves and whether the address is set up correctly.',
       errorText: 'Could not load the domain.',
       tab: {
         configuration: 'Configuration',
@@ -668,7 +668,7 @@ export const en = {
       },
     },
     view: {
-      subtitle: 'The machine a deployment runs on.',
+      subtitle: 'The machine one deployment runs on. Here you see its status and what changed on it.',
       errorText: 'Could not load the server.',
       tab: {
         sbom: 'SBOM',
@@ -747,7 +747,7 @@ export const en = {
     },
     wizard: {
       title: 'Create service',
-      subtitle: 'Choose a service type',
+      subtitle: 'Pick what you want to run. You add the details in the next step.',
       errorText: 'Could not load service configuration.',
       submit: 'Create service',
       validateFailed: 'Could not validate step.',
