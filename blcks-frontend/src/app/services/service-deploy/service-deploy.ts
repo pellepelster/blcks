@@ -110,8 +110,9 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
   /**
    * The offered types under the provider they come from. A type's name only says what it is
    * within its provider - two providers both have a "small" - so the provider is what makes the
-   * list readable once there is more than one. The group is labelled with the provider name and,
-   * where the provider has one, its description - the words a tenant knows the provider by.
+   * list readable once there is more than one. The group is labelled with the provider's
+   * description - the words a tenant knows the provider by - and with its name only where it
+   * has none.
    */
   protected readonly serverTypeGroups = computed(() => {
     const groups = new Map<string, { label: string; types: ServerTypeResponse[] }>();
@@ -122,7 +123,7 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
       } else {
         const { providerName, providerDescription } = serverType;
         groups.set(providerName, {
-          label: providerDescription ? `${providerName} - ${providerDescription}` : providerName,
+          label: providerDescription || providerName,
           types: [serverType],
         });
       }

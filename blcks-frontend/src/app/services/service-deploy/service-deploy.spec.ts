@@ -218,9 +218,9 @@ describe('ServiceDeploy', () => {
     });
   });
 
-  // the description says what a provider is in the words a tenant knows; a provider without one
-  // is named alone
-  it('labels a group with the provider description where the provider has one', () => {
+  // the description says what a provider is in the words a tenant knows, so it stands in for
+  // the name; a provider without one is named
+  it('labels a group with the provider description in place of the name where there is one', () => {
     const el = open([deployment('prod', 3)]);
 
     choose(el, 'dev');
@@ -233,7 +233,7 @@ describe('ServiceDeploy', () => {
     fixture.detectChanges();
 
     expect([...el.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
-      'hetzner - Hetzner, Falkenstein',
+      'Hetzner, Falkenstein',
       'libvirt-lab',
     ]);
   });
