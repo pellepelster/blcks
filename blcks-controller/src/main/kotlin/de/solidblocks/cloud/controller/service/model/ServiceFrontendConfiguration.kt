@@ -573,7 +573,7 @@ data class ServiceFrontendConfigurationEditor(
  * The console translates them from its own catalog, keyed by [type], step id, container id, option
  * attribute path (`ports.port` for an item option of the list `ports`) and choice name, and shows
  * the text sent here where the catalog has none. Those ids are therefore part of the contract with
- * the console: a renamed id drops its translations without an error. See ADR 0001.
+ * the console: a renamed id drops its translations without an error.
  */
 data class ServiceFrontendConfiguration(
     val type: String,

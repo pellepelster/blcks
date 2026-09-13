@@ -5,4 +5,3 @@ is accepted; a later record supersedes it.
 
 | Record | Status | Subject |
 | ------ | ------ | ------- |
-| [0001](0001-console-translates-service-configuration-texts.md) | accepted | The console translates the service configuration texts |

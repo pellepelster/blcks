@@ -289,13 +289,13 @@ navigation does: `java-spring` as "Java Spring", `postgresql-standalone` as "Pos
 <td class="text-secondary">{{ service.type | serviceTypeLabel }}</td>
 ```
 
-| Rule                         | Detail                                                                                                                                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| never a raw type on screen   | lists, cards, wizard steps, editor subtitles: all of them pipe it. The id belongs in the url, not in the page                                                                                              |
-| one catalog                  | `common.serviceType`, keyed by the type; a type it has not learned yet renders as it arrived rather than as nothing                                                                                        |
-| server texts, console words  | the wizard, editor, steps, containers and options arrive in English and render through `localizeConfiguration` from `services.configuration`, keyed by type, id, attribute path and choice name (ADR 0001) |
-| the heading says everything  | a service view is titled `serviceTitle(...)` - "PostgreSQL service orders version 3" - and carries no subtitle beside it                                                                                   |
-| the version is the service's | the configuration version, never something the type happens to number, and the title falls back to the name until it lands                                                                                 |
+| Rule                         | Detail                                                                                                                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| never a raw type on screen   | lists, cards, wizard steps, editor subtitles: all of them pipe it. The id belongs in the url, not in the page                                                                                   |
+| one catalog                  | `common.serviceType`, keyed by the type; a type it has not learned yet renders as it arrived rather than as nothing                                                                             |
+| server texts, console words  | the wizard, editor, steps, containers and options arrive in English and render through `localizeConfiguration` from `services.configuration`, keyed by type, id, attribute path and choice name |
+| the heading says everything  | a service view is titled `serviceTitle(...)` - "PostgreSQL service orders version 3" - and carries no subtitle beside it                                                                        |
+| the version is the service's | the configuration version, never something the type happens to number, and the title falls back to the name until it lands                                                                      |
 
 ## A dialog is the shared modal, a menu takes the keyboard
 
