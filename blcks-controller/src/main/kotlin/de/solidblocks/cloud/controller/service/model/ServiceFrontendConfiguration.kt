@@ -566,6 +566,15 @@ data class ServiceFrontendConfigurationEditor(
     val sections: List<ConfigurationOptionContainer>,
 )
 
+/**
+ * What the console renders a service type's create wizard and editor from.
+ *
+ * Every title, description, choice label and key-value column label in it is the English default.
+ * The console translates them from its own catalog, keyed by [type], step id, container id, option
+ * attribute path (`ports.port` for an item option of the list `ports`) and choice name, and shows
+ * the text sent here where the catalog has none. Those ids are therefore part of the contract with
+ * the console: a renamed id drops its translations without an error. See ADR 0001.
+ */
 data class ServiceFrontendConfiguration(
     val type: String,
     val create: ServiceFrontendConfigurationCreateWizard,

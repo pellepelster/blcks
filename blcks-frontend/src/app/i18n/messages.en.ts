@@ -1,3 +1,4 @@
+import type { ConfigurationTexts } from './configuration-texts';
 import { plural } from './message-format';
 
 /**
@@ -755,6 +756,12 @@ export const en = {
       validateFailed: 'Could not validate step.',
       failed: 'Could not create service.',
     },
+    /**
+     * Texts of the service configuration the controller serves, by type - see
+     * {@link ConfigurationTexts}. English is what the controller sends, so this map is empty:
+     * a locale states only what differs.
+     */
+    configuration: {} as ConfigurationTexts,
     editor: {
       errorText: 'Could not load the service.',
       notFound: 'Service not found.',

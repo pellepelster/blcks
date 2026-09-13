@@ -17,6 +17,7 @@ import { EditableService, resolveService, ServiceLoader } from '../editable-serv
 import {
   displayTitle,
   editorSections,
+  localizeConfiguration,
   listItemSummary,
   optionTitle,
   sectionOptionValues,
@@ -83,7 +84,12 @@ export class ServiceView {
     this.loadError() ? this.t().services.view.errorText : this.t().services.view.notFound,
   );
 
-  private readonly selected = signal<ServiceFrontendConfiguration | null>(null);
+  private readonly loaded = signal<ServiceFrontendConfiguration | null>(null);
+  /** The type's configuration in the active locale (see {@link localizeConfiguration}). */
+  private readonly selected = computed(() => {
+    const config = this.loaded();
+    return config && localizeConfiguration(this.t().services.configuration, config);
+  });
   private readonly service = signal<EditableService | null>(null);
 
   /**
@@ -154,7 +160,7 @@ export class ServiceView {
           return;
         }
 
-        this.selected.set(resolved.config);
+        this.loaded.set(resolved.config);
         this.service.set(resolved.service);
         this.loading.set(false);
       });

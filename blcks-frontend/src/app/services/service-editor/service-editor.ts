@@ -27,6 +27,7 @@ import {
   ConfigContainer,
   DynamicFormModel,
   editorSections,
+  localizeConfiguration,
   formToJson,
   populateForm,
 } from '../../dynamic-form';
@@ -117,7 +118,12 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
+  private readonly loaded = signal<ServiceFrontendConfiguration | null>(null);
+  /** The type's configuration in the active locale (see {@link localizeConfiguration}). */
+  protected readonly selected = computed(() => {
+    const config = this.loaded();
+    return config && localizeConfiguration(this.t().services.configuration, config);
+  });
   /** The service's (immutable) name, shown in the header since it is not editable. */
   protected readonly serviceName = signal('');
 
@@ -154,7 +160,7 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
         }
 
         const { service, config } = resolved;
-        this.selected.set(config);
+        this.loaded.set(config);
         this.serviceName.set(service.name);
         const sections = editorSections(config.editor);
         const form = buildForm(this.fb, sections);

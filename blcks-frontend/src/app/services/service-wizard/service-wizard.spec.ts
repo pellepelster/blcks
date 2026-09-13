@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Observable, of } from 'rxjs';
 
+import { Translations } from '../../i18n';
 import { ServiceCreator, provideServiceCreator } from '../service-creator';
 import { ServiceWizard } from './service-wizard';
 
@@ -98,6 +99,21 @@ describe('ServiceWizard', () => {
     const el = render();
 
     expect(el.textContent).toContain('Pick which service type you want to create');
+  });
+
+  // the configuration arrives in English and is rendered from the catalog of the active locale,
+  // keyed by type, step id and attribute (see localizeConfiguration)
+  it('renders the configuration in the active locale', async () => {
+    configure({});
+    await TestBed.inject(Translations).setLocale('de');
+    const el = render();
+
+    expect(el.querySelector('.type-description')?.textContent).toBe(
+      'Statische Websites auf deinen eigenen Domains',
+    );
+    el.querySelector<HTMLButtonElement>('.type-card')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('blcks-wizard-step h3')?.textContent).toBe('Allgemein');
   });
 
   // each type is created through its own endpoint, so a type without a registered

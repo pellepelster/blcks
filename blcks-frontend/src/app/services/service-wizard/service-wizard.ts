@@ -28,6 +28,7 @@ import {
   displayTitle,
   DynamicFormModel,
   formToJson,
+  localizeConfiguration,
   sectionToJson,
   takeServiceName,
   wizardSections,
@@ -93,12 +94,20 @@ export class ServiceWizard implements DynamicFormModel {
   protected readonly validating = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  protected readonly configs = signal<ServiceFrontendConfiguration[]>([]);
+  private readonly loaded = signal<ServiceFrontendConfiguration[]>([]);
+  /** The loaded configurations in the active locale (see {@link localizeConfiguration}). */
+  protected readonly configs = computed(() =>
+    this.loaded().map((config) => localizeConfiguration(this.t().services.configuration, config)),
+  );
   /** The offered types: those a {@link ServiceCreator} is registered for. */
   protected readonly creatable = computed(() =>
     this.configs().filter((config) => !!this.creators.resolve(config.type)),
   );
-  protected readonly selected = signal<ServiceFrontendConfiguration | null>(null);
+  private readonly selectedType = signal<string | null>(null);
+  /** The chosen type's configuration, read from {@link configs} so it follows a locale switch. */
+  protected readonly selected = computed(
+    () => this.configs().find((config) => config.type === this.selectedType()) ?? null,
+  );
 
   /** Types whose `logo.svg` failed to load - rendered as a monogram instead. */
   protected readonly logos = new FailedImages();
@@ -126,7 +135,7 @@ export class ServiceWizard implements DynamicFormModel {
       {
         loading: this.loading,
         error: this.error,
-        value: this.configs,
+        value: this.loaded,
       },
       () => {
         const requested = this.creatable().find((config) => config.type === this.requestedType);
@@ -151,7 +160,7 @@ export class ServiceWizard implements DynamicFormModel {
   protected select(config: ServiceFrontendConfiguration): void {
     const sections = wizardSections(config.create);
     const form = buildForm(this.fb, sections);
-    this.selected.set(config);
+    this.selectedType.set(config.type);
     this.form.set(form);
     this.stepIndex.set(0);
     this.formRevision.update((revision) => revision + 1);
