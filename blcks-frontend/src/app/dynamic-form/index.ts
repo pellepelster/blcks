@@ -18,6 +18,7 @@ export { listItemSummary } from './list-option/list-summary';
 export { KeyValueEditor } from './key-value-editor/key-value-editor';
 export { TypedKeyValueEditor } from './typed-key-value-editor/typed-key-value-editor';
 export { DynamicFormModel } from './dynamic-form-model';
+export { localizeConfiguration } from './localize-configuration';
 export {
   CUSTOM_CONFIG_CONTROL,
   provideCustomControl,

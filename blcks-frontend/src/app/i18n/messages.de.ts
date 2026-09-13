@@ -691,6 +691,114 @@ export const de: Messages = {
       validateFailed: 'Der Schritt konnte nicht geprüft werden.',
       failed: 'Der Service konnte nicht erstellt werden.',
     },
+    configuration: {
+      pages: {
+        create: { description: 'Statische Websites auf deinen eigenen Domains' },
+        steps: { general: { title: 'Allgemein' } },
+        containers: { general: { title: 'Allgemein' } },
+        options: {
+          domains: {
+            title: 'Domains',
+            description:
+              'Eigene Domains, die diese Page ausliefern, und die Umgebung, in der jede ausgeliefert wird.',
+          },
+        },
+      },
+      'java-spring': {
+        create: { description: 'Deine JVM-Workloads, zugeschnitten auf Spring-Boot-Anwendungen.' },
+        steps: { general: { title: 'Allgemein' } },
+        containers: {
+          general: { title: 'Allgemein' },
+          network: { title: 'Ports' },
+          observability: { title: 'Beobachtbarkeit' },
+          links: { title: 'Verknüpfungen' },
+        },
+        options: {
+          artifact: {
+            title: 'Anwendungsarchiv',
+            description:
+              'Das Jar oder die Distribution, die dieser Service ausführt. Ein Upload behält die vorherige Version, damit ein Deployment darauf bleiben kann.',
+          },
+          ports: {
+            title: 'Ports',
+            description:
+              'Der Port, auf dem die Anwendung lauscht. Ein Service deklariert vorerst genau einen; die Liste ist für Services gedacht, die auf mehreren lauschen.',
+          },
+          'ports.port': { title: 'Port' },
+          'ports.protocol': { title: 'Protokoll' },
+          'ports.public': {
+            title: 'Öffentlich',
+            description:
+              'Diesen Port unter dem Namen des Service nach außen anbieten. Ein Service hat einen öffentlichen Port oder keinen, und nur ein HTTP-Port kann es sein.',
+          },
+          structuredLogging: {
+            title: 'Strukturiertes Logging aktivieren',
+            description:
+              'Das Anwendungslog als ECS-JSON statt als Text schreiben, damit der Log-Speicher Level, Logger und Stacktrace als eigene Felder behält.',
+          },
+          metrics: {
+            title: 'JVM-Metriken',
+            description:
+              'Exportiert, was die Java Virtual Machine tut - Heap, Garbage Collection, Threads und Klassen - damit der Metriken-Tab es zeichnen kann. Der Exporter läuft in der Anwendung und antwortet nur auf der Maschine selbst, wo allein der Shipper ihn liest.',
+            choices: { jmx_exporter: 'Prometheus JMX Exporter' },
+          },
+          links: {
+            title: 'Verknüpfungen',
+            description:
+              'Services, deren Verbindungsdaten diese Anwendung als Umgebungsvariablen erhält.',
+          },
+        },
+      },
+      'postgresql-standalone': {
+        create: { description: 'Verwaltete PostgreSQL-Datenbanken, Backups inklusive' },
+        steps: {
+          general: { title: 'Allgemein' },
+          instance: {
+            title: 'Instanz',
+            description: 'Anfangskonfiguration der PostgreSQL-Instanz',
+          },
+        },
+        containers: {
+          general: { title: 'Allgemein' },
+          contents: {
+            title: 'Datenbanken',
+            description: 'Was die Instanz enthält und wer sie nutzen darf.',
+          },
+          backups: {
+            title: 'Backups',
+            description:
+              'Die Instanz wird ungefragt in verschlüsselten Objektspeicher gesichert. So lange werden diese Backups aufbewahrt.',
+          },
+        },
+        options: {
+          version: { title: 'Version', description: 'Die PostgreSQL-Hauptversion.' },
+          databases: {
+            title: 'Datenbanken',
+            description:
+              'Die Datenbanken dieser Instanz. Jede Datenbank gehört einer Rolle mit demselben Namen. Eine hier entfernte Datenbank bleibt auf der Instanz bestehen.',
+          },
+          'databases.users': {
+            title: 'Benutzer',
+            description:
+              'Die Benutzer, die diese Datenbank erreichen dürfen. Ein hier entfernter Benutzer behält seine Rechte, bis sie auf der Instanz entzogen werden.',
+          },
+          'databases.users.admin': {
+            title: 'Admin',
+            description: 'Darf Tabellen anlegen und löschen sowie alle lesen und schreiben.',
+          },
+          'databases.users.read': { title: 'Lesen', description: 'Darf alle Tabellen lesen.' },
+          'databases.users.write': {
+            title: 'Schreiben',
+            description: 'Darf Zeilen einfügen, ändern und löschen.',
+          },
+          backup_retention_days: {
+            title: 'Wiederherstellungsfenster (Tage)',
+            description:
+              'Wie weit eine Wiederherstellung dieser Instanz zurückreichen kann. Backups außerhalb des Fensters werden beim nächsten Rollout gelöscht, und ein vergrößertes Fenster gilt nicht sofort: Das Repository erreicht es mit jedem wöchentlichen Backup ein Stück weiter.',
+          },
+        },
+      },
+    },
     editor: {
       errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',

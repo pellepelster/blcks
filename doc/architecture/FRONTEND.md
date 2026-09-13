@@ -36,7 +36,11 @@ order: loading, error, empty, table. A page that is not a list wraps its content
 the content when there is neither.
 
 ```html
-<blcks-request-state [loading]="x.loading()" [error]="x.error()" [errorText]="t().f.errorText">
+<blcks-request-state
+  [loading]="x.loading()"
+  [error]="x.error()"
+  [errorText]="t().f.errorText"
+>
   @if (x.value(); as v) { ... }
 </blcks-request-state>
 ```
@@ -138,7 +142,7 @@ bar, in the summary panel, or in a tab.
 | order                                  | navigation first (older version `←`), then edit, then deploy; edit is the one `btn-primary`, the rest are `btn-outline-secondary`   |
 | an action that is a component          | its host is a nested `btn-group` (`host: { class: 'btn-group' }`), so bootstrap joins its borders; `blcks-service-deploy` does this |
 | an action that is not always available | guard the button, not the group; the group stays where it is                                                                        |
-| a view without actions                 | projects nothing (`server-view`, `environment-view`)                                                                                 |
+| a view without actions                 | projects nothing (`server-view`, `environment-view`)                                                                                |
 | a tab's own controls                   | are not entity actions and stay in the tab: the metrics window picker, the log refresh button                                       |
 
 A version page (`java-spring-version`) follows the same rule: its group holds the
@@ -169,9 +173,9 @@ always with `blcks-metrics-window-picker`, side by side in the tab's control row
 | always a dropdown             | never a button group or cards: how many environments or windows there are is not ours to assume, and three today are ten later     |
 | always the shared component   | it carries the label, the size and the element ids; a hand-written select repeats all three and drifts                             |
 | rendered for one environment  | a reading that does not name its environment is one the reader has to guess the origin of                                          |
-| one environment at a time     | a tab shows the data of the environment that is chosen and never of all of them at once, which would name no origin at all        |
+| one environment at a time     | a tab shows the data of the environment that is chosen and never of all of them at once, which would name no origin at all         |
 | the state is shared too       | `ServiceEnvironmentChoice` holds it and `blcks-environment-scope` renders it, so a tab writes no picker logic of its own           |
-| a history is the exception    | the activity log keeps the whole service as its default, because its own entries belong to no environment; it is the only one     |
+| a history is the exception    | the activity log keeps the whole service as its default, because its own entries belong to no environment; it is the only one      |
 | a row of a form picks its own | `environment-entity-list-select` gives each row a `form-select`, for the "pick one" placeholder the shared picker has no place for |
 | the window may be null        | a tab reads its windows from the type's metrics config, so `selected` takes a null and the tab asks for nothing until one lands    |
 | it scopes what is shown       | a picker is for a tab that reads one scope at a time; a scope that belongs to an _action_ goes in that action's menu               |
@@ -235,13 +239,13 @@ empty list, a blank card or a command that cannot work.
 `blcks-environment-scope` is that state, together with the picker; a tab hands it a
 `ServiceEnvironmentChoice` and the sentence to say.
 
-| Rule                          | Detail                                                                                                                          |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| the sentence replaces the tab | the picker and the content go with it; half a tab beside an explanation reads as a tab that is loading                          |
-| unless the tab still holds    | `keepsContent` puts the sentence above the content, for the archives an undeployed service still has                            |
-| a failed read is not this     | `ServiceEnvironmentChoice.failed` keeps an unanswered read from reading as "deployed nowhere"; the tab shows its own error      |
-| it waits for the answer       | the sentence is gated on `loaded`, so it never flashes before the environments are in                                           |
-| the tab's own words           | "no repository to read", "nothing to export yet"; what is missing is what the reader came for, not a shared sentence            |
+| Rule                          | Detail                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| the sentence replaces the tab | the picker and the content go with it; half a tab beside an explanation reads as a tab that is loading                     |
+| unless the tab still holds    | `keepsContent` puts the sentence above the content, for the archives an undeployed service still has                       |
+| a failed read is not this     | `ServiceEnvironmentChoice.failed` keeps an unanswered read from reading as "deployed nowhere"; the tab shows its own error |
+| it waits for the answer       | the sentence is gated on `loaded`, so it never flashes before the environments are in                                      |
+| the tab's own words           | "no repository to read", "nothing to export yet"; what is missing is what the reader came for, not a shared sentence       |
 
 ## A secret is hidden until the reader asks for it
 
@@ -285,12 +289,13 @@ navigation does: `java-spring` as "Java Spring", `postgresql-standalone` as "Pos
 <td class="text-secondary">{{ service.type | serviceTypeLabel }}</td>
 ```
 
-| Rule                         | Detail                                                                                                                     |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| never a raw type on screen   | lists, cards, wizard steps, editor subtitles: all of them pipe it. The id belongs in the url, not in the page              |
-| one catalog                  | `common.serviceType`, keyed by the type; a type it has not learned yet renders as it arrived rather than as nothing        |
-| the heading says everything  | a service view is titled `serviceTitle(...)` - "PostgreSQL service orders version 3" - and carries no subtitle beside it   |
-| the version is the service's | the configuration version, never something the type happens to number, and the title falls back to the name until it lands |
+| Rule                         | Detail                                                                                                                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| never a raw type on screen   | lists, cards, wizard steps, editor subtitles: all of them pipe it. The id belongs in the url, not in the page                                                                                   |
+| one catalog                  | `common.serviceType`, keyed by the type; a type it has not learned yet renders as it arrived rather than as nothing                                                                             |
+| server texts, console words  | the wizard, editor, steps, containers and options arrive in English and render through `localizeConfiguration` from `services.configuration`, keyed by type, id, attribute path and choice name |
+| the heading says everything  | a service view is titled `serviceTitle(...)` - "PostgreSQL service orders version 3" - and carries no subtitle beside it                                                                        |
+| the version is the service's | the configuration version, never something the type happens to number, and the title falls back to the name until it lands                                                                      |
 
 ## A dialog is the shared modal, a menu takes the keyboard
 

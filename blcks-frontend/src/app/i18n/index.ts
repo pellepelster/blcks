@@ -22,4 +22,10 @@ export {
   type MessageParams,
   type PluralForms,
 } from './message-format';
+export type {
+  ConfigurationTexts,
+  NodeTexts,
+  OptionTexts,
+  ServiceConfigurationTexts,
+} from './configuration-texts';
 export type { Messages } from './messages.en';
