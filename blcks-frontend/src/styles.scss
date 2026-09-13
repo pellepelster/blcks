@@ -114,8 +114,13 @@
   color: var(--bs-emphasis-color);
 }
 
+/* Title column left, action bar right. The column gap keeps a long subtitle off the
+   buttons; on a narrow screen the bar wraps below the text instead of squeezing it. */
 .page-header {
   margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  column-gap: 2rem;
+  row-gap: 0.75rem;
 }
 
 /* Button bar in the upper right of a page: every button that invokes an action on
@@ -130,6 +135,8 @@
 .page-subtitle {
   font-size: 0.8rem;
   color: var(--bs-secondary-color);
+  /* a reading width: the guided subtitles wrap instead of filling the header */
+  max-width: 65ch;
 }
 
 /* Label/value pairs on a detail card (the connection tab). A grid rather than
