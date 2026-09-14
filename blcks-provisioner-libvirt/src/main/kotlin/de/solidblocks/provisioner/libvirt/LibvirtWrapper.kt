@@ -307,12 +307,20 @@ class LibvirtWrapper(
         try {
             val deadline = System.nanoTime() + timeoutSeconds * 1_000_000_000
             var last: ProcessResult? = null
+            var lastError: String? = null
             while (System.nanoTime() < deadline) {
-                last = authenticate(ip, user, keyFile, knownHosts, 22)
-                if (last.exitCode == 0) return
+                // One attempt that runs out of its own time is a slow attempt, not a failed wait.
+                // A booting machine answers the connect before sshd serves, and ConnectTimeout
+                // covers the connect alone, so an early attempt can hang past the command timeout.
+                try {
+                    last = authenticate(ip, user, keyFile, knownHosts, 22)
+                    if (last.exitCode == 0) return
+                } catch (exception: IllegalStateException) {
+                    lastError = exception.message
+                }
                 Thread.sleep(2000)
             }
-            error("timed out waiting for ssh login as '$user' on $ip: ${last?.stderr?.trim()}")
+            error("timed out waiting for ssh login as '$user' on $ip: ${last?.stderr?.trim() ?: lastError}")
         } finally {
             Files.deleteIfExists(knownHosts)
         }
@@ -334,6 +342,10 @@ class LibvirtWrapper(
                 "$port",
                 "-o",
                 "BatchMode=yes",
+                // Only the key given here. An ssh agent on the host offers its own keys first,
+                // and the guest stops the login on MaxAuthTries before this key is sent.
+                "-o",
+                "IdentitiesOnly=yes",
                 // The domain was given its identity before it booted, so there is nothing to
                 // learn on first contact: it answers with the pinned key or it is not the domain.
                 "-o",
