@@ -156,7 +156,8 @@ export const de: Messages = {
   activityLog: {
     list: {
       title: 'Protokoll',
-      subtitle: 'Alles, was in diesem Konto passiert ist, neueste zuerst. Prüfe hier, was ein Deployment getan hat oder wann etwas schiefging.',
+      subtitle:
+        'Alles, was in diesem Konto passiert ist, neueste zuerst. Prüfe hier, was ein Deployment getan hat oder wann etwas schiefging.',
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
@@ -185,7 +186,8 @@ export const de: Messages = {
   },
   cli: {
     title: 'CLI',
-    subtitle: 'das Kommandozeilenwerkzeug, das deine Maschine mit einem laufenden Service verbindet',
+    subtitle:
+      'das Kommandozeilenwerkzeug, das deine Maschine mit einem laufenden Service verbindet',
     intro:
       'Die CLI öffnet einen Port auf deiner Maschine und schickt, was dort ankommt, durch einen Tunnel zu der Maschine, auf der der Service läuft. Lade die Datei für deine Maschine herunter, installiere sie und melde dich damit an.',
     archLabel: 'Architektur',
@@ -270,7 +272,8 @@ export const de: Messages = {
       deleted: 'gelöscht',
     },
     view: {
-      subtitle: 'Eine Version eines Services, die in einer Umgebung läuft. Diese Seite zeigt, wie es ihr geht und auf welcher Maschine sie läuft.',
+      subtitle:
+        'Eine Version eines Services, die in einer Umgebung läuft. Diese Seite zeigt, wie es ihr geht und auf welcher Maschine sie läuft.',
       errorText: 'Das Deployment konnte nicht geladen werden.',
       tab: {
         logs: 'Logs',
@@ -362,7 +365,8 @@ export const de: Messages = {
     },
     view: {
       actions: 'Domain-Aktionen',
-      subtitle: 'Diese Domain verweist auf einen Service in einer Umgebung. Hier siehst du, was sie ausliefert und ob die Adresse richtig eingerichtet ist.',
+      subtitle:
+        'Diese Domain verweist auf einen Service in einer Umgebung. Hier siehst du, was sie ausliefert und ob die Adresse richtig eingerichtet ist.',
       errorText: 'Die Domain konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
@@ -404,7 +408,8 @@ export const de: Messages = {
   javaSpring: {
     list: {
       title: 'Java Spring',
-      subtitle: 'Füge Java-Spring-Services hinzu und rolle sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
+      subtitle:
+        'Füge Java-Spring-Services hinzu und rolle sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
       errorText: 'Java-Spring-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Java-Spring-Services. Füge deinen ersten hinzu.',
       action: 'Service hinzufügen',
@@ -434,7 +439,8 @@ export const de: Messages = {
   postgresql: {
     list: {
       title: 'PostgreSQL',
-      subtitle: 'Deine PostgreSQL-Services. Füge einen hinzu, um eine verwaltete Datenbank zu bekommen, und rolle ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
+      subtitle:
+        'Deine PostgreSQL-Services. Füge einen hinzu, um eine verwaltete Datenbank zu bekommen, und rolle ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
       errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine PostgreSQL-Services. Füge deinen ersten hinzu.',
       action: 'Service hinzufügen',
@@ -624,7 +630,8 @@ export const de: Messages = {
       },
     },
     view: {
-      subtitle: 'Die Maschine, auf der ein Deployment läuft. Hier siehst du ihren Status und was sich auf ihr geändert hat.',
+      subtitle:
+        'Die Maschine, auf der ein Deployment läuft. Hier siehst du ihren Status und was sich auf ihr geändert hat.',
       errorText: 'Der Server konnte nicht geladen werden.',
       tab: {
         sbom: 'SBOM',
@@ -703,7 +710,8 @@ export const de: Messages = {
     },
     wizard: {
       title: 'Neuen Service erstellen',
-      subtitle: 'Wähle, welchen Service-Typ du erstellen willst. Die Details ergänzt du im nächsten Schritt.',
+      subtitle:
+        'Wähle, welchen Service-Typ du erstellen willst. Die Details ergänzt du im nächsten Schritt.',
       errorText: 'Die Service-Konfiguration konnte nicht geladen werden.',
       submit: 'Service erstellen',
       validateFailed: 'Der Schritt konnte nicht geprüft werden.',

@@ -196,7 +196,8 @@ export const en = {
   activityLog: {
     list: {
       title: 'Activity log',
-      subtitle: 'Everything that happened in this account, newest first. Use it to check what a deployment did or when something went wrong.',
+      subtitle:
+        'Everything that happened in this account, newest first. Use it to check what a deployment did or when something went wrong.',
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
@@ -261,7 +262,7 @@ export const en = {
     list: {
       title: 'Environments',
       subtitle:
-        'An environment is where your services run. Start with one, such as default, and add another, such as staging, when you want to try changes on the side. Each environment keeps its own servers, backups, secrets and logs.',
+        'An environment is where your services run. Multiple environments can be used to support your software development lifecycle. Each environment keeps its own servers, backups, secrets and logs.',
       action: 'Add environment',
       errorText: 'Could not load environments.',
       emptyText: 'No environments yet.',
@@ -321,7 +322,8 @@ export const en = {
       deleted: 'deleted',
     },
     view: {
-      subtitle: 'One version of a service, running in one environment. This page shows how it is doing and which machine it runs on.',
+      subtitle:
+        'One version of a service, running in one environment. This page shows how it is doing and which machine it runs on.',
       errorText: 'Could not load the deployment.',
       tab: {
         logs: 'Logs',
@@ -402,7 +404,8 @@ export const en = {
   domains: {
     list: {
       title: 'Domains',
-      subtitle: 'Here you connect your own domains. Add a domain and point it at a service in an environment.',
+      subtitle:
+        'Here you connect your own domains. Add a domain and point it at a service in an environment.',
       errorText: 'Could not load domains.',
       emptyText: 'No domains yet. Add your first one.',
       action: 'Add domain',
@@ -413,7 +416,8 @@ export const en = {
     },
     view: {
       actions: 'Domain actions',
-      subtitle: 'This domain points at one service in one environment. Here you see what it serves and whether the address is set up correctly.',
+      subtitle:
+        'This domain points at one service in one environment. Here you see what it serves and whether the address is set up correctly.',
       errorText: 'Could not load the domain.',
       tab: {
         configuration: 'Configuration',
@@ -454,7 +458,8 @@ export const en = {
   javaSpring: {
     list: {
       title: 'Java Spring',
-      subtitle: 'Add Java Spring services and deploy them into an environment. blcks brings the machine and keeps the application running.',
+      subtitle:
+        'Add Java Spring services and deploy them into an environment. blcks brings the machine and keeps the application running.',
       errorText: 'Could not load Java Spring services.',
       emptyText: 'No Java Spring services yet. Add your first one.',
       action: 'Add service',
@@ -485,7 +490,8 @@ export const en = {
   postgresql: {
     list: {
       title: 'PostgreSQL',
-      subtitle: 'Your PostgreSQL services. Add one to get a managed database, then deploy it into an environment. blcks takes care of the server, the backups and the updates.',
+      subtitle:
+        'Your PostgreSQL services. Add one to get a managed database, then deploy it into an environment. blcks takes care of the server, the backups and the updates.',
       errorText: 'Could not load PostgreSQL services.',
       emptyText: 'No PostgreSQL services yet. Add your first one.',
       action: 'Add service',
@@ -498,7 +504,7 @@ export const en = {
     },
     exports: {
       description:
-        'Export every database on this instance as a zip archive of dumps. Preparing one takes a while; the archive is deleted after a few days.',
+        'Export every database on this instance as a zip archive of dumps. The archive is deleted after a few days.',
     },
     backups: {
       description: 'What the instance has in its backup repository.',
@@ -558,7 +564,8 @@ export const en = {
   pages: {
     list: {
       title: 'Pages',
-      subtitle: 'Your pages. Add a page to publish a static website, upload your site, and blcks serves it with HTTPS. Connect one of your domains to serve it on your own address.',
+      subtitle:
+        'Your pages. Add a page to publish a static website, upload your site, and blcks serves it with HTTPS. Connect one of your domains to serve it on your own address.',
       errorText: 'Could not load pages.',
       emptyText: 'No pages yet. Add your first one.',
       action: 'Add page',
@@ -691,7 +698,8 @@ export const en = {
       },
     },
     view: {
-      subtitle: 'The machine one deployment runs on. Here you see its status and what changed on it.',
+      subtitle:
+        'The machine one deployment runs on.',
       errorText: 'Could not load the server.',
       tab: {
         sbom: 'SBOM',
@@ -715,9 +723,7 @@ export const en = {
   },
   services: {
     connect: {
-      description:
-        'Reach this service from your own machine with the blcks CLI. It opens a local port and ' +
-        'sends what it receives through a tunnel to the machine the service runs on.',
+      description: 'Connect to this service from your local machine with the blcks CLI.',
       errorText: 'Could not load the connect details.',
       command: 'Run this',
       copyCommand: 'the connect command',
@@ -727,8 +733,9 @@ export const en = {
       notDeployed: 'Deploy the service first. There is no machine to reach until then.',
       ports: {
         title: 'Ports',
-        one: 'This service exports one port, and the CLI uses it.',
-        several: 'This service exports more than one port. Name the one you want with --port.',
+        one: 'This service exposes one for the CLI.',
+        several:
+          'This service exports more than one port. Name the one you want to connect to with --port.',
         column: {
           name: 'Name',
           port: 'Port',
@@ -737,9 +744,7 @@ export const en = {
       },
       devices: {
         title: 'Devices',
-        description:
-          'The machines that may reach your services. A machine enrols itself the first time it ' +
-          'connects, with a key it makes and keeps.',
+        description: 'The devices that can reach your services.',
         errorText: 'Could not load the devices.',
         emptyText: 'No devices yet. The first `blcks connect` enrols the machine it runs on.',
         remove: 'Remove',
@@ -864,8 +869,7 @@ export const en = {
       /** Header of the environment menu the button opens: where the secrets belong. */
       inEnvironment: 'In environment',
       title: 'Rotate the secrets of {service} in {environment}',
-      intro:
-        'This re-generates every secret the service keeps in this environment.',
+      intro: 'This re-generates every secret the service keeps in this environment.',
       /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
       warningOnDeploy:
         'Anything that connects with the current credentials keeps working until you deploy the new version.',

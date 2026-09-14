@@ -174,9 +174,6 @@ class PostgresqlDump(
                 mapOf(
                     "file" to "$DATA_DIRECTORY/$GLOBALS_FILE",
                     "bytes" to globalsBytes,
-                    // the passwords are blcks secrets, and an archive that anyone with the download
-                    // link holds is no place for the hashes of them
-                    "rolePasswords" to false,
                 ),
             "databases" to
                 dumps.map { (database, bytes) ->
@@ -191,7 +188,6 @@ class PostgresqlDump(
                         "dumpBytes" to bytes,
                     )
                 },
-            "consistency" to CONSISTENCY,
             "created" to Instant.now().toString(),
         )
     }
@@ -211,9 +207,6 @@ class PostgresqlDump(
         const val COMPRESSION = 6
 
         private const val SOCKET_DIRECTORY = "/var/run/postgresql"
-
-        private const val CONSISTENCY =
-            "each database is dumped in a snapshot of its own; the set is not one snapshot of the cluster"
 
         /**
          * What this service type lets a database be named. A cluster can hold a name outside it,
