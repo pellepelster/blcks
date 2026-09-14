@@ -1,7 +1,7 @@
 [env]
 AWS_REGION = "eu-central-1"
-# The pass store the pass lookups in the task env blocks below read from.
 PASSWORD_STORE_DIR = "{{config_root}}/secrets"
+_.path = ["{{config_root}}/bin"]
 
 [tools]
 java = "temurin-21"
@@ -33,13 +33,19 @@ trap 'kill $watcher 2>/dev/null' EXIT INT TERM
 ./gradlew :blcks-controller:bootRun
 """
 
+[tasks."dev:test:unit"]
+description = "runs all unit tests"
+run = """
+./gradlew test
+"""
+
 [tasks."dev:seed"]
 description = "Register the local test tenant and the aws, hetzner-cloud and libvirt providers"
 env = {
     BLCKS_TOKEN = "aaaa-bbbb-cccc",
-    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/dev/hcloud_api_token') }}",
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = """
 ./gradlew -q :blcks-admin-cli:run --args="provider create-aws --name aws-shared --description 'AWS, eu-central-1'"
 ./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner'"
@@ -184,7 +190,7 @@ description = "Run the hetzner java-spring-wuphf integration tests against the d
 env = {
     TEST_INCLUDE_INTEGRATION = "1",
     TEST_INCLUDE_HETZNER = "1",
-    HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
+    HCLOUD_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/dev/hcloud_api_token') }}",
     BLCKS_TEST_DNS_ZONE = "blcks-test.de" }
 run = '''
 # the machine ships to the log store over tls on its public name, the test reads back
@@ -199,8 +205,8 @@ export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
 description = "Run the tenant delete integration test against the real AWS account: the delete keeps the backup bucket, the test harness removes it"
 env = {
     TEST_INCLUDE_INTEGRATION = "1",
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = "./gradlew :blcks-controller:test --tests '*TenantDeleteIntegrationTest*'"
 
 [tasks."dev:keycloak:build"]
@@ -211,8 +217,8 @@ run = "./gradlew :blcks-keycloak-theme:dockerBuild"
 hide = true
 description = "Push a local image to a dev ECR repository"
 env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = """
 set -eu
 
@@ -242,8 +248,8 @@ echo "pushed $repository:latest ($revision)"
 hide = true
 description = "Push a local image to a prod ECR repository"
 env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-prod/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-prod/admin/secret_access_key') }}" }
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/secret_access_key') }}" }
 run = """
 set -eu
 
@@ -509,13 +515,13 @@ run = [
 hide = true
 description = "Run terraform in a dev stack"
 env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}",
-    HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
-    SCW_ACCESS_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/access_key_id') }}",
-    SCW_SECRET_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/secret_key') }}",
-    TF_VAR_scaleway_project_id = "{{ exec(command='pass scaleway/solidblocks.de/blcks-dev/project_id') }}",
-    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}" }
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}",
+    HCLOUD_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/dev/hcloud_api_token') }}",
+    SCW_ACCESS_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-dev/access_key_id') }}",
+    SCW_SECRET_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-dev/secret_key') }}",
+    TF_VAR_scaleway_project_id = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-dev/project_id') }}",
+    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/organization_id') }}" }
 usage = '''
 arg "<stack>" help="terraform stack directory below environments/dev/"
 arg "<args>" var=#true help="arguments passed to terraform"
@@ -552,13 +558,13 @@ terraform -chdir="environments/dev/$stack" "$@"
 hide = true
 description = "Run terraform in a prod stack"
 env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-prod/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-prod/admin/secret_access_key') }}",
-    HCLOUD_TOKEN = "{{ exec(command='pass hetzner/blcks/prod/hcloud_api_token') }}",
-    SCW_ACCESS_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/access_key_id') }}",
-    SCW_SECRET_KEY = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/secret_key') }}",
-    TF_VAR_scaleway_project_id = "{{ exec(command='pass scaleway/solidblocks.de/blcks-prod/project_id') }}",
-    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass scaleway/solidblocks.de/organization_id') }}" }
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/secret_access_key') }}",
+    HCLOUD_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/prod/hcloud_api_token') }}",
+    SCW_ACCESS_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/access_key_id') }}",
+    SCW_SECRET_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/secret_key') }}",
+    TF_VAR_scaleway_project_id = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/project_id') }}",
+    SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/organization_id') }}" }
 usage = '''
 arg "<stack>" help="terraform stack directory below environments/prod/"
 arg "<args>" var=#true help="arguments passed to terraform"
@@ -724,8 +730,8 @@ run = [
 [tasks."env:dev:aws:clean"]
 description = "Dry run: list what aws-nuke would delete from the dev account"
 env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = '''
 run_nuke() {
   exec docker run --rm \
@@ -751,8 +757,8 @@ run_cli
 [tasks."env:dev:admin-cli"]
 description = "Run the admin CLI against the dev environment"
 env = {
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = '''
 run_cli() {
   export BLCKS_API_URL="https://api.blcks-test.de"
@@ -765,9 +771,9 @@ run_cli
 [tasks."env:dev:seed"]
 description = "Register the aws and hetzner-cloud providers and their server types in the dev environment"
 env = {
-    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass hetzner/blcks/dev/hcloud_api_token') }}",
-    AWS_ACCESS_KEY_ID = "{{ exec(command='pass aws/pelle/blcks-dev/admin/access_key') }}",
-    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass aws/pelle/blcks-dev/admin/secret_access_key') }}" }
+    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/dev/hcloud_api_token') }}",
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}" }
 run = '''
 export BLCKS_API_URL="https://api.blcks-test.de"
 export BLCKS_TOKEN="$(terraform -chdir=environments/dev/base output -raw controller_admin_token)"

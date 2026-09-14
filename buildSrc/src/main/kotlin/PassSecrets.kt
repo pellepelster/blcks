@@ -25,12 +25,15 @@ abstract class PassSecrets : BuildService<PassSecrets.Params> {
 
     /**
      * The secret at [path] in the store, or the value of [environment] when that variable is set.
-     * [environment] defaults to [path] in upper case with `/` replaced by `_`.
+     * [environment] defaults to [path] in upper case with every character that is not a letter or
+     * digit replaced by `_`: `aws/pelle/blcks-dev/admin/access_key` -> `AWS_PELLE_BLCKS_DEV_ADMIN_ACCESS_KEY`.
      */
     fun secret(
         path: String,
         environment: String? = null,
-    ): String = secrets.computeIfAbsent(path) { read(it, environment ?: it.replace("/", "_").uppercase()) }
+    ): String = secrets.computeIfAbsent(path) { read(it, environment ?: environmentVariable(it)) }
+
+    private fun environmentVariable(path: String) = path.uppercase().replace(Regex("[^A-Z0-9]"), "_")
 
     private fun read(
         path: String,

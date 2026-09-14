@@ -74,7 +74,7 @@ tasks.test {
         val secrets = passSecrets.get()
         environment("AWS_ACCESS_KEY_ID", secrets.secret("aws/pelle/blcks-dev/admin/access_key"))
         environment("AWS_SECRET_ACCESS_KEY", secrets.secret("aws/pelle/blcks-dev/admin/secret_access_key"))
-        environment("HCLOUD_TOKEN", secrets.secret("hetzner/blcks/dev/hcloud_api_token", "HCLOUD_TOKEN"))
+        environment("HCLOUD_TOKEN", secrets.secret("hetzner/blcks/dev/hcloud_api_token"))
     }
 
 }
