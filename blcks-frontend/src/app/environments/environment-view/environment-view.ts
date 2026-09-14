@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { EnvironmentResponse, EnvironmentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
@@ -7,19 +7,27 @@ import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel, loaded, RequestState } from '../../shared';
 
 /**
- * A read-only view of one environment, like the domain view: the title and the shared
- * {@link EntityOverviewPanel} summary card.
+ * A read-only shell for one environment, like the server view: the title, the shared
+ * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are child
+ * routes. `active-deployments` is the environment's machines and what runs on each of them; see
+ * environments.routes.ts.
  *
- * No tabs and no store, because an environment holds nothing below itself that is read separately;
- * its servers and deployments are listed under their own sections. A tab added later brings a store
- * with it, as the domain view has one.
+ * No store: the tab reads the environment's own endpoint, so nothing below the shell needs the
+ * environment this component loaded.
  *
  * The panel shows no updated date, because an environment carries none: what changes is recorded
  * against the resources in it.
  */
 @Component({
   selector: 'blcks-environment-view',
-  imports: [PageHeader, EntityOverviewPanel, RequestState],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    PageHeader,
+    EntityOverviewPanel,
+    RequestState,
+  ],
   templateUrl: './environment-view.html',
 })
 export class EnvironmentView {

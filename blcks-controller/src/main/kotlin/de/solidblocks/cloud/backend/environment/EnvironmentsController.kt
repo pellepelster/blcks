@@ -1,16 +1,26 @@
 package de.solidblocks.cloud.backend.environment
 
 import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.cloud.backend.deployment.DeploymentService
+import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.environment.model.CreateEnvironmentRequest
+import de.solidblocks.cloud.backend.environment.model.EnvironmentActiveDeploymentsResponse
 import de.solidblocks.cloud.backend.environment.model.EnvironmentResponse
+import de.solidblocks.cloud.backend.environment.model.EnvironmentServerResponse
 import de.solidblocks.cloud.backend.environment.model.toResponse
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.server.ServerService
+import de.solidblocks.cloud.backend.server.model.toResponse
+import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
+import de.solidblocks.cloud.controller.service.model.toResponse
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
+import org.springframework.context.annotation.Lazy
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -29,6 +39,10 @@ import java.util.UUID
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class EnvironmentsController(
     private val environmentService: EnvironmentService,
+    private val serverService: ServerService,
+    private val deploymentService: DeploymentService,
+    // lazy: the registry holds the managers, and one of them reaches back into deployments
+    @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
     @Operation(operationId = "listEnvironments")
     @GetMapping(value = ["/environments"])
@@ -44,6 +58,51 @@ class EnvironmentsController(
     ): EnvironmentResponse =
         environmentService.get(EnvironmentId(id), principal.permissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    /**
+     * The machines of the environment and the services each of them runs now, which is what the
+     * environment view's "Active deployments" tab reads.
+     *
+     * A machine with nothing on it is answered with an empty list rather than left out: the reader
+     * asks what the environment holds, and an idle machine is part of that. A deployment that no
+     * listed machine carries is answered in
+     * [EnvironmentActiveDeploymentsResponse.withoutServer], so the grouping never drops a rollout.
+     */
+    @Operation(operationId = "listEnvironmentActiveDeployments")
+    @GetMapping(value = ["/environments/{id}/active-deployments"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The environment's machines and what runs on them"),
+        ApiResponse(responseCode = "404", description = "No such environment"),
+    )
+    fun activeDeployments(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): EnvironmentActiveDeploymentsResponse {
+        val environment = EnvironmentId(id)
+        val permissions = principal.permissions()
+        environmentService.get(environment, permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        val deployments =
+            deploymentService
+                .listActive(environment, permissions)
+                .map { it.response() }
+                .sortedBy { it.service.name }
+        val byServer = deployments.groupBy { it.server?.id }
+
+        val servers =
+            serverService.list(environment, permissions).map { view ->
+                val server = view.toResponse()
+                EnvironmentServerResponse(server, byServer[server.id].orEmpty())
+            }
+
+        return EnvironmentActiveDeploymentsResponse(
+            servers = servers,
+            withoutServer = deployments.filterNot { servers.any { server -> server.server.id == it.server?.id } },
+        )
+    }
+
+    /** Answers the capabilities of a deployment's type from the type's own manager. */
+    private fun DeploymentEntity.response() = toResponse(serviceManagerRegistry.capabilities(service.type).toResponse())
 
     /**
      * Adds an environment to the tenant of the caller. It is never the default one: the tenant's

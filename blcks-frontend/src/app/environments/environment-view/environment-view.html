@@ -1,4 +1,4 @@
-<div class="page pb-0">
+<div class="page page-full pb-0">
   <blcks-request-state
     [loading]="environment.loading()"
     [error]="environment.error()"
@@ -15,6 +15,14 @@
         [statusTone]="e.statusTone"
         [health]="e.health"
       />
+
+      <nav class="nav nav-underline tab-nav">
+        <a class="nav-link" routerLink="active-deployments" routerLinkActive="active">{{
+          t().environments.view.tab.activeDeployments
+        }}</a>
+      </nav>
     }
   </blcks-request-state>
 </div>
+
+<router-outlet />

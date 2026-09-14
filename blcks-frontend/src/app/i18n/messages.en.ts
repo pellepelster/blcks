@@ -284,6 +284,26 @@ export const en = {
       subtitle:
         'One environment, with its own servers, backups, secrets and logs. Below you see what is deployed into it and the servers it runs on.',
       errorText: 'Could not load the environment.',
+      tab: {
+        activeDeployments: 'Active deployments',
+      },
+      activeDeployments: {
+        description:
+          'The machines of this environment and the services that run on each of them. A machine ' +
+          'that carries no service stays in the list, because it is still part of the environment.',
+        errorText: 'Could not load what runs in the environment.',
+        emptyText:
+          'Nothing runs in this environment yet. The first deployment of a service into it brings a server.',
+        /** The row of a machine that no service is deployed on. */
+        noDeployments: 'Nothing deployed',
+        /** Heading of the group of services that run on no machine of the environment. */
+        withoutServer: 'Without a server',
+        withoutServerHint:
+          'These services are served through the blcks ingress and run on no machine of their own.',
+        column: {
+          server: 'Server',
+        },
+      },
     },
   },
   deployments: {

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -13,7 +13,11 @@ describe('EnvironmentView', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'environments', children: environmentsRoutes }]),
+        // mirrors the app's router setup: tab children inherit :id from the parent
+        provideRouter(
+          [{ path: 'environments', children: environmentsRoutes }],
+          withRouterConfig({ paramsInheritanceStrategy: 'always' }),
+        ),
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -39,14 +43,38 @@ describe('EnvironmentView', () => {
       );
   }
 
+  /** The read the tab under the shell makes; answered empty unless a test cares about it. */
+  function flushActiveDeployments(): void {
+    httpTesting
+      .match((req) => req.method === 'GET' && req.url.endsWith('/active-deployments'))
+      .forEach((req) => req.flush({ servers: [], withoutServer: [] }));
+  }
+
   it('shows the name and the summary of the environment', async () => {
     const harness = await RouterTestingHarness.create('/environments/1');
     flushEnvironment();
+    flushActiveDeployments();
     harness.detectChanges();
 
-    const el = harness.routeNativeElement as HTMLElement;
+    const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('default');
     expect(el.querySelector('blcks-entity-overview-panel')).not.toBeNull();
+  });
+
+  // the address of the environment alone opens the one tab it carries, rather than a bare shell
+  it('opens on the active deployments tab', async () => {
+    const harness = await RouterTestingHarness.create('/environments/1');
+    flushEnvironment();
+    flushActiveDeployments();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.tab-nav .nav-link.active')?.textContent?.trim()).toBe(
+      'Active deployments',
+    );
+    expect(el.querySelector('blcks-environment-active-deployments-tab')).not.toBeNull();
   });
 
   // `ok` is the diff finding nothing to do, which the console paints quiet; the health beside it
@@ -54,9 +82,10 @@ describe('EnvironmentView', () => {
   it('paints the provisioner status and the health', async () => {
     const harness = await RouterTestingHarness.create('/environments/1');
     flushEnvironment({ status: 'error', statusTone: 'error', health: 'unhealthy' });
+    flushActiveDeployments();
     harness.detectChanges();
 
-    const el = harness.routeNativeElement as HTMLElement;
+    const el = harness.fixture.nativeElement as HTMLElement;
     const values = [...el.querySelectorAll('.card-body .font-mono')].map((node) => ({
       text: node.textContent?.trim(),
       className: node.className,
@@ -71,9 +100,10 @@ describe('EnvironmentView', () => {
   it('shows the created date and no updated date', async () => {
     const harness = await RouterTestingHarness.create('/environments/1');
     flushEnvironment();
+    flushActiveDeployments();
     harness.detectChanges();
 
-    const el = harness.routeNativeElement as HTMLElement;
+    const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Created');
     expect(el.textContent).not.toContain('Updated');
   });
@@ -83,9 +113,10 @@ describe('EnvironmentView', () => {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/environments/1'))
       .forEach((req) => req.flush('down', { status: 503, statusText: 'Service Unavailable' }));
+    flushActiveDeployments();
     harness.detectChanges();
 
-    const el = harness.routeNativeElement as HTMLElement;
+    const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
       'Could not load the environment.',
     );

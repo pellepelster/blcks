@@ -236,6 +236,24 @@ export const de: Messages = {
       subtitle:
         'Eine Umgebung mit eigenen Servern, Backups, Secrets und Logs. Unten siehst du, was in sie ausgerollt ist und auf welchen Servern es läuft.',
       errorText: 'Die Umgebung konnte nicht geladen werden.',
+      tab: {
+        activeDeployments: 'Aktive Deployments',
+      },
+      activeDeployments: {
+        description:
+          'Die Maschinen dieser Umgebung und die Services, die auf ihnen laufen. Eine Maschine ' +
+          'ohne Service bleibt in der Liste, denn sie gehört weiter zur Umgebung.',
+        errorText: 'Was in der Umgebung läuft, konnte nicht geladen werden.',
+        emptyText:
+          'In dieser Umgebung läuft noch nichts. Das erste Deployment eines Services bringt einen Server mit.',
+        noDeployments: 'Nichts ausgerollt',
+        withoutServer: 'Ohne Server',
+        withoutServerHint:
+          'Diese Services werden über den blcks-Ingress ausgeliefert und laufen auf keiner eigenen Maschine.',
+        column: {
+          server: 'Server',
+        },
+      },
     },
   },
   deployments: {

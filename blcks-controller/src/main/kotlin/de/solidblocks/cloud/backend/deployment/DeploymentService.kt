@@ -159,6 +159,15 @@ class DeploymentService(
         permissions: ResourcePermissions,
     ): List<DeploymentEntity> = deploymentsRepository.activeDeployments(tenant, permissions)
 
+    /**
+     * Every deployment the environment runs now, whatever service it belongs to. One read for a
+     * list, which is what an environment's view groups by the machine each deployment sits on.
+     */
+    fun listActive(
+        environment: EnvironmentId,
+        permissions: ResourcePermissions,
+    ): List<DeploymentEntity> = deploymentsRepository.activeDeployments(environment, permissions)
+
     fun get(
         id: DeploymentId,
         permissions: ResourcePermissions,

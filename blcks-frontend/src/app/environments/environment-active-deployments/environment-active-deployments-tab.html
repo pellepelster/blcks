@@ -1,0 +1,80 @@
+<div class="page page-full">
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <p class="text-muted mb-0 flex-grow-1">
+      {{ t().environments.view.activeDeployments.description }}
+    </p>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="refresh()">
+      {{ t().common.refresh }}
+    </button>
+  </div>
+
+  <blcks-resource-list-body
+    [loading]="active.loading()"
+    [error]="active.error()"
+    [empty]="empty()"
+    [errorText]="t().environments.view.activeDeployments.errorText"
+    [emptyText]="t().environments.view.activeDeployments.emptyText"
+  >
+    <thead>
+      <tr>
+        <th scope="col" class="label-mono">
+          {{ t().environments.view.activeDeployments.column.server }}
+        </th>
+        <th scope="col" class="label-mono">{{ t().deployments.list.column.service }}</th>
+        <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
+        <th scope="col" class="label-mono">{{ t().deployments.list.column.version }}</th>
+        <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
+        <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track $index) {
+        <tr>
+          <!-- Drawn on the first row of a machine alone; the rows after it are spanned by this
+             cell, which is what makes one machine read as one block. -->
+          @if (row.span) {
+            <td [attr.rowspan]="row.span" class="align-top">
+              @if (row.server; as s) {
+                <a
+                  class="font-mono fw-semibold text-decoration-none"
+                  [routerLink]="['/servers', s.id]"
+                  >{{ s.name }}</a
+                >
+                <div class="small text-secondary font-mono">
+                  {{ s.serverType }} · {{ s.providerType }} ·
+                  <span [class]="s.statusTone | statusColor">{{ s.status | statusLabel }}</span>
+                </div>
+              } @else {
+                <span class="font-mono fw-semibold">{{
+                  t().environments.view.activeDeployments.withoutServer
+                }}</span>
+                <div class="small text-secondary">
+                  {{ t().environments.view.activeDeployments.withoutServerHint }}
+                </div>
+              }
+            </td>
+          }
+
+          @if (row.deployment; as d) {
+            <td>
+              <a
+                class="font-mono fw-semibold text-decoration-none"
+                [routerLink]="['/deployments', d.id]"
+                >{{ d.service.name }}</a
+              >
+            </td>
+            <td class="text-secondary">{{ d.service.type | serviceTypeLabel }}</td>
+            <td class="font-mono">v{{ d.version }}</td>
+            <td blcksStatusCell [status]="d.status" [tone]="d.statusTone"></td>
+            <td blcksHealthCell [health]="d.health"></td>
+          } @else {
+            <!-- a machine nothing was deployed on: one row that says so, across the service cells -->
+            <td colspan="5" class="text-muted">
+              {{ t().environments.view.activeDeployments.noDeployments }}
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </blcks-resource-list-body>
+</div>
