@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
 import de.solidblocks.cloud.ansible.roles.PgbackrestRetention
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -123,6 +124,17 @@ class PostgresqlStandaloneServiceConfigTest {
     fun `the document keeps the recovery window as the editor writes it`() {
         PostgresqlStandaloneServiceConfig(version = 17, databases = emptyList(), backupRetentionDays = 21)
             .toConfiguration()[PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS] shouldBe "21"
+    }
+
+    /**
+     * The editor populates its form from the response object by attribute name, so the key the
+     * document keeps has to be the name the response carries. Stated literally rather than through
+     * the constant, which is what the editor's own option is named with too.
+     */
+    @Test
+    fun `the recovery window is stored under the name the response carries`() {
+        PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS shouldBe "backupRetentionDays"
+        config.toConfiguration() shouldContainKey "backupRetentionDays"
     }
 
     /** No caller can build a config that asks pgBackRest for a window nobody agreed to. */

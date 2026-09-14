@@ -5,8 +5,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor';
 
-// the editor definition the backend serves for the type: the readonly name and version, and the
-// two lists that say what the instance holds
+// the editor definition the backend serves for the type: the readonly name and version, the
+// lists that say what the instance holds, and the window its backups reach back over
 const POSTGRESQL_CONFIG = {
   type: 'postgresql-standalone',
   create: { title: 'PostgreSQL', steps: [] },
@@ -80,6 +80,20 @@ const POSTGRESQL_CONFIG = {
           },
         ],
       },
+      {
+        id: 'backups',
+        type: 'vertical',
+        title: 'Backups',
+        options: [
+          {
+            type: 'number',
+            attribute: 'backupRetentionDays',
+            required: true,
+            title: 'Recovery window (days)',
+            validators: [{ type: 'required' }, { type: 'range', min: 7, max: 30 }],
+          },
+        ],
+      },
     ],
   },
 };
@@ -108,6 +122,7 @@ describe('PostgresqlStandaloneEditor', () => {
       name: string;
       users?: { name: string; admin: boolean; read: boolean; write: boolean }[];
     }[],
+    backupRetentionDays = 7,
   ) {
     const fixture = TestBed.createComponent(PostgresqlStandaloneEditor);
     fixture.detectChanges();
@@ -120,6 +135,7 @@ describe('PostgresqlStandaloneEditor', () => {
         name: 'shop',
         type: 'postgresql-standalone',
         version: 18,
+        backupRetentionDays,
         databases: databases.map((database) => ({
           ...database,
           owner: database.name,
@@ -206,6 +222,36 @@ describe('PostgresqlStandaloneEditor', () => {
     expect(el.textContent).toContain('orders');
   });
 
+  // the option is named after the response field it is filled from; a name the response does not
+  // carry would render empty, and the required control would leave the whole editor unsaveable
+  it('shows the recovery window the service stores', () => {
+    const el = render([], 14).nativeElement as HTMLElement;
+
+    const window = el.querySelector('input[type="number"]') as HTMLInputElement;
+    expect(window.value).toBe('14');
+    expect((el.querySelector('.card-footer .btn-primary') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it('posts the recovery window it was given, and a changed one after it is typed', () => {
+    const fixture = render([]);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const window = el.querySelector('input[type="number"]') as HTMLInputElement;
+    window.value = '21';
+    window.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (el.querySelector('.card-footer .btn-primary') as HTMLButtonElement).click();
+
+    const put = httpTesting.expectOne(
+      (req) => req.method === 'PUT' && req.url.endsWith('/services/postgresql-standalone/1'),
+    );
+    // a number, not the text the input holds: the endpoint takes it as one
+    expect((put.request.body as { backupRetentionDays: number }).backupRetentionDays).toBe(21);
+  });
+
   it('shows a user inside the card of the database it may reach', () => {
     const fixture = render([
       { name: 'orders', users: [{ name: 'reporting', admin: false, read: true, write: false }] },
@@ -243,6 +289,7 @@ describe('PostgresqlStandaloneEditor', () => {
         { name: 'orders', users: [] },
         { name: 'invoices', users: [] },
       ],
+      backupRetentionDays: 7,
     });
   });
 
@@ -266,6 +313,7 @@ describe('PostgresqlStandaloneEditor', () => {
         },
         { name: 'invoices', users: [] },
       ],
+      backupRetentionDays: 7,
     });
   });
 
@@ -297,6 +345,7 @@ describe('PostgresqlStandaloneEditor', () => {
         },
         { name: 'invoices', users: [] },
       ],
+      backupRetentionDays: 7,
     });
   });
 });

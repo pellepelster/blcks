@@ -799,7 +799,7 @@ export const de: Messages = {
             title: 'Schreiben',
             description: 'Darf Zeilen einfügen, ändern und löschen.',
           },
-          backup_retention_days: {
+          backupRetentionDays: {
             title: 'Wiederherstellungsfenster (Tage)',
             description:
               'Wie weit eine Wiederherstellung dieser Instanz zurückreichen kann. Backups außerhalb des Fensters werden beim nächsten Rollout gelöscht, und ein vergrößertes Fenster gilt nicht sofort: Das Repository erreicht es mit jedem wöchentlichen Backup ein Stück weiter.',

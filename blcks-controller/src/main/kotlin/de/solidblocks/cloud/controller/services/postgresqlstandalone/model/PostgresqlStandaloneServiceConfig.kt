@@ -44,7 +44,12 @@ data class PostgresqlStandaloneServiceConfig(
     companion object {
         const val VERSION = "version"
 
-        const val BACKUP_RETENTION_DAYS = "backup_retention_days"
+        /**
+         * Named after the response field, like every other attribute: the editor populates its
+         * form from the response object by attribute name, so an attribute the response does not
+         * carry under that name renders empty.
+         */
+        const val BACKUP_RETENTION_DAYS = "backupRetentionDays"
 
         /** What a caller may choose as the recovery window, in days. */
         val RETENTION_RANGE =

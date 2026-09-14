@@ -10,6 +10,7 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseRequest
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
@@ -33,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
+import kotlin.reflect.full.memberProperties
 
 @BackendServiceTest
 @DisableJobs
@@ -44,6 +46,7 @@ class PostgresqlStandaloneControllerTest
         private val tenantProvisioner: TenantProvisioner,
         private val tenantService: TenantService,
         private val servicesRepository: ServicesRepository,
+        private val manager: PostgresqlStandaloneService,
     ) {
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -397,5 +400,24 @@ class PostgresqlStandaloneControllerTest
             shouldThrow<ResponseStatusException> {
                 controller.update(tenantPrincipal(tenant), page.id.uuid, UpdatePostgresqlStandaloneRequest(emptyList()))
             }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        /**
+         * The console builds its form from the editor the controller serves and fills it from this
+         * response, looking each option up by its attribute. An option the response carries under
+         * no such name renders empty, whatever the service stores, and a required one then leaves
+         * the form invalid and the whole editor unsaveable.
+         */
+        @Test
+        fun `every option the editor declares is a field of the response`() {
+            val attributes =
+                manager.frontendConfiguration.editor.sections
+                    .flatMap { listOf(it) + it.children }
+                    .flatMap { it.options }
+                    .map { it.attribute }
+
+            val fields = PostgresqlStandaloneResponse::class.memberProperties.map { it.name }.toSet()
+
+            attributes.filterNot { it in fields }.shouldBeEmpty()
         }
     }
