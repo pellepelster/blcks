@@ -845,10 +845,10 @@ export const en = {
       inEnvironment: 'In environment',
       title: 'Rotate the secrets of {service} in {environment}',
       intro:
-        'This makes a new generation of every secret the service keeps in this environment, and a configuration version that carries them.',
+        'This re-generates every secret the service keeps in this environment.',
       /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
       warningOnDeploy:
-        'Anything that connects with the current credentials keeps working until you deploy the new version, and stops working after that. Update your clients.',
+        'Anything that connects with the current credentials keeps working until you deploy the new version.',
       /** What a page costs: its keys publish through blcks itself, so the old one stops at once. */
       warningImmediate:
         'The current publish key stops working immediately. Update the deployment target in your site configuration before you publish again.',

@@ -138,9 +138,7 @@ class PostgresqlStandaloneService(
             required = true,
             title = "Recovery window (days)",
             description =
-                "How far back a restore of this instance may reach. Backups older than the window " +
-                    "are deleted at the next rollout, and a window that is raised is not true straight " +
-                    "away: the repository reaches it one weekly backup at a time.",
+                "How far back a restore of this instance may reach in days.",
             validators =
                 listOf(
                     RequiredValidator(),
@@ -169,8 +167,7 @@ class PostgresqlStandaloneService(
                 ),
             title = "Users",
             description =
-                "The users that may reach this database. A user that is removed here keeps the " +
-                    "permissions it was given until they are taken away on the instance.",
+                "The users that may reach this database. A per-database user is always automatically created.",
             summary = "{$NAME}",
         )
 
@@ -188,8 +185,8 @@ class PostgresqlStandaloneService(
                 ),
             title = "Databases",
             description =
-                "The databases this instance holds. Each database is owned by a role with the " +
-                    "same name. A database that is removed here stays on the instance.",
+                "Each database is owned by a role with the " +
+                    "same name. A database that is removed here stays on the instance until it is manually deleted",
             summary = "{$NAME}",
             lists = listOf(usersOption),
         )
@@ -233,7 +230,7 @@ class PostgresqlStandaloneService(
                         id = CONTENTS_SECTION,
                         type = ConfigurationOptionContainerType.vertical,
                         title = "Databases",
-                        description = "What the instance holds, and who may use it.",
+                        description = "Databases and users for this instance.",
                         options = listOf(databasesOption),
                     ),
                     ConfigurationOptionContainer(
@@ -241,8 +238,7 @@ class PostgresqlStandaloneService(
                         type = ConfigurationOptionContainerType.vertical,
                         title = "Backups",
                         description =
-                            "The instance is backed up to encrypted object storage without being asked. " +
-                                "This is how long those backups are kept.",
+                            "The instance is automatically backed up to encrypted object storage.",
                         options = listOf(backupRetentionOption),
                     ),
                 ),
