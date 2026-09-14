@@ -6,6 +6,7 @@ import de.solidblocks.base.entities.ProvisionerRunResourceId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
+import de.solidblocks.cloud.ansible.events.HostStats
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.server.ServerService
@@ -13,11 +14,13 @@ import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.BaseServerEntity
+import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.provisioner.ansible.AnsibleRun
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -45,6 +48,28 @@ class AnsibleEventsServiceTest
     ) {
         @MockitoBean
         val jobManager: JobManager = mock()
+
+        /**
+         * A deployment and the machine it runs on: what a server may report events for. Every
+         * fixture brings its own tenant, so two of them are two tenants.
+         */
+        private data class DeploymentFixture(
+            val server: EnvironmentServerEntity,
+            val deployment: DeploymentEntity,
+        )
+
+        private fun createDeployment(modelTestbed: ModelTestbed): DeploymentFixture {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+
+            return DeploymentFixture(fixture.server, deployment)
+        }
 
         private fun createServer(modelTestbed: ModelTestbed): BaseServerEntity {
             val fixture = modelTestbed.tenantFixture()
@@ -85,25 +110,22 @@ class AnsibleEventsServiceTest
 
         @Test
         fun `handle records the raw event against the deployment and run its metadata names`(modelTestbed: ModelTestbed) {
-            val server = createServer(modelTestbed)
-            // unique per run: the testbed database outlives a single test run, so fixed ids
-            // would pick up the rows an earlier run left behind
-            val deployment = randomName("deploy")
+            val fixture = createDeployment(modelTestbed)
             val meta =
                 mapOf(
-                    AnsibleRun.DEPLOYMENT_RESOURCE_ID to deployment,
+                    AnsibleRun.DEPLOYMENT_RESOURCE_ID to fixture.deployment.resourceId.id,
                     AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to "run-1",
                 )
 
             ansibleEventsService.handle(
-                server.id,
-                server.name,
+                fixture.server.id,
+                fixture.server.name,
                 AnsibleEvent.TaskStart("Install docker"),
                 meta,
                 """{"event":"task_start","task":"Install docker"}""",
             )
 
-            val recorded = ansibleEventsRepository.list(DeploymentResourceId(deployment)).single()
+            val recorded = ansibleEventsRepository.list(fixture.deployment.resourceId).single()
             recorded.provisionerRunResourceId shouldBe ProvisionerRunResourceId("run-1")
             // kept as it arrived, not as the parser understood it
             recorded.event shouldContain "Install docker"
@@ -111,32 +133,32 @@ class AnsibleEventsServiceTest
 
         @Test
         fun `handle records every kind of event, not only the ones it logs`(modelTestbed: ModelTestbed) {
-            val server = createServer(modelTestbed)
-            val deployment = randomName("deploy")
+            val fixture = createDeployment(modelTestbed)
+            val server = fixture.server
             val meta =
                 mapOf(
-                    AnsibleRun.DEPLOYMENT_RESOURCE_ID to deployment,
+                    AnsibleRun.DEPLOYMENT_RESOURCE_ID to fixture.deployment.resourceId.id,
                     AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to "run-2",
                 )
 
             ansibleEventsService.handle(server.id, server.name, AnsibleEvent.Ok("10.0.0.5", "Install docker"), meta, """{"event":"ok"}""")
             ansibleEventsService.handle(server.id, server.name, AnsibleEvent.PlayStart("all"), meta, """{"event":"play_start"}""")
 
-            ansibleEventsRepository.list(DeploymentResourceId(deployment), ProvisionerRunResourceId("run-2")) shouldHaveSize 2
+            ansibleEventsRepository.list(fixture.deployment.resourceId, ProvisionerRunResourceId("run-2")) shouldHaveSize 2
         }
 
         @Test
         fun `handle records nothing when the metadata names no deployment or run`(modelTestbed: ModelTestbed) {
-            val server = createServer(modelTestbed)
-
-            val deployment = randomName("deploy")
+            // the deployment is the server's own, so the missing metadata is the only reason
+            val fixture = createDeployment(modelTestbed)
+            val server = fixture.server
 
             // each on its own is not enough to file the event under
             ansibleEventsService.handle(
                 server.id,
                 server.name,
                 AnsibleEvent.TaskStart("Install docker"),
-                mapOf(AnsibleRun.DEPLOYMENT_RESOURCE_ID to deployment),
+                mapOf(AnsibleRun.DEPLOYMENT_RESOURCE_ID to fixture.deployment.resourceId.id),
                 "{}",
             )
             ansibleEventsService.handle(
@@ -147,7 +169,77 @@ class AnsibleEventsServiceTest
                 "{}",
             )
 
-            ansibleEventsRepository.list(DeploymentResourceId(deployment)).shouldBeEmpty()
+            ansibleEventsRepository.list(fixture.deployment.resourceId).shouldBeEmpty()
+        }
+
+        @Test
+        fun `handle records nothing for a deployment that does not run on the reporting server`(modelTestbed: ModelTestbed) {
+            // what one tenant's machine could otherwise write into another tenant's run history,
+            // which is read back as the previous run when that deployment is planned next
+            val fixture = createDeployment(modelTestbed)
+            val other = createDeployment(modelTestbed)
+
+            ansibleEventsService.handle(
+                other.server.id,
+                other.server.name,
+                AnsibleEvent.Stats(mapOf("10.0.0.5" to HostStats(ok = 3))),
+                mapOf(
+                    AnsibleRun.DEPLOYMENT_RESOURCE_ID to fixture.deployment.resourceId.id,
+                    AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to "run-4",
+                ),
+                statsEvent(),
+            )
+
+            ansibleEventsRepository.list(fixture.deployment.resourceId).shouldBeEmpty()
+            // and so the next run of that deployment is planned as if none ever ran
+            ansibleEventsService.lastRunSuccessful(fixture.deployment.resourceId).shouldBeNull()
+        }
+
+        @Test
+        fun `handle records nothing for a deployment that does not exist`(modelTestbed: ModelTestbed) {
+            val fixture = createDeployment(modelTestbed)
+            // unique per run: the testbed database outlives a single test run, so a fixed id
+            // would pick up the rows an earlier run left behind
+            val unknown = DeploymentResourceId(randomName("deploy"))
+
+            ansibleEventsService.handle(
+                fixture.server.id,
+                fixture.server.name,
+                AnsibleEvent.TaskStart("Install docker"),
+                mapOf(
+                    AnsibleRun.DEPLOYMENT_RESOURCE_ID to unknown.id,
+                    AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to "run-5",
+                ),
+                "{}",
+            )
+
+            ansibleEventsRepository.list(unknown).shouldBeEmpty()
+        }
+
+        @Test
+        fun `handle records for a superseded deployment the server still runs`(modelTestbed: ModelTestbed) {
+            // the last events of a run can arrive after a new deployment superseded it, and a
+            // destroy job provisions the deployment it removes
+            val fixture = createDeployment(modelTestbed)
+            modelTestbed.deploymentsRepository.create(
+                fixture.deployment.service.id,
+                fixture.deployment.environment.id,
+                adminPermissions(),
+                version = 0,
+            )
+
+            ansibleEventsService.handle(
+                fixture.server.id,
+                fixture.server.name,
+                AnsibleEvent.TaskStart("Install docker"),
+                mapOf(
+                    AnsibleRun.DEPLOYMENT_RESOURCE_ID to fixture.deployment.resourceId.id,
+                    AnsibleRun.PROVISIONER_RUN_RESOURCE_ID to "run-6",
+                ),
+                "{}",
+            )
+
+            ansibleEventsRepository.list(fixture.deployment.resourceId) shouldHaveSize 1
         }
 
         private fun statsEvent(

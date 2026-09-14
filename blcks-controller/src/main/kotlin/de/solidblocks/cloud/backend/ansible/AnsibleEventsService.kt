@@ -7,18 +7,21 @@ import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.ansible.events.AnsibleEventParser
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
+import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.provisioner.ansible.AnsibleRun
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 
 /**
  * Receives the ansible events the `http_notify` callback plugin posts during a provisioning run.
- * Every event is recorded raw against the deployment and run its metadata names. A run's
- * play-by-play belongs to the run, not to the activity log.
+ * Every event is recorded raw against the deployment and run its metadata names, but only if that
+ * deployment runs on the server the event authenticated as. A run's play-by-play belongs to the
+ * run, not to the activity log.
  */
 @Service
 class AnsibleEventsService(
     private val ansibleEventsRepository: AnsibleEventsRepository,
+    private val deploymentsRepository: DeploymentsRepository,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -38,7 +41,7 @@ class AnsibleEventsService(
         // Recorded, not logged as activity: a run reports a line per task, which buries what a
         // person did to the environment under machine chatter. The rows below stay queryable, and
         // the deployment's own entries say a provisioning run happened.
-        record(serverName, meta, rawEvent)
+        record(server, serverName, meta, rawEvent)
     }
 
     /**
@@ -69,8 +72,15 @@ class AnsibleEventsService(
      * An event belongs to a run of a deployment, which the run says in its metadata under the keys
      * [AnsibleRun] writes. Without both ids there is nothing to file it under, so it is reported
      * rather than stored: the run was built without a target.
+     *
+     * The deployment the metadata names is the body's word, not the caller's identity, so it is
+     * held against [server] - the server whose api secret authenticated the request. A machine may
+     * only report for a deployment it runs, because these rows decide how the next run of that
+     * deployment is planned (`PreviousRun`). An event for any other deployment is dropped and
+     * reported.
      */
     private fun record(
+        server: ServerId,
         serverName: ServerName,
         meta: Map<String, String>,
         rawEvent: String,
@@ -87,6 +97,16 @@ class AnsibleEventsService(
             return
         }
 
-        ansibleEventsRepository.create(DeploymentResourceId(deployment), ProvisionerRunResourceId(run), rawEvent)
+        val deploymentResourceId = DeploymentResourceId(deployment)
+
+        if (!deploymentsRepository.hasInstanceOn(deploymentResourceId, server)) {
+            logger.warn {
+                "ansible event from server '${serverName.name}' (${server.uuid}) names deployment " +
+                    "'${deploymentResourceId.id}', which does not run on that server, not recorded"
+            }
+            return
+        }
+
+        ansibleEventsRepository.create(deploymentResourceId, ProvisionerRunResourceId(run), rawEvent)
     }
 }
