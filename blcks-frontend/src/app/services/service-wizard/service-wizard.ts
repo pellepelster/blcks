@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
@@ -66,6 +67,7 @@ export class ServiceWizard implements DynamicFormModel {
   private readonly creators = inject(ServiceCreatorRegistry);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly location = inject(Location);
 
   /**
    * Full configuration json assembled so far, exposed to custom controls via
@@ -182,6 +184,23 @@ export class ServiceWizard implements DynamicFormModel {
     this.modelSub = form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.formRevision.update((revision) => revision + 1));
+  }
+
+  /**
+   * Drops the chosen type and its form, which puts the type chooser back on screen. `?type=` goes
+   * with it: the preselection was consumed once, and a reload after a cancel must not walk the
+   * reader straight back into the wizard they left.
+   */
+  protected cancel(): void {
+    this.modelSub?.unsubscribe();
+    this.modelSub = undefined;
+    this.selectedType.set(null);
+    this.form.set(null);
+    this.stepIndex.set(0);
+    this.errors.set([]);
+    this.validating.set(false);
+    this.formRevision.update((revision) => revision + 1);
+    this.location.replaceState(this.location.path().split('?')[0]);
   }
 
   /** The current step's controls have validation errors (e.g. a required field is empty). */

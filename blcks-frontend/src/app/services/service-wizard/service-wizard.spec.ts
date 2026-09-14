@@ -106,6 +106,22 @@ describe('ServiceWizard', () => {
     expect(el.textContent).toContain('Pick which service type you want to create');
   });
 
+  // cancelling undoes the type pick, not the decision to create a service: the reader lands on
+  // the chooser rather than off the page
+  it('returns to the type chooser when the wizard is cancelled', () => {
+    configure({ type: 'pages' });
+    const el = render();
+    expect(el.textContent).toContain('Create page');
+
+    Array.from(el.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Cancel'))
+      ?.click();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Pick which service type you want to create');
+    expect(el.querySelector('.type-card')?.textContent).toContain('Pages');
+  });
+
   // the configuration arrives in English and is rendered from the catalog of the active locale,
   // keyed by type, step id and attribute (see localizeConfiguration)
   it('renders the configuration in the active locale', async () => {

@@ -314,11 +314,12 @@ its entries. Bootstrap's scripts are not loaded, so what those two do is what th
 
 ## A page names its rows and its exits the same way
 
-| Rule                          | Detail                                                                                                                              |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| a row's name is one link      | `<a class="font-mono fw-semibold text-decoration-none">` in a plain `<td>`, in every list and every overview section                |
-| a create page has one cancel  | `× Cancel` as a `btn-link px-0` in the page header, the way the wizards and the editor have it; nothing beside the submit button    |
-| creating lands on the created | the domain, the environment, the service and the deployment each open the entity they made - the rule the editor's save follows too |
+| Rule                              | Detail                                                                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a row's name is one link          | `<a class="font-mono fw-semibold text-decoration-none">` in a plain `<td>`, in every list and every overview section                                |
+| a create page has one cancel      | `× Cancel` as a `btn-link px-0` in the page header, the way the wizards and the editor have it; nothing beside the submit button                    |
+| creating lands on the created     | the domain, the environment, the service and the deployment each open the entity they made - the rule the editor's save follows too                 |
+| a chooser is a step to go back to | the service wizard's cancel drops the chosen type and shows the type chooser again, `?type=` with it; only the chooser's own cancel leaves the page |
 
 ## Editing returns to what was edited
 

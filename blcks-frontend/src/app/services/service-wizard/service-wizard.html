@@ -37,7 +37,9 @@
       </button>
     } @else {
       <blcks-page-header [title]="wizard()!.title" [subtitle]="selected()!.type | serviceTypeLabel">
-        <button type="button" routerLink="/home" class="btn btn-link px-0">
+        <!-- back to the type chooser, not out of the page: the reader picked a type here and
+             cancelling undoes that pick, not the decision to create a service -->
+        <button type="button" class="btn btn-link px-0" (click)="cancel()">
           × {{ t().common.cancel }}
         </button>
       </blcks-page-header>
