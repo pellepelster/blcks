@@ -23,12 +23,16 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.maps.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 
+// Drives the real libvirt provisioner, so it needs virsh on the host - like every other
+// libvirt-backed test, it runs only with the integration tests.
+@Tag("integration")
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
     classes = [
@@ -37,7 +41,7 @@ import org.springframework.test.context.ActiveProfiles
     ],
 )
 @ExtendWith(ModelTestbedExtension::class, LibvirtCleanupExtension::class)
-class ProvisionerTest
+class ProvisionerIntegrationTest
     @Autowired
     constructor(
         provisionerFactory: ProvisionerFactory,

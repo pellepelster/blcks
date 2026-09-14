@@ -167,14 +167,32 @@ description = "Run the Playwright e2e suite"
 env = { TEST_INCLUDE_E2E = "1" }
 run = "./gradlew :blcks-e2e:test"
 
+[tasks."dev:test:db-check"]
+hide = true
+description = "Check that the base stack's `test` database accepts connections"
+run = """
+# The tests apply the liquibase changelog to the local `test` database. If the database is
+# not there, each spring context fails with a refused connection, and the hundreds of errors
+# hide the real test failures.
+if ! docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
+    psql -U postgres -d test -c 'select 1' > /dev/null 2>&1; then
+  echo "the tests need the base stack's 'test' database on :5432" >&2
+  echo "start it with 'mise env:local:base:start' and 'mise env:local:base:provision'" >&2
+  exit 1
+fi
+"""
+
 [tasks."dev:controller:test:unit"]
-description = "Run the unit tests of all modules"
-run = "./gradlew test"
+description = "Run the unit tests of all modules (needs the base stack's Postgres)"
+depends = ["dev:test:db-check"]
+# --continue keeps one failed module from hiding the test results of all the other modules
+run = "./gradlew test --continue"
 
 [tasks."dev:controller:test:integration"]
 description = "Run all tests including the integration-tagged ones, but not the hetzner ones"
+depends = ["dev:test:db-check"]
 env = { TEST_INCLUDE_INTEGRATION = "1" }
-run = "./gradlew test"
+run = "./gradlew test --continue"
 
 [tasks."dev:controller:test:integration:libvirt"]
 description = "Run the libvirt java-spring-wuphf integration tests against the local stack's log store (needs `mise env:local:clean-start`); the linked database backs up to the real AWS account"
