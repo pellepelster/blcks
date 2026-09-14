@@ -1,3 +1,4 @@
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.gradle.process.ExecOperations
@@ -6,12 +7,26 @@ import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
-abstract class PassSecrets : BuildService<BuildServiceParameters.None> {
+/**
+ * Reads secrets from a `pass` store, once per path for the whole build.
+ *
+ * An environment variable wins over the store, so CI can inject a secret without a store or a GPG key.
+ */
+abstract class PassSecrets : BuildService<PassSecrets.Params> {
+    interface Params : BuildServiceParameters {
+        /** The pass store to read from, handed to `pass` as `PASSWORD_STORE_DIR`. */
+        val storeDir: DirectoryProperty
+    }
+
     @get:Inject
     abstract val execOperations: ExecOperations
 
     private val secrets = ConcurrentHashMap<String, String>()
 
+    /**
+     * The secret at [path] in the store, or the value of [environment] when that variable is set.
+     * [environment] defaults to [path] in upper case with `/` replaced by `_`.
+     */
     fun secret(
         path: String,
         environment: String? = null,
@@ -26,11 +41,13 @@ abstract class PassSecrets : BuildService<BuildServiceParameters.None> {
             return it
         }
 
-        println("retrieving pass secret from '$path'")
+        val storeDir = parameters.storeDir.get().asFile
+        println("retrieving pass secret from '$path' in store '$storeDir'")
 
         val output = ByteArrayOutputStream()
         execOperations.exec {
             commandLine("pass", path)
+            environment("PASSWORD_STORE_DIR", storeDir.absolutePath)
             standardOutput = output
         }
 

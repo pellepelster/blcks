@@ -38,7 +38,10 @@ plugins.withId("java-test-fixtures") {
     }
 }
 
-val passSecrets = gradle.sharedServices.registerIfAbsent("passSecrets", PassSecrets::class) {}
+val passSecrets =
+    gradle.sharedServices.registerIfAbsent("passSecrets", PassSecrets::class) {
+        parameters.storeDir.set(rootProject.layout.projectDirectory.dir("secrets"))
+    }
 
 tasks.test {
 	jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${mockitoAgent.asPath}") })

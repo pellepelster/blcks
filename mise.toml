@@ -1,5 +1,7 @@
 [env]
 AWS_REGION = "eu-central-1"
+# The pass store the pass lookups in the task env blocks below read from.
+PASSWORD_STORE_DIR = "{{config_root}}/secrets"
 
 [tools]
 java = "temurin-21"
