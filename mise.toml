@@ -895,3 +895,44 @@ if git --no-pager grep -nI -P '\x{2014}|\x{2013}' -- ; then
   exit 1
 fi
 '''
+
+[tasks."env:github:tf"]
+hide = true
+description = "Run terraform in the github stack"
+env = {
+    GITHUB_TOKEN = "{{ exec(command='echo ${GITHUB_TOKEN:-$(gh auth token)}') }}",
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}",
+    TF_VAR_AWS_PELLE_BLCKS_DEV_ADMIN_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/access_key') }}",
+    TF_VAR_AWS_PELLE_BLCKS_DEV_ADMIN_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-dev/admin/secret_access_key') }}",
+    TF_VAR_AWS_PELLE_BLCKS_PROD_ADMIN_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/access_key') }}",
+    TF_VAR_AWS_PELLE_BLCKS_PROD_ADMIN_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/secret_access_key') }}",
+    TF_VAR_HETZNER_BLCKS_DEV_HCLOUD_API_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/dev/hcloud_api_token') }}",
+    TF_VAR_HETZNER_BLCKS_PROD_HCLOUD_API_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/prod/hcloud_api_token') }}",
+    TF_VAR_SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_ACCESS_KEY_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-dev/access_key_id') }}",
+    TF_VAR_SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_SECRET_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-dev/secret_key') }}",
+    TF_VAR_SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_PROJECT_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-dev/project_id') }}",
+    TF_VAR_SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_ACCESS_KEY_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/access_key_id') }}",
+    TF_VAR_SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_SECRET_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/secret_key') }}",
+    TF_VAR_SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_PROJECT_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/project_id') }}",
+    TF_VAR_SCALEWAY_SOLIDBLOCKS_DE_ORGANIZATION_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/organization_id') }}" }
+usage = '''
+arg "<args>" var=#true help="arguments passed to terraform"
+'''
+run = '''
+# the variadic args arrive shell-quoted (e.g. '-input=false'); eval restores them
+eval "set -- ${usage_args}"
+terraform -chdir="environments/github" "$@"
+'''
+
+[tasks."env:github:tf:init"]
+description = "Initialize terraform for the github stack"
+run = 'mise run env:github:tf -- init -input=false -reconfigure'
+
+[tasks."env:github:create"]
+description = "Set the pass secrets as Actions secrets on the blcks GitHub repository"
+run = "mise run env:github:tf -- apply -input=false -auto-approve"
+
+[tasks."env:github:tf:destroy"]
+description = "Remove the Actions secrets from the blcks GitHub repository"
+run = "mise run env:github:tf -- destroy"
