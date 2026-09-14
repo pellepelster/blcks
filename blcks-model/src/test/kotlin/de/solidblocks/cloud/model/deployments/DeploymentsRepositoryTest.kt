@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.deployments
 
+import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
@@ -653,6 +654,35 @@ class DeploymentsRepositoryTest
             repository
                 .list(ResourcePermissions.tenantPermissions(fixture.tenant.name))
                 .map { it.id } shouldContainExactly listOf(deployment.id)
+        }
+
+        @Test
+        fun `hasInstanceOn holds only for the servers the deployment runs on`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val other = modelTestbed.serviceFixture()
+            val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            repository.hasInstanceOn(deployment.resourceId, fixture.server.id) shouldBe true
+            // the machine of another tenant runs no instance of this deployment
+            repository.hasInstanceOn(deployment.resourceId, other.server.id) shouldBe false
+        }
+
+        @Test
+        fun `hasInstanceOn is false for a deployment that does not exist`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+
+            repository.hasInstanceOn(DeploymentResourceId(newResourceId()), fixture.server.id) shouldBe false
+        }
+
+        @Test
+        fun `hasInstanceOn holds for a superseded deployment`(modelTestbed: ModelTestbed) {
+            // a run that reports after its deployment was superseded still reports for its own
+            // machine, and a destroy job provisions the deployment it removes
+            val fixture = modelTestbed.serviceFixture()
+            val first = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+
+            repository.hasInstanceOn(first.resourceId, fixture.server.id) shouldBe true
         }
 
         @Test

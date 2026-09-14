@@ -490,6 +490,33 @@ class DeploymentsRepository(
     ): DeploymentEntity? = list(permissions, DEPLOYMENTS.SUPERSEDED_BY.eq(id.uuid)).singleOrNull()
 
     /**
+     * Whether the deployment [deployment] names placed an instance on [server]: whether that
+     * machine is one the deployment runs on. What a machine that reports for a deployment has to
+     * be, and the only thing a caller that authenticated as a server may say about a deployment.
+     *
+     * Superseded and deleted deployments count. A destroy job provisions the deployment it removes,
+     * and the last events of a run can arrive after a new deployment superseded it, so a report is
+     * not limited to [ACTIVE]. Instance rows outlive the deployment; only the purge of a tenant
+     * removes them.
+     *
+     * Takes no [ResourcePermissions]: the answer is a yes or a no about a deployment the caller
+     * already named, so no row of another tenant can be read through it. The two columns are
+     * indexed, which keeps this at two index lookups - a run reports an event for every task.
+     */
+    fun hasInstanceOn(
+        deployment: DeploymentResourceId,
+        server: ServerId,
+    ): Boolean =
+        dsl.fetchExists(
+            DEPLOYMENTS
+                .join(DEPLOYMENT_INSTANCES)
+                .on(DEPLOYMENT_INSTANCES.DEPLOYMENT.eq(DEPLOYMENTS.ID)),
+            DEPLOYMENTS.RESOURCE_ID
+                .eq(deployment.id)
+                .and(DEPLOYMENT_INSTANCES.SERVER.eq(server.uuid)),
+        )
+
+    /**
      * A service whose active deployment in [deployment]'s environment links to its service, by
      * the configuration version that deployment rolled out with; null when none does. The first
      * by name when several do, so the refusal names one.

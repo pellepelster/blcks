@@ -35,6 +35,13 @@ class CacheConfiguration {
                     // only gives the heap back, and the size is small because one entry holds
                     // every package of a server.
                     cache(SBOM_SNAPSHOTS, Duration.ofMinutes(10), maximumSize = 64),
+                    // Whether a deployment runs on the server that reports an ansible event, asked
+                    // once for every task of a run. Ten minutes answers most runs out of one
+                    // lookup, and bounds how long an entry outlives the rows it was read from: a
+                    // purged tenant takes its deployments with it. Only a membership that holds is
+                    // kept (see `DeploymentInstanceCache`), so an entry is a pair of ids and a
+                    // true, and the estate decides how many there are.
+                    cache(DEPLOYMENT_INSTANCES, Duration.ofMinutes(10), maximumSize = 10_000),
                 ),
             )
         }
@@ -58,5 +65,8 @@ class CacheConfiguration {
 
         /** The packages read out of one stored syft report, keyed by the report's id. */
         const val SBOM_SNAPSHOTS = "sbom-snapshots"
+
+        /** Which machines a deployment runs on, keyed by the deployment and the server. */
+        const val DEPLOYMENT_INSTANCES = "deployment-instances"
     }
 }
