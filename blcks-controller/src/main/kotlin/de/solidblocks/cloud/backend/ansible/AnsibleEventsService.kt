@@ -6,8 +6,8 @@ import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.cloud.ansible.events.AnsibleEvent
 import de.solidblocks.cloud.ansible.events.AnsibleEventParser
+import de.solidblocks.cloud.backend.deployment.DeploymentInstanceCache
 import de.solidblocks.cloud.model.ansible.AnsibleEventsRepository
-import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.provisioner.ansible.AnsibleRun
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service
 @Service
 class AnsibleEventsService(
     private val ansibleEventsRepository: AnsibleEventsRepository,
-    private val deploymentsRepository: DeploymentsRepository,
+    private val deploymentInstanceCache: DeploymentInstanceCache,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -78,6 +78,9 @@ class AnsibleEventsService(
      * only report for a deployment it runs, because these rows decide how the next run of that
      * deployment is planned (`PreviousRun`). An event for any other deployment is dropped and
      * reported.
+     *
+     * Asked of [DeploymentInstanceCache], not of the database: a run reports an event for every
+     * task, and the answer is the same for all of them.
      */
     private fun record(
         server: ServerId,
@@ -99,7 +102,7 @@ class AnsibleEventsService(
 
         val deploymentResourceId = DeploymentResourceId(deployment)
 
-        if (!deploymentsRepository.hasInstanceOn(deploymentResourceId, server)) {
+        if (!deploymentInstanceCache.runsOn(deploymentResourceId, server)) {
             logger.warn {
                 "ansible event from server '${serverName.name}' (${server.uuid}) names deployment " +
                     "'${deploymentResourceId.id}', which does not run on that server, not recorded"
