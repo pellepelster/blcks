@@ -8,8 +8,8 @@ import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
  * The editor for services of type `java-spring`: it hosts the generic {@link ServiceEditor} scoped
  * to the type, reading and saving through the java-spring endpoints.
  *
- * The jar selection, the ports, the logging switch, what the application exports and the links are
- * editable; the name is not. The
+ * The jar selection, the ports, the logging switch, what the application exports, the environment
+ * variables and the links are editable; the name is not. The
  * jar's bytes never travel through here: the artifact control uploads them itself, and saving
  * records which stored generation the service runs.
  */
@@ -34,8 +34,24 @@ export class JavaSpringEditor {
       // than dropped. Sent as undefined it would leave the stored setting alone, and the exporter
       // could be turned on but never off again.
       metrics: (configuration['metrics'] as string | undefined) ?? '',
+      // Posted whole, empty included, for the same reason: an empty map takes the last variable
+      // off the service, where a dropped field would leave the stored ones alone.
+      environment: toEnvironment(configuration['environment']),
       links: toLinkRequests(configuration['links']),
     });
+}
+
+/** The key-value control's entries, name to value, as the endpoint takes them. */
+function toEnvironment(environment: unknown): Record<string, string> {
+  if (!environment || typeof environment !== 'object' || Array.isArray(environment)) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(environment as Record<string, unknown>).map(([name, value]) => [
+      name,
+      value == null ? '' : String(value),
+    ]),
+  );
 }
 
 /** The link control's entries, as the endpoint takes them. */

@@ -28,6 +28,11 @@ data class JavaSpringServiceConfig(
      * itself, an OpenTelemetry agent - can be offered later without changing what is stored.
      */
     val metrics: String,
+    /**
+     * The environment variables the tenant declared for the application, by name. What a link
+     * hands over is not part of this: it is resolved when the service is deployed.
+     */
+    val environment: Map<String, String>,
     val links: List<ServiceLinkConfiguration>,
 ) {
     fun toConfiguration(): Map<String, Any> =
@@ -36,6 +41,7 @@ data class JavaSpringServiceConfig(
             PORTS to portAttributes(ports),
             STRUCTURED_LOGGING to structuredLogging,
             METRICS to metrics,
+            ENVIRONMENT to environment,
             LINKS to linkAttributes(links),
         )
 
@@ -54,6 +60,8 @@ data class JavaSpringServiceConfig(
         /** The Prometheus JMX exporter, attached to the application as a javaagent. */
         const val JMX_EXPORTER = "jmx_exporter"
 
+        const val ENVIRONMENT = "environment"
+
         const val LINKS = "links"
 
         fun from(configuration: Map<String, Any?>) =
@@ -62,6 +70,7 @@ data class JavaSpringServiceConfig(
                 ports = portsOf(configuration[PORTS]),
                 structuredLogging = configuration[STRUCTURED_LOGGING] == true,
                 metrics = metricsOf(configuration[METRICS]),
+                environment = environmentOf(configuration[ENVIRONMENT]),
                 links = linksOf(configuration[LINKS]),
             )
 
@@ -99,6 +108,20 @@ data class JavaSpringServiceConfig(
                 // or one carrying anything but a true, is not public
                 JavaSpringPort(port, item[PROTOCOL]?.toString().orEmpty(), item[PUBLIC] == true)
             }
+
+        /**
+         * Read the same lenient way as the rest: anything but an object reads as no variables, and
+         * an entry without a string key is dropped. What the option validation reports about a
+         * name is not decided here.
+         */
+        private fun environmentOf(value: Any?): Map<String, String> =
+            (value as? Map<*, *>)
+                .orEmpty()
+                .entries
+                .mapNotNull { (key, entryValue) ->
+                    val name = key as? String ?: return@mapNotNull null
+                    name to (entryValue?.toString() ?: "")
+                }.toMap()
 
         private fun linksOf(value: Any?): List<ServiceLinkConfiguration> =
             (value as? List<*>).orEmpty().mapNotNull { entry ->

@@ -116,6 +116,25 @@ class ConfigurationOptionValidationTest {
         BooleanConfigurationOption("tls", required = true).validate(null).first().code shouldBe ErrorCodes.REQUIRED
     }
 
+    private val environment = KeyValueConfigurationOption("environment")
+
+    @Test
+    fun `a key value option accepts an object of strings, empty included`() {
+        environment.validate(mapOf("SPRING_PROFILES_ACTIVE" to "prod", "EMPTY" to "")).shouldBeEmpty()
+        environment.validate(emptyMap<String, String>()).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a key value option rejects anything but an object of strings`() {
+        environment.validate("A=b").map { it.code to it.field } shouldBe listOf(ErrorCodes.INVALID_VALUE to "environment")
+        environment.validate(listOf("A")).map { it.code to it.field } shouldBe listOf(ErrorCodes.INVALID_VALUE to "environment")
+
+        val nested = environment.validate(mapOf("A" to mapOf("b" to "c"), "B" to 1, "" to "x"))
+        nested.map { it.code to it.field } shouldBe List(3) { ErrorCodes.INVALID_VALUE to "environment" }
+        nested[0].message shouldContain "'A'"
+        nested[2].message shouldContain "without a key"
+    }
+
     private val settings =
         TypedKeyValueConfigurationOption(
             "settings",

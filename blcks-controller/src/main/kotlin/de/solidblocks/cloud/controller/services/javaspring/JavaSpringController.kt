@@ -174,6 +174,7 @@ class JavaSpringController(
                 }
                 request.structuredLogging?.let { put(JavaSpringServiceConfig.STRUCTURED_LOGGING, it) }
                 request.metrics?.let { put(JavaSpringServiceConfig.METRICS, it) }
+                request.environment?.let { put(JavaSpringServiceConfig.ENVIRONMENT, it) }
                 request.links?.let { links ->
                     put(
                         JavaSpringServiceConfig.LINKS,

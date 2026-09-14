@@ -22,6 +22,11 @@ data class UpdateJavaSpringRequest(
      * alone, like the ports.
      */
     val metrics: String?,
+    /**
+     * The environment variables the application starts with, by name. Like ports: null leaves
+     * the stored ones alone, a posted map replaces them whole, so an empty map clears them.
+     */
+    val environment: Map<String, String>?,
     /** Like ports: null leaves the stored links alone, a posted list replaces them whole. */
     val links: List<ServiceLinkRequest>?,
 )

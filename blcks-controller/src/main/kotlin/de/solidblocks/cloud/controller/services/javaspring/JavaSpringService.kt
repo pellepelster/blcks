@@ -9,6 +9,7 @@ import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.ansible.roles.JavaServiceRole
+import de.solidblocks.cloud.ansible.roles.JavaServiceRole.Companion.JAVA_TOOL_OPTIONS
 import de.solidblocks.cloud.ansible.roles.RoleFile
 import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
@@ -28,6 +29,7 @@ import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContaine
 import de.solidblocks.cloud.controller.service.model.DeploymentHealthContext
 import de.solidblocks.cloud.controller.service.model.DeploymentPlacement
 import de.solidblocks.cloud.controller.service.model.DropdownChoice
+import de.solidblocks.cloud.controller.service.model.KeyValueConfigurationOption
 import de.solidblocks.cloud.controller.service.model.ListConfigurationOption
 import de.solidblocks.cloud.controller.service.model.MetricChartDefinition
 import de.solidblocks.cloud.controller.service.model.MetricChartStyle
@@ -47,6 +49,7 @@ import de.solidblocks.cloud.controller.service.model.validate
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringPort
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.ARTIFACT
+import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.ENVIRONMENT
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.JMX_EXPORTER
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.LINKS
 import de.solidblocks.cloud.controller.services.javaspring.model.JavaSpringServiceConfig.Companion.METRICS
@@ -156,6 +159,22 @@ class JavaSpringService(
                     "and answers on the machine itself, where only the shipper reads it.",
         )
 
+    /**
+     * Free names, so the keys are not declared: what a Spring Boot application reads is up to
+     * the application. [validateEnvironment] holds the names to what the unit can carry and keeps
+     * the ones the platform writes itself out.
+     */
+    private val environmentOption =
+        KeyValueConfigurationOption(
+            attribute = ENVIRONMENT,
+            keyLabel = "Name",
+            valueLabel = "Value",
+            title = "Environment variables",
+            description =
+                "Variables the application starts with, such as SPRING_PROFILES_ACTIVE. " +
+                    "Names that start with $LINK_VARIABLE_PREFIX are set by links, and $JAVA_TOOL_OPTIONS by the JVM metrics.",
+        )
+
     private val linksOption =
         ServiceLinkConfigurationOption(
             attribute = LINKS,
@@ -198,6 +217,13 @@ class JavaSpringService(
                         type = ConfigurationOptionContainerType.vertical,
                         title = "Observability",
                         options = listOf(structuredLoggingOption, metricsOption),
+                    ),
+                    // before the links: both end up in the one environment file of the unit
+                    ConfigurationOptionContainer(
+                        id = "environment",
+                        type = ConfigurationOptionContainerType.vertical,
+                        title = "Environment",
+                        options = listOf(environmentOption),
                     ),
                     ConfigurationOptionContainer(
                         id = "links",
@@ -465,7 +491,10 @@ class JavaSpringService(
                     ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
             }
 
-        val environment = serviceLinkService.variables(deployment, config.links, permissions)
+        // The tenant's own variables first, what the links hand over on top: a link wins the
+        // name. The two never share one, since [validateEnvironment] refuses the link prefix,
+        // so the order states the intent rather than settling a case.
+        val environment = config.environment + serviceLinkService.variables(deployment, config.links, permissions)
 
         // No exporter when nothing on this installation collects metrics: nobody would read what
         // it answers, and the agent would sit in the application for nothing.
@@ -562,7 +591,10 @@ class JavaSpringService(
         val withLogging = if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
 
         // nothing selected: a service is born exporting nothing, and the exporter is asked for
-        return if (withLogging.containsKey(METRICS)) withLogging else withLogging + (METRICS to "")
+        val withMetrics = if (withLogging.containsKey(METRICS)) withLogging else withLogging + (METRICS to "")
+
+        // no variables: stated empty rather than left out, like the rest
+        return if (withMetrics.containsKey(ENVIRONMENT)) withMetrics else withMetrics + (ENVIRONMENT to emptyMap<String, String>())
     }
 
     /**
@@ -582,8 +614,38 @@ class JavaSpringService(
             frontendConfiguration.editor.validate(configuration, metricsOption) +
             duplicatePorts(config) + publicPorts(config) + exporterPort(config) +
             validateSelectedArtifact(existing, config) +
+            (frontendConfiguration.editor.validate(configuration, environmentOption).ifEmpty { validateEnvironment(config) }) +
             (frontendConfiguration.editor.validate(configuration, linksOption).ifEmpty { validateLinks(existing, config) })
     }
+
+    /**
+     * What the environment file of the unit can carry, and what it must not: a name that is not
+     * one refuses the whole file and the service does not start, a value that spans lines is two
+     * lines, [JAVA_TOOL_OPTIONS] is what attaches the exporter, and the [LINK_VARIABLE_PREFIX]
+     * names are what links hand over. Refused here rather than at the deployment, so the
+     * reader is told about the variable while editing it.
+     */
+    private fun validateEnvironment(config: JavaSpringServiceConfig): List<ErrorMessage> =
+        config.environment.entries.mapNotNull { (name, value) ->
+            when {
+                !name.matches(JavaServiceRole.VARIABLE_NAME) ->
+                    ErrorMessage(
+                        ErrorCodes.PATTERN,
+                        ENVIRONMENT,
+                        "'$name' is not an environment variable name: letters, digits and '_', not starting with a digit",
+                    )
+                name == JAVA_TOOL_OPTIONS ->
+                    ErrorMessage(ErrorCodes.INVALID_VALUE, ENVIRONMENT, "'$name' is set by the JVM metrics and cannot be declared")
+                name.startsWith(LINK_VARIABLE_PREFIX) ->
+                    ErrorMessage(
+                        ErrorCodes.INVALID_VALUE,
+                        ENVIRONMENT,
+                        "'$name' starts with '$LINK_VARIABLE_PREFIX', which is what links set",
+                    )
+                value.contains('\n') -> ErrorMessage(ErrorCodes.INVALID_VALUE, ENVIRONMENT, "the value of '$name' spans lines")
+                else -> null
+            }
+        }
 
     private fun validateLinks(
         existing: ServiceEntity,
@@ -755,6 +817,12 @@ class JavaSpringService(
 
     companion object {
         const val TYPE = "java-spring"
+
+        /**
+         * What a variable a link hands over starts with, underscore included; a tenant variable
+         * may not, so the two sets never share a name.
+         */
+        const val LINK_VARIABLE_PREFIX = "${ModelConstants.LINK_VARIABLE_PREFIX}_"
 
         const val MAX_PORT = 65535
 

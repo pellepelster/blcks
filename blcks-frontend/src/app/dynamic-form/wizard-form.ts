@@ -62,6 +62,17 @@ export const OPTION_TYPE = {
 
 export const BUILTIN_OPTION_TYPES: ReadonlySet<string> = new Set(Object.values(OPTION_TYPE));
 
+/**
+ * Option types whose inputs are not named after the attribute: a list's items live in cards and
+ * a dialog, and a key-value editor names its inputs by row. A backend error on the attribute has
+ * no control to appear under, so the host shows it in its alert rather than losing it.
+ */
+export const ALERT_ONLY_OPTION_TYPES: ReadonlySet<string> = new Set([
+  OPTION_TYPE.list,
+  OPTION_TYPE.keyValue,
+  OPTION_TYPE.typedKeyValue,
+]);
+
 /** Anything else is a `CustomConfigurationOption` rendered by a registered custom control. */
 export function isBuiltInType(type: string): boolean {
   return BUILTIN_OPTION_TYPES.has(type);

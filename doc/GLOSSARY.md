@@ -57,7 +57,9 @@ to that environment.
 
 **java-spring** - The service type for Spring Boot applications. The service runs
 the jar or the distribution archive that the tenant uploads. The service declares
-one port, which is the port that the application listens on.
+one port, which is the port that the application listens on. The tenant can set
+environment variables for the application. Names that start with `BLCKS_` belong
+to links, and `JAVA_TOOL_OPTIONS` belongs to the JVM metrics.
 
 **postgresql-standalone** - The service type for PostgreSQL databases. The
 service runs one instance on the machine of its deployment.

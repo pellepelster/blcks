@@ -16,6 +16,7 @@ function service(endpoints: JavaSpringEndpointResponse[]): JavaSpringResponse {
     ports: [{ port: 8080, protocol: 'http', public: true }],
     structuredLogging: false,
     metrics: '',
+    environment: {},
     links: [],
     environmentStatus: [],
     capabilities: {

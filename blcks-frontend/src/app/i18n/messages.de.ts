@@ -711,6 +711,7 @@ export const de: Messages = {
           general: { title: 'Allgemein' },
           network: { title: 'Ports' },
           observability: { title: 'Beobachtbarkeit' },
+          environment: { title: 'Umgebung' },
           links: { title: 'Verknüpfungen' },
         },
         options: {
@@ -741,6 +742,13 @@ export const de: Messages = {
             description:
               'Exportiert, was die Java Virtual Machine tut - Heap, Garbage Collection, Threads und Klassen - damit der Metriken-Tab es zeichnen kann. Der Exporter läuft in der Anwendung und antwortet nur auf der Maschine selbst, wo allein der Shipper ihn liest.',
             choices: { jmx_exporter: 'Prometheus JMX Exporter' },
+          },
+          environment: {
+            title: 'Umgebungsvariablen',
+            description:
+              'Variablen, mit denen die Anwendung startet, etwa SPRING_PROFILES_ACTIVE. Namen, die mit BLCKS_ beginnen, setzen die Verknüpfungen, JAVA_TOOL_OPTIONS setzen die JVM-Metriken.',
+            keyLabel: 'Name',
+            valueLabel: 'Wert',
           },
           links: {
             title: 'Verknüpfungen',

@@ -208,6 +208,52 @@ class JavaSpringServiceResourceGroupTest
             vector.structuredLogging shouldBe true
         }
 
+        /** The variables the tenant declared reach the unit's environment file, as they were stored. */
+        @Test
+        fun `the declared environment variables reach the application`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val artifact =
+                artifactService.store(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    "application/java-archive",
+                    adminPermissions(),
+                ) {
+                    ByteArrayInputStream(executableJarBytes())
+                }
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        fixture.service.id,
+                        mapOf(
+                            JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString(),
+                            JavaSpringServiceConfig.ENVIRONMENT to mapOf("SPRING_PROFILES_ACTIVE" to "prod", "JAVA_OPTS" to "-Xmx512m"),
+                        ),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = version,
+                )
+
+            val java =
+                javaSpringService
+                    .createResourceGroup(deployment)
+                    .resources
+                    .single()
+                    .shouldBeInstanceOf<AnsibleRoles>()
+                    .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                    .filterIsInstance<JavaServiceRole>()
+                    .single()
+
+            java.environment shouldBe mapOf("SPRING_PROFILES_ACTIVE" to "prod", "JAVA_OPTS" to "-Xmx512m")
+        }
+
         /**
          * One switch, two roles: the application installs the exporter, and the shipper is told
          * where to read it. Neither is any use without the other.
@@ -614,6 +660,8 @@ class JavaSpringServiceResourceGroupTest
                         fixture.service.id,
                         mapOf(
                             JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString(),
+                            // beside the link: both sets end up in the one environment
+                            JavaSpringServiceConfig.ENVIRONMENT to mapOf("SPRING_PROFILES_ACTIVE" to "prod"),
                             JavaSpringServiceConfig.LINKS to
                                 listOf(
                                     mapOf(
@@ -661,6 +709,7 @@ class JavaSpringServiceResourceGroupTest
 
             java.environment shouldBe
                 mapOf(
+                    "SPRING_PROFILES_ACTIVE" to "prod",
                     "BLCKS_DATABASE_1_HOST" to "10.0.0.5",
                     "BLCKS_DATABASE_1_PORT" to "5432",
                     "BLCKS_DATABASE_1_ADMIN_USER" to PostgresqlStandaloneService.SUPERUSER,

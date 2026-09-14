@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router, UrlTree } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 
@@ -31,6 +31,21 @@ const EDITABLE_CONFIG = {
         id: 'general',
         type: 'vertical',
         options: [{ type: 'text', attribute: 'name', readonly: false }],
+      },
+    ],
+  },
+};
+
+/** The same configuration with a key-value editor, whose inputs are named by row. */
+const KEY_VALUE_CONFIG = {
+  ...PAGES_CONFIG,
+  editor: {
+    title: 'Pages',
+    sections: [
+      {
+        id: 'environment',
+        type: 'vertical',
+        options: [{ type: 'keyvalue', attribute: 'environment', title: 'Environment variables' }],
       },
     ],
   },
@@ -154,6 +169,44 @@ describe('ServiceEditor', () => {
     configure({ serviceType: 'pages' });
     const el = render({ id: '1', name: 'other', type: 'validating' });
     expect(el.textContent).toContain('Service not found');
+  });
+
+  // a key-value editor names its inputs by row, so an error the backend raises on the option
+  // itself has no input to appear under: it goes to the alert rather than being lost
+  it('shows an error on a key-value option in the alert', () => {
+    configure({ serviceType: 'pages' });
+    const config = {
+      ...PAGES_CONFIG,
+      editor: {
+        title: 'Pages',
+        sections: [
+          {
+            id: 'environment',
+            type: 'vertical',
+            options: [{ type: 'keyvalue', attribute: 'environment', readonly: false }],
+          },
+        ],
+      },
+    };
+    const fixture = create({ id: '1', name: 'my-site', type: 'pages' }, config);
+    fixture.componentRef.setInput('save', () =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              errors: [{ code: 'PATTERN', field: 'environment', message: "'1BAD' is not a name" }],
+            },
+          }),
+      ),
+    );
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('.card-footer .btn-primary')!.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.alert-danger')?.textContent).toContain("'1BAD' is not a name");
   });
 
   // the model is what a custom control reads. It is assembled when read rather than on every

@@ -369,6 +369,25 @@ class KeyValueConfigurationOption(
 ) : ConfigurationOption(attribute, required, title, description),
     Typed<Map<String, String>> {
     override val type = "keyvalue"
+
+    /**
+     * The shape the editor writes: a json object of string values. The keys are free, so what a
+     * key may be is up to the service that declares the option.
+     */
+    override fun validateValue(value: Any?): List<ErrorMessage> {
+        if (value !is Map<*, *>) {
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json object"))
+        }
+        return value.entries.mapNotNull { (key, entryValue) ->
+            when {
+                key !is String || key.isBlank() ->
+                    ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' has an entry without a key")
+                entryValue !is String ->
+                    ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "the value of '$key' in '$attribute' must be a string")
+                else -> null
+            }
+        }
+    }
 }
 
 class TypedKeyValueConfigurationOption(

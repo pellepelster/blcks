@@ -23,7 +23,7 @@ import {
 } from '../../shared';
 import { ServiceCreatorRegistry } from '../service-creator-registry';
 import { WizardStep } from './wizard-step/wizard-step';
-import { flattenContainers, OPTION_TYPE } from '../../dynamic-form/wizard-form';
+import { ALERT_ONLY_OPTION_TYPES, flattenContainers } from '../../dynamic-form/wizard-form';
 import {
   buildForm,
   displayTitle,
@@ -135,7 +135,7 @@ export class ServiceWizard implements DynamicFormModel {
   protected readonly inlineFields = computed(() =>
     flattenContainers(this.currentStep()?.children ?? [])
       .flatMap((container) => container.options ?? [])
-      .filter((option) => option.type !== OPTION_TYPE.list)
+      .filter((option) => !ALERT_ONLY_OPTION_TYPES.has(option.type))
       .map((option) => option.attribute),
   );
 

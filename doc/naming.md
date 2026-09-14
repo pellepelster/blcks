@@ -268,6 +268,10 @@ systemd unit           /etc/systemd/system/<id>.service
 caddy site             /etc/caddy/conf.d/<id>.caddy
 ```
 
+The environment file holds the variables that the tenant set for the service, the
+variables that links hand over (`BLCKS_…`), and `JAVA_TOOL_OPTIONS` when the JVM
+metrics are on.
+
 **`postgres_standalone`** uses `postgresInstanceResourceName` as
 `postgres_standalone_instance_id`:
 

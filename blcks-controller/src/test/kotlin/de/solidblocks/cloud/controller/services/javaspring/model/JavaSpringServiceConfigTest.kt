@@ -19,6 +19,7 @@ class JavaSpringServiceConfigTest {
             ports = listOf(JavaSpringPort(8080, "http", public = true), JavaSpringPort(9090, "tcp")),
             structuredLogging = true,
             metrics = JavaSpringServiceConfig.JMX_EXPORTER,
+            environment = mapOf("SPRING_PROFILES_ACTIVE" to "prod", "JAVA_OPTS" to "-Xmx512m"),
             links = listOf(ServiceLinkConfiguration(target, setOf("connection", "admin"))),
         )
 
@@ -38,6 +39,7 @@ class JavaSpringServiceConfigTest {
                 mapOf("port" to "9090", "protocol" to "tcp", "public" to false),
             )
         document[JavaSpringServiceConfig.METRICS] shouldBe JavaSpringServiceConfig.JMX_EXPORTER
+        document[JavaSpringServiceConfig.ENVIRONMENT] shouldBe mapOf("SPRING_PROFILES_ACTIVE" to "prod", "JAVA_OPTS" to "-Xmx512m")
         document[JavaSpringServiceConfig.LINKS] shouldBe
             listOf(
                 mapOf(
@@ -56,6 +58,7 @@ class JavaSpringServiceConfigTest {
         parsed.structuredLogging shouldBe false
         // nothing selected in the dropdown, which installs no exporter
         parsed.metrics shouldBe ""
+        parsed.environment shouldBe emptyMap()
         parsed.links shouldBe emptyList()
     }
 
@@ -68,6 +71,7 @@ class JavaSpringServiceConfigTest {
                     JavaSpringServiceConfig.ARTIFACT to "not-a-uuid",
                     JavaSpringServiceConfig.PORTS to listOf(mapOf("port" to "eighty"), "junk", mapOf("port" to "80", "protocol" to "http")),
                     JavaSpringServiceConfig.METRICS to "an-exporter-nobody-has",
+                    JavaSpringServiceConfig.ENVIRONMENT to mapOf("PORT" to 8080, 7 to "seven", "EMPTY" to null),
                     JavaSpringServiceConfig.LINKS to listOf(mapOf(ServiceLinkConfigurationOption.SERVICE to "nope")),
                 ),
             )
@@ -76,6 +80,14 @@ class JavaSpringServiceConfigTest {
         parsed.ports shouldBe listOf(JavaSpringPort(80, "http"))
         // an exporter this controller cannot install reads as none, not as one it would try to
         parsed.metrics shouldBe ""
+        // a value reads as its text, an entry without a name is dropped
+        parsed.environment shouldBe mapOf("PORT" to "8080", "EMPTY" to "")
         parsed.links shouldBe emptyList()
+    }
+
+    @Test
+    fun `an environment that is not an object reads as no variables`() {
+        JavaSpringServiceConfig.from(mapOf(JavaSpringServiceConfig.ENVIRONMENT to "A=b")).environment shouldBe emptyMap()
+        JavaSpringServiceConfig.from(mapOf(JavaSpringServiceConfig.ENVIRONMENT to listOf("A"))).environment shouldBe emptyMap()
     }
 }

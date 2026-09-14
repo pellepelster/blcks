@@ -37,6 +37,11 @@ data class JavaSpringResponse(
      * configuration attribute like [artifact].
      */
     val metrics: String,
+    /**
+     * The environment variables the tenant declared for the application, by name; a flat
+     * configuration attribute like [artifact]. What links hand over is not part of this.
+     */
+    val environment: Map<String, String>,
     /** The services this one is linked to, and the variable groups each hands over; a flat configuration attribute like [artifact]. */
     val links: List<ServiceLinkResponse>,
     /**
@@ -86,6 +91,7 @@ fun ServiceEntity.toResponse(
         ports = config.ports.map { JavaSpringPortResponse(it.port, it.protocol, it.public) },
         structuredLogging = config.structuredLogging,
         metrics = config.metrics,
+        environment = config.environment,
         links = config.links.map { ServiceLinkResponse(it.target.uuid.toString(), it.groups.toList()) },
         capabilities = capabilities,
         environmentStatus = environmentStatus,

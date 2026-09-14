@@ -48,6 +48,7 @@ describe('JavaSpringList', () => {
       ports: [{ port: 8080, protocol: 'http', public: true }],
       structuredLogging: false,
       metrics: '',
+      environment: {},
       links: [],
       endpoints: [],
       ...overrides,

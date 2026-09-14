@@ -55,6 +55,20 @@ const JAVA_SPRING_CONFIG = {
           { type: 'boolean', attribute: 'structuredLogging', title: 'Enable structured logging' },
         ],
       },
+      {
+        id: 'environment',
+        type: 'vertical',
+        title: 'Environment',
+        options: [
+          {
+            type: 'keyvalue',
+            attribute: 'environment',
+            title: 'Environment variables',
+            keyLabel: 'Name',
+            valueLabel: 'Value',
+          },
+        ],
+      },
     ],
   },
 };
@@ -81,6 +95,7 @@ describe('JavaSpringEditor', () => {
   function render(
     ports: { port: number; protocol: string; public?: boolean }[],
     structuredLogging = false,
+    environment: Record<string, string> = {},
   ) {
     const fixture = TestBed.createComponent(JavaSpringEditor);
     fixture.detectChanges();
@@ -93,6 +108,7 @@ describe('JavaSpringEditor', () => {
         artifact: null,
         ports,
         structuredLogging,
+        environment,
       });
     httpTesting
       .expectOne(
@@ -143,7 +159,42 @@ describe('JavaSpringEditor', () => {
       // nothing selected is posted as the empty string, not dropped: sent as undefined it would
       // leave the stored choice alone, and the exporter could never be turned off
       metrics: '',
+      // the same rule: an empty map takes the last variable away, a dropped field would not
+      environment: {},
       links: [],
+    });
+  });
+
+  it('shows the stored environment variables and posts them back with a new one', () => {
+    const fixture = render([{ port: 8080, protocol: 'http' }], false, {
+      SPRING_PROFILES_ACTIVE: 'prod',
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const stored = Array.from(el.querySelectorAll<HTMLInputElement>('input')).filter(
+      (input) => input.value === 'SPRING_PROFILES_ACTIVE' || input.value === 'prod',
+    );
+    expect(stored.length).toBe(2);
+
+    // the key-value editor's own add button, below the ports' dialog button
+    const add = Array.from(el.querySelectorAll<HTMLButtonElement>('.btn-outline-primary')).at(-1)!;
+    add.click();
+    fixture.detectChanges();
+    const [name, value] = Array.from(el.querySelectorAll<HTMLInputElement>('input')).slice(-2);
+    name.value = 'JAVA_OPTS';
+    name.dispatchEvent(new Event('input'));
+    value.value = '-Xmx512m';
+    value.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (el.querySelector('.card-footer .btn-primary') as HTMLButtonElement).click();
+
+    const put = httpTesting.expectOne(
+      (req) => req.method === 'PUT' && req.url.endsWith('/services/java-spring/1'),
+    );
+    expect((put.request.body as { environment: Record<string, string> }).environment).toEqual({
+      SPRING_PROFILES_ACTIVE: 'prod',
+      JAVA_OPTS: '-Xmx512m',
     });
   });
 

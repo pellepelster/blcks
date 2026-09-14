@@ -22,7 +22,11 @@ data class JavaServiceRole(
      * the only reader is the shipper on the same machine. [metricsUrl] is what to give the shipper.
      */
     val metricsPort: Int? = null,
-    /** Environment variables the application starts with; what a link to another service hands over. */
+    /**
+     * Environment variables the application starts with: what the tenant declared for the
+     * service, and what a link to another service hands over. Every name must match
+     * [VARIABLE_NAME], and no value may span lines.
+     */
     val environment: Map<String, String> = emptyMap(),
     /**
      * The domain caddy answers for in front of the application, fully qualified; null serves no
@@ -50,7 +54,7 @@ data class JavaServiceRole(
         // an environment file is one name=value per line; the role checks this too, but
         // failing here is failing before a machine was touched
         environment.forEach { (key, value) ->
-            require(key.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) { "'$key' is not a valid environment variable name" }
+            require(key.matches(VARIABLE_NAME)) { "'$key' is not a valid environment variable name" }
             require(!value.contains('\n')) { "the value of '$key' spans lines" }
         }
         // a caddy site block takes the domain literally, so a value that is not a hostname would
@@ -135,6 +139,12 @@ data class JavaServiceRole(
 
         /** What the role attaches the agent with, so the caller must not set it. */
         const val JAVA_TOOL_OPTIONS = "JAVA_TOOL_OPTIONS"
+
+        /**
+         * The name an environment file line can carry; the same rule the role asserts on the
+         * machine. Public, so a caller can refuse a name before a deployment is planned.
+         */
+        val VARIABLE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
         private val DOMAIN = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 

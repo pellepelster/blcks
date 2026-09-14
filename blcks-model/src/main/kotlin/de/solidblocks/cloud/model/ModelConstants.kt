@@ -154,7 +154,8 @@ object ModelConstants {
         variable: String,
     ) = listOfNotNull(LINK_VARIABLE_PREFIX, target.name, segment, variable).joinToString("_") { variableSegment(it) }
 
-    private const val LINK_VARIABLE_PREFIX = "BLCKS"
+    /** What every link variable name starts with, before the target name; see [linkVariableName]. */
+    const val LINK_VARIABLE_PREFIX = "BLCKS"
 
     private fun variableSegment(value: String) = value.uppercase().replace(Regex("[^A-Z0-9]"), "_")
 

@@ -119,6 +119,7 @@ class JavaSpringControllerTest
                         ports = listOf(JavaSpringPortRequest(9090, "tcp")),
                         structuredLogging = null,
                         metrics = null,
+                        environment = null,
                         links = null,
                     ),
                 )
@@ -136,7 +137,14 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = null, links = null),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = null,
+                        structuredLogging = null,
+                        metrics = null,
+                        environment = null,
+                        links = null,
+                    ),
                 )
 
             updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http", public = true))
@@ -201,7 +209,14 @@ class JavaSpringControllerTest
             controller.update(
                 tenantPrincipal(tenant),
                 UUID.fromString(id),
-                UpdateJavaSpringRequest(artifact = null, ports = ports, structuredLogging = null, metrics = null, links = null),
+                UpdateJavaSpringRequest(
+                    artifact = null,
+                    ports = ports,
+                    structuredLogging = null,
+                    metrics = null,
+                    environment = null,
+                    links = null,
+                ),
             )
         }.errors
 
@@ -216,7 +231,14 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, metrics = null, links = null),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = null,
+                        structuredLogging = true,
+                        metrics = null,
+                        environment = null,
+                        links = null,
+                    ),
                 )
 
             updated.structuredLogging shouldBe true
@@ -230,14 +252,28 @@ class JavaSpringControllerTest
             controller.update(
                 tenantPrincipal(tenant),
                 UUID.fromString(created.id),
-                UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = true, metrics = null, links = null),
+                UpdateJavaSpringRequest(
+                    artifact = null,
+                    ports = null,
+                    structuredLogging = true,
+                    metrics = null,
+                    environment = null,
+                    links = null,
+                ),
             )
 
             val updated =
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = null, links = null),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = null,
+                        structuredLogging = null,
+                        metrics = null,
+                        environment = null,
+                        links = null,
+                    ),
                 )
 
             updated.structuredLogging shouldBe true
@@ -264,6 +300,7 @@ class JavaSpringControllerTest
                         ports = null,
                         structuredLogging = null,
                         metrics = JavaSpringServiceConfig.JMX_EXPORTER,
+                        environment = null,
                         links = null,
                     ),
                 )
@@ -276,7 +313,14 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = "", links = null),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = null,
+                        structuredLogging = null,
+                        metrics = "",
+                        environment = null,
+                        links = null,
+                    ),
                 )
 
             off.metrics shouldBe ""
@@ -294,6 +338,7 @@ class JavaSpringControllerTest
                     ports = null,
                     structuredLogging = null,
                     metrics = JavaSpringServiceConfig.JMX_EXPORTER,
+                    environment = null,
                     links = null,
                 ),
             )
@@ -302,11 +347,89 @@ class JavaSpringControllerTest
                 controller.update(
                     tenantPrincipal(tenant),
                     UUID.fromString(created.id),
-                    UpdateJavaSpringRequest(artifact = null, ports = null, structuredLogging = null, metrics = null, links = null),
+                    UpdateJavaSpringRequest(
+                        artifact = null,
+                        ports = null,
+                        structuredLogging = null,
+                        metrics = null,
+                        environment = null,
+                        links = null,
+                    ),
                 )
 
             updated.metrics shouldBe JavaSpringServiceConfig.JMX_EXPORTER
         }
+
+        @Test
+        fun `update sets the environment variables, reads them back, and clears them again`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("configured"))
+
+            created.environment shouldBe emptyMap()
+
+            val variables = mapOf("SPRING_PROFILES_ACTIVE" to "prod", "JAVA_OPTS" to "-Xmx512m")
+            val set = controller.update(tenantPrincipal(tenant), UUID.fromString(created.id), environmentUpdate(variables))
+
+            set.environment shouldBe variables
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).environment shouldBe variables
+
+            // an empty map is a real answer, not "leave it alone": it has to take the variables away
+            controller.update(tenantPrincipal(tenant), UUID.fromString(created.id), environmentUpdate(emptyMap())).environment shouldBe
+                emptyMap()
+        }
+
+        @Test
+        fun `update without the environment keeps the stored variables`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("still-configured"))
+            controller.update(tenantPrincipal(tenant), UUID.fromString(created.id), environmentUpdate(mapOf("A" to "1")))
+
+            val updated = controller.update(tenantPrincipal(tenant), UUID.fromString(created.id), environmentUpdate(null))
+
+            updated.environment shouldBe mapOf("A" to "1")
+        }
+
+        /**
+         * What the environment file of the unit could not carry, refused by the server on its own
+         * and named after the option, so the console shows it beside the editor.
+         */
+        @Test
+        fun `update refuses a variable the unit could not carry`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("misconfigured"))
+
+            fun refused(variables: Map<String, String>) =
+                shouldThrow<ValidationErrorsException> {
+                    controller.update(tenantPrincipal(tenant), UUID.fromString(created.id), environmentUpdate(variables))
+                }.errors.map { it.code to it.field }
+
+            refused(mapOf("1BAD" to "x")) shouldBe listOf(ErrorCodes.PATTERN to JavaSpringServiceConfig.ENVIRONMENT)
+            refused(mapOf("WITH-DASH" to "x")) shouldBe listOf(ErrorCodes.PATTERN to JavaSpringServiceConfig.ENVIRONMENT)
+            refused(mapOf("KEY" to "a\nb")) shouldBe listOf(ErrorCodes.INVALID_VALUE to JavaSpringServiceConfig.ENVIRONMENT)
+            // the role writes this one to attach the exporter
+            refused(mapOf("JAVA_TOOL_OPTIONS" to "-Xmx1g")) shouldBe listOf(ErrorCodes.INVALID_VALUE to JavaSpringServiceConfig.ENVIRONMENT)
+            // the prefix of what links hand over
+            refused(mapOf("BLCKS_DB_HOST" to "10.0.0.1")) shouldBe listOf(ErrorCodes.INVALID_VALUE to JavaSpringServiceConfig.ENVIRONMENT)
+
+            // one error per variable, and the good one is not reported
+            refused(mapOf("OK" to "1", "1BAD" to "x", "JAVA_TOOL_OPTIONS" to "y")) shouldBe
+                listOf(
+                    ErrorCodes.PATTERN to JavaSpringServiceConfig.ENVIRONMENT,
+                    ErrorCodes.INVALID_VALUE to JavaSpringServiceConfig.ENVIRONMENT,
+                )
+            controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).environment shouldBe emptyMap()
+        }
+
+        /** An update that posts [environment] and nothing else. */
+        private fun environmentUpdate(environment: Map<String, String>?) =
+            UpdateJavaSpringRequest(
+                artifact = null,
+                ports = null,
+                structuredLogging = null,
+                metrics = null,
+                environment = environment,
+                links = null,
+            )
 
         @Test
         fun `get returns the configuration stored at the requested version`() {
@@ -321,6 +444,7 @@ class JavaSpringControllerTest
                     ports = listOf(JavaSpringPortRequest(9090, "tcp")),
                     structuredLogging = null,
                     metrics = null,
+                    environment = null,
                     links = null,
                 ),
             )

@@ -83,6 +83,17 @@ class JavaSpringServiceCreateDefaultsTest
             serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringServiceConfig.STRUCTURED_LOGGING] shouldBe true
         }
 
+        @Test
+        fun `a created java-spring service starts with no environment variables`() {
+            val tenant = provisionTenant()
+
+            val service = serviceService.create(tenant.id, JavaSpringService.TYPE, "app", emptyMap(), tenant.permissions)
+
+            // seeded empty rather than left out, like the rest of what the editor shows
+            serviceService.getConfiguration(service.id, tenant.permissions)!![JavaSpringServiceConfig.ENVIRONMENT] shouldBe
+                emptyMap<String, String>()
+        }
+
         /**
          * An update that posts an empty port list is refused rather than stored: a service listens
          * on one port, and clearing the list would leave it listening nowhere. The refusal is what
