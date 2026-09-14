@@ -23,8 +23,6 @@
         <th scope="col" class="label-mono">{{ t().deployments.list.column.service }}</th>
         <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
         <th scope="col" class="label-mono">{{ t().deployments.list.column.version }}</th>
-        <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
-        <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
       </tr>
     </thead>
     <tbody>
@@ -41,8 +39,7 @@
                   >{{ s.name }}</a
                 >
                 <div class="small text-secondary font-mono">
-                  {{ s.serverType }} · {{ s.providerType }} ·
-                  <span [class]="s.statusTone | statusColor">{{ s.status | statusLabel }}</span>
+                  {{ s.serverType }} · {{ s.providerType }}
                 </div>
               } @else {
                 <span class="font-mono fw-semibold">{{
@@ -65,11 +62,9 @@
             </td>
             <td class="text-secondary">{{ d.service.type | serviceTypeLabel }}</td>
             <td class="font-mono">v{{ d.version }}</td>
-            <td blcksStatusCell [status]="d.status" [tone]="d.statusTone"></td>
-            <td blcksHealthCell [health]="d.health"></td>
           } @else {
             <!-- a machine nothing was deployed on: one row that says so, across the service cells -->
-            <td colspan="5" class="text-muted">
+            <td colspan="3" class="text-muted">
               {{ t().environments.view.activeDeployments.noDeployments }}
             </td>
           }

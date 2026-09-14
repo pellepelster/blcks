@@ -8,15 +8,7 @@ import {
   ServerResponse,
 } from '../../api';
 import { Translations } from '../../i18n';
-import {
-  HealthCell,
-  load,
-  loaded,
-  ServiceTypeLabelPipe,
-  StatusCell,
-  StatusColorPipe,
-  StatusLabelPipe,
-} from '../../shared';
+import { load, loaded, ServiceTypeLabelPipe } from '../../shared';
 import { ResourceListBody } from '../../shared/resource-list/resource-list-body';
 
 /**
@@ -54,15 +46,7 @@ const NOTHING: EnvironmentActiveDeploymentsResponse = { servers: [], withoutServ
  */
 @Component({
   selector: 'blcks-environment-active-deployments-tab',
-  imports: [
-    RouterLink,
-    ResourceListBody,
-    StatusCell,
-    HealthCell,
-    StatusColorPipe,
-    StatusLabelPipe,
-    ServiceTypeLabelPipe,
-  ],
+  imports: [RouterLink, ResourceListBody, ServiceTypeLabelPipe],
   templateUrl: './environment-active-deployments-tab.html',
 })
 export class EnvironmentActiveDeploymentsTab {
