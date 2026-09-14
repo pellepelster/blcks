@@ -1,0 +1,52 @@
+name: local-stack
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  local-stack:
+    runs-on: self-hosted
+    # The secrets are the ones environments/github sets, named like bin/pass-secret
+    # expects them; a pass lookup in a mise task env then never reaches pass.
+    env:
+      AWS_PELLE_BLCKS_DEV_ADMIN_ACCESS_KEY: ${{ secrets.AWS_PELLE_BLCKS_DEV_ADMIN_ACCESS_KEY }}
+      AWS_PELLE_BLCKS_DEV_ADMIN_SECRET_ACCESS_KEY: ${{ secrets.AWS_PELLE_BLCKS_DEV_ADMIN_SECRET_ACCESS_KEY }}
+      AWS_PELLE_BLCKS_PROD_ADMIN_ACCESS_KEY: ${{ secrets.AWS_PELLE_BLCKS_PROD_ADMIN_ACCESS_KEY }}
+      AWS_PELLE_BLCKS_PROD_ADMIN_SECRET_ACCESS_KEY: ${{ secrets.AWS_PELLE_BLCKS_PROD_ADMIN_SECRET_ACCESS_KEY }}
+      HETZNER_BLCKS_DEV_HCLOUD_API_TOKEN: ${{ secrets.HETZNER_BLCKS_DEV_HCLOUD_API_TOKEN }}
+      HETZNER_BLCKS_PROD_HCLOUD_API_TOKEN: ${{ secrets.HETZNER_BLCKS_PROD_HCLOUD_API_TOKEN }}
+      SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_ACCESS_KEY_ID: ${{ secrets.SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_ACCESS_KEY_ID }}
+      SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_SECRET_KEY: ${{ secrets.SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_SECRET_KEY }}
+      SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_PROJECT_ID: ${{ secrets.SCALEWAY_SOLIDBLOCKS_DE_BLCKS_DEV_PROJECT_ID }}
+      SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_ACCESS_KEY_ID: ${{ secrets.SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_ACCESS_KEY_ID }}
+      SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_SECRET_KEY: ${{ secrets.SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_SECRET_KEY }}
+      SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_PROJECT_ID: ${{ secrets.SCALEWAY_SOLIDBLOCKS_DE_BLCKS_PROD_PROJECT_ID }}
+      SCALEWAY_SOLIDBLOCKS_DE_ORGANIZATION_ID: ${{ secrets.SCALEWAY_SOLIDBLOCKS_DE_ORGANIZATION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Installs the tools from mise.toml (java, node, terraform, ...) and trusts the config.
+      - uses: jdx/mise-action@v2
+        with:
+          cache: true
+
+      - name: Start the base stack
+        run: mise run env:local:base:start
+
+      - name: Provision the base stack
+        run: mise run env:local:base:provision
+
+      - name: Install the theme dependencies
+        run: mise run dev:theme:install
+
+      - name: Build the keycloak image
+        run: mise run dev:keycloak:build
+
+      - name: Start the core stack
+        run: mise run env:local:core:start
+
+      - name: Provision the core stack
+        run: mise run env:local:core:provision

@@ -929,7 +929,7 @@ terraform -chdir="environments/github" "$@"
 description = "Initialize terraform for the github stack"
 run = 'mise run env:github:tf -- init -input=false -reconfigure'
 
-[tasks."env:github:create"]
+[tasks."env:github:tf:apply"]
 description = "Set the pass secrets as Actions secrets on the blcks GitHub repository"
 run = "mise run env:github:tf -- apply -input=false -auto-approve"
 
