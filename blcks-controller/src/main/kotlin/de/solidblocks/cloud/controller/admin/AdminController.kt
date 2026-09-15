@@ -77,6 +77,19 @@ class AdminController(
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
     @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Tenant registered"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The name, the email address or the password is not valid",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = Schema(implementation = ValidationErrorResponse::class),
+                ),
+            ],
+        ),
+    )
     fun register(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminRegisterRequest,
@@ -158,6 +171,19 @@ class AdminController(
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
     @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Provider created"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The name is taken, or the type is not one this installation offers",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = Schema(implementation = ValidationErrorResponse::class),
+                ),
+            ],
+        ),
+    )
     fun createProvider(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminCreateProviderRequest,
@@ -185,6 +211,19 @@ class AdminController(
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
     @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Server type created"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The name is taken, or the shape is not valid",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = Schema(implementation = ValidationErrorResponse::class),
+                ),
+            ],
+        ),
+    )
     fun createServerType(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: AdminCreateServerTypeRequest,

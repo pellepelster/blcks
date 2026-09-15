@@ -4,6 +4,7 @@ import de.solidblocks.cloud.backend.deployment.model.DeploymentLogPageResponse
 import de.solidblocks.cloud.backend.model.PagedResponse
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.junit.jupiter.api.Test
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
 import org.springframework.core.annotation.AnnotatedElementUtils
@@ -38,6 +39,26 @@ class ControllerConventionsTest {
         creates
             .filter { it.getAnnotation(ResponseStatus::class.java)?.value != HttpStatus.CREATED }
             .map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
+    }
+
+    /**
+     * And it says so in the spec. The status alone is what the endpoint answers; `@ApiResponses` is
+     * what a reader of the published spec, and every generated client, is told it answers. An
+     * endpoint that declares none is generated with the any-media type alone, so a client reads a
+     * refusal as bytes it can get no message out of.
+     */
+    @Test
+    fun `a create declares its 201`() {
+        val creates =
+            endpoints()
+                .filter { it.isAnnotationPresent(PostMapping::class.java) }
+                .filter { it.getAnnotation(ResponseStatus::class.java)?.value == HttpStatus.CREATED }
+
+        creates.shouldNotBeEmpty()
+        creates
+            .filterNot { endpoint ->
+                endpoint.getAnnotation(ApiResponses::class.java)?.value.orEmpty().any { it.responseCode == "201" }
+            }.map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
     }
 
     /**
