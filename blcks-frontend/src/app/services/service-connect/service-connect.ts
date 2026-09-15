@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -8,7 +9,7 @@ import {
   ConnectInfoResponse,
   ErrorMessageResponse,
 } from '../../api';
-import { FormErrors, GENERAL_ERROR_CODE } from '../../form-errors/form-errors';
+import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import {
   CopyButton,
@@ -76,15 +77,9 @@ export class ServiceConnect {
   protected readonly removing = signal<string | null>(null);
 
   /**
-   * Why a removal was refused. Its own signal rather than {@link devicesError}, which belongs to
-   * the read: a failed delete must not replace the list the reader is looking at with the message
-   * for a list that could not be loaded.
-   *
-   * The message is ours rather than the backend's, which is the exception to the rule. The delete
-   * endpoint declares no error response, so the generated client accepts any media type and reads
-   * the body as a Blob; `toErrorMessages` would find no messages in it and always fall back. Give
-   * the endpoint an `ApiResponse` carrying `ValidationErrorResponse`, as `deleteDomain` has, and
-   * this can carry the backend's words like every other mutation.
+   * Why a removal was refused, in the backend's words. Its own signal rather than
+   * {@link devicesError}, which belongs to the read: a failed delete must not replace the list the
+   * reader is looking at with the message for a list that could not be loaded.
    */
   protected readonly removeErrors = signal<ErrorMessageResponse[]>([]);
 
@@ -155,15 +150,11 @@ export class ServiceConnect {
         this.removing.set(null);
         this.loadDevices();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.removing.set(null);
-        this.removeErrors.set([
-          {
-            code: GENERAL_ERROR_CODE,
-            field: '',
-            message: this.t().services.connect.devices.removeFailed,
-          },
-        ]);
+        this.removeErrors.set(
+          toErrorMessages(error, this.t().services.connect.devices.removeFailed),
+        );
       },
     });
   }

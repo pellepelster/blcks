@@ -7,6 +7,7 @@ import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.model.PagedResponse
 import de.solidblocks.cloud.backend.model.Paging
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
@@ -27,6 +28,7 @@ import de.solidblocks.cloud.controller.tenant.register.RegistrationService
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
@@ -120,6 +122,24 @@ class AdminController(
     @Operation(operationId = "adminDeleteTenant")
     @DeleteMapping(value = ["/tenants/{name}"])
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponses(
+        ApiResponse(responseCode = "204", description = "Tenant deletion requested"),
+        // Declared so this operation offers a json response at all: an endpoint whose every
+        // response is empty is generated with the any-media type alone, and a client then reads a
+        // refusal as bytes it can get no message out of. `ApiExceptionHandler` answers the
+        // validation errors of every route with this body. The media type is spelled out because
+        // this controller, unlike the tenant-facing ones, sets no `produces` on the class.
+        ApiResponse(
+            responseCode = "400",
+            description = "The tenant cannot be deleted",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = Schema(implementation = ValidationErrorResponse::class),
+                ),
+            ],
+        ),
+    )
     fun deleteTenant(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,

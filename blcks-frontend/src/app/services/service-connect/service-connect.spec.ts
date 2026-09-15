@@ -179,7 +179,7 @@ describe('ServiceConnect', () => {
     expect(text(fixture)).not.toContain('pelle-laptop');
   });
 
-  it('says a removal was refused and keeps the device list up', () => {
+  it("says why a removal was refused, in the backend's words, and keeps the list up", () => {
     const fixture = render();
 
     const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
@@ -190,14 +190,33 @@ describe('ServiceConnect', () => {
 
     httpTesting
       .expectOne((req) => req.url.endsWith('/connect/devices/device-1'))
-      .flush(null, { status: 409, statusText: 'conflict' });
+      .flush(
+        { errors: [{ code: 'IN_USE', field: '', message: 'The device is connected right now.' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain('Could not remove the device.');
+    expect(text(fixture)).toContain('The device is connected right now.');
     // the read did not fail, so the devices stay on screen rather than being replaced by the
     // message for a list that could not be loaded
     expect(text(fixture)).toContain('pelle-laptop');
     expect(text(fixture)).not.toContain('Could not load the devices');
+  });
+
+  it('falls back to its own words when a refused removal carries no message', () => {
+    const fixture = render();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('tbody tr td.text-end button')!
+      .click();
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/connect/devices/device-1'))
+      .flush(null, { status: 500, statusText: 'error' });
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Could not remove the device.');
   });
 
   it('offers no command for a service type that exports nothing', () => {
