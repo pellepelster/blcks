@@ -285,8 +285,11 @@ export class DeploymentExports implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.downloading.set(null);
-        // the response body of a blob request is a Blob, so the backend's error
-        // messages cannot be read out of it - the status is all there is to go on
+        // The response body of a blob request is a Blob, so the backend's error messages cannot
+        // be read out of it - the status is all there is to go on. This one stays that way: the
+        // download's own body is binary, and declaring a json error response would put
+        // `application/json` first in the accept list, which is what the generated client picks
+        // the response type from - the archive would then be parsed as json rather than saved.
         this.errors.set([
           { code: 'DOWNLOAD_FAILED', field: '', message: this.downloadMessage(error.status) },
         ]);

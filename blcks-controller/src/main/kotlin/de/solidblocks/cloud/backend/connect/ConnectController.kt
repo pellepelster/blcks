@@ -130,9 +130,10 @@ class ConnectController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponses(
         ApiResponse(responseCode = "204", description = "Device removed"),
-        // Declared so the response is typed as json rather than as an opaque body: a client that
-        // is told the endpoint answers `*/*` alone reads a refusal as bytes and can say nothing
-        // about it. `ApiExceptionHandler` answers every route's validation errors this way.
+        // Declared so this operation offers a json response at all: an endpoint whose every
+        // response is empty is generated with the any-media type alone, and a client then reads a
+        // refusal as bytes it can get no message out of. `ApiExceptionHandler` answers the
+        // validation errors of every route with this body.
         ApiResponse(
             responseCode = "400",
             description = "The device cannot be removed",
