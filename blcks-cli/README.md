@@ -73,6 +73,20 @@ stderr. Thus you can send the answer to a different program, and you continue to
 messages. An empty list writes nothing to stdout in the `text` format, and `[]` in the
 `json` format.
 
+## Upload a java-spring archive
+
+`java-spring upload-artifact` sends the jar or the distribution that a java-spring service
+runs. Name the service with `--name` or with `--resource-id`, as a `get` does:
+
+```
+blcks java-spring upload-artifact build/libs/app.jar --name app
+blcks java-spring upload-artifact build/libs/app.jar --resource-id ph7k2m4x9q1c
+```
+
+The upload stores a new generation and changes nothing else. Which generation the service
+runs stays what it was, so a deployment keeps the archive that it was rolled out with. The
+command answers the stored artifact, and says on stderr which generation it became.
+
 ## Which blcks
 
 The CLI reaches one of three installations. It is a closed set: a tunnel is opened with
