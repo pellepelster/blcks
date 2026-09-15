@@ -63,6 +63,24 @@ class ControllerConventionsTest {
     }
 
     /**
+     * The other way round, because the first check finds its endpoints by name: a post that answers
+     * 201 makes an entity, so it is named `create…` and cannot sit outside that check under a name
+     * of its own. `register` is the one that reads better as itself.
+     */
+    @Test
+    fun `an endpoint that answers 201 is a create`() {
+        val answers201 =
+            endpoints()
+                .filter { it.isAnnotationPresent(PostMapping::class.java) }
+                .filter { it.getAnnotation(ResponseStatus::class.java)?.value == HttpStatus.CREATED }
+
+        answers201.shouldNotBeEmpty()
+        answers201
+            .filterNot { it.name.startsWith("create") || it.name == "register" }
+            .map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
+    }
+
+    /**
      * A paginated endpoint takes the two parameters that page it. The envelope alone is not the
      * convention: an answer a caller cannot ask for a second page of is a list with extra fields.
      *
