@@ -112,12 +112,16 @@ class RegexValidator(
 ) : Validator() {
     override val type = "regex"
 
+    // compiled once: the pattern is fixed at construction. Private, so the console sees the
+    // pattern text and not the compiled form.
+    private val regex by lazy { Regex(pattern) }
+
     override fun validate(
         attribute: String,
         value: Any?,
     ): ErrorMessage? {
         val string = value as? String ?: return null
-        return if (Regex(pattern).matches(string)) null else ErrorMessage(ErrorCodes.PATTERN, attribute, message)
+        return if (regex.matches(string)) null else ErrorMessage(ErrorCodes.PATTERN, attribute, message)
     }
 }
 

@@ -380,9 +380,12 @@ class JavaSpringService(
         val machineName = ModelConstants.serverResourceName(deployment.environment, server)
         val machine = factory.lookup(machineName)
 
+        // read once: the roles below and the port are all views of the same configuration
+        val config = config(deployment)
+
         // What the service is reached under, and what publishes it. Three things have to hold:
         // the provider hosts dns, the names make a domain, and the service has a public port.
-        val httpPort = publicPort(deployment)?.port
+        val httpPort = publicPort(config)?.port
         val recordName = ModelConstants.serviceDomainName(deployment)
         val domain = ModelConstants.serviceDomain(deployment, baseConfiguration.rootDomain)
         val dnsRecords =
@@ -408,8 +411,8 @@ class JavaSpringService(
                 // the record has to be there before caddy asks for a certificate
                 dependsOn = dnsRecords.toSet(),
             ) {
-                val structuredLogging = structuredLogging(deployment)
-                val javaService = javaServiceRole(deployment, structuredLogging, servedDomain, httpPort)
+                val structuredLogging = config?.structuredLogging ?: false
+                val javaService = javaServiceRole(deployment, config, structuredLogging, servedDomain, httpPort)
 
                 listOfNotNull(
                     // The server's own group applies this too, but each group is reconciled by
@@ -456,8 +459,6 @@ class JavaSpringService(
         )
     }
 
-    private fun structuredLogging(deployment: DeploymentEntity): Boolean = config(deployment)?.structuredLogging ?: false
-
     private fun config(deployment: DeploymentEntity): JavaSpringServiceConfig? {
         val service = deployment.service
         val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
@@ -465,11 +466,14 @@ class JavaSpringService(
     }
 
     /**
-     * [domain] and [httpPort] are what the role serves the application under. Both null for a
-     * deployment with no name of its own, and the role then installs no web server.
+     * [config] is the configuration the build read; null for a service that has none yet, and
+     * the role is then not installed. [domain] and [httpPort] are what the role serves the
+     * application under. Both null for a deployment with no name of its own, and the role then
+     * installs no web server.
      */
     private fun javaServiceRole(
         deployment: DeploymentEntity,
+        config: JavaSpringServiceConfig?,
         structuredLogging: Boolean,
         domain: String?,
         httpPort: Int?,
@@ -477,7 +481,7 @@ class JavaSpringService(
         val service = deployment.service
         val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
 
-        val config = config(deployment) ?: return null
+        if (config == null) return null
         val selected = config.artifact ?: return null
 
         val artifact = artifactService.get(selected, permissions) ?: return null
@@ -548,8 +552,11 @@ class JavaSpringService(
      * The port the web server in front of the application serves: the public http one, or null.
      * [validateOnUpdate] refuses a second public port and a public port that is not http.
      */
-    fun publicPort(deployment: DeploymentEntity): JavaSpringPort? =
-        config(deployment)?.ports?.firstOrNull { it.public && it.protocol == DEFAULT_PROTOCOL }
+    fun publicPort(deployment: DeploymentEntity): JavaSpringPort? = publicPort(config(deployment))
+
+    /** [publicPort] over a configuration already read, so a build reads it one time. */
+    private fun publicPort(config: JavaSpringServiceConfig?): JavaSpringPort? =
+        config?.ports?.firstOrNull { it.public && it.protocol == DEFAULT_PROTOCOL }
 
     /**
      * Where [deployment] is reached, or null while it is reached nowhere. The one definition of the

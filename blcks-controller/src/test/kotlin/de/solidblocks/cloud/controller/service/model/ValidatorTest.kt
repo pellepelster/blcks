@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.service.model
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.solidblocks.base.ErrorCodes
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -37,6 +38,16 @@ class ValidatorTest {
         val error = validator.validate("a", "ab1")
         error?.code shouldBe ErrorCodes.PATTERN
         error?.message shouldBe "letters only"
+    }
+
+    @Test
+    fun `regex validator serializes the pattern text and not its compiled form`() {
+        val validator = RegexValidator("[a-z]+", "letters only")
+        validator.validate("a", "abc").shouldBeNull()
+
+        val json = jacksonObjectMapper().readTree(jacksonObjectMapper().writeValueAsString(validator))
+        json.fieldNames().asSequence().toSet() shouldBe setOf("type", "pattern", "message")
+        json["pattern"].asText() shouldBe "[a-z]+"
     }
 
     @Test
