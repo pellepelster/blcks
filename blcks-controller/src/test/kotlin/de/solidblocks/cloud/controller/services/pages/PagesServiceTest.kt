@@ -9,9 +9,7 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
-import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.TextConfigurationOption
-import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentsRepository
 import de.solidblocks.core.secret.SecretService
@@ -29,9 +27,8 @@ class PagesServiceTest {
     private val service =
         PagesService(
             mock(CaddyProxyManager::class.java),
-            mock(ServiceService::class.java),
+            mock(PageBucketResolver::class.java),
             mock(EnvironmentService::class.java),
-            mock(TenantService::class.java),
             mock(SecretService::class.java),
             mock(DomainService::class.java),
             mock(S3StorageBackend::class.java),

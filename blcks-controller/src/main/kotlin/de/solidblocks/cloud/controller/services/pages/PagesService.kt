@@ -7,14 +7,12 @@ import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceEnvironmentId
 import de.solidblocks.base.entities.ServiceId
-import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogMessage
 import de.solidblocks.cloud.backend.takeout.TakeoutZipSink
 import de.solidblocks.cloud.controller.service.ServiceManager
-import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainer
 import de.solidblocks.cloud.controller.service.model.ConfigurationOptionContainerType
 import de.solidblocks.cloud.controller.service.model.EnvironmentEntityListConfigurationOption
@@ -24,11 +22,10 @@ import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguratio
 import de.solidblocks.cloud.controller.service.model.TextConfigurationOption
 import de.solidblocks.cloud.controller.service.model.validate
 import de.solidblocks.cloud.controller.services.pages.model.DomainAssignmentConfig
+import de.solidblocks.cloud.controller.services.pages.model.PageBucket
 import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig
 import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig.Companion.DOMAINS
-import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
-import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -55,9 +52,8 @@ data class PageCredentials(
 @Component
 class PagesService(
     @Lazy private val caddyProxyManager: CaddyProxyManager,
-    @Lazy private val serviceService: ServiceService,
+    private val pageBucketResolver: PageBucketResolver,
     private val environmentService: EnvironmentService,
-    private val tenantService: TenantService,
     private val secretService: SecretService,
     private val domainService: DomainService,
     private val s3StorageBackend: S3StorageBackend,
@@ -114,7 +110,8 @@ class PagesService(
         val permissions = ResourcePermissions.tenantPermissions(tenant.name)
         val taken =
             environmentService.list(tenant.id, permissions).any { environment ->
-                pagesClaimingBucket(bucket(tenant.name.name, environment.name.name, name)).isNotEmpty()
+                // read live: a kept answer could miss a page created a moment ago
+                pageBucketResolver.claimants(bucket(tenant.name.name, environment.name.name, name)).isNotEmpty()
             }
 
         return if (taken) {
@@ -244,17 +241,25 @@ class PagesService(
             .forEach { secretService.create(it, serviceEnvironment.id, RandomSecrets.urlSafeToken()) }
     }
 
-    private fun reconcileAfterCommit() {
+    private fun reconcileAfterCommit() = afterCommit("reconciling caddy") { caddyProxyManager.reconcile() }
+
+    /**
+     * Runs [action] once the surrounding transaction is committed, or at once without one. What it
+     * derives from the rows must not be read before they are there for everyone else.
+     */
+    private fun afterCommit(
+        what: String,
+        action: () -> Unit,
+    ) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            caddyProxyManager.reconcile()
+            action()
             return
         }
 
         TransactionSynchronizationManager.registerSynchronization(
             object : TransactionSynchronization {
                 override fun afterCommit() {
-                    runCatching { caddyProxyManager.reconcile() }
-                        .onFailure { logger.error(it) { "reconciling caddy after commit failed" } }
+                    runCatching(action).onFailure { logger.error(it) { "$what after commit failed" } }
                 }
             },
         )
@@ -270,11 +275,19 @@ class PagesService(
         return messages
     }
 
-    /** The page's domains were unassigned with it; the proxy stops answering for them. */
+    /**
+     * The page's domains were unassigned with it; the proxy stops answering for them. Its buckets
+     * stop resolving too, so the S3 API answers NoSuchBucket rather than placing a publish below a
+     * deleted page. Both once the delete is committed, so a request in between cannot read the
+     * page back into memory.
+     */
     override fun afterDelete(
         service: ServiceEntity,
         permissions: ResourcePermissions,
-    ) = reconcileAfterCommit()
+    ) {
+        afterCommit("forgetting the page buckets") { pageBucketResolver.forget() }
+        reconcileAfterCommit()
+    }
 
     private fun changeLog(
         service: ServiceEntity,
@@ -336,61 +349,10 @@ class PagesService(
     private fun credentials(page: PageBucket): PageCredentials? = credentials(page.service.id, page.environment.id, adminPermissions())
 
     /**
-     * What a bucket name stands for: the page, and the environment whose content it holds.
+     * The page a bucket name stands for, null for a name no page or more than one page claims.
+     * Answered out of memory after the first time (see [PageBucketResolver]).
      */
-    data class PageBucket(
-        val service: ServiceEntity,
-        val environment: EnvironmentEntity,
-    )
-
-    fun pageForBucket(bucket: String): PageBucket? {
-        val claimants = pagesClaimingBucket(bucket)
-
-        if (claimants.size > 1) {
-            logger.warn {
-                "bucket '$bucket' is claimed by ${claimants.size} pages " +
-                    "(${claimants.joinToString { it.service.resourceId.id }}), refusing to resolve it"
-            }
-            return null
-        }
-
-        return claimants.singleOrNull()
-    }
-
-    /**
-     * A bucket is `<tenant>-<environment>-<page>` and all three names may hold a dash, so the split
-     * cannot be read off the string. Every dash is tried as the end of the tenant name, and what
-     * follows is matched against that tenant's environments and pages rather than split again.
-     */
-    private fun pagesClaimingBucket(bucket: String): List<PageBucket> =
-        bucket.indices
-            .filter { bucket[it] == '-' }
-            .flatMap { separator ->
-                pagesForBucket(bucket.substring(0, separator), bucket.substring(separator + 1))
-            }
-
-    private fun pagesForBucket(
-        tenantName: String,
-        rest: String,
-    ): List<PageBucket> {
-        val tenant =
-            runCatching { TenantName(tenantName) }
-                .getOrNull()
-                ?.let { tenantService.getByName(it, ResourcePermissions.adminPermissions()) }
-                ?: return emptyList()
-
-        val permissions = ResourcePermissions.tenantPermissions(tenant.name)
-        val pages = serviceService.listByType(tenant.id, TYPE, permissions)
-
-        return environmentService.list(tenant.id, permissions).flatMap { environment ->
-            val prefix = "${environment.name.name}-"
-            if (!rest.startsWith(prefix)) {
-                return@flatMap emptyList()
-            }
-            val pageName = rest.removePrefix(prefix)
-            pages.filter { it.name.name == pageName }.map { PageBucket(it, environment) }
-        }
-    }
+    fun pageForBucket(bucket: String): PageBucket? = pageBucketResolver.resolve(bucket)
 
     fun resolveSecretKey(
         bucket: String,
