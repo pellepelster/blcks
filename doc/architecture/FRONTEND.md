@@ -309,6 +309,10 @@ state, a panel one view has and its neighbour does not. Check the overview panel
 component, the chrome that stays up when the entity fails, the registered tabs, the shared pickers,
 the sentence for no environment, the hidden secret and the editor's return route.
 
+**Spacings** Compare used spacings across all views and lists for inconsistent usage or widths
+
+**Simplifications** Review code for deduplication potential
+
 A stale rule in this document is itself a finding. Where the console is right and the document is
 behind it, the document is what changes.
 

@@ -1,8 +1,8 @@
 ---
 name: frontend-review
-description: Review the blcks Angular console for button placement and color, missing error states on remote calls, and inconsistencies between entity lists and entity views. Use when asked to review the frontend, check UI consistency, or audit error handling in blcks-frontend.
+description: Review the blcks Angular
 ---
-
+Geben
 # frontend-review
 
 A read-only review of `blcks-frontend/src/app`. Report findings. Change code only when the user

@@ -92,35 +92,6 @@ in - a conversion that holds a service can only live where that service is injec
 `de.solidblocks.cloud.backend.model`. It carries `items`, `total`, `page` and `pageSize`, and the
 window is called `items` because the Kotlin client generator renames a field called `entries`.
 
-- `page` is 0-based, `total` counts every entry the request matches, and a page past the end is an
-  empty `items` with the same `total` rather than an error.
-- `Paging.page` and `Paging.pageSize` read the two query parameters and refuse a negative page or a
-  page size outside `1..max` with a 400. Nothing else validates them.
-- Both parameters carry an `@Parameter` that states the endpoint's own default and ceiling, because
-  the ceilings differ: 200 for a list of rows, 25 for the SBOM packages, 500 for a deployment log.
-  A caller reads them off the published spec rather than guessing.
-- The model side is `de.solidblocks.cloud.model.Page`, which a repository or service hands around;
-  `Page.toPagedResponse { }` maps it onto the wire.
-- A repository pages in the query. `BaseRepository.pageOf` takes the count and the window so the
-  offset is computed once, and the window's `ORDER BY` must be total - a timestamp alone can tie,
-  so the id settles it, or two reads of one page answer different rows.
-- A list that cannot be paged in the query, such as one parsed out of a stored document, cuts the
-  matched list with `Page.of`.
-- The exception is `/deployments/{id}/logs`. Its answer carries the same four fields under the same
-  names plus `windowStart` and `windowEnd`, because a log grows while it is read and a page is cut
-  out of a window frozen at the first read.
-
-**Filtering that decides which rows a reader sees belongs in the query, not in the reader.** A page
-of rows the caller then discards can come back empty while there is still something to show, which
-is why `/deployments` takes `active` rather than answering the whole history.
-
-Only a catalogue stays a plain array: the server types, the providers, and the link variable groups
-a service offers. Everything a tenant accumulates is paged, including the lists a configured limit
-already bounds, so that one shape covers the whole API and a reader never has to ask which kind of
-list this one is.
-
-`ControllerConventionsTest` holds both halves of this over every controller: an endpoint that
-answers a page takes `page` and `pageSize`, and an endpoint that takes them answers a page.
 
 ## Entity types
 
@@ -207,54 +178,6 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
   is a file of its own, and the production build does not inline the critical css (`inlineCritical` in
   `angular.json`), which would add an inline handler to the stylesheet link.
 
-### Caching
-
-- **A local cache is Caffeine**, declared as a `CaffeineCache` bean in `backend/cache/CacheConfiguration` and used
-  through Spring's `@Cacheable`. The cache manager is a `SimpleCacheManager` over the declared caches on purpose: a name
-  that is not declared there is a typo, not a cache with an unstated expiry.
-- **Declare what the call site cannot say**: the expiry and the maximum size live with the cache, beside a note on why
-  that window is the right one. `@Cacheable("...")` at the call site says only what is cached.
-- A cache holds what one process may answer with for a moment - the result of an expensive read (`pgbackrest info` is an
-  ssh session per call). Anything another node has to see, or that must survive a restart, is a row.
-
-### Rate limiting
-
-- **A limit is a `RateLimiter`** (`backend/ratelimit`), a bucket per key holding a `RateLimit` capacity and refilling
-  evenly over its window. The counting is Bucket4j's; `RateLimiter` is the shape the application asks a limit in. It is
-  per process and is lost on a restart, which the endpoint that uses it must be able to accept - a brake on bulk, not an
-  audited quota.
-- **The backend is one assignment.** Bucket4j keeps it behind `ProxyManager`, and the buckets are held in Caffeine.
-  Counting them in PostgreSQL instead would replace that assignment and nothing above it. This is also why the clock is a wall
-  clock rather than `System.nanoTime`: a bucket a second reader could pick up needs timestamps that mean the same thing
-  to both.
-- **Two things are limited.** Sign-up and the resend of its email, through `RegistrationRateLimiter`, because they are
-  what an unauthenticated caller can make the application do lasting work with. And takeout requests, through
-  `TakeoutRateLimiter`, one per deployment per window: an export runs a command on a machine and leaves an archive in a
-  bucket, so it is worth a brake even though the caller is authenticated. Everything else an authenticated caller does
-  is held back by what their tenant may hold, not by a rate.
-- **Spend the token where the work is decided.** `TakeoutService` checks last, after the short-circuit that hands back
-  the export already in flight: a caller polling a running export must not spend the allowance for the next one.
-- **Count per caller, per subject and globally.** Each stops a different abuse, and a request spends one of each: many
-  accounts from one machine, one address mailed from many machines, and a flood that stays under both.
-- **Keys that are PII are hashed** with `RateLimitKeys`. A client address and an email address are, so nothing but that
-  digest reaches the map or a log line, and nothing but the digest would reach a table if the buckets ever moved to one.
-  The refusal log names the limit, never who reached it. A deployment id is not hashed: it names a row, not a person.
-- **A refused request answers 429** with `Retry-After`, through `RateLimitedException` and its handler in
-  `ApiExceptionHandler`. The body is a `ValidationErrorResponse` with the `RATE_LIMITED` code, like every other refusal.
-  A limit that would give something away by naming itself passes no message and gets the generic one, which is why the
-  sign-up refusals all read alike; the takeout refusal names the wait, because its caller already owns the deployment.
-- The address a limit counts per is `HttpServletRequest.remoteAddr`, which is the caller's own only because
-  `server.forward-headers-strategy: native` makes tomcat read what caddy forwards - and only from a peer in
-  `server.tomcat.remoteip.internal-proxies`.
-
-### Frontend patterns
-
-- Reusable UI shells live in `blcks-frontend/src/app/shared`, imported via its index; each gets a dev-only story page
-  under `/stories/*` (`stories/stories.routes.ts`) and a Playwright spec in `e2e/`.
-- What a component must hold to - the three states of a request, the shells an entity page and a list page open with,
-  the one button bar, the pickers - is in [FRONTEND.md](FRONTEND.md), which the `frontend-review` skill reviews
-  against.
-
 ### Logging
 
 - **Name an entity with `${entity.logText()}`**, never by hand. It already says the kind:
@@ -270,20 +193,6 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
   `de.solidblocks.cloud.model.references`**, not beside its entity. `LogTextTest` renders them all as one overview and
   fails when one is missing.
 
-### Version
-
-- **A build states the revision it came from**, as the short commit hash of `HEAD`, or as `VERSION` when the build is
-  given one. Uncommitted changes do not show in it.
-- The rule lives in mise, not in the build: `dev:controller:build` computes the value and hands it to gradle as
-  `-PblcksVersion`, and `dev:cli:build` stamps the same value over `-ldflags`. No task in the `assemble` or `check`
-  chain asks git.
-- Gradle writes it into `Implementation-Version` of every jar of `blcks-controller`. `ControllerVersion` reads it back
-  from that manifest, `/api/v1/info` answers it, and every start states it in the log - a deployed environment runs the
-  image tagged `latest`, so the log is the only place that says what the container holds. `blcks-cli version` prints
-  the CLI's own.
-- A build that is given no revision reports `dev`: an IDE build, `bootRun`, a test, and `dev:cli:build:host`.
-- `publish:ecr:dev` and `publish:ecr:prod` tag the image with the same value, so the tag and the version the image
-  answers with are one string.
 
 ## Code style
 
@@ -302,4 +211,4 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
   integration-tagged tests to verify changes**; use the unit/repository/service tests.
 * Tests that make machines at Hetzner Cloud carry `@Tag("hetzner")` too, and stay excluded when the integration tests
   are included, because they bill a real account and read back through a tunnel into the dev stack. Opt in with
-  `-PincludeHetzner` or `TEST_INCLUDE_HETZNER=1`, which `mise dev:test:integration:hetzner` sets.
+  `-PincludeHetzner` or `TEST_INCLUDE_HETZNER=1`, which `mise dev:controller:test:integration:hetzner` sets.
