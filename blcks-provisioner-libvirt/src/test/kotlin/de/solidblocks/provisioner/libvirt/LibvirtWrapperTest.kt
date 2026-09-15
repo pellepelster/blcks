@@ -183,6 +183,8 @@ class LibvirtWrapperTest {
             // and the same identity pinned by the wait, rather than whatever answers
             sshCommand.shouldNotBeNull() shouldContain "StrictHostKeyChecking=yes"
             sshCommand.shouldNotBeNull() shouldNotContain "StrictHostKeyChecking=no"
+            // the key the wait was given, and no key an agent on the host offers
+            sshCommand.shouldNotBeNull() shouldContain "IdentitiesOnly=yes"
             knownHosts shouldBe "192.168.122.50 $HOST_PUBLIC_KEY_LINE\n"
 
             val xml = domainXml.shouldNotBeNull()
@@ -244,6 +246,66 @@ class LibvirtWrapperTest {
         val dataDiskCreate = qemuImgCreates.single { it.contains(dataDiskFile.absolutePath) }
         dataDiskCreate.last() shouldBe "1G"
         dataDiskCreate shouldNotContain "-b"
+    }
+
+    @Test
+    fun `create keeps waiting when an ssh attempt runs out of its own time`() {
+        var defined = false
+        var sshAttempts = 0
+
+        executor.onVirsh("dominfo") { if (defined) ok(DOMINFO) else failed("domain not found") }
+        executor.on({ it.take(2) == listOf("qemu-img", "create") }) { ok() }
+        executor.on({ it.firstOrNull() == "genisoimage" }) { ok() }
+        executor.onVirsh("define") { defined = true; ok() }
+        executor.onVirsh("start") { ok() }
+        executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
+        executor.on({ it.firstOrNull() == "ssh" }) { invocation ->
+            sshAttempts++
+            // what the runner raises when a command outlives its timeout: the machine answered
+            // the connect and then left the attempt hanging
+            if (sshAttempts == 1) error("`${invocation.command.joinToString(" ")}` timed out after 15s")
+            ok()
+        }
+
+        val vm =
+            wrapper.create(
+                "some-vm",
+                sshPrivateKey = PRIVATE_KEY,
+                sshPublicKey = PUBLIC_KEY,
+                sshHostPrivateKey = HOST_PRIVATE_KEY,
+                sshHostPublicKey = HOST_PUBLIC_KEY,
+                image = baseImage().absolutePath,
+            )
+
+        vm.ip shouldBe "192.168.122.50"
+        sshAttempts shouldBe 2
+    }
+
+    @Test
+    fun `create gives up when every ssh attempt runs out of its own time`() {
+        var defined = false
+
+        executor.onVirsh("dominfo") { if (defined) ok(DOMINFO) else failed("domain not found") }
+        executor.on({ it.take(2) == listOf("qemu-img", "create") }) { ok() }
+        executor.on({ it.firstOrNull() == "genisoimage" }) { ok() }
+        executor.onVirsh("define") { defined = true; ok() }
+        executor.onVirsh("start") { ok() }
+        executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
+        executor.onVirsh("destroy") { ok() }
+        executor.onVirsh("undefine") { ok() }
+        executor.on({ it.firstOrNull() == "ssh" }) { error("`ssh` timed out after 15s") }
+
+        shouldThrow<IllegalStateException> {
+            wrapper.create(
+                "some-vm",
+                sshPrivateKey = PRIVATE_KEY,
+                sshPublicKey = PUBLIC_KEY,
+                sshHostPrivateKey = HOST_PRIVATE_KEY,
+                sshHostPublicKey = HOST_PUBLIC_KEY,
+                image = baseImage().absolutePath,
+                sshTimeoutSeconds = 3,
+            )
+        }.message shouldContain "timed out waiting for ssh login"
     }
 
     @Test

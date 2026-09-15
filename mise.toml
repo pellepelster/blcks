@@ -4,6 +4,13 @@ PASSWORD_STORE_DIR = "{{config_root}}/secrets"
 _.path = ["{{config_root}}/bin"]
 
 [tools]
+# Held at the version the controller image installs (blcks-controller/Dockerfile,
+# ANSIBLE_CORE_VERSION): `Ansible.runPlaybook` starts `ansible-playbook` from the
+# PATH, so a developer machine must run the roles on the same runtime the image
+# does. Move the two pins together.
+"pipx:ansible-core" = "2.18.19"
+# The backend the `pipx:` tool above installs with.
+pipx = "1.17.2"
 java = "temurin-21"
 node = "22.22.3"
 process-compose = "1.120.0"
@@ -160,6 +167,17 @@ run = "npm run storybook"
 description = "Run the Playwright e2e suite"
 env = { TEST_INCLUDE_E2E = "1" }
 run = "./gradlew :blcks-e2e:test"
+
+[tasks."dev:ansible:collections"]
+description = "Install the collections the roles use outside ansible.builtin, at the versions the controller image carries"
+run = """
+# The roles reach for three collections beside `ansible.builtin`. The controller image
+# puts them in /usr/share/ansible/collections (blcks-controller/Dockerfile); a developer
+# machine takes ansible's own default below the home directory. The collection with the
+# roles themselves is not installed here - it travels in the jar, and `Ansible.runPlaybook`
+# names its path.
+ansible-galaxy collection install --requirements-file blcks-ansible/requirements.yml
+"""
 
 [tasks."dev:test:db-check"]
 hide = true

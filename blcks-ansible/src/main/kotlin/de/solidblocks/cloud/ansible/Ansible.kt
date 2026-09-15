@@ -132,8 +132,10 @@ class Ansible(
                         }
                         vars {
                             "ansible_python_interpreter" to "/usr/bin/python3"
+                            // IdentitiesOnly keeps an ssh agent on the host from offering its own
+                            // keys first, which makes the guest stop the login on MaxAuthTries.
                             "ansible_ssh_common_args" to
-                                "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=${knownHostsFile.absolutePath}"
+                                "-o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${knownHostsFile.absolutePath}"
                         }
                     }
                 }.render(),
