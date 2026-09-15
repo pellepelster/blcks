@@ -265,8 +265,9 @@ class JavaSpringService(
 
     /**
      * Asks every http port of the application for its root, over a forwarded port. Only a 2xx
-     * counts as healthy, so an application that maps nothing at `/` has to serve a 2xx there. The
-     * editor offers no other path to ask for yet.
+     * counts as healthy, so an application that maps nothing at `/` has to serve a 2xx there, and
+     * one that redirects away from `/` is not healthy either. The editor offers no other path to
+     * ask for yet.
      *
      * A tcp port is not probed: the forward accepts a local connection whatever listens at the
      * other end. An application with no http port reports nothing.
