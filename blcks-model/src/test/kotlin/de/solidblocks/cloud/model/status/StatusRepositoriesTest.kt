@@ -139,4 +139,49 @@ class StatusRepositoriesTest
 
             statusRepository.wasEver(other, ServiceStatus.ok) shouldBe false
         }
+
+        @Test
+        fun `latest of many healths answers the newest row of each entity that has one`() {
+            val a = AnyEntityId(UUID.randomUUID())
+            val b = AnyEntityId(UUID.randomUUID())
+            val silent = AnyEntityId(UUID.randomUUID())
+
+            healthRepository.updateStatus(a, HealthStatus.healthy)
+            healthRepository.updateStatus(a, HealthStatus.unhealthy)
+            healthRepository.updateStatus(b, HealthStatus.healthy)
+
+            val latest = healthRepository.latest(listOf(a.uuid, b.uuid, silent.uuid))
+
+            latest.keys shouldBe setOf(a.uuid, b.uuid)
+            latest[a.uuid]?.status shouldBe HealthStatus.unhealthy
+            latest[b.uuid]?.status shouldBe HealthStatus.healthy
+            healthRepository.latest(emptyList()) shouldBe emptyMap()
+        }
+
+        @Test
+        fun `latest of many healths breaks a timestamp tie the way latest of one does`() {
+            val id = AnyEntityId(UUID.randomUUID())
+
+            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
+            healthRepository.updateStatus(id, HealthStatus.unknown)
+            healthRepository.updateStatus(id, HealthStatus.unhealthy)
+            healthRepository.updateStatus(id, HealthStatus.healthy)
+
+            healthRepository.latest(listOf(id.uuid))[id.uuid] shouldBe healthRepository.latest(id)
+        }
+
+        @Test
+        fun `latest of many statuses answers the newest stored name of each entity`() {
+            val service = AnyEntityId(UUID.randomUUID())
+            val tenant = AnyEntityId(UUID.randomUUID())
+
+            statusRepository.updateStatus(service, ServiceStatus.error)
+            statusRepository.updateStatus(service, ServiceStatus.ok)
+            statusRepository.updateStatus(tenant, TenantStatus.pending)
+
+            val latest = statusRepository.latest(listOf(service.uuid, tenant.uuid, UUID.randomUUID()))
+
+            latest.mapValues { it.value.status } shouldBe mapOf(service.uuid to "ok", tenant.uuid to "pending")
+            latest[service.uuid] shouldBe statusRepository.latest(service.uuid)
+        }
     }

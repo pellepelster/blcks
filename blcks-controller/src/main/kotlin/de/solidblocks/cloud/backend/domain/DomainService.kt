@@ -142,6 +142,9 @@ class DomainService(
         permissions: ResourcePermissions,
     ): List<DomainEntity> = repository.list(service, permissions)
 
+    /** Every assigned domain across all tenants, in one read; see [DomainsRepository.listAssigned]. */
+    fun listAssigned(permissions: ResourcePermissions): List<DomainEntity> = repository.listAssigned(permissions)
+
     fun listForService(
         service: ServiceId,
         environment: EnvironmentId,

@@ -20,7 +20,6 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
-import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.core.utils.isOpenApiProfile
@@ -576,27 +575,33 @@ class CaddyProxyManager(
      * one a domain is assigned to, and the tenant's default environment.
      */
     fun pages(): List<Page> {
-        // one query for all: pages() runs on every reconcile
+        // one read each for the whole estate, indexed here: pages() runs on every reconcile, so
+        // nothing is read per tenant or per page
+        val permissions = adminPermissions()
         val activeDeployments =
             deploymentService
-                .listActive(adminPermissions())
+                .listActive(permissions)
                 .groupBy { it.service.id }
                 .mapValues { (_, deployments) -> deployments.associateBy { it.environment.id } }
+        val environments = environmentService.listActive(permissions).groupBy { it.tenant.id }
+        val services = serviceService.listByType(PagesService.TYPE, permissions).groupBy { it.resourceGroup.tenant.id }
+        // the names of the assigned domains, by service and then by environment
+        val domains =
+            domainService
+                .listAssigned(permissions)
+                .mapNotNull { domain -> domain.assignment?.let { Triple(it.service.id, it.environment.id, domain.name.name) } }
+                .groupBy({ it.first }, { it.second to it.third })
+                .mapValues { (_, assigned) -> assigned.groupBy({ it.first }, { it.second }) }
 
-        return tenantService.list(adminPermissions()).flatMap { tenant ->
-            val permissions = ResourcePermissions.tenantPermissions(tenant.name)
-            val environments = environmentService.list(tenant.id, permissions)
+        return tenantService.list(permissions).flatMap { tenant ->
+            val tenantEnvironments = environments[tenant.id].orEmpty()
 
-            serviceService.listByType(tenant.id, PagesService.TYPE, permissions).flatMap { service ->
+            services[tenant.id].orEmpty().flatMap { service ->
                 val deployments = activeDeployments[service.id].orEmpty()
-                val domains =
-                    domainService
-                        .listForService(service.id, permissions)
-                        .mapNotNull { domain -> domain.assignment?.let { it.environment.id to domain.name.name } }
-                        .groupBy({ it.first }, { it.second })
+                val serviceDomains = domains[service.id].orEmpty()
 
-                environments
-                    .filter { it.publicDefault || it.id in deployments || it.id in domains }
+                tenantEnvironments
+                    .filter { it.publicDefault || it.id in deployments || it.id in serviceDomains }
                     .map { environment ->
                         Page(
                             tenant.name.name,
@@ -605,7 +610,7 @@ class CaddyProxyManager(
                             tenant.resourceId,
                             environment.resourceId,
                             service.resourceId,
-                            domains[environment.id].orEmpty(),
+                            serviceDomains[environment.id].orEmpty(),
                             default = environment.publicDefault,
                             deployed = environment.id in deployments,
                             logFields = logFields(service, environment, deployments[environment.id]),

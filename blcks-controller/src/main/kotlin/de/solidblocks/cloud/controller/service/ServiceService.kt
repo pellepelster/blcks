@@ -126,6 +126,12 @@ class ServiceService(
         permissions: ResourcePermissions,
     ): List<ServiceEntity> = servicesRepository.list(tenant, type, permissions)
 
+    /** The services of one type across every tenant the permissions reach, in one read. */
+    fun listByType(
+        type: String,
+        permissions: ResourcePermissions,
+    ): List<ServiceEntity> = servicesRepository.list(type, permissions)
+
     /**
      * One page of the tenant's services, by name. [type] narrows the page to one service type, and
      * narrows it in the query rather than after it, so a page is full whenever there is more to

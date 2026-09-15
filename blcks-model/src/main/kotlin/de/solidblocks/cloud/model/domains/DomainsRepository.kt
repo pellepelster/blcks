@@ -163,6 +163,12 @@ class DomainsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, SERVICE_DOMAINS.SERVICE.eq(service.uuid))
 
+    /**
+     * Every assigned domain the permissions reach, across all tenants. One read for the proxy
+     * configuration, which indexes them by service rather than reading them per service.
+     */
+    fun listAssigned(permissions: ResourcePermissions) = list(permissions, SERVICE_DOMAINS.SERVICE.isNotNull)
+
     fun list(
         service: ServiceId,
         environment: EnvironmentId,
