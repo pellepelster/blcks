@@ -99,12 +99,18 @@ func find[T any](kind string, items []T, want selector, identify func(T) identit
 // addSelectorFlags declares the two ways a `get` names an entity, and that exactly one of them has
 // to be given.
 func addSelectorFlags(command *cobra.Command, want *selector, kind string) {
-	flags := command.Flags()
-	flags.StringVar(&want.name, "name", "", "The name of the "+kind)
-	flags.StringVar(&want.resourceID, "resource-id", "", "The resource id of the "+kind)
+	addSelectorFlagsNamed(command, want, kind, "name", "resource-id")
+}
 
-	command.MarkFlagsMutuallyExclusive("name", "resource-id")
-	command.MarkFlagsOneRequired("name", "resource-id")
+// addSelectorFlagsNamed is [addSelectorFlags] under flag names of its own. A command that names
+// two entities cannot put both on --name, so the second one says which entity it selects.
+func addSelectorFlagsNamed(command *cobra.Command, want *selector, kind, nameFlag, resourceIDFlag string) {
+	flags := command.Flags()
+	flags.StringVar(&want.name, nameFlag, "", "The name of the "+kind)
+	flags.StringVar(&want.resourceID, resourceIDFlag, "", "The resource id of the "+kind)
+
+	command.MarkFlagsMutuallyExclusive(nameFlag, resourceIDFlag)
+	command.MarkFlagsOneRequired(nameFlag, resourceIDFlag)
 }
 
 // renderList prints the rows of a list command.

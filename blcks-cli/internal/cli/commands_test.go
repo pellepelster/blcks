@@ -474,6 +474,7 @@ func TestJavaSpringUploadArtifactSendsTheFileAndAnswersTheGeneration(t *testing.
 			Total: 1,
 		}),
 		"/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact: static(anArtifact(3, "app.jar")),
+		"/api/v1/services/java-spring/id-of-app":                        static(aJavaSpringService("app")),
 	})
 
 	stdout, stderr, err := run(t, backend, "java-spring", "upload-artifact", anArchive(t, "app.jar"), "--name", "app")
@@ -505,6 +506,7 @@ func TestJavaSpringUploadArtifactTakesTheServiceByResourceID(t *testing.T) {
 			Total: 1,
 		}),
 		"/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact: static(anArtifact(1, "app.jar")),
+		"/api/v1/services/java-spring/id-of-app":                        static(aJavaSpringService("app")),
 	})
 
 	if _, _, err := run(t, backend,
@@ -543,5 +545,146 @@ func TestJavaSpringUploadArtifactNeedsExactlyOneOfNameAndResourceID(t *testing.T
 	if _, _, err := run(t, backend,
 		"java-spring", "upload-artifact", archive, "--name", "a", "--resource-id", "b"); err == nil {
 		t.Error("an upload with both flags should fail")
+	}
+}
+
+func aJavaSpringService(name string) api.JavaSpringResponse {
+	return api.JavaSpringResponse{
+		Id:                "id-of-" + name,
+		Name:              name,
+		Type:              javaSpringType,
+		Status:            "ready",
+		StatusTone:        "positive",
+		Health:            "healthy",
+		Created:           time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		Ports:             []api.JavaSpringPortResponse{},
+		Environment:       map[string]string{},
+		Links:             []api.ServiceLinkResponse{},
+		EnvironmentStatus: []api.ServiceEnvironmentStatusResponse{},
+		Endpoints:         []api.JavaSpringEndpointResponse{},
+	}
+}
+
+// TestJavaSpringUploadArtifactSelectsWhatItUploaded covers the second half of the command: the
+// bytes are stored, and the service is then told to run them.
+func TestJavaSpringUploadArtifactSelectsWhatItUploaded(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+		"/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact: static(anArtifact(2, "app.jar")),
+		"/api/v1/services/java-spring/id-of-app":                        static(aJavaSpringService("app")),
+	})
+
+	_, stderr, err := run(t, backend, "java-spring", "upload-artifact", anArchive(t, "app.jar"), "--name", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	selected, sent := backend.bodies["/api/v1/services/java-spring/id-of-app"]
+	if !sent {
+		t.Fatal("the upload should select what it stored")
+	}
+	// Only the artifact is posted: every other field left out keeps what the service holds.
+	var request map[string]any
+	if err := json.Unmarshal([]byte(selected), &request); err != nil {
+		t.Fatal(err)
+	}
+	if request["artifact"] != "id-of-artifact" {
+		t.Errorf("the stored artifact should be selected, got %v", request["artifact"])
+	}
+	if len(request) != 1 {
+		t.Errorf("only the artifact should be posted, got %v", request)
+	}
+	if !strings.Contains(stderr, "generation 2") {
+		t.Errorf("the note should say what the service now runs, got %q", stderr)
+	}
+}
+
+func TestServiceDeployNamesTheServiceTheEnvironmentAndTheServerType(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+		"/api/v1/environments": static([]api.EnvironmentResponse{anEnvironment("default", "ddddeeeeffff")}),
+		"/api/v1/server-types": static([]api.ServerTypeResponse{
+			{Id: "id-of-small", Name: "small", ProviderName: "libvirt-local", ProviderType: "libvirt"},
+		}),
+		"/api/v1/deployments": static(aDeployment("id-1", "aaaa11112222", "app", "default", 1)),
+	})
+
+	stdout, stderr, err := run(t, backend,
+		"services", "deploy", "--name", "app", "--env-name", "default", "--server-type", "small")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var request map[string]any
+	if err := json.Unmarshal([]byte(backend.bodies["/api/v1/deployments"]), &request); err != nil {
+		t.Fatal(err)
+	}
+	if request["service"] != "id-of-app" {
+		t.Errorf("the service should reach the backend by id, got %v", request["service"])
+	}
+	if request["environment"] != "id-of-default" {
+		t.Errorf("the environment should reach the backend by id, got %v", request["environment"])
+	}
+	if request["serverType"] != "id-of-small" {
+		t.Errorf("the server type should reach the backend by id, got %v", request["serverType"])
+	}
+
+	if !strings.Contains(stdout, "aaaa11112222") {
+		t.Errorf("the deployment is the answer, got %q", stdout)
+	}
+	if !strings.Contains(stderr, "default") {
+		t.Errorf("the note should name the environment, got %q", stderr)
+	}
+}
+
+// A rollout onto a machine that is already there needs no server type, and one left out is not
+// posted at all - the backend reads it only on the first rollout.
+func TestServiceDeployLeavesOutAServerTypeItWasNotGiven(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+		"/api/v1/environments": static([]api.EnvironmentResponse{anEnvironment("default", "ddddeeeeffff")}),
+		"/api/v1/deployments":  static(aDeployment("id-2", "bbbb33334444", "app", "default", 2)),
+	})
+
+	if _, _, err := run(t, backend,
+		"services", "deploy", "--resource-id", "aaaabbbbcccc", "--env-resource-id", "ddddeeeeffff"); err != nil {
+		t.Fatal(err)
+	}
+
+	var request map[string]any
+	if err := json.Unmarshal([]byte(backend.bodies["/api/v1/deployments"]), &request); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := request["serverType"]; present {
+		t.Errorf("a server type that was not given should not be posted, got %v", request)
+	}
+	// The server types are not even read, so a tenant deploying onto an existing machine does
+	// not need a name for one.
+	if _, read := backend.queries["/api/v1/server-types"]; read {
+		t.Error("the server types should not be read without --server-type")
+	}
+}
+
+func TestServiceDeployNeedsBothAServiceAndAnEnvironment(t *testing.T) {
+	backend := newBackend(map[string]route{})
+
+	if _, _, err := run(t, backend, "services", "deploy", "--name", "app"); err == nil {
+		t.Error("a deploy without an environment should fail")
+	}
+	if _, _, err := run(t, backend, "services", "deploy", "--env-name", "default"); err == nil {
+		t.Error("a deploy without a service should fail")
+	}
+	if _, _, err := run(t, backend,
+		"services", "deploy", "--name", "app", "--resource-id", "b", "--env-name", "default"); err == nil {
+		t.Error("a deploy naming the service twice should fail")
 	}
 }

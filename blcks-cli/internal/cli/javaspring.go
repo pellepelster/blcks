@@ -51,12 +51,13 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 
 	command := &cobra.Command{
 		Use:   "upload-artifact <file>",
-		Short: "Upload the archive a java-spring service runs",
+		Short: "Upload the archive a java-spring service runs, and select it",
 		Long: "Uploads a jar or a distribution to the java-spring service that --name or\n" +
-			"--resource-id names, and prints the generation it was stored as.\n\n" +
-			"The upload stores a new generation and changes nothing else. Which generation\n" +
-			"the service runs stays what it was, so a deployment keeps the archive it was\n" +
-			"rolled out with until the service is changed to the new one.",
+			"--resource-id names, and selects it as the archive the service runs.\n\n" +
+			"The upload keeps the generation that was selected before, so an earlier one can\n" +
+			"be selected again in the console. A deployment already rolled out keeps the\n" +
+			"archive it was made with, because a rollout pins what it runs: `services deploy`\n" +
+			"is what puts the new one on a machine.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -99,11 +100,25 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 				return client.Error(err, httpResponse)
 			}
 
-			// What the command answers is the artifact; that it was stored is a note, so it
-			// goes to stderr and a pipe reads the answer alone.
-			fmt.Fprintf(cmd.ErrOrStderr(), "uploaded %s to service %s as generation %d\n",
+			messages := cmd.ErrOrStderr()
+			fmt.Fprintf(messages, "uploaded %s to service %s as generation %d\n",
 				artifact.Filename, found.Name, artifact.Generation)
 
+			// Storing the bytes and running them are two steps in the API, and a person who
+			// uploaded an archive from a command line means to run it. Only the artifact is
+			// posted: a null field leaves the stored one alone, so the ports and the rest of
+			// the configuration are not touched.
+			if _, httpResponse, err := session.api(ctx).JavaSpringControllerAPI.
+				UpdateJavaSpringService(ctx, found.Id).
+				UpdateJavaSpringRequest(api.UpdateJavaSpringRequest{Artifact: &artifact.Id}).
+				Execute(); err != nil {
+				return client.Error(err, httpResponse)
+			}
+
+			fmt.Fprintf(messages, "service %s now runs generation %d\n", found.Name, artifact.Generation)
+
+			// What the command answers is the artifact; what it did is a note, so it goes to
+			// stderr and a pipe reads the answer alone.
 			return output.Entity(cmd.OutOrStdout(), session.format, artifact, artifactFields(artifact))
 		},
 	}

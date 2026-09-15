@@ -73,19 +73,48 @@ stderr. Thus you can send the answer to a different program, and you continue to
 messages. An empty list writes nothing to stdout in the `text` format, and `[]` in the
 `json` format.
 
-## Upload a java-spring archive
+## Roll out a new build
 
-`java-spring upload-artifact` sends the jar or the distribution that a java-spring service
-runs. Name the service with `--name` or with `--resource-id`, as a `get` does:
+Two commands do what a build server does after it makes an archive: send it, and roll it
+out.
 
 ```
 blcks java-spring upload-artifact build/libs/app.jar --name app
-blcks java-spring upload-artifact build/libs/app.jar --resource-id ph7k2m4x9q1c
+blcks services deploy --name app --env-name default
 ```
 
-The upload stores a new generation and changes nothing else. Which generation the service
-runs stays what it was, so a deployment keeps the archive that it was rolled out with. The
-command answers the stored artifact, and says on stderr which generation it became.
+`java-spring upload-artifact` sends the jar or the distribution that a java-spring service
+runs, and selects it as the archive the service runs. Name the service with `--name` or
+with `--resource-id`, as a `get` does. The command answers the stored artifact, and says on
+stderr which generation it became. Every generation is kept, so an earlier one can be
+selected again in the console.
+
+`services deploy` rolls the service out into one environment, with the configuration it
+holds now, and answers the deployment it made. The service is named with `--name` or
+`--resource-id`, and the environment with `--env-name` or `--env-resource-id`:
+
+```
+blcks services deploy --name app --env-name default
+blcks services deploy --resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf
+```
+
+The first rollout of a service into an environment makes the machine it runs on, and
+`--server-type` says what kind to make. A later rollout goes onto the machine that is there
+already, and needs no server type:
+
+```
+blcks services deploy --name app --env-name default --server-type CX23
+```
+
+The command returns as soon as the rollout is asked for. The machine is made and the roles
+are applied after that, so `deployments get` is what says whether it is running:
+
+```
+blcks deployments get --service app --environment default
+```
+
+A rollout pins what it runs, so a deployment already on a machine keeps its archive until
+the next `services deploy`.
 
 ## Which blcks
 

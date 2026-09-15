@@ -110,6 +110,9 @@ abstract class ServiceDeploymentIntegrationTestBase(
         private const val ISSUER = "http://localhost:8081/realms/blcks"
 
         private const val CLIENT_ID = "blcks-frontend"
+
+        /** The CLI's own keycloak client, which the api accepts beside the console's. */
+        const val CLI_CLIENT_ID = "blcks-cli"
     }
 
     /** The name of the server type the deployment lands on, seeded by [seedServerTypes]. */
@@ -165,15 +168,20 @@ abstract class ServiceDeploymentIntegrationTestBase(
      * Signed per request, not once for the client: a deploy polls for as long as a machine takes
      * to come up, and a token minted up front would expire half way through.
      */
-    protected fun tenantApi(registered: RegisteredTenant): ApiClient =
-        ApiClient(baseUrl()) {
-            "Bearer ${IntegrationAuth.tenantToken(
-                registered.subject,
-                registered.tenant.name.name,
-                ISSUER,
-                CLIENT_ID,
-            )}"
-        }
+    protected fun tenantApi(registered: RegisteredTenant): ApiClient = ApiClient(baseUrl()) { "Bearer ${tenantToken(registered)}" }
+
+    /**
+     * A token that resolves to [registered], the way [tenantApi] mints one for each of its
+     * requests.
+     *
+     * [clientId] is the client the token names in `azp`. The api accepts the console's and the
+     * CLI's, so a test driving the CLI mints with [CLI_CLIENT_ID] and covers what a signed-in CLI
+     * actually carries.
+     */
+    protected fun tenantToken(
+        registered: RegisteredTenant,
+        clientId: String = CLIENT_ID,
+    ): String = IntegrationAuth.tenantToken(registered.subject, registered.tenant.name.name, ISSUER, clientId)
 
     protected data class RegisteredTenant(
         val tenant: TenantEntity,
@@ -244,8 +252,6 @@ abstract class ServiceDeploymentIntegrationTestBase(
         service: JsonNode,
         environment: JsonNode = defaultEnvironment(api),
     ): Deployed {
-        val serviceId = service["id"].asText()
-
         val serverType =
             api
                 .get("/api/v1/server-types")
@@ -257,13 +263,33 @@ abstract class ServiceDeploymentIntegrationTestBase(
                 .post(
                     "/api/v1/deployments",
                     mapOf(
-                        "service" to serviceId,
+                        "service" to service["id"].asText(),
                         "environment" to environment["id"].asText(),
                         "version" to null,
                         "serverType" to serverType["id"].asText(),
                     ),
                 ).successful()
                 .json()
+
+        return awaitDeployed(api, tenant, service, environment, deployment)
+    }
+
+    /**
+     * Waits out the rollout [deployment] asked for, and asserts what it has to hold on the way.
+     * The half of [deploy] that is not the post, so a test that asked for the rollout another way
+     * - through the CLI, say - waits and asserts exactly as [deploy] does.
+     *
+     * [deployment] is the deployment as the API answered it, which is what `--format json` hands
+     * a caller too.
+     */
+    protected fun awaitDeployed(
+        api: ApiClient,
+        tenant: TenantEntity,
+        service: JsonNode,
+        environment: JsonNode,
+        deployment: JsonNode,
+    ): Deployed {
+        val serviceId = service["id"].asText()
 
         deployment["service"]["id"].asText() shouldBe serviceId
         deployment["environment"]["id"].asText() shouldBe environment["id"].asText()
