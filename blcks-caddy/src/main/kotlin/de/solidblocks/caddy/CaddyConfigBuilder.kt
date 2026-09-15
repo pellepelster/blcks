@@ -7,6 +7,8 @@ import de.solidblocks.caddy.model.CaddyConfig
 import de.solidblocks.caddy.model.CaddyErrorRoutes
 import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyHandler
+import de.solidblocks.caddy.model.CaddyHeaderOps
+import de.solidblocks.caddy.model.CaddyHeaders
 import de.solidblocks.caddy.model.CaddyHealthChecks
 import de.solidblocks.caddy.model.CaddyHttpApp
 import de.solidblocks.caddy.model.CaddyIssuer
@@ -205,6 +207,7 @@ class CaddyRouteBuilder {
     private var expression: String? = null
     private val handlers = mutableListOf<CaddyHandler>()
     private val logFields = mutableListOf<CaddyLogAppend>()
+    private val responseHeaders = linkedMapOf<String, String>()
     private var terminal: Boolean? = null
 
     /** Tags the access log records of this route, so they can be attributed without resolving the host name. */
@@ -213,6 +216,17 @@ class CaddyRouteBuilder {
         value: String,
     ) {
         logFields.add(CaddyLogAppend(key, value))
+    }
+
+    /**
+     * Sets one response header, replacing what an upstream sent under the same name. The header is
+     * written for every response of this route, the ones the error routes answer with included.
+     */
+    fun responseHeader(
+        name: String,
+        value: String,
+    ) {
+        responseHeaders[name] = value
     }
 
     fun host(vararg hosts: String) {
@@ -294,11 +308,25 @@ class CaddyRouteBuilder {
                 protocol = protocol,
                 expression = expression,
             ).takeIf { it.host != null || it.path != null || it.protocol != null || it.expression != null }
+        val headers =
+            responseHeaders
+                .takeIf { it.isNotEmpty() }
+                ?.let {
+                    CaddyHeaders(
+                        response =
+                            CaddyHeaderOps(
+                                set = it.mapValues { (_, value) -> listOf(value) },
+                                // the response is written by the handler that follows, and a
+                                // proxied one carries the headers of the upstream
+                                deferred = true,
+                            ),
+                    )
+                }
         return CaddyRoute(
             match = match?.let { listOf(it) },
-            // the log fields are passthrough handlers, so they have to run before the
-            // handler answering the request, whatever order the dsl was called in
-            handle = logFields.toList() + handlers.toList(),
+            // the log fields and the headers are passthrough handlers, so they have to run
+            // before the handler answering the request, whatever order the dsl was called in
+            handle = logFields.toList() + listOfNotNull(headers) + handlers.toList(),
             terminal = terminal,
         )
     }

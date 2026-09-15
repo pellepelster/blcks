@@ -115,6 +115,7 @@ data class CaddyMatch(
     JsonSubTypes.Type(CaddySubroute::class, name = "subroute"),
     JsonSubTypes.Type(CaddyRewrite::class, name = "rewrite"),
     JsonSubTypes.Type(CaddyLogAppend::class, name = "log_append"),
+    JsonSubTypes.Type(CaddyHeaders::class, name = "headers"),
 )
 sealed class CaddyHandler
 
@@ -128,6 +129,32 @@ data class CaddyLogAppend(
     val key: String,
     val value: String,
 ) : CaddyHandler()
+
+/**
+ * Changes the headers of the request, of the response, or of both. It is a passthrough, so it
+ * belongs in front of the handler that answers the request.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyHeaders(
+    val request: CaddyHeaderOps? = null,
+    val response: CaddyHeaderOps? = null,
+) : CaddyHandler()
+
+/**
+ * The operations on one set of headers. [set] replaces a header, [delete] removes it.
+ *
+ * Set [deferred] for a response that another handler writes, for example a proxied one. Without
+ * it the operations run when this handler runs, which is before the reverse proxy copies the
+ * headers of the upstream - the upstream then adds its own value to the one set here, and the
+ * response carries the header twice. A deferred operation runs when the response is written, so
+ * [set] replaces what the upstream sent.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyHeaderOps(
+    val set: Map<String, List<String>>? = null,
+    val delete: List<String>? = null,
+    val deferred: Boolean? = null,
+)
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CaddyStaticResponse(

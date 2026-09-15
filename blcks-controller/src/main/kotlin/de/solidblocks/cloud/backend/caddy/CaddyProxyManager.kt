@@ -7,6 +7,7 @@ import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyException
 import de.solidblocks.caddy.CaddyManager
+import de.solidblocks.caddy.CaddyRouteBuilder
 import de.solidblocks.caddy.caddyConfig
 import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyConfig
@@ -41,6 +42,9 @@ import java.util.concurrent.TimeUnit
  * Owns the Caddy configuration for the blcks hosts. Caddy serves one config document, so it is
  * rebuilt as a whole and pushed with `updateApps`. Unless `solidblocks.ssl-disable` is set, the
  * hosts are served over https with Let's Encrypt certificates.
+ *
+ * The routes of the platform's own hosts also send the security headers, which the hosts of a
+ * tenant do not get (see [platformSecurityHeaders]).
  *
  * An unavailable Caddy is logged, not fatal: the backend stays usable on its own port, and local
  * development may run without the Caddy container.
@@ -89,6 +93,41 @@ class CaddyProxyManager(
     val consoleUrl: String get() = "${baseConfiguration.scheme()}://$consoleHost"
 
     val apiUrl: String get() = "${baseConfiguration.scheme()}://$apiHost"
+
+    val idpUrl: String get() = "${baseConfiguration.scheme()}://$idpHost"
+
+    val staticUrl: String get() = "${baseConfiguration.scheme()}://$staticHost"
+
+    /**
+     * What the console is allowed to load, and from where. It is built from the scheme and the
+     * root domain of this environment, because the console addresses the other hosts of its own
+     * environment by their absolute address (see the frontend's `environment.*.ts`).
+     *
+     * The console loads nothing from a third party: the fonts and the images are its own files.
+     *
+     * - `frame-ancestors 'self'`, not `'none'`: keycloak-js checks the session by loading the
+     *   console's own `silent-check-sso.html` in a hidden iframe, which `'none'` refuses as well.
+     * - `frame-src` and `connect-src` name the idp: keycloak-js probes for third party cookies in
+     *   an iframe on the realm, and reads and refreshes the token over the token endpoint.
+     * - `style-src 'unsafe-inline'`: angular writes the styles of a component into the document
+     *   when it first renders the component. Only a nonce per response can replace this, which a
+     *   static application cannot carry.
+     */
+    val consoleContentSecurityPolicy: String
+        get() =
+            listOf(
+                "default-src 'self'",
+                "base-uri 'self'",
+                "object-src 'none'",
+                "frame-ancestors 'self'",
+                "script-src 'self'",
+                "style-src 'self' 'unsafe-inline'",
+                "img-src 'self' data:",
+                "font-src 'self'",
+                "connect-src 'self' $apiUrl $idpUrl $staticUrl",
+                "frame-src 'self' $idpUrl",
+                "form-action 'self' $idpUrl",
+            ).joinToString("; ")
 
     val acmeEmail: String get() = "info@${baseConfiguration.rootDomain}"
 
@@ -224,6 +263,7 @@ class CaddyProxyManager(
                     host(apiHost)
                     path(ROOT_PATH)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    platformSecurityHeaders()
                     redirect("$apiUrl$SWAGGER_UI_PATH", statusCode = FOUND)
                     terminal()
                 }
@@ -233,6 +273,7 @@ class CaddyProxyManager(
                 route {
                     host(apiHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    platformSecurityHeaders()
                     reverseProxy(upstream())
                     terminal()
                 }
@@ -240,6 +281,7 @@ class CaddyProxyManager(
                 route {
                     host(s3Host)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    platformSecurityHeaders()
                     // the S3 API is under /s3, but clients address buckets at the host root
                     rewrite("$S3_PATH_PREFIX{http.request.uri}")
                     reverseProxy(upstream())
@@ -257,13 +299,18 @@ class CaddyProxyManager(
                     host(idpHost)
                     path(*KEYCLOAK_ADMIN_PATHS)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    strictTransportSecurity()
                     respond(FORBIDDEN)
                     terminal()
                 }
 
+                // only the transport declaration is added here: keycloak sends the other headers
+                // itself, and means them - its `no-referrer` keeps an authorization code out of
+                // the referrer, and its content security policy is a setting of the realm
                 route {
                     host(idpHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    strictTransportSecurity()
                     reverseProxy(hostAndPort(keycloakProperties.serverUrl), healthCheck = keycloakHealthCheck())
                     terminal()
                 }
@@ -271,6 +318,11 @@ class CaddyProxyManager(
                 route {
                     host(consoleHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    platformSecurityHeaders(
+                        frameOptions = FRAME_OPTIONS_SAME_ORIGIN,
+                        contentSecurityPolicy = consoleContentSecurityPolicy,
+                        permissionsPolicy = CONSOLE_PERMISSIONS_POLICY,
+                    )
                     // the console is under /console, but browsers address it at the host root
                     rewrite("$CONSOLE_PATH{http.request.uri}")
                     reverseProxy(upstream())
@@ -282,6 +334,7 @@ class CaddyProxyManager(
                 route {
                     host(staticHost)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    platformSecurityHeaders()
                     fileServer(root = staticDir, indexNames = emptyList())
                     terminal()
                 }
@@ -291,6 +344,7 @@ class CaddyProxyManager(
                 route {
                     host(baseConfiguration.rootDomain)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
+                    platformSecurityHeaders()
                     redirect(consoleUrl, statusCode = FOUND)
                     terminal()
                 }
@@ -351,6 +405,45 @@ class CaddyProxyManager(
         }
 
     /**
+     * Declares that this host is served over https alone, for as long as [HSTS_MAX_AGE_SECONDS].
+     * A browser that has read this answers every later plain http address of the host over https
+     * on its own, so a first request cannot be read or redirected on the way.
+     *
+     * Not sent when ssl is disabled: there is no https to point a browser at, and a browser
+     * ignores the header on a plain http response anyway.
+     *
+     * The declaration covers the names below the host as well, which have no content of their
+     * own. It does not ask for preloading: a preloaded root domain is hard to take back.
+     */
+    private fun CaddyRouteBuilder.strictTransportSecurity() {
+        if (!baseConfiguration.sslDisable) {
+            responseHeader(STRICT_TRANSPORT_SECURITY, HSTS_VALUE)
+        }
+    }
+
+    /**
+     * The headers of a host of the platform. The hosts of a tenant are not covered: the content is
+     * the tenant's, and a custom domain of theirs can be moved away from the platform.
+     *
+     * [frameOptions] refuses framing for the browsers that read no [CONTENT_SECURITY_POLICY];
+     * where a policy is given, its `frame-ancestors` says the same and is what a current browser
+     * reads.
+     */
+    private fun CaddyRouteBuilder.platformSecurityHeaders(
+        frameOptions: String = FRAME_OPTIONS_DENY,
+        contentSecurityPolicy: String? = null,
+        permissionsPolicy: String? = null,
+    ) {
+        strictTransportSecurity()
+        // an address of the platform is not handed to a third party, and never as a whole
+        responseHeader(REFERRER_POLICY, REFERRER_POLICY_VALUE)
+        responseHeader(CONTENT_TYPE_OPTIONS, CONTENT_TYPE_OPTIONS_VALUE)
+        responseHeader(FRAME_OPTIONS, frameOptions)
+        contentSecurityPolicy?.let { responseHeader(CONTENT_SECURITY_POLICY, it) }
+        permissionsPolicy?.let { responseHeader(PERMISSIONS_POLICY, it) }
+    }
+
+    /**
      * With KC_HEALTH_ENABLED keycloak serves readiness on its management port. An unready keycloak
      * is unhealthy, so idp requests fail fast into the maintenance route.
      */
@@ -390,6 +483,45 @@ class CaddyProxyManager(
          * exactly. The blcks realm is not affected.
          */
         val KEYCLOAK_ADMIN_PATHS = arrayOf("/admin", "/admin/*", "/realms/master", "/realms/master/*")
+
+        const val STRICT_TRANSPORT_SECURITY = "Strict-Transport-Security"
+
+        const val REFERRER_POLICY = "Referrer-Policy"
+
+        const val CONTENT_TYPE_OPTIONS = "X-Content-Type-Options"
+
+        const val FRAME_OPTIONS = "X-Frame-Options"
+
+        const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"
+
+        const val PERMISSIONS_POLICY = "Permissions-Policy"
+
+        /** One year, the shortest age the preload lists accept, and a common one. */
+        const val HSTS_MAX_AGE_SECONDS = 31536000
+
+        /** Without `preload`: a preloaded root domain is hard to take back. */
+        const val HSTS_VALUE = "max-age=$HSTS_MAX_AGE_SECONDS; includeSubDomains"
+
+        /**
+         * Sends the origin, and only the origin, to another site, and nothing at all to a site
+         * that is not served over https. A request inside the site keeps the full address.
+         */
+        const val REFERRER_POLICY_VALUE = "strict-origin-when-cross-origin"
+
+        /** Answers what the content type says it is, whatever the content looks like. */
+        const val CONTENT_TYPE_OPTIONS_VALUE = "nosniff"
+
+        const val FRAME_OPTIONS_DENY = "DENY"
+
+        /**
+         * The console frames itself: keycloak-js checks the session by loading the console's own
+         * `silent-check-sso.html` in a hidden iframe.
+         */
+        const val FRAME_OPTIONS_SAME_ORIGIN = "SAMEORIGIN"
+
+        /** The browser features the console does not use, switched off for every origin. */
+        const val CONSOLE_PERMISSIONS_POLICY =
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()"
 
         /** Marks the records of the platform's own hosts, which belong to no tenant. */
         const val SCOPE_FIELD = "scope"

@@ -164,6 +164,24 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`.
   Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 
+### Security headers
+
+- **The routes of the platform's own hosts send the security headers, the routes of a tenant do not.**
+  `CaddyProxyManager` sets them, because caddy answers for every host and an upstream cannot speak for the host in
+  front of it. A page of a tenant is the tenant's content, and a custom domain of theirs can be moved away from the
+  platform, so no declaration is made for it.
+- `Strict-Transport-Security` is sent for one year and covers the names below the host. It asks for no preloading: a
+  preloaded root domain is hard to take back. It is not sent when ssl is disabled, which is how the local stack runs.
+- **The idp host gets that declaration and nothing else.** Keycloak sends the other headers itself and means them: its
+  `no-referrer` keeps an authorization code out of the referrer, and its policy is a setting of the realm.
+- **Only the console gets a `Content-Security-Policy`**, built from the scheme and the root domain of its own
+  environment. The api host has none: the swagger ui it lands on needs its own inline script and style.
+- The console policy and its `X-Frame-Options: SAMEORIGIN` let the console frame itself, because keycloak-js checks the
+  session by loading the console's own `silent-check-sso.html` in a hidden iframe.
+- **The console carries no inline script**, so its policy needs no `unsafe-inline` for scripts: the silent sso check
+  is a file of its own, and the production build does not inline the critical css (`inlineCritical` in
+  `angular.json`), which would add an inline handler to the stylesheet link.
+
 ### Caching
 
 - **A local cache is Caffeine**, declared as a `CaffeineCache` bean in `backend/cache/CacheConfiguration` and used
