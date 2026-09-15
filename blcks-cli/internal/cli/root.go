@@ -161,6 +161,7 @@ func newRootCommand() *cobra.Command {
 		newConnectCommand(opts),
 		newEnvironmentsCommand(opts),
 		newServicesCommand(opts),
+		newJavaSpringCommand(opts),
 		newDeploymentsCommand(opts),
 		newDomainsCommand(opts),
 		newVersionCommand(),

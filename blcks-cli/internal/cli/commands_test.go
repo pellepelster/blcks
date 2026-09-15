@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -29,14 +32,24 @@ func static(answer any) route { return func(url.Values) any { return answer } }
 type fakeBackend struct {
 	routes  map[string]route
 	queries map[string]url.Values
+
+	// bodies is what a command sent, by path. An upload is kept whole, so a test can look for
+	// the file that should be in it.
+	bodies map[string]string
 }
 
 func newBackend(routes map[string]route) *fakeBackend {
-	return &fakeBackend{routes: routes, queries: map[string]url.Values{}}
+	return &fakeBackend{routes: routes, queries: map[string]url.Values{}, bodies: map[string]string{}}
 }
 
 func (b *fakeBackend) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	b.queries[request.URL.Path] = request.URL.Query()
+
+	if request.Body != nil {
+		if body, err := io.ReadAll(request.Body); err == nil && len(body) > 0 {
+			b.bodies[request.URL.Path] = string(body)
+		}
+	}
 
 	answer, found := b.routes[request.URL.Path]
 	if !found {
@@ -426,5 +439,109 @@ func TestListAllStopsWhenAPageReachesTheTotal(t *testing.T) {
 	}
 	if len(all) != pageSize {
 		t.Errorf("want %d entries, got %d", pageSize, len(all))
+	}
+}
+
+func anArtifact(generation int32, filename string) api.ArtifactResponse {
+	return api.ArtifactResponse{
+		Id:         "id-of-artifact",
+		ResourceId: "aaaabbbbcccc",
+		Service:    "id-of-app",
+		Name:       javaSpringJarArtifact,
+		Generation: generation,
+		Filename:   filename,
+		SizeBytes:  12,
+		Sha256:     "0000111122223333",
+		Created:    time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+	}
+}
+
+// anArchive writes a file for an upload to send, and answers its path.
+func anArchive(t *testing.T, name string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, []byte("the-jar-bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestJavaSpringUploadArtifactSendsTheFileAndAnswersTheGeneration(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+		"/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact: static(anArtifact(3, "app.jar")),
+	})
+
+	stdout, stderr, err := run(t, backend, "java-spring", "upload-artifact", anArchive(t, "app.jar"), "--name", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := backend.bodies["/api/v1/services/id-of-app/artifacts/"+javaSpringJarArtifact]
+	if !strings.Contains(body, "the-jar-bytes") {
+		t.Errorf("the file should be in the upload, got %q", body)
+	}
+	if !strings.Contains(body, "app.jar") {
+		t.Errorf("the upload should name the file, got %q", body)
+	}
+
+	// The artifact is the answer, and that it was stored is a note.
+	if !strings.Contains(stdout, "3") || !strings.Contains(stdout, "app.jar") {
+		t.Errorf("unexpected answer %q", stdout)
+	}
+	if !strings.Contains(stderr, "generation 3") {
+		t.Errorf("the note should name the generation, got %q", stderr)
+	}
+}
+
+func TestJavaSpringUploadArtifactTakesTheServiceByResourceID(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+		"/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact: static(anArtifact(1, "app.jar")),
+	})
+
+	if _, _, err := run(t, backend,
+		"java-spring", "upload-artifact", anArchive(t, "app.jar"), "--resource-id", "aaaabbbbcccc"); err != nil {
+		t.Fatal(err)
+	}
+	if _, sent := backend.bodies["/api/v1/services/id-of-app/artifacts/"+javaSpringJarArtifact]; !sent {
+		t.Error("the resource id should reach the same service the name does")
+	}
+}
+
+func TestJavaSpringUploadArtifactRefusesAnotherServiceType(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("site", "aaaabbbbcccc", "pages")},
+			Total: 1,
+		}),
+	})
+
+	_, _, err := run(t, backend, "java-spring", "upload-artifact", anArchive(t, "app.jar"), "--name", "site")
+	if err == nil {
+		t.Fatal("a service of another type should be refused")
+	}
+	if !strings.Contains(err.Error(), "pages") || !strings.Contains(err.Error(), "java-spring") {
+		t.Errorf("the error should name both types, got %q", err)
+	}
+}
+
+func TestJavaSpringUploadArtifactNeedsExactlyOneOfNameAndResourceID(t *testing.T) {
+	backend := newBackend(map[string]route{})
+	archive := anArchive(t, "app.jar")
+
+	if _, _, err := run(t, backend, "java-spring", "upload-artifact", archive); err == nil {
+		t.Error("an upload with neither flag should fail")
+	}
+	if _, _, err := run(t, backend,
+		"java-spring", "upload-artifact", archive, "--name", "a", "--resource-id", "b"); err == nil {
+		t.Error("an upload with both flags should fail")
 	}
 }
