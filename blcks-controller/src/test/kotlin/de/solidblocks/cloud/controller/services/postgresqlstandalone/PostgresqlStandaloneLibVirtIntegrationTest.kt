@@ -340,7 +340,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 }
             }
 
-            // Before the delete: taking the instance down records error transitions of its own.
+            // Before the delete as well as after it, so a failure names the half it is in.
             api.verifyNoActivityLogErrors()
 
             deleteAndAwaitStopped(api, deployed, address, password)
@@ -385,7 +385,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // the controller reaches the new machine the way its health check does
             awaitDeploymentHealthy(redeployed)
 
-            // no log assertion after this: the delete above stays in the log
+            // and the whole run, the delete in the middle of it included, is on the log without
+            // a failure
+            api.verifyNoActivityLogErrors()
         }
 
         /**
@@ -444,8 +446,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 .pollInterval(ofSeconds(15))
                 .until({ backups(api, service, deployed).backups.size }, { it == 2 })
 
-            // Here and not at the end: what follows destroys the server on purpose, which stops
-            // the shipping and records unhealthy transitions.
+            // Here as well as at the end: what follows destroys the server on purpose, so this is
+            // the reading the induced failure cannot reach.
             verifyShipped(deployed)
             api.verifyNoActivityLogErrors()
 
@@ -478,8 +480,11 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 }.getOrDefault(false)
             }
 
-            // no log assertion after this: the death above stays in the log
             deleteAndAwaitStopped(api, deployed, rebuilt, password)
+
+            // The death in the middle is a loss the rebuild made good again, which is not a
+            // failure - see [verifyNoActivityLogErrors]. Nothing else on this run may be one.
+            api.verifyNoActivityLogErrors()
         }
 
         /**
@@ -572,8 +577,10 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             api.verifyNoActivityLogErrors()
 
             // A delete keeps the instance's data, so the databases and roles are neither dropped
-            // nor reported as left behind. The log is asserted above.
+            // nor reported as left behind.
             deleteAndAwaitStopped(api, deployed, address, superuserPassword)
+
+            api.verifyNoActivityLogErrors()
         }
 
         /**
@@ -697,6 +704,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             api.verifyNoActivityLogErrors()
 
             deleteAndAwaitStopped(api, deployed, address, superuserPassword)
+
+            api.verifyNoActivityLogErrors()
         }
 
         /**

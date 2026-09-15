@@ -82,9 +82,16 @@ private fun recoveredHealthLoss(
     }
 }
 
-/** What the platform writes when an entity is not answering its health check, and when it answers. */
-private val HEALTH_LOST = Regex("""'([^']+)' health changed from \w+ to unhealthy""")
-private val HEALTH_REGAINED = Regex("""'([^']+)' health changed from \w+ to healthy""")
+/**
+ * What the platform writes when an entity is not answering its health check, and when it answers.
+ *
+ * The entity is whatever stands in front of the phrase, because `Entity.logText` is not one shape:
+ * a server names itself `server 'web-1'` and a deployment `deployment of db-1/default`. A pattern
+ * that asked for the quotes would pair the first and never the second, so a loss of a deployment
+ * that was made good again would read as a failure. Anchored, so the capture is the whole name.
+ */
+private val HEALTH_LOST = Regex("""^(.+) health changed from \w+ to unhealthy$""")
+private val HEALTH_REGAINED = Regex("""^(.+) health changed from \w+ to healthy$""")
 
 /**
  * Every line of the tenant's log, sub-entries included, over as many pages as it takes. `total`

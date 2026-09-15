@@ -108,6 +108,14 @@ abstract class JavaSpringServiceIntegrationTestBase(
     }
 
     /**
+     * Runs once the delete took the application off its machine, for what only this provider's
+     * setup can verify of the whole run - the activity log the tenant is shown, which now holds the
+     * teardown as well as the rollout.
+     */
+    protected open fun verifyDeleted(api: ApiClient) {
+    }
+
+    /**
      * What this provider's setup pins on the service beside the distribution. Empty by default; a
      * provider whose [verifyDeployed] asserts what an exporter shipped turns that exporter on here,
      * because the deployment pins the configuration it is given and nothing enables it later.
@@ -173,11 +181,11 @@ abstract class JavaSpringServiceIntegrationTestBase(
         verifyDeployed(api, deployed.deployment, deployed.server)
 
         // And the way back: the delete takes the application off the machine again, and the
-        // deployment is history once it did. The activity log is not asserted after it: stopping
-        // the application is an induced failure, and health and provisioner transitions that
-        // follow one are recorded as errors - see [verifyNoActivityLogErrors].
+        // deployment is history once it did.
         deleteDeployment(api, deployed)
         awaitApplicationGone(address)
+
+        verifyDeleted(api)
     }
 
     /** The example's distribution, uploaded as the service's jar artifact. */

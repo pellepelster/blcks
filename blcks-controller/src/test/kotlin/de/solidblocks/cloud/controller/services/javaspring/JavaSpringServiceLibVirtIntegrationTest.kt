@@ -135,6 +135,9 @@ class JavaSpringServiceLibVirtIntegrationTest
             linked.api.verifyNoActivityLogErrors()
 
             deleteApplicationLeavingDatabase(linked)
+
+            // and the delete of the application is on the log as cleanly as the rollout was
+            linked.api.verifyNoActivityLogErrors()
         }
 
         /**
@@ -151,6 +154,11 @@ class JavaSpringServiceLibVirtIntegrationTest
             server: BaseServerEntity,
         ) {
             verifyShipped(deployment, server)
+            api.verifyNoActivityLogErrors()
+        }
+
+        /** The same log again, with the teardown on it. */
+        override fun verifyDeleted(api: ApiClient) {
             api.verifyNoActivityLogErrors()
         }
 

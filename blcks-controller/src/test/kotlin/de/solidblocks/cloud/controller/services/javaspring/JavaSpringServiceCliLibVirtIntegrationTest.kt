@@ -197,6 +197,9 @@ class JavaSpringServiceCliLibVirtIntegrationTest
             // to come off the machine again either way.
             deleteDeployment(api, deployed)
             awaitApplicationGone(address)
+
+            // and the delete is on the log as cleanly as the rollout was
+            api.verifyNoActivityLogErrors()
         }
 
         /** One visit, as the example reports it when the page is asked for as json. */
