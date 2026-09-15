@@ -128,6 +128,17 @@ class ConnectController(
     @Operation(operationId = "deleteConnectDevice")
     @DeleteMapping(value = ["/connect/devices/{id}"])
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponses(
+        ApiResponse(responseCode = "204", description = "Device removed"),
+        // Declared so the response is typed as json rather than as an opaque body: a client that
+        // is told the endpoint answers `*/*` alone reads a refusal as bytes and can say nothing
+        // about it. `ApiExceptionHandler` answers every route's validation errors this way.
+        ApiResponse(
+            responseCode = "400",
+            description = "The device cannot be removed",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
     fun delete(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
