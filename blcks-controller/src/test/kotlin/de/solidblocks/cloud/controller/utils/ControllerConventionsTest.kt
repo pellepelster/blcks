@@ -58,7 +58,11 @@ class ControllerConventionsTest {
         creates.shouldNotBeEmpty()
         creates
             .filterNot { endpoint ->
-                endpoint.getAnnotation(ApiResponses::class.java)?.value.orEmpty().any { it.responseCode == "201" }
+                endpoint
+                    .getAnnotation(ApiResponses::class.java)
+                    ?.value
+                    .orEmpty()
+                    .any { it.responseCode == "201" }
             }.map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
     }
 
