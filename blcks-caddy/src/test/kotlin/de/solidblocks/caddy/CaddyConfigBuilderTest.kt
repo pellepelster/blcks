@@ -3,6 +3,7 @@ package de.solidblocks.caddy
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.solidblocks.caddy.model.CaddyConfig
 import de.solidblocks.caddy.model.CaddyFileServer
+import de.solidblocks.caddy.model.CaddyHeaders
 import de.solidblocks.caddy.model.CaddyLogAppend
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -263,6 +264,83 @@ class CaddyConfigBuilderTest {
                 .routes
                 .single()
         mapper.readTree(mapper.writeValueAsString(route)) shouldBe mapper.readTree(expected)
+    }
+
+    @Test
+    fun `a response header is a deferred header operation before the answering handler`() {
+        val config =
+            caddyConfig {
+                server("pages") {
+                    listen(":443")
+                    route {
+                        host("a.blcks.local")
+                        // after the handler that answers, to show the order of the dsl does not
+                        // decide the order of the handlers
+                        reverseProxy("backend:8080")
+                        responseHeader("X-Frame-Options", "DENY")
+                        responseHeader("Referrer-Policy", "no-referrer")
+                        terminal()
+                    }
+                }
+            }
+
+        val expected =
+            """
+            {
+              "match": [{ "host": ["a.blcks.local"] }],
+              "handle": [
+                {
+                  "handler": "headers",
+                  "response": {
+                    "set": {
+                      "X-Frame-Options": ["DENY"],
+                      "Referrer-Policy": ["no-referrer"]
+                    },
+                    "deferred": true
+                  }
+                },
+                { "handler": "reverse_proxy", "upstreams": [{ "dial": "backend:8080" }] }
+              ],
+              "terminal": true
+            }
+            """.trimIndent()
+
+        val route =
+            config.apps!!
+                .http!!
+                .servers
+                .getValue("pages")
+                .routes
+                .single()
+        mapper.readTree(mapper.writeValueAsString(route)) shouldBe mapper.readTree(expected)
+    }
+
+    @Test
+    fun `a response header set twice keeps the last value`() {
+        val config =
+            caddyConfig {
+                server("pages") {
+                    listen(":443")
+                    route {
+                        responseHeader("Referrer-Policy", "no-referrer")
+                        responseHeader("Referrer-Policy", "strict-origin-when-cross-origin")
+                        respond(200)
+                    }
+                }
+            }
+
+        val headers =
+            config.apps!!
+                .http!!
+                .servers
+                .getValue("pages")
+                .routes
+                .single()
+                .handle
+                .filterIsInstance<CaddyHeaders>()
+                .single()
+
+        headers.response!!.set shouldBe mapOf("Referrer-Policy" to listOf("strict-origin-when-cross-origin"))
     }
 
     @Test

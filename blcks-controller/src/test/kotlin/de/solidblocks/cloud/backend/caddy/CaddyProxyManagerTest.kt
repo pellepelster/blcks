@@ -8,9 +8,11 @@ import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.model.CaddyConfig
 import de.solidblocks.caddy.model.CaddyFileServer
+import de.solidblocks.caddy.model.CaddyHeaders
 import de.solidblocks.caddy.model.CaddyLogAppend
 import de.solidblocks.caddy.model.CaddyReverseProxy
 import de.solidblocks.caddy.model.CaddyRewrite
+import de.solidblocks.caddy.model.CaddyRoute
 import de.solidblocks.caddy.model.CaddyStaticResponse
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -25,8 +27,13 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeLessThan
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainAll
+import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
@@ -476,6 +483,148 @@ class CaddyProxyManagerTest {
         response.headers?.get("Location") shouldBe listOf("https://console.example.com")
         // temporary, so a landing page put here later is not fighting browser caches
         response.statusCode shouldBe 302
+    }
+
+    /** The headers a route sets, as name to value; a route sets each name once. */
+    private fun responseHeaders(route: CaddyRoute) =
+        route.handle
+            .filterIsInstance<CaddyHeaders>()
+            .singleOrNull()
+            ?.response
+            ?.set
+            ?.mapValues { (_, values) -> values.single() }
+            .orEmpty()
+
+    private fun hostRoute(
+        host: String,
+        manager: CaddyProxyManager = this.manager,
+    ) = server(manager.config(emptyList())).routes.single { it.match?.single()?.host == listOf(host) }
+
+    @Test
+    fun `every platform host declares that it is served over https alone`() {
+        hostRoutes(emptyList()).forEach { route ->
+            responseHeaders(route)["Strict-Transport-Security"] shouldBe "max-age=31536000; includeSubDomains"
+        }
+    }
+
+    @Test
+    fun `the transport declaration asks for no preloading`() {
+        // a preloaded root domain is hard to take back, and it covers names this platform
+        // does not serve
+        responseHeaders(apiProxyRoute())["Strict-Transport-Security"].shouldNotBeNull() shouldNotContain "preload"
+    }
+
+    @Test
+    fun `ssl disabled sends no transport declaration`() {
+        // there is no https to point a browser at, and a browser ignores the header on a plain
+        // http response anyway
+        val manager = manager(sslDisable = true)
+
+        server(manager.config(emptyList())).routes.forEach { route ->
+            responseHeaders(route) shouldNotContainKey "Strict-Transport-Security"
+        }
+    }
+
+    @Test
+    fun `the api host refuses framing and sniffing and holds back the referrer`() {
+        responseHeaders(apiProxyRoute()) shouldContainAll
+            mapOf(
+                "X-Frame-Options" to "DENY",
+                "X-Content-Type-Options" to "nosniff",
+                "Referrer-Policy" to "strict-origin-when-cross-origin",
+            )
+    }
+
+    @Test
+    fun `the api host sends no content security policy`() {
+        // the swagger ui the bare host lands on needs its own inline script and style
+        responseHeaders(apiProxyRoute()) shouldNotContainKey "Content-Security-Policy"
+        responseHeaders(apiRootRoute()) shouldNotContainKey "Content-Security-Policy"
+    }
+
+    @Test
+    fun `the s3 and static hosts refuse framing and sniffing`() {
+        listOf("s3.example.com", "static.example.com").forEach { host ->
+            responseHeaders(hostRoute(host)) shouldContainAll
+                mapOf(
+                    "X-Frame-Options" to "DENY",
+                    "X-Content-Type-Options" to "nosniff",
+                )
+        }
+    }
+
+    @Test
+    fun `the idp host gets the transport declaration and nothing else`() {
+        // keycloak sends the other headers itself and means them: its `no-referrer` keeps an
+        // authorization code out of the referrer, and its policy is a setting of the realm
+        listOf(idpProxyRoute(), idpAdminRoute()).forEach { route ->
+            responseHeaders(route).keys shouldBe setOf("Strict-Transport-Security")
+        }
+    }
+
+    @Test
+    fun `the console is framed by itself alone`() {
+        // keycloak-js checks the session by loading the console's own silent-check-sso.html in a
+        // hidden iframe, which `DENY` and `frame-ancestors 'none'` refuse as well
+        val headers = responseHeaders(hostRoute("console.example.com"))
+
+        headers["X-Frame-Options"] shouldBe "SAMEORIGIN"
+        headers["Content-Security-Policy"].shouldNotBeNull() shouldContain "frame-ancestors 'self'"
+    }
+
+    @Test
+    fun `the console policy names the hosts of its own environment`() {
+        val policy = responseHeaders(hostRoute("console.example.com"))["Content-Security-Policy"].shouldNotBeNull()
+
+        policy shouldContain
+            "connect-src 'self' https://api.example.com https://idp.example.com https://static.example.com"
+        // the third party cookie probe of keycloak-js is an iframe on the realm
+        policy shouldContain "frame-src 'self' https://idp.example.com"
+        policy shouldContain "form-action 'self' https://idp.example.com"
+        policy shouldContain "default-src 'self'"
+        policy shouldContain "object-src 'none'"
+        policy shouldContain "script-src 'self'"
+        // angular writes the styles of a component into the document as it renders it
+        policy shouldContain "style-src 'self' 'unsafe-inline'"
+    }
+
+    @Test
+    fun `the console policy follows the scheme the environment is served with`() {
+        val policy =
+            responseHeaders(
+                hostRoute("console.example.com", manager(sslDisable = true)),
+            )["Content-Security-Policy"].shouldNotBeNull()
+
+        // the local stack serves plain http, where an https source matches nothing
+        policy shouldContain
+            "connect-src 'self' http://api.example.com http://idp.example.com http://static.example.com"
+    }
+
+    @Test
+    fun `the console switches off the browser features it does not use`() {
+        responseHeaders(hostRoute("console.example.com"))["Permissions-Policy"]
+            .shouldNotBeNull() shouldContain "camera=()"
+    }
+
+    @Test
+    fun `a page of a tenant gets no headers of the platform`() {
+        // the content is the tenant's, and a custom domain of theirs can be moved away
+        val pageRoutes =
+            hostRoutes(
+                listOf(
+                    page(
+                        "acme",
+                        "blog",
+                        "tenant-1",
+                        "environment-1",
+                        "service-1",
+                        domains = listOf("acme.example.org"),
+                    ),
+                ),
+            ).drop(platformRouteCount)
+
+        pageRoutes shouldHaveSize 2
+        pageRoutes.forEach { responseHeaders(it).shouldBeEmpty() }
     }
 
     @Test

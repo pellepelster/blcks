@@ -21,6 +21,8 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.s3.S3Configuration
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -316,6 +318,108 @@ class CaddyProxyManagerIntegrationTest
             dir shouldNotContain "<h1>listing</h1>"
             dir shouldNotContain "robots.txt"
         }
+
+        @Test
+        fun `a proxied response of the api host carries the security headers once`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/api/v1/info")
+
+            response shouldContain "200 OK"
+            // the application sends `X-Frame-Options` and `X-Content-Type-Options` itself, so a
+            // header that is not deferred would leave both values in the response
+            headerValues(response, "X-Frame-Options") shouldBe listOf("DENY")
+            headerValues(response, "X-Content-Type-Options") shouldBe listOf("nosniff")
+            headerValues(response, "Referrer-Policy") shouldBe listOf("strict-origin-when-cross-origin")
+        }
+
+        @Test
+        fun `the console host carries its content security policy`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.consoleHost, path = "/")
+
+            headerValues(response, "Content-Security-Policy") shouldBe listOf(caddyProxyManager.consoleContentSecurityPolicy)
+            // the console frames itself for the silent sso check
+            headerValues(response, "X-Frame-Options") shouldBe listOf("SAMEORIGIN")
+            headerValues(response, "Permissions-Policy").shouldNotBeEmpty()
+        }
+
+        @Test
+        fun `a file served by caddy itself carries the security headers`() {
+            Files.writeString(staticRoot.resolve("headers.txt"), "static")
+
+            val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.staticHost, path = "/headers.txt")
+
+            response shouldContain "200 OK"
+            headerValues(response, "X-Frame-Options") shouldBe listOf("DENY")
+            headerValues(response, "X-Content-Type-Options") shouldBe listOf("nosniff")
+        }
+
+        @Test
+        fun `ssl disabled sends no transport declaration`() {
+            Testcontainers.exposeHostPorts(APPLICATION_PORT)
+
+            val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/api/v1/info")
+
+            headerValues(response, "Strict-Transport-Security").shouldBeEmpty()
+        }
+
+        @Test
+        fun `a page of a tenant carries no headers of the platform`() {
+            val pageData =
+                Path.of(
+                    ModelConstants.pageDataDir(
+                        pagesRoot.toString(),
+                        TenantResourceId("tenant-2"),
+                        EnvironmentResourceId("environment-2"),
+                        ServiceResourceId("service-2"),
+                    ),
+                )
+            Files.createDirectories(pageData)
+            Files.writeString(pageData.resolve("index.html"), "<h1>globex</h1>")
+
+            caddyManager.updateApps(
+                caddyProxyManager.config(
+                    listOf(
+                        CaddyProxyManager.Page(
+                            "globex",
+                            "www",
+                            "default",
+                            TenantResourceId("tenant-2"),
+                            EnvironmentResourceId("environment-2"),
+                            ServiceResourceId("service-2"),
+                            emptyList(),
+                            default = true,
+                            deployed = true,
+                        ),
+                    ),
+                ),
+            )
+
+            val response = get(caddy.host, caddy.getMappedPort(80), host = "www.globex.proxy-test.local", path = "/")
+
+            response shouldContain "<h1>globex</h1>"
+            headerValues(response, "X-Frame-Options").shouldBeEmpty()
+            headerValues(response, "Referrer-Policy").shouldBeEmpty()
+        }
+
+        /**
+         * The values a response carries under [name], in order. Read from the head alone, and one
+         * entry per line, so a header sent twice is visible as two entries.
+         */
+        private fun headerValues(
+            response: String,
+            name: String,
+        ): List<String> =
+            response
+                .substringBefore("\r\n\r\n")
+                .lines()
+                .mapNotNull { line ->
+                    line.substringBefore(":").trim().takeIf { it.equals(name, ignoreCase = true) }?.let {
+                        line.substringAfter(":").trim()
+                    }
+                }
 
         /** Minimal HTTP/1.1 GET over a raw socket, so the `Host` header can be set freely. */
         private fun get(
