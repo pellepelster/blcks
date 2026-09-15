@@ -13,8 +13,8 @@ runtime identifiers: Keycloak realm, client ids, images, database, compose proje
 `blcks-model` holds `src/main/kotlin/de/solidblocks/…`, `buildSrc` plugin ids stay
 `de.solidblocks.*-conventions`. Renaming those is a separate change.
 
-The kind of a class is in its name. What each may do is in CLAUDE.md, beside the
-layering it belongs to.
+The kind of a class is in its name. What each may do is in
+[Architecture](#architecture) below.
 
 | Name                                       | Is                                                                       |
 | ------------------------------------------ | ------------------------------------------------------------------------ |
@@ -224,8 +224,7 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
   per process and is lost on a restart, which the endpoint that uses it must be able to accept - a brake on bulk, not an
   audited quota.
 - **The backend is one assignment.** Bucket4j keeps it behind `ProxyManager`, and the buckets are held in Caffeine.
-  Counting them in PostgreSQL instead would replace that assignment and nothing above it; see
-  [rate-limiting-backend.md](../rate-limiting-backend.md) for what that would cost. This is also why the clock is a wall
+  Counting them in PostgreSQL instead would replace that assignment and nothing above it. This is also why the clock is a wall
   clock rather than `System.nanoTime`: a bucket a second reader could pick up needs timestamps that mean the same thing
   to both.
 - **Two things are limited.** Sign-up and the resend of its email, through `RegistrationRateLimiter`, because they are
@@ -251,13 +250,10 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 ### Frontend patterns
 
 - Reusable UI shells live in `blcks-frontend/src/app/shared`, imported via its index; each gets a dev-only story page
-  under `/stories/*` (`app.routes.ts`) and a Playwright spec in `e2e/`.
-- Entity pages open with `app-entity-overview-panel` - name, status/health as colored text (`statusColor`/`healthColor`
-  pipes), then created/updated. List pages use `app-resource-list-page` with the same pipes. Empty values render as `-`
-  throughout.
-- **Every request a page makes goes through `load`/`loaded`/`poll` from `shared/load.ts`**, never a bare
-  `subscribe({ next })`, and the template renders all three states - loading, error, value. A failed call shows an alert
-  that names what failed; details in [FRONTEND.md](FRONTEND.md).
+  under `/stories/*` (`stories/stories.routes.ts`) and a Playwright spec in `e2e/`.
+- What a component must hold to - the three states of a request, the shells an entity page and a list page open with,
+  the one button bar, the pickers - is in [FRONTEND.md](FRONTEND.md), which the `frontend-review` skill reviews
+  against.
 
 ### Logging
 
@@ -306,4 +302,4 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
   integration-tagged tests to verify changes**; use the unit/repository/service tests.
 * Tests that make machines at Hetzner Cloud carry `@Tag("hetzner")` too, and stay excluded when the integration tests
   are included, because they bill a real account and read back through a tunnel into the dev stack. Opt in with
-  `-PincludeHetzner` or `TEST_INCLUDE_HETZNER=1`, which `mise dev:controller:test:integration:hetzner` sets.
+  `-PincludeHetzner` or `TEST_INCLUDE_HETZNER=1`, which `mise dev:test:integration:hetzner` sets.

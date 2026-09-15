@@ -420,9 +420,11 @@ re-encrypts a repository that was written under a different passphrase.
 
 **secret** - A value that blcks keeps encrypted, such as an SSH key or a
 password. A secret has a type and one owning entity. The owner can be a
-provider, an environment, a server or a service environment. A secret of a
-service environment belongs to that service in that one environment only, so
-two environments of a service do not share it.
+provider, an environment, a server, a service environment or a placement slot.
+A secret of a service environment belongs to that service in that one
+environment only, so two environments of a service do not share it. A secret of
+a placement slot belongs to the slot and not to the machine in it, so a
+replacement machine answers with the same one.
 
 **secret generation** - One value of a secret. A secret starts at generation 1,
 and a rotation retires the generation before it and makes the next one. A type
@@ -493,7 +495,8 @@ controller, and it is written again only when it changes, thus the record of an
 entity shows when it reached each status.
 
 **activity log** - The record of what changed for an entity. The console shows
-it for the workspace, for a service, and for a deployment. A tenant reads it.
+it for the whole account, and for a service, a deployment and a server. A tenant
+reads it.
 
 ## Parts of the system
 

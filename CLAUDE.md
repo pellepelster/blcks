@@ -31,9 +31,7 @@ Read this file first. It contains rules for the complete repository.
 
 ## Additional Agent Rules & Context
 
-* README.md - general project overview.
-* .agents/skills/** - discoverable workflow skills. Skills prefixed authling- are Authling-specific; existing generic and chatto- skills are Chatto-specific unless their text explicitly says otherwise.
-* doc/fdr/INDEX.md - blcks features behavior and rationale.
+* .claude/skills/** - discoverable workflow skills.
 * doc/adr/INDEX.md - blcks and explicitly repository-wide architecture decisions.
 * doc/architecture/INDEX.md - current blcks runtime inventory, split by components
 * doc/GLOSSARY.md - canonical blcks terminology.
@@ -42,5 +40,5 @@ Read this file first. It contains rules for the complete repository.
 
 - Use Conventional Commit format for commits and PR titles, for example `fix(api): ...` or `feat(frontend)!: ...`. Only mark breaking changes when they really are breaking.
 - Always create pull requests as full, ready-for-review PRs. Create a draft PR only when the user explicitly asks for a draft.
-- PR bodies should use clean Markup and summarize changes and link relevant FDRs, ADRs, glossary terms, and issues.
+- PR bodies should use clean Markup and summarize changes and link relevant ADRs, glossary terms, and issues.
 - If a PR closes an issue, include a GitHub closing keyword such as `Closes #123.` in the body.

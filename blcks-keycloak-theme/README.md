@@ -3,9 +3,13 @@
 The Keycloak login theme for blcks, built with [Keycloakify](https://keycloakify.dev)
 using its Angular adapter (`@keycloakify/angular`).
 
-It starts as a pass-through of Keycloakify's built-in pages (theme name
-`blcks-keycloak`); customize individual pages by adding `case '<pageId>.ftl'`
-branches in [`src/login/KcPage.ts`](src/login/KcPage.ts).
+The theme (name `blcks-keycloak`) carries a template and a stylesheet of its own
+and overrides the pages a person of blcks meets: the login, the reset and update
+of a password, the verification of an address, the two pages of the device flow
+`blcks login` walks through, and the generic info and error pages. Every other
+page falls through to Keycloakify's built-in one. Override a further page by
+adding a `case '<pageId>.ftl'` branch in
+[`src/login/KcPage.ts`](src/login/KcPage.ts).
 
 ## Layout
 

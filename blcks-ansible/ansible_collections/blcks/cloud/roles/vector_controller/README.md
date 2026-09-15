@@ -61,8 +61,8 @@ See `meta/argument_specs.yml` for all variables.
       ansible.builtin.import_role:
         name: blcks.cloud.vector_controller
       vars:
-        vector_controller_caddy_access_log_dir: /storage/data/caddy/logs
-        vector_controller_data_dir: /storage/data/vector
+        vector_controller_caddy_access_log_dir: /storage/volume/data/caddy/logs
+        vector_controller_data_dir: /storage/volume/data/vector
         vector_controller_victorialogs_url: http://logs.internal.example.com:9428
         vector_controller_victorialogs_password: "{{ victorialogs_ingest_password }}"
 ```

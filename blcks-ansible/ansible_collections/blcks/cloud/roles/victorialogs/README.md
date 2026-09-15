@@ -84,7 +84,9 @@ headers, and never answers across tenants. vmauth is where that is enforced:
   queries.
 
 `victorialogs_jwt_public_keys` takes several keys so a replaced signing key and its
-predecessor overlap; tokens carry no expiry and are revoked by dropping the key.
+predecessor overlap. A token is revoked by dropping the key that signed it: vmauth
+refuses a token without an expiry, so the controller sets one ten years out and
+mints a fresh token on every deployment.
 
 See `meta/argument_specs.yml` for all variables.
 

@@ -361,9 +361,3 @@ mail    domain         mail.blcks-test.de, with its DKIM and SPF records
 
 The records `logs.internal` make the node `internal.<zone>`. The wildcard does not
 answer below that node. Thus a tenant cannot have the name `internal`.
-
-## Known risks
-
-- Two comments give an older form of the page bucket name, with two parts:
-  `PageBucketAccessCallback.kt` and `PageBucketPathResolver.kt`. The code makes a
-  name with three parts.
