@@ -39,6 +39,7 @@ export class EntityStatusStories {
     { value: 'ok', tone: 'ok' },
     { value: 'pending', tone: 'pending' },
     { value: 'working', tone: 'working' },
+    { value: 'waiting', tone: 'waiting' },
     { value: 'error', tone: 'error' },
     { value: 'missing', tone: 'error' },
     { value: 'unknown', tone: 'unknown' },

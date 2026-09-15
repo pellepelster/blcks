@@ -22,9 +22,8 @@ import org.springframework.context.ApplicationContext
 import kotlin.reflect.KClass
 
 /**
- * The four statuses are constructor arguments rather than derived from [S]'s tones, so a subclass
- * that has not spelled them out is a compile error and an enum may carry more than one entry per
- * tone.
+ * The statuses are constructor arguments rather than derived from [S]'s tones, so a subclass that
+ * has not spelled them out is a compile error and an enum may carry more than one entry per tone.
  *
  * [workingStatus] is excluded rather than diffed: the apply job records it while it runs, and a
  * diff of a half-applied entity would report drift the apply is removing, log it, and overwrite
@@ -41,12 +40,19 @@ abstract class BaseResourceGroupDiffJob<T, ID, RESOURCE, S>(
     private val pendingStatus: S,
     workingStatus: S,
     errorStatus: S,
+    /**
+     * What the entity reads while its parent is not ready. Null for a diff whose entity gates on no
+     * parent. The diff is the job that gets it: it ticks, so it is what leaves the wait again, and
+     * it is the entity's status writer.
+     */
+    waitingStatus: S? = null,
 ) : BaseEntityStatusJob<T, ID, S>(
         applicationContext,
         repository,
         loggerName,
         errorStatus,
         runOnStatuses = errorStatus.declaringJavaClass.enumConstants.toSet() - workingStatus,
+        waitingStatus = waitingStatus,
     )
     where T : ResourceEntity<ID, RESOURCE>,
           T : HasEntityStatus<S>,

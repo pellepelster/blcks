@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
@@ -9,6 +10,7 @@ import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.ServerStatus
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -23,6 +25,7 @@ class DeploymentDiffJobTest
     constructor(
         private val job: DeploymentDiffJob,
         private val entityStatusService: EntityStatusService,
+        private val activityLogService: ActivityLogService,
         private val scheduler: Scheduler,
     ) {
         /** [pinServer] false leaves the pair unpinned, so the deployment runs on no machine. */
@@ -58,6 +61,20 @@ class DeploymentDiffJobTest
             scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe true
         }
 
+        /**
+         * A deployment taken out of the wait has not been applied yet, so its first apply must not
+         * cost another diff interval.
+         */
+        @Test
+        fun `onDiff applies a deployment that was waiting for its server`(modelTestbed: ModelTestbed) {
+            val deployment = deployment(modelTestbed)
+            entityStatusService.updateStatus(deployment, DeploymentStatus.waiting)
+
+            job.onDiff(deployment, DeploymentStatus.waiting)
+
+            scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe true
+        }
+
         @Test
         fun `onDiff leaves a deployment that is past its first apply alone`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
@@ -82,6 +99,72 @@ class DeploymentDiffJobTest
         @Test
         fun `a serverless deployment waits for no parent`(modelTestbed: ModelTestbed) {
             job.parentEntity(deployment(modelTestbed, pinServer = false)).shouldBeNull()
+        }
+
+        /** What the parent gate of the base job records, so the console says why nothing happens. */
+        @Test
+        fun `a deployment whose server is not ready reads as waiting`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+
+            job.onParentNotReady(deployment, "waits for ${fixture.server.logText()}, whose provisioner status is 'pending'")
+
+            entityStatusService.latest(deployment).shouldNotBeNull().status shouldBe DeploymentStatus.waiting
+            // the status alone does not say what is waited for, so the activity log names the machine
+            activityLogService
+                .logs(adminPermissions(), deployment.id)
+                .items
+                .map { it.line }
+                .filter { it.contains("waits for") } shouldHaveSize 1
+        }
+
+        /** The gate is read before the lock is taken, so a fire can land inside a running apply. */
+        @Test
+        fun `a deployment being applied keeps its status`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+            entityStatusService.updateStatus(deployment, DeploymentStatus.working)
+
+            job.onParentNotReady(deployment, "waits for ${fixture.server.logText()} to become healthy")
+
+            entityStatusService.latest(deployment).shouldNotBeNull().status shouldBe DeploymentStatus.working
+        }
+
+        /** A wait that goes on says so once; the gate fires every few seconds. */
+        @Test
+        fun `a deployment that already waits is not recorded again`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(
+                    fixture.service.id,
+                    fixture.environment.id,
+                    adminPermissions(),
+                    version = 0,
+                )
+
+            job.onParentNotReady(deployment, "waits for ${fixture.server.logText()}, which has no provisioner status yet")
+            val first = entityStatusService.latest(deployment).shouldNotBeNull()
+
+            job.onParentNotReady(deployment, "waits for ${fixture.server.logText()} to become healthy")
+
+            entityStatusService.latest(deployment).shouldNotBeNull().id shouldBe first.id
+            activityLogService
+                .logs(adminPermissions(), deployment.id)
+                .items
+                .map { it.line }
+                .filter { it.contains("waits for") } shouldHaveSize 1
         }
 
         @Test

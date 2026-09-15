@@ -104,6 +104,19 @@ describe('ServiceEnvironmentsCell', () => {
     expect(chips(el)[0].className).toContain('status-degraded');
   });
 
+  /**
+   * A rollout blocked on its machine used to read `unknown` and grey, the same as a deployment
+   * nothing ever reconciled. Now it says what it waits for, in the colour of work in flight.
+   */
+  it('shows a deployment that waits for its server as a rollout going on', () => {
+    const el = render([
+      environment({ status: 'waiting', statusTone: 'waiting', health: 'unknown' }),
+    ]);
+
+    expect(chips(el)[0].className).toContain('status-provisioning');
+    expect(chips(el)[0].getAttribute('title')).toBe('v3 · waiting for server · unknown');
+  });
+
   it('says a service runs nowhere rather than showing an empty cell', () => {
     const el = render([]);
 

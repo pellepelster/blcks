@@ -3,7 +3,9 @@ package de.solidblocks.cloud.controller.jobs
 import de.solidblocks.base.SolidblocksJobsConfiguration
 import de.solidblocks.base.entities.Entity
 import de.solidblocks.base.entities.EntityId
+import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.model.Repository
+import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.StatusEntity
@@ -32,9 +34,18 @@ abstract class BaseEntityStatusJob<T, ID, S>(
      * because a status change writes an activity log entry.
      */
     private val runningStatus: S? = null,
+    /**
+     * Recorded while the parent gate of [BaseEntityJob] lets a fire go, so a blocked entity says
+     * what it is doing instead of keeping the status from before the wait. Null for a job that has
+     * no parent to wait for, and for one that is not the entity's status writer: only one job per
+     * entity records this, or two of them would report the wait over each other's results.
+     */
+    private val waitingStatus: S? = null,
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName)
     where T : Entity<ID>, T : HasEntityStatus<S>, ID : EntityId, S : Enum<S>, S : EntityStatusValue {
     private val jobsConfiguration = applicationContext.getBean(SolidblocksJobsConfiguration::class.java)
+
+    private val activityLogService = applicationContext.getBean(ActivityLogService::class.java)
 
     // Fails the Spring context rather than the first fire, which used to pass silently until then.
     init {
@@ -44,6 +55,35 @@ abstract class BaseEntityStatusJob<T, ID, S>(
         require(runningStatus == null || runningStatus in runOnStatuses) {
             "'runningStatus' $runningStatus is not in 'runOnStatuses', a crashed run would never be picked up again"
         }
+        // The gate records the wait, and this job is what leaves it again once the parent is ready.
+        require(waitingStatus == null || waitingStatus in runOnStatuses) {
+            "'waitingStatus' $waitingStatus is not in 'runOnStatuses', a waiting entity would never be picked up again"
+        }
+    }
+
+    /**
+     * Records [waitingStatus], so what the gate found reaches a reader of the entity. [reason]
+     * names the parent and goes to the activity log.
+     *
+     * Only on the way into the wait: the gate fires every few seconds, and the entity waits for one
+     * parent, so a line per fire would say the same thing over and over. A reason that changes while
+     * the entity waits is therefore not recorded again.
+     */
+    override fun onParentNotReady(
+        entity: T,
+        reason: String,
+    ) {
+        val waiting = waitingStatus ?: return
+
+        val current = entityStatusService.latest(entity)?.status
+        // An apply owns the status while it runs, and this gate is read before the lock is taken,
+        // so a fire landing inside that window must not overwrite 'working' with the wait.
+        if (current == waiting || current?.tone == StatusTone.working) {
+            return
+        }
+
+        entityStatusService.updateStatus(entity, waiting)
+        activityLogService.log(entity, ActivityLogSeverity.info, "${entity.logText()} $reason")
     }
 
     override fun executeForEntity(

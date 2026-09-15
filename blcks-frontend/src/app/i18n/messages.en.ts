@@ -100,6 +100,9 @@ export const en = {
       idle: 'idle',
       working: 'working',
       pending: 'pending',
+      // Only a deployment reads `waiting`, and the entity it waits for is always its server, so
+      // the label can name it. An entity that waits for something else needs its own value.
+      waiting: 'waiting for server',
       error: 'error',
       unknown: 'unknown',
       // takeout statuses
