@@ -1,0 +1,430 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pellepelster/blcks/blcks-cli/internal/api"
+	"github.com/pellepelster/blcks/blcks-cli/internal/config"
+	"github.com/pellepelster/blcks/blcks-cli/internal/environment"
+)
+
+// route answers one path of the fake backend. It is given the query, because what a command put
+// there is half of what these tests check.
+type route func(url.Values) any
+
+// static is a route that answers the same thing whatever the query says.
+func static(answer any) route { return func(url.Values) any { return answer } }
+
+// fakeBackend is the API a command test runs against: a path answers a value, and what the command
+// asked for is kept so the test can look at it.
+type fakeBackend struct {
+	routes  map[string]route
+	queries map[string]url.Values
+}
+
+func newBackend(routes map[string]route) *fakeBackend {
+	return &fakeBackend{routes: routes, queries: map[string]url.Values{}}
+}
+
+func (b *fakeBackend) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	b.queries[request.URL.Path] = request.URL.Query()
+
+	answer, found := b.routes[request.URL.Path]
+	if !found {
+		writer.WriteHeader(http.StatusNotFound)
+		fmt.Fprintf(writer, "no route for %s", request.URL.Path)
+		return
+	}
+
+	writer.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(writer).Encode(answer(request.URL.Query())); err != nil {
+		panic(err)
+	}
+}
+
+// run executes the CLI against [backend] and answers what went to each stream.
+//
+// The installation is swapped rather than configured: which one the CLI reaches is deliberately
+// not a flag, so a test that wants its own server is what [resolveEnvironment] exists for.
+func run(t *testing.T, backend *fakeBackend, args ...string) (stdout string, stderr string, err error) {
+	t.Helper()
+
+	server := httptest.NewServer(backend)
+	t.Cleanup(server.Close)
+
+	dir := config.At(t.TempDir())
+	token := config.Token{AccessToken: "an-access-token", Expires: time.Now().Add(time.Hour)}
+	if err := dir.SaveToken(server.URL, token); err != nil {
+		t.Fatal(err)
+	}
+
+	previous := resolveEnvironment
+	resolveEnvironment = func(string) (environment.Environment, error) {
+		return environment.Environment{Name: "under-test", APIURL: server.URL}, nil
+	}
+	t.Cleanup(func() { resolveEnvironment = previous })
+
+	var out, errOut bytes.Buffer
+	root := newRootCommand()
+	root.SetOut(&out)
+	root.SetErr(&errOut)
+	root.SetArgs(append(args, "--config-home", dir.Path()))
+
+	err = root.ExecuteContext(context.Background())
+	return out.String(), errOut.String(), err
+}
+
+func anEnvironment(name, resourceID string) api.EnvironmentResponse {
+	return api.EnvironmentResponse{
+		Id:         "id-of-" + name,
+		ResourceId: resourceID,
+		Name:       name,
+		Status:     "ready",
+		StatusTone: "positive",
+		Health:     "healthy",
+		Created:    time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+	}
+}
+
+func aService(name, resourceID, serviceType string) api.ServiceResponse {
+	return api.ServiceResponse{
+		Id:                "id-of-" + name,
+		ResourceId:        resourceID,
+		Name:              name,
+		Type:              serviceType,
+		Status:            "ready",
+		StatusTone:        "positive",
+		Health:            "healthy",
+		Created:           time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		EnvironmentStatus: []api.ServiceEnvironmentStatusResponse{},
+	}
+}
+
+func aDeployment(id, resourceID, service, environmentName string, version int32) api.DeploymentResponse {
+	return api.DeploymentResponse{
+		Id:          id,
+		ResourceId:  resourceID,
+		Service:     api.DeploymentServiceResponse{Id: "id-of-" + service, Name: service, Type: "pages"},
+		Environment: api.DeploymentEnvironmentResponse{Id: "id-of-" + environmentName, Name: environmentName, Tenant: "tenant1"},
+		Version:     version,
+		Status:      "running",
+		StatusTone:  "positive",
+		Health:      "healthy",
+		Created:     time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+	}
+}
+
+func aDomain(name, resourceID string) api.DomainResponse {
+	return api.DomainResponse{
+		Id:         "id-of-" + name,
+		ResourceId: resourceID,
+		Name:       name,
+		Status:     "ready",
+		StatusTone: "positive",
+		Health:     "healthy",
+		Created:    time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+	}
+}
+
+func TestListPrintsColumnsOnStdoutAndNothingElse(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/environments": static([]api.EnvironmentResponse{
+			anEnvironment("default", "aaaabbbbcccc"),
+			anEnvironment("staging", "ddddeeeeffff"),
+		}),
+	})
+
+	stdout, stderr, err := run(t, backend, "environment", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lines := strings.Split(strings.TrimRight(stdout, "\n"), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("want a header and two rows, got %q", stdout)
+	}
+	if !strings.HasPrefix(lines[0], "NAME") || !strings.Contains(lines[0], "RESOURCE ID") {
+		t.Errorf("unexpected header %q", lines[0])
+	}
+	if !strings.Contains(lines[1], "default") || !strings.Contains(lines[1], "aaaabbbbcccc") {
+		t.Errorf("unexpected row %q", lines[1])
+	}
+	if stderr != "" {
+		t.Errorf("nothing but the answer should be printed, got %q on stderr", stderr)
+	}
+}
+
+func TestListJSONIsWhatTheAPIAnswered(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/environments": static([]api.EnvironmentResponse{anEnvironment("default", "aaaabbbbcccc")}),
+	})
+
+	stdout, stderr, err := run(t, backend, "environment", "list", "--format", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stderr != "" {
+		t.Errorf("want nothing on stderr, got %q", stderr)
+	}
+
+	var decoded []api.EnvironmentResponse
+	if err := json.Unmarshal([]byte(stdout), &decoded); err != nil {
+		t.Fatalf("stdout is not json: %v (%q)", err, stdout)
+	}
+	if len(decoded) != 1 || decoded[0].ResourceId != "aaaabbbbcccc" {
+		t.Errorf("unexpected answer %+v", decoded)
+	}
+}
+
+func TestAnEmptyListSaysSoOnStderrAndLeavesStdoutPipeable(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/environments": static([]api.EnvironmentResponse{}),
+	})
+
+	stdout, stderr, err := run(t, backend, "environment", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stdout != "" {
+		t.Errorf("want an empty stdout, got %q", stdout)
+	}
+	if !strings.Contains(stderr, "no environments") {
+		t.Errorf("want a note on stderr, got %q", stderr)
+	}
+
+	// In json the empty list is still the answer, so a program reading stdout needs no special case.
+	stdout, _, err = run(t, backend, "environment", "list", "--format", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(stdout) != "[]" {
+		t.Errorf("want the empty array, got %q", stdout)
+	}
+}
+
+func TestGetFindsTheEntityByNameAndByResourceID(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/environments": static([]api.EnvironmentResponse{
+			anEnvironment("default", "aaaabbbbcccc"),
+			anEnvironment("staging", "ddddeeeeffff"),
+		}),
+		"/api/v1/environments/id-of-staging": static(anEnvironment("staging", "ddddeeeeffff")),
+	})
+
+	for _, args := range [][]string{
+		{"environment", "get", "--name", "staging"},
+		{"environment", "get", "--resource-id", "ddddeeeeffff"},
+	} {
+		stdout, stderr, err := run(t, backend, args...)
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if !strings.Contains(stdout, "staging") || !strings.Contains(stdout, "ddddeeeeffff") {
+			t.Errorf("%v: unexpected answer %q", args, stdout)
+		}
+		if stderr != "" {
+			t.Errorf("%v: want nothing on stderr, got %q", args, stderr)
+		}
+	}
+}
+
+func TestGetNeedsExactlyOneOfNameAndResourceID(t *testing.T) {
+	backend := newBackend(map[string]route{})
+
+	if _, _, err := run(t, backend, "environment", "get"); err == nil {
+		t.Error("a get with neither flag should fail")
+	}
+	if _, _, err := run(t, backend, "environment", "get", "--name", "a", "--resource-id", "b"); err == nil {
+		t.Error("a get with both flags should fail")
+	}
+}
+
+func TestAnUnknownNameSaysWhatIsThere(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/environments": static([]api.EnvironmentResponse{anEnvironment("default", "aaaabbbbcccc")}),
+	})
+
+	_, _, err := run(t, backend, "environment", "get", "--name", "stagng")
+	if err == nil {
+		t.Fatal("an unknown name should fail")
+	}
+	if !strings.Contains(err.Error(), "stagng") || !strings.Contains(err.Error(), "default") {
+		t.Errorf("the error should name what was looked for and what is there, got %q", err)
+	}
+}
+
+func TestAnUnknownFormatIsRefused(t *testing.T) {
+	_, _, err := run(t, newBackend(map[string]route{}), "environment", "list", "--format", "yaml")
+	if err == nil {
+		t.Fatal("an unknown format should fail")
+	}
+	if !strings.Contains(err.Error(), "json") {
+		t.Errorf("the error should list the formats, got %q", err)
+	}
+}
+
+func TestServiceListPassesTheTypeToTheBackend(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("site", "aaaabbbbcccc", "pages")},
+			Total: 1,
+		}),
+	})
+
+	if _, _, err := run(t, backend, "service", "list", "--type", "pages"); err != nil {
+		t.Fatal(err)
+	}
+	if got := backend.queries["/api/v1/services"].Get("type"); got != "pages" {
+		t.Errorf("the type should reach the backend, got %q", got)
+	}
+}
+
+func TestDeploymentGetTakesTheRolloutRunningNow(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("site", "aaaabbbbcccc", "pages")},
+			Total: 1,
+		}),
+		"/api/v1/deployments": func(query url.Values) any {
+			// Without a version the active rollout is what is asked for, and the backend is what
+			// knows which that is.
+			if query.Get("active") != "true" {
+				return api.PagedResponseDeploymentResponse{Total: 0}
+			}
+			return api.PagedResponseDeploymentResponse{
+				Items: []api.DeploymentResponse{aDeployment("id-3", "cccc33334444", "site", "default", 3)},
+				Total: 1,
+			}
+		},
+		"/api/v1/deployments/id-3": static(aDeployment("id-3", "cccc33334444", "site", "default", 3)),
+	})
+
+	stdout, _, err := run(t, backend, "deployment", "get", "--service", "site", "--environment", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "cccc33334444") {
+		t.Errorf("unexpected answer %q", stdout)
+	}
+	if got := backend.queries["/api/v1/deployments"].Get("service"); got != "id-of-site" {
+		t.Errorf("the service id should reach the backend, got %q", got)
+	}
+}
+
+func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
+	history := api.PagedResponseDeploymentResponse{
+		Items: []api.DeploymentResponse{
+			aDeployment("id-3", "cccc33334444", "site", "default", 3),
+			aDeployment("id-2", "bbbb22223333", "site", "default", 2),
+		},
+		Total: 2,
+	}
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("site", "aaaabbbbcccc", "pages")},
+			Total: 1,
+		}),
+		"/api/v1/deployments":      static(history),
+		"/api/v1/deployments/id-2": static(aDeployment("id-2", "bbbb22223333", "site", "default", 2)),
+	})
+
+	stdout, _, err := run(t, backend,
+		"deployment", "get", "--service", "site", "--environment", "default", "--version", "2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "bbbb22223333") {
+		t.Errorf("unexpected answer %q", stdout)
+	}
+	if got := backend.queries["/api/v1/deployments"].Get("active"); got != "" {
+		t.Errorf("a version asks for the history, so active should not be set, got %q", got)
+	}
+
+	// A version the service never had is a failure that names the service and the environment.
+	_, _, err = run(t, backend,
+		"deployment", "get", "--service", "site", "--environment", "default", "--version", "9")
+	if err == nil {
+		t.Fatal("an unknown version should fail")
+	}
+	if !strings.Contains(err.Error(), "site") || !strings.Contains(err.Error(), "default") {
+		t.Errorf("unexpected error %q", err)
+	}
+}
+
+func TestDeploymentGetHasNoNameFlag(t *testing.T) {
+	// A deployment has no name, so naming one by --name is a mistake the CLI has to refuse rather
+	// than answer with one of several rollouts.
+	_, _, err := run(t, newBackend(map[string]route{}), "deployment", "get", "--name", "site")
+	if err == nil {
+		t.Fatal("--name should not exist on deployment get")
+	}
+	if !strings.Contains(err.Error(), "name") {
+		t.Errorf("unexpected error %q", err)
+	}
+}
+
+func TestDomainGetUsesTheDNSNameAsTheName(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/domains": static(api.PagedResponseDomainResponse{
+			Items: []api.DomainResponse{aDomain("example.com", "aaaabbbbcccc")},
+			Total: 1,
+		}),
+		"/api/v1/domains/id-of-example.com": static(aDomain("example.com", "aaaabbbbcccc")),
+	})
+
+	stdout, _, err := run(t, backend, "domain", "get", "--name", "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "example.com") {
+		t.Errorf("unexpected answer %q", stdout)
+	}
+}
+
+func TestListAllWalksEveryPage(t *testing.T) {
+	// A page that is full and does not reach the total is followed by another; a short one ends
+	// the walk. Both rules are what a tenant with more than one page depends on.
+	pages := [][]int{make([]int, pageSize), make([]int, 3)}
+	read := 0
+
+	all, err := listAll(func(page int32) ([]int, int64, error) {
+		read++
+		return pages[page], int64(pageSize + 3), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read != 2 {
+		t.Errorf("want two pages read, got %d", read)
+	}
+	if len(all) != pageSize+3 {
+		t.Errorf("want %d entries, got %d", pageSize+3, len(all))
+	}
+}
+
+func TestListAllStopsWhenAPageReachesTheTotal(t *testing.T) {
+	read := 0
+
+	all, err := listAll(func(page int32) ([]int, int64, error) {
+		read++
+		return make([]int, pageSize), int64(pageSize), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read != 1 {
+		t.Errorf("a full page that reaches the total is the last one, but %d pages were read", read)
+	}
+	if len(all) != pageSize {
+		t.Errorf("want %d entries, got %d", pageSize, len(all))
+	}
+}

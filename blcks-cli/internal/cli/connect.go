@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -32,10 +31,6 @@ const (
 	// that is never coming up rather than hanging.
 	probeTimeout     = 15 * time.Second
 	handshakeTimeout = 2 * time.Second
-
-	// How many services one page of the name lookup asks for. The largest the backend serves, so
-	// the walk over the pages is one request for all but the largest tenants.
-	servicePageSize = 200
 )
 
 type connectOptions struct {
@@ -73,7 +68,10 @@ func newConnectCommand(opts *options) *cobra.Command {
 
 func runConnect(cmd *cobra.Command, opts *options, connectOpts *connectOptions, serviceName string) error {
 	ctx := cmd.Context()
-	out := cmd.OutOrStdout()
+
+	// Everything connect prints is a message rather than an answer: what it produces is the open
+	// port, not text. So all of it goes to stderr, and a shell that redirects stdout gets nothing.
+	messages := cmd.ErrOrStderr()
 
 	session, err := newSession(opts)
 	if err != nil {
@@ -85,10 +83,10 @@ func runConnect(cmd *cobra.Command, opts *options, connectOpts *connectOptions, 
 		return err
 	}
 	if created {
-		fmt.Fprintf(out, "generated a device key in %s\n", session.dir.Path())
+		fmt.Fprintf(messages, "generated a device key in %s\n", session.dir.Path())
 	}
 
-	service, err := resolveService(ctx, session, serviceName)
+	service, err := resolveService(ctx, session, selector{name: serviceName})
 	if err != nil {
 		return err
 	}
@@ -103,7 +101,7 @@ func runConnect(cmd *cobra.Command, opts *options, connectOpts *connectOptions, 
 		request.Environment = &connectOpts.environment
 	}
 
-	access, err := awaitAccess(ctx, out, session, service.Id, request)
+	access, err := awaitAccess(ctx, messages, session, service.Id, request)
 	if err != nil {
 		return err
 	}
@@ -113,46 +111,7 @@ func runConnect(cmd *cobra.Command, opts *options, connectOpts *connectOptions, 
 		return err
 	}
 
-	return serve(ctx, out, opts, connectOpts, deviceKey, access, target, service.Name)
-}
-
-// resolveService turns the name a person typed into the id the API is keyed by. The
-// lookup belongs here rather than in the backend: the API addresses an entity by id,
-// and a CLI is one of the few places a human types a name.
-func resolveService(ctx context.Context, session *session, name string) (api.ServiceResponse, error) {
-	var known []string
-
-	// The services endpoint answers a page, so the pages are walked until the name is found or
-	// there are none left. A name is unique among a tenant's services, so the walk stops at the
-	// first match; the names collected along the way are what an unknown name is reported against.
-	for page := int32(0); ; page++ {
-		answer, httpResponse, err := session.api(ctx).ServicesControllerAPI.
-			ListServices(ctx).
-			Page(page).
-			PageSize(servicePageSize).
-			Execute()
-		if err != nil {
-			return api.ServiceResponse{}, client.Error(err, httpResponse)
-		}
-
-		for _, service := range answer.Items {
-			if service.Name == name {
-				return service, nil
-			}
-			known = append(known, service.Name)
-		}
-
-		// A short page is the last one, and so is a full page that reaches the total. Both are
-		// checked, so a list that shrinks between two reads still ends the walk.
-		if len(answer.Items) < int(servicePageSize) || int64(len(known)) >= answer.Total {
-			break
-		}
-	}
-
-	if len(known) == 0 {
-		return api.ServiceResponse{}, fmt.Errorf("no service %q, and this tenant has none", name)
-	}
-	return api.ServiceResponse{}, fmt.Errorf("no service %q, available: %s", name, strings.Join(known, ", "))
+	return serve(ctx, messages, opts, connectOpts, deviceKey, access, target, service.Name)
 }
 
 // exportedPorts is what the service manager on the far side said this service exports.
@@ -175,7 +134,7 @@ func exportedPorts(access *api.ConnectResponse) []ports.Port {
 // so repeating it is the way to wait rather than a second endpoint.
 func awaitAccess(
 	ctx context.Context,
-	out io.Writer,
+	messages io.Writer,
 	session *session,
 	serviceID string,
 	request api.ConnectRequest,
@@ -199,7 +158,7 @@ func awaitAccess(
 		return access, nil
 	}
 
-	fmt.Fprintf(out, "installing tunnel access on %s, this takes a moment...\n", access.Server)
+	fmt.Fprintf(messages, "installing tunnel access on %s, this takes a moment...\n", access.Server)
 
 	deadline := time.Now().Add(peerInstallTimeout)
 	for {
@@ -226,7 +185,7 @@ func awaitAccess(
 
 func serve(
 	ctx context.Context,
-	out io.Writer,
+	messages io.Writer,
 	opts *options,
 	connectOpts *connectOptions,
 	deviceKey wgkey.Key,
@@ -270,11 +229,11 @@ func serve(
 	}
 	defer forwarder.Close()
 
-	diagnose(ctx, out, wireguardTunnel, remote, endpoint)
+	diagnose(ctx, messages, wireguardTunnel, remote, endpoint)
 
-	fmt.Fprintf(out, "%s %s -> %s:%d on %s\n",
+	fmt.Fprintf(messages, "%s %s -> %s:%d on %s\n",
 		serviceName, target.Name, access.Server, target.Port, forwarder.Addr())
-	fmt.Fprintln(out, "press ctrl-c to stop")
+	fmt.Fprintln(messages, "press ctrl-c to stop")
 
 	return forwarder.Serve(ctx)
 }
@@ -304,7 +263,7 @@ func listenLocally(
 // the far port and starts the tunnel. Whether a handshake happened is what separates
 // "the tunnel is not up" from "the tunnel is fine and nothing is listening" - two
 // failures that otherwise look the same to whoever is holding the psql prompt.
-func diagnose(ctx context.Context, out io.Writer, wireguardTunnel *tunnel.Tunnel, remote string, endpoint string) {
+func diagnose(ctx context.Context, messages io.Writer, wireguardTunnel *tunnel.Tunnel, remote string, endpoint string) {
 	probeCtx, cancelProbe := context.WithTimeout(ctx, probeTimeout)
 	defer cancelProbe()
 
@@ -318,11 +277,11 @@ func diagnose(ctx context.Context, out io.Writer, wireguardTunnel *tunnel.Tunnel
 	defer cancelHandshake()
 
 	if err := wireguardTunnel.AwaitHandshake(handshakeCtx); err != nil {
-		fmt.Fprintf(out, "warning: no wireguard handshake with %s yet.\n", endpoint)
-		fmt.Fprintln(out, "         the endpoint may be unreachable, or this device may not be installed on the server.")
+		fmt.Fprintf(messages, "warning: no wireguard handshake with %s yet.\n", endpoint)
+		fmt.Fprintln(messages, "         the endpoint may be unreachable, or this device may not be installed on the server.")
 		return
 	}
 
-	fmt.Fprintf(out, "warning: the tunnel is up but nothing answers on %s.\n", remote)
-	fmt.Fprintln(out, "         the service may still be starting; the forward stays open.")
+	fmt.Fprintf(messages, "warning: the tunnel is up but nothing answers on %s.\n", remote)
+	fmt.Fprintln(messages, "         the service may still be starting; the forward stays open.")
 }

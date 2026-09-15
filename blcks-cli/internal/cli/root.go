@@ -17,6 +17,7 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/client"
 	"github.com/pellepelster/blcks/blcks-cli/internal/config"
 	"github.com/pellepelster/blcks/blcks-cli/internal/environment"
+	"github.com/pellepelster/blcks/blcks-cli/internal/output"
 )
 
 // Version is the revision this binary was built from: the short commit hash, or VERSION when the
@@ -33,6 +34,7 @@ const EnvironmentVariable = "BLCKS_ENV"
 type options struct {
 	configHome string
 	verbose    bool
+	format     string
 }
 
 // session is the state every command shares once the flags are resolved.
@@ -40,13 +42,24 @@ type session struct {
 	options     *options
 	dir         *config.Dir
 	environment environment.Environment
+	format      output.Format
 }
+
+// resolveEnvironment is swapped out by tests, so a command can be run against a server the test
+// itself holds. Nothing else may change it: which installation the CLI reaches is a deliberate
+// choice, and [EnvironmentVariable] is how a person makes it.
+var resolveEnvironment = environment.Resolve
 
 func newSession(opts *options) (*session, error) {
 	// Only from the environment, deliberately: `connect --environment` already means the
 	// environment a service runs in, and one word for two things is how somebody ends up
 	// tunnelling into the wrong installation.
-	resolved, err := environment.Resolve(os.Getenv(EnvironmentVariable))
+	resolved, err := resolveEnvironment(os.Getenv(EnvironmentVariable))
+	if err != nil {
+		return nil, err
+	}
+
+	format, err := output.Parse(opts.format)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +71,7 @@ func newSession(opts *options) (*session, error) {
 		}
 	}
 
-	return &session{options: opts, dir: dir, environment: resolved}, nil
+	return &session{options: opts, dir: dir, environment: resolved, format: format}, nil
 }
 
 func (s *session) apiURL() string { return s.environment.APIURL }
@@ -125,9 +138,12 @@ func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "blcks",
 		Short: "Reach a blcks service from this machine",
-		Long: "blcks opens a local port that reaches a service running on its own machine,\n" +
-			"through a wireguard tunnel this process runs itself. No root, and no network\n" +
-			"interface on this machine.\n\n" +
+		Long: "blcks reads what a tenant has, and opens a local port that reaches a service\n" +
+			"running on its own machine, through a wireguard tunnel this process runs itself.\n" +
+			"No root, and no network interface on this machine.\n\n" +
+			"What a command answers goes to stdout, and everything else to stderr, so any\n" +
+			"command can be piped into another. Use --format json to pipe it into a program\n" +
+			"rather than read it.\n\n" +
 			"Set " + EnvironmentVariable + " to reach an installation other than " + environment.Default +
 			": " + strings.Join(environment.Names(), ", ") + ".",
 		SilenceUsage:  true,
@@ -137,12 +153,18 @@ func newRootCommand() *cobra.Command {
 	flags := root.PersistentFlags()
 	flags.StringVar(&opts.configHome, "config-home", "", "Directory holding the device key and tokens (default ~/.config/blcks)")
 	flags.BoolVar(&opts.verbose, "verbose", false, "Log what the tunnel is doing")
+	flags.StringVar(&opts.format, "format", string(output.Default),
+		"How to render what a command answers: "+strings.Join(output.Names(), " or "))
 
 	root.AddCommand(
 		newLoginCommand(opts),
 		newLogoutCommand(opts),
 		newWhoamiCommand(opts),
 		newConnectCommand(opts),
+		newEnvironmentCommand(opts),
+		newServiceCommand(opts),
+		newDeploymentCommand(opts),
+		newDomainCommand(opts),
 		newVersionCommand(),
 	)
 

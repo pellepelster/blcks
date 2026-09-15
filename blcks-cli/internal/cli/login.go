@@ -22,7 +22,10 @@ func newLoginCommand(opts *options) *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
-			out := cmd.OutOrStdout()
+
+			// A sign-in produces a stored session, not an answer, so what it prints is a message
+			// and goes to stderr. That also keeps the code and the url out of a pipe.
+			messages := cmd.ErrOrStderr()
 
 			session, err := newSession(opts)
 			if err != nil {
@@ -40,17 +43,17 @@ func newLoginCommand(opts *options) *cobra.Command {
 				return err
 			}
 
-			fmt.Fprintf(out, "open %s\n", authorization.URL())
+			fmt.Fprintf(messages, "open %s\n", authorization.URL())
 			if authorization.VerificationURIComplete == "" {
-				fmt.Fprintf(out, "and enter the code %s\n", authorization.UserCode)
+				fmt.Fprintf(messages, "and enter the code %s\n", authorization.UserCode)
 			} else {
 				// The url already carries the code, so the provider does not ask for it and
 				// does not have to show it either - keycloak sends the url straight to the
 				// sign-in page. The code is still printed, because it is what to type if the
 				// url is opened without its query, and what identifies the request.
-				fmt.Fprintf(out, "and approve the sign-in, entering the code %s if you are asked for it\n", authorization.UserCode)
+				fmt.Fprintf(messages, "and approve the sign-in, entering the code %s if you are asked for it\n", authorization.UserCode)
 			}
-			fmt.Fprintln(out, "waiting for the sign-in to be approved...")
+			fmt.Fprintln(messages, "waiting for the sign-in to be approved...")
 
 			token, err := auth.AwaitToken(ctx, authConfig, endpoints, authorization)
 			if err != nil {
@@ -65,7 +68,7 @@ func newLoginCommand(opts *options) *cobra.Command {
 				return err
 			}
 
-			fmt.Fprintf(out, "signed in to %s (%s)\n", session.environment.Name, session.apiURL())
+			fmt.Fprintf(messages, "signed in to %s (%s)\n", session.environment.Name, session.apiURL())
 			return nil
 		},
 	}
@@ -86,7 +89,7 @@ func newLogoutCommand(opts *options) *cobra.Command {
 			if err := session.dir.DeleteToken(session.apiURL()); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "signed out of %s\n", session.environment.Name)
+			fmt.Fprintf(cmd.ErrOrStderr(), "signed out of %s\n", session.environment.Name)
 			return nil
 		},
 	}
