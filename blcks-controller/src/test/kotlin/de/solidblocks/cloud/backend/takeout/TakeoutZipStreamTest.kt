@@ -75,6 +75,53 @@ class TakeoutZipStreamTest {
         }
     }
 
+    /**
+     * A backslash is legal in an object key and the key becomes the entry name, so a page that
+     * holds one reaches the archive. A tool that extracts on windows reads the backslash as a
+     * separator, and the name then climbs the same way `../` does.
+     */
+    @Test
+    fun `stream refuses an entry name that climbs with backslashes`() {
+        shouldThrow<IllegalArgumentException> {
+            archive { zip -> zip.stream("data/..\\..\\escape") { it.write("x".toByteArray()) } }
+        }
+
+        shouldThrow<IllegalArgumentException> {
+            archive { zip -> zip.stream("data\\..\\..\\escape") { it.write("x".toByteArray()) } }
+        }
+    }
+
+    @Test
+    fun `stream refuses an entry name that is absolute for windows`() {
+        shouldThrow<IllegalArgumentException> {
+            archive { zip -> zip.stream("\\\\server\\share\\file") { it.write("x".toByteArray()) } }
+        }
+
+        shouldThrow<IllegalArgumentException> {
+            archive { zip -> zip.stream("c:\\windows\\file") { it.write("x".toByteArray()) } }
+        }
+    }
+
+    /** The other three entry kinds share the check, so each one refuses the same name. */
+    @Test
+    fun `entry and json refuse a climbing name too`() {
+        shouldThrow<IllegalArgumentException> {
+            archive { zip -> zip.entry("data/..\\..\\escape") { ByteArrayInputStream(ByteArray(0)) } }
+        }
+
+        shouldThrow<IllegalArgumentException> {
+            archive { zip -> zip.json("data/..\\..\\escape", mapOf("a" to "b")) }
+        }
+    }
+
+    /** A backslash that climbs nothing is a legal object key, so the entry is written as it is. */
+    @Test
+    fun `stream keeps a backslash that does not climb`() {
+        val archive = archive { zip -> zip.stream("data/odd\\name") { it.write("x".toByteArray()) } }
+
+        entries(archive) shouldBe mapOf("data/odd\\name" to "x")
+    }
+
     private fun archive(block: (TakeoutZipSink) -> Unit): ByteArray =
         ByteArrayOutputStream().let { target ->
             writeTakeoutZip(target) { block(it) }

@@ -38,6 +38,12 @@ private class CountingOutputStream(
     override fun close() = delegate.flush()
 }
 
+/** What a tool that unpacks an archive reads as a path separator, on any of the systems it runs on. */
+private val SEPARATORS = Regex("[/\\\\]")
+
+/** `c:` at the start of a name, which windows reads as an absolute path rather than a relative one. */
+private val DRIVE_LETTER = Regex("^[A-Za-z]:")
+
 /**
  * Writes entries into an open archive. Content is streamed rather than handed over as bytes,
  * because a takeout is as large as the service's data.
@@ -106,11 +112,18 @@ class TakeoutZipSink internal constructor(
     /**
      * Entry names come from data the tenant uploaded, and an archive is extracted elsewhere. An
      * absolute or climbing path is the zip-slip that writes outside the extraction directory.
+     *
+     * A zip entry name uses `/`, and that is the only separator this writes. A `\` is legal in
+     * an object key, and a tool that extracts on windows reads it as a separator, so a name is
+     * examined with `\` counted as one: `..\..\escape` is one segment to a split on `/` alone,
+     * and climbs two directories to the tool that unpacks it. The name is refused rather than
+     * rewritten, because a rewrite would put two different keys in one entry.
      */
     private fun validName(name: String): String {
         require(name.isNotBlank()) { "zip entry name must not be blank" }
-        require(!name.startsWith("/")) { "zip entry name '$name' must be relative" }
-        require(name.split("/").none { it == ".." }) { "zip entry name '$name' must not climb out" }
+        require(!name.startsWith("/") && !name.startsWith("\\")) { "zip entry name '$name' must be relative" }
+        require(SEPARATORS.split(name).none { it == ".." }) { "zip entry name '$name' must not climb out" }
+        require(!DRIVE_LETTER.containsMatchIn(name)) { "zip entry name '$name' must name no drive" }
         return name
     }
 }
