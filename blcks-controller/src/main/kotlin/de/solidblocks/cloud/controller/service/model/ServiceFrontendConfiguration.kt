@@ -593,6 +593,15 @@ data class ServiceFrontendConfigurationEditor(
  * attribute path (`ports.port` for an item option of the list `ports`) and choice name, and shows
  * the text sent here where the catalog has none. Those ids are therefore part of the contract with
  * the console: a renamed id drops its translations without an error.
+ *
+ * This type goes over the wire and is not named `<Type>Response`, which is the one exception to the
+ * rule in `doc/architecture/CODE.md` that a wire type carries that name. The same rule says a
+ * `<Type>Response` is never referenced by a service, and this one has to be: `ServiceManager`
+ * declares it, and each service type builds its own. What a service type says of its editor is the
+ * wire format itself, so there is no second shape to map it onto - a parallel tree of response
+ * types would copy all nine types in this file and change nothing that is sent.
+ * [ServiceLinkGroupResponse] and [ServiceMetricsConfigResponse] beside it are built in the
+ * controller alone, and carry the name.
  */
 data class ServiceFrontendConfiguration(
     val type: String,
