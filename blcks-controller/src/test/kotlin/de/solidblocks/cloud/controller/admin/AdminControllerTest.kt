@@ -40,24 +40,38 @@ class AdminControllerTest {
             mock(ServerService::class.java),
         )
 
+    private fun tenant(id: UUID = UUID.randomUUID()) =
+        TenantEntity(
+            id = TenantId(id),
+            name = TenantName("tenant1"),
+            resourceId = TenantResourceId("abcdefghijkl"),
+            logsAccountId = LogsAccountId(1),
+            health = detachedHealth(id),
+            status = detachedStatus(TenantStatus.ok, id),
+            resourceGroups = emptyList(),
+            environments = emptyList(),
+        )
+
     @Test
     fun `a name no entity could carry is a not found rather than a raised name guard`() {
         // the name comes straight out of the path, and ':' is what the srn permission grammar
         // reserves - so nothing is stored under it and nothing can be
         val error =
             shouldThrow<ResponseStatusException> {
-                controller.deleteTenant(SolidblocksAdminPrincipal, "not:a:name")
+                controller.requestDeletion(SolidblocksAdminPrincipal, "not:a:name")
             }
 
         error.statusCode shouldBe HttpStatus.NOT_FOUND
     }
 
     @Test
-    fun `deleteTenant asks for the delete and removes nothing itself`() {
+    fun `requestDeletion asks for the delete, removes nothing itself, and answers the tenant`() {
         val name = TenantName("tenant1")
-        `when`(tenantService.requestDeletion(name, adminPermissions())).thenReturn(mock(TenantEntity::class.java))
+        `when`(tenantService.requestDeletion(name, adminPermissions())).thenReturn(tenant())
 
-        controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1")
+        // the answer is what the peers of this endpoint give: the entity as it stands after the
+        // request, so a caller reads the status the request left behind rather than an empty body
+        controller.requestDeletion(SolidblocksAdminPrincipal, "tenant1").name shouldBe "tenant1"
 
         verify(tenantService).requestDeletion(name, adminPermissions())
     }
@@ -68,7 +82,7 @@ class AdminControllerTest {
 
         val error =
             shouldThrow<ResponseStatusException> {
-                controller.deleteTenant(SolidblocksAdminPrincipal, "tenant1")
+                controller.requestDeletion(SolidblocksAdminPrincipal, "tenant1")
             }
 
         error.statusCode shouldBe HttpStatus.NOT_FOUND
@@ -81,18 +95,7 @@ class AdminControllerTest {
 
     @Test
     fun `listTenants maps the tenants to responses`() {
-        val id = UUID.randomUUID()
-        val tenant =
-            TenantEntity(
-                id = TenantId(id),
-                name = TenantName("tenant1"),
-                resourceId = TenantResourceId("abcdefghijkl"),
-                logsAccountId = LogsAccountId(1),
-                health = detachedHealth(id),
-                status = detachedStatus(TenantStatus.ok, id),
-                resourceGroups = emptyList(),
-                environments = emptyList(),
-            )
+        val tenant = tenant()
         `when`(tenantService.page(adminPermissions(), Paging.DEFAULT_PAGE, Paging.DEFAULT_PAGE_SIZE))
             .thenReturn(Page(listOf(tenant), total = 1, page = 0, pageSize = Paging.DEFAULT_PAGE_SIZE))
 

@@ -19,7 +19,7 @@ class TenantDeleteCommand :
     private val name by option("--name", help = "Tenant / organization name").required()
 
     override fun run() {
-        callApi { context.api.admin.adminDeleteTenant(name) }
+        callApi { context.api.admin.adminRequestTenantDeletion(name) }
         echo("delete requested for tenant '$name'")
     }
 }

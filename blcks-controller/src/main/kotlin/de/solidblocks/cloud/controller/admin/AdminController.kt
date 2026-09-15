@@ -112,23 +112,21 @@ class AdminController(
             ).toPagedResponse { it.toResponse() }
 
     /**
-     * Records the delete request of a tenant and answers at once. The tenant's destroy job then
+     * Records the delete request of a tenant and answers the tenant as it stands after it. The
+     * tenant's destroy job then
      * removes what the tenant provisioned, family by family in delete order, and wipes the tenant
      * when nothing is left. Asking twice is not an error; the request stands.
      *
      * This is the only way a tenant is removed. Nothing here removes rows, so a tenant never loses
      * the rows that find what it provisioned.
      */
-    @Operation(operationId = "adminDeleteTenant")
-    @DeleteMapping(value = ["/tenants/{name}"])
-    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "adminRequestTenantDeletion")
+    @DeleteMapping(value = ["/tenants/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
-        ApiResponse(responseCode = "204", description = "Tenant deletion requested"),
-        // Declared so this operation offers a json response at all: an endpoint whose every
-        // response is empty is generated with the any-media type alone, and a client then reads a
-        // refusal as bytes it can get no message out of. `ApiExceptionHandler` answers the
-        // validation errors of every route with this body. The media type is spelled out because
-        // this controller, unlike the tenant-facing ones, sets no `produces` on the class.
+        ApiResponse(responseCode = "200", description = "Deletion requested"),
+        // The media type is spelled out because this controller, unlike the tenant-facing ones,
+        // sets no `produces` on the class. `ApiExceptionHandler` answers the validation errors of
+        // every route with this body.
         ApiResponse(
             responseCode = "400",
             description = "The tenant cannot be deleted",
@@ -140,15 +138,16 @@ class AdminController(
             ],
         ),
     )
-    fun deleteTenant(
+    fun requestDeletion(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
-    ) {
+    ): AdminTenantResponse {
         val tenantName = named(name, ::TenantName)
 
-        if (tenantService.requestDeletion(tenantName, adminPermissions()) == null) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        }
+        return (
+            tenantService.requestDeletion(tenantName, adminPermissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
     }
 
     @Operation(operationId = "adminCreateProvider")
