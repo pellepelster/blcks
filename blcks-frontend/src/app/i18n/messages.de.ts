@@ -684,6 +684,7 @@ export const de: Messages = {
         errorText: 'Die Geräte konnten nicht geladen werden.',
         emptyText: 'Noch keine Geräte. Das erste `blcks connect` meldet den Rechner an.',
         remove: 'Entfernen',
+        removeFailed: 'Das Gerät konnte nicht entfernt werden.',
         removeHint:
           'Ein entferntes Gerät kann sich nicht mehr verbinden, sobald jede Maschine abgeglichen wurde.',
         column: {
@@ -949,9 +950,13 @@ export const de: Messages = {
       },
       artifact: {
         sha256: 'SHA-256',
+        errorText:
+          'Die hochgeladenen Dateien konnten nicht gelesen werden, daher fehlen Datei und Prüfsumme.',
       },
       link: {
         unknownService: 'unbekannter Service',
+        errorText:
+          'Die verknüpften Services konnten nicht gelesen werden, daher fehlen ihre Namen und Variablen.',
       },
     },
   },

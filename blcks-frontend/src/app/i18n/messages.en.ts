@@ -698,8 +698,7 @@ export const en = {
       },
     },
     view: {
-      subtitle:
-        'The machine one deployment runs on.',
+      subtitle: 'The machine one deployment runs on.',
       errorText: 'Could not load the server.',
       tab: {
         sbom: 'SBOM',
@@ -748,6 +747,8 @@ export const en = {
         errorText: 'Could not load the devices.',
         emptyText: 'No devices yet. The first `blcks connect` enrols the machine it runs on.',
         remove: 'Remove',
+        /** What a refused removal says when the response carries no message of its own. */
+        removeFailed: 'Could not remove the device.',
         removeHint:
           'A removed device stops being able to connect once each machine has been reconciled.',
         column: {
@@ -907,9 +908,14 @@ export const en = {
       },
       artifact: {
         sha256: 'SHA-256',
+        /** The generations could not be listed, so the file and its checksum read `-`. */
+        errorText: 'Could not read the uploaded files, so the file and its checksum are not shown.',
       },
       link: {
         unknownService: 'unknown service',
+        /** The targets or their variables could not be read, so the link rows say neither. */
+        errorText:
+          'Could not read the linked services, so their names and variables are not shown.',
       },
     },
   },

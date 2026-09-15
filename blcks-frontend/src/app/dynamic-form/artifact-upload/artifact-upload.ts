@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -7,6 +8,7 @@ import {
   ArtifactsControllerService,
 } from '../../api';
 import { ErrorMessageResponse } from '../../api';
+import { FormErrors, GENERAL_ERROR_CODE, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { formatBytes } from '../../shared/format';
 import { WHOLE_LIST_PAGE_SIZE } from '../../shared/paged-list/paged-list';
@@ -31,7 +33,7 @@ import { optionTitle } from '../wizard-form';
  */
 @Component({
   selector: 'blcks-artifact-upload',
-  imports: [ReactiveFormsModule, FieldShell],
+  imports: [ReactiveFormsModule, FieldShell, FormErrors],
   templateUrl: './artifact-upload.html',
 })
 export class ArtifactUpload implements OnInit {
@@ -51,8 +53,12 @@ export class ArtifactUpload implements OnInit {
   protected readonly loadFailed = signal(false);
   /** True until the listing lands: "nothing uploaded yet" is only true once it has. */
   protected readonly loading = signal(true);
-  /** Client-side refusal (too large, wrong type) or a failed upload. */
-  protected readonly uploadError = signal('');
+  /**
+   * Why the upload did not happen: the client-side refusal (too large, wrong type), or what the
+   * backend answered when it refused one it was sent. Carried as messages rather than as one
+   * string so a refused upload says the backend's own words.
+   */
+  protected readonly uploadErrors = signal<ErrorMessageResponse[]>([]);
 
   protected readonly serviceId = computed(() => this.formModel?.serviceId() ?? '');
 
@@ -91,11 +97,11 @@ export class ArtifactUpload implements OnInit {
 
     const refused = this.refuse(file);
     if (refused) {
-      this.uploadError.set(refused);
+      this.uploadErrors.set([{ code: GENERAL_ERROR_CODE, field: '', message: refused }]);
       return;
     }
 
-    this.uploadError.set('');
+    this.uploadErrors.set([]);
     this.uploading.set(true);
     this.artifacts
       .uploadServiceArtifact(this.serviceId(), this.option().artifactType, file)
@@ -108,9 +114,9 @@ export class ArtifactUpload implements OnInit {
           this.control().setValue(artifact.id);
           this.control().markAsDirty();
         },
-        error: () => {
+        error: (error: HttpErrorResponse) => {
           this.uploading.set(false);
-          this.uploadError.set(this.t().dynamicForm.artifact.uploadFailed);
+          this.uploadErrors.set(toErrorMessages(error, this.t().dynamicForm.artifact.uploadFailed));
         },
       });
   }

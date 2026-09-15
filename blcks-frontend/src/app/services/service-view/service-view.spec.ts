@@ -232,6 +232,66 @@ describe('ServiceView', () => {
     );
   });
 
+  it('says the generations could not be read rather than showing the artifact as empty', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () =>
+      of({ id: '1', name: 'my-site', type: 'pages', artifact: 'a-1' }),
+    );
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([ARTIFACT_CONFIG]);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/1/artifacts/application-jar'),
+      )
+      .error(new ProgressEvent('error'));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    // the configuration was read, so the sections stay and the alert stands over them
+    expect(el.textContent).toContain('Application archive');
+    expect(el.querySelector('.alert-danger')?.textContent).toContain(
+      'Could not read the uploaded files',
+    );
+  });
+
+  it('says the linked services could not be read rather than naming them unknown alone', () => {
+    const fixture = TestBed.createComponent(ServiceView);
+    fixture.componentRef.setInput('expectedType', 'pages');
+    fixture.componentRef.setInput('load', () =>
+      of({
+        id: '1',
+        name: 'shop',
+        type: 'pages',
+        links: [{ service: 'db-1', groups: ['connection'] }],
+      }),
+    );
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([LINK_CONFIG]);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services'))
+      .error(new ProgressEvent('error'));
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/db-1/link-variables'))
+      .error(new ProgressEvent('error'));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.alert-danger')?.textContent).toContain(
+      'Could not read the linked services',
+    );
+  });
+
   it('renders a link by the target name with the variables of its ticked groups', () => {
     const fixture = TestBed.createComponent(ServiceView);
     fixture.componentRef.setInput('expectedType', 'pages');

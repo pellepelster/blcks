@@ -73,6 +73,11 @@
           <h2 class="h6 mt-4">{{ t().services.connect.devices.title }}</h2>
           <p class="text-muted">{{ t().services.connect.devices.description }}</p>
 
+          <!-- A refused removal stands over the list rather than in its place: the devices were
+               read and are still what the reader came for. No control renders here, so a field
+               error belongs in the alert too. -->
+          <blcks-form-errors [errors]="removeErrors()" [includeFieldErrors]="true" />
+
           <!-- The devices are a read of their own, so they carry their own two states. -->
           <blcks-request-state
             [loading]="devicesLoading()"

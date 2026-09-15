@@ -38,8 +38,8 @@
       }
     </div>
 
-    @if (uploadError(); as message) {
-      <div class="alert alert-danger mt-2 mb-0" role="alert">{{ message }}</div>
-    }
+    <!-- Every message is about this one field, so none is dropped for naming another: the
+         client-side refusal, and what the backend answered when it refused the upload. -->
+    <blcks-form-errors class="d-block mt-2" [errors]="uploadErrors()" [includeFieldErrors]="true" />
   }
 </blcks-field-shell>

@@ -128,6 +128,47 @@ describe('ArtifactUpload', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Version 2');
   });
 
+  it('says what the backend answered when it refused the upload, not our own words', () => {
+    const fixture = render([]);
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector(
+      'input[type=file]',
+    ) as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'app.jar')] });
+    input.dispatchEvent(new Event('change'));
+
+    httpTesting
+      .expectOne((req) => req.method === 'POST')
+      .flush(
+        { errors: [{ code: 'QUOTA', field: '', message: 'The storage quota is used up.' }] },
+        { status: 409, statusText: 'conflict' },
+      );
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('The storage quota is used up.');
+    expect(el.textContent).not.toContain('Could not upload the file.');
+  });
+
+  it('falls back to its own words when a refused upload carries no message', () => {
+    const fixture = render([]);
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector(
+      'input[type=file]',
+    ) as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'app.jar')] });
+    input.dispatchEvent(new Event('change'));
+
+    httpTesting
+      .expectOne((req) => req.method === 'POST')
+      .flush(null, { status: 500, statusText: 'error' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Could not upload the file.',
+    );
+  });
+
   it('refuses a file larger than the option allows without uploading it', () => {
     const fixture = render([]);
 

@@ -55,7 +55,7 @@ export interface NameAddTexts {
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="card">
           <div class="card-body">
-            <blcks-form-errors [errors]="errors()" />
+            <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields" />
 
             <blcks-input
               [label]="texts().label"
@@ -98,6 +98,12 @@ export class NameAddForm {
 
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
+
+  /**
+   * The one control this page renders. Without it every field error would count as shown inline,
+   * and a refused create naming any other field would say nothing at all.
+   */
+  protected readonly inlineFields = ['name'];
 
   protected submit(): void {
     if (this.form.invalid) {

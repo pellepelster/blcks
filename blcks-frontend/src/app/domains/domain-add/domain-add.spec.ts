@@ -79,4 +79,26 @@ describe('DomainAdd', () => {
 
     expect(fixture.nativeElement.textContent).toContain('this domain is already registered');
   });
+
+  // The page renders the name alone, so an error against any other field has no control to
+  // appear under and would be lost - a refused create then looks like nothing happened.
+  it('shows an error naming a field the page does not render', () => {
+    const fixture = render();
+    setName(fixture, 'example.com');
+    submit(fixture);
+
+    httpTesting
+      .expectOne((req) => req.method === 'POST' && req.url.endsWith('/domains'))
+      .flush(
+        {
+          errors: [{ code: 'AT_LIMIT', field: 'tenant', message: 'no more domains can be added' }],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.alert-danger')?.textContent).toContain(
+      'no more domains can be added',
+    );
+  });
 });
