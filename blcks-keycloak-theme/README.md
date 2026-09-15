@@ -52,6 +52,7 @@ Via Gradle (downloads its own Node, matching the rest of the build):
 ```bash
 ./gradlew :blcks-keycloak-theme:buildKeycloakTheme   # theme JAR(s) -> build_keycloak/
 ./gradlew :blcks-keycloak-theme:dockerBuild          # image `blcks-keycloak:latest` with the theme
+mise dev:theme:build                                       # both theme JARs, without the image
 mise dev:keycloak:build                                    # the same image build
 ```
 
