@@ -12,6 +12,7 @@ import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.Repository
 import de.solidblocks.cloud.model.references.NamedResourceEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.ParentStatusReference
 import io.github.oshai.kotlinlogging.KotlinLogging
 import net.javacrumbs.shedlock.core.LockingTaskExecutor
@@ -111,29 +112,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             // resolves the stored name itself; the gate only needs the tone.
             val status = entityStatusService.latestRaw(reference.id)?.status?.let { parent.statusOf(it) }
 
-            when {
-                status == null -> {
-                    logger.info { "parent ${reference.logText()} of ${entity.logText()} has no status, skipping job" }
-                    onParentNotReady(entity, "waits for ${reference.logText()}, which has no provisioner status yet")
-                    return
-                }
-
-                status.isError -> {
-                    logger.error { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
-                    onParentNotReady(entity, "waits for ${reference.logText()}, whose provisioner status is '$status'")
-                    return
-                }
-
-                status.isReady -> {
-                    logger.debug { "parent ${reference.logText()} of ${entity.logText()} has status '$status'" }
-                }
-
-                else -> {
-                    logger.info { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
-                    onParentNotReady(entity, "waits for ${reference.logText()}, whose provisioner status is '$status'")
-                    return
-                }
-            }
+            if (parentStatusSkipsRun(status, reference, entity)) return
 
             if (!parentHealthAllowsRun(entity, reference)) {
                 onParentNotReady(entity, "waits for ${reference.logText()} to become healthy")
@@ -259,4 +238,41 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     abstract fun parentEntity(entity: T): ParentStatusReference<*>?
 
     abstract fun entityId(uuid: UUID): ID
+
+    /**
+     * Whether the parent's status makes this fire skip, the counterpart of
+     * [parentHealthAllowsRun] and named for what it answers: the two gates ask opposite questions,
+     * so one name has to say "skip". Records the wait through [onParentNotReady] and logs which of
+     * the statuses it found.
+     */
+    private fun parentStatusSkipsRun(
+        status: EntityStatusValue?,
+        reference: NamedResourceEntityReference<*, *, *>,
+        entity: T,
+    ): Boolean {
+        when {
+            status == null -> {
+                logger.info { "parent ${reference.logText()} of ${entity.logText()} has no status, skipping job" }
+                onParentNotReady(entity, "waits for ${reference.logText()}, which has no provisioner status yet")
+                return true
+            }
+
+            status.isError -> {
+                logger.error { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
+                onParentNotReady(entity, "waits for ${reference.logText()}, whose provisioner status is '$status'")
+                return true
+            }
+
+            status.isReady -> {
+                logger.debug { "parent ${reference.logText()} of ${entity.logText()} has status '$status'" }
+            }
+
+            else -> {
+                logger.info { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
+                onParentNotReady(entity, "waits for ${reference.logText()}, whose provisioner status is '$status'")
+                return true
+            }
+        }
+        return false
+    }
 }
