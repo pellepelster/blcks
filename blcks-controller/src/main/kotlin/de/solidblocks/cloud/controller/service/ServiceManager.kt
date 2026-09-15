@@ -17,12 +17,15 @@ import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.controller.service.model.ServiceFrontendConfiguration
 import de.solidblocks.cloud.controller.service.model.ServiceLinkVariableGroup
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.artifacts.ArtifactInspection
+import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity
 import de.solidblocks.cloud.model.services.ServiceEntity
+import java.io.InputStream
 
 interface ServiceManager {
     val type: String
@@ -141,6 +144,18 @@ interface ServiceManager {
     ): Map<String, Any> = configuration
 
     fun referencedArtifacts(configuration: Map<String, Any>): List<ArtifactId> = emptyList()
+
+    /**
+     * What an upload for [type], named [filename], holds: read from [content] once, when the
+     * artifact is stored, and kept on its row so no later reader opens the blob for it. Null when
+     * the type records nothing. Refuses the upload by throwing [IllegalArgumentException] with a
+     * message the uploader is shown.
+     */
+    fun inspectArtifact(
+        type: ArtifactType<*>,
+        filename: String,
+        content: InputStream,
+    ): ArtifactInspection? = null
 
     fun referencedServices(configuration: Map<String, Any>): List<ServiceId> = emptyList()
 

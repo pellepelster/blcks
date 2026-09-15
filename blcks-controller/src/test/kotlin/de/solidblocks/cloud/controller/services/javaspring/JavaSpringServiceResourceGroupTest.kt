@@ -2,6 +2,7 @@ package de.solidblocks.cloud.controller.services.javaspring
 
 import com.nimbusds.jwt.SignedJWT
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.StorageType
 import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.cloud.ansible.roles.CommonRole
@@ -23,9 +24,13 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.ModelConstants
+import de.solidblocks.cloud.model.artifacts.ArtifactEntity
+import de.solidblocks.cloud.model.artifacts.ArtifactFormat
+import de.solidblocks.cloud.model.artifacts.ArtifactInspection
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.extension.ModelTestbed
+import de.solidblocks.cloud.model.extension.ModelTestbed.ServiceFixture
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.secrets.SecretType
 import de.solidblocks.core.artifact.ArtifactService
@@ -33,6 +38,8 @@ import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
+import de.solidblocks.storage.BinaryStorage
+import de.solidblocks.storage.BlobPath
 import de.solidblocks.victorialogs.LogsTokenMinter
 import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.kotest.assertions.throwables.shouldThrow
@@ -41,6 +48,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -66,7 +74,114 @@ class JavaSpringServiceResourceGroupTest
         private val victoriaLogsProperties: VictoriaLogsProperties,
         private val logsTokenMinter: LogsTokenMinter,
         private val baseConfiguration: SolidblocksBaseConfiguration,
+        private val binaryStorage: BinaryStorage,
     ) {
+        /** Stores an executable jar the way the upload endpoint does: read on the way in. */
+        private fun storeInspected(fixture: ServiceFixture) =
+            artifactService.store(
+                ArtifactType.JavaSpringJar,
+                fixture.service.id,
+                "app.jar",
+                "application/java-archive",
+                adminPermissions(),
+                inspect = { javaSpringService.inspectArtifact(ArtifactType.JavaSpringJar, "app.jar", it) },
+            ) { ByteArrayInputStream(executableJarBytes()) }
+
+        /** Stores the same jar the way an upload from before inspections did: the row says nothing about it. */
+        private fun storeUninspected(fixture: ServiceFixture) =
+            artifactService.store(
+                ArtifactType.JavaSpringJar,
+                fixture.service.id,
+                "app.jar",
+                "application/java-archive",
+                adminPermissions(),
+            ) { ByteArrayInputStream(executableJarBytes()) }
+
+        private fun deploymentOf(
+            modelTestbed: ModelTestbed,
+            fixture: ServiceFixture,
+            artifact: ArtifactEntity,
+        ): DeploymentEntity {
+            val version =
+                modelTestbed.servicesRepository
+                    .update(
+                        fixture.service.id,
+                        mapOf(JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString()),
+                        adminPermissions(),
+                    )!!
+                    .configurationVersion!!
+            return modelTestbed.deploymentsRepository.create(
+                fixture.service.id,
+                fixture.environment.id,
+                adminPermissions(),
+                version = version,
+            )
+        }
+
+        /** The blob's address, as `ArtifactService` derives it; spelled out here so the test can take it away. */
+        private fun blobPath(
+            fixture: ServiceFixture,
+            artifact: ArtifactEntity,
+        ) = BlobPath(
+            fixture.tenant.resourceId,
+            listOf(fixture.service.resourceId),
+            listOf(
+                StorageConstants.ARTIFACTS_DIRECTORY,
+                ArtifactType.JavaSpringJar.artifactName,
+                artifact.generation.toString(),
+                artifact.filename,
+            ),
+        )
+
+        private fun javaRole(deployment: DeploymentEntity) =
+            javaSpringService
+                .createResourceGroup(deployment)
+                .resources
+                .single()
+                .shouldBeInstanceOf<AnsibleRoles>()
+                .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
+                .filterIsInstance<JavaServiceRole>()
+                .single()
+
+        /**
+         * The group is built on every diff and apply tick, so what the archive is has to come off
+         * the row, not out of the blob store. The blob is taken away before the build, which then
+         * cannot have read it; the bytes themselves are only opened when the role is applied.
+         */
+        @Test
+        fun `the group is built without opening the archive`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val artifact = storeInspected(fixture)
+            artifact.inspection shouldBe ArtifactInspection(ArtifactFormat.JAR, "com.example.Application")
+            val deployment = deploymentOf(modelTestbed, fixture, artifact)
+
+            binaryStorage.delete(blobPath(fixture, artifact))
+            artifactService.open(artifact).shouldBeNull()
+
+            val java = javaRole(deployment)
+            java.jar.shouldNotBeNull().filename shouldBe "app.jar"
+            java.zip.shouldBeNull()
+        }
+
+        /**
+         * A generation stored before uploads were inspected: the first build reads the bytes once
+         * and records what they are, and every build after that comes off the row.
+         */
+        @Test
+        fun `an uninspected generation is read once and then comes off the row`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val artifact = storeUninspected(fixture)
+            artifact.inspection.shouldBeNull()
+            val deployment = deploymentOf(modelTestbed, fixture, artifact)
+
+            javaRole(deployment).jar.shouldNotBeNull()
+            artifactService.get(artifact.id, adminPermissions())!!.inspection shouldBe
+                ArtifactInspection(ArtifactFormat.JAR, "com.example.Application")
+
+            binaryStorage.delete(blobPath(fixture, artifact))
+            javaRole(deployment).jar.shouldNotBeNull()
+        }
+
         /** What the block sees when it resolves the machine it applies to. */
         private fun machineRuntime(device: String?) =
             object : ServerResourceRuntime {

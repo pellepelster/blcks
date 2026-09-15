@@ -14,7 +14,8 @@ import java.time.Instant
  * locates them.
  *
  * A row never changes after it is written: uploading again allocates the next [generation], so a
- * deployment can pin one and keep resolving to the bytes it was made with.
+ * deployment can pin one and keep resolving to the bytes it was made with. The one exception is
+ * [inspection], a fact about those bytes, filled once for a row stored before it was recorded.
  */
 data class ArtifactEntity(
     override val id: ArtifactId,
@@ -29,6 +30,11 @@ data class ArtifactEntity(
     val sizeBytes: Long,
     /** Hex sha256 of the stored bytes, computed while streaming the upload in. */
     val sha256: String,
+    /**
+     * What the bytes are, read once when they were stored. Null for a row stored before the
+     * inspection was recorded; a reader detects it from the bytes and records it then.
+     */
+    val inspection: ArtifactInspection?,
     val created: Instant,
 ) : NamedResourceEntity<ArtifactId, ArtifactResourceId, ArtifactName> {
     /**

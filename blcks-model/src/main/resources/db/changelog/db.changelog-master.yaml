@@ -2380,3 +2380,25 @@ databaseChangeLog:
               - column:
                   name: private_ip
                   type: varchar(64)
+
+  # What an artifact's bytes are, read once when the upload is stored, so a reader does not open
+  # the blob to find out. `format` names the shape (`jar`, `dist`) and `entry_point` what the
+  # format starts with: the main class of a jar, the start script of a distribution. Both are
+  # facts about immutable bytes, which is why they can sit on an immutable row.
+  #
+  # Null for an artifact stored before this column existed. Such a row is filled once, from the
+  # bytes, the first time a reader needs the format, and never changed after. No backfill runs
+  # here, because a changeset cannot read the blob store.
+  - changeSet:
+      id: artifacts-inspection
+      author: pelle
+      changes:
+        - addColumn:
+            tableName: artifacts
+            columns:
+              - column:
+                  name: format
+                  type: varchar(16)
+              - column:
+                  name: entry_point
+                  type: varchar(1024)

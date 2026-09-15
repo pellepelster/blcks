@@ -364,7 +364,9 @@ text field or a dropdown. An option that is readonly shows its value, but the
 tenant cannot change it.
 
 **artifact** - A file that a tenant uploads for an entity, such as the jar of a
-java-spring service. An artifact has a type and a generation.
+java-spring service. An artifact has a type and a generation. The controller reads
+the format of an artifact one time, when the tenant uploads it, and keeps the
+format with the artifact. An upload that the service cannot run is refused.
 
 **generation** - One upload of an artifact. An artifact type that keeps history
 keeps each generation, and a deployment can hold an older one. A secret also has
