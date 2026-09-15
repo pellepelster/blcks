@@ -37,7 +37,7 @@ class ServerApplyJobTest
          * machine a destroy is emptying, and hold the lock the destroy waits for.
          */
         @Test
-        fun `stands aside while a deployment is being taken off the machine`(modelTestbed: ModelTestbed) {
+        fun `skips its fire while a deployment is being taken off the machine`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val deployment =
                 modelTestbed.deploymentsRepository.create(
@@ -78,19 +78,23 @@ class ServerApplyJobTest
         }
 
         /**
-         * An environment is healthy while its backup bucket is in the account, which says nothing
-         * about whether a machine can be provisioned. A bucket lookup that cannot be answered must
-         * not stop the applies of every server in the environment.
+         * The apply provisions into the environment, thus it waits for the environment to answer -
+         * the gate every job that changes its entity has (see `BaseEntityJob.parentHealthAllowsRun`).
+         * An environment with no reading yet is not healthy either: the first apply of the first
+         * server waits for the first check rather than running against an environment nobody asked.
          */
         @Test
-        fun `does not wait for the environment to be healthy`(modelTestbed: ModelTestbed) {
+        fun `waits for the environment to be healthy`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val parent = job.parentEntity(fixture.server).shouldNotBeNull().reference
 
             // no health result at all, the state of a freshly created environment
-            job.parentHealthAllowsRun(fixture.server, parent) shouldBe true
+            job.parentHealthAllowsRun(fixture.server, parent) shouldBe false
 
             entityHealthService.updateStatus(fixture.environment.id, HealthStatus.unhealthy)
+            job.parentHealthAllowsRun(fixture.server, parent) shouldBe false
+
+            entityHealthService.updateStatus(fixture.environment.id, HealthStatus.healthy)
             job.parentHealthAllowsRun(fixture.server, parent) shouldBe true
         }
     }

@@ -76,7 +76,7 @@ class DeploymentsRepositoryTest
         }
 
         /**
-         * The window the server's diff and apply stand aside for: open from the delete request
+         * The window the server's diff and apply skip their fires for: open from the delete request
          * until the row is marked deleted, which is exactly when the destroy job has work.
          */
         @Test
