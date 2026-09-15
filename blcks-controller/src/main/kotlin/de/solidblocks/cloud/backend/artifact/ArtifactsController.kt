@@ -79,7 +79,7 @@ class ArtifactsController(
             content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
         ),
     )
-    fun upload(
+    fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
         @PathVariable name: String,
