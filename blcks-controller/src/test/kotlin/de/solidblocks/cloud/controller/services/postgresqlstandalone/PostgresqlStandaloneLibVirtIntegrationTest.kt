@@ -846,12 +846,13 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val environment =
                 deployed.deployment.environment.id.uuid
                     .toString()
-            // one entry per environment, so the deployed one is picked out
+            // one entry per environment, so the deployed one is picked out of the page the
+            // shared envelope of every paginated endpoint names "items"
             val entry =
                 api
                     .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}/backups")
                     .successful()
-                    .json()
+                    .json()["items"]
                     .firstOrNull { it["environmentId"].asText() == environment }
 
             return BackupsView(
