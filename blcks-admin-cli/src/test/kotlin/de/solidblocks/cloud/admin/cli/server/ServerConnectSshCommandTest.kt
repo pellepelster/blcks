@@ -42,7 +42,6 @@ class ServerConnectSshCommandTest {
                     command[1] shouldBe "-F"
                     command[3] shouldBe "web-1"
                     configFile = Path.of(command[2])
-                    // the key is there for ssh to read, and so is the machine's identity
                     Files.readString(configFile!!.resolveSibling("id")) shouldBe "the-private-key"
                     Files.readString(configFile.resolveSibling("known_hosts")) shouldBe
                         "192.0.2.10 ssh-ed25519 AAAAhostkey" + System.lineSeparator()
@@ -51,7 +50,6 @@ class ServerConnectSshCommandTest {
 
             result.statusCode shouldBe 0
             server.takeRequest().path shouldBe "/api/v1/admin/servers/web-1/ssh"
-            // and gone once it exited
             Files.exists(configFile!!.parent) shouldBe false
         }
     }

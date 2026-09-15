@@ -131,7 +131,6 @@ data class JavaServiceRole(
 
         const val MAX_PORT = 65535
 
-        /** What the JMX exporter answers on unless the caller names another port. */
         const val DEFAULT_METRICS_PORT = 9404
 
         /** The one exporter this role knows, and the value the role reads it under. */
@@ -150,7 +149,6 @@ data class JavaServiceRole(
 
         private val EMAIL = Regex("\\S+@\\S+")
 
-        /** A relative path: names of letters, digits, dot, underscore and dash, separated by `/`. */
         private val ZIP_BIN = Regex("[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
     }
 }

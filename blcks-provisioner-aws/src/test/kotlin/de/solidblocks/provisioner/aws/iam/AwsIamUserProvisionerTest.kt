@@ -60,7 +60,6 @@ class AwsIamUserProvisionerTest {
         val readWrite = AwsIamUser(name, AwsIamPolicies.bucketWritePolicy(bucketArn), labels = LABELS)
 
         runBlocking {
-            // before create
             provisioner.lookup(readOnly.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
             assertSoftly(provisioner.diff(readOnly, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.missing
@@ -71,7 +70,6 @@ class AwsIamUserProvisionerTest {
             provisioner.apply(readOnly, TEST_PROVISIONER_CONTEXT).shouldBeTypeOf<Error<AwsIamUserRuntime>>()
             provisioner.lookup(readOnly.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
 
-            // create
             provisioner.apply(readOnly, applyContext).shouldBeTypeOf<Success<AwsIamUserRuntime>>()
 
             sink.keys shouldHaveSize 1
@@ -131,7 +129,6 @@ class AwsIamUserProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // destroy
             provisioner.destroy(readWrite.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe true
             provisioner.lookup(readWrite.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
 

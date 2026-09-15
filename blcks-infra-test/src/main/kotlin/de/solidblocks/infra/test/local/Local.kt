@@ -121,12 +121,6 @@ class LocalCommandBuilder(
                             )
                         }
 
-                  /*
-                  if (!stdin.isClosedForSend) {
-                      stdin.cancel()
-                  }
-                   */
-
                         val end = TimeSource.Monotonic.markNow()
                         killProcessAndWait(process)
 

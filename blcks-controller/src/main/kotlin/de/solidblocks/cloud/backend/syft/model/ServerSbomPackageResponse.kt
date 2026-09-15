@@ -28,9 +28,7 @@ data class ServerSbomPackageResponse(
     val purl: String?,
     /** The licenses, as SPDX identifiers, expressions, or the names of licenses that have none. */
     val licenses: List<String>,
-    /** Who ships the package. */
     val supplier: String?,
-    /** What the package is. */
     val description: String?,
     val homepage: String?,
 )

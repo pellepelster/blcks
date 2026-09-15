@@ -130,12 +130,10 @@ abstract class JavaSpringServiceIntegrationTestBase(
         seedProvider(adminApi())
         seedServerTypes(adminApi())
 
-        // create the service
         val service = api.post("/api/v1/services/java-spring", mapOf("name" to randomName("app"))).successful().json()
         service["type"].asText() shouldBe "java-spring"
         val serviceId = service["id"].asText()
 
-        // upload the distribution the example project builds
         val zip = exampleDistZip()
         val uploaded = uploadDistribution(api, serviceId, zip)
         uploaded["filename"].asText() shouldBe "java-spring-wuphf.zip"

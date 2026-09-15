@@ -38,14 +38,12 @@ class AwsS3BucketProvisionerTest {
         val resource = AwsS3Bucket(name, region, labels = LABELS)
 
         runBlocking {
-            // before create
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
             assertSoftly(provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.missing
                 it.changes.shouldBeEmpty()
             }
 
-            // create
             provisioner
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<AwsS3BucketRuntime>>()
@@ -94,7 +92,6 @@ class AwsS3BucketProvisionerTest {
                 provisioner.diff(fewerLabels, TEST_PROVISIONER_CONTEXT).diffData().status shouldBe ResourceDiffStatus.up_to_date
             }
 
-            // destroy
             provisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe true
 
             eventually {

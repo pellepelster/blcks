@@ -2,7 +2,6 @@ package de.solidblocks.base
 
 import org.springframework.boot.context.properties.ConfigurationProperties
 
-/** Job cadences for servers. */
 @ConfigurationProperties(prefix = "solidblocks.servers")
 class SolidblocksServersConfiguration(
     diffCheckInterval: Int = DEFAULT_DIFF_CHECK_INTERVAL,

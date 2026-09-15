@@ -40,14 +40,12 @@ class HetznerNetworkProvisionerTest {
                 it.status shouldBe ResourceDiffStatus.missing
             }
 
-            // before create
             networkProvisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)?.name shouldBe null
             assertSoftly(networkProvisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.missing
                 it.changes.shouldBeEmpty()
             }
 
-            // create
             networkProvisioner
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<HetznerNetworkRuntime>>()
@@ -61,7 +59,6 @@ class HetznerNetworkProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // create new label
             val resourceWithNewLabel =
                 HetznerNetwork(name, "10.0.0.0/8", hetzner.defaultLabels + mapOf("foo" to "bar"))
             assertSoftly(networkProvisioner.diff(resourceWithNewLabel, TEST_PROVISIONER_CONTEXT).diffData()) {
@@ -92,7 +89,6 @@ class HetznerNetworkProvisionerTest {
                 .data
                 .name shouldBe name
 
-            // update delete protection
             val resourceWithNewDeleteProtection =
                 HetznerNetwork(name, "10.0.0.0/8", protected = false, labels = hetzner.defaultLabels)
             assertSoftly(

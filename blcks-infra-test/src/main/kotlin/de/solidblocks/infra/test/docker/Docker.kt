@@ -222,9 +222,7 @@ class DockerCommandBuilder(
             .pullImageCmd(image.toString())
             .exec(
                 object : PullImageResultCallback() {
-                    override fun onNext(item: PullResponseItem?) {
-                        // print("*")
-                    }
+                    override fun onNext(item: PullResponseItem?) {}
                 },
             ).awaitCompletion(dockerPullTimeout.inWholeSeconds, TimeUnit.SECONDS)
     }

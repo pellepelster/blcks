@@ -42,14 +42,12 @@ class HetznerSSHKeyProvisionerTest {
         val provisioner = HetznerSSHKeyProvisioner(System.getenv("HCLOUD_TOKEN"))
 
         runBlocking {
-            // before create
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
             assertSoftly(provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.missing
                 it.changes.shouldBeEmpty()
             }
 
-            // create
             provisioner
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<HetznerSSHKeyRuntime>>()
@@ -85,7 +83,6 @@ class HetznerSSHKeyProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // add new label
             val resourceWithNewLabel =
                 HetznerSSHKey(
                     name,
@@ -93,7 +90,6 @@ class HetznerSSHKeyProvisionerTest {
                     hetzner.defaultLabels + mapOf("foo" to "bar"),
                 )
 
-            // diff should show missing new label
             assertSoftly(provisioner.diff(resourceWithNewLabel, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.has_changes
                 it.changes shouldHaveSize 1
@@ -111,7 +107,6 @@ class HetznerSSHKeyProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // update labels
             val resourceWithUpdatedLabel =
                 HetznerSSHKey(
                     name,
@@ -137,7 +132,6 @@ class HetznerSSHKeyProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // delete
             provisioner.destroy(resourceWithUpdatedLabel.asLookup(), TEST_PROVISIONER_CONTEXT)
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
         }
