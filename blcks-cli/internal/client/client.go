@@ -68,7 +68,7 @@ func Error(err error, response *http.Response) error {
 
 	if response != nil {
 		if response.StatusCode == http.StatusUnauthorized {
-			return fmt.Errorf("not signed in, run `blcks login`%s", detail)
+			return fmt.Errorf("not signed in, run `blcks auth login`%s", detail)
 		}
 		return fmt.Errorf("%s%s", response.Status, detail)
 	}

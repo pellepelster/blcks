@@ -10,7 +10,7 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/output"
 )
 
-// domainTable is how `domain list` prints one domain.
+// domainTable is how `domains list` prints one domain.
 var domainTable = output.Table[api.DomainResponse]{
 	{Header: "name", Value: func(item api.DomainResponse) string { return item.Name }},
 	{Header: "resource id", Value: func(item api.DomainResponse) string { return item.ResourceId }},
@@ -19,7 +19,7 @@ var domainTable = output.Table[api.DomainResponse]{
 	{Header: "created", Value: func(item api.DomainResponse) string { return output.Time(item.Created) }},
 }
 
-// domainFields is how `domain get` prints one domain in text format.
+// domainFields is how `domains get` prints one domain in text format.
 func domainFields(item *api.DomainResponse) []output.Field {
 	return []output.Field{
 		{Label: "name", Value: item.Name},
@@ -32,9 +32,9 @@ func domainFields(item *api.DomainResponse) []output.Field {
 	}
 }
 
-func newDomainCommand(opts *options) *cobra.Command {
+func newDomainsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "domain",
+		Use:   "domains",
 		Short: "Read the domains of this tenant",
 	}
 	command.AddCommand(newDomainListCommand(opts), newDomainGetCommand(opts))

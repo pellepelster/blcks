@@ -16,7 +16,7 @@ data class DeviceAuthorization(
 )
 
 /**
- * The OAuth 2.0 device authorization grant `blcks login` performs, driven from the test.
+ * The OAuth 2.0 device authorization grant `blcks auth login` performs, driven from the test.
  *
  * The same four steps the CLI takes, in order and against the same endpoints: read the discovery
  * document, ask for a device code, poll while a person approves it, then call the API. Doing them
@@ -40,7 +40,7 @@ class CliLogin(
         )
     }
 
-    /** Asks for a device code, the way the CLI does when `blcks login` starts. */
+    /** Asks for a device code, the way the CLI does when `blcks auth login` starts. */
     fun authorize(): DeviceAuthorization {
         val response = postForm(endpoints.device, mapOf("client_id" to clientId, "scope" to "openid"))
         val body = mapper.readTree(response.body())

@@ -11,7 +11,7 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/output"
 )
 
-// serviceTable is how `service list` prints one service.
+// serviceTable is how `services list` prints one service.
 var serviceTable = output.Table[api.ServiceResponse]{
 	{Header: "name", Value: func(item api.ServiceResponse) string { return item.Name }},
 	{Header: "resource id", Value: func(item api.ServiceResponse) string { return item.ResourceId }},
@@ -21,7 +21,7 @@ var serviceTable = output.Table[api.ServiceResponse]{
 	{Header: "created", Value: func(item api.ServiceResponse) string { return output.Time(item.Created) }},
 }
 
-// serviceFields is how `service get` prints one service in text format.
+// serviceFields is how `services get` prints one service in text format.
 //
 // The status of a service is constant, so what a reader wants is what each environment it runs in
 // reports. That is one line per environment, named by the environment, the way the console shows
@@ -55,9 +55,9 @@ type serviceListOptions struct {
 	serviceType string
 }
 
-func newServiceCommand(opts *options) *cobra.Command {
+func newServicesCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "service",
+		Use:   "services",
 		Short: "Read the services of this tenant",
 	}
 	command.AddCommand(newServiceListCommand(opts), newServiceGetCommand(opts))

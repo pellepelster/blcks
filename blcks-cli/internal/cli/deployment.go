@@ -12,7 +12,7 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/output"
 )
 
-// deploymentTable is how `deployment list` prints one deployment.
+// deploymentTable is how `deployments list` prints one deployment.
 //
 // A deployment has no name: it is one rollout of one service into one environment, so what names
 // it to a person is that triple, and what names it to a machine is its resource id. Both are
@@ -28,7 +28,7 @@ var deploymentTable = output.Table[api.DeploymentResponse]{
 	{Header: "created", Value: func(item api.DeploymentResponse) string { return output.Time(item.Created) }},
 }
 
-// deploymentFields is how `deployment get` prints one deployment in text format.
+// deploymentFields is how `deployments get` prints one deployment in text format.
 func deploymentFields(item *api.DeploymentResponse) []output.Field {
 	return []output.Field{
 		{Label: "resource id", Value: item.ResourceId},
@@ -62,7 +62,7 @@ type deploymentListOptions struct {
 	environment string
 }
 
-// deploymentSelector is how `deployment get` names one rollout.
+// deploymentSelector is how `deployments get` names one rollout.
 //
 // A deployment has no name, so there is no --name: either the resource id, or the service and the
 // environment that hold one rollout between them. Without a version that is the rollout the
@@ -74,9 +74,9 @@ type deploymentSelector struct {
 	version     int32
 }
 
-func newDeploymentCommand(opts *options) *cobra.Command {
+func newDeploymentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "deployment",
+		Use:   "deployments",
 		Short: "Read the deployments of this tenant",
 	}
 	command.AddCommand(newDeploymentListCommand(opts), newDeploymentGetCommand(opts))
