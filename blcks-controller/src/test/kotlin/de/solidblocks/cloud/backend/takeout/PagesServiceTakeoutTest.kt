@@ -24,6 +24,7 @@ import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.manifest
+import de.solidblocks.cloud.controller.services.pages.PageBucketResolver
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
@@ -87,9 +88,9 @@ class PagesServiceTakeoutTest {
     private val service =
         PagesService(
             mock(CaddyProxyManager::class.java),
-            serviceService,
+            // no Spring context, so no cache: every resolve walks the stubs
+            PageBucketResolver(serviceService, environmentService, tenantService),
             environmentService,
-            tenantService,
             mock(SecretService::class.java),
             mock(DomainService::class.java),
             storage,

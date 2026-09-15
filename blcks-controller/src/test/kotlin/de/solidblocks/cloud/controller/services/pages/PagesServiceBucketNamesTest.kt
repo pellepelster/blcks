@@ -18,6 +18,7 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.cloud.model.tenants.TenantsRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -108,6 +109,25 @@ class PagesServiceBucketNamesTest
             pagesService
                 .pageForBucket(PagesService.bucket(other.name.name, "mine", "site"))!!
                 .service.resourceGroup.tenant.id shouldBe other.id
+        }
+
+        /**
+         * The answer is kept in memory after the first resolve (see [PageBucketResolver]), and a
+         * kept answer must not outlive the page: the S3 API would place a publish below a deleted
+         * page rather than answer NoSuchBucket.
+         */
+        @Test
+        fun `the bucket of a deleted page stops resolving`() {
+            val tenant = provisionTenant()
+            val environment = defaultEnvironmentName(tenant)
+            val page = createPage(serviceService, tenant, "my-site")
+            val bucket = PagesService.bucket(tenant.name.name, environment, "my-site")
+
+            pagesService.pageForBucket(bucket)!!.service.id shouldBe page.id
+
+            serviceService.delete(page.id, adminPermissions()) shouldBe true
+
+            pagesService.pageForBucket(bucket).shouldBeNull()
         }
 
         @Test

@@ -42,6 +42,14 @@ class CacheConfiguration {
                     // kept (see `DeploymentInstanceCache`), so an entry is a pair of ids and a
                     // true, and the estate decides how many there are.
                     cache(DEPLOYMENT_INSTANCES, Duration.ofMinutes(10), maximumSize = 10_000),
+                    // The page a bucket name stands for, asked three times by every S3 request and
+                    // answered from the database with a tenant lookup and two listings per dash in
+                    // the name. Only a name that stands for one page is kept (see
+                    // `PageBucketResolver`), the names never change, and the delete of a page drops
+                    // the entries, so the lifetime only bounds how long an entry outlives the purge
+                    // of a tenant, whose keys are gone by then. There is one entry per page and
+                    // environment it was published to.
+                    cache(PAGE_BUCKETS, Duration.ofMinutes(5), maximumSize = 10_000),
                 ),
             )
         }
@@ -68,5 +76,8 @@ class CacheConfiguration {
 
         /** Which machines a deployment runs on, keyed by the deployment and the server. */
         const val DEPLOYMENT_INSTANCES = "deployment-instances"
+
+        /** The page and environment a bucket name stands for, keyed by the bucket name. */
+        const val PAGE_BUCKETS = "page-buckets"
     }
 }
