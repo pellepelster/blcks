@@ -1,7 +1,8 @@
 # blcks-cli
 
-The connect CLI. It opens a local port that reaches a service on the machine of its
-deployment, through a WireGuard tunnel that the CLI runs in its own process.
+The blcks CLI. It reads what a tenant has, and it opens a local port that reaches a
+service on the machine of its deployment, through a WireGuard tunnel that the CLI runs in
+its own process.
 
 There is no network interface, no route and no root. The tunnel is wired to a userspace
 network stack, and the CLI dials that stack instead of the operating system. Two
@@ -12,6 +13,7 @@ its own stack. And no other program on the machine can reach the far side.
 
 ```
 blcks login
+blcks environment list
 blcks connect postgres-1
 ```
 
@@ -23,6 +25,53 @@ public half goes to the controller. Do not copy this directory to a second machi
 peers with one key confuse the endpoint that the server records for the peer, and then
 neither connection works. Run `blcks connect` on the second machine instead, which makes
 a device of its own.
+
+## Read what you have
+
+Four things have a `list` command and a `get` command: `environment`, `service`,
+`deployment` and `domain`.
+
+```
+blcks environment list
+blcks service list --type pages
+blcks deployment list --active
+blcks domain list
+```
+
+`get` reads one thing. Give it a `--name` or a `--resource-id`, but not both:
+
+```
+blcks service get --name website
+blcks domain get --resource-id ph7k2m4x9q1c
+```
+
+A deployment has no name, because it is one rollout of one service into one environment.
+Thus `deployment get` takes its resource id, or the service and the environment that hold
+it. Without `--version` you get the rollout that the service runs now:
+
+```
+blcks deployment get --service website --environment default
+blcks deployment get --service website --environment default --version 3
+blcks deployment get --resource-id d4n8r2w6y1jf
+```
+
+The CLI finds a name or a resource id in the list that it reads, because the API speaks
+only in ids. If it does not find the name, it tells you the names that are there.
+
+### Format
+
+`--format` tells a command how to write its answer. It is `text` if you do not set it,
+which writes columns for a `list` and one line for each field for a `get`. Set it to
+`json` to get the answer of the API: an array for a `list`, an object for a `get`.
+
+```
+blcks service list --format json | jq -r '.[] | select(.health != "healthy") | .name'
+```
+
+The answer goes to stdout. All other text, such as a note, a warning or an error, goes to
+stderr. Thus you can send the answer to a different program, and you continue to see the
+messages. An empty list writes nothing to stdout in the `text` format, and `[]` in the
+`json` format.
 
 ## Which blcks
 
@@ -79,4 +128,5 @@ a `.exe` extension.
 | `internal/tunnel` | the userspace WireGuard peer and its network stack              |
 | `internal/forward`| the local listener, and the copying between the two sides       |
 | `internal/ports`  | which exported port a connection forwards to                    |
+| `internal/output` | how a command writes its answer: the columns, and the json      |
 | `internal/cli`    | the commands                                                    |

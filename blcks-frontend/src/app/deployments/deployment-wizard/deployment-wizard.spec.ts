@@ -29,6 +29,7 @@ describe('DeploymentWizard', () => {
 
   const service: ServiceResponse = {
     id: 'svc1',
+    resourceId: 'svc1aaaaaaaa',
     name: 'alpha',
     type: 'docker',
     capabilities: {
