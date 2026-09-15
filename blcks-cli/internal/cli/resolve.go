@@ -49,6 +49,10 @@ type selector struct {
 	resourceID string
 }
 
+// empty reports whether the selector names nothing, which is what an optional one holds when it
+// was left out.
+func (s selector) empty() bool { return s.name == "" && s.resourceID == "" }
+
 // String is what an error calls the selector, so the reader sees what was looked for.
 func (s selector) String() string {
 	if s.resourceID != "" {
@@ -102,15 +106,32 @@ func addSelectorFlags(command *cobra.Command, want *selector, kind string) {
 	addSelectorFlagsNamed(command, want, kind, "name", "resource-id")
 }
 
-// addSelectorFlagsNamed is [addSelectorFlags] under flag names of its own. A command that names
-// two entities cannot put both on --name, so the second one says which entity it selects.
+// addSelectorFlagsNamed is [addSelectorFlags] under flag names of its own.
+//
+// A command that names two entities cannot put both on --name, and half-naming them would leave
+// a reader working out which of the two the bare --name meant. So a command that selects more
+// than one thing names every one of them: --service-name and --env-name, never --name and
+// --env-name.
 func addSelectorFlagsNamed(command *cobra.Command, want *selector, kind, nameFlag, resourceIDFlag string) {
+	declareSelectorFlags(command, want, kind, nameFlag, resourceIDFlag)
+	command.MarkFlagsOneRequired(nameFlag, resourceIDFlag)
+}
+
+// declareSelectorFlags is [addSelectorFlagsNamed] without requiring that one of the two is given,
+// for an entity a command may be told nothing about: a filter that is left out keeps everything,
+// and `deployments get` names a rollout either by its own resource id or by the pair that holds
+// it, so the pair is not always there. [selector.empty] is how such a caller tells.
+func declareSelectorFlags(command *cobra.Command, want *selector, kind, nameFlag, resourceIDFlag string, usage ...string) {
+	name, resourceID := "The name of the "+kind, "The resource id of the "+kind
+	if len(usage) == 2 {
+		name, resourceID = usage[0], usage[1]
+	}
+
 	flags := command.Flags()
-	flags.StringVar(&want.name, nameFlag, "", "The name of the "+kind)
-	flags.StringVar(&want.resourceID, resourceIDFlag, "", "The resource id of the "+kind)
+	flags.StringVar(&want.name, nameFlag, "", name)
+	flags.StringVar(&want.resourceID, resourceIDFlag, "", resourceID)
 
 	command.MarkFlagsMutuallyExclusive(nameFlag, resourceIDFlag)
-	command.MarkFlagsOneRequired(nameFlag, resourceIDFlag)
 }
 
 // renderList prints the rows of a list command.

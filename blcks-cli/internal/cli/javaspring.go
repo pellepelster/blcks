@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -10,6 +14,7 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/api"
 	"github.com/pellepelster/blcks/blcks-cli/internal/client"
 	"github.com/pellepelster/blcks/blcks-cli/internal/output"
+	"github.com/pellepelster/blcks/blcks-cli/internal/progress"
 )
 
 // javaSpringType is the service type these commands act on. A service of another type is refused
@@ -46,8 +51,16 @@ func newJavaSpringCommand(opts *options) *cobra.Command {
 	return command
 }
 
+// uploadOptions is what `upload-artifact` was told beside which service it uploads to.
+type uploadOptions struct {
+	// noProgress turns the bar off on a terminal that has one. A bar is drawn only on a
+	// terminal anyway, so this is for a person who wants their terminal quiet.
+	noProgress bool
+}
+
 func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 	want := &selector{}
+	uploadOpts := &uploadOptions{}
 
 	command := &cobra.Command{
 		Use:   "upload-artifact <file>",
@@ -92,15 +105,13 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 				return fmt.Errorf("%s is a directory, not an archive", args[0])
 			}
 
-			artifact, httpResponse, err := session.api(ctx).ArtifactsControllerAPI.
-				UploadServiceArtifact(ctx, found.Id, javaSpringJarArtifact).
-				File(file).
-				Execute()
+			messages := cmd.ErrOrStderr()
+
+			artifact, err := upload(ctx, session, found.Id, file, info.Size(), progressBar(messages, uploadOpts, info))
 			if err != nil {
-				return client.Error(err, httpResponse)
+				return err
 			}
 
-			messages := cmd.ErrOrStderr()
 			fmt.Fprintf(messages, "uploaded %s to service %s as generation %d\n",
 				artifact.Filename, found.Name, artifact.Generation)
 
@@ -124,5 +135,52 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 	}
 
 	addSelectorFlags(command, want, "service")
+	command.Flags().BoolVar(&uploadOpts.noProgress, "no-progress", false, "Do not draw the progress bar")
+
 	return command
+}
+
+// progressBar is the bar this upload draws, or nothing.
+//
+// Nothing when the person asked for nothing, and nothing when what a bar would be drawn on is
+// not a terminal: a pipe or a build log would be left holding every frame of the animation,
+// and the notes the command prints already say what happened.
+func progressBar(messages io.Writer, uploadOpts *uploadOptions, info os.FileInfo) *progress.Bar {
+	if uploadOpts.noProgress || !progress.IsTerminal(messages) {
+		return nil
+	}
+	return progress.New(messages, info.Size(), filepath.Base(info.Name()))
+}
+
+// upload streams the archive to the service and answers the generation it was stored as.
+//
+// The bar ends before anything else is printed, whether the upload finished or failed, so a
+// message never lands on the half-drawn line.
+func upload(
+	ctx context.Context,
+	session *session,
+	serviceID string,
+	file *os.File,
+	size int64,
+	bar *progress.Bar,
+) (*api.ArtifactResponse, error) {
+	defer bar.Done()
+
+	body, _, err := session.uploader(ctx).Upload(
+		ctx,
+		fmt.Sprintf("/api/v1/services/%s/artifacts/%s", serviceID, javaSpringJarArtifact),
+		"file",
+		file,
+		size,
+		bar.Wrap(file),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	var artifact api.ArtifactResponse
+	if err := json.Unmarshal(body, &artifact); err != nil {
+		return nil, fmt.Errorf("the upload was stored but its answer could not be read: %w", err)
+	}
+	return &artifact, nil
 }

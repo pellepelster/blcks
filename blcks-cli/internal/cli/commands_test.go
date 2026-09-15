@@ -36,10 +36,19 @@ type fakeBackend struct {
 	// bodies is what a command sent, by path. An upload is kept whole, so a test can look for
 	// the file that should be in it.
 	bodies map[string]string
+
+	// lengths is what a request said it would send, by path. A body that is streamed declares
+	// its length; one that is chunked says -1.
+	lengths map[string]int64
 }
 
 func newBackend(routes map[string]route) *fakeBackend {
-	return &fakeBackend{routes: routes, queries: map[string]url.Values{}, bodies: map[string]string{}}
+	return &fakeBackend{
+		routes:  routes,
+		queries: map[string]url.Values{},
+		bodies:  map[string]string{},
+		lengths: map[string]int64{},
+	}
 }
 
 func (b *fakeBackend) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -48,6 +57,7 @@ func (b *fakeBackend) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 	if request.Body != nil {
 		if body, err := io.ReadAll(request.Body); err == nil && len(body) > 0 {
 			b.bodies[request.URL.Path] = string(body)
+			b.lengths[request.URL.Path] = request.ContentLength
 		}
 	}
 
@@ -319,9 +329,10 @@ func TestDeploymentGetTakesTheRolloutRunningNow(t *testing.T) {
 			}
 		},
 		"/api/v1/deployments/id-3": static(aDeployment("id-3", "cccc33334444", "site", "default", 3)),
+		"/api/v1/environments":     static([]api.EnvironmentResponse{anEnvironment("default", "ddddeeeeffff")}),
 	})
 
-	stdout, _, err := run(t, backend, "deployments", "get", "--service", "site", "--environment", "default")
+	stdout, _, err := run(t, backend, "deployments", "get", "--service-name", "site", "--env-name", "default")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,10 +359,11 @@ func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
 		}),
 		"/api/v1/deployments":      static(history),
 		"/api/v1/deployments/id-2": static(aDeployment("id-2", "bbbb22223333", "site", "default", 2)),
+		"/api/v1/environments":     static([]api.EnvironmentResponse{anEnvironment("default", "ddddeeeeffff")}),
 	})
 
 	stdout, _, err := run(t, backend,
-		"deployments", "get", "--service", "site", "--environment", "default", "--version", "2")
+		"deployments", "get", "--service-name", "site", "--env-name", "default", "--version", "2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +376,7 @@ func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
 
 	// A version the service never had is a failure that names the service and the environment.
 	_, _, err = run(t, backend,
-		"deployments", "get", "--service", "site", "--environment", "default", "--version", "9")
+		"deployments", "get", "--service-name", "site", "--env-name", "default", "--version", "9")
 	if err == nil {
 		t.Fatal("an unknown version should fail")
 	}
@@ -616,7 +628,7 @@ func TestServiceDeployNamesTheServiceTheEnvironmentAndTheServerType(t *testing.T
 	})
 
 	stdout, stderr, err := run(t, backend,
-		"services", "deploy", "--name", "app", "--env-name", "default", "--server-type", "small")
+		"services", "deploy", "--service-name", "app", "--env-name", "default", "--server-type", "small")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -656,7 +668,7 @@ func TestServiceDeployLeavesOutAServerTypeItWasNotGiven(t *testing.T) {
 	})
 
 	if _, _, err := run(t, backend,
-		"services", "deploy", "--resource-id", "aaaabbbbcccc", "--env-resource-id", "ddddeeeeffff"); err != nil {
+		"services", "deploy", "--service-resource-id", "aaaabbbbcccc", "--env-resource-id", "ddddeeeeffff"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -677,14 +689,201 @@ func TestServiceDeployLeavesOutAServerTypeItWasNotGiven(t *testing.T) {
 func TestServiceDeployNeedsBothAServiceAndAnEnvironment(t *testing.T) {
 	backend := newBackend(map[string]route{})
 
-	if _, _, err := run(t, backend, "services", "deploy", "--name", "app"); err == nil {
+	if _, _, err := run(t, backend, "services", "deploy", "--service-name", "app"); err == nil {
 		t.Error("a deploy without an environment should fail")
 	}
 	if _, _, err := run(t, backend, "services", "deploy", "--env-name", "default"); err == nil {
 		t.Error("a deploy without a service should fail")
 	}
 	if _, _, err := run(t, backend,
-		"services", "deploy", "--name", "app", "--resource-id", "b", "--env-name", "default"); err == nil {
+		"services", "deploy", "--service-name", "app", "--service-resource-id", "b", "--env-name", "default"); err == nil {
 		t.Error("a deploy naming the service twice should fail")
+	}
+}
+
+// The upload is streamed rather than buffered, which is what makes a progress bar mean
+// anything. The request therefore has to declare its length: a chunked body is one a proxy may
+// buffer whole, and one no bar can be drawn against.
+func TestJavaSpringUploadArtifactStreamsWithADeclaredLength(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+		"/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact: static(anArtifact(1, "app.jar")),
+		"/api/v1/services/java-spring/id-of-app":                        static(aJavaSpringService("app")),
+	})
+
+	archive := anArchive(t, "app.jar")
+	if _, _, err := run(t, backend, "java-spring", "upload-artifact", archive, "--name", "app"); err != nil {
+		t.Fatal(err)
+	}
+
+	path := "/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact
+	body := backend.bodies[path]
+
+	if declared := backend.lengths[path]; declared != int64(len(body)) {
+		t.Errorf("the request should declare what it sends, declared %d and sent %d", declared, len(body))
+	}
+	// the framing is built by hand now, so the whole of it is worth asserting
+	if !strings.Contains(body, `name="file"; filename="app.jar"`) {
+		t.Errorf("the part should name the field and the file, got %q", body)
+	}
+	if !strings.Contains(body, "the-jar-bytes") {
+		t.Errorf("the file should be in the upload, got %q", body)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(body), "--") {
+		t.Errorf("the body should be closed by its boundary, got %q", body)
+	}
+}
+
+// Nothing is drawn where a bar cannot be: what a test, a pipe or a build log gets is the notes
+// alone, on stderr, with no carriage returns in them.
+func TestJavaSpringUploadArtifactDrawsNoBarWithoutATerminal(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+		"/api/v1/services/id-of-app/artifacts/" + javaSpringJarArtifact: static(anArtifact(1, "app.jar")),
+		"/api/v1/services/java-spring/id-of-app":                        static(aJavaSpringService("app")),
+	})
+
+	_, stderr, err := run(t, backend, "java-spring", "upload-artifact", anArchive(t, "app.jar"), "--name", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stderr, "\r") {
+		t.Errorf("a bar should not be drawn where there is no terminal, got %q", stderr)
+	}
+}
+
+func aServerType(name string, cpus int32, memory, diskSize int64) api.ServerTypeResponse {
+	return api.ServerTypeResponse{
+		Id:           "id-of-" + name,
+		Name:         name,
+		ProviderName: "libvirt-local",
+		ProviderType: "libvirt",
+		Cpus:         cpus,
+		Memory:       memory,
+		DiskSize:     diskSize,
+		DiskType:     "ssd",
+	}
+}
+
+func TestServerTypesListPrintsWhatCanBeDeployedOnto(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/server-types": static([]api.ServerTypeResponse{
+			aServerType("small", 2, 2048, 8),
+			aServerType("large", 4, 4096, 16),
+		}),
+	})
+
+	stdout, stderr, err := run(t, backend, "server-types", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"small", "large", "libvirt-local", "2 GB", "8 GB SSD"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("want %q in the answer, got %q", want, stdout)
+		}
+	}
+	if stderr != "" {
+		t.Errorf("want nothing on stderr, got %q", stderr)
+	}
+}
+
+func TestServerTypesListAnswersTheApiInJson(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/server-types": static([]api.ServerTypeResponse{aServerType("small", 2, 2048, 8)}),
+	})
+
+	stdout, _, err := run(t, backend, "server-types", "list", "--format", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var answer []api.ServerTypeResponse
+	if err := json.Unmarshal([]byte(stdout), &answer); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer) != 1 || answer[0].Id != "id-of-small" {
+		t.Errorf("the json should be the response of the api, got %q", stdout)
+	}
+}
+
+// Three entities meet in `deployments get`, so each is named in full. Half a pair selects no
+// rollout at all, which cobra cannot say across two pairs of flags.
+func TestDeploymentGetNeedsTheWholePair(t *testing.T) {
+	backend := newBackend(map[string]route{})
+
+	if _, _, err := run(t, backend, "deployments", "get", "--service-name", "site"); err == nil {
+		t.Error("a service without an environment should fail")
+	}
+	if _, _, err := run(t, backend, "deployments", "get", "--env-name", "default"); err == nil {
+		t.Error("an environment without a service should fail")
+	}
+	// the deployment's own resource id is the other way in, and takes neither of the pair
+	if _, _, err := run(t, backend,
+		"deployments", "get", "--resource-id", "aaaa11112222", "--env-name", "default"); err == nil {
+		t.Error("a resource id mixed with the pair should fail")
+	}
+	if _, _, err := run(t, backend,
+		"deployments", "get", "--service-name", "site", "--service-resource-id", "aaaa"); err == nil {
+		t.Error("naming the service twice should fail")
+	}
+}
+
+// Either way of naming an entity reaches the same rollout, because what is matched is the id it
+// resolved to and not the name that was typed.
+func TestDeploymentGetTakesThePairByResourceID(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("site", "aaaabbbbcccc", "pages")},
+			Total: 1,
+		}),
+		"/api/v1/environments": static([]api.EnvironmentResponse{anEnvironment("default", "ddddeeeeffff")}),
+		"/api/v1/deployments": static(api.PagedResponseDeploymentResponse{
+			Items: []api.DeploymentResponse{aDeployment("id-3", "cccc33334444", "site", "default", 3)},
+			Total: 1,
+		}),
+		"/api/v1/deployments/id-3": static(aDeployment("id-3", "cccc33334444", "site", "default", 3)),
+	})
+
+	stdout, _, err := run(t, backend, "deployments", "get",
+		"--service-resource-id", "aaaabbbbcccc", "--env-resource-id", "ddddeeeeffff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "cccc33334444") {
+		t.Errorf("unexpected answer %q", stdout)
+	}
+}
+
+func TestDeploymentListFiltersByTheEnvironmentItWasGiven(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/environments": static([]api.EnvironmentResponse{
+			anEnvironment("default", "ddddeeeeffff"),
+			anEnvironment("staging", "111122223333"),
+		}),
+		"/api/v1/deployments": static(api.PagedResponseDeploymentResponse{
+			Items: []api.DeploymentResponse{
+				aDeployment("id-1", "aaaa11112222", "site", "default", 1),
+				aDeployment("id-2", "bbbb22223333", "site", "staging", 1),
+			},
+			Total: 2,
+		}),
+	})
+
+	stdout, _, err := run(t, backend, "deployments", "list", "--env-resource-id", "111122223333")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "bbbb22223333") {
+		t.Errorf("the rollout into that environment should be kept, got %q", stdout)
+	}
+	if strings.Contains(stdout, "aaaa11112222") {
+		t.Errorf("the rollout into another environment should be dropped, got %q", stdout)
 	}
 }

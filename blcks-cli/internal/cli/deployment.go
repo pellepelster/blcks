@@ -56,10 +56,12 @@ func deploymentServer(item api.DeploymentResponse) string {
 	return item.Server.Name
 }
 
+// deploymentListOptions is what `deployments list` was told to keep. Both entities are named in
+// full, the way `deployments get` and `services deploy` name theirs.
 type deploymentListOptions struct {
 	active      bool
-	service     string
-	environment string
+	service     selector
+	environment selector
 }
 
 // deploymentSelector is how `deployments get` names one rollout.
@@ -67,10 +69,15 @@ type deploymentListOptions struct {
 // A deployment has no name, so there is no --name: either the resource id, or the service and the
 // environment that hold one rollout between them. Without a version that is the rollout the
 // service runs now, which is what a person asking about a deployment nearly always means.
+//
+// The service and the environment are each named in full - --service-name, --env-resource-id and
+// so on - because three entities meet in this one command and a bare --name would leave a reader
+// working out which of them it meant. The plain --resource-id is the deployment's own, the thing
+// the command gets.
 type deploymentSelector struct {
 	resourceID  string
-	service     string
-	environment string
+	service     selector
+	environment selector
 	version     int32
 }
 
@@ -101,8 +108,8 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 			}
 
 			var serviceID string
-			if listOpts.service != "" {
-				service, err := resolveService(ctx, session, selector{name: listOpts.service})
+			if !listOpts.service.empty() {
+				service, err := resolveService(ctx, session, listOpts.service)
 				if err != nil {
 					return err
 				}
@@ -114,18 +121,25 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 				return err
 			}
 
-			if listOpts.environment != "" {
-				deployments = keepEnvironment(deployments, listOpts.environment)
+			if !listOpts.environment.empty() {
+				environmentID, err := resolveEnvironmentID(ctx, session, listOpts.environment)
+				if err != nil {
+					return err
+				}
+				deployments = keepEnvironment(deployments, environmentID)
 			}
 
 			return renderList(cmd, session.format, deploymentTable, deployments, "deployments")
 		},
 	}
 
-	flags := command.Flags()
-	flags.BoolVar(&listOpts.active, "active", false, "Keep only what each service runs now")
-	flags.StringVar(&listOpts.service, "service", "", "Keep only the rollouts of one service, by name")
-	flags.StringVarP(&listOpts.environment, "environment", "e", "", "Keep only the rollouts into one environment, by name")
+	command.Flags().BoolVar(&listOpts.active, "active", false, "Keep only what each service runs now")
+	declareSelectorFlags(command, &listOpts.service, "service", "service-name", "service-resource-id",
+		"Keep only the rollouts of the service with this name",
+		"Keep only the rollouts of the service with this resource id")
+	declareSelectorFlags(command, &listOpts.environment, "environment", "env-name", "env-resource-id",
+		"Keep only the rollouts into the environment with this name",
+		"Keep only the rollouts into the environment with this resource id")
 
 	return command
 }
@@ -148,6 +162,12 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 				return err
 			}
 
+			// A rollout is one service in one environment, so half the pair selects nothing.
+			// Cobra can require two flags together but not two pairs, so this is said here.
+			if want.resourceID == "" && want.environment.empty() {
+				return fmt.Errorf("naming the service needs the environment too, by --env-name or --env-resource-id")
+			}
+
 			id, err := resolveDeploymentID(ctx, session, *want)
 			if err != nil {
 				return err
@@ -166,16 +186,15 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 
 	flags := command.Flags()
 	flags.StringVar(&want.resourceID, "resource-id", "", "The resource id of the deployment")
-	flags.StringVar(&want.service, "service", "", "The service the rollout belongs to, by name")
-	flags.StringVarP(&want.environment, "environment", "e", "", "The environment the rollout went into, by name")
 	flags.Int32Var(&want.version, "version", 0, "Which rollout of that service into that environment (default the one running now)")
+	declareSelectorFlags(command, &want.service, "service", "service-name", "service-resource-id")
+	declareSelectorFlags(command, &want.environment, "environment", "env-name", "env-resource-id")
 
-	// Either the resource id, or the service and the environment together; never a mix of the two.
-	command.MarkFlagsMutuallyExclusive("resource-id", "service")
-	command.MarkFlagsMutuallyExclusive("resource-id", "environment")
-	command.MarkFlagsMutuallyExclusive("resource-id", "version")
-	command.MarkFlagsOneRequired("resource-id", "service")
-	command.MarkFlagsRequiredTogether("service", "environment")
+	// Either the deployment's own resource id, or the pair that holds it; never a mix of the two.
+	for _, flag := range []string{"service-name", "service-resource-id", "env-name", "env-resource-id", "version"} {
+		command.MarkFlagsMutuallyExclusive("resource-id", flag)
+	}
+	command.MarkFlagsOneRequired("resource-id", "service-name", "service-resource-id")
 
 	return command
 }
@@ -205,12 +224,14 @@ func listDeployments(ctx context.Context, session *session, activeOnly bool, ser
 	})
 }
 
-// keepEnvironment narrows a list to one environment. The endpoint has no environment parameter, so
-// this happens here; every page is read first, so the result is the whole list either way.
-func keepEnvironment(deployments []api.DeploymentResponse, environment string) []api.DeploymentResponse {
+// keepEnvironment narrows a list to one environment, by the id it was resolved to rather than by
+// the name that was typed - so a rollout is kept whichever way its environment was named. The
+// endpoint has no environment parameter, so this happens here; every page is read first, so the
+// result is the whole list either way.
+func keepEnvironment(deployments []api.DeploymentResponse, environmentID string) []api.DeploymentResponse {
 	kept := make([]api.DeploymentResponse, 0, len(deployments))
 	for _, deployment := range deployments {
-		if deployment.Environment.Name == environment {
+		if deployment.Environment.Id == environmentID {
 			kept = append(kept, deployment)
 		}
 	}
@@ -237,7 +258,12 @@ func resolveDeploymentID(ctx context.Context, session *session, want deploymentS
 		return found.Id, nil
 	}
 
-	service, err := resolveService(ctx, session, selector{name: want.service})
+	service, err := resolveService(ctx, session, want.service)
+	if err != nil {
+		return "", err
+	}
+
+	environmentID, err := resolveEnvironmentID(ctx, session, want.environment)
 	if err != nil {
 		return "", err
 	}
@@ -250,7 +276,7 @@ func resolveDeploymentID(ctx context.Context, session *session, want deploymentS
 	}
 
 	for _, deployment := range deployments {
-		if deployment.Environment.Name != want.environment {
+		if deployment.Environment.Id != environmentID {
 			continue
 		}
 		if want.version != 0 && deployment.Version != want.version {
@@ -259,9 +285,11 @@ func resolveDeploymentID(ctx context.Context, session *session, want deploymentS
 		return deployment.Id, nil
 	}
 
+	// Named by what was typed rather than by the ids they were resolved to, so the reader sees
+	// what they asked for.
 	if want.version != 0 {
-		return "", fmt.Errorf("service %q has no version %d in environment %q",
-			want.service, want.version, want.environment)
+		return "", fmt.Errorf("service %q has no version %d in the environment with %s",
+			service.Name, want.version, want.environment)
 	}
-	return "", fmt.Errorf("service %q runs nothing in environment %q", want.service, want.environment)
+	return "", fmt.Errorf("service %q runs nothing in the environment with %s", service.Name, want.environment)
 }
