@@ -228,7 +228,7 @@ export const en = {
   },
   cli: {
     title: 'CLI',
-    subtitle: 'the command line tool that connects your machine to a running service',
+    subtitle: 'Command line tooling to interact with blcks',
     /** What the tool is for, before the reader decides to download it. */
     intro:
       'The CLI opens a port on your machine and sends what it receives through a tunnel to the machine the service runs on. Download the binary for your machine, install it, and log in with it.',
