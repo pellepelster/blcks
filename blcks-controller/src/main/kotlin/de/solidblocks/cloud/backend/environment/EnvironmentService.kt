@@ -286,8 +286,10 @@ class EnvironmentService(
      * the same name, which the provisioner cannot tell apart.
      *
      * The machines are not here. Each server reconciles its own group and refers to the subnet by a
-     * lookup, so a machine applied before this group is applied fails that lookup and the next
-     * reconcile cycle recovers from it.
+     * lookup, so a machine applied before this group is applied would fail that lookup. The first
+     * server of an environment is always in that position - it is what puts the network in this
+     * group in the first place - so [de.solidblocks.cloud.backend.server.ServerApplyJob] gates on
+     * the environment's status and lets this group go first.
      */
     fun createResourceGroup(environment: EnvironmentEntity): ResourceGroup {
         val providers =

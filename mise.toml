@@ -840,6 +840,34 @@ if missing CX23 "$server_types"; then
 fi
 '''
 
+[tasks."env:prod:seed"]
+description = "Register the aws and hetzner-cloud providers and their server types in the prod environment"
+env = {
+    BLCKS_HCLOUD_API_TOKEN = "{{ exec(command='pass-secret hetzner/blcks/prod/hcloud_api_token') }}",
+    AWS_ACCESS_KEY_ID = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/access_key') }}",
+    AWS_SECRET_ACCESS_KEY = "{{ exec(command='pass-secret aws/pelle/blcks-prod/admin/secret_access_key') }}" }
+run = '''
+export BLCKS_API_URL="https://api.blcks.de"
+export BLCKS_TOKEN="$(terraform -chdir=environments/prod/base output -raw controller_admin_token)"
+
+providers="$(mise run admin-cli -- provider list | awk '{print $1}')"
+server_types="$(mise run admin-cli -- server-type list | awk '{print $1}')"
+
+missing() { ! echo "$2" | grep -qx "$1"; }
+
+if missing aws-shared "$providers"; then
+    mise run admin-cli -- provider create-aws --name aws-shared --description 'AWS'
+fi
+
+if missing hetzner-cloud-shared "$providers"; then
+    mise run admin-cli -- provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner'
+fi
+
+if missing CX23 "$server_types"; then
+    mise run admin-cli -- server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme
+fi
+'''
+
 [tasks."env:dev:controller:ssh"]
 description = "SSH into the dev controller server"
 run = "ssh -F output/environments/dev/ssh/config blcks-dev-controller"

@@ -7,10 +7,12 @@ import de.solidblocks.cloud.backend.deployment.DeploymentService
 import de.solidblocks.cloud.controller.jobs.BaseResourceGroupApplyJob
 import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.providers.ProviderCredentialsService
+import de.solidblocks.cloud.model.references.NamedResourceEntityReference
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
 import de.solidblocks.cloud.model.servers.ServerStatus
 import de.solidblocks.cloud.model.status.ParentStatusReference
+import de.solidblocks.cloud.model.status.asStatusParent
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.time.Instant
@@ -67,7 +69,7 @@ class ServerApplyJob(
         )
     }
 
-    override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
+    override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*> = entity.environment.asStatusParent()
 
     override fun credentials(entity: EnvironmentServerEntity) =
         applicationContext.getBean(ProviderCredentialsService::class.java).forServer(entity.id)
