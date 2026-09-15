@@ -80,7 +80,13 @@ abstract class JavaSpringServiceIntegrationTestBase(
 
         /** What the example is linked to: its name is the middle of every variable it reads. */
         private const val DATABASE_SERVICE = "database1"
-        private const val DATABASE = "hello-world"
+        /**
+         * The database the example reads, which names the variables the link publishes for it:
+         * `BLCKS_DATABASE1_WUPHF_*`. It has to stay the name in the example's `application.yml` -
+         * another one leaves the example reading variables nothing sets, and it then fails to
+         * start rather than failing this test where the name is stated.
+         */
+        private const val DATABASE = "wuphf"
 
         private const val POSTGRES_VERSION = 17
 
@@ -353,7 +359,7 @@ abstract class JavaSpringServiceIntegrationTestBase(
         // the report names the environment, with the link's password masked: the page has no
         // authentication
         report["environment"]["link"].map { it["name"].asText() } shouldContain
-            "BLCKS_DATABASE1_HELLO_WORLD_PASSWORD"
+            "BLCKS_DATABASE1_${DATABASE.uppercase().replace('-', '_')}_PASSWORD"
         report.toString() shouldNotContain adminPassword
 
         val first = visits(address)
