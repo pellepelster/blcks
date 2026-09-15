@@ -39,8 +39,21 @@ class JobManager(
 ) {
     private val logger = KotlinLogging.logger {}
 
+    /**
+     * Runs [block] once the transaction of the caller commits, or at once when there is none to
+     * wait for.
+     *
+     * Both flags are read, and they are not the same question. A transaction can be active while
+     * its synchronizations are already gone: that is where an `afterCompletion` callback runs,
+     * after spring took the synchronizations away and before it clears the transaction itself.
+     * There is no commit left to wait for there, and registering another synchronization throws
+     * "Transaction synchronization is not active", so the block runs at once instead. That is what
+     * lets a rollback compensation schedule jobs - see `DeploymentService.create`.
+     */
     private fun afterCommitOrNow(block: () -> Unit) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+        if (TransactionSynchronizationManager.isActualTransactionActive() &&
+            TransactionSynchronizationManager.isSynchronizationActive()
+        ) {
             TransactionSynchronizationManager.registerSynchronization(
                 object : TransactionSynchronization {
                     // Must not throw: the transaction is committed, so an exception here would
