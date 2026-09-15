@@ -55,6 +55,7 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.ADMIN
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.BACKUP_RETENTION_DAYS
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.DATABASES
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.MAX_DATABASES
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.NAME
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.READ
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig.Companion.RETENTION_RANGE
@@ -186,9 +187,11 @@ class PostgresqlStandaloneService(
             title = "Databases",
             description =
                 "Each database is owned by a role with the " +
-                    "same name. A database that is removed here stays on the instance until it is manually deleted",
+                    "same name. A database that is removed here stays on the instance until it is manually deleted. " +
+                    "An instance holds at most $MAX_DATABASES databases.",
             summary = "{$NAME}",
             lists = listOf(usersOption),
+            maxItems = MAX_DATABASES,
         )
 
     override val frontendConfiguration =

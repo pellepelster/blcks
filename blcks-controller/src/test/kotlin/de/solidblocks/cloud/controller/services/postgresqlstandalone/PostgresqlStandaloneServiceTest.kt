@@ -518,6 +518,35 @@ class PostgresqlStandaloneServiceTest
             errors.map { it.code } shouldBe listOf(ErrorCodes.DUPLICATE_VALUE)
         }
 
+        @Test
+        fun `an instance takes the maximum number of databases`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+            val names = (1..PostgresqlStandaloneServiceConfig.MAX_DATABASES).map { "db$it" }
+
+            serviceService.update(service.id, databases(*names.toTypedArray()), tenant.permissions)
+
+            PostgresqlStandaloneServiceConfig
+                .from(serviceService.getConfiguration(service.id, tenant.permissions)!!)
+                .databases
+                .map { it.name } shouldBe names
+        }
+
+        @Test
+        fun `more databases than the maximum are refused`() {
+            val tenant = provisionTenant()
+            val service = create(tenant)
+            val names = (1..PostgresqlStandaloneServiceConfig.MAX_DATABASES + 1).map { "db$it" }
+
+            val errors =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(service.id, databases(*names.toTypedArray()), tenant.permissions)
+                }.errors
+
+            errors.map { it.code } shouldBe listOf(ErrorCodes.MAX)
+            errors.single().field shouldBe PostgresqlStandaloneServiceConfig.DATABASES
+        }
+
         /** A configuration holding the named databases, none of them with users. */
         private fun databases(vararg names: String) = databases(*names.map { database(it) }.toTypedArray())
 
