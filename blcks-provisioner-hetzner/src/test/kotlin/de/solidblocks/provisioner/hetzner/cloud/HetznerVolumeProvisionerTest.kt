@@ -128,4 +128,31 @@ class HetznerVolumeProvisionerTest {
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
         }
     }
+
+    /**
+     * The flow above destroys a volume it had already taken the protection off, which is not how a
+     * machine volume ends: that one is made protected and is never applied unprotected, so the
+     * destroy is what has to lift the protection. Hetzner answers `PROTECTED` otherwise, and the
+     * destroy of the server then never completes.
+     */
+    @Test
+    fun destroysAProtectedVolume(context: SolidblocksTestContext) {
+        val hetzner = context.hetzner(System.getenv("HCLOUD_TOKEN"))
+
+        val name = UUID.randomUUID().toString()
+        // protected, like the volume every machine carries
+        val resource = HetznerVolume(name, HetznerLocation.nbg1, ByteSize.fromGigabytes(16), hetzner.defaultLabels)
+        val provisioner = HetznerVolumeProvisioner(System.getenv("HCLOUD_TOKEN"))
+
+        runBlocking {
+            provisioner
+                .apply(resource, TEST_PROVISIONER_CONTEXT)
+                .shouldBeTypeOf<Success<HetznerVolumeRuntime>>()
+            provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)!!.deleteProtected shouldBe true
+
+            provisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe true
+
+            provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
+        }
+    }
 }
