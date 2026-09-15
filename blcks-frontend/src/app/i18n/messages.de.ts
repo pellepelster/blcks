@@ -6,7 +6,7 @@ import type { Messages } from './messages.en';
  * so keep it. Nouns are capitalized, and `Server` is invariant in the plural, so both forms are
  * spelled out rather than left to the `other` fallback.
  *
- * The reader is addressed informally (`du`, `dein`), never with `Sie`. Infrastructure terms stay
+ * The reader is addressed formally (`Sie`, `Ihr`), never with `du`. Infrastructure terms stay
  * English - Service, Deployment, Domain, Page. The tenant's own account is `Konto`.
  */
 export const de: Messages = {
@@ -123,24 +123,24 @@ export const de: Messages = {
     register: 'Registrieren',
     registerTitle: 'Konto erstellen',
     registerText:
-      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn du einen brauchst. Veröffentliche statische Seiten mit einem einzigen hugo deploy, starte verwaltete PostgreSQL-Datenbanken oder bringe eigene Workloads mit - auf deinen eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und deine Daten gehören dir: Exportiere jederzeit alles und geh, wann immer du willst. Erstelle ein kostenloses Konto und bring deinen ersten Service in wenigen Minuten online.',
+      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Seiten mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Workloads mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Exportieren Sie jederzeit alles und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
-    loginText: 'Melde dich an, wenn du bereits ein Konto hast.',
+    loginText: 'Melden Sie sich an, wenn Sie bereits ein Konto haben.',
   },
   home: {
     title: 'Konto',
     tenantTitle: 'Konto {name}',
     subtitle:
-      'Beginne mit einem Service, der beschreibt, was du laufen lassen willst. Lege eine Umgebung an, in der es läuft. Ein Deployment bringt dann eine Version dieses Services in die Umgebung und hält sie in Betrieb.',
+      'Beginnen Sie mit einem Service, der beschreibt, was Sie laufen lassen wollen. Legen Sie eine Umgebung an, in der es läuft. Ein Deployment bringt dann eine Version dieses Services in die Umgebung und hält sie in Betrieb.',
   },
   register: {
     title: 'Registrieren',
     success:
-      '{name} ({email}) wurde registriert. Folge dem Link in der E-Mail, um dein Passwort zu setzen.',
+      '{name} ({email}) wurde registriert. Folgen Sie dem Link in der E-Mail, um Ihr Passwort zu setzen.',
     mailPending:
-      '{name} ({email}) wurde registriert, aber die E-Mail mit dem Aktivierungslink konnte nicht gesendet werden. Fordere sie unten erneut an.',
-    noMail: 'Keine E-Mail bekommen? Fordere sie erneut an:',
+      '{name} ({email}) wurde registriert, aber die E-Mail mit dem Aktivierungslink konnte nicht gesendet werden. Fordern Sie die E-Mail unten erneut an.',
+    noMail: 'Keine E-Mail bekommen? Fordern Sie sie erneut an:',
     resend: 'E-Mail erneut senden',
     resending: 'Wird gesendet…',
     resent: 'Wenn die Adresse darauf wartet, ist der Aktivierungslink unterwegs.',
@@ -157,7 +157,7 @@ export const de: Messages = {
     list: {
       title: 'Protokoll',
       subtitle:
-        'Alles, was in diesem Konto passiert ist, neueste zuerst. Prüfe hier, was ein Deployment getan hat oder wann etwas schiefging.',
+        'Alles, was in diesem Konto passiert ist, neueste zuerst. Prüfen Sie hier, was ein Deployment getan hat oder wann etwas schiefging.',
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
@@ -186,17 +186,17 @@ export const de: Messages = {
   },
   cli: {
     title: 'CLI',
-    subtitle:
-      'das Kommandozeilenwerkzeug, das deine Maschine mit einem laufenden Service verbindet',
+    subtitle: 'das Kommandozeilenwerkzeug, das Ihre Maschine mit einem laufenden Service verbindet',
     intro:
-      'Die CLI öffnet einen Port auf deiner Maschine und schickt, was dort ankommt, durch einen Tunnel zu der Maschine, auf der der Service läuft. Lade die Datei für deine Maschine herunter, installiere sie und melde dich damit an.',
+      'Die CLI öffnet einen Port auf Ihrer Maschine und schickt, was dort ankommt, durch einen Tunnel zu der Maschine, auf der der Service läuft. Laden Sie die Datei für Ihre Maschine herunter, installieren Sie sie und melden Sie sich damit an.',
     archLabel: 'Architektur',
     platformLabel: 'Betriebssystem',
-    downloadHint: 'Lade die Datei für deine Maschine herunter:',
+    downloadHint: 'Laden Sie die Datei für Ihre Maschine herunter:',
     downloadLabel: '{file} herunterladen',
-    installHint: 'Dann installiere sie:',
+    installHint: 'Dann installieren Sie die Datei:',
     copyInstall: 'die Installationsbefehle',
-    windowsPathHint: 'Nimm dieses Verzeichnis in deinen PATH auf und öffne ein neues Terminal.',
+    windowsPathHint:
+      'Nehmen Sie dieses Verzeichnis in Ihren PATH auf und öffnen Sie ein neues Terminal.',
     platforms: {
       linux: 'Linux',
       macos: 'macOS',
@@ -206,7 +206,7 @@ export const de: Messages = {
   environments: {
     listOverview: {
       title: 'Umgebungen',
-      subtitle: 'Umgebungen, in die deine Services ausgerollt werden können',
+      subtitle: 'Umgebungen, in die Ihre Services ausgerollt werden können',
       count: plural({ one: '{count} Umgebung', other: '{count} Umgebungen' }),
       errorText: 'Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
@@ -215,7 +215,7 @@ export const de: Messages = {
     list: {
       title: 'Umgebungen',
       subtitle:
-        'In einer Umgebung laufen deine Services. Beginne mit einer, zum Beispiel default, und lege eine weitere wie staging an, wenn du Änderungen nebenher ausprobieren willst. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
+        'In einer Umgebung laufen Ihre Services. Beginnen Sie mit einer, zum Beispiel default, und legen Sie eine weitere wie staging an, wenn Sie Änderungen nebenher ausprobieren wollen. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
       action: 'Umgebung anlegen',
       errorText: 'Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
@@ -236,7 +236,7 @@ export const de: Messages = {
     },
     view: {
       subtitle:
-        'Eine Umgebung mit eigenen Servern, Backups, Secrets und Logs. Unten siehst du, was in sie ausgerollt ist und auf welchen Servern es läuft.',
+        'Eine Umgebung mit eigenen Servern, Backups, Secrets und Logs. Unten sehen Sie, was in sie ausgerollt ist und auf welchen Servern es läuft.',
       errorText: 'Die Umgebung konnte nicht geladen werden.',
       tab: {
         activeDeployments: 'Aktive Deployments',
@@ -264,7 +264,7 @@ export const de: Messages = {
       title: '{service} aus {environment} löschen',
       intro:
         'Das löscht den Service aus der Umgebung und zerstört die Maschine, auf der er läuft. Das Löschen läuft im Hintergrund; das Deployment wird bis dahin als „wird gelöscht“ angezeigt.',
-      data: 'Die Daten, die der Service in dieser Umgebung hält, werden mit gelöscht. Exportiere sie vorher, wenn du sie behalten willst.',
+      data: 'Die Daten, die der Service in dieser Umgebung hält, werden mit gelöscht. Exportieren Sie die Daten vorher, wenn Sie sie behalten wollen.',
       submit: 'Löschen',
       submitting: 'Wird gelöscht…',
       failed: 'Konnte nicht löschen.',
@@ -284,7 +284,7 @@ export const de: Messages = {
       },
       exports: {
         description:
-          'Exportiere die Daten dieses Deployments als ZIP-Archiv. Die Vorbereitung dauert eine Weile; das Archiv wird nach einigen Tagen gelöscht.',
+          'Exportieren Sie die Daten dieses Deployments als ZIP-Archiv. Die Vorbereitung dauert eine Weile; das Archiv wird nach einigen Tagen gelöscht.',
       },
       logs: {
         errorText: 'Die Logs konnten nicht geladen werden.',
@@ -302,18 +302,18 @@ export const de: Messages = {
     },
     listOverview: {
       title: 'Deployments',
-      subtitle: 'deine Services, wie sie gerade laufen, eine Version je Umgebung',
+      subtitle: 'Ihre Services, wie sie gerade laufen, eine Version je Umgebung',
       count: plural({ one: '{count} Deployment', other: '{count} Deployments' }),
       errorText: 'Deployments konnten nicht geladen werden.',
-      emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
+      emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Neues Deployment',
     },
     list: {
       title: 'Deployments',
       subtitle:
-        'Das läuft gerade. Ein Deployment ist ein Rollout eines Services in eine Umgebung. Es hält die Konfigurationsversion, die du ausgerollt hast, und legt die Maschine an, auf der sie läuft. Rolle eine neuere Version desselben Services aus, um es zu ersetzen.',
+        'Das läuft gerade. Ein Deployment ist ein Rollout eines Services in eine Umgebung. Es hält die Konfigurationsversion, die Sie ausgerollt haben, und legt die Maschine an, auf der sie läuft. Rollen Sie eine neuere Version desselben Services aus, um es zu ersetzen.',
       errorText: 'Deployments konnten nicht geladen werden.',
-      emptyText: 'Noch keine Deployments. Erstelle dein erstes.',
+      emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Neues Deployment',
       column: {
         service: 'Service',
@@ -323,7 +323,7 @@ export const de: Messages = {
     },
     wizard: {
       title: 'Neues Deployment',
-      subtitle: 'Wähle einen Service und eine Umgebung, und blcks rollt ihn für dich aus.',
+      subtitle: 'Wählen Sie einen Service und eine Umgebung, und blcks rollt ihn für Sie aus.',
       errorText: 'Die Deployment-Optionen konnten nicht geladen werden.',
       step: {
         service: 'Service',
@@ -332,7 +332,7 @@ export const de: Messages = {
         server: 'Server',
       },
       selectService: 'Service auswählen',
-      noServices: 'Keine Services vorhanden. Erstelle zuerst einen Service.',
+      noServices: 'Keine Services vorhanden. Erstellen Sie zuerst einen Service.',
       selectVersion: 'Version auswählen',
       loadingVersions: 'Versionen werden geladen…',
       versionsErrorText: 'Die Versionen dieses Services konnten nicht geladen werden.',
@@ -354,19 +354,19 @@ export const de: Messages = {
     list: {
       title: 'Domains',
       subtitle:
-        'Hier verbindest du deine eigenen Domains. Füge eine Domain hinzu und richte sie auf einen Service in einer Umgebung.',
+        'Hier verbinden Sie Ihre eigenen Domains. Fügen Sie eine Domain hinzu und richten Sie sie auf einen Service in einer Umgebung.',
       errorText: 'Domains konnten nicht geladen werden.',
-      emptyText: 'Noch keine Domains. Füge deine erste hinzu.',
+      emptyText: 'Noch keine Domains. Fügen Sie Ihre erste hinzu.',
       action: 'Domain hinzufügen',
     },
     listOverview: {
-      subtitle: 'deine eigenen Adressen für deine Services',
+      subtitle: 'Ihre eigenen Adressen für Ihre Services',
       count: plural({ one: '{count} Domain', other: '{count} Domains' }),
     },
     view: {
       actions: 'Domain-Aktionen',
       subtitle:
-        'Diese Domain verweist auf einen Service in einer Umgebung. Hier siehst du, was sie ausliefert und ob die Adresse richtig eingerichtet ist.',
+        'Diese Domain verweist auf einen Service in einer Umgebung. Hier sehen Sie, was sie ausliefert und ob die Adresse richtig eingerichtet ist.',
       errorText: 'Die Domain konnte nicht geladen werden.',
       tab: {
         configuration: 'Konfiguration',
@@ -400,7 +400,7 @@ export const de: Messages = {
     verify: {
       errorText: 'Der Verifikationsstand konnte nicht geladen werden.',
       title: 'Verifikation',
-      hint: 'Lege diese DNS-Einträge für die Domain an. Die Einträge werden regelmäßig erneut geprüft.',
+      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Die Einträge werden regelmäßig erneut geprüft.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
     },
@@ -409,9 +409,9 @@ export const de: Messages = {
     list: {
       title: 'Java Spring',
       subtitle:
-        'Füge Java-Spring-Services hinzu und rolle sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
+        'Fügen Sie Java-Spring-Services hinzu und rollen Sie sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
       errorText: 'Java-Spring-Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine Java-Spring-Services. Füge deinen ersten hinzu.',
+      emptyText: 'Noch keine Java-Spring-Services. Fügen Sie Ihren ersten hinzu.',
       action: 'Service hinzufügen',
     },
     view: {
@@ -420,12 +420,13 @@ export const de: Messages = {
     endpoints: {
       errorText: 'Die Endpunkte konnten nicht geladen werden.',
       servedAt: 'Erreichbar unter',
-      noAddressText: 'Noch keine Adresse. Mache einen Port auf dem Konfigurations-Tab öffentlich.',
+      noAddressText:
+        'Noch keine Adresse. Machen Sie einen Port auf dem Konfigurations-Tab öffentlich.',
       notDeployedText: 'Dieser Service ist nirgends deployt, es gibt also keine Adresse.',
     },
     exports: {
       description:
-        'Exportiere, was dieser Service hält, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
+        'Exportieren Sie, was dieser Service hält, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     version: {
       actions: 'Versionsnavigation',
@@ -440,9 +441,9 @@ export const de: Messages = {
     list: {
       title: 'PostgreSQL',
       subtitle:
-        'Deine PostgreSQL-Services. Füge einen hinzu, um eine verwaltete Datenbank zu bekommen, und rolle ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
+        'Ihre PostgreSQL-Services. Fügen Sie einen hinzu, um eine verwaltete Datenbank zu bekommen, und rollen Sie ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
       errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine PostgreSQL-Services. Füge deinen ersten hinzu.',
+      emptyText: 'Noch keine PostgreSQL-Services. Fügen Sie Ihren ersten hinzu.',
       action: 'Service hinzufügen',
       column: {
         version: 'Version',
@@ -453,7 +454,7 @@ export const de: Messages = {
     },
     exports: {
       description:
-        'Exportiere jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
+        'Exportieren Sie jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     backups: {
       description: 'Was die Instanz in ihrem Backup-Repository hat.',
@@ -465,7 +466,7 @@ export const de: Messages = {
       deploying:
         'Diese Instanz wird gerade deployt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
       repositoryProblem:
-        'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitte einen Operator darum, es zu prüfen.',
+        'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitten Sie einen Operator darum, es zu prüfen.',
       running: 'ein Backup läuft',
       failed: 'fehlgeschlagen',
       recoveryWindow: plural({
@@ -494,8 +495,8 @@ export const de: Messages = {
       copyPassword: 'das Passwort',
       copyJdbc: 'die JDBC-URL',
       way: { general: 'Allgemein' },
-      describeGeneral: 'Verbinde dich als Superuser mit der Datenbank „{database}“.',
-      describeDatabase: 'Verbinde dich als Admin-Benutzer mit der Datenbank „{database}“.',
+      describeGeneral: 'Verbinden Sie sich als Superuser mit der Datenbank „{database}“.',
+      describeDatabase: 'Verbinden Sie sich als Admin-Benutzer mit der Datenbank „{database}“.',
       notDeployed: 'Die Instanz bekommt eine Adresse, sobald der Service deployt ist.',
       noHost: 'Die Maschine in dieser Umgebung hat noch keine Adresse gemeldet.',
     },
@@ -504,9 +505,9 @@ export const de: Messages = {
     list: {
       title: 'Pages',
       subtitle:
-        'Deine Pages. Füge eine Page hinzu, um eine statische Website zu veröffentlichen, lade deine Website hoch, und blcks liefert sie mit HTTPS aus. Verbinde eine deiner Domains, um sie unter deiner eigenen Adresse auszuliefern.',
+        'Ihre Pages. Fügen Sie eine Page hinzu, um eine statische Website zu veröffentlichen, laden Sie Ihre Website hoch, und blcks liefert sie mit HTTPS aus. Verbinden Sie eine Ihrer Domains, um sie unter Ihrer eigenen Adresse auszuliefern.',
       errorText: 'Pages konnten nicht geladen werden.',
-      emptyText: 'Noch keine Pages. Füge deine erste hinzu.',
+      emptyText: 'Noch keine Pages. Fügen Sie Ihre erste hinzu.',
       action: 'Page hinzufügen',
     },
     view: {
@@ -518,14 +519,14 @@ export const de: Messages = {
       notDeployedText:
         'Hier ist noch nichts ausgerollt, die Adresse antwortet also mit einer Wartungsseite.',
       noAddressText:
-        'Noch keine Adresse. Verbinde auf dem Tab Konfiguration eine Domain mit dieser Umgebung.',
+        'Noch keine Adresse. Verbinden Sie auf dem Tab Konfiguration eine Domain mit dieser Umgebung.',
       emptyText: 'Diese Page hat keine Umgebungen.',
       notDeployed:
         'Diese Page ist nirgends ausgerollt, es liefert sie also noch keine Adresse aus.',
     },
     exports: {
       description:
-        'Exportiere alles, was diese Page veröffentlicht hat, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
+        'Exportieren Sie alles, was diese Page veröffentlicht hat, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',
@@ -596,20 +597,20 @@ export const de: Messages = {
     publish: {
       errorText: 'Die Page konnte nicht geladen werden.',
       targetHint:
-        'Veröffentliche diese Page mit hugo deploy, indem du dieses Deployment-Ziel in deine Site-Konfiguration aufnimmst:',
+        'Veröffentlichen Sie diese Page mit hugo deploy, indem Sie dieses Deployment-Ziel in Ihre Site-Konfiguration aufnehmen:',
       commandHint: 'dann mit den S3-Zugangsdaten der Page veröffentlichen:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
       notDeployed:
-        'Deploye die Page zuerst in diese Umgebung. Die Publish-Keys entstehen mit dem ersten Deployment.',
+        'Deployen Sie die Page zuerst in diese Umgebung. Die Publish-Keys entstehen mit dem ersten Deployment.',
       notDeployedAnywhere:
-        'Diese Page ist nirgends ausgerollt, es gibt also noch nichts, wohin veröffentlicht werden kann. Deploye sie zuerst in eine Umgebung.',
+        'Diese Page ist nirgends ausgerollt, es gibt also noch nichts, wohin veröffentlicht werden kann. Deployen Sie sie zuerst in eine Umgebung.',
     },
   },
   servers: {
     listOverview: {
       title: 'Server',
-      subtitle: 'die Maschinen, die für deine Deployments angelegt wurden',
+      subtitle: 'die Maschinen, die für Ihre Deployments angelegt wurden',
       count: plural({ one: '{count} Server', other: '{count} Server' }),
       errorText: 'Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
@@ -617,7 +618,7 @@ export const de: Messages = {
     list: {
       title: 'Server',
       subtitle:
-        'Das sind die Maschinen, auf denen deine Deployments laufen. Das erste Deployment in eine Umgebung bringt seinen Server mit. Öffne einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
+        'Das sind die Maschinen, auf denen Ihre Deployments laufen. Das erste Deployment in eine Umgebung bringt seinen Server mit. Öffnen Sie einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
       errorText: 'Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
       column: {
@@ -631,7 +632,7 @@ export const de: Messages = {
     },
     view: {
       subtitle:
-        'Die Maschine, auf der ein Deployment läuft. Hier siehst du ihren Status und was sich auf ihr geändert hat.',
+        'Die Maschine, auf der ein Deployment läuft. Hier sehen Sie ihren Status und was sich auf ihr geändert hat.',
       errorText: 'Der Server konnte nicht geladen werden.',
       tab: {
         sbom: 'SBOM',
@@ -640,11 +641,11 @@ export const de: Messages = {
       sbom: {
         description:
           'Die Software, die auf dieser Maschine installiert ist, so wie ihr neuester Scan sie ' +
-          'meldet. Suche nach Paketname, Version oder Package-URL.',
+          'meldet. Suchen Sie nach Paketname, Version oder Package-URL.',
         searchPlaceholder: 'Pakete durchsuchen',
         errorText: 'Die Pakete konnten nicht geladen werden.',
         emptyText: 'Noch keine Pakete. Die Maschine hat bisher keinen Scan gemeldet.',
-        emptySearchText: 'Kein Paket passt zu deiner Suche.',
+        emptySearchText: 'Kein Paket passt zu Ihrer Suche.',
         scanned: 'Gescannt',
         column: {
           name: 'Paket',
@@ -656,7 +657,7 @@ export const de: Messages = {
   services: {
     connect: {
       description:
-        'Erreiche diesen Service von deinem eigenen Rechner mit der blcks CLI. Sie öffnet einen ' +
+        'Erreichen Sie diesen Service von Ihrem eigenen Rechner mit der blcks CLI. Sie öffnet einen ' +
         'lokalen Port und schickt, was sie empfängt, durch einen Tunnel an die Maschine des Services.',
       errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
       command: 'Das hier ausführen',
@@ -664,11 +665,11 @@ export const de: Messages = {
       notConnectable:
         'Dieser Service-Typ wird über den blcks-Ingress ausgeliefert und läuft auf keiner eigenen ' +
         'Maschine. Es gibt nichts, wohin ein Tunnel führen könnte.',
-      notDeployed: 'Deploye den Service zuerst. Vorher gibt es keine Maschine zu erreichen.',
+      notDeployed: 'Deployen Sie den Service zuerst. Vorher gibt es keine Maschine zu erreichen.',
       ports: {
         title: 'Ports',
         one: 'Dieser Service exportiert einen Port, und die CLI nimmt ihn.',
-        several: 'Dieser Service exportiert mehrere Ports. Wähle einen mit --port aus.',
+        several: 'Dieser Service exportiert mehrere Ports. Wählen Sie einen mit --port aus.',
         column: {
           name: 'Name',
           port: 'Port',
@@ -678,7 +679,7 @@ export const de: Messages = {
       devices: {
         title: 'Geräte',
         description:
-          'Die Rechner, die deine Services erreichen dürfen. Ein Rechner meldet sich beim ersten ' +
+          'Die Rechner, die Ihre Services erreichen dürfen. Ein Rechner meldet sich beim ersten ' +
           'Verbinden selbst an, mit einem Schlüssel, den er erzeugt und behält.',
         errorText: 'Die Geräte konnten nicht geladen werden.',
         emptyText: 'Noch keine Geräte. Das erste `blcks connect` meldet den Rechner an.',
@@ -695,23 +696,23 @@ export const de: Messages = {
     list: {
       title: 'Services',
       subtitle:
-        'Ein Service beschreibt, was du betreiben willst: eine Anwendung, eine statische Website oder eine Datenbank. Er hat noch keine eigene Maschine und keine eigene Adresse. Lege hier einen Service an und rolle ihn dann in eine Umgebung aus, um ihn online zu bringen.',
+        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine Datenbank. Er hat noch keine eigene Maschine und keine eigene Adresse. Legen Sie hier einen Service an und rollen Sie ihn dann in eine Umgebung aus, um ihn online zu bringen.',
       errorText: 'Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine Services. Erstelle deinen ersten.',
+      emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
       action: 'Neuer Service',
     },
     listOverview: {
       title: 'Services',
-      subtitle: 'was du betreibst: Anwendungen, statische Websites und Datenbanken',
+      subtitle: 'was Sie betreiben: Anwendungen, statische Websites und Datenbanken',
       count: plural({ one: '{count} verwalteter Service', other: '{count} verwaltete Services' }),
       errorText: 'Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine Services. Erstelle deinen ersten.',
+      emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
       action: 'Neuer Service',
     },
     wizard: {
       title: 'Neuen Service erstellen',
       subtitle:
-        'Wähle, welchen Service-Typ du erstellen willst. Die Details ergänzt du im nächsten Schritt.',
+        'Wählen Sie, welchen Service-Typ Sie erstellen wollen. Die Details ergänzen Sie im nächsten Schritt.',
       errorText: 'Die Service-Konfiguration konnte nicht geladen werden.',
       submit: 'Service erstellen',
       validateFailed: 'Der Schritt konnte nicht geprüft werden.',
@@ -719,7 +720,7 @@ export const de: Messages = {
     },
     configuration: {
       pages: {
-        create: { description: 'Statische Websites auf deinen eigenen Domains' },
+        create: { description: 'Statische Websites auf Ihren eigenen Domains' },
         steps: { general: { title: 'Allgemein' } },
         containers: { general: { title: 'Allgemein' } },
         options: {
@@ -731,7 +732,7 @@ export const de: Messages = {
         },
       },
       'java-spring': {
-        create: { description: 'Deine JVM-Workloads, zugeschnitten auf Spring-Boot-Anwendungen.' },
+        create: { description: 'Ihre JVM-Workloads, zugeschnitten auf Spring-Boot-Anwendungen.' },
         steps: { general: { title: 'Allgemein' } },
         containers: {
           general: { title: 'Allgemein' },
@@ -915,9 +916,9 @@ export const de: Messages = {
       intro:
         'Das erzeugt eine neue Generation jedes Secrets, das der Service in dieser Umgebung hält, und eine Konfigurationsversion, die sie trägt.',
       warningOnDeploy:
-        'Alles, was sich mit den aktuellen Zugangsdaten verbindet, funktioniert bis zum Deployment der neuen Version weiter und danach nicht mehr. Aktualisiere deine Clients.',
+        'Alles, was sich mit den aktuellen Zugangsdaten verbindet, funktioniert bis zum Deployment der neuen Version weiter und danach nicht mehr. Aktualisieren Sie Ihre Clients.',
       warningImmediate:
-        'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisiere das Deployment-Ziel in deiner Site-Konfiguration, bevor du erneut veröffentlichst.',
+        'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut veröffentlichen.',
       neverDeployed: 'hier nie deployt',
       notRunning: 'läuft nicht',
       errorText: 'Die Umgebungen konnten nicht gelesen werden.',
@@ -926,7 +927,7 @@ export const de: Messages = {
       submitting: 'Rotiere…',
       rotated: 'Die Secrets von {environment} wurden rotiert. Version {version} trägt sie.',
       deployHint:
-        'Was dort läuft, nutzt weiterhin die Secrets, mit denen es deployt wurde. Deploye die neue Version, um die neuen zu aktivieren.',
+        'Was dort läuft, nutzt weiterhin die Secrets, mit denen es deployt wurde. Deployen Sie die neue Version, um die neuen zu aktivieren.',
       failed: 'Die Secrets konnten nicht rotiert werden.',
     },
     view: {
@@ -993,7 +994,7 @@ export const de: Messages = {
       service: 'Service',
       pickService: 'Service wählen…',
       groups: 'Variablen',
-      groupsHint: 'Wähle die Variablengruppen, die die Anwendung erhält.',
+      groupsHint: 'Wählen Sie die Variablengruppen, die die Anwendung erhält.',
       noGroups: 'Dieser Service bietet keine Variablen an.',
       loadFailed: 'Die Services konnten nicht geladen werden.',
       groupsFailed: 'Die Variablen dieses Services konnten nicht geladen werden.',
