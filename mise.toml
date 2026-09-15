@@ -224,6 +224,17 @@ export BLCKS_TEST_VICTORIALOGS_QUERY_URL="http://localhost:9429"
 ./gradlew :blcks-controller:test --tests '*JavaSpringServiceHetznerIntegrationTest*'
 '''
 
+[tasks."dev:theme:build"]
+description = "Build the keycloak login theme and the email theme jars"
+# The two jars `dev:keycloak:build` bakes into the image. `dockerBuild` declares both
+# as dependencies, so this is not what makes the image correct - it is what makes the
+# theme buildable, and reportable, on its own: keycloakify and the shared scss are
+# where a theme change goes wrong, and finding that out from a docker build that got
+# that far is slower than finding it out here.
+run = """
+./gradlew :blcks-keycloak-theme:buildKeycloakTheme :blcks-keycloak-theme:buildEmailTheme
+"""
+
 [tasks."dev:keycloak:build"]
 description = "Build the blcks-keycloak image"
 run = "./gradlew :blcks-keycloak-theme:dockerBuild"
@@ -391,6 +402,30 @@ version="${VERSION:-$(git rev-parse --short HEAD)}"
 echo "built blcks-controller:latest ($version)"
 """
 
+[tasks."dev:build"]
+description = "Build everything: the example apps, the CLI, the frontend, the themes, and the images"
+# Ordered rather than a `dev:*:build` glob, because two of these feed the next one.
+# `dev:base:build` is not listed: `dev:controller:build` declares it as a dependency,
+# the way `env:dev:publish` leaves it to the same declaration.
+run = [
+    # No consumer among the rest, and the slowest to notice when it breaks, so it goes
+    # first rather than after the images.
+    "mise run dev:examples:build",
+    # Publishes the binaries into `static/cli`, which the blcks_static ansible role
+    # installs on the controller. Not baked into an image, so the order against them
+    # does not matter - only that it runs before a playbook does.
+    "mise run dev:cli:build",
+    # Before the controller image, which bakes whatever `blcks-frontend/dist` holds.
+    # The dev configuration, because this builds for a developer and the environment
+    # files are what name the keycloak and api hosts; `env:prod:publish` is the task
+    # that pairs the prod build with the image it publishes.
+    "mise run dev:frontend:build:dev",
+    "mise run dev:controller:build",
+    # Before the keycloak image, which bakes the two jars it builds.
+    "mise run dev:theme:build",
+    "mise run dev:keycloak:build",
+]
+
 [tasks."dev:controller:publish:dev"]
 description = "Push blcks-controller to the dev ECR repository"
 run = "mise run publish:ecr:dev -- blcks-controller controller_repository_url"
@@ -507,7 +542,7 @@ run = [
     "mise run format",
     "mise run env:local:clean-start",
     "mise run dev:generate",
-    "mise run dev:*:build",
+    "mise run dev:build",
     "mise dev:controller:preflight-check",
     "mise dev:frontend:preflight-check",
     "mise dev:e2e:preflight-check"
