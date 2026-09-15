@@ -1,9 +1,10 @@
 # Controller findings
 
-Open findings from the controller review of 2026-09-01. Four bugs of that
+Open findings from the controller review of 2026-09-01. Five bugs of that
 review are fixed: the orphaned entity jobs (PR #51), the service and server
-name validation (PR #52), the PostgreSQL version fallback (PR #53), and the
-range validator (PR #54). Remove an item when it is fixed.
+name validation (PR #52), the PostgreSQL version fallback (PR #53), the range
+validator (PR #54), and the lock a long apply lost, which
+`solidblocks.jobs.lock-duration` now sets. Remove an item when it is fixed.
 
 ## Bugs
 
@@ -14,16 +15,6 @@ range validator (PR #54). Remove an item when it is fixed.
   (`AdminApiConfig` no longer logs the generated admin token; it writes the
   token to a file in the home directory of the process user and logs only that
   location.)
-- **A long apply loses its lock.** `Constants.defaultLockConfig` gives every job
-  a `lockAtMostFor` of 7 minutes, and an ansible apply can take longer. The lock
-  then expires while the run continues. The diff job of the same entity takes
-  the lock and runs against the machine the apply still provisions. It no longer
-  writes its own status over the `working` status of the apply, because
-  `BaseResourceGroupDiffJob` does not run on that status (issue #136), but the
-  diff still reads a machine that is half applied. Fix: make the value
-  configurable, and set it above the longest apply. See
-  [Multi-node scheduling](controller-scheduler-multi-node.md) for the value that
-  more than one controller node needs.
 
 ## Scalability
 
@@ -31,9 +22,8 @@ range validator (PR #54). Remove an item when it is fixed.
   `DomainDiffJob` always report `ok`. The tenant, the environment and the
   service health check always report `healthy`. Each job runs every 30 seconds
   for every entity, takes a lock, and writes a row. Fix: write the constant
-  value when the entity is created, and delete the jobs. The status table is
-  emptied at every start (`EntityStatusService.cleanupEphemeralData`), so the
-  value must also be written when the controller starts.
+  value when the entity is created, and delete the jobs. `entity_status` is
+  durable, so the value has to be written once and not on every start.
 - **`ServerService.resolveApiSecret` decrypts one secret per server per event.**
   An ansible run posts one event for each task. Each event reads every
   environment server and decrypts its `ServerApiSecret` until one matches. Fix:

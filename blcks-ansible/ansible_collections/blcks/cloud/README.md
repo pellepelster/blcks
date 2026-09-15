@@ -32,6 +32,12 @@ The `blcks.cloud` Ansible collection for configuring blcks-managed hosts.
   VictoriaLogs.
 - [`victorialogs`](roles/victorialogs/README.md) - VictoriaLogs as a quadlet
   container behind a vmauth proxy, with caddy terminating TLS in front.
+- [`wireguard`](roles/wireguard/README.md) - runs a wireguard server on a
+  machine, so the connect devices of its tenant reach what listens there; the
+  peer list is written whole, so a device that is no longer in it is gone.
+- [`role_markers`](roles/role_markers/README.md) - records which roles were
+  applied to the machine, so a later diff asks the machine itself instead of a
+  record kept beside it. Applied last, after every other role ran through.
 
 ## Plugins
 

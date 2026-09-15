@@ -33,8 +33,7 @@ None open.
   environment, a server, a provider, a service environment or a placement slot.
   The column stays in `check_secrets_single_scope`, in both scope indexes, in
   `idx_secrets_service`, in `TenantPurgeRepository` and in `TenantServiceDeleteTest`.
-  Drop it, or say why it stays. The glossary entry for **secret** names four owners
-  and misses the placement slot; add it.
+  Drop it, or say why it stays.
 - **Raw ids where a reference belongs.** `User.tenant` is a `TenantId`; every other
   entity carries a `TenantEntityReference`. `StatusEntity.entity` and
   `HealthEntity.entity` are bare `UUID`s; use `AnyEntityId`.

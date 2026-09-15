@@ -5,9 +5,9 @@ it. It is deliberately not a history or rationale document.
 
 - Cross-cutting decisions and their consequences live in the
   [Architecture Decision Records](../adr/INDEX.md).
-- Feature behaviour and feature-specific design live in the
-  [Feature Decision Records](../fdr/INDEX.md).
 - Canonical terminology lives in the [glossary](../GLOSSARY.md).
+- The names blcks gives to what it makes outside its database live in
+  [naming.md](../naming.md).
 
 ## Inventories
 
@@ -20,5 +20,5 @@ it. It is deliberately not a history or rationale document.
 ## Inventory rules
 
 - Record current runtime facts, not migration archaeology or design rationale.
-- Link to the authoritative source files and relevant ADRs or FDRs.
-- Put feature semantics in an FDR and public API details in openapi docs; do not reproduce either here.
+- Link to the authoritative source files and the relevant ADRs.
+- Put public API details in the openapi docs; do not reproduce them here.
