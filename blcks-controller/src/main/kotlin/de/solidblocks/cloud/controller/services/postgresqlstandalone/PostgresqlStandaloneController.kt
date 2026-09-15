@@ -150,7 +150,7 @@ class PostgresqlStandaloneController(
      * An environment whose first rollout is not complete reads as an empty repository, whatever the
      * read came to: until the roles are applied there is nothing on the machine to answer, and a
      * rollout in progress is not a fault of the backups. [EntityStatusService.wasEver] is the same
-     * gate `DeploymentHealthCheckJob` stands aside on; see `PgbackrestReadResult.toBackupsResponse`.
+     * gate `DeploymentHealthCheckJob` skips its fires on; see `PgbackrestReadResult.toBackupsResponse`.
      */
     @Operation(operationId = "listPostgresqlStandaloneBackups")
     @GetMapping(value = ["/services/postgresql-standalone/{id}/backups"])

@@ -89,7 +89,7 @@ data class PostgresqlBackupResponse(
  * answer says there is nothing yet and never that something is wrong. The machine has an address
  * and a pinned host key from the moment the server is created, so every read before the roles are
  * applied fails, and a repository the rollout has not created yet reports a code no reader can act
- * on. Neither is a fault of the backups. `DeploymentHealthCheckJob` stands aside on the same gate,
+ * on. Neither is a fault of the backups. `DeploymentHealthCheckJob` skips its fires on the same gate,
  * for the same reason.
  *
  * After the first rollout an instance that cannot be asked, and a repository pgBackRest cannot

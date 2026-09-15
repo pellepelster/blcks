@@ -32,7 +32,7 @@ class ServerDiffJobTest
          * that keeps taking the lock leaves the destroy nothing to win.
          */
         @Test
-        fun `stands aside while a deployment is being taken off the machine`(modelTestbed: ModelTestbed) {
+        fun `skips its fire while a deployment is being taken off the machine`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val deployment =
                 modelTestbed.deploymentsRepository.create(

@@ -639,7 +639,7 @@ class DeploymentService(
 
     /**
      * The deployments on [server] a destroy job is still taking down. [DeploymentDestroyJob] locks
-     * on the machine, so the server's own diff and apply stand aside while this is not empty; see
+     * on the machine, so the server's own diff and apply skip their fires while this is not empty; see
      * [de.solidblocks.cloud.backend.server.ServerDiffJob].
      */
     fun deploymentsToDestroy(server: ServerId) = deploymentsRepository.deploymentsToDestroy(server, adminPermissions())
