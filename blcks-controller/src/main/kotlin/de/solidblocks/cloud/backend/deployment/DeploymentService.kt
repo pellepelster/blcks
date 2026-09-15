@@ -94,8 +94,11 @@ class DeploymentService(
     private val logger = KotlinLogging.logger {}
 
     companion object {
-        /** The request field every server decision is reported against. */
-        private const val SERVER_TYPE_FIELD = "serverType"
+        /**
+         * The request field every server decision is reported against, from the service that owns
+         * it, so a refusal here and one in `ServerService.create` name the same attribute.
+         */
+        private const val SERVER_TYPE_FIELD = ServerService.SERVER_TYPE_FIELD
         private const val VERSION_FIELD = "version"
     }
 
