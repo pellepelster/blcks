@@ -112,7 +112,7 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             // resolves the stored name itself; the gate only needs the tone.
             val status = entityStatusService.latestRaw(reference.id)?.status?.let { parent.statusOf(it) }
 
-            if (parentStatusAllowsRun(status, reference, entity)) return
+            if (parentStatusSkipsRun(status, reference, entity)) return
 
             if (!parentHealthAllowsRun(entity, reference)) {
                 onParentNotReady(entity, "waits for ${reference.logText()} to become healthy")
@@ -239,7 +239,13 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
 
     abstract fun entityId(uuid: UUID): ID
 
-    private fun parentStatusAllowsRun(
+    /**
+     * Whether the parent's status makes this fire skip, the counterpart of
+     * [parentHealthAllowsRun] and named for what it answers: the two gates ask opposite questions,
+     * so one name has to say "skip". Records the wait through [onParentNotReady] and logs which of
+     * the statuses it found.
+     */
+    private fun parentStatusSkipsRun(
         status: EntityStatusValue?,
         reference: NamedResourceEntityReference<*, *, *>,
         entity: T,
