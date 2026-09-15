@@ -52,7 +52,7 @@ import org.springframework.web.server.ResponseStatusException
  * so the principal is always a [SolidblocksAdminPrincipal].
  */
 @RestController
-@RequestMapping("/api/v1/admin")
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class AdminController(
     private val registrationService: RegistrationService,
     private val providerService: ProviderService,
@@ -61,7 +61,7 @@ class AdminController(
     private val serverService: ServerService,
 ) {
     @Operation(operationId = "adminWhoami")
-    @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @GetMapping(value = ["/admin/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun whoami(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
     ): AdminWhoamiResponse = AdminWhoamiResponse(principal = "admin")
@@ -72,7 +72,7 @@ class AdminController(
      */
     @Operation(operationId = "adminRegister")
     @PostMapping(
-        value = ["/register"],
+        value = ["/admin/register"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
@@ -99,7 +99,7 @@ class AdminController(
     }
 
     @Operation(operationId = "adminListTenants")
-    @GetMapping(value = ["/tenants"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @GetMapping(value = ["/admin/tenants"], produces = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "A page of the installation's tenants"),
         ApiResponse(responseCode = "400", description = "A page or page size out of range"),
@@ -134,7 +134,7 @@ class AdminController(
      * the rows that find what it provisioned.
      */
     @Operation(operationId = "adminRequestTenantDeletion")
-    @DeleteMapping(value = ["/tenants/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @DeleteMapping(value = ["/admin/tenants/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "Deletion requested"),
         // The media type is spelled out because this controller, unlike the tenant-facing ones,
@@ -165,7 +165,7 @@ class AdminController(
 
     @Operation(operationId = "adminCreateProvider")
     @PostMapping(
-        value = ["/providers"],
+        value = ["/admin/providers"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
@@ -189,13 +189,13 @@ class AdminController(
     ): AdminProviderResponse = providerService.create(request.name, request.type, adminPermissions(), request.description).toResponse()
 
     @Operation(operationId = "adminListProviders")
-    @GetMapping(value = ["/providers"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @GetMapping(value = ["/admin/providers"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun listProviders(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
     ): List<AdminProviderResponse> = providerService.list(adminPermissions()).map { it.toResponse() }
 
     @Operation(operationId = "adminGetProvider")
-    @GetMapping(value = ["/providers/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @GetMapping(value = ["/admin/providers/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun getProvider(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
@@ -205,7 +205,7 @@ class AdminController(
 
     @Operation(operationId = "adminCreateServerType")
     @PostMapping(
-        value = ["/server-types"],
+        value = ["/admin/server-types"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
@@ -239,13 +239,13 @@ class AdminController(
             ).toResponse()
 
     @Operation(operationId = "adminListServerTypes")
-    @GetMapping(value = ["/server-types"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @GetMapping(value = ["/admin/server-types"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun listServerTypes(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
     ): List<AdminServerTypeResponse> = serverTypeService.list(adminPermissions()).map { it.toResponse() }
 
     @Operation(operationId = "adminGetServerType")
-    @GetMapping(value = ["/server-types/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @GetMapping(value = ["/admin/server-types/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun getServerType(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,
@@ -258,7 +258,7 @@ class AdminController(
      * human at a terminal is trusted with what opens every machine.
      */
     @Operation(operationId = "adminServerSsh")
-    @GetMapping(value = ["/servers/{name}/ssh"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @GetMapping(value = ["/admin/servers/{name}/ssh"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun serverSsh(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @PathVariable name: String,

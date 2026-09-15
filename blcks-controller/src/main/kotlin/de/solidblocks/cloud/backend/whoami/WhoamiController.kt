@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class WhoamiController {
     @Operation(operationId = "whoami")
     @GetMapping(value = ["/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
