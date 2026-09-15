@@ -9,6 +9,7 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.type.filter.AnnotationTypeFilter
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -83,6 +84,40 @@ class ControllerConventionsTest {
             .filter { parameter -> parameter.annotations.any { it is RequestParam } }
             .mapNotNull { it.name }
             .toSet()
+
+    /**
+     * A delete answers by what it does. One that removes the row in the same call answers 204 and
+     * no body; one that only records the request answers the entity as it stands after it, because
+     * a destroy job does the work later and the caller must see the status the request left.
+     *
+     * The name of the handler is what says which kind it is, so the two are held against each
+     * other: a `delete` that answers a body, or a `requestDeletion` that answers none, is one of
+     * the two written the wrong way round.
+     */
+    @Test
+    fun `a delete answers by what it does`() {
+        val deletes =
+            endpoints().filter { it.isAnnotationPresent(DeleteMapping::class.java) }
+
+        deletes.shouldNotBeEmpty()
+
+        deletes
+            .filter { it.name == "delete" }
+            .filter {
+                it.getAnnotation(ResponseStatus::class.java)?.value != HttpStatus.NO_CONTENT ||
+                    it.returnType != Void.TYPE
+            }.map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
+
+        deletes
+            .filter { it.name == "requestDeletion" }
+            .filter { it.getAnnotation(ResponseStatus::class.java) != null || it.returnType == Void.TYPE }
+            .map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
+
+        // and a delete is one of the two, so a third name cannot sidestep both halves above
+        deletes
+            .filterNot { it.name == "delete" || it.name == "requestDeletion" }
+            .map { "${it.declaringClass.simpleName}.${it.name}" } shouldBe emptyList()
+    }
 
     /**
      * `de.solidblocks.cloud` only: the s3 endpoints speak the S3 protocol, which says what they answer.
