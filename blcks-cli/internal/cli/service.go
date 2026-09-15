@@ -60,7 +60,7 @@ func newServicesCommand(opts *options) *cobra.Command {
 		Use:   "services",
 		Short: "Read the services of this tenant",
 	}
-	command.AddCommand(newServiceListCommand(opts), newServiceGetCommand(opts))
+	command.AddCommand(newServiceListCommand(opts), newServiceGetCommand(opts), newServiceDeployCommand(opts))
 	return command
 }
 
@@ -120,6 +120,80 @@ func newServiceGetCommand(opts *options) *cobra.Command {
 	return command
 }
 
+// deployOptions is what `services deploy` was told: which service, into which environment, and on
+// what kind of machine if this is the rollout that makes one.
+type deployOptions struct {
+	service     selector
+	environment selector
+	serverType  string
+}
+
+func newServiceDeployCommand(opts *options) *cobra.Command {
+	deployOpts := &deployOptions{}
+
+	command := &cobra.Command{
+		Use:   "deploy",
+		Short: "Roll a service out into an environment",
+		Long: "Rolls the service out into one environment, with the configuration it holds now,\n" +
+			"and answers the deployment that was created.\n\n" +
+			"The command returns as soon as the rollout is asked for. The machine is made and\n" +
+			"the roles are applied after that, so `deployments get` is what says whether it\n" +
+			"is running.\n\n" +
+			"--server-type is read on the first rollout of a service into an environment,\n" +
+			"which is the one that makes the machine. A later rollout goes onto the machine\n" +
+			"that is already there.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+
+			session, err := newSession(opts)
+			if err != nil {
+				return err
+			}
+
+			service, err := resolveService(ctx, session, deployOpts.service)
+			if err != nil {
+				return err
+			}
+
+			environmentID, err := resolveEnvironmentID(ctx, session, deployOpts.environment)
+			if err != nil {
+				return err
+			}
+
+			request := api.CreateDeploymentRequest{Service: service.Id, Environment: environmentID}
+			if deployOpts.serverType != "" {
+				serverTypeID, err := resolveServerTypeID(ctx, session, deployOpts.serverType)
+				if err != nil {
+					return err
+				}
+				request.ServerType = &serverTypeID
+			}
+
+			deployment, httpResponse, err := session.api(ctx).DeploymentsControllerAPI.
+				CreateDeployment(ctx).
+				CreateDeploymentRequest(request).
+				Execute()
+			if err != nil {
+				return client.Error(err, httpResponse)
+			}
+
+			// The deployment is the answer; that it was asked for is a note.
+			fmt.Fprintf(cmd.ErrOrStderr(), "rolling %s out into %s as version %d\n",
+				service.Name, deployment.Environment.Name, deployment.Version)
+
+			return output.Entity(cmd.OutOrStdout(), session.format, deployment, deploymentFields(deployment))
+		},
+	}
+
+	addSelectorFlagsNamed(command, &deployOpts.service, "service", "name", "resource-id")
+	addSelectorFlagsNamed(command, &deployOpts.environment, "environment", "env-name", "env-resource-id")
+	command.Flags().StringVar(&deployOpts.serverType, "server-type", "",
+		"The kind of machine to make, by name (only the first rollout into an environment makes one)")
+
+	return command
+}
+
 // listServices answers every service of the tenant, or only those of one type.
 func listServices(ctx context.Context, session *session, serviceType string) ([]api.ServiceResponse, error) {
 	return listAll(func(page int32) ([]api.ServiceResponse, int64, error) {
@@ -149,4 +223,23 @@ func resolveService(ctx context.Context, session *session, want selector) (api.S
 	return find("service", services, want, func(item api.ServiceResponse) identity {
 		return identity{name: item.Name, resourceID: item.ResourceId}
 	})
+}
+
+// resolveServerTypeID turns the name of a server type into the id the API is keyed by. The list is
+// what the tenant may deploy onto, so a name that is not in it names the ones that are.
+func resolveServerTypeID(ctx context.Context, session *session, name string) (string, error) {
+	serverTypes, httpResponse, err := session.api(ctx).ServersControllerAPI.
+		ListServerTypes(ctx).
+		Execute()
+	if err != nil {
+		return "", client.Error(err, httpResponse)
+	}
+
+	found, err := find("server type", serverTypes, selector{name: name}, func(item api.ServerTypeResponse) identity {
+		return identity{name: item.Name}
+	})
+	if err != nil {
+		return "", err
+	}
+	return found.Id, nil
 }
