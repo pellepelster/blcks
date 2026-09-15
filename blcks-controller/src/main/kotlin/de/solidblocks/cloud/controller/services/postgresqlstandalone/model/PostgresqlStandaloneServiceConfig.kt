@@ -56,6 +56,14 @@ data class PostgresqlStandaloneServiceConfig(
             PgbackrestRetention.MIN_RECOVERY_WINDOW_DAYS..PgbackrestRetention.MAX_RECOVERY_WINDOW_DAYS
 
         const val DATABASES = "databases"
+
+        /**
+         * How many databases one instance takes. Each database is a provisioner resource that is
+         * rebuilt on every diff tick, so the count is bounded and enforced in the api, not only in
+         * the console.
+         */
+        const val MAX_DATABASES = 10
+
         const val USERS = "users"
 
         const val NAME = "name"

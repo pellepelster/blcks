@@ -113,6 +113,18 @@ environment 'production' can have at most 2 servers, delete one before you deplo
 
 Each wording is written once and used by every path that refuses.
 
+## Limits that are code
+
+Some counts are a fact of the service, not a business rule, so they are constants
+and not configuration:
+
+* A `postgresql-standalone` instance holds at most `10` databases,
+  `PostgresqlStandaloneServiceConfig.MAX_DATABASES`. Each database is a
+  provisioner resource that is rebuilt on every diff tick. The `databases`
+  option carries the bound as `maxItems`, so the console stops offering the add
+  dialog at the maximum and the api refuses a larger document with
+  `ErrorCodes.MAX` on the `databases` field.
+
 ## Not covered
 
 * A per-tenant plan. Every tenant of one installation gets the same numbers.
