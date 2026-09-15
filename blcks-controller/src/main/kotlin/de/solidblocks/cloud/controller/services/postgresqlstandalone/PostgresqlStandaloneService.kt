@@ -421,13 +421,24 @@ class PostgresqlStandaloneService(
     private fun deploymentSecret(
         deployment: DeploymentEntity,
         type: SecretType<ServiceEnvironmentId>,
-    ): String? = deploymentSecretService.secret(deployment.id, type, serviceEnvironment(deployment).id)
+    ): String? = deploymentSecret(deployment, serviceEnvironment(deployment).id, type)
 
-    /** The lookup a resource of [deployment] names [type] with, pinned the same way. */
+    /** [deploymentSecret] with the scope already resolved, so a build resolves it one time. */
+    private fun deploymentSecret(
+        deployment: DeploymentEntity,
+        serviceEnvironmentId: ServiceEnvironmentId,
+        type: SecretType<ServiceEnvironmentId>,
+    ): String? = deploymentSecretService.secret(deployment.id, type, serviceEnvironmentId)
+
+    /**
+     * The lookup a resource of [deployment] names [type] with, pinned the same way as
+     * [deploymentSecret]. [serviceEnvironmentId] is the scope the build resolved.
+     */
     private fun secretLookup(
         deployment: DeploymentEntity,
+        serviceEnvironmentId: ServiceEnvironmentId,
         type: SecretType<ServiceEnvironmentId>,
-    ): SecretLookup<ServiceEnvironmentId> = deploymentSecretService.lookup(deployment.id, type, serviceEnvironment(deployment).id)
+    ): SecretLookup<ServiceEnvironmentId> = deploymentSecretService.lookup(deployment.id, type, serviceEnvironmentId)
 
     /** The pair a deployment belongs to, and the scope its passwords are kept under. Always there. */
     private fun serviceEnvironment(deployment: DeploymentEntity): ServiceEnvironmentEntity =
@@ -607,6 +618,11 @@ class PostgresqlStandaloneService(
                 .forProvider(view.serverType.provider)
                 .lookup(ModelConstants.serverResourceName(deployment.environment, server))
 
+        // Read once: every role, database and user below is a view of the same configuration and
+        // pins its secrets under the same scope.
+        val config = config(deployment)
+        val serviceEnvironmentId = serviceEnvironment(deployment).id
+
         val roles =
             AnsibleRoles(
                 machine,
@@ -617,7 +633,7 @@ class PostgresqlStandaloneService(
                 // (see the role's undeploy.yml), so a missing machine must not read as removed.
                 holdsData = true,
             ) {
-                val postgres = postgresRole(it, deployment, config(deployment))
+                val postgres = postgresRole(it, deployment, serviceEnvironmentId, config)
 
                 listOfNotNull(
                     // The server's own group applies this too, but each group is reconciled by
@@ -637,23 +653,24 @@ class PostgresqlStandaloneService(
                 sshPrivateKey,
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 SUPERUSER,
-                secretLookup(deployment, SecretType.ServicePostgresqlSuperuserPassword),
+                secretLookup(deployment, serviceEnvironmentId, SecretType.ServicePostgresqlSuperuserPassword),
                 PORT,
             )
 
-        return ResourceGroup(groupName, listOf(roles) + contents(deployment, instance, roles))
+        return ResourceGroup(groupName, listOf(roles) + contents(deployment, serviceEnvironmentId, config, instance, roles))
     }
 
+    /** The databases, users and grants [config] declares, on [instance]. */
     private fun contents(
         deployment: DeploymentEntity,
+        serviceEnvironmentId: ServiceEnvironmentId,
+        config: PostgresqlStandaloneServiceConfig,
         instance: PostgresqlInstance,
         roles: AnsibleRoles,
     ): List<BaseInfrastructureResource<*>> {
-        val config = config(deployment)
-
         val allRoles = mutableMapOf<String, PostgresqlUser>()
 
-        fun role(name: String) = allRoles.getOrPut(name) { postgresqlUser(deployment, name, instance, roles) }
+        fun role(name: String) = allRoles.getOrPut(name) { postgresqlUser(deployment, serviceEnvironmentId, name, instance, roles) }
 
         val grants = mutableListOf<PostgresqlDatabaseGrant>()
         val databases =
@@ -695,18 +712,20 @@ class PostgresqlStandaloneService(
 
     private fun postgresqlUser(
         deployment: DeploymentEntity,
+        serviceEnvironmentId: ServiceEnvironmentId,
         name: String,
         instance: PostgresqlInstance,
         roles: AnsibleRoles,
-    ) = PostgresqlUser(name, secretLookup(deployment, ServicePostgresqlUserPassword(name)), instance, setOf(roles))
+    ) = PostgresqlUser(name, secretLookup(deployment, serviceEnvironmentId, ServicePostgresqlUserPassword(name)), instance, setOf(roles))
 
     private fun postgresRole(
         context: ProvisionerLookupContext,
         deployment: DeploymentEntity,
+        serviceEnvironmentId: ServiceEnvironmentId,
         config: PostgresqlStandaloneServiceConfig,
     ): PostgresStandaloneRole {
         val password =
-            password(deployment)
+            deploymentSecret(deployment, serviceEnvironmentId, SecretType.ServicePostgresqlSuperuserPassword)
                 ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
 
         val version = config.version
