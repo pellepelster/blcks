@@ -48,6 +48,12 @@ export class Register {
   protected readonly resending = signal(false);
   protected readonly resent = signal(false);
 
+  /**
+   * The controls this form renders. Without it every field error would count as shown inline, and
+   * a refused registration naming any other field would say nothing at all.
+   */
+  protected readonly inlineFields = ['name', 'email'];
+
   protected registered(name: string, email: string): string {
     return this.translations.format(this.t().register.success, { name, email });
   }

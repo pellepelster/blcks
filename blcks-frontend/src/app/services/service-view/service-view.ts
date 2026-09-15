@@ -76,6 +76,21 @@ export class ServiceView {
   /** The service or the configurations could not be read; not the same as a service that is not there. */
   protected readonly loadError = signal(false);
 
+  /**
+   * The generations listing failed. Its own signal rather than {@link loadError}: the configuration
+   * is read and on screen, and only the file name and checksum behind an artifact option are
+   * missing. Both of those render `-`, which is what an option carrying no value reads as, so the
+   * failure is said above the sections instead of being left to look like an empty field.
+   */
+  protected readonly artifactsError = signal(false);
+
+  /**
+   * The services listing or a link's variables failed. Without either, a link row names its target
+   * `unknownService` and hands over no variables - both of which read as a link that says nothing
+   * rather than as a read that did not answer.
+   */
+  protected readonly linksError = signal(false);
+
   /** Either read failure, as {@link RequestState} takes it; both replace the view with an alert. */
   protected readonly failed = computed(() => this.loadError() || this.notFound());
 
@@ -186,7 +201,10 @@ export class ServiceView {
         this.artifacts.listServiceArtifacts(this.id, type, 0, WHOLE_LIST_PAGE_SIZE).subscribe({
           next: ({ items: artifacts }) =>
             this.generations.update((all) => ({ ...all, [type]: artifacts })),
-          error: () => this.generations.update((all) => ({ ...all, [type]: [] })),
+          error: () => {
+            this.artifactsError.set(true);
+            this.generations.update((all) => ({ ...all, [type]: [] }));
+          },
         });
       }
     });
@@ -209,7 +227,10 @@ export class ServiceView {
         // than a window of it.
         this.serviceService.listServices(0, WHOLE_LIST_PAGE_SIZE).subscribe({
           next: ({ items: services }) => this.services.set(services),
-          error: () => this.services.set([]),
+          error: () => {
+            this.linksError.set(true);
+            this.services.set([]);
+          },
         });
       }
       for (const link of links) {
@@ -219,7 +240,10 @@ export class ServiceView {
         this.linkGroupsRequested.add(link.service);
         this.serviceService.listServiceLinkVariables(link.service).subscribe({
           next: (groups) => this.linkGroups.update((all) => ({ ...all, [link.service]: groups })),
-          error: () => this.linkGroups.update((all) => ({ ...all, [link.service]: [] })),
+          error: () => {
+            this.linksError.set(true);
+            this.linkGroups.update((all) => ({ ...all, [link.service]: [] }));
+          },
         });
       }
     });

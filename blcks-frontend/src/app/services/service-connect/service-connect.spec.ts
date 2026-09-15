@@ -179,6 +179,27 @@ describe('ServiceConnect', () => {
     expect(text(fixture)).not.toContain('pelle-laptop');
   });
 
+  it('says a removal was refused and keeps the device list up', () => {
+    const fixture = render();
+
+    const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'tbody tr td.text-end button',
+    );
+    remove!.click();
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/connect/devices/device-1'))
+      .flush(null, { status: 409, statusText: 'conflict' });
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Could not remove the device.');
+    // the read did not fail, so the devices stay on screen rather than being replaced by the
+    // message for a list that could not be loaded
+    expect(text(fixture)).toContain('pelle-laptop');
+    expect(text(fixture)).not.toContain('Could not load the devices');
+  });
+
   it('offers no command for a service type that exports nothing', () => {
     // pages serves through the ingress and owns no machine, so there is nowhere to tunnel to
     const fixture = render(info({ serviceType: 'pages', connectable: false, ports: [] }));

@@ -71,7 +71,9 @@
     [notDeployedText]="t().services.exports.notDeployed"
     (environmentChange)="onEnvironmentChange()"
   >
-    <blcks-form-errors [errors]="errors()" />
+    <!-- The tab renders no control, so a field error has nowhere to go inline and belongs in
+         the alert instead of being dropped. -->
+    <blcks-form-errors [errors]="errors()" [includeFieldErrors]="true" />
 
     <blcks-request-state
       [loading]="exports.loading()"
