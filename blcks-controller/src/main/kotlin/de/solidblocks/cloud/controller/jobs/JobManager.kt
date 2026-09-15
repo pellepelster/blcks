@@ -39,8 +39,21 @@ class JobManager(
 ) {
     private val logger = KotlinLogging.logger {}
 
+    /**
+     * Runs [block] once the transaction of the caller commits, or at once when there is none to
+     * wait for.
+     *
+     * Both flags are read, and they are not the same question. A transaction can be active while
+     * its synchronizations are already gone: that is where an `afterCompletion` callback runs,
+     * after spring took the synchronizations away and before it clears the transaction itself.
+     * There is no commit left to wait for there, and registering another synchronization throws
+     * "Transaction synchronization is not active", so the block runs at once instead. That is what
+     * lets a rollback compensation schedule jobs - see `DeploymentService.create`.
+     */
     private fun afterCommitOrNow(block: () -> Unit) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+        if (TransactionSynchronizationManager.isActualTransactionActive() &&
+            TransactionSynchronizationManager.isSynchronizationActive()
+        ) {
             TransactionSynchronizationManager.registerSynchronization(
                 object : TransactionSynchronization {
                     // Must not throw: the transaction is committed, so an exception here would
@@ -371,6 +384,16 @@ class JobManager(
         }
     }
 
+    /**
+     * The job of [entity] that runs [jobClazz], or a new one when it has none.
+     *
+     * A key the group listing answered with is not certainly still there: the listing and the read
+     * of the detail are two calls, and [stopAndDeleteAllJobsForEntity] and [deleteAllJobsFor]
+     * delete between them, from another thread and without waiting for this one. Quartz answers
+     * null for a key it no longer has, so a key that went is dropped and the job is built anew -
+     * which is what a group that is now empty has to give back. The same reason [deleteAllJobsFor]
+     * reads its details with a safe call.
+     */
     private fun <T : Entity<ID>, ID : EntityId> ensureJob(
         jobClazz: Class<out Job>,
         entity: T,
@@ -380,11 +403,8 @@ class JobManager(
         val jobDetail =
             scheduler
                 .getJobKeys(GroupMatcher.groupEquals(jobGroupName(entity)))
-                .filter {
-                    scheduler.getJobDetail(it).jobClass == jobClazz
-                }.map {
-                    scheduler.getJobDetail(it)
-                }.firstOrNull()
+                .mapNotNull { scheduler.getJobDetail(it) }
+                .firstOrNull { it.jobClass == jobClazz }
 
         if (jobDetail != null) {
             return jobDetail

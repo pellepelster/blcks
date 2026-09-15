@@ -278,6 +278,15 @@ class EnvironmentService(
         permissions: ResourcePermissions,
     ) = repository.list(tenant, permissions)
 
+    /** The environments with these ids in one read, deleted ones included as [get] has them. */
+    fun list(
+        ids: Collection<EnvironmentId>,
+        permissions: ResourcePermissions,
+    ) = repository.list(ids, permissions)
+
+    /** Every environment that still holds its resources, across all tenants, in one read. */
+    fun listActive(permissions: ResourcePermissions) = repository.listActive(permissions)
+
     /**
      * The network the environment's servers share, one per provider they sit on, with the subnet
      * the machines take their address in, and the group the environment's diff and apply jobs
@@ -381,7 +390,7 @@ class EnvironmentService(
     fun scheduleDiff(environment: EnvironmentEntity) = jobManager.scheduleOneShot(environment, EnvironmentDiffJob::class.java)
 
     @PostConstruct
-    fun createJobs() = jobManager.createJobsForExisting("environment", { repository.listActive(adminPermissions()) }, ::createJobs)
+    fun createJobs() = jobManager.createJobsForExisting("environment", { listActive(adminPermissions()) }, ::createJobs)
 
     private fun createJobs(entity: EnvironmentEntity) {
         logger.info { "creating jobs for ${entity.logText()}" }

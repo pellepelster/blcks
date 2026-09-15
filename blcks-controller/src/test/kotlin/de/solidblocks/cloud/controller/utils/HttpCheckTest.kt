@@ -88,6 +88,28 @@ class HttpCheckTest {
     }
 
     /**
+     * The application belongs to the tenant, so the address it names is not one the controller
+     * asks. A followed redirect would make the controller fetch that address and read the status
+     * of whatever answered there as the health of the application.
+     */
+    @Test
+    fun `a port that redirects to a server answering ok is unhealthy`() {
+        withHttpServer(200) { elsewhere ->
+            withRedirectingServer("http://localhost:$elsewhere/") { port ->
+                HttpCheck.checkLocal(port) shouldBe false
+            }
+        }
+    }
+
+    /** The redirect is the answer, whatever it points at, so a target that does not exist reads the same. */
+    @Test
+    fun `a port that redirects to an address nothing serves is unhealthy`() {
+        withRedirectingServer("http://localhost:${closedPort()}/") { port ->
+            HttpCheck.checkLocal(port) shouldBe false
+        }
+    }
+
+    /**
      * Runs [block] against a loopback http server that answers `/` with [status] and [body], on a
      * port the kernel picks - a fixed one would collide with whatever else runs the tests.
      */
@@ -102,6 +124,30 @@ class HttpCheckTest {
             val bytes = body.toByteArray()
             exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+
+        try {
+            block(server.address.port)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    /**
+     * Runs [block] against a loopback http server that answers `/` with a 302 to [location],
+     * which is what a tenant application redirecting away looks like to the probe.
+     */
+    private fun withRedirectingServer(
+        location: String,
+        block: (Int) -> Unit,
+    ) {
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+
+        server.createContext("/") { exchange ->
+            exchange.responseHeaders.add("Location", location)
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
         }
         server.start()
 

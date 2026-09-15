@@ -8,6 +8,7 @@ import de.solidblocks.cloud.controller.testsupport.provisionTenant
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
@@ -96,5 +97,44 @@ class SolidblocksJwtAuthenticationConverterTest
             shouldThrow<InvalidBearerTokenException> {
                 converter.convert(jwt(listOf("/${other.name.name}"), subject))
             }
+        }
+
+        /**
+         * Spring renders the message of an [InvalidBearerTokenException] into the
+         * `error_description` of the 401's `WWW-Authenticate` header, and the subject of a user
+         * identifies a person as much as their address does. The subject must reach neither.
+         */
+        @Test
+        fun `a denial names no subject`() {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = UUID.randomUUID().toString())
+
+            val exception =
+                shouldThrow<InvalidBearerTokenException> {
+                    converter.convert(jwt(listOf("/${tenant.name.name}"), subject))
+                }
+
+            exception.message shouldNotContain subject
+            exception.error.description shouldNotContain subject
+        }
+
+        /**
+         * One answer for every denial, so a refusal does not say which check refused - whether the
+         * tenant exists here, and whether a user is registered for the token.
+         */
+        @Test
+        fun `every denial gives the same answer`() {
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = UUID.randomUUID().toString())
+
+            val unknownTenant = shouldThrow<InvalidBearerTokenException> { converter.convert(jwt(listOf("/does-not-exist"))) }
+            val unknownUser =
+                shouldThrow<InvalidBearerTokenException> {
+                    converter.convert(jwt(listOf("/${tenant.name.name}"), UUID.randomUUID().toString()))
+                }
+            val ambiguous = shouldThrow<InvalidBearerTokenException> { converter.convert(jwt(listOf("/acme", "/globex"))) }
+
+            unknownTenant.message shouldBe SolidblocksJwtAuthenticationConverter.DENIED
+            unknownUser.message shouldBe SolidblocksJwtAuthenticationConverter.DENIED
+            ambiguous.message shouldBe SolidblocksJwtAuthenticationConverter.DENIED
         }
     }

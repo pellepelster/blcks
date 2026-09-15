@@ -3,6 +3,7 @@ package de.solidblocks.cloud.controller.services.javaspring
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.cloud.model.artifacts.ArtifactFormat
 import de.solidblocks.cloud.model.artifacts.ArtifactInspection
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.jar.Manifest
@@ -41,6 +42,13 @@ internal fun ArtifactInspection.toFileType(): JavaSpringFileType =
 private const val MANIFEST_ENTRY = "META-INF/MANIFEST.MF"
 private const val MAIN_CLASS = "Main-Class"
 
+/**
+ * The most bytes of the manifest that are read. A real manifest is a few kilobytes, a Spring Boot
+ * one stays well under 64 KiB. The archive comes from the tenant, and deflate packs a manifest of
+ * many gigabytes into the upload cap, so the read stops here and a larger manifest is refused.
+ */
+private const val MAX_MANIFEST_BYTES = 256 * 1024
+
 /** A path segment the unit can carry: letters, digits, dot, underscore and dash. */
 private val SAFE_SEGMENT = Regex("[A-Za-z0-9._-]+")
 
@@ -58,6 +66,13 @@ private fun isUsableStartScript(segments: List<String>) =
         ".." !in segments &&
         segments.all { it.matches(SAFE_SEGMENT) }
 
+/**
+ * What the archive at [content] is: an executable jar, a distribution, or neither.
+ *
+ * Every entry is read by its header only. The manifest is the one entry whose content is
+ * inflated, and that read stops at [MAX_MANIFEST_BYTES], so no entry of a tenant archive
+ * is held in memory without bound.
+ */
 internal fun detectFileType(content: InputStream): JavaSpringFileType {
     var sawEntry = false
     var root: String? = null
@@ -72,7 +87,10 @@ internal fun detectFileType(content: InputStream): JavaSpringFileType {
                 sawEntry = true
 
                 if (entry.name == MANIFEST_ENTRY && !entry.isDirectory) {
-                    mainClass(zip)?.let { return JavaSpringFileType.Jar(it) }
+                    // return, not continue: moving on would inflate and discard the rest of the entry
+                    val manifest = zip.readNBytes(MAX_MANIFEST_BYTES + 1)
+                    if (manifest.size > MAX_MANIFEST_BYTES) return manifestTooLarge()
+                    mainClass(manifest)?.let { return JavaSpringFileType.Jar(it) }
                     continue
                 }
 
@@ -105,7 +123,16 @@ private fun noEntryPoint() =
         "names no Main-Class in its manifest and is not a distribution archive",
     )
 
-private fun mainClass(content: InputStream): String? =
-    runCatching { Manifest(content).mainAttributes.getValue(MAIN_CLASS) }
-        .getOrNull()
-        ?.takeIf { it.isNotBlank() }
+private fun manifestTooLarge() =
+    JavaSpringFileType.Error(
+        ErrorCodes.UNRUNNABLE_ARTIFACT,
+        "has a manifest larger than ${MAX_MANIFEST_BYTES / 1024} KiB",
+    )
+
+/** The `Main-Class` of [manifest], or null when it has none or does not parse. */
+private fun mainClass(manifest: ByteArray): String? =
+    try {
+        Manifest(ByteArrayInputStream(manifest)).mainAttributes.getValue(MAIN_CLASS)?.takeIf { it.isNotBlank() }
+    } catch (_: IOException) {
+        null
+    }

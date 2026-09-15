@@ -82,13 +82,10 @@ class EntityStatusRepository(
     fun latest(
         id: UUID,
         condition: Condition = DSL.noCondition(),
-    ) = newestRows(id, 1, condition)
-        .map {
-            StatusEntityRaw(
-                StatusId(it.id!!),
-                it.entity!!,
-                it.status!!,
-                it.timestamp!!.toInstant(),
-            )
-        }.firstOrNull()
+    ) = newestRows(id, 1, condition).map { it.toRaw() }.firstOrNull()
+
+    /** The newest status of each entity in [ids], keyed by entity, in one query; see [newestRowPerEntity]. */
+    fun latest(ids: Collection<UUID>): Map<UUID, StatusEntityRaw> = newestRowPerEntity(ids).mapValues { (_, row) -> row.toRaw() }
+
+    private fun EntityStatusRecord.toRaw() = StatusEntityRaw(StatusId(id!!), entity!!, status!!, timestamp!!.toInstant())
 }

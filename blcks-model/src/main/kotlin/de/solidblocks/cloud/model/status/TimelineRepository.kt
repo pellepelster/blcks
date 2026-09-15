@@ -81,6 +81,26 @@ abstract class TimelineRepository<R : Record>(
                 .where(entityField.eq(id).and(valueField.eq(value))),
         )
 
+    /**
+     * The newest row of each entity in [ids], keyed by entity; an entity without a row is absent.
+     * One query for a listing, where [newestRows] per row would be one each. `DISTINCT ON` walks
+     * the same index [latestPerEntity] does, and the id breaks a timestamp tie the same way.
+     */
+    protected fun newestRowPerEntity(ids: Collection<UUID>): Map<UUID, R> {
+        if (ids.isEmpty()) {
+            return emptyMap()
+        }
+
+        return dsl
+            .select(table.asterisk())
+            .distinctOn(entityField)
+            .from(table)
+            .where(entityField.`in`(ids))
+            .orderBy(entityField.asc(), timestampField.desc(), idField.desc())
+            .fetchInto(table)
+            .associateBy { it.get(entityField)!! }
+    }
+
     /** The newest [limit] rows of [id], newest first. */
     protected fun newestRows(
         id: UUID,

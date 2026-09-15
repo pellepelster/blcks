@@ -130,6 +130,9 @@ class ServerService(
     private val logger = KotlinLogging.logger {}
 
     companion object {
+        /** The request field a server type arrives on, which a refused one is reported against. */
+        const val SERVER_TYPE_FIELD = "serverType"
+
         /**
          * The names the two role sets of a server are told apart by, and the marker scopes they
          * are recorded under. See [AnsibleRoles] for what one shared name costs.
@@ -149,7 +152,7 @@ class ServerService(
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
-    ): List<ServerView> = repository.listAll(tenant, permissions).filter { it.isActive }.map { it.toView(permissions) }
+    ): List<ServerView> = repository.listAll(tenant, permissions).filter { it.isActive }.toViews(permissions)
 
     /**
      * One page of the tenant's machines, oldest first. A destroyed server is left out by the
@@ -160,7 +163,7 @@ class ServerService(
         permissions: ResourcePermissions,
         page: Int,
         pageSize: Int,
-    ): Page<ServerView> = repository.pageAll(tenant, permissions, page, pageSize).map { it.toView(permissions) }
+    ): Page<ServerView> = repository.pageAll(tenant, permissions, page, pageSize).mapAll { it.toViews(permissions) }
 
     /** The machines of the environment; destroyed ones are left out, as in the listing above. */
     fun list(
@@ -170,28 +173,43 @@ class ServerService(
         environmentServersRepository
             .list(environment, permissions)
             .filter { it.isActive }
-            .map { it.toView(permissions) }
+            .toViews(permissions)
 
     fun get(
         id: ServerId,
         permissions: ResourcePermissions,
-    ): ServerView? = repository.get(id, permissions)?.toView(permissions)
+    ): ServerView? = repository.get(id, permissions)?.let { listOf(it).toViews(permissions).single() }
 
-    private fun BaseServerEntity.toView(permissions: ResourcePermissions): ServerView {
-        val serverType =
-            serverTypeService.get(serverType.id, permissions)
-                ?: throw IllegalStateException("server ${id.uuid} references unknown server type")
-        val environment =
-            (this as? EnvironmentServerEntity)?.let { environmentService.get(it.environment.id, permissions) }
-        val status =
-            (this as? EnvironmentServerEntity)?.let { entityStatusService.latest(it)?.status } ?: ServerStatus.unknown
-        return ServerView(
-            this,
-            serverType,
-            environment,
-            status,
-            entityHealthService.latest(id)?.status ?: HealthStatus.unknown,
-        )
+    /**
+     * The views of a listing, in order. What a view carries beside the server - its type, its
+     * environment, its status and its health - is read once for the whole listing and indexed,
+     * so a page costs four reads beside the one that read it, not four per row.
+     */
+    private fun List<BaseServerEntity>.toViews(permissions: ResourcePermissions): List<ServerView> {
+        if (isEmpty()) {
+            return emptyList()
+        }
+
+        val serverTypes = serverTypeService.list(permissions).associateBy { it.id }
+        val environmentServers = filterIsInstance<EnvironmentServerEntity>()
+        val environments =
+            environmentService
+                .list(environmentServers.map { it.environment.id }.distinct(), permissions)
+                .associateBy { it.id }
+        // only a server in an environment has jobs, so only one has a status - see [ServerView.status]
+        val statuses = entityStatusService.latest(environmentServers)
+        val healths = entityHealthService.latest(map { it.id })
+
+        return map { server ->
+            ServerView(
+                server,
+                serverTypes[server.serverType.id]
+                    ?: throw IllegalStateException("server ${server.id.uuid} references unknown server type"),
+                (server as? EnvironmentServerEntity)?.let { environments[it.environment.id] },
+                statuses[server.id.uuid]?.status ?: ServerStatus.unknown,
+                healths[server.id.uuid]?.status ?: HealthStatus.unknown,
+            )
+        }
     }
 
     /**
@@ -286,13 +304,17 @@ class ServerService(
         serverType: ServerTypeId,
         permissions: ResourcePermissions,
     ): ServerView {
+        // A server type the caller named and this tenant cannot see: invalid input, reported on the
+        // field that carries it, the way `DeploymentService.create` reports the same value.
         val resolvedServerType =
             serverTypeService.get(serverType, permissions)
-                ?: throw IllegalArgumentException("unknown server type '${serverType.uuid}'")
+                ?: refuse(ErrorCodes.INVALID_VALUE, "unknown server type", SERVER_TYPE_FIELD)
 
+        // Not input: every caller resolves the environment before it gets here, so an unknown one
+        // is a broken invariant and answers 500 rather than a validation error.
         val resolvedEnvironment =
             environmentService.get(environment, permissions)
-                ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
+                ?: throw IllegalStateException("unknown environment '${environment.uuid}'")
 
         if (environmentServersRepository.lockAndCountActive(environment) >= limits.serversPerEnvironment) {
             listOf(limitReached(resolvedEnvironment.name.name)).throwIfInvalid()
@@ -497,10 +519,15 @@ class ServerService(
         activityLogService.log(server, ActivityLogSeverity.info, "${server.logText()} deleted")
     }
 
+    /**
+     * Refuses the call as a validation error. [field] names the request attribute the value came
+     * in on, and is empty for a refusal no single field answers for.
+     */
     private fun refuse(
         code: ErrorCodes,
         message: String,
-    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
+        field: String = "",
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, field, message)))
 
     /**
      * What the server and everything made beside it is labeled with at the provider. The service

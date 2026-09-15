@@ -51,6 +51,8 @@ import org.jooq.impl.DSL
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * A deployment targets a service at one of its configuration versions into an environment, and
@@ -94,8 +96,11 @@ class DeploymentService(
     private val logger = KotlinLogging.logger {}
 
     companion object {
-        /** The request field every server decision is reported against. */
-        private const val SERVER_TYPE_FIELD = "serverType"
+        /**
+         * The request field every server decision is reported against, from the service that owns
+         * it, so a refusal here and one in `ServerService.create` name the same attribute.
+         */
+        private const val SERVER_TYPE_FIELD = ServerService.SERVER_TYPE_FIELD
         private const val VERSION_FIELD = "version"
     }
 
@@ -402,12 +407,15 @@ class DeploymentService(
         // over, so one diff job runs per pair, always on the latest deployment. A handover only
         // happens once the old jobs stopped; otherwise the create is rolled back and the caller
         // retries, leaving the old jobs to keep reconciling the deployment that stays active.
-        deploymentsRepository.previousDeployment(deployment.id, permissions)?.let {
-            if (!jobManager.stopAndDeleteAllJobsForEntity(it)) {
+        deploymentsRepository.previousDeployment(deployment.id, permissions)?.let { previous ->
+            if (!jobManager.stopAndDeleteAllJobsForEntity(previous)) {
                 throw DeploymentBusyException(
-                    "a provisioning run of the deployment '${it.resourceId.id}' this would supersede is still in flight; retry once it finished",
+                    "a provisioning run of the deployment '${previous.resourceId.id}' this would supersede is still in flight; " +
+                        "retry once it finished",
                 )
             }
+
+            restoreJobsIfRolledBack(previous)
         }
         createJobs(deployment)
         // The recurring diff carries a phase of its own, so the first diff of a new deployment is
@@ -602,6 +610,42 @@ class DeploymentService(
             { deploymentsRepository.activeDeployments(adminPermissions()) },
             ::createJobs,
         )
+
+    /**
+     * Gives [previous] its jobs back if this transaction does not commit.
+     *
+     * The drain above is synchronous and takes effect at once, while the jobs of the deployment
+     * that supersedes it are only scheduled after the commit. Between the two the transaction can
+     * still be rolled back - by a failed commit, or by an outer transaction this one joined - and
+     * the superseded deployment is then the active one again, with no job left to reconcile it.
+     * Nothing would notice until the next restart, where `createJobs` runs over what exists.
+     *
+     * `afterCompletion`, not `afterCommit`: this has to run when there was no commit. It is the
+     * same work `createJobs` does for a deployment that is active after a restart, so a delete
+     * request the row already carries gets the destroy job rather than the diff.
+     *
+     * A failure here is logged and nothing else: the rollback has happened, and there is no caller
+     * left to report to.
+     */
+    private fun restoreJobsIfRolledBack(previous: DeploymentEntity) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCompletion(status: Int) {
+                    if (status == TransactionSynchronization.STATUS_COMMITTED) {
+                        return
+                    }
+
+                    logger.warn { "the deployment superseding ${previous.logText()} was rolled back, giving it its jobs back" }
+                    runCatching { createJobs(previous) }
+                        .onFailure { logger.error(it) { "could not give ${previous.logText()} its jobs back" } }
+                }
+            },
+        )
+    }
 
     private fun createJobs(deployment: DeploymentEntity) {
         logger.info { "creating jobs for ${deployment.logText()}" }

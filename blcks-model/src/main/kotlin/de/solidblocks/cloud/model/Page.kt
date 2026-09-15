@@ -18,6 +18,12 @@ data class Page<T>(
     /** Maps the entries and keeps the window, for a caller that pages entities and answers models. */
     fun <R> map(entry: (T) -> R) = Page(items.map(entry), total, page, pageSize)
 
+    /**
+     * Maps the entries together and keeps the window, for a caller that resolves what every entry
+     * needs in one read rather than once per entry. [entries] answers one result per entry, in order.
+     */
+    fun <R> mapAll(entries: (List<T>) -> List<R>) = Page(entries(items), total, page, pageSize)
+
     companion object {
         /**
          * Cuts [page] out of a list already in memory, for a list that cannot be paged in the
