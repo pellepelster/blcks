@@ -7,6 +7,7 @@ import de.solidblocks.base.entities.TakeoutId
 import de.solidblocks.cloud.backend.download.blobDownload
 import de.solidblocks.cloud.backend.model.PagedResponse
 import de.solidblocks.cloud.backend.model.Paging
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
 import de.solidblocks.cloud.backend.takeout.model.CreateTakeoutRequest
@@ -20,6 +21,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
+import java.util.UUID
 import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -36,7 +38,6 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
-import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -51,6 +52,14 @@ class TakeoutsController(
     @Operation(operationId = "createTakeout")
     @PostMapping(value = ["/takeouts"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Takeout started"),
+        ApiResponse(
+            responseCode = "400",
+            description = "Neither a service nor a deployment is named, or both are, or the environment does not hold the service",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateTakeoutRequest,

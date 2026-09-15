@@ -1,10 +1,15 @@
 package de.solidblocks.cloud.controller.providers.aws
 
+import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
 import de.solidblocks.cloud.controller.providers.aws.model.AwsProviderResponse
 import de.solidblocks.cloud.controller.providers.aws.model.CreateAwsProviderRequest
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -25,6 +30,19 @@ class AwsProviderController(
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
     @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Provider created"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The name is taken, or the credentials are not valid",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = Schema(implementation = ValidationErrorResponse::class),
+                ),
+            ],
+        ),
+    )
     fun create(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
         @RequestBody request: CreateAwsProviderRequest,

@@ -127,6 +127,14 @@ class ServersController(
     @Operation(operationId = "createServer")
     @PostMapping(value = ["/servers"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponses(
+        ApiResponse(responseCode = "201", description = "Server created"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The name or the server type is not valid",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
     fun create(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreateServerRequest,
