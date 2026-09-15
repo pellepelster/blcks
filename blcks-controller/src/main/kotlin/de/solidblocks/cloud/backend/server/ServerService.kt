@@ -130,6 +130,9 @@ class ServerService(
     private val logger = KotlinLogging.logger {}
 
     companion object {
+        /** The request field a server type arrives on, which a refused one is reported against. */
+        const val SERVER_TYPE_FIELD = "serverType"
+
         /**
          * The names the two role sets of a server are told apart by, and the marker scopes they
          * are recorded under. See [AnsibleRoles] for what one shared name costs.
@@ -286,13 +289,17 @@ class ServerService(
         serverType: ServerTypeId,
         permissions: ResourcePermissions,
     ): ServerView {
+        // A server type the caller named and this tenant cannot see: invalid input, reported on the
+        // field that carries it, the way `DeploymentService.create` reports the same value.
         val resolvedServerType =
             serverTypeService.get(serverType, permissions)
-                ?: throw IllegalArgumentException("unknown server type '${serverType.uuid}'")
+                ?: refuse(ErrorCodes.INVALID_VALUE, "unknown server type", SERVER_TYPE_FIELD)
 
+        // Not input: every caller resolves the environment before it gets here, so an unknown one
+        // is a broken invariant and answers 500 rather than a validation error.
         val resolvedEnvironment =
             environmentService.get(environment, permissions)
-                ?: throw IllegalArgumentException("unknown environment '${environment.uuid}'")
+                ?: throw IllegalStateException("unknown environment '${environment.uuid}'")
 
         if (environmentServersRepository.lockAndCountActive(environment) >= limits.serversPerEnvironment) {
             listOf(limitReached(resolvedEnvironment.name.name)).throwIfInvalid()
@@ -497,10 +504,15 @@ class ServerService(
         activityLogService.log(server, ActivityLogSeverity.info, "${server.logText()} deleted")
     }
 
+    /**
+     * Refuses the call as a validation error. [field] names the request attribute the value came
+     * in on, and is empty for a refusal no single field answers for.
+     */
     private fun refuse(
         code: ErrorCodes,
         message: String,
-    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, "", message)))
+        field: String = "",
+    ): Nothing = throw ValidationErrorsException(listOf(ErrorMessage(code, field, message)))
 
     /**
      * What the server and everything made beside it is labeled with at the provider. The service

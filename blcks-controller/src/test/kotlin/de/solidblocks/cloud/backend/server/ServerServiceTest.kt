@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server
 
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.ServerTypeName
@@ -186,13 +187,24 @@ class ServerServiceTest
             serverService.resolveApiSecret("unknown-token") shouldBe null
         }
 
+        /**
+         * The server type arrives on the request, so a value the tenant cannot resolve is invalid
+         * input and not a broken invariant: it is a validation error on the field it came in on,
+         * which `ApiExceptionHandler` answers as 400. An `IllegalArgumentException` would be a 500,
+         * although `ServersController.create` documents a 400 for this.
+         */
         @Test
-        fun `create rejects an unknown server type`(modelTestbed: ModelTestbed) {
+        fun `create rejects an unknown server type as a validation error on its field`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
 
-            shouldThrow<IllegalArgumentException> {
-                serverService.create(fixture.tenant.id, "web-1", ServerTypeId(newId()), fixture.tenant.permissions)
-            }
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    serverService.create(fixture.tenant.id, "web-1", ServerTypeId(newId()), fixture.tenant.permissions)
+                }
+
+            exception.errors shouldHaveSize 1
+            exception.errors.first().code shouldBe ErrorCodes.INVALID_VALUE
+            exception.errors.first().field shouldBe ServerService.SERVER_TYPE_FIELD
 
             serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
         }
