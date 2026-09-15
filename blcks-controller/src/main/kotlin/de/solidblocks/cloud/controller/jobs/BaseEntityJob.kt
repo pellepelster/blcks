@@ -118,11 +118,13 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             when {
                 status == null -> {
                     logger.info { "parent ${reference.logText()} of ${entity.logText()} has no status, skipping job" }
+                    onParentNotReady(entity, "waits for ${reference.logText()}, which has no provisioner status yet")
                     return
                 }
 
                 status.isError -> {
                     logger.error { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
+                    onParentNotReady(entity, "waits for ${reference.logText()}, whose provisioner status is '$status'")
                     return
                 }
 
@@ -132,11 +134,13 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
 
                 else -> {
                     logger.info { "parent ${reference.logText()} of ${entity.logText()} has status '$status' skipping job" }
+                    onParentNotReady(entity, "waits for ${reference.logText()}, whose provisioner status is '$status'")
                     return
                 }
             }
 
             if (!parentHealthAllowsRun(entity, reference)) {
+                onParentNotReady(entity, "waits for ${reference.logText()} to become healthy")
                 return
             }
         }
@@ -175,6 +179,20 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         val deferred = afterUnlock.toList()
         afterUnlock.clear()
         deferred.forEach { it() }
+    }
+
+    /**
+     * Called for each fire the parent gate above lets go, with [reason] naming the parent and what
+     * about it is not ready yet. Nothing by default: the gate logs either way, and an entity whose
+     * status vocabulary has no word for the wait must not be given one.
+     *
+     * [BaseEntityStatusJob] records a status here for a job that was handed one, so a blocked
+     * entity says so rather than keeping the status from before the wait.
+     */
+    open fun onParentNotReady(
+        entity: T,
+        reason: String,
+    ) {
     }
 
     /** Runs [action] once this run's lock is released. One instance per fire, so no locking. */

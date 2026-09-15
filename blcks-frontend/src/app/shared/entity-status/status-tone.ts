@@ -12,7 +12,7 @@ export type StatusTone = 'running' | 'provisioning' | 'degraded' | 'failed' | 's
  * by the tone and leaves the value to the label pipe. Adding an entity status is then
  * an i18n entry, never a color decision made twice.
  */
-export type EntityStatusTone = 'ok' | 'pending' | 'working' | 'error' | 'unknown';
+export type EntityStatusTone = 'ok' | 'pending' | 'working' | 'waiting' | 'error' | 'unknown';
 
 /**
  * A status colour says whether work is going on, a health colour says whether the thing answers.
@@ -24,6 +24,9 @@ const TONE_COLORS: Record<EntityStatusTone, StatusTone> = {
   // work outstanding, nothing doing it yet - apart from the amber of work in flight
   pending: 'degraded',
   working: 'provisioning',
+  // the entity above has not reconciled yet, so the rollout cannot start: still a rollout in
+  // flight, not trouble of this entity's own, so it shares the colour of work being done
+  waiting: 'provisioning',
   error: 'failed',
   unknown: 'stopped',
 };

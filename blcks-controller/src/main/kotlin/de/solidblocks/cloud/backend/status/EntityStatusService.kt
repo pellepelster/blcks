@@ -94,11 +94,16 @@ class EntityStatusService(
 
         activityLogService.log(
             entity,
-            // Only an error tone is a problem. Pending and working are steps of normal
+            // Only an error tone is a problem. Pending, working and waiting are steps of normal
             // operation, so they stay info and do not fill the log with false warnings.
             when (status.tone) {
                 StatusTone.error -> ActivityLogSeverity.error
-                StatusTone.ok, StatusTone.pending, StatusTone.working, StatusTone.unknown -> ActivityLogSeverity.info
+                StatusTone.ok,
+                StatusTone.pending,
+                StatusTone.working,
+                StatusTone.waiting,
+                StatusTone.unknown,
+                -> ActivityLogSeverity.info
             },
             // "provisioner for ...", because the status is the provisioner's and not the thing's:
             // an idle server is a server nothing is provisioning, not one that does nothing

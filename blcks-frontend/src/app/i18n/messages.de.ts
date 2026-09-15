@@ -77,6 +77,8 @@ export const de: Messages = {
       idle: 'ruhend',
       working: 'in Arbeit',
       pending: 'ausstehend',
+      // Nur ein Deployment kennt `waiting`, und es wartet immer auf seinen Server.
+      waiting: 'wartet auf Server',
       error: 'Fehler',
       unknown: 'unbekannt',
       // Takeout-Status

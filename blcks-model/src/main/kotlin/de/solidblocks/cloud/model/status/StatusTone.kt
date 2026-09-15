@@ -23,6 +23,13 @@ enum class StatusTone {
 
     /** Work is happening right now. */
     working,
+
+    /**
+     * Work cannot start, because the entity above has not reconciled yet. [pending] is work this
+     * entity holds, this is work another entity holds. Only a job that gates on a parent records
+     * it; see `BaseEntityJob.onParentNotReady`.
+     */
+    waiting,
     error,
     unknown,
 }

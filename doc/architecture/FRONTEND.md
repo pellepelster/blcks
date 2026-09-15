@@ -204,7 +204,9 @@ command reads as part of the command.
 ## A status colour says activity, a health colour says wellbeing
 
 A status is what the reconciliation jobs record: work outstanding (`pending`, amber), work
-happening (`working`, yellow), work that failed (`error`, red) - or nothing to do. Health is
+happening (`working`, yellow), work that cannot start before the entity above is ready (`waiting`,
+the colour of work happening, because the rollout goes on as soon as the machine is ready), work
+that failed (`error`, red) - or nothing to do. Health is
 whether the thing answers. The two sit side by side everywhere, so they must not share a colour for
 different reasons: a status with nothing to do is painted grey like `unknown`, and green is
 health's alone. `TONE_COLORS` in `status-tone.ts` is the one place that decides this.

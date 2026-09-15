@@ -33,6 +33,7 @@ class DeploymentDiffJob(
         DeploymentStatus.pending,
         DeploymentStatus.working,
         DeploymentStatus.error,
+        DeploymentStatus.waiting,
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
@@ -46,19 +47,29 @@ class DeploymentDiffJob(
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
 
     /**
-     * Applies only what was not applied before: a deployment with no status yet, or one still
-     * pending its first successful apply. Anything further along is left to the next status change.
-     * A `working` deployment never gets here, because the base class does not diff one.
+     * Applies only what was not applied before: a deployment with no status yet, one still pending
+     * its first successful apply, or one this run took out of the wait for its server. Anything
+     * further along is left to the next status change. A `working` deployment never gets here,
+     * because the base class does not diff one.
      */
     override fun onDiff(
         entity: DeploymentEntity,
         currentStatus: DeploymentStatus?,
     ) {
-        if (currentStatus != null && currentStatus != DeploymentStatus.pending) {
+        if (currentStatus != null && currentStatus !in NOT_APPLIED_YET) {
             logger.info { "not applying ${entity.logText()}, it is '$currentStatus'" }
             return
         }
 
         jobManager.scheduleOneShot(entity, DeploymentApplyJob::class.java)
+    }
+
+    companion object {
+        /**
+         * The statuses a deployment can be applied from. `waiting` is one of them: the server was
+         * not ready when the gate last fired, so this diff is the first run of the rollout, and
+         * leaving it out would cost the deployment one more diff interval for nothing.
+         */
+        private val NOT_APPLIED_YET = setOf(DeploymentStatus.pending, DeploymentStatus.waiting)
     }
 }
