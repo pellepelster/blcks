@@ -60,6 +60,31 @@ in - a conversion that holds a service can only live where that service is injec
 - **What belongs to one entity hangs under that entity's path**, not under a query parameter that
   names it: `/servers/{id}/sbom`, the way `/deployments/{id}/logs` and `/services/{id}/versions`
   already read. A query parameter is for narrowing or filtering a list, not for addressing.
+- **The name of the handler states the convention it must follow**, because
+  `ControllerConventionsTest` reads the name to find the endpoints it holds. A handler that makes an
+  entity is `create`, one that replaces it is `update`, one that removes it now is `delete`, and one
+  that only records a delete is `requestDeletion`. A handler that makes an entity under another name
+  stands outside the guard.
+- **A delete answers by what it does.** A delete that removes the row in the same call answers 204
+  and no body (`artifacts`, `connect/devices`, `domains`, `services`). A delete that only records the
+  request answers 200 and the entity's `<Type>Response` as it stands after the request, because a
+  destroy job does the work later and the caller must see the new status
+  (`deployments`, `environments`, `servers`).
+- **Who may call an endpoint is the type of its principal**, and one endpoint has one type. A tenant
+  reads and writes with `SolidblocksJwtPrincipal`, the admin token with `SolidblocksAdminPrincipal`,
+  a machine with `SolidblocksServerPrincipal`.
+- **An endpoint a machine posts to is `@Hidden`**, answers 204, and carries no `operationId`: it is
+  not in the published spec, so no client is generated for it and there is no method to name. The
+  ansible event and the two syft report intakes are the whole set.
+- **The class mapping carries `/api/v1` and the media type, and nothing more.** The rest of the path
+  belongs to the method, where a reader finds the whole path in one line:
+  `@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])`.
+- **One path segment holds one kind of value.** `{id}` is the `UUID` of an entity, in every path that
+  has it. A segment that selects a kind of service, and not one service, is a literal
+  (`/services/java-spring`), never a variable in the position an id has.
+- **The tenant API is keyed by the id, the admin API by the name.** An admin types the name of a
+  tenant, a provider or a server type into the CLI, and has no id to type. This is the one place
+  where a path is keyed by a name.
 
 ## Paginated lists
 
