@@ -173,3 +173,92 @@ func TestBytesReadsAsAPersonReadsASize(t *testing.T) {
 		}
 	}
 }
+
+func TestWaiterSaysWhatItWaitsForAndHowLong(t *testing.T) {
+	var out bytes.Buffer
+
+	waiter := NewWaiter(&out, "installing tunnel access on server-1")
+	// from the waiter's own start, because elapsed truncates the way a stopwatch does
+	waiter.now = func() time.Time { return waiter.started.Add(18 * time.Second) }
+
+	waiter.Tick()
+	drawn := out.String()
+
+	if !strings.Contains(drawn, "installing tunnel access on server-1") {
+		t.Errorf("the line should say what is being waited for, got %q", drawn)
+	}
+	if !strings.Contains(drawn, "(18s)") {
+		t.Errorf("the line should say how long it has been, got %q", drawn)
+	}
+	if !strings.HasPrefix(drawn, "\r") {
+		t.Errorf("the line should be rewritten from its start, got %q", drawn)
+	}
+}
+
+// A wait of minutes is what the peer install is, and seconds alone stop reading as a duration
+// somewhere past a hundred of them.
+func TestWaiterCountsPastAMinuteInMinutes(t *testing.T) {
+	var out bytes.Buffer
+
+	waiter := NewWaiter(&out, "installing")
+	waiter.now = func() time.Time { return waiter.started.Add(150 * time.Second) }
+
+	waiter.Tick()
+
+	if !strings.Contains(out.String(), "(2m30s)") {
+		t.Errorf("want minutes and seconds, got %q", out.String())
+	}
+}
+
+func TestWaiterTurnsItsSpinnerAndHoldsTheInterval(t *testing.T) {
+	var out bytes.Buffer
+
+	waiter := NewWaiter(&out, "installing")
+	waiter.now = at(time.Now(), redrawInterval)
+
+	for range 4 {
+		waiter.Tick()
+	}
+
+	// every frame of the spinner, in order, one per redraw
+	for _, frame := range spinnerFrames {
+		if !strings.Contains(out.String(), string(frame)+" installing") {
+			t.Errorf("want the frame %q drawn, got %q", string(frame), out.String())
+		}
+	}
+
+	// a tick too soon after one that drew is skipped
+	before := out.Len()
+	waiter.now = func() time.Time { return waiter.lastDraw }
+	waiter.Tick()
+	if out.Len() != before {
+		t.Errorf("a tick inside the interval should draw nothing, got %q", out.String()[before:])
+	}
+}
+
+func TestWaiterEndsItsLineOnlyWhenItDrewOne(t *testing.T) {
+	var drawn, never bytes.Buffer
+
+	waiter := NewWaiter(&drawn, "installing")
+	waiter.now = at(time.Now(), redrawInterval)
+	waiter.Tick()
+	waiter.Done()
+
+	if !strings.HasSuffix(drawn.String(), "\n") {
+		t.Errorf("a drawn waiter should end its line, got %q", drawn.String())
+	}
+
+	quiet := NewWaiter(&never, "installing")
+	quiet.Done()
+
+	if never.Len() != 0 {
+		t.Errorf("a waiter that drew nothing should end nothing, got %q", never.String())
+	}
+}
+
+func TestNilWaiterDrawsNothing(t *testing.T) {
+	var nothing *Waiter
+
+	nothing.Tick()
+	nothing.Done()
+}

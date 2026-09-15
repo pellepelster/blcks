@@ -20,6 +20,10 @@ blcks connect postgres-1
 The first connection to a service also installs this machine as a peer on the server,
 which takes a moment. Later connections do not.
 
+While `connect` waits - for that install, which is an ansible run on the server, and for the
+tunnel to come up - it says what it is waiting for and how long it has been waiting. That
+line is rewritten in place on a terminal, and said once anywhere else, as the upload bar is.
+
 The device key is made on first use and kept in `~/.config/blcks/device.key`. Only its
 public half goes to the controller. Do not copy this directory to a second machine: two
 peers with one key confuse the endpoint that the server records for the peer, and then
@@ -192,5 +196,5 @@ a `.exe` extension.
 | `internal/forward`| the local listener, and the copying between the two sides       |
 | `internal/ports`  | which exported port a connection forwards to                    |
 | `internal/output` | how a command writes its answer: the columns, and the json      |
-| `internal/progress`| the bar an upload draws, on a terminal and nowhere else         |
+| `internal/progress`| the upload's bar and the waiting line, on a terminal and nowhere else |
 | `internal/cli`    | the commands                                                    |

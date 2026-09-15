@@ -165,3 +165,74 @@ func Bytes(count int64) string {
 	}
 	return fmt.Sprintf("%.1f %ciB", value, "KMGT"[exponent])
 }
+
+// Waiter is a line that says something is still happening, for a wait whose end cannot be
+// measured.
+//
+// A bar needs a total. An ansible run on the far side has none, and neither has a handshake
+// that may never come, so this says what is being waited for and how long it has been going.
+// That is what separates slow from stuck, which is the only question a reader has while they
+// wait.
+//
+// A nil *Waiter draws nothing, as a nil [Bar] does.
+type Waiter struct {
+	out   io.Writer
+	label string
+
+	// now is swapped by tests, so what is drawn does not depend on how fast the test ran.
+	now func() time.Time
+
+	started  time.Time
+	lastDraw time.Time
+	frame    int
+	drawn    bool
+}
+
+// spinnerFrames is what turns while the wait goes on. Plain ascii, like the meter of a [Bar]:
+// a terminal that cannot draw a box-drawing character is rarer than it was, but nothing here
+// is worth the risk of a line of question marks.
+const spinnerFrames = `|/-\`
+
+// NewWaiter starts a waiter for something happening elsewhere, named [label].
+func NewWaiter(out io.Writer, label string) *Waiter {
+	now := time.Now
+	return &Waiter{out: out, label: label, now: now, started: now()}
+}
+
+// Tick redraws the line if it is time to, and is called as often as a caller likes.
+func (w *Waiter) Tick() {
+	if w == nil {
+		return
+	}
+
+	at := w.now()
+	if w.drawn && at.Sub(w.lastDraw) < redrawInterval {
+		return
+	}
+
+	w.lastDraw = at
+	w.drawn = true
+
+	fmt.Fprintf(w.out, "\r%c %s (%s)", spinnerFrames[w.frame%len(spinnerFrames)], w.label,
+		elapsed(at.Sub(w.started)))
+	w.frame++
+}
+
+// Done ends the line the waiter has been rewriting, whether what it waited for arrived or
+// failed.
+func (w *Waiter) Done() {
+	if w == nil || !w.drawn {
+		return
+	}
+	fmt.Fprintln(w.out)
+}
+
+// elapsed renders how long the wait has been going, in the units a person waiting reads: the
+// seconds up to a minute, and minutes and seconds after that.
+func elapsed(since time.Duration) string {
+	seconds := int(since.Seconds())
+	if seconds < 60 {
+		return fmt.Sprintf("%ds", seconds)
+	}
+	return fmt.Sprintf("%dm%02ds", seconds/60, seconds%60)
+}

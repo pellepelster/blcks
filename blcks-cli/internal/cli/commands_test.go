@@ -887,3 +887,33 @@ func TestDeploymentListFiltersByTheEnvironmentItWasGiven(t *testing.T) {
 		t.Errorf("the rollout into another environment should be dropped, got %q", stdout)
 	}
 }
+
+// Without a terminal the wait says its one line, exactly as it did before there was a spinner,
+// so a build log gets a line rather than a reel of frames.
+func TestWaitForSaysOneLineWithoutATerminal(t *testing.T) {
+	var messages bytes.Buffer
+
+	stop := waitFor(&messages, "installing tunnel access on server-1")
+	stop()
+
+	if got := messages.String(); got != "installing tunnel access on server-1...\n" {
+		t.Errorf("unexpected message %q", got)
+	}
+	if strings.Contains(messages.String(), "\r") {
+		t.Error("nothing should be rewritten where there is no terminal")
+	}
+}
+
+// A caller ends the line where it has something to print, and still defers the stop for the
+// paths that print nothing - so the stop is called twice and must not mind.
+func TestWaitForStopsOnlyOnce(t *testing.T) {
+	var messages bytes.Buffer
+
+	stop := waitFor(&messages, "opening the tunnel")
+	stop()
+	stop()
+
+	if lines := strings.Count(messages.String(), "\n"); lines != 1 {
+		t.Errorf("want the line said once, got %q", messages.String())
+	}
+}
