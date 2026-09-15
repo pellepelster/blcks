@@ -94,13 +94,13 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 			return "", err
 		}
 		if !found {
-			return "", fmt.Errorf("not signed in to %s, run `blcks login`", s.environment.Name)
+			return "", fmt.Errorf("not signed in to %s, run `blcks auth login`", s.environment.Name)
 		}
 		if !token.Expired() {
 			return token.AccessToken, nil
 		}
 		if token.RefreshToken == "" {
-			return "", fmt.Errorf("the session for %s expired, run `blcks login`", s.environment.Name)
+			return "", fmt.Errorf("the session for %s expired, run `blcks auth login`", s.environment.Name)
 		}
 
 		cfg := s.authConfig()
@@ -110,7 +110,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 		}
 		refreshed, err := auth.Refresh(ctx, cfg, endpoints, token.RefreshToken)
 		if err != nil {
-			return "", fmt.Errorf("the session for %s could not be refreshed, run `blcks login`: %w", s.environment.Name, err)
+			return "", fmt.Errorf("the session for %s could not be refreshed, run `blcks auth login`: %w", s.environment.Name, err)
 		}
 
 		stored := config.Token{
@@ -157,14 +157,12 @@ func newRootCommand() *cobra.Command {
 		"How to render what a command answers: "+strings.Join(output.Names(), " or "))
 
 	root.AddCommand(
-		newLoginCommand(opts),
-		newLogoutCommand(opts),
-		newWhoamiCommand(opts),
+		newAuthCommand(opts),
 		newConnectCommand(opts),
-		newEnvironmentCommand(opts),
-		newServiceCommand(opts),
-		newDeploymentCommand(opts),
-		newDomainCommand(opts),
+		newEnvironmentsCommand(opts),
+		newServicesCommand(opts),
+		newDeploymentsCommand(opts),
+		newDomainsCommand(opts),
 		newVersionCommand(),
 	)
 

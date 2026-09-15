@@ -88,9 +88,9 @@ class ApiAuthenticationTest
         }
 
         /**
-         * `blcks login` signs in as its own keycloak client, so its tokens name that client in
-         * `azp` rather than the console's. Without this the CLI signs in fine and is then refused
-         * by every endpoint it calls.
+         * `blcks auth login` signs in as its own keycloak client, so its tokens name that
+         * client in `azp` rather than the console's. Without this the CLI signs in fine and is
+         * then refused by every endpoint it calls.
          */
         @Test
         fun `a token minted for the cli client is accepted`() {

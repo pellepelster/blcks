@@ -7,11 +7,23 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/pellepelster/blcks/blcks-cli/internal/auth"
+	"github.com/pellepelster/blcks/blcks-cli/internal/client"
 	"github.com/pellepelster/blcks/blcks-cli/internal/config"
 )
 
 // Swapped out by tests so a stored token's expiry is predictable.
 var nowFunc = time.Now
+
+// newAuthCommand groups everything that acts on the stored session, so that signing in,
+// signing out and reading who a machine is signed in as are found in one place.
+func newAuthCommand(opts *options) *cobra.Command {
+	command := &cobra.Command{
+		Use:   "auth",
+		Short: "Sign in, sign out, and read the stored session",
+	}
+	command.AddCommand(newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts))
+	return command
+}
 
 func newLoginCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
@@ -93,4 +105,45 @@ func newLogoutCommand(opts *options) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func newWhoamiCommand(opts *options) *cobra.Command {
+	return &cobra.Command{
+		Use:   "whoami",
+		Short: "Show who this machine is signed in as",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			out := cmd.OutOrStdout()
+
+			session, err := newSession(opts)
+			if err != nil {
+				return err
+			}
+
+			response, httpResponse, err := session.api(ctx).WhoamiControllerAPI.Whoami(ctx).Execute()
+			if err != nil {
+				return client.Error(err, httpResponse)
+			}
+
+			if !response.Authenticated {
+				return fmt.Errorf("not signed in to %s, run `blcks auth login`", session.environment.Name)
+			}
+
+			fmt.Fprintf(out, "%-12s %s\n", "environment", session.environment.Name)
+			fmt.Fprintf(out, "%-12s %s\n", "api", session.apiURL())
+			fmt.Fprintf(out, "%-12s %s\n", "user", value(response.Username))
+			fmt.Fprintf(out, "%-12s %s\n", "tenant", value(response.Tenant))
+			fmt.Fprintf(out, "%-12s %s\n", "config", session.dir.Path())
+			return nil
+		},
+	}
+}
+
+// value renders an absent field the way the console does, as a dash.
+func value(text *string) string {
+	if text == nil || *text == "" {
+		return "-"
+	}
+	return *text
 }

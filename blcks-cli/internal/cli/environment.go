@@ -10,7 +10,7 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/output"
 )
 
-// environmentTable is how `environment list` prints one environment.
+// environmentTable is how `environments list` prints one environment.
 var environmentTable = output.Table[api.EnvironmentResponse]{
 	{Header: "name", Value: func(item api.EnvironmentResponse) string { return item.Name }},
 	{Header: "resource id", Value: func(item api.EnvironmentResponse) string { return item.ResourceId }},
@@ -20,7 +20,7 @@ var environmentTable = output.Table[api.EnvironmentResponse]{
 	{Header: "created", Value: func(item api.EnvironmentResponse) string { return output.Time(item.Created) }},
 }
 
-// environmentFields is how `environment get` prints one environment in text format.
+// environmentFields is how `environments get` prints one environment in text format.
 func environmentFields(item *api.EnvironmentResponse) []output.Field {
 	return []output.Field{
 		{Label: "name", Value: item.Name},
@@ -35,9 +35,9 @@ func environmentFields(item *api.EnvironmentResponse) []output.Field {
 	}
 }
 
-func newEnvironmentCommand(opts *options) *cobra.Command {
+func newEnvironmentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "environment",
+		Use:   "environments",
 		Short: "Read the environments of this tenant",
 	}
 	command.AddCommand(newEnvironmentListCommand(opts), newEnvironmentGetCommand(opts))

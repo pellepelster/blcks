@@ -143,7 +143,7 @@ func TestListPrintsColumnsOnStdoutAndNothingElse(t *testing.T) {
 		}),
 	})
 
-	stdout, stderr, err := run(t, backend, "environment", "list")
+	stdout, stderr, err := run(t, backend, "environments", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestListJSONIsWhatTheAPIAnswered(t *testing.T) {
 		"/api/v1/environments": static([]api.EnvironmentResponse{anEnvironment("default", "aaaabbbbcccc")}),
 	})
 
-	stdout, stderr, err := run(t, backend, "environment", "list", "--format", "json")
+	stdout, stderr, err := run(t, backend, "environments", "list", "--format", "json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestAnEmptyListSaysSoOnStderrAndLeavesStdoutPipeable(t *testing.T) {
 		"/api/v1/environments": static([]api.EnvironmentResponse{}),
 	})
 
-	stdout, stderr, err := run(t, backend, "environment", "list")
+	stdout, stderr, err := run(t, backend, "environments", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestAnEmptyListSaysSoOnStderrAndLeavesStdoutPipeable(t *testing.T) {
 	}
 
 	// In json the empty list is still the answer, so a program reading stdout needs no special case.
-	stdout, _, err = run(t, backend, "environment", "list", "--format", "json")
+	stdout, _, err = run(t, backend, "environments", "list", "--format", "json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,8 +221,8 @@ func TestGetFindsTheEntityByNameAndByResourceID(t *testing.T) {
 	})
 
 	for _, args := range [][]string{
-		{"environment", "get", "--name", "staging"},
-		{"environment", "get", "--resource-id", "ddddeeeeffff"},
+		{"environments", "get", "--name", "staging"},
+		{"environments", "get", "--resource-id", "ddddeeeeffff"},
 	} {
 		stdout, stderr, err := run(t, backend, args...)
 		if err != nil {
@@ -240,10 +240,10 @@ func TestGetFindsTheEntityByNameAndByResourceID(t *testing.T) {
 func TestGetNeedsExactlyOneOfNameAndResourceID(t *testing.T) {
 	backend := newBackend(map[string]route{})
 
-	if _, _, err := run(t, backend, "environment", "get"); err == nil {
+	if _, _, err := run(t, backend, "environments", "get"); err == nil {
 		t.Error("a get with neither flag should fail")
 	}
-	if _, _, err := run(t, backend, "environment", "get", "--name", "a", "--resource-id", "b"); err == nil {
+	if _, _, err := run(t, backend, "environments", "get", "--name", "a", "--resource-id", "b"); err == nil {
 		t.Error("a get with both flags should fail")
 	}
 }
@@ -253,7 +253,7 @@ func TestAnUnknownNameSaysWhatIsThere(t *testing.T) {
 		"/api/v1/environments": static([]api.EnvironmentResponse{anEnvironment("default", "aaaabbbbcccc")}),
 	})
 
-	_, _, err := run(t, backend, "environment", "get", "--name", "stagng")
+	_, _, err := run(t, backend, "environments", "get", "--name", "stagng")
 	if err == nil {
 		t.Fatal("an unknown name should fail")
 	}
@@ -263,7 +263,7 @@ func TestAnUnknownNameSaysWhatIsThere(t *testing.T) {
 }
 
 func TestAnUnknownFormatIsRefused(t *testing.T) {
-	_, _, err := run(t, newBackend(map[string]route{}), "environment", "list", "--format", "yaml")
+	_, _, err := run(t, newBackend(map[string]route{}), "environments", "list", "--format", "yaml")
 	if err == nil {
 		t.Fatal("an unknown format should fail")
 	}
@@ -280,7 +280,7 @@ func TestServiceListPassesTheTypeToTheBackend(t *testing.T) {
 		}),
 	})
 
-	if _, _, err := run(t, backend, "service", "list", "--type", "pages"); err != nil {
+	if _, _, err := run(t, backend, "services", "list", "--type", "pages"); err != nil {
 		t.Fatal(err)
 	}
 	if got := backend.queries["/api/v1/services"].Get("type"); got != "pages" {
@@ -308,7 +308,7 @@ func TestDeploymentGetTakesTheRolloutRunningNow(t *testing.T) {
 		"/api/v1/deployments/id-3": static(aDeployment("id-3", "cccc33334444", "site", "default", 3)),
 	})
 
-	stdout, _, err := run(t, backend, "deployment", "get", "--service", "site", "--environment", "default")
+	stdout, _, err := run(t, backend, "deployments", "get", "--service", "site", "--environment", "default")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
 	})
 
 	stdout, _, err := run(t, backend,
-		"deployment", "get", "--service", "site", "--environment", "default", "--version", "2")
+		"deployments", "get", "--service", "site", "--environment", "default", "--version", "2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
 
 	// A version the service never had is a failure that names the service and the environment.
 	_, _, err = run(t, backend,
-		"deployment", "get", "--service", "site", "--environment", "default", "--version", "9")
+		"deployments", "get", "--service", "site", "--environment", "default", "--version", "9")
 	if err == nil {
 		t.Fatal("an unknown version should fail")
 	}
@@ -363,9 +363,9 @@ func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
 func TestDeploymentGetHasNoNameFlag(t *testing.T) {
 	// A deployment has no name, so naming one by --name is a mistake the CLI has to refuse rather
 	// than answer with one of several rollouts.
-	_, _, err := run(t, newBackend(map[string]route{}), "deployment", "get", "--name", "site")
+	_, _, err := run(t, newBackend(map[string]route{}), "deployments", "get", "--name", "site")
 	if err == nil {
-		t.Fatal("--name should not exist on deployment get")
+		t.Fatal("--name should not exist on deployments get")
 	}
 	if !strings.Contains(err.Error(), "name") {
 		t.Errorf("unexpected error %q", err)
@@ -381,7 +381,7 @@ func TestDomainGetUsesTheDNSNameAsTheName(t *testing.T) {
 		"/api/v1/domains/id-of-example.com": static(aDomain("example.com", "aaaabbbbcccc")),
 	})
 
-	stdout, _, err := run(t, backend, "domain", "get", "--name", "example.com")
+	stdout, _, err := run(t, backend, "domains", "get", "--name", "example.com")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,8 +12,8 @@ its own stack. And no other program on the machine can reach the far side.
 ## Use
 
 ```
-blcks login
-blcks environment list
+blcks auth login
+blcks environments list
 blcks connect postgres-1
 ```
 
@@ -28,31 +28,31 @@ a device of its own.
 
 ## Read what you have
 
-Four things have a `list` command and a `get` command: `environment`, `service`,
-`deployment` and `domain`.
+Four things have a `list` command and a `get` command: `environments`, `services`,
+`deployments` and `domains`.
 
 ```
-blcks environment list
-blcks service list --type pages
-blcks deployment list --active
-blcks domain list
+blcks environments list
+blcks services list --type pages
+blcks deployments list --active
+blcks domains list
 ```
 
 `get` reads one thing. Give it a `--name` or a `--resource-id`, but not both:
 
 ```
-blcks service get --name website
-blcks domain get --resource-id ph7k2m4x9q1c
+blcks services get --name website
+blcks domains get --resource-id ph7k2m4x9q1c
 ```
 
 A deployment has no name, because it is one rollout of one service into one environment.
-Thus `deployment get` takes its resource id, or the service and the environment that hold
+Thus `deployments get` takes its resource id, or the service and the environment that hold
 it. Without `--version` you get the rollout that the service runs now:
 
 ```
-blcks deployment get --service website --environment default
-blcks deployment get --service website --environment default --version 3
-blcks deployment get --resource-id d4n8r2w6y1jf
+blcks deployments get --service website --environment default
+blcks deployments get --service website --environment default --version 3
+blcks deployments get --resource-id d4n8r2w6y1jf
 ```
 
 The CLI finds a name or a resource id in the list that it reads, because the API speaks
@@ -65,7 +65,7 @@ which writes columns for a `list` and one line for each field for a `get`. Set i
 `json` to get the answer of the API: an array for a `list`, an object for a `get`.
 
 ```
-blcks service list --format json | jq -r '.[] | select(.health != "healthy") | .name'
+blcks services list --format json | jq -r '.[] | select(.health != "healthy") | .name'
 ```
 
 The answer goes to stdout. All other text, such as a note, a warning or an error, goes to
@@ -123,7 +123,7 @@ a `.exe` extension.
 | ----------------- | -------------------------------------------------------------- |
 | `internal/api`    | the generated API client; never edit, it is rewritten           |
 | `internal/client` | what the spec does not say: which host, and the bearer token    |
-| `internal/auth`   | the OAuth 2.0 device authorization flow that `login` uses       |
+| `internal/auth`   | the OAuth 2.0 device authorization flow that `auth login` uses       |
 | `internal/config` | the device key and the tokens, in `~/.config/blcks`             |
 | `internal/tunnel` | the userspace WireGuard peer and its network stack              |
 | `internal/forward`| the local listener, and the copying between the two sides       |
