@@ -7,6 +7,8 @@ import java.time.Instant
 
 data class ServiceResponse(
     val id: String,
+    /** The short id the service has outside the database; what a caller names it by. */
+    val resourceId: String,
     val name: String,
     val type: String,
     val status: ServiceStatus,
@@ -33,6 +35,7 @@ fun ServiceEntity.toResponse(
     environmentStatus: List<ServiceEnvironmentStatusResponse>,
 ) = ServiceResponse(
     id = id.uuid.toString(),
+    resourceId = resourceId.id,
     name = name.name,
     type = type,
     status = status.status,

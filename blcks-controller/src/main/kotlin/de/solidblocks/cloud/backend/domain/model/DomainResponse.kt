@@ -7,6 +7,8 @@ import java.time.Instant
 
 data class DomainResponse(
     val id: String,
+    /** The short id the domain has outside the database; what a caller names it by. */
+    val resourceId: String,
     val name: String,
     val status: DomainStatus,
     /** The color the console paints [status] in - see [StatusTone]. */
@@ -19,6 +21,7 @@ data class DomainResponse(
 fun DomainEntity.toResponse() =
     DomainResponse(
         id = id.uuid.toString(),
+        resourceId = resourceId.id,
         name = name.name,
         status = status.status,
         statusTone = status.status.tone,

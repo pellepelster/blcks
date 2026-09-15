@@ -36,6 +36,7 @@ describe('DomainListOverview', () => {
       flushList([
         {
           id: '1',
+          resourceId: '1aaaaaaaaaaa',
           name: 'example.com',
           status: 'ok',
           statusTone: 'ok',

@@ -40,6 +40,7 @@ describe('ServiceListOverview', () => {
       flushList([
         {
           id: '1',
+          resourceId: '1aaaaaaaaaaa',
           name: 'alpha',
           type: 'pages',
           capabilities: {
@@ -67,6 +68,7 @@ describe('ServiceListOverview', () => {
         },
         {
           id: '2',
+          resourceId: '2aaaaaaaaaaa',
           name: 'beta',
           type: 'pages',
           capabilities: {
@@ -97,6 +99,7 @@ describe('ServiceListOverview', () => {
       flushList([
         {
           id: '1',
+          resourceId: '1aaaaaaaaaaa',
           name: 'alpha',
           type: 'pages',
           capabilities: {
