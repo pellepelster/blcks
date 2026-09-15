@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -14,6 +15,7 @@ import (
 	"github.com/pellepelster/blcks/blcks-cli/internal/config"
 	"github.com/pellepelster/blcks/blcks-cli/internal/forward"
 	"github.com/pellepelster/blcks/blcks-cli/internal/ports"
+	"github.com/pellepelster/blcks/blcks-cli/internal/progress"
 	"github.com/pellepelster/blcks/blcks-cli/internal/tunnel"
 	"github.com/pellepelster/blcks/blcks-cli/internal/wgkey"
 )
@@ -114,6 +116,58 @@ func runConnect(cmd *cobra.Command, opts *options, connectOpts *connectOptions, 
 	return serve(ctx, messages, opts, connectOpts, deviceKey, access, target, service.Name)
 }
 
+// spinnerInterval is how often the waiting line is redrawn. Faster than a poll of the far
+// side, because what it says is that this process is alive, not what the far side answered.
+const spinnerInterval = 100 * time.Millisecond
+
+// waitFor says that something on the far side is being waited for, and answers the function
+// that ends it. Every caller defers that function, so the line is closed whether the wait
+// ended in an answer or in an error.
+//
+// On a terminal the line is rewritten with how long the wait has been going, which is what
+// says that a minute of silence is an ansible run rather than a hang. Without one it is said
+// once, exactly as it was said before there was a spinner, so a build log gets one line.
+func waitFor(messages io.Writer, label string) func() {
+	if !progress.IsTerminal(messages) {
+		fmt.Fprintf(messages, "%s...\n", label)
+		return func() {}
+	}
+
+	waiter := progress.NewWaiter(messages, label)
+	waiter.Tick()
+
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+
+		ticker := time.NewTicker(spinnerInterval)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				waiter.Tick()
+			}
+		}
+	}()
+
+	// The goroutine is waited for before the line is closed, so nothing printed after this
+	// returns can land on top of a frame drawn half a moment ago.
+	//
+	// Idempotent, because a caller that has something to print ends the line where it prints
+	// and still defers this against the paths that do not.
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			close(stop)
+			<-stopped
+			waiter.Done()
+		})
+	}
+}
+
 // exportedPorts is what the service manager on the far side said this service exports.
 func exportedPorts(access *api.ConnectResponse) []ports.Port {
 	exported := make([]ports.Port, 0, len(access.Ports))
@@ -158,7 +212,9 @@ func awaitAccess(
 		return access, nil
 	}
 
-	fmt.Fprintf(messages, "installing tunnel access on %s, this takes a moment...\n", access.Server)
+	// Installing the peer is an ansible run on the server, so this is the wait that is
+	// measured in minutes rather than the one measured in seconds.
+	defer waitFor(messages, fmt.Sprintf("installing tunnel access on %s", access.Server))()
 
 	deadline := time.Now().Add(peerInstallTimeout)
 	for {
@@ -267,6 +323,12 @@ func diagnose(ctx context.Context, messages io.Writer, wireguardTunnel *tunnel.T
 	probeCtx, cancelProbe := context.WithTimeout(ctx, probeTimeout)
 	defer cancelProbe()
 
+	// The dial is what makes the tunnel handshake, so this is the pause before anything is
+	// forwarded: quiet when the far side answers, and the whole of probeTimeout when it does
+	// not.
+	stopWaiting := waitFor(messages, fmt.Sprintf("opening the tunnel to %s", remote))
+	defer stopWaiting()
+
 	connection, dialErr := wireguardTunnel.DialContext(probeCtx, "tcp", remote)
 	if dialErr == nil {
 		connection.Close()
@@ -276,7 +338,13 @@ func diagnose(ctx context.Context, messages io.Writer, wireguardTunnel *tunnel.T
 	handshakeCtx, cancelHandshake := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancelHandshake()
 
-	if err := wireguardTunnel.AwaitHandshake(handshakeCtx); err != nil {
+	handshakeErr := wireguardTunnel.AwaitHandshake(handshakeCtx)
+
+	// Every path below prints, so the waiting line is closed first: a warning appended to a
+	// half-drawn frame is how a reader ends up with one unreadable line at the worst moment.
+	stopWaiting()
+
+	if handshakeErr != nil {
 		fmt.Fprintf(messages, "warning: no wireguard handshake with %s yet.\n", endpoint)
 		fmt.Fprintln(messages, "         the endpoint may be unreachable, or this device may not be installed on the server.")
 		return
