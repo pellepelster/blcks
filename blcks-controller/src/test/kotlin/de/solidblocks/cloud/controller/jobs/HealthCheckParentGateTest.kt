@@ -9,7 +9,6 @@ import de.solidblocks.cloud.backend.environment.EnvironmentHealthCheckJob
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.server.ServerHealthCheckJob
 import de.solidblocks.cloud.backend.status.EntityStatusService
-import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.service.ServiceHealthCheckJob
 import de.solidblocks.cloud.controller.tenant.TenantHealthCheckJob
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
@@ -21,7 +20,6 @@ import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -101,10 +99,10 @@ class HealthCheckParentGateTest
             val parent = deploymentHealthCheckJob.parentEntity(deployment).shouldNotBeNull().reference
             deploymentHealthCheckJob.parentHealthAllowsRun(deployment, parent) shouldBe true
 
-            deploymentHealthCheckJob.turn(deployment).shouldBeInstanceOf<JobTurn.StandAside>()
+            deploymentHealthCheckJob.skipReason(deployment).shouldNotBeNull()
 
             entityStatusService.updateStatus(deployment, DeploymentStatus.idle)
-            deploymentHealthCheckJob.turn(deployment) shouldBe JobTurn.Run
+            deploymentHealthCheckJob.skipReason(deployment).shouldBeNull()
         }
 
         @Test

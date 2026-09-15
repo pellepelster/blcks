@@ -6,7 +6,6 @@ import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.controller.jobs.JobInterruptedException
-import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.DeploymentUnreachableException
@@ -55,8 +54,8 @@ class DeploymentHealthCheckJob(
         jobConfiguration,
     ) {
     /**
-     * Stands aside until the first rollout of this deployment is complete. The machine answers ssh
-     * long before ansible installed what the probe looks for, thus a check that runs in that time
+     * Skips every fire until the first rollout of this deployment is complete. The machine answers
+     * ssh long before ansible installed what the probe looks for, thus a check that runs in that time
      * records an unhealthy that tells nothing about the service. It also moves the job to the
      * faster failed cadence, and writes an error to the activity log of a rollout that is correct.
      *
@@ -69,11 +68,11 @@ class DeploymentHealthCheckJob(
      * A redeploy is a new deployment with a timeline of its own, thus it waits for its own first
      * rollout. This is correct, because a redeploy gets a new machine.
      */
-    override fun turn(entity: DeploymentEntity): JobTurn =
+    override fun skipReason(entity: DeploymentEntity): String? =
         if (entityStatusService.wasEver(entity, DeploymentStatus.idle)) {
-            JobTurn.Run
+            null
         } else {
-            JobTurn.StandAside("the first rollout is not complete")
+            "the first rollout is not complete"
         }
 
     override fun healthCheck(

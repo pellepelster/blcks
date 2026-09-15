@@ -3,15 +3,14 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
-import de.solidblocks.cloud.controller.jobs.JobTurn
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.model.environments.EnvironmentStatus
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationContext
@@ -48,13 +47,13 @@ class ServerApplyJobTest
                     version = 0,
                 )
 
-            job.turn(fixture.server) shouldBe JobTurn.Run
+            job.skipReason(fixture.server).shouldBeNull()
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
-            job.turn(fixture.server).shouldBeInstanceOf<JobTurn.StandAside>()
+            job.skipReason(fixture.server).shouldNotBeNull()
 
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
-            job.turn(fixture.server) shouldBe JobTurn.Run
+            job.skipReason(fixture.server).shouldBeNull()
         }
 
         /**
