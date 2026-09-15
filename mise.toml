@@ -542,7 +542,7 @@ run = [
     "mise run format",
     "mise run env:local:clean-start",
     "mise run dev:generate",
-    "mise run dev:*:build",
+    "mise run dev:build",
     "mise dev:controller:preflight-check",
     "mise dev:frontend:preflight-check",
     "mise dev:e2e:preflight-check"
