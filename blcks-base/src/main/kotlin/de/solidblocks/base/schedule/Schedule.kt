@@ -20,7 +20,6 @@ import kotlin.time.Duration.Companion.minutes
  * every place a new case has to be added to. Add a case rather than a raw expression in a field.
  */
 sealed interface Schedule {
-    /** Every hour, at [minute] past the hour. */
     data class Hourly(
         val minute: Int = 0,
     ) : Schedule {
@@ -29,12 +28,10 @@ sealed interface Schedule {
         }
     }
 
-    /** Every day, at [at]. */
     data class Daily(
         val at: LocalTime = LocalTime.MIDNIGHT,
     ) : Schedule
 
-    /** Every week, on [day] at [at]. */
     data class Weekly(
         val day: DayOfWeek = DayOfWeek.SUNDAY,
         val at: LocalTime = LocalTime.MIDNIGHT,
@@ -70,13 +67,10 @@ sealed interface Schedule {
             }
 
     companion object {
-        /** Every hour, on the hour. */
         val HOURLY = Hourly()
 
-        /** Every day, at midnight. */
         val DAILY = Daily()
 
-        /** Every week, on Sunday at midnight. */
         val WEEKLY = Weekly()
     }
 }

@@ -110,7 +110,6 @@ class HetznerServerResourcesFactory(
     companion object {
         val DEFAULT_LOCATION = HetznerLocation.nbg1
 
-        /** Size of the storage volume every machine is given. */
         const val DEFAULT_VOLUME_SIZE_GB = 10
     }
 }

@@ -32,14 +32,12 @@ class HetznerVolumeProvisionerTest {
         val provisioner = HetznerVolumeProvisioner(System.getenv("HCLOUD_TOKEN"))
 
         runBlocking {
-            // before create
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)?.name shouldBe null
             assertSoftly(provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.missing
                 it.changes.shouldBeEmpty()
             }
 
-            // create
             provisioner
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<HetznerVolumeRuntime>>()
@@ -53,7 +51,6 @@ class HetznerVolumeProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // create new label
             val resourceWithNewLabel =
                 HetznerVolume(
                     name,
@@ -77,7 +74,6 @@ class HetznerVolumeProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // update delete protection
             val resourceWithNewDeleteProtection =
                 HetznerVolume(
                     name,
@@ -103,7 +99,6 @@ class HetznerVolumeProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // update labels
             val resourceWithUpdatedLabel =
                 HetznerVolume(
                     name,
@@ -129,7 +124,6 @@ class HetznerVolumeProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // delete
             provisioner.destroy(resourceWithUpdatedLabel.asLookup(), TEST_PROVISIONER_CONTEXT)
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
         }

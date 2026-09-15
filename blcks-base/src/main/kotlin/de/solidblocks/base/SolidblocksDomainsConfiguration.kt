@@ -5,7 +5,6 @@ import de.solidblocks.base.JobConfiguration.Companion.DEFAULT_HEALTH_CHECK_FAILE
 import de.solidblocks.base.JobConfiguration.Companion.DEFAULT_HEALTH_CHECK_INTERVAL
 import org.springframework.boot.context.properties.ConfigurationProperties
 
-/** Job cadences for domains. */
 @ConfigurationProperties(prefix = "solidblocks.domains")
 class SolidblocksDomainsConfiguration(
     diffCheckInterval: Int = DEFAULT_DIFF_CHECK_INTERVAL,

@@ -214,7 +214,6 @@ class AnsibleNftablesTest {
                 HttpResponse.BodyHandlers.ofString(),
             )
 
-    /** Runs [command] on [vm] and answers with its exit status, for a command that may fail. */
     private fun status(
         vm: LibvirtWrapper.LibVirtVm,
         command: String,

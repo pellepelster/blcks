@@ -83,12 +83,6 @@ class AwsTestContext(
     override fun afterAll() {
         buckets.forEach { clean(it) }
         iamUsers.forEach { cleanIamUser(it) }
-    /*
-    s3.listBuckets().stream().filter { bucket ->
-        hasDefaultTags(bucket.name)
-    }.forEach {
-        logInfo(it.name)
-    }*/
     }
 
     /**

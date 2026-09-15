@@ -42,7 +42,6 @@ data class VectorServiceRole(
     val dataDir: String,
     /** Log files shipped beside the journal, as absolute path patterns. */
     val logFiles: List<String> = emptyList(),
-    /** How a line in [logFiles] is written. */
     val logFilesFormat: VectorFileFormat = VectorFileFormat.text,
     /**
      * Group that may read [logFiles]; the shipper's user joins it, because a log file belongs to
@@ -61,7 +60,6 @@ data class VectorServiceRole(
      * [victoriaLogsToken]: one token per server, which vmauth routes by path for both stores.
      */
     val victoriaMetricsUrl: String? = null,
-    /** How often the host is sampled, in seconds. */
     val metricsIntervalSeconds: Int = DEFAULT_METRICS_INTERVAL_SECONDS,
     /**
      * Prometheus endpoints on this server scraped beside the host's own readings, for example an

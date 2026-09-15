@@ -33,14 +33,12 @@ class HetznerFloatingIpProvisionerTest {
         val provisioner = HetznerFloatingIpProvisioner(System.getenv("HCLOUD_TOKEN"))
 
         runBlocking {
-            // before create
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)?.name shouldBe null
             assertSoftly(provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData()) {
                 it.status shouldBe ResourceDiffStatus.missing
                 it.changes.shouldBeEmpty()
             }
 
-            // create
             provisioner
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<HetznerFloatingIpRuntime>>()
@@ -56,7 +54,6 @@ class HetznerFloatingIpProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // changing the type should trigger recreate
             val resourceWithDifferentType =
                 HetznerFloatingIp(name, FloatingIpType.ipv6, HetznerLocation.nbg1, hetzner.defaultLabels)
             assertSoftly(provisioner.diff(resourceWithDifferentType, TEST_PROVISIONER_CONTEXT).diffData()) {
@@ -68,7 +65,6 @@ class HetznerFloatingIpProvisionerTest {
                 it.changes[0].actualValue shouldBe FloatingIpType.ipv4.toString()
             }
 
-            // create new label
             val resourceWithNewLabel =
                 HetznerFloatingIp(
                     name,
@@ -92,7 +88,6 @@ class HetznerFloatingIpProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // update labels
             val resourceWithUpdatedLabel =
                 HetznerFloatingIp(
                     name,
@@ -117,7 +112,6 @@ class HetznerFloatingIpProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // update delete protection
             val resourceWithNewDeleteProtection =
                 HetznerFloatingIp(
                     name,
@@ -143,7 +137,6 @@ class HetznerFloatingIpProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // delete
             provisioner.destroy(resourceWithNewDeleteProtection.asLookup(), TEST_PROVISIONER_CONTEXT)
             provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
         }
