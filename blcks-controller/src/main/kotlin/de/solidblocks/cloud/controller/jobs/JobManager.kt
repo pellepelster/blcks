@@ -371,6 +371,16 @@ class JobManager(
         }
     }
 
+    /**
+     * The job of [entity] that runs [jobClazz], or a new one when it has none.
+     *
+     * A key the group listing answered with is not certainly still there: the listing and the read
+     * of the detail are two calls, and [stopAndDeleteAllJobsForEntity] and [deleteAllJobsFor]
+     * delete between them, from another thread and without waiting for this one. Quartz answers
+     * null for a key it no longer has, so a key that went is dropped and the job is built anew -
+     * which is what a group that is now empty has to give back. The same reason [deleteAllJobsFor]
+     * reads its details with a safe call.
+     */
     private fun <T : Entity<ID>, ID : EntityId> ensureJob(
         jobClazz: Class<out Job>,
         entity: T,
@@ -380,11 +390,8 @@ class JobManager(
         val jobDetail =
             scheduler
                 .getJobKeys(GroupMatcher.groupEquals(jobGroupName(entity)))
-                .filter {
-                    scheduler.getJobDetail(it).jobClass == jobClazz
-                }.map {
-                    scheduler.getJobDetail(it)
-                }.firstOrNull()
+                .mapNotNull { scheduler.getJobDetail(it) }
+                .firstOrNull { it.jobClass == jobClazz }
 
         if (jobDetail != null) {
             return jobDetail
