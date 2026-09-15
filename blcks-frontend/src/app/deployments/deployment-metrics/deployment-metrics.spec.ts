@@ -77,10 +77,10 @@ describe('DeploymentMetrics from a deployment', () => {
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
     fixture.detectChanges();
     httpTesting
-      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metric/config'))
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics/config'))
       .flush(CONFIG);
     fixture.detectChanges();
-    httpTesting.expectOne((req) => req.url.includes('/deployments/dep-dev/metrics')).flush(METRICS);
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics')).flush(METRICS);
     fixture.detectChanges();
     return fixture;
   }
@@ -110,11 +110,11 @@ describe('DeploymentMetrics from a deployment', () => {
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
     fixture.detectChanges();
     httpTesting
-      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metric/config'))
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics/config'))
       .flush(CONFIG);
     fixture.detectChanges();
     httpTesting
-      .expectOne((req) => req.url.includes('/deployments/dep-dev/metrics'))
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics'))
       .flush({
         ...METRICS,
         charts: [
@@ -151,7 +151,7 @@ describe('DeploymentMetrics from a deployment', () => {
     fixture.detectChanges();
 
     httpTesting.expectOne(
-      (req) => req.url.includes('/deployments/dep-dev/metrics') && req.params.get('range') === '1h',
+      (req) => req.url.endsWith('/deployments/dep-dev/metrics') && req.params.get('range') === '1h',
     );
   });
 });

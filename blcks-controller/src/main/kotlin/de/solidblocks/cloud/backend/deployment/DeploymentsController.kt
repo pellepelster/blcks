@@ -181,11 +181,11 @@ class DeploymentsController(
      * Answered for the deployment rather than for its type, because a type can report something
      * only when the deployment was set up for it - the readings of the java virtual machine, which
      * need an exporter the service has to ask for. The type-wide
-     * `/services/{type}/metric/config` answers what a type offers in general; it names no
+     * `/services/{type}/metrics/config` answers what a type offers in general; it names no
      * deployment and so cannot know.
      */
     @Operation(operationId = "getDeploymentMetricsConfig")
-    @GetMapping(value = ["/deployments/{id}/metric/config"])
+    @GetMapping(value = ["/deployments/{id}/metrics/config"])
     fun metricsConfig(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,

@@ -172,7 +172,7 @@ class ServicesController(
         ).map { it.toResponse() }
 
     @Operation(operationId = "getServiceMetricsConfig")
-    @GetMapping(value = ["/services/{type}/metric/config"])
+    @GetMapping(value = ["/services/{type}/metrics/config"])
     fun metricsConfig(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable type: String,

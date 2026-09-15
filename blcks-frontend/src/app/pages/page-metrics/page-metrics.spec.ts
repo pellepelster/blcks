@@ -90,13 +90,13 @@ describe('PageMetrics', () => {
       if (url.endsWith('/versions')) {
         return pageOf([]);
       }
-      if (url.endsWith('/metric/config')) {
+      if (url.endsWith('/metrics/config')) {
         return metricsConfig;
       }
       return url.endsWith('/pages/1') ? { id: '1', ...page } : {};
     };
     httpTesting
-      .match((req) => !req.url.includes('/metrics'))
+      .match((req) => !req.url.endsWith('/metrics'))
       .forEach((req) => req.flush(shellAnswer(req.request.url)));
     // the config names the window, and the read follows it on the next round of change detection
     harness.detectChanges();
@@ -115,12 +115,12 @@ describe('PageMetrics', () => {
   it('requests the last 24 hours by default, not the first window the config names', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting
-      .match((req) => !req.url.includes('/metrics'))
+      .match((req) => !req.url.endsWith('/metrics'))
       .forEach((req) =>
         req.flush(
           req.request.url.endsWith('/versions')
             ? pageOf([])
-            : req.request.url.endsWith('/metric/config')
+            : req.request.url.endsWith('/metrics/config')
               ? metricsConfig
               : { id: '1', ...oneEnvironment },
         ),
@@ -148,7 +148,7 @@ describe('PageMetrics', () => {
     httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));
 
     httpTesting
-      .expectOne((req) => req.url.endsWith('/metric/config'))
+      .expectOne((req) => req.url.endsWith('/metrics/config'))
       .flush({ ranges: [{ key: '7d', label: '7 days' }], charts: [] });
     harness.detectChanges();
 
@@ -275,12 +275,12 @@ describe('PageMetrics', () => {
   it('says so when the page is deployed nowhere, and asks for no readings', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting
-      .match((req) => !req.url.includes('/metrics'))
+      .match((req) => !req.url.endsWith('/metrics'))
       .forEach((req) =>
         req.flush(
           req.request.url.endsWith('/versions')
             ? pageOf([])
-            : req.request.url.endsWith('/metric/config')
+            : req.request.url.endsWith('/metrics/config')
               ? metricsConfig
               : { id: '1', environments: [environment('env-1', 'default', false)] },
         ),

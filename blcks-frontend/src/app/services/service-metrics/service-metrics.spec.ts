@@ -120,11 +120,11 @@ describe('ServiceMetrics', () => {
     httpTesting.expectOne((req) => req.url.endsWith('/deployments')).flush(pageOf(DEPLOYMENTS));
     fixture.detectChanges();
     httpTesting
-      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metric/config'))
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics/config'))
       .flush(CONFIG);
     fixture.detectChanges();
     httpTesting
-      .expectOne((req) => req.url.includes('/deployments/dep-dev/metrics'))
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics'))
       .flush(metrics(values));
     fixture.detectChanges();
     return fixture;
@@ -157,10 +157,10 @@ describe('ServiceMetrics', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    httpTesting.expectOne((req) => req.url.includes('/deployments/dep-prod/metrics'));
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-prod/metrics'));
     // another environment is another machine, set up in its own way, so what it can draw is
     // asked about again rather than carried over
-    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-prod/metric/config'));
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-prod/metrics/config'));
   });
 
   it('offers the windows the config lists and asks for the one that was picked', () => {
