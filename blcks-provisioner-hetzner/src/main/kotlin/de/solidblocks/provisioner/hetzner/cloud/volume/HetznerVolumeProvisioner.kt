@@ -125,10 +125,27 @@ class HetznerVolumeProvisioner(
         )
     }
 
+    /**
+     * The delete protection comes off first, because hetzner refuses the delete of a protected
+     * volume with `PROTECTED`. Every machine volume is made protected (see
+     * `HetznerServerResourcesFactory` in the controller), so without this the destroy of a server
+     * never gets past its volume and the server is never removed. The destroy is the one place that may lift the protection: it runs only for a
+     * resource the model no longer holds.
+     *
+     * The volume of a machine that has just gone stays attached for a moment, and an attached
+     * volume refuses the delete too. That one needs no handling here: the destroy job repeats, and
+     * the next pass finds the volume free.
+     */
     override suspend fun destroy(
         lookup: HetznerVolumeLookup,
         context: ProvisionerDestroyContext,
-    ) = lookupInternal(lookup)?.let { api.volumes.delete(it.id) } ?: false
+    ) = lookupInternal(lookup)?.let {
+        if (it.deleteProtected) {
+            val unprotect = api.volumes.changeDeleteProtection(it.id, false)
+            api.volumes.waitForAction(unprotect)
+        }
+        api.volumes.delete(it.id)
+    } ?: false
 
     override val supportedLookupType: KClass<*> = HetznerVolumeLookup::class
 
