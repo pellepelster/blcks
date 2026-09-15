@@ -256,7 +256,10 @@ class LibvirtWrapperTest {
         executor.onVirsh("dominfo") { if (defined) ok(DOMINFO) else failed("domain not found") }
         executor.on({ it.take(2) == listOf("qemu-img", "create") }) { ok() }
         executor.on({ it.firstOrNull() == "genisoimage" }) { ok() }
-        executor.onVirsh("define") { defined = true; ok() }
+        executor.onVirsh("define") {
+            defined = true
+            ok()
+        }
         executor.onVirsh("start") { ok() }
         executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
         executor.on({ it.firstOrNull() == "ssh" }) { invocation ->
@@ -288,7 +291,10 @@ class LibvirtWrapperTest {
         executor.onVirsh("dominfo") { if (defined) ok(DOMINFO) else failed("domain not found") }
         executor.on({ it.take(2) == listOf("qemu-img", "create") }) { ok() }
         executor.on({ it.firstOrNull() == "genisoimage" }) { ok() }
-        executor.onVirsh("define") { defined = true; ok() }
+        executor.onVirsh("define") {
+            defined = true
+            ok()
+        }
         executor.onVirsh("start") { ok() }
         executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
         executor.onVirsh("destroy") { ok() }

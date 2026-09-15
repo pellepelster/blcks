@@ -80,6 +80,7 @@ abstract class JavaSpringServiceIntegrationTestBase(
 
         /** What the example is linked to: its name is the middle of every variable it reads. */
         private const val DATABASE_SERVICE = "database1"
+
         /**
          * The database the example reads, which names the variables the link publishes for it:
          * `BLCKS_DATABASE1_WUPHF_*`. It has to stay the name in the example's `application.yml` -
