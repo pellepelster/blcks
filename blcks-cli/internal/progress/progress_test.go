@@ -1,0 +1,175 @@
+package progress
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// at returns a clock a test drives itself, so what is drawn does not depend on how fast the
+// test ran.
+func at(start time.Time, step time.Duration) func() time.Time {
+	now := start
+	return func() time.Time {
+		now = now.Add(step)
+		return now
+	}
+}
+
+func TestBarDrawsTheShareThatIsDone(t *testing.T) {
+	var out bytes.Buffer
+
+	bar := New(&out, 100, "app.jar")
+	bar.now = at(time.Now(), redrawInterval)
+
+	bar.Add(50)
+	drawn := out.String()
+
+	if !strings.Contains(drawn, " 50%") {
+		t.Errorf("the share should be drawn, got %q", drawn)
+	}
+	if !strings.HasPrefix(drawn, "\rapp.jar [") {
+		t.Errorf("the line should be rewritten from its start and named, got %q", drawn)
+	}
+	// half the meter filled, and the rest of it held open so the line does not change width
+	if !strings.Contains(drawn, strings.Repeat("=", barWidth/2)+strings.Repeat(" ", barWidth/2)) {
+		t.Errorf("half the meter should be filled, got %q", drawn)
+	}
+}
+
+// The upload is over well before the command is: the server hashes and stores what it was sent
+// before it answers. A line left at 100% with a rate on it reads as a hang.
+func TestBarSaysItIsWaitingOnTheServerWhenTheBytesAreGone(t *testing.T) {
+	var out bytes.Buffer
+
+	bar := New(&out, 100, "app.jar")
+	bar.now = at(time.Now(), redrawInterval)
+
+	bar.Add(100)
+	drawn := out.String()
+
+	if !strings.Contains(drawn, "100%") || !strings.Contains(drawn, "storing...") {
+		t.Errorf("a finished transfer should say it is waiting, got %q", drawn)
+	}
+}
+
+// Redrawing on every read would spend the transfer drawing it, so a tick that is too soon is
+// skipped - unless it is the last one, which is always drawn.
+func TestBarDrawsAtMostOncePerInterval(t *testing.T) {
+	var out bytes.Buffer
+
+	bar := New(&out, 100, "app.jar")
+	bar.now = at(time.Now(), redrawInterval/10)
+
+	for range 9 {
+		bar.Add(1)
+	}
+	if frames := strings.Count(out.String(), "\r"); frames != 1 {
+		t.Errorf("want one frame in the first interval, got %d: %q", frames, out.String())
+	}
+
+	bar.Add(91)
+	if !strings.Contains(out.String(), "100%") {
+		t.Errorf("the last byte should always be drawn, got %q", out.String())
+	}
+}
+
+func TestBarEndsItsLineOnlyWhenItDrewOne(t *testing.T) {
+	var drawn, never bytes.Buffer
+
+	bar := New(&drawn, 100, "app.jar")
+	bar.now = at(time.Now(), redrawInterval)
+	bar.Add(100)
+	bar.Done()
+
+	if !strings.HasSuffix(drawn.String(), "\n") {
+		t.Errorf("a drawn bar should end its line, got %q", drawn.String())
+	}
+
+	// nothing was ever drawn, so there is no line to end and the next message starts the line
+	quiet := New(&never, 100, "app.jar")
+	quiet.now = at(time.Now(), 0)
+	quiet.Done()
+
+	if never.Len() != 0 {
+		t.Errorf("a bar that drew nothing should end nothing, got %q", never.String())
+	}
+}
+
+// A nil bar is what a caller without a terminal holds, so every method has to take one.
+func TestNilBarDrawsNothingAndHandsTheReaderBack(t *testing.T) {
+	var nothing *Bar
+
+	nothing.Add(10)
+	nothing.Done()
+
+	reader := strings.NewReader("the-bytes")
+	if wrapped := nothing.Wrap(reader); wrapped != io.Reader(reader) {
+		t.Error("a nil bar should hand the reader back as it is")
+	}
+}
+
+// Nothing to measure is nothing to draw, rather than a division by zero.
+func TestNewAnswersNothingForAnEmptyTransfer(t *testing.T) {
+	if bar := New(io.Discard, 0, "app.jar"); bar != nil {
+		t.Error("a transfer of nothing should get no bar")
+	}
+}
+
+func TestWrapCountsWhatIsReadThrough(t *testing.T) {
+	var out bytes.Buffer
+
+	bar := New(&out, 9, "app.jar")
+	bar.now = at(time.Now(), redrawInterval)
+
+	read, err := io.ReadAll(bar.Wrap(strings.NewReader("the-bytes")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(read) != "the-bytes" {
+		t.Errorf("the reader should hand on what it read, got %q", read)
+	}
+	if !strings.Contains(out.String(), "100%") {
+		t.Errorf("reading through should move the bar, got %q", out.String())
+	}
+}
+
+// A buffer is not a terminal, and neither is a pipe; only a character device is.
+func TestIsTerminalSaysNoForAnythingButOne(t *testing.T) {
+	if IsTerminal(&bytes.Buffer{}) {
+		t.Error("a buffer is not a terminal")
+	}
+
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		reader.Close()
+		writer.Close()
+	})
+
+	if IsTerminal(writer) {
+		t.Error("a pipe is not a terminal")
+	}
+}
+
+func TestBytesReadsAsAPersonReadsASize(t *testing.T) {
+	for _, testCase := range []struct {
+		count int64
+		want  string
+	}{
+		{512, "512 B"},
+		{1024, "1.0 KiB"},
+		{1536, "1.5 KiB"},
+		{5 * 1024 * 1024, "5.0 MiB"},
+		{2 * 1024 * 1024 * 1024, "2.0 GiB"},
+	} {
+		if got := Bytes(testCase.count); got != testCase.want {
+			t.Errorf("Bytes(%d) = %q, want %q", testCase.count, got, testCase.want)
+		}
+	}
+}

@@ -132,6 +132,12 @@ func (s *session) api(ctx context.Context) *api.APIClient {
 	return client.New(s.apiURL(), s.tokenSource(ctx))
 }
 
+// uploader is the one call the generated client cannot make, on the same installation and
+// with the same token as [session.api] - see [client.Uploader].
+func (s *session) uploader(ctx context.Context) *client.Uploader {
+	return client.NewUploader(s.apiURL(), s.tokenSource(ctx))
+}
+
 func newRootCommand() *cobra.Command {
 	opts := &options{}
 
@@ -164,6 +170,7 @@ func newRootCommand() *cobra.Command {
 		newJavaSpringCommand(opts),
 		newDeploymentsCommand(opts),
 		newDomainsCommand(opts),
+		newServerTypesCommand(opts),
 		newVersionCommand(),
 	)
 

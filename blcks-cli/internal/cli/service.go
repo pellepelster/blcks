@@ -135,7 +135,9 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 		Use:   "deploy",
 		Short: "Roll a service out into an environment",
 		Long: "Rolls the service out into one environment, with the configuration it holds now,\n" +
-			"and answers the deployment that was created.\n\n" +
+			"and answers the deployment that was created. The service is named by\n" +
+			"--service-name or --service-resource-id, and the environment by --env-name or\n" +
+			"--env-resource-id.\n\n" +
 			"The command returns as soon as the rollout is asked for. The machine is made and\n" +
 			"the roles are applied after that, so `deployments get` is what says whether it\n" +
 			"is running.\n\n" +
@@ -186,7 +188,10 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 		},
 	}
 
-	addSelectorFlagsNamed(command, &deployOpts.service, "service", "name", "resource-id")
+	// Both entities are named in full. A command that selects one thing calls its flags --name
+	// and --resource-id; one that selects two says which is which, so neither has to be guessed
+	// from the order or the command.
+	addSelectorFlagsNamed(command, &deployOpts.service, "service", "service-name", "service-resource-id")
 	addSelectorFlagsNamed(command, &deployOpts.environment, "environment", "env-name", "env-resource-id")
 	command.Flags().StringVar(&deployOpts.serverType, "server-type", "",
 		"The kind of machine to make, by name (only the first rollout into an environment makes one)")
@@ -223,23 +228,4 @@ func resolveService(ctx context.Context, session *session, want selector) (api.S
 	return find("service", services, want, func(item api.ServiceResponse) identity {
 		return identity{name: item.Name, resourceID: item.ResourceId}
 	})
-}
-
-// resolveServerTypeID turns the name of a server type into the id the API is keyed by. The list is
-// what the tenant may deploy onto, so a name that is not in it names the ones that are.
-func resolveServerTypeID(ctx context.Context, session *session, name string) (string, error) {
-	serverTypes, httpResponse, err := session.api(ctx).ServersControllerAPI.
-		ListServerTypes(ctx).
-		Execute()
-	if err != nil {
-		return "", client.Error(err, httpResponse)
-	}
-
-	found, err := find("server type", serverTypes, selector{name: name}, func(item api.ServerTypeResponse) identity {
-		return identity{name: item.Name}
-	})
-	if err != nil {
-		return "", err
-	}
-	return found.Id, nil
 }

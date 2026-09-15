@@ -166,7 +166,7 @@ class JavaSpringServiceCliLibVirtIntegrationTest
                         .json(
                             "services",
                             "deploy",
-                            "--name",
+                            "--service-name",
                             name,
                             "--env-name",
                             environment["name"].asText(),

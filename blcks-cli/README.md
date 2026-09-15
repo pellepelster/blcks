@@ -50,13 +50,25 @@ Thus `deployments get` takes its resource id, or the service and the environment
 it. Without `--version` you get the rollout that the service runs now:
 
 ```
-blcks deployments get --service website --environment default
-blcks deployments get --service website --environment default --version 3
+blcks deployments get --service-name website --env-name default
+blcks deployments get --service-name website --env-name default --version 3
 blcks deployments get --resource-id d4n8r2w6y1jf
 ```
 
 The CLI finds a name or a resource id in the list that it reads, because the API speaks
 only in ids. If it does not find the name, it tells you the names that are there.
+
+A command that names one thing calls its flags `--name` and `--resource-id`. A command that
+names more than one says which is which, so nothing has to be guessed: `--service-name`,
+`--service-resource-id`, `--env-name` and `--env-resource-id`. The plain `--resource-id` of
+`deployments get` is the deployment's own, which is the thing that command reads.
+
+`deployments list` keeps only what you ask for by the same four flags:
+
+```
+blcks deployments list --active --service-name website
+blcks deployments list --env-resource-id d4n8r2w6y1jf
+```
 
 ### Format
 
@@ -80,7 +92,7 @@ out.
 
 ```
 blcks java-spring upload-artifact build/libs/app.jar --name app
-blcks services deploy --name app --env-name default
+blcks services deploy --service-name app --env-name default
 ```
 
 `java-spring upload-artifact` sends the jar or the distribution that a java-spring service
@@ -89,13 +101,17 @@ with `--resource-id`, as a `get` does. The command answers the stored artifact, 
 stderr which generation it became. Every generation is kept, so an earlier one can be
 selected again in the console.
 
+The archive is streamed rather than read into memory, so an upload of any size costs the
+same, and a progress bar shows how far it has got. The bar is drawn on stderr and only when
+stderr is a terminal, so a pipeline or a build log reads as it always did. `--no-progress`
+turns it off on a terminal as well.
+
 `services deploy` rolls the service out into one environment, with the configuration it
-holds now, and answers the deployment it made. The service is named with `--name` or
-`--resource-id`, and the environment with `--env-name` or `--env-resource-id`:
+holds now, and answers the deployment it made:
 
 ```
-blcks services deploy --name app --env-name default
-blcks services deploy --resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf
+blcks services deploy --service-name app --env-name default
+blcks services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf
 ```
 
 The first rollout of a service into an environment makes the machine it runs on, and
@@ -103,14 +119,18 @@ The first rollout of a service into an environment makes the machine it runs on,
 already, and needs no server type:
 
 ```
-blcks services deploy --name app --env-name default --server-type CX23
+blcks server-types list
+blcks services deploy --service-name app --env-name default --server-type CX23
 ```
+
+`server-types list` prints what this tenant may deploy onto: the name, its provider, and
+what the machine holds. The name is what `--server-type` takes.
 
 The command returns as soon as the rollout is asked for. The machine is made and the roles
 are applied after that, so `deployments get` is what says whether it is running:
 
 ```
-blcks deployments get --service app --environment default
+blcks deployments get --service-name app --env-name default
 ```
 
 A rollout pins what it runs, so a deployment already on a machine keeps its archive until
@@ -165,11 +185,12 @@ a `.exe` extension.
 | Package           | Holds                                                          |
 | ----------------- | -------------------------------------------------------------- |
 | `internal/api`    | the generated API client; never edit, it is rewritten           |
-| `internal/client` | what the spec does not say: which host, and the bearer token    |
+| `internal/client` | what the spec does not say: which host, the bearer token, and the streamed upload |
 | `internal/auth`   | the OAuth 2.0 device authorization flow that `auth login` uses       |
 | `internal/config` | the device key and the tokens, in `~/.config/blcks`             |
 | `internal/tunnel` | the userspace WireGuard peer and its network stack              |
 | `internal/forward`| the local listener, and the copying between the two sides       |
 | `internal/ports`  | which exported port a connection forwards to                    |
 | `internal/output` | how a command writes its answer: the columns, and the json      |
+| `internal/progress`| the bar an upload draws, on a terminal and nowhere else         |
 | `internal/cli`    | the commands                                                    |
