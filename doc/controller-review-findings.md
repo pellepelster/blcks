@@ -38,9 +38,6 @@ validator (PR #54), and the lock a long apply lost, which
 - **Every authenticated request reads two rows.**
   `SolidblocksJwtAuthenticationConverter` resolves the tenant and the user for
   each request, and keeps no cache.
-- **`CaddyProxyManager.pages()` grows with the estate.** It runs every 30
-  seconds and reads the environments, the pages and the domains of each tenant,
-  one tenant at a time.
 
 ## Code and rules do not agree
 

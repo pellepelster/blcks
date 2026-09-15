@@ -6,6 +6,7 @@ import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.status.EntityHealthRepository
+import de.solidblocks.cloud.model.status.HealthEntity
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -23,6 +24,9 @@ class EntityHealthService(
     fun latest(entity: Entity<*>) = latest(entity.id)
 
     fun latest(id: UUID) = repository.latest(id)
+
+    /** The newest health of each entity in [ids], keyed by its uuid, in one read; an entity without one is absent. */
+    fun latest(ids: Collection<EntityId>): Map<UUID, HealthEntity> = repository.latest(ids.map { it.uuid })
 
     /** Whether the entity was healthy at least once; the gate a child's health check waits on. */
     fun wasEverHealthy(id: EntityId) = repository.wasEverHealthy(id)

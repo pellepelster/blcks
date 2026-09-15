@@ -11,6 +11,7 @@ import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.status.statusValueOf
 import org.springframework.stereotype.Component
+import java.util.UUID
 import kotlin.reflect.KClass
 
 /**
@@ -39,6 +40,26 @@ class EntityStatusService(
             // Reading it as "no status yet" is the safe direction: callers then skip or re-record.
             statusValueOf(type.java, row.status)?.let { StatusEntity(row.id, row.entity, it, row.timestamp) }
         }
+
+    /**
+     * The newest status of each entity, keyed by its uuid, in one read; what a listing indexes
+     * rather than asking per row. An entity without a status is absent, as is one whose stored
+     * value its enum does not know - the same "no status yet" reading [latest] gives it.
+     */
+    fun <E, S> latest(
+        entities: Collection<E>,
+    ): Map<UUID, StatusEntity<S>>
+        where E : Entity<*>, E : HasEntityStatus<S>, S : Enum<S>, S : EntityStatusValue {
+        val byUuid = entities.associateBy { it.id.uuid }
+
+        return repository
+            .latest(byUuid.keys)
+            .mapNotNull { (uuid, row) ->
+                statusValueOf(byUuid.getValue(uuid).statusType.java, row.status)?.let {
+                    uuid to StatusEntity(row.id, row.entity, it, row.timestamp)
+                }
+            }.toMap()
+    }
 
     /** The stored row, unresolved - for callers holding a reference whose status enum they only know at runtime. */
     fun latestRaw(id: EntityId) = repository.latest(id.uuid)

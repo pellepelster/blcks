@@ -265,6 +265,15 @@ class EnvironmentsRepository(
      */
     fun listActive(permissions: ResourcePermissions) = list(permissions, ACTIVE)
 
+    /**
+     * The environments with these ids in one read, deleted ones included as [get] by id has them.
+     * What a listing of servers indexes, rather than reading the environment of each row.
+     */
+    fun list(
+        ids: Collection<EnvironmentId>,
+        permissions: ResourcePermissions,
+    ): List<EnvironmentEntity> = if (ids.isEmpty()) emptyList() else list(permissions, ENVIRONMENTS.ID.`in`(ids.map { it.uuid }))
+
     /** The tenant's environment of that name; see [get] by name for why deleted ones are skipped. */
     fun get(
         tenant: TenantId,

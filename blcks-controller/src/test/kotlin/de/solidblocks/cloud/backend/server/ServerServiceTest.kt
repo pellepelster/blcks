@@ -13,6 +13,7 @@ import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.JobManager
+import de.solidblocks.cloud.controller.testsupport.QueryCounter
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
 import de.solidblocks.cloud.controller.testsupport.permissions
 import de.solidblocks.cloud.controller.testsupport.seedServerType
@@ -70,6 +71,7 @@ class ServerServiceTest
         private val environmentService: EnvironmentService,
         private val entityStatusService: EntityStatusService,
         private val entityHealthService: EntityHealthService,
+        private val queryCounter: QueryCounter,
     ) {
         @MockitoBean
         val jobManager: JobManager = mock()
@@ -307,6 +309,58 @@ class ServerServiceTest
             val view = serverService.get(created.server.id, fixture.tenant.permissions).shouldNotBeNull()
             view.status shouldBe ServerStatus.unknown
             view.health shouldBe HealthStatus.unknown
+        }
+
+        /**
+         * A listing reads the statuses and the healths of all its servers once and indexes them,
+         * so each server has to get its own back out of that index, not its neighbour's.
+         */
+        @Test
+        fun `a listing carries the status and health of each of its servers`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val failing = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions)
+            val pending = serverService.create(fixture.tenant.id, "web-b", serverType.id, fixture.tenant.permissions)
+            serverService.create(fixture.tenant.id, "web-c", serverType.id, fixture.tenant.permissions)
+
+            entityStatusService.updateStatus(failing.server.shouldBeInstanceOf<EnvironmentServerEntity>(), ServerStatus.error)
+            entityHealthService.updateStatus(failing.server.id, HealthStatus.unhealthy)
+            entityStatusService.updateStatus(pending.server.shouldBeInstanceOf<EnvironmentServerEntity>(), ServerStatus.pending)
+            entityHealthService.updateStatus(pending.server.id, HealthStatus.healthy)
+
+            val views = serverService.list(fixture.tenant.id, fixture.tenant.permissions).associateBy { it.server.name.name }
+
+            views.keys shouldBe setOf("web-a", "web-b", "web-c")
+            views.getValue("web-a").status shouldBe ServerStatus.error
+            views.getValue("web-a").health shouldBe HealthStatus.unhealthy
+            views.getValue("web-b").status shouldBe ServerStatus.pending
+            views.getValue("web-b").health shouldBe HealthStatus.healthy
+            views.getValue("web-c").status shouldBe ServerStatus.unknown
+            views.getValue("web-c").health shouldBe HealthStatus.unknown
+            views.values.map { it.environment?.id }.toSet() shouldBe setOf(failing.environment.shouldNotBeNull().id)
+        }
+
+        /**
+         * The console pages the servers, and a page of two hundred must not cost eight hundred
+         * reads: what a view carries beside its server is read once for the page. Pinned by
+         * comparing a small page with a larger one rather than by a number, so a read added to
+         * the page as a whole does not fail it.
+         */
+        @Test
+        fun `a page costs the same reads however many servers it holds`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            serverService.create(fixture.tenant.id, "web-0", serverType.id, fixture.tenant.permissions)
+
+            val (one, readsForOne) =
+                queryCounter.counting { serverService.page(fixture.tenant.id, fixture.tenant.permissions, 0, 10) }
+            repeat(3) { serverService.create(fixture.tenant.id, "web-${it + 1}", serverType.id, fixture.tenant.permissions) }
+            val (four, readsForFour) =
+                queryCounter.counting { serverService.page(fixture.tenant.id, fixture.tenant.permissions, 0, 10) }
+
+            one.items shouldHaveSize 1
+            four.items shouldHaveSize 4
+            readsForFour shouldBe readsForOne
         }
 
         @Test

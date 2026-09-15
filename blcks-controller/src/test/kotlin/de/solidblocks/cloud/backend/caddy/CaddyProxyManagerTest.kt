@@ -2,8 +2,18 @@ package de.solidblocks.cloud.backend.caddy
 
 import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
+import de.solidblocks.base.entities.DomainId
+import de.solidblocks.base.entities.DomainName
+import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.EnvironmentName
 import de.solidblocks.base.entities.EnvironmentResourceId
+import de.solidblocks.base.entities.ServiceId
+import de.solidblocks.base.entities.ServiceName
 import de.solidblocks.base.entities.ServiceResourceId
+import de.solidblocks.base.entities.TenantId
+import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.model.CaddyConfig
@@ -20,7 +30,16 @@ import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.tenant.TenantService
+import de.solidblocks.cloud.controller.testsupport.TestEntities
 import de.solidblocks.cloud.controller.testsupport.anyArg
+import de.solidblocks.cloud.model.domains.DomainAssignment
+import de.solidblocks.cloud.model.environments.EnvironmentEntity
+import de.solidblocks.cloud.model.references.EnvironmentEntityReference
+import de.solidblocks.cloud.model.references.ResourceGroupEntityReference
+import de.solidblocks.cloud.model.references.ServiceEntityReference
+import de.solidblocks.cloud.model.references.TenantEntityReference
+import de.solidblocks.cloud.model.services.ServiceEntity
+import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.keycloak.KeycloakProperties
 import de.solidblocks.s3.S3Properties
 import io.kotest.matchers.collections.shouldContain
@@ -41,9 +60,17 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.reset
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
 import org.springframework.mock.env.MockEnvironment
+import java.util.UUID
 
 class CaddyProxyManagerTest {
+    private val tenantService: TenantService = mock(TenantService::class.java)
+    private val serviceService: ServiceService = mock(ServiceService::class.java)
+    private val domainService: DomainService = mock(DomainService::class.java)
+    private val deploymentService: DeploymentService = mock(DeploymentService::class.java)
+    private val environmentService: EnvironmentService = mock(EnvironmentService::class.java)
+
     private fun manager(
         sslDisable: Boolean = false,
         caddyManager: CaddyManager = mock(CaddyManager::class.java),
@@ -64,11 +91,11 @@ class CaddyProxyManagerTest {
             appRedirectUri = "http://localhost:4200",
             admin = KeycloakProperties.Admin("master", "admin-cli", "admin", "admin"),
         ),
-        mock(TenantService::class.java),
-        mock(ServiceService::class.java),
-        mock(DomainService::class.java),
-        mock(DeploymentService::class.java),
-        mock(EnvironmentService::class.java),
+        tenantService,
+        serviceService,
+        domainService,
+        deploymentService,
+        environmentService,
         S3Properties(dataDir = "/srv/pages"),
         "/srv/error-pages",
         "/var/log/caddy/access.log",
@@ -883,5 +910,119 @@ class CaddyProxyManagerTest {
                     CaddyLogAppend(CaddyProxyManager.SCOPE_FIELD, CaddyProxyManager.PLATFORM_SCOPE)
             }
         }
+    }
+
+    private fun tenant(
+        name: String,
+        resourceId: String,
+    ) = TestEntities.TENANT.copy(id = TenantId(UUID.randomUUID()), name = TenantName(name), resourceId = TenantResourceId(resourceId))
+
+    private fun TenantEntity.reference() = TenantEntityReference(id, resourceId, name, logsAccountId)
+
+    private fun environment(
+        tenant: TenantEntity,
+        name: String,
+        resourceId: String,
+        default: Boolean,
+    ) = TestEntities.ENVIRONMENT.copy(
+        id = EnvironmentId(UUID.randomUUID()),
+        name = EnvironmentName(name),
+        resourceId = EnvironmentResourceId(resourceId),
+        tenant = tenant.reference(),
+        publicDefault = default,
+    )
+
+    private fun EnvironmentEntity.reference() = EnvironmentEntityReference(id, resourceId, name, tenant, logsProjectId)
+
+    private fun pageService(
+        tenant: TenantEntity,
+        name: String,
+        resourceId: String,
+    ) = TestEntities.SERVICE.copy(
+        id = ServiceId(UUID.randomUUID()),
+        name = ServiceName(name),
+        resourceId = ServiceResourceId(resourceId),
+        resourceGroup =
+            ResourceGroupEntityReference(
+                TestEntities.RESOURCE_GROUP_REFERENCE.id,
+                TestEntities.RESOURCE_GROUP_REFERENCE.resourceId,
+                TestEntities.RESOURCE_GROUP_REFERENCE.name,
+                tenant.reference(),
+            ),
+    )
+
+    private fun ServiceEntity.reference() = ServiceEntityReference(id, resourceId, name, type, version, resourceGroup)
+
+    private fun deployment(
+        service: ServiceEntity,
+        environment: EnvironmentEntity,
+        resourceId: String,
+    ) = TestEntities.DEPLOYMENT.copy(
+        id = DeploymentId(UUID.randomUUID()),
+        resourceId = DeploymentResourceId(resourceId),
+        service = service.reference(),
+        environment = environment.reference(),
+    )
+
+    private fun domain(
+        service: ServiceEntity,
+        environment: EnvironmentEntity,
+        name: String,
+    ) = TestEntities.DOMAIN.copy(
+        id = DomainId(UUID.randomUUID()),
+        name = DomainName(name),
+        tenant = environment.tenant,
+        assignment = DomainAssignment(service.reference(), environment.reference()),
+    )
+
+    /**
+     * pages() runs on every reconcile, so it reads the tenants, the environments, the pages, the
+     * domains and the deployments of the whole estate once each and indexes them, rather than
+     * reading per tenant and per page. The entries still come out per tenant, page and
+     * environment: the default environment always, another one once the page is deployed or a
+     * domain is assigned there, and one with neither not at all.
+     */
+    @Test
+    fun `pages reads the estate once and builds an entry per page and environment`() {
+        val acme = TestEntities.TENANT
+        val globex = tenant("globex", "tenant-globex-rid")
+        val acmeProduction = environment(acme, "production", "environment-acme-production-rid", default = true)
+        val acmeStaging = environment(acme, "staging", "environment-acme-staging-rid", default = false)
+        val acmeIdle = environment(acme, "idle", "environment-acme-idle-rid", default = false)
+        val globexProduction = environment(globex, "production", "environment-globex-production-rid", default = true)
+        val website = pageService(acme, "website", "service-website-rid")
+        val docs = pageService(globex, "docs", "service-docs-rid")
+
+        `when`(tenantService.list(anyArg())).thenReturn(listOf(acme, globex))
+        `when`(environmentService.listActive(anyArg())).thenReturn(listOf(acmeIdle, acmeProduction, acmeStaging, globexProduction))
+        `when`(serviceService.listByType(anyArg(), anyArg())).thenReturn(listOf(website, docs))
+        `when`(domainService.listAssigned(anyArg())).thenReturn(listOf(domain(docs, globexProduction, "docs.example.com")))
+        `when`(deploymentService.listActive(anyArg())).thenReturn(listOf(deployment(website, acmeStaging, "deployment-staged-rid")))
+
+        val pages = manager.pages()
+
+        pages.map { Triple(it.tenantName, it.pageName, it.environmentName) } shouldBe
+            listOf(
+                Triple("acme", "website", "production"),
+                Triple("acme", "website", "staging"),
+                Triple("globex", "docs", "production"),
+            )
+        pages[0].default shouldBe true
+        pages[0].deployed shouldBe false
+        pages[0].domains shouldBe emptyList()
+        pages[1].default shouldBe false
+        pages[1].deployed shouldBe true
+        pages[1].logFields["deployment_resource_id"] shouldBe "deployment-staged-rid"
+        pages[2].deployed shouldBe false
+        pages[2].domains shouldBe listOf("docs.example.com")
+        pages[2].tenantResourceId.id shouldBe "tenant-globex-rid"
+        pages[2].environmentResourceId.id shouldBe "environment-globex-production-rid"
+        pages[2].serviceResourceId.id shouldBe "service-docs-rid"
+
+        verify(tenantService, times(1)).list(anyArg())
+        verify(environmentService, times(1)).listActive(anyArg())
+        verify(serviceService, times(1)).listByType(anyArg(), anyArg())
+        verify(domainService, times(1)).listAssigned(anyArg())
+        verify(deploymentService, times(1)).listActive(anyArg())
     }
 }

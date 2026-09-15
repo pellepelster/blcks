@@ -57,15 +57,13 @@ class EntityHealthRepository(
     fun list(
         id: UUID,
         limit: Int,
-    ) = newestRows(id, limit)
-        .map {
-            HealthEntity(
-                HealthId(it.id!!),
-                it.entity!!,
-                HealthStatus.valueOf(it.status!!),
-                it.timestamp!!.toInstant(),
-            )
-        }
+    ) = newestRows(id, limit).map { it.toEntity() }
+
+    /** The newest health of each entity in [ids], keyed by entity, in one query; see [newestRowPerEntity]. */
+    fun latest(ids: Collection<UUID>): Map<UUID, HealthEntity> = newestRowPerEntity(ids).mapValues { (_, row) -> row.toEntity() }
+
+    private fun EntityHealthRecord.toEntity() =
+        HealthEntity(HealthId(id!!), entity!!, HealthStatus.valueOf(status!!), timestamp!!.toInstant())
 
     /**
      * Whether [id] was healthy at least once. A child's health check waits for this rather than the
