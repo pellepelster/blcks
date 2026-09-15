@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.apache.sshd.client.SshClient
 import org.apache.sshd.client.channel.ClientChannelEvent
 import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier
+import org.apache.sshd.common.io.nio2.Nio2ServiceFactoryFactory
 import org.apache.sshd.common.keyprovider.KeyIdentityProvider
 import org.apache.sshd.common.signature.BuiltinSignatures
 import org.apache.sshd.common.util.net.SshdSocketAddress
@@ -110,6 +111,10 @@ class SSHClient(
 
     val client =
         SshClient.setUpDefaultClient().also {
+            // Stated rather than left to the default, which builds the nio channel group over an
+            // executor that raises on the completions still arriving while it closes. See
+            // [SshNioExecutor].
+            it.ioServiceFactoryFactory = Nio2ServiceFactoryFactory(SshNioExecutor)
             it.serverKeyVerifier = pinnedVerifier ?: AcceptAllServerKeyVerifier.INSTANCE
 
             when (keyPair.keyType()) {
