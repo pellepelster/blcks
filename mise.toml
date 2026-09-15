@@ -168,14 +168,9 @@ description = "Run the Playwright e2e suite"
 env = { TEST_INCLUDE_E2E = "1" }
 run = "./gradlew :blcks-e2e:test"
 
-[tasks."dev:ansible:collections"]
+[tasks."dev:ansible:install"]
 description = "Install the collections the roles use outside ansible.builtin, at the versions the controller image carries"
 run = """
-# The roles reach for three collections beside `ansible.builtin`. The controller image
-# puts them in /usr/share/ansible/collections (blcks-controller/Dockerfile); a developer
-# machine takes ansible's own default below the home directory. The collection with the
-# roles themselves is not installed here - it travels in the jar, and `Ansible.runPlaybook`
-# names its path.
 ansible-galaxy collection install --requirements-file blcks-ansible/requirements.yml
 """
 
@@ -183,9 +178,6 @@ ansible-galaxy collection install --requirements-file blcks-ansible/requirements
 hide = true
 description = "Check that the base stack's `test` database accepts connections"
 run = """
-# The tests apply the liquibase changelog to the local `test` database. If the database is
-# not there, each spring context fails with a refused connection, and the hundreds of errors
-# hide the real test failures.
 if ! docker compose -f environments/local/docker-compose.base.yml exec -T postgres \
     psql -U postgres -d test -c 'select 1' > /dev/null 2>&1; then
   echo "the tests need the base stack's 'test' database on :5432" >&2
