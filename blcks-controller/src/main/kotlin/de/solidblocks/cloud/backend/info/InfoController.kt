@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController
  * installation serves.
  */
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class InfoController(
     private val baseConfiguration: SolidblocksBaseConfiguration,
     private val controllerVersion: ControllerVersion,

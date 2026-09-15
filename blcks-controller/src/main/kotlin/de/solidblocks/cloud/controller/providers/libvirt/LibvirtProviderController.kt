@@ -20,12 +20,13 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/v1/admin/providers/libvirt")
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class LibvirtProviderController(
     private val libvirtProviderService: LibvirtProviderService,
 ) {
     @Operation(operationId = "adminCreateLibvirtProvider")
     @PostMapping(
+        value = ["/admin/providers/libvirt"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )

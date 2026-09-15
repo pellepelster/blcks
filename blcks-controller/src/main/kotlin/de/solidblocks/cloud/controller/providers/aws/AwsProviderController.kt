@@ -20,12 +20,13 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/v1/admin/providers/aws")
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class AwsProviderController(
     private val awsProviderService: AwsProviderService,
 ) {
     @Operation(operationId = "adminCreateAwsProvider")
     @PostMapping(
+        value = ["/admin/providers/aws"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )

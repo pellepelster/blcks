@@ -20,12 +20,13 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/v1/admin/providers/hetzner-cloud")
+@RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class HetznerCloudProviderController(
     private val hetznerCloudProviderService: HetznerCloudProviderService,
 ) {
     @Operation(operationId = "adminCreateHetznerCloudProvider")
     @PostMapping(
+        value = ["/admin/providers/hetzner-cloud"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )

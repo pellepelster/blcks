@@ -26,11 +26,14 @@ import org.springframework.web.server.ResponseStatusException
  */
 @Hidden
 @RestController
-@RequestMapping("/api/v1/syft/reports")
+// No `produces`: the endpoints below answer 204 and no body, so there is no media type to
+// state. They are `@Hidden` intakes a machine posts to, and a media type here would only
+// narrow what an `Accept` header may ask for.
+@RequestMapping("/api/v1")
 class SyftReportsController(
     private val syftReportsService: SyftReportsService,
 ) {
-    @PostMapping("/cyclonedx", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PostMapping("/syft/reports/cyclonedx", consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun cycloneDx(
         @AuthenticationPrincipal principal: SolidblocksServerPrincipal,
@@ -40,7 +43,7 @@ class SyftReportsController(
         syftReportsService.handle(principal.server, principal.serverName, bom, body)
     }
 
-    @PostMapping("/spdx", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PostMapping("/syft/reports/spdx", consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun spdx(
         @AuthenticationPrincipal principal: SolidblocksServerPrincipal,
