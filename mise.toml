@@ -885,7 +885,11 @@ description = "Run the ansible playbook against the dev environment"
 # binaries the console links to, and the blcks_static role deletes what that
 # directory does not hold. Building them first keeps them on the controller.
 depends = ["dev:cli:build"]
-env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
+# The `blcks.cloud` collection is in the repository, its dependencies are where
+# `dev:ansible:install` puts them. A path with the repository only hides those:
+# `ANSIBLE_COLLECTIONS_PATH` replaces ansible's default paths, it does not add
+# to them.
+env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible:{{env.HOME}}/.ansible/collections:/usr/share/ansible/collections", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
   -i output/environments/dev/ansible/inventory.yml \
@@ -896,9 +900,10 @@ ansible-playbook \
 [tasks."env:prod:ansible:run"]
 description = "Run the ansible playbook against the prod environment"
 # See env:dev:ansible:run - the CLI binaries have to exist before the playbook
-# installs the static directory.
+# installs the static directory, and the collections path names more than the
+# repository.
 depends = ["dev:cli:build"]
-env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
+env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible:{{env.HOME}}/.ansible/collections:/usr/share/ansible/collections", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
   -i output/environments/prod/ansible/inventory.yml \
