@@ -1,6 +1,8 @@
 package de.solidblocks.cloud.controller.services.javaspring
 
 import de.solidblocks.base.ErrorCodes
+import de.solidblocks.cloud.model.artifacts.ArtifactFormat
+import de.solidblocks.cloud.model.artifacts.ArtifactInspection
 import java.io.IOException
 import java.io.InputStream
 import java.util.jar.Manifest
@@ -20,6 +22,21 @@ internal sealed interface JavaSpringFileType {
         val message: String,
     ) : JavaSpringFileType
 }
+
+/** What the row keeps of a usable archive; null for one the role could not start. */
+internal fun JavaSpringFileType.toInspection(): ArtifactInspection? =
+    when (this) {
+        is JavaSpringFileType.Jar -> ArtifactInspection(ArtifactFormat.JAR, mainClass)
+        is JavaSpringFileType.Dist -> ArtifactInspection(ArtifactFormat.DIST, bin)
+        is JavaSpringFileType.Error -> null
+    }
+
+/** The reverse of [toInspection]: a row's account of the bytes, as the role reads it. */
+internal fun ArtifactInspection.toFileType(): JavaSpringFileType =
+    when (format) {
+        ArtifactFormat.JAR -> JavaSpringFileType.Jar(entryPoint)
+        ArtifactFormat.DIST -> JavaSpringFileType.Dist(entryPoint)
+    }
 
 private const val MANIFEST_ENTRY = "META-INF/MANIFEST.MF"
 private const val MAIN_CLASS = "Main-Class"

@@ -57,6 +57,42 @@ class ArtifactsRepositoryTest
         }
 
         @Test
+        fun `create keeps what the upload was inspected as`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val inspection = ArtifactInspection(ArtifactFormat.JAR, "com.example.Application")
+
+            val artifact =
+                repository.create(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    filename = "app.jar",
+                    contentType = null,
+                    sizeBytes = 1024,
+                    sha256 = "a".repeat(64),
+                    inspection = inspection,
+                    permissions = adminPermissions(),
+                )
+
+            artifact.inspection shouldBe inspection
+            repository.get(artifact.id, adminPermissions())!!.inspection shouldBe inspection
+        }
+
+        /** A row stored before inspections were kept is filled once; the bytes did not change, so neither can it. */
+        @Test
+        fun `recordInspection fills a row stored without one and never a row that has one`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val artifact = create(modelTestbed, fixture.service.id)
+            artifact.inspection.shouldBeNull()
+
+            val first = ArtifactInspection(ArtifactFormat.DIST, "myapp-1.2.3/bin/myapp")
+            repository.recordInspection(artifact.id, first).shouldBeTrue()
+            repository.get(artifact.id, adminPermissions())!!.inspection shouldBe first
+
+            repository.recordInspection(artifact.id, ArtifactInspection(ArtifactFormat.JAR, "other")).shouldBeFalse()
+            repository.get(artifact.id, adminPermissions())!!.inspection shouldBe first
+        }
+
+        @Test
         fun `uploading again allocates the next generation instead of replacing the first`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
 

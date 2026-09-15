@@ -2,6 +2,8 @@ package de.solidblocks.core.artifact
 
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.model.ModelTestConfiguration
+import de.solidblocks.cloud.model.artifacts.ArtifactFormat
+import de.solidblocks.cloud.model.artifacts.ArtifactInspection
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.artifacts.ArtifactsRepository
 import de.solidblocks.cloud.model.extension.ModelTestbed
@@ -10,6 +12,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.storage.FilesystemBinaryStorage
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -65,6 +68,60 @@ class ArtifactServiceTest
                 )
             blob.isRegularFile() shouldBe true
             blob.readText() shouldBe "hello"
+        }
+
+        @Test
+        fun `store hands the content to the inspector once and keeps what it found`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val artifacts = service()
+            val inspection = ArtifactInspection(ArtifactFormat.JAR, "com.example.Application")
+            val seen = mutableListOf<String>()
+
+            val artifact =
+                artifacts.store(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    contentType = null,
+                    permissions = adminPermissions(),
+                    inspect = {
+                        seen += String(it.readBytes())
+                        inspection
+                    },
+                    open = { "hello".byteInputStream() },
+                )
+
+            seen shouldBe listOf("hello")
+            artifact.inspection shouldBe inspection
+            repository.get(artifact.id, adminPermissions())!!.inspection shouldBe inspection
+            // the inspector read its own copy: the size and digest still cover the whole content
+            artifact.sizeBytes shouldBe 5L
+        }
+
+        /** The inspector runs first, so a refusal costs nothing: no generation, no bytes. */
+        @Test
+        fun `an inspector that refuses the content leaves no row and no blob`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val artifacts = service()
+
+            shouldThrow<IllegalArgumentException> {
+                artifacts.store(
+                    ArtifactType.JavaSpringJar,
+                    fixture.service.id,
+                    "app.jar",
+                    contentType = null,
+                    permissions = adminPermissions(),
+                    inspect = { throw IllegalArgumentException("is not a jar") },
+                    open = { "hello".byteInputStream() },
+                )
+            }
+
+            repository.list(ArtifactType.JavaSpringJar, fixture.service.id, adminPermissions()).shouldBeEmpty()
+            root
+                .resolve(
+                    "tenants/${fixture.tenant.resourceId.id}/services/${fixture.service.resourceId.id}" +
+                        "/artifacts/application-jar/1/app.jar",
+                ).isRegularFile() shouldBe false
         }
 
         /**

@@ -60,6 +60,8 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlS
 import de.solidblocks.cloud.controller.utils.HttpCheck
 import de.solidblocks.cloud.model.ModelConstants
 import de.solidblocks.cloud.model.ResourceLabels
+import de.solidblocks.cloud.model.artifacts.ArtifactEntity
+import de.solidblocks.cloud.model.artifacts.ArtifactInspection
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -75,6 +77,7 @@ import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
+import java.io.InputStream
 
 @Component
 class JavaSpringService(
@@ -482,7 +485,7 @@ class JavaSpringService(
         val artifact = artifactService.get(selected, permissions) ?: return null
 
         val fileType =
-            artifactService.open(artifact)?.use { detectFileType(it) }
+            fileType(artifact)
                 ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
 
         val file =
@@ -800,13 +803,41 @@ class JavaSpringService(
             )
         }
 
-        val fileType = artifactService.open(artifact)?.use { detectFileType(it) } ?: return emptyList()
-
-        return when (fileType) {
+        return when (val fileType = fileType(artifact) ?: return emptyList()) {
             is JavaSpringFileType.Jar, is JavaSpringFileType.Dist -> emptyList()
             is JavaSpringFileType.Error ->
                 listOf(ErrorMessage(fileType.code, artifactOption.attribute, "'${artifact.filename}' ${fileType.message}"))
         }
+    }
+
+    /**
+     * Reads what an upload is, once, so [createResourceGroup] and [validateOnUpdate] find it on the
+     * row instead of in the blob. An archive the role could not start is refused here, at upload,
+     * with the message a selection of it used to get.
+     */
+    override fun inspectArtifact(
+        type: ArtifactType<*>,
+        filename: String,
+        content: InputStream,
+    ): ArtifactInspection? {
+        if (type != ArtifactType.JavaSpringJar) return null
+
+        val fileType = detectFileType(content)
+        if (fileType is JavaSpringFileType.Error) throw IllegalArgumentException("'$filename' ${fileType.message}")
+        return fileType.toInspection()
+    }
+
+    /**
+     * What [artifact] is, from its row. A row stored before [inspectArtifact] existed has nothing
+     * there: the bytes are read once and what they are is recorded, so the next reader finds it on
+     * the row. Null when the artifact has no content on this storage.
+     */
+    private fun fileType(artifact: ArtifactEntity): JavaSpringFileType? {
+        artifact.inspection?.let { return it.toFileType() }
+
+        val detected = artifactService.open(artifact)?.use { detectFileType(it) } ?: return null
+        detected.toInspection()?.let { artifactService.recordInspection(artifact, it) }
+        return detected
     }
 
     override fun referencedServices(configuration: Map<String, Any>): List<ServiceId> =

@@ -41,6 +41,9 @@ class ArtifactsRepository(
      * Inserts the next generation of [type] for [scope]. The generation is read and written in one
      * transaction, with `idx_artifacts_scope_generation` as the backstop, so two concurrent uploads
      * cannot share a generation and a blob path.
+     *
+     * [inspection] is what the bytes were found to be, or null for a caller that did not look; a
+     * reader then looks once and records it with [recordInspection].
      */
     @Transactional
     fun <ID : EntityId> create(
@@ -51,6 +54,7 @@ class ArtifactsRepository(
         sizeBytes: Long,
         sha256: String,
         permissions: ResourcePermissions,
+        inspection: ArtifactInspection? = null,
     ): ArtifactEntity {
         val id = ArtifactId(newId())
 
@@ -66,6 +70,8 @@ class ArtifactsRepository(
                 ARTIFACTS.CONTENT_TYPE,
                 ARTIFACTS.SIZE_BYTES,
                 ARTIFACTS.SHA256,
+                ARTIFACTS.FORMAT,
+                ARTIFACTS.ENTRY_POINT,
                 ARTIFACTS.CREATED,
             ).values(
                 id.uuid,
@@ -77,6 +83,8 @@ class ArtifactsRepository(
                 contentType,
                 sizeBytes,
                 sha256,
+                inspection?.format?.columnValue,
+                inspection?.entryPoint,
                 modelNow(),
             ).execute()
 
@@ -205,6 +213,24 @@ class ArtifactsRepository(
         return dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.ID.eq(id.uuid)).execute() == 1
     }
 
+    /**
+     * Records [inspection] on a row that has none, the one write a row sees after its insert.
+     * Returns false when the row already carries an inspection, which is then left as it is: the
+     * bytes did not change, so neither can what was read from them.
+     */
+    @Transactional
+    fun recordInspection(
+        id: ArtifactId,
+        inspection: ArtifactInspection,
+    ): Boolean =
+        dsl
+            .update(ARTIFACTS)
+            .set(ARTIFACTS.FORMAT, inspection.format.columnValue)
+            .set(ARTIFACTS.ENTRY_POINT, inspection.entryPoint)
+            .where(ARTIFACTS.ID.eq(id.uuid))
+            .and(ARTIFACTS.FORMAT.isNull)
+            .execute() == 1
+
     private fun <ID : EntityId> scopeCondition(
         type: ArtifactType<ID>,
         scope: ID,
@@ -256,8 +282,16 @@ fun org.jooq.Record.toArtifactEntity(): ArtifactEntity {
         contentType = get(ARTIFACTS.CONTENT_TYPE),
         sizeBytes = get(ARTIFACTS.SIZE_BYTES)!!,
         sha256 = get(ARTIFACTS.SHA256)!!,
+        inspection = toArtifactInspection(),
         created = get(ARTIFACTS.CREATED)!!.toInstant(),
     )
 }
 
 private fun ArtifactType<*>.scopeIdOf(record: org.jooq.Record) = scopeId(record.get(tableField)!!)
+
+/** Both columns or neither: a format without an entry point is a row the write did not finish. */
+private fun org.jooq.Record.toArtifactInspection(): ArtifactInspection? {
+    val format = get(ARTIFACTS.FORMAT) ?: return null
+    val entryPoint = checkNotNull(get(ARTIFACTS.ENTRY_POINT)) { "artifact ${get(ARTIFACTS.ID)} has a format but no entry point" }
+    return ArtifactInspection(ArtifactFormat.fromColumn(format), entryPoint)
+}

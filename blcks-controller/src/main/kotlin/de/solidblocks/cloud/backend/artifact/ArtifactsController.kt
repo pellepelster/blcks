@@ -11,6 +11,7 @@ import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.service.model.ArtifactConfigurationOption
@@ -87,6 +88,7 @@ class ArtifactsController(
     ): ArtifactResponse {
         val permissions = principal.permissions()
         val service = service(ServiceId(id), permissions)
+        val manager = manager(service)
         val option = declaredOption(service, name)
 
         if (file.isEmpty) {
@@ -102,16 +104,20 @@ class ArtifactsController(
             ArtifactType.serviceScoped(name)
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown artifact '$name'")
 
+        val filename = file.originalFilename ?: "artifact"
+
         // MultipartFile is backed by a temp file (or a byte array when small), so ArtifactService
-        // can open it twice - see why it needs to there
+        // can open it more than once - see why it needs to there. The manager reads what the
+        // upload is, once, and refuses one its service cannot run.
         val artifact =
             try {
                 artifactService.store(
                     type,
                     service.id,
-                    filename = file.originalFilename ?: "artifact",
+                    filename = filename,
                     contentType = file.contentType,
                     permissions = permissions,
+                    inspect = { manager.inspectArtifact(type, filename, it) },
                     open = { file.inputStream },
                 )
             } catch (e: IllegalArgumentException) {
@@ -271,17 +277,18 @@ class ArtifactsController(
     private fun declaredOption(
         service: ServiceEntity,
         name: String,
-    ): ArtifactConfigurationOption {
-        val manager =
-            serviceManagerRegistry.byType(service.type)
-                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown service type '${service.type}'")
-
-        return manager.frontendConfiguration.editor
+    ): ArtifactConfigurationOption =
+        manager(service)
+            .frontendConfiguration
+            .editor
             .artifactOptions()
             .singleOrNull { it.artifactType == name }
             ?: throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "service type '${service.type}' has no artifact '$name'",
             )
-    }
+
+    private fun manager(service: ServiceEntity): ServiceManager =
+        serviceManagerRegistry.byType(service.type)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown service type '${service.type}'")
 }

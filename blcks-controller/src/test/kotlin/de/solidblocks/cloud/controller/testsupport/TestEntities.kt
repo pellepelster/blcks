@@ -220,6 +220,7 @@ object TestEntities {
             contentType = "application/java-archive",
             sizeBytes = 1024,
             sha256 = "0".repeat(64),
+            inspection = null,
             created = TIMESTAMP,
         )
 

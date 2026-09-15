@@ -5,6 +5,7 @@ import de.solidblocks.base.entities.ArtifactId
 import de.solidblocks.base.entities.EntityId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.cloud.model.artifacts.ArtifactEntity
+import de.solidblocks.cloud.model.artifacts.ArtifactInspection
 import de.solidblocks.cloud.model.artifacts.ArtifactType
 import de.solidblocks.cloud.model.artifacts.ArtifactsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -40,9 +41,14 @@ open class ArtifactService(
     /**
      * Stores [open]'s content as the next generation of [type] for [scope].
      *
-     * [open] is opened twice: once to size and digest the content, once to write it. The generation
-     * is known only after the row is inserted, and the row needs the size and digest, so reading
-     * twice is cheaper than buffering. Callers hand over a re-openable source, never a live socket.
+     * [open] is opened three times: once for [inspect] to read what the content is, once to size
+     * and digest it, once to write it. The generation is known only after the row is inserted, and
+     * the row needs all of that, so reading again is cheaper than buffering. Callers hand over a
+     * re-openable source, never a live socket.
+     *
+     * [inspect] runs first, before anything is written. It refuses the content by throwing
+     * [IllegalArgumentException], and returns null when it has nothing to record. What it returns
+     * is kept on the row, so no later reader opens the blob to find out what it holds.
      *
      * Transactional, and the blob is written before the commit, so a row never points at bytes that
      * are not there. Bytes with no row are harmless, because nothing can address them.
@@ -54,9 +60,11 @@ open class ArtifactService(
         filename: String,
         contentType: String?,
         permissions: ResourcePermissions,
+        inspect: (InputStream) -> ArtifactInspection? = { null },
         open: () -> InputStream,
     ): ArtifactEntity {
         val name = sanitizeFilename(filename)
+        val inspection = open().use { inspect(it) }
         val content = open().use { measure(it) }
 
         val artifact =
@@ -67,6 +75,7 @@ open class ArtifactService(
                 contentType = contentType,
                 sizeBytes = content.sizeBytes,
                 sha256 = content.sha256,
+                inspection = inspection,
                 permissions = permissions,
             )
 
@@ -84,6 +93,16 @@ open class ArtifactService(
 
     /** The blob's content, or null when the artifact has no bytes on this storage. */
     open fun open(artifact: ArtifactEntity): InputStream? = storage.open(blobPath(artifact))
+
+    /**
+     * Keeps what a reader found on a row stored before inspections were recorded, so the next
+     * reader finds it on the row. A row that has one is left alone; see
+     * [ArtifactsRepository.recordInspection].
+     */
+    open fun recordInspection(
+        artifact: ArtifactEntity,
+        inspection: ArtifactInspection,
+    ): Boolean = repository.recordInspection(artifact.id, inspection)
 
     /**
      * At most [length] bytes of the artifact from [offset], for a resumed download. Clamped to the
