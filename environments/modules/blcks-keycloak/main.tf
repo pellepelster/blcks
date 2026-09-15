@@ -7,6 +7,15 @@ resource "keycloak_realm" "blcks" {
   display_name      = "Solidblocks"
   display_name_html = "Solidblocks"
 
+  # How long a sign-in lasts. Keycloak's defaults are 30 minutes idle and 10 hours
+  # in total, which is a session for a browser tab. The CLI keeps its refresh token
+  # on disk and refreshes it on each command (see `session.tokenSource`), so with the
+  # defaults a person who does not use the CLI for half an hour has to sign in again.
+  # Three days idle carries a person over a weekend, and 30 days is the longest a
+  # sign-in lives without the browser. The console reads the same two values.
+  sso_session_idle_timeout = "72h"
+  sso_session_max_lifespan = "720h"
+
   # Solidblocks-branded login theme, shipped as a provider JAR in the custom Keycloak
   # image (blcks-keycloak-theme.jar). The theme is set on the realm, not on the clients:
   # a client login theme applies only to the pages that Keycloak shows in a client
