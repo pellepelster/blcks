@@ -41,6 +41,21 @@ resource "keycloak_realm" "blcks" {
   # login-reset-password page, so the whole flow is branded once this is on.
   reset_password_allowed = true
 
+  # Lock an account for a time after repeated failed sign-ins. The lock applies to every
+  # flow of the realm: browser, device grant and password grant. The lock is temporary:
+  # a permanent lock lets any person who knows an email address disable that account.
+  security_defenses {
+    brute_force_detection {
+      permanent_lockout                = false
+      max_login_failures               = 10
+      wait_increment_seconds           = 60
+      max_failure_wait_seconds         = 900
+      failure_reset_time_seconds       = 43200
+      quick_login_check_milli_seconds  = 1000
+      minimum_quick_login_wait_seconds = 60
+    }
+  }
+
   # Realm mail sink; the local stack routes to its Mailpit (which accepts plain
   # SMTP with no auth/TLS), an environment without a mail host passes "" and the
   # realm sends no mail.
@@ -88,6 +103,30 @@ resource "keycloak_openid_client" "frontend" {
   valid_post_logout_redirect_uris = var.frontend_redirect_uris
 
   web_origins = var.frontend_web_origins
+}
+
+# Keycloak creates the public `admin-cli` client in each realm, with the password grant on.
+# In this realm it lets a person try passwords on the token endpoint without a browser.
+# No blcks component uses it: the controller and terraform sign in to `admin-cli` of the
+# `master` realm, which is a different client. `import` takes the existing client into
+# the state; `terraform destroy` does not delete it.
+resource "keycloak_openid_client" "admin_cli" {
+  realm_id  = keycloak_realm.blcks.id
+  client_id = "admin-cli"
+  import    = true
+
+  enabled     = false
+  access_type = "PUBLIC"
+
+  standard_flow_enabled        = false
+  implicit_flow_enabled        = false
+  direct_access_grants_enabled = false
+
+  # On import, the provider (5.9.0) keeps each `false` value of the existing client, and
+  # sets `enabled` and `direct_access_grants_enabled` only on the next apply. A `true`
+  # value is kept on import. Keycloak refuses the password grant for a client that
+  # requires consent, before it checks the password. Thus the first apply closes the grant.
+  consent_required = true
 }
 
 # CLI client: `blcks auth login` authenticates users via the OAuth 2.0 Device Authorization
