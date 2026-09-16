@@ -5,7 +5,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 @ConfigurationProperties(prefix = "solidblocks")
 data class SolidblocksBaseConfiguration(
     val instance: String = "local",
+    /**
+     * When true, construction fails if the active key of [secretKeys] is
+     * [INSECURE_DEFAULT_SECRET_KEY]. False here for unit tests; the controller's application.yml
+     * sets it to true, and only the local, test and openapi profiles set it back to false.
+     */
     val prod: Boolean = false,
+    /**
+     * Keys of the secrets table, by key version. The highest version encrypts, each version
+     * decrypts the rows written with it, and `SecretService.rotateSecretKeys` moves older rows to
+     * the highest version at startup. A bound map replaces this default completely, so a
+     * deployment that adds a key must also list version 1 while rows or backups still use it.
+     * Deployed environments set them as `SOLIDBLOCKS_SECRETKEYS_<version>`.
+     */
     val secretKeys: Map<Int, String> = mapOf(1 to INSECURE_DEFAULT_SECRET_KEY),
     val rootDomain: String = "blcks.local",
     /**

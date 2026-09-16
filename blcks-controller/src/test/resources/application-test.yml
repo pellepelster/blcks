@@ -18,6 +18,8 @@ keycloak:
     password: test
 
 solidblocks:
+  # The tests use the public default secret key, see application.yml.
+  prod: false
   # Without a token the controller generates one and writes it to the home directory of the
   # process user. A test must not touch the developer's files, and the tests that make admin
   # calls set their own token, which has a higher precedence than this one.

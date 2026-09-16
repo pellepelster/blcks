@@ -424,6 +424,13 @@
               BLCKS_MAX_ENVIRONMENTS_PER_TENANT: "{{ 1 if blcks_environment == 'prod' else 100 }}"
               BLCKS_MAX_SERVERS_PER_ENVIRONMENT: "{{ 2 if blcks_environment == 'prod' else 100 }}"
               BLCKS_ADMIN_TOKEN: "{{ blcks_controller_admin_token }}"
+              # The keys of the secrets table, by key version. The highest version
+              # encrypts, and at startup the controller re-encrypts older rows with it.
+              # Version 1 is the public default key: the rows written before #288 and
+              # the backups of that time use it. Keep it until no such backup is left.
+              # Setting one key removes the default, so each version must be here.
+              SOLIDBLOCKS_SECRETKEYS_1: insecure-default-secret-key
+              SOLIDBLOCKS_SECRETKEYS_2: "{{ blcks_controller_secret_key }}"
               # the server's public ips (terraform writes them into the inventory):
               # customer domains must point here, and the fallback (primary
               # interface) would pick the container network's address
