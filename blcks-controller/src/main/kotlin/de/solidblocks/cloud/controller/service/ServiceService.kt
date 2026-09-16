@@ -298,8 +298,8 @@ class ServiceService(
     )
 
     /**
-     * The repository settles what a soft delete implies - an active deployment or a link refuses
-     * it, the domains it served are unassigned - and answers which, and each answer is its own
+     * The repository settles what a soft delete implies - an active deployment, an undeploy that is
+     * not complete, a machine still being destroyed or a link refuses it, the domains it served are unassigned - and answers which, and each answer is its own
      * error here. The type's manager then updates what it derived from those assignments.
      */
     fun delete(
@@ -314,6 +314,16 @@ class ServiceService(
             ServiceDeleteResult.NotFound -> return false
             ServiceDeleteResult.Deployed ->
                 refuse(ErrorCodes.SERVICE_DEPLOYED, "service '$name' cannot be deleted because it still has an active deployment")
+            ServiceDeleteResult.Undeploying ->
+                refuse(
+                    ErrorCodes.DEPLOYMENT_UNDEPLOYING,
+                    "service '$name' cannot be deleted while a deployment of it is being deleted; delete it once that is complete",
+                )
+            ServiceDeleteResult.ServerDeleting ->
+                refuse(
+                    ErrorCodes.SERVER_DELETING,
+                    "service '$name' cannot be deleted while a server of it is being destroyed; delete it once the server is gone",
+                )
             ServiceDeleteResult.Linked ->
                 refuse(ErrorCodes.SERVICE_LINKED, "service '$name' cannot be deleted because another service links to it")
             ServiceDeleteResult.Deleted -> {}
@@ -336,8 +346,8 @@ class ServiceService(
     /**
      * Deletes every service the tenant still has, for the tenant delete. The links of the tenant
      * are ignored, because the service that configured them goes as well (see
-     * [ServicesRepository.markDeleted]). A service that still has an active deployment is left for
-     * the next run of the tenant's destroy job; the deployments go before the services.
+     * [ServicesRepository.markDeleted]). A service that still has an active deployment, or a machine
+     * that is being destroyed, is left for the next run of the tenant's destroy job; the deployments go before the services.
      */
     override fun requestDeletion(tenant: TenantDeletionTarget): Int =
         servicesRepository.list(tenant.id, adminPermissions()).count { service ->

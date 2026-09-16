@@ -13,8 +13,11 @@ import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
+import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_DOMAINS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.SERVICE_ENVIRONMENT_SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICE_LINKS
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
@@ -294,7 +297,9 @@ class ServicesRepository(
      * settled here rather than by a constraint.
      *
      * A linked service is refused, because another service was configured with it. A domain
-     * assignment is dropped, because the domain is the tenant's. An active deployment refuses.
+     * assignment is dropped, because the domain is the tenant's. An active deployment refuses, one
+     * whose undeploy still runs refuses, and so does a machine of the service that is still being
+     * destroyed after its deployment was deleted.
      * Callers map each answer to a user-facing error; this is the safety net.
      *
      * The row is taken `FOR UPDATE` before the checks. A link being written holds its target
@@ -319,8 +324,33 @@ class ServicesRepository(
             .forUpdate()
             .fetchOne() ?: return ServiceDeleteResult.NotFound
 
+        if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.SERVICE.eq(id.uuid).and(DeploymentsRepository.DESTROYING))) {
+            return ServiceDeleteResult.Undeploying
+        }
+
         if (dsl.fetchExists(DEPLOYMENTS, DEPLOYMENTS.SERVICE.eq(id.uuid).and(DeploymentsRepository.ACTIVE))) {
             return ServiceDeleteResult.Deployed
+        }
+
+        // An undeploy is complete only when its machine is gone, not when the deployment is marked
+        // deleted. Same window in which a new deployment of the pair is refused.
+        if (dsl.fetchExists(
+                dsl
+                    .selectOne()
+                    .from(SERVICE_ENVIRONMENT_SERVERS)
+                    .join(SERVICE_ENVIRONMENTS)
+                    .on(SERVICE_ENVIRONMENT_SERVERS.SERVICE_ENVIRONMENT.eq(SERVICE_ENVIRONMENTS.ID))
+                    .join(SERVERS)
+                    .on(SERVICE_ENVIRONMENT_SERVERS.SERVER.eq(SERVERS.ID))
+                    .where(
+                        SERVICE_ENVIRONMENTS.SERVICE
+                            .eq(id.uuid)
+                            .and(SERVERS.DELETION_REQUESTED.isNotNull)
+                            .and(SERVERS.DELETED.isNull),
+                    ),
+            )
+        ) {
+            return ServiceDeleteResult.ServerDeleting
         }
 
         if (!ignoreLinks && dsl.fetchExists(SERVICE_LINKS, SERVICE_LINKS.TARGET.eq(id.uuid))) {

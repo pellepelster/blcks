@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/route
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 import { EntityOverviewPanel, RequestState, serviceTitle, TabNav } from '../../shared';
+import { ServiceDelete } from '../service-delete/service-delete';
 import { ServiceDeploy } from '../service-deploy/service-deploy';
 import { ServiceRotateSecrets } from '../service-rotate-secrets/service-rotate-secrets';
 import { ServiceStore } from '../service-store';
@@ -11,7 +12,7 @@ import { serviceTabsFor } from '../service-tabs';
 
 /**
  * The one shell every service type's view is: the title with the kind, name and version; the action
- * bar with the older-version navigation, the editor, the deploy and the rotation; the shared
+ * bar with the older-version navigation, the editor, the deploy, the rotation and the delete; the shared
  * {@link EntityOverviewPanel} with what the deployments report; and a tab bar drawn from
  * `service-tabs.ts`, whose child routes render below. What differs by type comes from the
  * {@link ServiceTypeView} the route provides and from the tabs' own gates.
@@ -33,6 +34,7 @@ import { serviceTabsFor } from '../service-tabs';
     TabNav,
     ServiceDeploy,
     ServiceRotateSecrets,
+    ServiceDelete,
   ],
   templateUrl: './service-view-shell.html',
   // the tabs render in this component's outlet, so they read the service it loaded

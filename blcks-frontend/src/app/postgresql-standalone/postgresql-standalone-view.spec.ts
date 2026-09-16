@@ -237,12 +237,12 @@ describe('postgresql-standalone service view', () => {
     const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
       b.textContent?.trim(),
     );
-    expect(buttons).toEqual(['Deploy…']);
+    expect(buttons).toEqual(['Deploy…', 'Delete…']);
     // ... in the one group that holds every action of the view
     const groups = el.querySelectorAll('.page-actions > .btn-group');
     expect(groups).toHaveLength(1);
-    expect(groups[0].querySelectorAll('.btn')).toHaveLength(2);
-    expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(2);
+    expect(groups[0].querySelectorAll('.btn')).toHaveLength(3);
+    expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(3);
   });
 
   /**
@@ -262,7 +262,7 @@ describe('postgresql-standalone service view', () => {
     const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
       b.textContent?.trim(),
     );
-    expect(buttons).toEqual(['Deploy…', 'Rotate secrets…']);
+    expect(buttons).toEqual(['Deploy…', 'Rotate secrets…', 'Delete…']);
     // still the one group that holds every action of the view
     expect(el.querySelectorAll('.page-actions > .btn-group')).toHaveLength(1);
   });

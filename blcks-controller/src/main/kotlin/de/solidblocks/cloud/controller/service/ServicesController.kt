@@ -219,7 +219,9 @@ class ServicesController(
         ApiResponse(responseCode = "204", description = "Service deleted"),
         ApiResponse(
             responseCode = "400",
-            description = "Service still has an active deployment",
+            description =
+                "Service cannot be deleted yet: SERVICE_DEPLOYED (active deployment), DEPLOYMENT_UNDEPLOYING (undeploy not " +
+                    "complete), SERVER_DELETING (a server is still being destroyed) or SERVICE_LINKED (another service links to it)",
             content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
         ),
     )
