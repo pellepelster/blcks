@@ -15,7 +15,7 @@
             @if (realm?.displayNameHtml) {
                 <div
                     class="text-center mb-4 fs-4 fw-semibold"
-                    [innerHTML]="realm?.displayNameHtml ?? '' | kcSanitize: 'html'"
+                    [innerHTML]="realm?.displayNameHtml ?? '' | kcSanitizeHtml"
                 ></div>
             }
 
@@ -64,7 +64,7 @@
                             class="alert mt-3"
                             [class]="alertClass(message.type)"
                             role="alert"
-                            [innerHTML]="message.summary | kcSanitize: 'html'"
+                            [innerHTML]="message.summary | kcSanitizeHtml"
                         ></div>
                     }
 

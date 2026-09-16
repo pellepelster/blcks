@@ -37,7 +37,7 @@
                         @if (provider.iconClasses) {
                             <i aria-hidden="true" [class]="provider.iconClasses"></i>
                         }
-                        <span [innerHTML]="provider.displayName | kcSanitize: 'html'"></span>
+                        <span [innerHTML]="provider.displayName | kcSanitizeHtml"></span>
                     </a>
                 }
             </div>
@@ -82,8 +82,7 @@
                         class="invalid-feedback"
                         aria-live="polite"
                         [innerHTML]="
-                            messagesPerField.getFirstError('username', 'password')
-                                | kcSanitize: 'html'
+                            messagesPerField.getFirstError('username', 'password') | kcSanitizeHtml
                         "
                     ></div>
                 }
@@ -124,7 +123,7 @@
                     class="invalid-feedback d-block"
                     aria-live="polite"
                     [innerHTML]="
-                        messagesPerField.getFirstError('username', 'password') | kcSanitize: 'html'
+                        messagesPerField.getFirstError('username', 'password') | kcSanitizeHtml
                     "
                 ></div>
             }

@@ -1,5 +1,6 @@
 import { Meta, StoryObj } from '@storybook/angular';
 import { decorators, KcPageStory } from '../KcPageStory';
+import { expectMarkupInjectionSanitized, markupInjectionPayload } from '../markupInjectionStory';
 
 const meta: Meta<KcPageStory> = {
     title: 'login/info.ftl',
@@ -53,4 +54,18 @@ export const DeviceLoginSuccessful: Story = {
             skipLink: true
         }
     }
+};
+
+/** Attacker markup in the message header and the message is sanitized. */
+export const MarkupInjection: Story = {
+    globals: {
+        kcContext: {
+            messageHeader: markupInjectionPayload('Header'),
+            message: {
+                type: 'info',
+                summary: markupInjectionPayload('Info')
+            }
+        }
+    },
+    play: expectMarkupInjectionSanitized
 };

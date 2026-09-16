@@ -6,19 +6,19 @@
 <ng-template #headerNode>
     @let messageHeader = kcContext.messageHeader;
     @let message = kcContext.message;
-    <span [innerHTML]="messageHeader ?? i18n.advancedMsgStr(message.summary) | kcSanitize: 'html'">
+    <span [innerHTML]="messageHeader ?? i18n.advancedMsgStr(message.summary) | kcSanitizeHtml">
     </span>
 </ng-template>
 
 <div id="kc-info-message" class="text-center mt-3">
     @if (summaryMessage) {
-        <p class="text-muted" [innerHTML]="summaryMessage | kcSanitize: 'html'"></p>
+        <p class="text-muted" [innerHTML]="summaryMessage | kcSanitizeHtml"></p>
     }
 
     @if (requiredActionLabels.length > 0) {
         <ul class="list-group mb-4">
             @for (label of requiredActionLabels; track label) {
-                <li class="list-group-item" [innerHTML]="label | kcSanitize: 'html'"></li>
+                <li class="list-group-item" [innerHTML]="label | kcSanitizeHtml"></li>
             }
         </ul>
     }
@@ -28,19 +28,19 @@
             <a
                 class="btn btn-primary"
                 [href]="pageRedirectUri"
-                [innerHTML]="i18n.msgStr('backToApplication') | kcSanitize: 'html'"
+                [innerHTML]="i18n.msgStr('backToApplication') | kcSanitizeHtml"
             ></a>
         } @else if (actionUri) {
             <a
                 class="btn btn-primary"
                 [href]="actionUri"
-                [innerHTML]="i18n.msgStr('proceedWithAction') | kcSanitize: 'html'"
+                [innerHTML]="i18n.msgStr('proceedWithAction') | kcSanitizeHtml"
             ></a>
         } @else if (client.baseUrl) {
             <a
                 class="btn btn-primary"
                 [href]="client.baseUrl"
-                [innerHTML]="i18n.msgStr('backToApplication') | kcSanitize: 'html'"
+                [innerHTML]="i18n.msgStr('backToApplication') | kcSanitizeHtml"
             ></a>
         }
     }
