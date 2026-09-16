@@ -224,8 +224,9 @@ class PostgresqlStandaloneLibVirtIntegrationTest
         /**
          * Runs after every test, passed or failed: a bucket left behind is paid for.
          *
-         * The tenant goes first and the bucket second: the environment's diff re-creates a missing
-         * bucket every few seconds, and removing the tenant takes its environment and jobs first.
+         * The tenant goes first and the bucket second, and the delete of the tenant is waited for
+         * rather than only asked for. See [BackupRepository.deleteTenantAndItsObjectStorage] for
+         * what the bucket of a tenant that is still alive is read as.
          */
         @AfterEach
         fun deleteTenantAndItsObjectStorage() {
@@ -235,9 +236,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val resourceId = tenantResourceIdUnderTest ?: return
             tenantResourceIdUnderTest = null
 
-            runCatching { adminApi().delete("/api/v1/admin/tenants/$tenant") }
-
-            BackupRepository.deleteObjectStorage(resourceId)
+            BackupRepository.deleteTenantAndItsObjectStorage(adminApi(), tenant, resourceId)
         }
 
         /**

@@ -214,17 +214,16 @@ abstract class JavaSpringServiceIntegrationTestBase(
     /**
      * Runs after every test, passed or failed: a bucket left behind is paid for.
      *
-     * The tenant goes first and the bucket second, because the environment's diff re-creates a
-     * missing bucket every few seconds.
+     * The tenant goes first and the bucket second, and the delete of the tenant is waited for
+     * rather than only asked for. See [BackupRepository.deleteTenantAndItsObjectStorage] for what
+     * the bucket of a tenant that is still alive is read as.
      */
     @AfterEach
     fun deleteTenantAndItsObjectStorage() {
         val (name, resourceId) = tenantWithObjectStorage ?: return
         tenantWithObjectStorage = null
 
-        runCatching { adminApi().delete("/api/v1/admin/tenants/$name") }
-
-        BackupRepository.deleteObjectStorage(resourceId)
+        BackupRepository.deleteTenantAndItsObjectStorage(adminApi(), name, resourceId)
     }
 
     /** What [deployLinkedToDatabase] made: the instance, the application linked to it, and how this test reaches each. */
