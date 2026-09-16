@@ -64,8 +64,6 @@ validator (PR #54), and the lock a long apply lost, which
 
 Nothing in `src/main` calls these. Delete them, or give them their caller.
 
-- `ProviderManager` and `ProviderManagerRegistry`. The interface is empty and
-  has no implementation.
 - The `provisionersRegistry` bean in `ProvisionerConfiguration`.
   `ProvisionerFactory` builds its own registry for each run.
 - The entity-backed and buffered modes of `ActivityLogContext`, the taint path
@@ -78,11 +76,9 @@ Nothing in `src/main` calls these. Delete them, or give them their caller.
 - `ServiceManager.afterDeploy`. No manager implements it, and
   `DeploymentApplyJob.afterApply` reads the service and its configuration to
   call it.
-- `Constants.JOB_DATA_ACTIVITY_LOG_ID_KEY`,
-  `ServerService.updateIpAddresses(ServerName, ...)`,
-  `ActivityLogService.log(entity, message, messageFailure, messageSuccess,
-  block)`, `TakeoutService.list(deployment)`, and the `valueOf` and `Typed`
-  helpers of `ServiceFrontendConfiguration`.
+- `ServerService.updateIpAddresses(ServerName, ...)`,
+  `TakeoutService.list(deployment)`, and the `valueOf` and `Typed` helpers of
+  `ServiceFrontendConfiguration`.
 - `EnvironmentService.create` generates two certificate authorities and a backup
   encryption key for every environment. Only tests read them.
 

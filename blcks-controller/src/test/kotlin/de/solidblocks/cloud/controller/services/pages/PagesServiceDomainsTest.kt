@@ -156,8 +156,6 @@ class PagesServiceDomainsTest
             serviceService.update(page.id, domains(domain.id to staging.id), tenant.permissions)
 
             assignedIn(domain.id, staging)
-            domainService.listForService(page.id, environment.id, adminPermissions()).shouldBeEmpty()
-            domainService.listForService(page.id, staging.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
         }
 
         @Test

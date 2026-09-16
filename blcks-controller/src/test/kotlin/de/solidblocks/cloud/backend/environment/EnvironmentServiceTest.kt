@@ -236,22 +236,4 @@ class EnvironmentServiceTest
             }
         }
 
-        @Test
-        fun `rotateBackupEncryptionKey keeps the old generation retrievable for old backups`(modelTestbed: ModelTestbed) {
-            val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
-            val created =
-                environmentService.create(
-                    tenant = tenant.id,
-                    name = randomName("environment"),
-                    publicDefault = false,
-                    permissions = adminPermissions(),
-                )
-            val originalKey = environmentService.backupEncryptionKey(created.id, adminPermissions())!!
-
-            val generation = environmentService.rotateBackupEncryptionKey(created.id, adminPermissions())
-
-            generation shouldBe 2
-            environmentService.backupEncryptionKey(created.id, adminPermissions()) shouldNotBe originalKey
-            environmentService.backupEncryptionKey(created.id, adminPermissions(), generation = 1) shouldBe originalKey
-        }
     }

@@ -62,24 +62,6 @@ class ActivityLogService(
         }
     }
 
-    fun log(
-        entity: Entity<*>,
-        message: String,
-        messageFailure: String,
-        messageSuccess: String,
-        block: () -> Boolean,
-    ): Boolean =
-        scope(entity, message) { scope ->
-            val result = block.invoke()
-            if (result) {
-                scope.log(ActivityLogSeverity.info, messageSuccess)
-            } else {
-                scope.log(ActivityLogSeverity.error, messageFailure)
-            }
-
-            result
-        }
-
     /**
      * [environment] narrows the log to one environment; see `ActivityLogsRepository.list`.
      *
