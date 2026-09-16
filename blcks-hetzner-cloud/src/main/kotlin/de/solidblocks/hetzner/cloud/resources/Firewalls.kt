@@ -216,7 +216,7 @@ class HetznerFirewallsApi(
             ?: throw RuntimeException("failed to remove firewall '$id' from resources")
 
     suspend fun action(id: Long): ActionResponseWrapper =
-        api.get("v1/firewalls/actions/$id")
+        api.get("v1/firewalls/actions/$id", cached = false)
             ?: throw RuntimeException("failed to get firewall action '$id'")
 
     fun waitForAction(

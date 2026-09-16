@@ -30,6 +30,7 @@ import de.solidblocks.hetzner.cloud.resources.HetznerVolumesApi
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
@@ -111,8 +112,21 @@ fun listQuery(
     return listOfNotNull(page, perPage, filter, labelSelector).joinToString("&")
 }
 
+/**
+ * The Hetzner Cloud API for one token.
+ *
+ * Reads go through [get] and are answered from [cache] while an entry is fresh; writes go through
+ * [post], [put], [delete] and [deleteWithAction] and drop the cache before and after the request.
+ * The cache defaults to the process-wide one of the token ([HetznerApiCaches]), so every instance
+ * built for the same token, including one built per run, shares it and a write through any of
+ * them is seen by all. Pass a [HetznerApiCache] with a zero ttl to read live.
+ *
+ * [httpClientEngine] is the transport; tests pass a mock engine.
+ */
 public class HetznerApi(
     hcloudToken: String,
+    private val cache: HetznerApiCache = HetznerApiCaches.forToken(hcloudToken),
+    httpClientEngine: HttpClientEngine = Java.create(),
 ) : AutoCloseable {
     val volumes = HetznerVolumesApi(this)
     val servers = HetznerServersApi(this)
@@ -145,6 +159,7 @@ public class HetznerApi(
             "https://api.hetzner.cloud",
             hcloudToken,
             System.getenv("BLCKS_DEBUG") != null,
+            httpClientEngine,
         )
 
     class SolidblocksHttpLogger : Logger {
@@ -158,7 +173,8 @@ public class HetznerApi(
         url: String,
         apiToken: String,
         debug: Boolean,
-    ) = HttpClient(Java) {
+        engine: HttpClientEngine = Java.create(),
+    ) = HttpClient(engine) {
         if (debug) {
             install(Logging) {
                 logger = SolidblocksHttpLogger()
@@ -181,33 +197,64 @@ public class HetznerApi(
         }
     }
 
+    /** A write: the cache is dropped before the request, and again after it returned. */
     internal suspend inline fun <reified T> post(
         path: String,
         data: Any? = null,
     ): T =
-        client
-            .post(path) {
-                contentType(ContentType.Application.Json)
-                data?.let {
-                    this.setBody(it)
-                }
-            }.handle<T>()
+        write {
+            client
+                .post(path) {
+                    contentType(ContentType.Application.Json)
+                    data?.let {
+                        this.setBody(it)
+                    }
+                }.handle<T>()
+        }
 
+    /** A write: the cache is dropped before the request, and again after it returned. */
     internal suspend inline fun <reified T> put(
         path: String,
         data: Any? = null,
     ): T =
-        client
-            .put(path) {
-                contentType(ContentType.Application.Json)
-                data?.let { this.setBody(it) }
-            }.handle<T>()
+        write {
+            client
+                .put(path) {
+                    contentType(ContentType.Application.Json)
+                    data?.let { this.setBody(it) }
+                }.handle<T>()
+        }
 
-    internal suspend inline fun <reified T> get(path: String): T? = client.get(path).handleOptional<T>()
+    /**
+     * A read. With [cached], the default, a fresh entry of the cache answers it and a miss is
+     * kept for the cache's ttl, a 404 as `null`. An action poll passes `cached = false`: its
+     * status must be live for a wait loop to end.
+     */
+    @Suppress("UNCHECKED_CAST")
+    internal suspend inline fun <reified T> get(
+        path: String,
+        cached: Boolean = true,
+    ): T? =
+        if (cached) {
+            cache.get(path) { client.get(path).handleOptional<T>() } as T?
+        } else {
+            client.get(path).handleOptional<T>()
+        }
 
-    internal suspend inline fun <reified T> deleteWithAction(path: String): T? = client.delete(path).handleOptional()
+    /** A write: the cache is dropped before the request, and again after it returned. */
+    internal suspend inline fun <reified T> deleteWithAction(path: String): T? = write { client.delete(path).handleOptional() }
 
-    internal suspend fun delete(path: String): Boolean = client.delete(path).handleDelete()
+    /** A write: the cache is dropped before the request, and again after it returned. */
+    internal suspend fun delete(path: String): Boolean = write { client.delete(path).handleDelete() }
+
+    /**
+     * Drops the cache on both sides of [block]: before, so a failed write leaves no entry that
+     * predates it; after, so a read that was in flight during the write cannot have left one.
+     */
+    internal inline fun <T> write(block: () -> T): T {
+        cache.invalidate()
+        return block().also { cache.invalidate() }
+    }
 
     private suspend fun HttpResponse.handleDelete(): Boolean {
         if (this.status.isSuccess()) {
@@ -253,6 +300,11 @@ public class HetznerApi(
         throw HetznerApiException(error.error, this.request.url)
     }
 
+    /**
+     * Runs [action] and polls it until it succeeded or the retries are spent. The cache is dropped
+     * once the wait is over: a read made while the action ran may have kept the resource in a
+     * state the action has since left.
+     */
     fun waitForAction(
         action: suspend () -> ActionResponseWrapper,
         getAction: suspend (Long) -> ActionResponseWrapper?,
@@ -263,7 +315,7 @@ public class HetznerApi(
             retryUtil(
                 block = { getAction.invoke(response.action.id) },
                 condition = { it.action.status == ActionStatus.SUCCESS },
-            ) ?: return@runBlocking true
+            ).also { cache.invalidate() } ?: return@runBlocking true
 
         result.action.status == ActionStatus.SUCCESS
     }
@@ -285,7 +337,7 @@ public class HetznerApi(
                     }
                 },
                 condition = { it.action.status == ActionStatus.SUCCESS },
-            ) ?: return@runBlocking true
+            ).also { cache.invalidate() } ?: return@runBlocking true
 
         result.action.status == ActionStatus.SUCCESS
     }

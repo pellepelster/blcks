@@ -160,6 +160,16 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - **The frontend references an entity by id, never name**: a `UUID` in the request, the `id` on the `<Type>Response`.
   Name lookups stay where a human types one - the admin API and `blcks-admin-cli`.
 
+### Caches
+
+- **The controller's local caches are declared in `CacheConfiguration`**, each with its lifetime and size. One process
+  holds them, a restart loses them, and a name that is not declared there is a typo.
+- **The Hetzner Cloud client keeps its reads for 60 seconds** (`HetznerApiCache`): one cache per token for the process
+  (`HetznerApiCaches`), keyed by the request path with its query string. Hetzner allows 3600 requests per hour per
+  token, and the diff jobs ask the same paths every 30 seconds. A write drops the whole cache before and after its
+  request, a finished action drops it too, and an action poll reads live. A change made outside the controller shows
+  within 60 seconds. A cache with a zero ttl reads live, for a test that must see every request.
+
 ### Security headers
 
 - **The routes of the platform's own hosts send the security headers, the routes of a tenant do not.**

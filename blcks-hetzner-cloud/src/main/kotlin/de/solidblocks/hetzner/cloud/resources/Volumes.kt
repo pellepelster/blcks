@@ -141,7 +141,7 @@ class HetznerVolumesApi(
         ) ?: throw RuntimeException("failed to resize volume")
 
     override suspend fun action(id: Long): ActionResponseWrapper =
-        api.get("v1/volumes/actions/$id") ?: throw RuntimeException("failed to get volume action")
+        api.get("v1/volumes/actions/$id", cached = false) ?: throw RuntimeException("failed to get volume action")
 
     override suspend fun delete(id: Long) = api.delete("v1/volumes/$id")
 

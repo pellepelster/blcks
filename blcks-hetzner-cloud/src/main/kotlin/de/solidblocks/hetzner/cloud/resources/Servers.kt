@@ -170,7 +170,7 @@ class HetznerServersApi(
         api.deleteWithAction("v1/servers/$id") ?: throw RuntimeException("failed to delete server")
 
     override suspend fun action(id: Long): ActionResponseWrapper =
-        api.get("v1/servers/actions/$id") ?: throw RuntimeException("failed to get server action")
+        api.get("v1/servers/actions/$id", cached = false) ?: throw RuntimeException("failed to get server action")
 
     override suspend fun changeDeleteProtection(
         id: Long,

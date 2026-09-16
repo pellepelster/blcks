@@ -120,7 +120,7 @@ class HetznerFloatingIpsApi(
         ) ?: throw RuntimeException("failed to change floating ip protection")
 
     override suspend fun action(id: Long): ActionResponseWrapper =
-        api.get("v1/floating_ips/actions/$id")
+        api.get("v1/floating_ips/actions/$id", cached = false)
             ?: throw RuntimeException("failed to get floating ip action '$id'")
 
     suspend fun get(id: Long) = api.get<FloatingIpResponseWrapper>("v1/floating_ips/$id")?.floatingIp

@@ -163,7 +163,7 @@ class HetznerDnsRRSetsApi(
     ) = api.delete("v1/zones/$dnsZoneReference/rrsets/$rrName/$rrType")
 
     suspend fun action(id: Long): ActionResponseWrapper =
-        api.get("v1/zones/$dnsZoneReference/actions/$id")
+        api.get("v1/zones/$dnsZoneReference/actions/$id", cached = false)
             ?: throw RuntimeException("failed to get zone action")
 
     suspend fun waitForAction(
