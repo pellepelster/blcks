@@ -17,3 +17,7 @@ spring:
     lazy-initialization: true
   liquibase:
     enabled: false
+
+# No secret is encrypted or decrypted, so the public default key is sufficient.
+solidblocks:
+  prod: false

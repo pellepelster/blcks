@@ -5,6 +5,8 @@ spring:
     password: postgres
 
 solidblocks:
+  # The local stack uses the public default secret key, see application.yml.
+  prod: false
   addresses:
     local-address: http://host.docker.internal:8080
     # The controller as it runs here, rather than the `api.blcks.local` of the root domain,

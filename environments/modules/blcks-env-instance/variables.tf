@@ -66,6 +66,12 @@ variable "controller_admin_token" {
   sensitive   = true
 }
 
+variable "controller_secret_key" {
+  description = "Key the controller encrypts its secrets table with; blcks-base's controller_secret_key."
+  type        = string
+  sensitive   = true
+}
+
 variable "keycloak_admin_password" {
   description = "Password of keycloak's bootstrap admin; blcks-base's keycloak_admin_password."
   type        = string

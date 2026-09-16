@@ -32,6 +32,10 @@ spring:
 
 solidblocks:
   root-domain: ${BLCKS_ROOT_DOMAIN:blcks.local}
+  # Refuse to start when the active key of solidblocks.secret-keys is the public default.
+  # True here, so a deployed environment that forgets its key does not start. Only the
+  # local, test and openapi profiles set it to false. SOLIDBLOCKS_PROD overrides it.
+  prod: true
   # What the admin api authenticates with (`Authorization: Admin <token>`), the
   # account the admin cli and the environment's own tooling reach it as. Nothing
   # in the repo reads the property besides the security config, but an

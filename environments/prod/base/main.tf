@@ -33,6 +33,7 @@ module "blcks_prod" {
   postgres_superuser_password     = module.blcks_prod_base.postgres_superuser_password
   database_passwords              = module.blcks_prod_base.database_passwords
   controller_admin_token          = module.blcks_prod_base.controller_admin_token
+  controller_secret_key           = module.blcks_prod_base.controller_secret_key
   keycloak_admin_password         = module.blcks_prod_base.keycloak_admin_password
   pgbackrest_cipher_pass          = module.blcks_prod_base.pgbackrest_cipher_pass
   restic_password                 = module.blcks_prod_base.restic_password

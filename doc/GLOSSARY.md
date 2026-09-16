@@ -440,6 +440,12 @@ writes a configuration version that carries the new secrets, and the deployment
 of that version is what puts them in place. The environments of a service each
 hold their own secrets, so a rotation is always of one environment.
 
+**secret key version** - The number of one key that the controller encrypts
+secrets with. The operator of an installation sets the keys, not a tenant. The
+highest version encrypts. At startup, the controller encrypts again each secret
+that uses a lower version. This changes no secret generation, and it is not a
+secret rotation.
+
 **pinned generation** - The secret generation that one deployment rolled
 out with. A deployment records it when it is made, in the same way that it
 records its configuration version. Everything that reads what a deployment runs
