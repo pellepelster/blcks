@@ -85,7 +85,7 @@ export const en = {
       exports: 'Exports',
       activityLog: 'Activity log',
     },
-    /** The endpoints tab of every service type that has its own endpoints request. */
+    /** The endpoints tab of every service type. */
     endpoints: {
       errorText: 'Could not load the endpoints.',
     },
