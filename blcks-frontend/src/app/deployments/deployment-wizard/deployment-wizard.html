@@ -101,7 +101,7 @@
         }
         @case (3) {
           @if (activeDeployment(); as deployment) {
-            <h2 class="h6 mb-3">{{ t().deployments.wizard.step.server }}</h2>
+            <h2 class="h6 mb-3">{{ t().common.column.server }}</h2>
             @if (deployment.server; as server) {
               <p class="text-muted">{{ t().deployments.wizard.currentServer }}</p>
               <div class="option-list">

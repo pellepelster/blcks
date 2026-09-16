@@ -1,16 +1,16 @@
 <blcks-resource-list-section
-  [title]="t().servers.listOverview.title"
+  [title]="t().servers.list.title"
   [subtitle]="subtitle()"
   [loading]="servers.loading()"
   [error]="servers.error()"
   [empty]="servers.items().length === 0"
-  [errorText]="t().servers.listOverview.errorText"
-  [emptyText]="t().servers.listOverview.emptyText"
+  [errorText]="t().servers.list.errorText"
+  [emptyText]="t().servers.list.emptyText"
 >
   <thead>
     <tr>
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
-      <th scope="col" class="label-mono">{{ t().servers.list.column.serverType }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.serverType }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>

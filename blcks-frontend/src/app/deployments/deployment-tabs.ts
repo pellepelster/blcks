@@ -46,7 +46,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // how a page's content gets into the bucket of this rollout's environment
     path: 'publish',
-    label: (messages) => messages.services.view.tab.publish,
+    label: (messages) => messages.common.tab.publish,
     help: (messages) => messages.deployments.view.tabHelp.publish,
     component: () =>
       import('./deployment-publish/deployment-publish-tab').then((m) => m.DeploymentPublishTab),
@@ -54,14 +54,14 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   },
   {
     path: 'logs',
-    label: (messages) => messages.deployments.view.tab.logs,
+    label: (messages) => messages.common.tab.logs,
     help: (messages) => messages.deployments.view.tabHelp.logs,
     component: () =>
       import('./deployment-logs/deployment-logs-tab').then((m) => m.DeploymentLogsTab),
   },
   {
     path: 'metrics',
-    label: (messages) => messages.deployments.view.tab.metrics,
+    label: (messages) => messages.common.tab.metrics,
     help: (messages) => messages.deployments.view.tabHelp.metrics,
     component: () =>
       import('./deployment-metrics/deployment-metrics-tab').then((m) => m.DeploymentMetricsTab),
@@ -75,7 +75,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     // component it loads renders whichever the deployment is of. One registration because a
     // route is built for every entry, and two entries would claim the same path.
     path: 'endpoints',
-    label: (messages) => messages.deployments.view.tab.endpoints,
+    label: (messages) => messages.common.tab.endpoints,
     help: (messages) => messages.deployments.view.tabHelp.endpoints,
     component: () =>
       import('./deployment-endpoints/deployment-endpoints-tab').then(
@@ -89,7 +89,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // the tunnel reaches something that listens on its machine alone, which these types do
     path: 'connect',
-    label: (messages) => messages.services.view.tab.connect,
+    label: (messages) => messages.common.tab.connect,
     help: (messages) => messages.deployments.view.tabHelp.connect,
     component: () =>
       import('./deployment-connect/deployment-connect-tab').then((m) => m.DeploymentConnectTab),
@@ -98,7 +98,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // the repository is written by the machine of this one type, and read back off it
     path: 'backups',
-    label: (messages) => messages.services.view.tab.backups,
+    label: (messages) => messages.common.tab.backups,
     help: (messages) => messages.deployments.view.tabHelp.backups,
     component: () =>
       import('./deployment-backups/deployment-backups-tab').then((m) => m.DeploymentBackupsTab),
@@ -107,7 +107,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // only a type that can export what it holds has anything to put on the tab
     path: 'exports',
-    label: (messages) => messages.deployments.view.tab.exports,
+    label: (messages) => messages.common.tab.exports,
     help: (messages) => messages.deployments.view.tabHelp.exports,
     component: () =>
       import('./deployment-exports/deployment-exports-tab').then((m) => m.DeploymentExportsTab),
@@ -116,7 +116,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // what blcks did to the rollout, which every rollout has whatever its type
     path: 'activity-log',
-    label: (messages) => messages.deployments.view.tab.activityLog,
+    label: (messages) => messages.common.tab.activityLog,
     help: (messages) => messages.deployments.view.tabHelp.activityLog,
     component: () =>
       import('./deployment-activity-log/deployment-activity-log-tab').then(

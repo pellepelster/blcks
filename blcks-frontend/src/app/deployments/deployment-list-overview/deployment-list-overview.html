@@ -1,20 +1,20 @@
 <blcks-resource-list-section
-  [title]="t().deployments.listOverview.title"
+  [title]="t().deployments.list.title"
   [subtitle]="subtitle()"
   [loading]="deployments.loading()"
   [error]="deployments.error()"
   [empty]="deployments.items().length === 0"
-  [errorText]="t().deployments.listOverview.errorText"
-  [emptyText]="t().deployments.listOverview.emptyText"
+  [errorText]="t().deployments.list.errorText"
+  [emptyText]="t().deployments.list.emptyText"
 >
   <a sectionAction routerLink="/deployments/add" class="btn btn-sm btn-primary">
-    + {{ t().deployments.listOverview.action }}
+    + {{ t().deployments.list.action }}
   </a>
   <thead>
     <tr>
-      <th scope="col" class="label-mono">{{ t().deployments.list.column.service }}</th>
-      <th scope="col" class="label-mono">{{ t().deployments.list.column.version }}</th>
-      <th scope="col" class="label-mono">{{ t().deployments.list.column.environment }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.service }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.version }}</th>
+      <th scope="col" class="label-mono">{{ t().common.column.environment }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>

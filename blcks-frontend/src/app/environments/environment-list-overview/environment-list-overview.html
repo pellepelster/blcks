@@ -1,14 +1,14 @@
 <blcks-resource-list-section
-  [title]="t().environments.listOverview.title"
+  [title]="t().environments.list.title"
   [subtitle]="subtitle()"
   [loading]="environments.loading()"
   [error]="environments.error()"
   [empty]="environments.value().length === 0"
-  [errorText]="t().environments.listOverview.errorText"
-  [emptyText]="t().environments.listOverview.emptyText"
+  [errorText]="t().environments.list.errorText"
+  [emptyText]="t().environments.list.emptyText"
 >
   <a sectionAction routerLink="/environments/add" class="btn btn-sm btn-primary">
-    + {{ t().environments.listOverview.action }}
+    + {{ t().environments.list.action }}
   </a>
   <thead>
     <tr>

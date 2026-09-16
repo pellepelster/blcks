@@ -61,7 +61,7 @@ export class DeploymentWizard {
    * there is an answer.
    */
   protected readonly steps = computed(() => {
-    const step = this.t().deployments.wizard.step;
+    const step = this.t().common.column;
     const steps = [step.service, step.version, step.environment];
     return this.requiresServer() ? [...steps, step.server] : steps;
   });

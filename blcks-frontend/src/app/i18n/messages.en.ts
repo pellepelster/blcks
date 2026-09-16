@@ -38,6 +38,11 @@ export const en = {
     continue: 'Continue',
     refresh: 'Refresh',
     checking: 'Checking…',
+    /** A delete dialog: the action that opens it, its submit, and the submit while it runs. */
+    deleteAction: 'Delete…',
+    delete: 'Delete',
+    deleting: 'Deleting…',
+    removing: 'Removing…',
     list: {
       errorText: 'Could not load data.',
       emptyText: 'Nothing here yet.',
@@ -59,6 +64,25 @@ export const en = {
       version: 'Version',
       environment: 'Environment',
       environments: 'Environments',
+      service: 'Service',
+      server: 'Server',
+      serverType: 'Server type',
+      time: 'Time',
+    },
+    /**
+     * The tab labels of the service, deployment, server and domain views. Which tabs a view carries
+     * is stated in its tab list, such as service-tabs.ts and deployment-tabs.ts.
+     */
+    tab: {
+      configuration: 'Configuration',
+      publish: 'Publish',
+      endpoints: 'Endpoints',
+      connect: 'Connect',
+      logs: 'Logs',
+      metrics: 'Metrics',
+      backups: 'Backups',
+      exports: 'Exports',
+      activityLog: 'Activity log',
     },
     /** Heading of the per-environment rollup on a service's overview panel. */
     deployedIn: 'Deployed in',
@@ -213,13 +237,10 @@ export const en = {
     section: 'Manage',
     home: 'Home',
     services: 'Services',
-    pages: 'Pages',
     domains: 'Domains',
     deployments: 'Deployments',
     servers: 'Servers',
     environments: 'Environments',
-    javaSpring: 'Java Spring',
-    postgresql: 'PostgreSQL',
     activityLog: 'Activity log',
     cli: 'CLI',
     logout: 'Log out',
@@ -276,7 +297,6 @@ export const en = {
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
-        time: 'Time',
         severity: 'Severity',
         scope: 'Scope',
         message: 'Message',
@@ -327,12 +347,8 @@ export const en = {
   },
   environments: {
     listOverview: {
-      title: 'Environments',
       subtitle: 'environments where your services can be deployed to',
       count: plural({ one: '{count} environment', other: '{count} environments' }),
-      errorText: 'Could not load environments.',
-      emptyText: 'No environments yet.',
-      action: 'Add environment',
     },
     list: {
       title: 'Environments',
@@ -402,20 +418,14 @@ export const en = {
         withoutServer: 'Without a server',
         withoutServerHint:
           'These services are served through Solidblocks and run on no machine of their own.',
-        column: {
-          server: 'Server',
-        },
       },
     },
   },
   deployments: {
     delete: {
-      action: 'Delete…',
       title: 'Delete {service} from {environment}',
       intro:
         'This removes the service from the environment and destroys the machine it runs on. The removal runs in the background and shows as deleting until it is done.',
-      submit: 'Delete',
-      submitting: 'Deleting…',
       failed: 'Could not delete.',
       /** The action bar's word for a deployment whose removal was asked for and runs. */
       deleting: 'deleting',
@@ -439,15 +449,7 @@ export const en = {
           'health',
         ],
       }),
-      tab: {
-        logs: 'Logs',
-        metrics: 'Metrics',
-        // two service types carry this tab, so the label is neither one's
-        endpoints: 'Endpoints',
-        exports: 'Exports',
-        activityLog: 'Activity log',
-      },
-      /** Help for every tab a deployment can carry, including the ones that reuse a service label. */
+      /** Help for every tab a deployment can carry; the labels are `common.tab`. */
       tabHelp: {
         publish: help({
           summary: 'How to publish content into the bucket of this environment.',
@@ -519,20 +521,14 @@ export const en = {
         live: 'Live',
         deploymentOnly: 'This deployment only',
         column: {
-          version: 'Version',
-          time: 'Time',
           level: 'Level',
           message: 'Message',
         },
       },
     },
     listOverview: {
-      title: 'Deployments',
       subtitle: 'your services as they run right now, one version per environment',
       count: plural({ one: '{count} deployment', other: '{count} deployments' }),
-      errorText: 'Could not load deployments.',
-      emptyText: 'No deployments yet. Create your first one.',
-      action: 'New deployment',
     },
     list: {
       title: 'Deployments',
@@ -541,22 +537,11 @@ export const en = {
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'New deployment',
-      column: {
-        service: 'Service',
-        version: 'Version',
-        environment: 'Environment',
-      },
     },
     wizard: {
       title: 'New deployment',
       subtitle: 'Pick a service and an environment, and Solidblocks rolls it out for you.',
       errorText: 'Could not load the deployment options.',
-      step: {
-        service: 'Service',
-        version: 'Version',
-        environment: 'Environment',
-        server: 'Server',
-      },
       selectService: 'Select a service',
       noServices: 'No services available. Create a service first.',
       selectVersion: 'Select a version',
@@ -602,7 +587,6 @@ export const en = {
         terms: ['domain', 'service', 'environment', 'health'],
       }),
       tab: {
-        configuration: 'Configuration',
         verify: 'Verify',
       },
       tabHelp: {
@@ -640,17 +624,13 @@ export const en = {
       }),
     },
     delete: {
-      action: 'Delete…',
       title: 'Delete {domain}',
       intro:
         'This removes the domain from your account. Services are not changed, but nothing is served on this address any more.',
       name: 'The name becomes free again, and anyone can register it afterwards. Add it again to get it back, if it is still free.',
-      submit: 'Delete',
-      submitting: 'Deleting…',
       failed: 'Could not delete the domain.',
     },
     configuration: {
-      errorText: 'Could not load the domain.',
       immutable: 'The domain name is immutable.',
     },
     verify: {
@@ -699,9 +679,6 @@ export const en = {
       errorText: 'Could not load PostgreSQL databases.',
       emptyText: 'No PostgreSQL databases yet. Add your first one.',
       action: 'Add service',
-      column: {
-        version: 'Version',
-      },
     },
     view: {
       errorText: 'Could not load the PostgreSQL database.',
@@ -739,7 +716,6 @@ export const en = {
       type: { full: 'full', diff: 'differential', incr: 'incremental' },
       column: {
         label: 'Backup',
-        type: 'Type',
         started: 'Started',
         finished: 'Finished',
         size: 'Database',
@@ -776,7 +752,6 @@ export const en = {
       errorText: 'Could not load the page.',
     },
     endpoints: {
-      errorText: 'Could not load the page.',
       servedAt: 'Served at',
       /** An environment the page is reachable in, but has not been rolled out to yet. */
       notDeployedText: 'Nothing is rolled out here yet, so the address answers a maintenance page.',
@@ -862,7 +837,6 @@ export const en = {
       },
     },
     publish: {
-      errorText: 'Could not load the page.',
       targetHint:
         'Publish this page with hugo deploy by adding this deployment target to your site configuration:',
       commandHint: "then publish with the page's S3 credentials:",
@@ -881,11 +855,8 @@ export const en = {
   },
   servers: {
     listOverview: {
-      title: 'Servers',
       subtitle: 'the machines that were created for your deployments',
       count: plural({ one: '{count} server', other: '{count} servers' }),
-      errorText: 'Could not load servers.',
-      emptyText: 'No servers yet. The first deployment of a service creates one.',
     },
     list: {
       title: 'Servers',
@@ -895,7 +866,6 @@ export const en = {
       emptyText: 'No servers yet. The first deployment of a service creates one.',
       column: {
         providerType: 'Provider type',
-        serverType: 'Server type',
         cpu: 'CPU',
         memory: 'Memory',
         disk: 'Disk',
@@ -915,7 +885,6 @@ export const en = {
       }),
       tab: {
         sbom: 'SBOM',
-        activityLog: 'Activity log',
       },
       tabHelp: {
         sbom: help({
@@ -944,7 +913,6 @@ export const en = {
         scanned: 'Scanned',
         column: {
           name: 'Package',
-          version: 'Version',
         },
       },
     },
@@ -965,7 +933,6 @@ export const en = {
         several:
           'This service exports more than one port. Name the one you want to connect to with --port.',
         column: {
-          name: 'Name',
           port: 'Port',
           description: 'Description',
         },
@@ -980,8 +947,6 @@ export const en = {
         removeTitle: 'Remove {device}',
         removeIntro:
           'This removes the device from your service. It can no longer connect to your services once each machine has been reconciled.',
-        removeSubmit: 'Remove',
-        removeSubmitting: 'Removing…',
         /** What a refused removal says when the response carries no message of its own. */
         removeFailed: 'Could not remove the device.',
         column: {
@@ -1000,12 +965,8 @@ export const en = {
       action: 'New service',
     },
     listOverview: {
-      title: 'Services',
       subtitle: 'what you run: applications, static sites and databases',
       count: plural({ one: '{count} managed service', other: '{count} managed services' }),
-      errorText: 'Could not load services.',
-      emptyText: 'No services yet. Create your first one.',
-      action: 'New service',
     },
     wizard: {
       title: 'Create a new service',
@@ -1022,8 +983,6 @@ export const en = {
      */
     configuration: {} as ConfigurationTexts,
     editor: {
-      errorText: 'Could not load the service.',
-      notFound: 'Service not found.',
       back: 'Back to overview',
       failed: 'Could not update service.',
     },
@@ -1048,7 +1007,6 @@ export const en = {
       notFound: 'The export no longer exists.',
     },
     logs: {
-      environment: 'Environment',
       notDeployed: 'This service is not deployed anywhere, so there is no log or metrics yet.',
     },
     metrics: {
@@ -1097,7 +1055,6 @@ export const en = {
       first: 'first deployment',
       /** The environment's rollout is being undeployed; nothing can be deployed there yet. */
       deleting: 'deleting',
-      serverType: 'Server type',
       serverTypesError: 'Could not read the server types.',
       serverTypeHint: 'The service has never run here, so this deployment brings its machine.',
       chooseServerType: 'Choose a server type',
@@ -1121,7 +1078,6 @@ export const en = {
         'The current publish key stops working immediately. Update the deployment target in your site configuration before you publish again.',
       neverDeployed: 'never deployed here',
       notRunning: 'not running',
-      errorText: 'Could not read the environments.',
       emptyText: 'There are no environments to rotate secrets in.',
       submit: 'Rotate secrets',
       submitting: 'Rotating…',
@@ -1131,12 +1087,9 @@ export const en = {
       failed: 'Could not rotate the secrets.',
     },
     delete: {
-      action: 'Delete…',
       title: 'Delete {service}',
       intro:
         'This removes the service from your account. This is only possible when no deployment of the service runs or is being deleted, and its machines are destroyed.',
-      submit: 'Delete',
-      submitting: 'Deleting…',
       failed: 'Could not delete the service.',
     },
     view: {
@@ -1155,18 +1108,6 @@ export const en = {
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
       }),
-      /** The tabs of every type's view; which of them a type carries is stated in service-tabs.ts. */
-      tab: {
-        configuration: 'Configuration',
-        publish: 'Publish',
-        endpoints: 'Endpoints',
-        connect: 'Connect',
-        logs: 'Logs',
-        metrics: 'Metrics',
-        backups: 'Backups',
-        exports: 'Exports',
-        activityLog: 'Activity log',
-      },
       /** Help for every tab of every type's view, by the tab's path as registered in service-tabs.ts. */
       tabHelp: {
         configuration: help({
@@ -1266,8 +1207,9 @@ export const en = {
     belowMinItems: 'At least {count} must be in the list before this can be saved.',
     removeEntry: 'Remove entry',
     removeItem: 'Remove item',
+    /** An upload or link field on a service that is not created yet: it needs the service's id. */
+    needsService: 'Available once the service has been created.',
     artifact: {
-      needsService: 'Available once the service has been created.',
       empty: 'Nothing uploaded yet.',
       loadFailed: 'Could not load the uploaded files.',
       upload: 'Upload a file',
@@ -1282,17 +1224,14 @@ export const en = {
       loadFailed: 'Could not load {label}.',
     },
     environmentEntityList: {
-      environment: 'Environment',
       pickEntity: 'Choose an entry…',
       pickEnvironment: 'Choose an environment…',
       loadFailed: 'Could not load the entries.',
     },
     serviceLink: {
-      needsService: 'Available once the service has been created.',
       empty: 'No links yet.',
       add: 'Add link',
       remove: 'Remove link',
-      service: 'Service',
       pickService: 'Choose a service…',
       groups: 'Variables',
       groupsHint: 'Tick the groups of variables the application is handed.',
@@ -1300,7 +1239,6 @@ export const en = {
       loadFailed: 'Could not load the services.',
       groupsFailed: 'Could not load the variables of this service.',
       secret: 'secret',
-      cancel: 'Cancel',
       confirm: 'Link',
     },
   },

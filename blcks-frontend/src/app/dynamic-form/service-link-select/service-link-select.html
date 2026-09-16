@@ -7,7 +7,7 @@
   [blockFeedback]="true"
 >
   @if (!serviceId()) {
-    <p class="text-muted mb-0">{{ t().dynamicForm.serviceLink.needsService }}</p>
+    <p class="text-muted mb-0">{{ t().dynamicForm.needsService }}</p>
   } @else {
     @if (loadFailed()) {
       <div class="alert alert-danger mb-2" role="alert">
@@ -55,7 +55,7 @@
     @if (draft(); as draft) {
       <div class="card mb-2" data-testid="link-dialog">
         <div class="card-body">
-          <label class="form-label" [for]="id">{{ t().dynamicForm.serviceLink.service }}</label>
+          <label class="form-label" [for]="id">{{ t().common.column.service }}</label>
           <select
             [id]="id"
             class="form-select mb-3"
@@ -126,7 +126,7 @@
               {{ t().dynamicForm.serviceLink.confirm }}
             </button>
             <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cancel()">
-              {{ t().dynamicForm.serviceLink.cancel }}
+              {{ t().common.cancel }}
             </button>
           </div>
         </div>

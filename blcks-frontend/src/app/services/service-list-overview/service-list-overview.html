@@ -1,14 +1,14 @@
 <blcks-resource-list-section
-  [title]="t().services.listOverview.title"
+  [title]="t().services.list.title"
   [subtitle]="subtitle()"
   [loading]="services.loading()"
   [error]="services.error()"
   [empty]="services.items().length === 0"
-  [errorText]="t().services.listOverview.errorText"
-  [emptyText]="t().services.listOverview.emptyText"
+  [errorText]="t().services.list.errorText"
+  [emptyText]="t().services.list.emptyText"
 >
   <a sectionAction routerLink="/services/create" class="btn btn-sm btn-primary">
-    + {{ t().services.listOverview.action }}
+    + {{ t().services.list.action }}
   </a>
   <thead>
     <tr>

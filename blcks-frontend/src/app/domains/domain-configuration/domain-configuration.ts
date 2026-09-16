@@ -17,7 +17,7 @@ import { DomainStore } from '../domain-store';
       <blcks-request-state
         [loading]="domain.loading()"
         [error]="domain.error()"
-        [errorText]="t().domains.configuration.errorText"
+        [errorText]="t().domains.view.errorText"
       >
         @if (domain.value(); as d) {
           <div class="card">

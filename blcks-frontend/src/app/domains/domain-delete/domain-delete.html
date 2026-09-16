@@ -1,5 +1,5 @@
 <button type="button" class="btn btn-outline-danger btn-sm" (click)="show()">
-  {{ t().domains.delete.action }}
+  {{ t().common.deleteAction }}
 </button>
 
 @if (open()) {
@@ -17,7 +17,7 @@
         {{ t().common.cancel }}
       </button>
       <button type="button" class="btn btn-danger" [disabled]="submitting()" (click)="submit()">
-        {{ submitting() ? t().domains.delete.submitting : t().domains.delete.submit }}
+        {{ submitting() ? t().common.deleting : t().common.delete }}
       </button>
     </ng-container>
   </blcks-modal>
