@@ -334,7 +334,10 @@ class DeploymentsRepositoryTest
             repository.get(deployment.id, adminPermissions()).shouldNotBeNull().isActive shouldBe false
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions()).shouldBeNull()
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.NotActive
-            // the service can be deleted: nothing runs it any more
+            // the service can be deleted once its machine is gone: nothing runs it any more
+            modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe
+                ServiceDeleteResult.ServerDeleting
+            modelTestbed.serversRepository.markDeleted(fixture.server.id) shouldBe true
             modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
         }
 

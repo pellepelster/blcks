@@ -1173,6 +1173,15 @@ export const de: Messages = {
         'Was dort läuft, nutzt weiterhin die Secrets, mit denen es deployt wurde. Deployen Sie die neue Version, um die neuen zu aktivieren.',
       failed: 'Die Secrets konnten nicht rotiert werden.',
     },
+    delete: {
+      action: 'Löschen…',
+      title: '{service} löschen',
+      intro:
+        'Das entfernt den Service aus Ihrem Konto. Das geht nur, wenn kein Deployment des Service läuft oder gelöscht wird und seine Maschinen zerstört sind.',
+      submit: 'Löschen',
+      submitting: 'Wird gelöscht…',
+      failed: 'Der Service konnte nicht gelöscht werden.',
+    },
     view: {
       errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',

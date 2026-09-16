@@ -6,6 +6,7 @@ import de.solidblocks.cloud.model.ModelConstants.modelNow
 import de.solidblocks.cloud.model.ModelConstants.newId
 import de.solidblocks.cloud.model.ModelTestConfiguration
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
+import de.solidblocks.cloud.model.deployments.DeploymentDeletionResult
 import de.solidblocks.cloud.model.extension.ModelTestbed
 import de.solidblocks.cloud.model.extension.ModelTestbedExtension
 import de.solidblocks.cloud.model.randomName
@@ -13,6 +14,7 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.tenantPermissions
 import de.solidblocks.cloud.model.resources.parsePermissions
+import de.solidblocks.cloud.model.servers.ServerDeletionResult
 import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.EntityHealthRepository
 import de.solidblocks.cloud.model.status.EntityStatusRepository
@@ -154,6 +156,46 @@ class ServicesRepositoryTest
             repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deployed
 
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        /** A deployment whose undeploy was requested is still active, but answers its own refusal. */
+        @Test
+        fun `markDeleted refuses a service whose deployment is being undeployed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions()) shouldBe
+                DeploymentDeletionResult.Requested
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Undeploying
+
+            repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        /** The undeploy is complete when the machine is gone, not when the deployment says deleted. */
+        @Test
+        fun `markDeleted refuses a service while the machine of its deleted deployment is being destroyed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.ServerDeleting
+            repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+
+            modelTestbed.serversRepository.markDeleted(fixture.server.id) shouldBe true
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
+        }
+
+        @Test
+        fun `markDeleted refuses a service whose server delete was requested`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            modelTestbed.serversRepository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe
+                ServerDeletionResult.Requested
+
+            repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.ServerDeleting
         }
 
         /** A link is what another service was configured with; the foreign key cannot see `deleted`. */

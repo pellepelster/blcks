@@ -1,0 +1,22 @@
+<button type="button" class="btn btn-outline-danger" (click)="show()">
+  {{ t().services.delete.action }}
+</button>
+
+@if (open()) {
+  <blcks-modal [title]="title()" [dismissible]="!submitting()" (closed)="close()">
+    <p class="mb-0">{{ t().services.delete.intro }}</p>
+
+    @for (error of errors(); track $index) {
+      <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error.message }}</div>
+    }
+
+    <ng-container ngProjectAs="[footer]">
+      <button type="button" class="btn btn-secondary" [disabled]="submitting()" (click)="close()">
+        {{ t().common.cancel }}
+      </button>
+      <button type="button" class="btn btn-danger" [disabled]="submitting()" (click)="submit()">
+        {{ submitting() ? t().services.delete.submitting : t().services.delete.submit }}
+      </button>
+    </ng-container>
+  </blcks-modal>
+}

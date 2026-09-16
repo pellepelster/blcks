@@ -252,6 +252,42 @@ class ServiceServiceTest
             serviceService.get(service.id, tenant.permissions).shouldNotBeNull()
         }
 
+        @Test
+        fun `delete throws an unbound error while a deployment of the service is being undeployed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
+
+            val exception =
+                shouldThrow<ValidationErrorsException> { serviceService.delete(fixture.service.id, adminPermissions()) }
+            exception.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
+            exception.errors.single().field shouldBe ""
+
+            serviceService.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+        }
+
+        /** The undeploy is complete when the machine is gone; until then the service stays. */
+        @Test
+        fun `delete throws an unbound error while the machine of a deleted deployment is being destroyed`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.serviceFixture()
+            val deployment =
+                modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
+            modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
+            modelTestbed.deploymentsRepository.markDeleted(deployment.id)
+
+            val exception =
+                shouldThrow<ValidationErrorsException> { serviceService.delete(fixture.service.id, adminPermissions()) }
+            exception.errors.single().code shouldBe ErrorCodes.SERVER_DELETING
+            exception.errors.single().field shouldBe ""
+            serviceService.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
+
+            modelTestbed.serversRepository.markDeleted(fixture.server.id) shouldBe true
+
+            serviceService.delete(fixture.service.id, adminPermissions()) shouldBe true
+            serviceService.get(fixture.service.id, adminPermissions()).shouldBeNull()
+        }
+
         private fun link(target: ServiceEntity) =
             mapOf(
                 JavaSpringServiceConfig.LINKS to

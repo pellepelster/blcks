@@ -13,6 +13,12 @@ sealed interface ServiceDeleteResult {
     /** An active deployment still runs it; deleting the service would orphan the deployment. */
     data object Deployed : ServiceDeleteResult
 
+    /** A deployment's undeploy was requested and is not complete; its resources still exist. */
+    data object Undeploying : ServiceDeleteResult
+
+    /** A deployment is deleted, but a machine of its service environment is still being destroyed. */
+    data object ServerDeleting : ServiceDeleteResult
+
     /** A configuration version of another service links to it; that service was configured with it. */
     data object Linked : ServiceDeleteResult
 }

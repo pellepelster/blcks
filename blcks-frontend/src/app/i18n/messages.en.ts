@@ -1137,6 +1137,15 @@ export const en = {
         'What runs there still uses the secrets it was deployed with. Deploy the new version to put the new ones in place.',
       failed: 'Could not rotate the secrets.',
     },
+    delete: {
+      action: 'Delete…',
+      title: 'Delete {service}',
+      intro:
+        'This removes the service from your account. This is only possible when no deployment of the service runs or is being deleted, and its machines are destroyed.',
+      submit: 'Delete',
+      submitting: 'Deleting…',
+      failed: 'Could not delete the service.',
+    },
     view: {
       errorText: 'Could not load the service.',
       notFound: 'Service not found.',
