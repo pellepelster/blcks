@@ -55,7 +55,7 @@ run = """
 ./gradlew -q :blcks-admin-cli:run --args="provider create-libvirt --name libvirt-local --description 'Local libvirt host'"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name small --provider libvirt-local --cpus 2 --memory 2048 --disk-size 8 --disk-type ssd"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name large --provider libvirt-local --cpus 4 --memory 4096 --disk-size 16 --disk-type ssd"
-./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1"
+./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1-local"
 """
 
 

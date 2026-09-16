@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.tenant.register
 
 import de.solidblocks.base.BaseConstants
+import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.user.UserService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
@@ -80,19 +81,38 @@ class RegistrationServiceTest
                 )
         }
 
+        /** Same rule as the realm `password_policy`; keycloak would refuse these on create. */
+        @Test
+        fun `registerActive refuses a password the realm policy refuses before keycloak is touched`() {
+            val name = randomName("tenant")
+            val email = "$name@example.com"
+
+            listOf("", "short", email.uppercase()).forEach { password ->
+                val exception =
+                    shouldThrow<ValidationErrorsException> {
+                        registrationService.registerActive(name, email, password)
+                    }
+                exception.errors.map { it.code } shouldBe
+                    listOf(if (password.isEmpty()) ErrorCodes.MISSING_PASSWORD else ErrorCodes.INVALID_PASSWORD)
+            }
+
+            verify(keycloakManager, never()).createActiveUser(eqArg(name), anyArg(), anyArg(), anyArg())
+            tenantService.getByName(TenantName(name), adminPermissions()) shouldBe null
+        }
+
         @Test
         fun `registerActive stamps tenant and user metadata onto the keycloak group and user`() {
             val name = randomName("tenant")
             val email = "$name@example.com"
             val sub = keycloakManager.stubRegistration()
 
-            registrationService.registerActive(name, email, "password")
+            registrationService.registerActive(name, email, "password1-local")
 
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
             val user = userService.getBySub(sub)!!
 
             val userAttributes = attributesCaptor()
-            verify(keycloakManager).createActiveUser(eqArg(name), eqArg(email), eqArg("password"), capture(userAttributes))
+            verify(keycloakManager).createActiveUser(eqArg(name), eqArg(email), eqArg("password1-local"), capture(userAttributes))
             userAttributes.value shouldBe
                 mapOf(
                     BaseConstants.userNameLabel to name,

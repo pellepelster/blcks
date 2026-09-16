@@ -41,6 +41,12 @@ resource "keycloak_realm" "blcks" {
   # login-reset-password page, so the whole flow is branded once this is on.
   reset_password_allowed = true
 
+  # Keycloak checks the policy each time a password is set: in the UPDATE_PASSWORD required
+  # action of a registration, in a password reset, and on an admin create. The username is
+  # the email address, thus `notUsername` and `notEmail` refuse the same value. Keep the
+  # length the same as `RegistrationService.MIN_PASSWORD_LENGTH`.
+  password_policy = "length(12) and notUsername and notEmail"
+
   # Lock an account for a time after repeated failed sign-ins. The lock applies to every
   # flow of the realm: browser, device grant and password grant. The lock is temporary:
   # a permanent lock lets any person who knows an email address disable that account.
