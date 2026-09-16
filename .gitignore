@@ -41,8 +41,7 @@ blcks-cli/internal/api/*
 
 .terraform
 .terraform.lock.hcl
-terraform.tfstate
-terraform.tfstate.backup
+*.tfstate*
 
 # Python
 __pycache__/
