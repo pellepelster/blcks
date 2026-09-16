@@ -24,6 +24,15 @@ resource "keycloak_realm" "blcks" {
   offline_session_max_lifespan_enabled = true
   offline_session_max_lifespan         = var.cli_session_max_lifespan
 
+  # Each refresh gives a new refresh token and ends the token that it used. When a person
+  # uses a copy of a spent refresh token, keycloak (26.4) refuses it and also ends the
+  # client session, thus the next refresh of the owner fails too. Console tabs are safe:
+  # each tab refreshes its own token chain. The CLI saves the new token after each refresh
+  # (see `session.tokenSource`), and keycloak-js keeps it in memory. Two CLI commands that
+  # refresh the same token at the same time end the CLI session.
+  revoke_refresh_token    = true
+  refresh_token_max_reuse = 0
+
   # Solidblocks-branded login theme, shipped as a provider JAR in the custom Keycloak
   # image (blcks-keycloak-theme.jar). The theme is set on the realm, not on the clients:
   # a client login theme applies only to the pages that Keycloak shows in a client
@@ -88,6 +97,28 @@ resource "keycloak_realm" "blcks" {
       }
     }
   }
+}
+
+# Keep a record of sign-ins, failed sign-ins, password resets and the admin API writes of
+# the controller. Keycloak keeps the events in its database, and the admin console shows
+# them (`mise env:<env>:keycloak:tunnel`). Admin events do not keep the request body,
+# because it can contain an email address.
+#
+# The resource owns the listener list. `jboss-logging` is the Keycloak default. Provider
+# 5.9.0 does not send an empty list, thus `[]` does not remove the listener and the plan
+# always shows a change.
+resource "keycloak_realm_events" "blcks" {
+  realm_id = keycloak_realm.blcks.id
+
+  events_enabled    = true
+  events_expiration = var.events_expiration
+
+  # Provider 5.9.0 cannot set an expiration for admin events. They are few: the
+  # controller writes only when a tenant or a user changes.
+  admin_events_enabled         = true
+  admin_events_details_enabled = false
+
+  events_listeners = ["jboss-logging"]
 }
 
 resource "keycloak_openid_client" "frontend" {
