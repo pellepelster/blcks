@@ -664,7 +664,6 @@ export const de: Messages = {
         'Exportieren Sie jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     backups: {
-      description: 'Was die Instanz in ihrem Backup-Repository hat.',
       errorText: 'Die Backups konnten nicht gelesen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
       notDeployedAnywhere:

@@ -4,8 +4,6 @@
     [choice]="choice()"
     [notDeployedText]="t().postgresql.backups.notDeployedAnywhere"
   >
-    <p class="text-muted mb-1">{{ t().postgresql.backups.description }}</p>
-
     @if (recoveryWindow(); as recoveryWindow) {
       <p class="text-muted small">{{ recoveryWindow }}</p>
     }

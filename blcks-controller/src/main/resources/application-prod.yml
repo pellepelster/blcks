@@ -1,0 +1,27 @@
+solidblocks:
+  tenants:
+    diff-check-interval: 300
+    health-check-interval: 300
+    health-check-failed-interval: 60
+  environments:
+    diff-check-interval: 300
+    health-check-interval: 60
+    health-check-failed-interval: 30
+  servers:
+    diff-check-interval: 60
+    health-check-interval: 60
+    health-check-failed-interval: 30
+  services:
+    diff-check-interval: 60
+    health-check-interval: 60
+    health-check-failed-interval: 30
+  deployments:
+    diff-check-interval: 60
+    health-check-interval: 60
+    health-check-failed-interval: 30
+  domains:
+    diff-check-interval: 60
+    health-check-interval: 60
+    health-check-failed-interval: 30
+  takeout:
+    interval: 120
