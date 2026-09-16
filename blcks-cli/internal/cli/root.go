@@ -94,13 +94,19 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 			return "", err
 		}
 		if !found {
-			return "", fmt.Errorf("not signed in to %s, run `blcks auth login`", s.environment.Name)
+			// A [client.AuthError] rather than any error: this runs inside the bearer
+			// transport, and net/http would otherwise wrap it in the request url.
+			return "", &client.AuthError{
+				Message: fmt.Sprintf("not signed in to %s, run `blcks auth login`", s.environment.Name),
+			}
 		}
 		if !token.Expired() {
 			return token.AccessToken, nil
 		}
 		if token.RefreshToken == "" {
-			return "", fmt.Errorf("the session for %s expired, run `blcks auth login`", s.environment.Name)
+			return "", &client.AuthError{
+				Message: fmt.Sprintf("the session for %s expired, run `blcks auth login`", s.environment.Name),
+			}
 		}
 
 		cfg := s.authConfig()
@@ -110,7 +116,10 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 		}
 		refreshed, err := auth.Refresh(ctx, cfg, endpoints, token.RefreshToken)
 		if err != nil {
-			return "", fmt.Errorf("the session for %s could not be refreshed, run `blcks auth login`: %w", s.environment.Name, err)
+			return "", &client.AuthError{
+				Message: fmt.Sprintf("the session for %s could not be refreshed, run `blcks auth login`", s.environment.Name),
+				Cause:   err,
+			}
 		}
 
 		stored := config.Token{

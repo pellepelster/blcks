@@ -7,8 +7,10 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/pellepelster/blcks/blcks-cli/internal/api"
@@ -17,6 +19,30 @@ import (
 // TokenSource hands out the access token for the next request. It is called per request
 // rather than once, so a refreshed token is picked up without rebuilding the client.
 type TokenSource func() (string, error)
+
+// AuthError says this machine has no session it can use for the installation being reached,
+// and what to do about it.
+//
+// It is a type rather than a message because a [TokenSource] is called from inside
+// http.RoundTrip, and net/http wraps whatever a transport answers in a *url.Error carrying
+// the whole request url. [Error] finds this again and answers it alone, so what a person
+// reads is the sentence telling them to sign in rather than the url it happened on.
+type AuthError struct {
+	// Message says what to do, which is nearly always to sign in again.
+	Message string
+
+	// Cause is what went wrong underneath, where there was one.
+	Cause error
+}
+
+func (e *AuthError) Error() string {
+	if e.Cause != nil {
+		return e.Message + ": " + e.Cause.Error()
+	}
+	return e.Message
+}
+
+func (e *AuthError) Unwrap() error { return e.Cause }
 
 func New(apiURL string, token TokenSource) *api.APIClient {
 	configuration := api.NewConfiguration()
@@ -72,5 +98,52 @@ func Error(err error, response *http.Response) error {
 		}
 		return fmt.Errorf("%s%s", response.Status, detail)
 	}
-	return fmt.Errorf("%w%s", err, detail)
+	return fmt.Errorf("%w%s", TransportError(err), detail)
+}
+
+// TransportError says what went wrong when no response came back at all.
+//
+// net/http answers a *url.Error holding the whole request url, query string and all. Two
+// things are wrong with printing that. A query string carries what the caller asked for, and
+// this repository does not put one in its output. And it buries the sentence that says what
+// to do: what a signed-out person needs to read is that they are signed out, not the url the
+// CLI was about to call.
+//
+// So an [AuthError] raised by a [TokenSource] is answered alone, and anything else keeps the
+// method and the path it failed on without the query.
+func TransportError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	var authErr *AuthError
+	if errors.As(err, &authErr) {
+		return authErr
+	}
+
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return fmt.Errorf("%s %s: %w", urlErr.Op, withoutQuery(urlErr.URL), urlErr.Err)
+	}
+	return err
+}
+
+// withoutQuery is the url with everything a person named taken off it: the query, the
+// fragment, and any credentials. What is left is the method and the path, which is what says
+// which call failed.
+//
+// A url that cannot be parsed is named rather than printed, because the reason it will not
+// parse is not known and half of it may be what must not be shown.
+func withoutQuery(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "the request url"
+	}
+
+	parsed.RawQuery = ""
+	parsed.ForceQuery = false
+	parsed.Fragment = ""
+	parsed.RawFragment = ""
+	parsed.User = nil
+	return parsed.String()
 }

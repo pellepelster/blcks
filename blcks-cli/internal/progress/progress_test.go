@@ -262,3 +262,61 @@ func TestNilWaiterDrawsNothing(t *testing.T) {
 	nothing.Tick()
 	nothing.Done()
 }
+
+// Add and Done run on two goroutines in a real upload: net/http writes a request body on one
+// of its own, so the reader Wrap returns is read there while the command that started the
+// upload waits on another. This is that shape, and the suite is run under -race.
+func TestBarAddsAndEndsFromTwoGoroutines(t *testing.T) {
+	bar := New(io.Discard, 1<<20, "app.jar")
+
+	adding, added := make(chan struct{}), make(chan struct{})
+
+	go func() {
+		defer close(added)
+		close(adding)
+		for range 100_000 {
+			bar.Add(1)
+		}
+	}()
+
+	<-adding
+	bar.Done()
+	<-added
+}
+
+// A read still in flight when the line is closed must draw nothing more. The frame it would
+// draw lands on top of what the command printed next, which is the error saying why the
+// upload was refused - the very case that leaves a body half written.
+func TestBarDrawsNothingAfterItsLineIsClosed(t *testing.T) {
+	var out bytes.Buffer
+
+	bar := New(&out, 100, "app.jar")
+	bar.now = at(time.Now(), redrawInterval)
+
+	bar.Add(10)
+	bar.Done()
+
+	closed := out.String()
+	bar.Add(10)
+
+	if out.String() != closed {
+		t.Errorf("a late read should draw nothing, got %q after %q", out.String(), closed)
+	}
+}
+
+// Done is deferred by the upload and called again by hand on the paths that print, so it has
+// to end the line once however often it is called.
+func TestBarEndsItsLineOnlyOnce(t *testing.T) {
+	var out bytes.Buffer
+
+	bar := New(&out, 100, "app.jar")
+	bar.now = at(time.Now(), redrawInterval)
+
+	bar.Add(100)
+	bar.Done()
+	bar.Done()
+
+	if count := strings.Count(out.String(), "\n"); count != 1 {
+		t.Errorf("the line should be ended once, got %d newlines in %q", count, out.String())
+	}
+}
