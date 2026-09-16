@@ -917,10 +917,13 @@ export const de: Messages = {
           'Verbinden selbst an, mit einem Schlüssel, den er erzeugt und behält.',
         errorText: 'Die Geräte konnten nicht geladen werden.',
         emptyText: 'Noch keine Geräte. Das erste `blcks connect` meldet den Rechner an.',
-        remove: 'Entfernen',
+        remove: 'Entfernen…',
+        removeTitle: '{device} entfernen',
+        removeIntro:
+          'Das entfernt das Gerät aus Ihrem Konto. Es kann sich nicht mehr mit Ihren Services verbinden, sobald jede Maschine abgeglichen wurde.',
+        removeSubmit: 'Entfernen',
+        removeSubmitting: 'Wird entfernt…',
         removeFailed: 'Das Gerät konnte nicht entfernt werden.',
-        removeHint:
-          'Ein entferntes Gerät kann sich nicht mehr verbinden, sobald jede Maschine abgeglichen wurde.',
         column: {
           device: 'Gerät',
           address: 'Adresse',

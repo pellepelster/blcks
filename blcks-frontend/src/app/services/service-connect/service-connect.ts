@@ -16,6 +16,7 @@ import {
   load,
   loadOn,
   LocalDateTimePipe,
+  Modal,
   RequestState,
   WHOLE_LIST_PAGE_SIZE,
 } from '../../shared';
@@ -34,14 +35,19 @@ import { ServiceEnvironmentChoice } from '../service-environments';
  *
  * A service's own view reaches it through the route; a deployment's view hands it the service and
  * the one environment the deployment runs in, as its log and metrics tabs do.
+ *
+ * Removing a device is the one write here, and it is not undone by the console: the row's
+ * "Remove…" opens a confirmation that names the device, and nothing is sent until the reader
+ * confirms.
  */
 @Component({
   selector: 'blcks-service-connect',
-  imports: [CopyButton, LocalDateTimePipe, EnvironmentScope, RequestState, FormErrors],
+  imports: [CopyButton, LocalDateTimePipe, EnvironmentScope, RequestState, FormErrors, Modal],
   templateUrl: './service-connect.html',
 })
 export class ServiceConnect {
-  protected readonly t = inject(Translations).messages;
+  protected readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   private readonly connectService = inject(ConnectControllerService);
   private readonly route = inject(ActivatedRoute);
@@ -73,15 +79,25 @@ export class ServiceConnect {
   protected readonly devicesLoading = signal(false);
   protected readonly devicesError = signal(false);
 
-  /** The device being removed, so only its own row shows the action as busy. */
-  protected readonly removing = signal<string | null>(null);
+  /** The device the confirmation asks about; null while no dialog is open. */
+  protected readonly pendingRemoval = signal<ConnectDeviceResponse | null>(null);
+
+  /** A removal is on its way; the dialog neither closes nor sends a second one meanwhile. */
+  protected readonly removing = signal(false);
 
   /**
    * Why a removal was refused, in the backend's words. Its own signal rather than
    * {@link devicesError}, which belongs to the read: a failed delete must not replace the list the
-   * reader is looking at with the message for a list that could not be loaded.
+   * reader is looking at with the message for a list that could not be loaded. Shown inside the
+   * dialog, which stays open so the reader can try again or give up.
    */
   protected readonly removeErrors = signal<ErrorMessageResponse[]>([]);
+
+  protected readonly removeTitle = computed(() =>
+    this.translations.format(this.t().services.connect.devices.removeTitle, {
+      device: this.pendingRemoval()?.name ?? '',
+    }),
+  );
 
   protected readonly connectable = computed(() => this.info()?.connectable ?? false);
 
@@ -142,16 +158,34 @@ export class ServiceConnect {
     this.loadDevices();
   }
 
-  protected remove(device: ConnectDeviceResponse): void {
-    this.removing.set(device.id);
+  protected askRemove(device: ConnectDeviceResponse): void {
+    this.removeErrors.set([]);
+    this.pendingRemoval.set(device);
+  }
+
+  protected closeRemove(): void {
+    if (this.removing()) {
+      return;
+    }
+    this.pendingRemoval.set(null);
+  }
+
+  protected remove(): void {
+    const device = this.pendingRemoval();
+    if (!device || this.removing()) {
+      return;
+    }
+
+    this.removing.set(true);
     this.removeErrors.set([]);
     this.connectService.deleteConnectDevice(device.id).subscribe({
       next: () => {
-        this.removing.set(null);
+        this.removing.set(false);
+        this.pendingRemoval.set(null);
         this.loadDevices();
       },
       error: (error: HttpErrorResponse) => {
-        this.removing.set(null);
+        this.removing.set(false);
         this.removeErrors.set(
           toErrorMessages(error, this.t().services.connect.devices.removeFailed),
         );

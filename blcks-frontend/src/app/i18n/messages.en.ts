@@ -981,11 +981,15 @@ export const en = {
         description: 'The devices that can reach your services.',
         errorText: 'Could not load the devices.',
         emptyText: 'No devices yet. The first `blcks connect` enrols the machine it runs on.',
-        remove: 'Remove',
+        /** The row's action. The ellipsis says a confirmation follows. */
+        remove: 'Remove…',
+        removeTitle: 'Remove {device}',
+        removeIntro:
+          'This removes the device from your account. It can no longer connect to your services once each machine has been reconciled.',
+        removeSubmit: 'Remove',
+        removeSubmitting: 'Removing…',
         /** What a refused removal says when the response carries no message of its own. */
         removeFailed: 'Could not remove the device.',
-        removeHint:
-          'A removed device stops being able to connect once each machine has been reconciled.',
         column: {
           device: 'Device',
           address: 'Address',
