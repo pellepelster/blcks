@@ -4,10 +4,14 @@ import { describe, expect, it } from 'vitest';
 import {
   CHART_SURFACE,
   ChartInputs,
+  TimeSeriesMarker,
   bucketLabel,
+  markerIndex,
+  markersPlugin,
   toChartData,
   toChartOptions,
 } from './chart-config';
+import { CHART_MARKER } from './palette';
 
 function inputs(overrides: Partial<ChartInputs> = {}): ChartInputs {
   return {
@@ -146,5 +150,97 @@ describe('toChartOptions', () => {
       items: unknown[],
     ) => string[];
     expect(afterBody([{ dataIndex: 0 }] as never)).toEqual([]);
+  });
+});
+
+const BUCKETS = ['2026-08-10T10:00:00Z', '2026-08-10T11:00:00Z', '2026-08-10T12:00:00Z'];
+
+function marker(at: string): TimeSeriesMarker {
+  return { key: at, at, label: 'v2' };
+}
+
+describe('markerIndex', () => {
+  /**
+   * A column is centred on its index, so a moment at a bucket's start is half a column left of
+   * it, and one halfway through the bucket is on its centre.
+   */
+  it('places a moment between the columns by how far into its bucket it fell', () => {
+    expect(markerIndex(marker('2026-08-10T10:00:00Z'), BUCKETS, 3600)).toBe(-0.5);
+    expect(markerIndex(marker('2026-08-10T10:30:00Z'), BUCKETS, 3600)).toBe(0);
+    expect(markerIndex(marker('2026-08-10T11:45:00Z'), BUCKETS, 3600)).toBe(1.25);
+  });
+
+  /** The last bucket ends a step after it starts; a moment up to then is still on the chart. */
+  it('keeps a moment inside the last bucket', () => {
+    expect(markerIndex(marker('2026-08-10T12:59:59Z'), BUCKETS, 3600)).toBeCloseTo(2.5, 2);
+  });
+
+  // the category scale would clamp a moment outside the window onto the edge, which is a place
+  // the rollout did not happen
+  it('drops a moment before the first bucket or after the last one ends', () => {
+    expect(markerIndex(marker('2026-08-10T09:59:59Z'), BUCKETS, 3600)).toBeNull();
+    expect(markerIndex(marker('2026-08-10T13:00:00Z'), BUCKETS, 3600)).toBeNull();
+    expect(markerIndex(marker('not a date'), BUCKETS, 3600)).toBeNull();
+    expect(markerIndex(marker('2026-08-10T10:00:00Z'), [], 3600)).toBeNull();
+  });
+});
+
+describe('markersPlugin', () => {
+  /** A recording stand-in for the canvas: what was stroked, and where. */
+  function fakeChart() {
+    const lines: number[] = [];
+    const captions: string[] = [];
+    const ctx = {
+      save: () => {},
+      restore: () => {},
+      beginPath: () => {},
+      moveTo: (x: number) => lines.push(x),
+      lineTo: () => {},
+      stroke: () => {},
+      setLineDash: () => {},
+      measureText: (text: string) => ({ width: text.length * 6 }),
+      fillText: (text: string) => captions.push(text),
+      strokeStyle: '',
+      fillStyle: '',
+      lineWidth: 0,
+      font: '',
+      textBaseline: '',
+      textAlign: '',
+    };
+    const chart = {
+      ctx,
+      chartArea: { left: 0, right: 300, top: 0, bottom: 100 },
+      // a column every 100px, centred on its index
+      scales: { x: { getPixelForValue: (index: number) => 50 + index * 100 } },
+    };
+    return { chart, ctx, lines, captions };
+  }
+
+  it('draws a dashed line in the marker colour at each moment, captioned', () => {
+    const { chart, ctx, lines, captions } = fakeChart();
+
+    markersPlugin([marker('2026-08-10T10:30:00Z')], BUCKETS, 3600).afterDatasetsDraw!(
+      chart as never,
+      {} as never,
+      {},
+      false,
+    );
+
+    expect(lines).toEqual([50]);
+    expect(captions).toEqual(['v2']);
+    expect(ctx.strokeStyle).toBe(CHART_MARKER);
+  });
+
+  it('draws nothing for a moment outside the window', () => {
+    const { chart, lines } = fakeChart();
+
+    markersPlugin([marker('2026-08-11T10:30:00Z')], BUCKETS, 3600).afterDatasetsDraw!(
+      chart as never,
+      {} as never,
+      {},
+      false,
+    );
+
+    expect(lines).toEqual([]);
   });
 });

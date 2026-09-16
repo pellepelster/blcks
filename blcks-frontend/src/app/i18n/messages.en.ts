@@ -471,6 +471,7 @@ export const en = {
           summary: 'Readings of this rollout over a window of time.',
           body: [
             'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Pick the window at the top.',
+            'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['deployment', 'server'],
         }),
@@ -1069,6 +1070,14 @@ export const en = {
       },
       errorText: 'Could not load the metrics.',
       noReadings: 'This machine has reported no measurements yet.',
+      /** The rollouts made inside the window: a line across every chart, and this row above them. */
+      markers: {
+        title: 'Deployments',
+        /** Caption of the line on the chart, and the link text in the row. */
+        label: 'v{version}',
+        /** A tooltip line of the bucket the rollout landed in. */
+        tooltip: 'Deployed v{version} at {time}',
+      },
       line: {
         used: 'used',
         received: 'received',
@@ -1194,6 +1203,7 @@ export const en = {
           summary: 'Readings of this service in the picked environment, over a window of time.',
           body: [
             'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Pick the environment and the window at the top.',
+            'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['server', 'environment'],
         }),

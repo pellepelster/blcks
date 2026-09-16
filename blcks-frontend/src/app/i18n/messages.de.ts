@@ -415,6 +415,7 @@ export const de: Messages = {
           summary: 'Messwerte dieses Rollouts über ein Zeitfenster.',
           body: [
             'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen den Datenverkehr der Umgebung. Wählen Sie das Zeitfenster oben.',
+            'Eine gestrichelte Linie über die Diagramme markiert ein Deployment im Zeitfenster. Die Zeile über den Diagrammen nennt jedes und verlinkt es.',
           ],
           terms: ['deployment', 'server'],
         }),
@@ -1112,6 +1113,11 @@ export const de: Messages = {
       },
       errorText: 'Die Metriken konnten nicht geladen werden.',
       noReadings: 'Diese Maschine hat noch keine Messwerte gemeldet.',
+      markers: {
+        title: 'Deployments',
+        label: 'v{version}',
+        tooltip: 'v{version} deployt um {time}',
+      },
       line: {
         used: 'belegt',
         received: 'empfangen',
@@ -1235,6 +1241,7 @@ export const de: Messages = {
           summary: 'Messwerte dieses Services in der gewählten Umgebung, über ein Zeitfenster.',
           body: [
             'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen ihren Datenverkehr. Wählen Sie die Umgebung und das Zeitfenster oben.',
+            'Eine gestrichelte Linie über die Diagramme markiert ein Deployment im Zeitfenster. Die Zeile über den Diagrammen nennt jedes und verlinkt es.',
           ],
           terms: ['server', 'environment'],
         }),

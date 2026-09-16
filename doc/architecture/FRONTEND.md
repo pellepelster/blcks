@@ -159,6 +159,20 @@ carries the action out, or states the plan it would carry out.
 The theme carries bootstrap's dropdown layer but no popper, so a menu is opened by the component
 and placed by css.
 
+## A moment on a chart is drawn on the canvas and named in html
+
+A metrics tab marks each rollout made inside the window with a dashed line across every chart, the
+rollout marker of the glossary. The line is drawn by an inline chart.js plugin in
+`shared/charts/chart-config.ts`, on the same grid every chart of the tab shares.
+
+| Rule                       | Detail                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| the html twin is required  | a canvas line is invisible to a screen reader and to a test; the tab names each marker in a row above the charts, with a link  |
+| the tooltip names it too   | the bucket a rollout fell in adds a line to its tooltip, so a reader hovering a step in a reading is told what made it         |
+| outside the window is gone | a moment before the first bucket or after the last one is dropped, never clamped onto the edge of the chart                     |
+| no dependency              | the plugin is forty lines; the annotation plugin would bring a bundle for the rest                                              |
+| not a series colour        | a marker draws in `CHART_MARKER`, off every hue of the palette, so a rollout never reads as a reading                          |
+
 ## A view's tabs are registered, not written into its template
 
 Which tabs a deployment's view carries depends on the type it rolled out, and which tabs a

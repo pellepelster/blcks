@@ -8,7 +8,7 @@ import {
   StatusClassKey,
 } from '../pages/page-metrics/metrics-chart';
 import { formatBytes, formatCount } from '../shared';
-import { TimeSeries, TimeSeriesChart } from '../shared/charts';
+import { TimeSeries, TimeSeriesChart, TimeSeriesMarker } from '../shared/charts';
 
 const CLIENT_FAMILY_LABELS: Record<ClientFamilyKey, string> = {
   browser: 'Browsers',
@@ -202,6 +202,24 @@ function statusSeries(
         />
       </section>
 
+      <section data-story="markers" class="mb-5">
+        <h2 class="h5 mb-1">Two rollouts in the window</h2>
+        <p class="text-muted small mb-3">
+          A deployment is a dashed line across the chart where it fell between the columns, with its
+          version at the top. The second one sits near the right edge, so its caption flips to the
+          left of the line.
+        </p>
+        <blcks-time-series-chart
+          title="Requests"
+          ariaLabel="Requests grouped by HTTP status class"
+          [buckets]="dayBuckets"
+          [stepSeconds]="3600"
+          [series]="day"
+          [markers]="markers"
+          [valueFormatter]="formatCount"
+        />
+      </section>
+
       <section data-story="quiet">
         <h2 class="h5 mb-1">Almost no traffic</h2>
         <p class="text-muted small mb-3">
@@ -254,6 +272,12 @@ export class TimeSeriesChartStories {
     '4xx': 0.28,
     '5xx': 0.17,
   });
+
+  /** Two rollouts: one a third of the way in, one twenty minutes before the window ends. */
+  protected readonly markers: TimeSeriesMarker[] = [
+    { key: 'v7', at: this.dayBuckets[8], label: 'v7' },
+    { key: 'v8', at: new Date(Date.UTC(2026, 7, 11, 0, 40, 0)).toISOString(), label: 'v8' },
+  ];
 
   protected readonly quiet = statusSeries(24, 4, {
     '2xx': 0.75,

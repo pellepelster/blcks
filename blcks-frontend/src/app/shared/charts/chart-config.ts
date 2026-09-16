@@ -1,4 +1,6 @@
-import { ChartConfiguration, TooltipItem } from 'chart.js';
+import { Chart, ChartConfiguration, Plugin, TooltipItem } from 'chart.js';
+
+import { CHART_MARKER } from './palette';
 
 /**
  * How a series is drawn: stacked columns per bucket, a line through them, or lines filled to the
@@ -18,8 +20,28 @@ export interface TimeSeries {
   values: number[];
 }
 
+/**
+ * A moment marked across a chart: a rollout, drawn as a vertical line where it falls between the
+ * buckets. [at] is an ISO timestamp; [label] is what the line is captioned with, already
+ * translated by the caller. The chart draws it and nothing more - a reader who cannot see the
+ * canvas is told about it in the html beside the chart.
+ */
+export interface TimeSeriesMarker {
+  /** Stable identity, for tracking. */
+  key: string;
+  at: string;
+  label: string;
+}
+
 /** The card surface the gaps between stacked segments are punched out of. */
 export const CHART_SURFACE = '#faf8f2';
+
+/** Dash pattern of a marker line, so it reads as an event and not as a series. */
+const MARKER_DASH = [4, 3];
+const MARKER_WIDTH = 1.5;
+/** How far the caption sits from the line and below the top of the chart area. */
+const MARKER_LABEL_GAP = 3;
+const MARKER_FONT = '600 10px system-ui, sans-serif';
 
 /** Width of those gaps. Chart.js has no segment spacing, so they are drawn as a border. */
 const SEGMENT_GAP = 2;
@@ -51,6 +73,89 @@ export function bucketLabel(bucket: string, stepSeconds: number): string {
     return date.toLocaleString(undefined, { weekday: 'short', hour: '2-digit' });
   }
   return date.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+}
+
+/**
+ * Where a marker falls on the category axis, as a fractional index: 0 is the first bucket's
+ * centre, 1 the second's. Null when it lies outside the window - before the first bucket starts
+ * or after the last one ends - because the category scale would clamp it onto the edge, which is
+ * a place the rollout did not happen.
+ *
+ * A column is centred on its index, so a moment at a bucket's start sits on that column's left
+ * edge: the reading of the bucket is what the rollout landed in.
+ */
+export function markerIndex(
+  marker: TimeSeriesMarker,
+  buckets: string[],
+  stepSeconds: number,
+): number | null {
+  if (buckets.length === 0) {
+    return null;
+  }
+  const start = new Date(buckets[0]).getTime();
+  const at = new Date(marker.at).getTime();
+  const position = (at - start) / (stepSeconds * 1000);
+  if (Number.isNaN(position) || position < 0 || position >= buckets.length) {
+    return null;
+  }
+  return position - 0.5;
+}
+
+/**
+ * A chart.js plugin that draws every marker as a dashed vertical line through the chart area,
+ * captioned at the top. Inline rather than the annotation plugin: the whole of it is forty lines,
+ * and a dependency would bring a bundle for the rest.
+ *
+ * Built per chart, closing over its markers, so nothing has to be threaded through the options'
+ * type. Drawn after the datasets, so a line is not painted over by a column.
+ */
+export function markersPlugin(
+  markers: TimeSeriesMarker[],
+  buckets: string[],
+  stepSeconds: number,
+): Plugin<'bar' | 'line'> {
+  const placed = markers
+    .map((marker) => ({ marker, index: markerIndex(marker, buckets, stepSeconds) }))
+    .filter((entry): entry is { marker: TimeSeriesMarker; index: number } => entry.index !== null);
+
+  return {
+    id: 'markers',
+    afterDatasetsDraw(chart: Chart<'bar' | 'line'>) {
+      const x = chart.scales['x'];
+      if (placed.length === 0 || !x) {
+        return;
+      }
+      const { ctx, chartArea } = chart;
+      ctx.save();
+      ctx.strokeStyle = CHART_MARKER;
+      ctx.fillStyle = CHART_MARKER;
+      ctx.lineWidth = MARKER_WIDTH;
+      ctx.setLineDash(MARKER_DASH);
+      ctx.font = MARKER_FONT;
+      ctx.textBaseline = 'top';
+      for (const { marker, index } of placed) {
+        const px = x.getPixelForValue(index);
+        if (px < chartArea.left || px > chartArea.right) {
+          continue;
+        }
+        ctx.beginPath();
+        ctx.moveTo(px, chartArea.top);
+        ctx.lineTo(px, chartArea.bottom);
+        ctx.stroke();
+        // the caption sits to the right of the line, or to the left near the right edge, so
+        // it never runs off the chart
+        const width = ctx.measureText(marker.label).width;
+        const fits = px + MARKER_LABEL_GAP + width <= chartArea.right;
+        ctx.textAlign = fits ? 'left' : 'right';
+        ctx.fillText(
+          marker.label,
+          fits ? px + MARKER_LABEL_GAP : px - MARKER_LABEL_GAP,
+          chartArea.top + MARKER_LABEL_GAP,
+        );
+      }
+      ctx.restore();
+    },
+  };
 }
 
 export interface ChartInputs {

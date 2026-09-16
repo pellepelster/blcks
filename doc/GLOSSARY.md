@@ -469,6 +469,15 @@ their readings to it, and the console reads them back for the metrics tab. An
 installation that has no metrics store collects no readings, and the controller
 then installs no exporter.
 
+**rollout marker** - A dashed line across every chart of a metrics tab, at the
+moment a deployment was made. The console draws one for each deployment of the
+service into the environment that falls in the window, the deployment the tab is
+about included, because the readings are the machine's and the machine outlives
+a rollout. The moment is when the tenant asked for the deployment; the apply
+that follows is not one instant. A row above the charts names each marker and
+links to its deployment, and the tooltip of the bucket a rollout fell in names
+it too.
+
 **exporter** - A program that gives the readings of one thing as prometheus
 text, for a scraper to read. blcks installs an exporter beside a database, and
 attaches one to a java application as a javaagent. An exporter listens on the
