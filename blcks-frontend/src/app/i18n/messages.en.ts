@@ -1072,10 +1072,9 @@ export const en = {
       },
       errorText: 'Could not load the metrics.',
       noReadings: 'This machine has reported no measurements yet.',
-      /** The rollouts made inside the window: a line across every chart, and this row above them. */
+      /** The rollouts made inside the window: a line across every chart. */
       markers: {
-        title: 'Deployments',
-        /** Caption of the line on the chart, and the link text in the row. */
+        /** Caption of the line on the chart. */
         label: 'v{version}',
         /** A tooltip line of the bucket the rollout landed in. */
         tooltip: 'Deployed v{version} at {time}',

@@ -159,20 +159,6 @@ describe('DeploymentMetrics from a deployment', () => {
     );
   });
 
-  /**
-   * The line a chart draws is on a canvas, where no screen reader and no test can see it, so the
-   * rollouts of the window are named in html above the charts - and each one links to its own
-   * view, which is where a reader who wants to know what changed goes next.
-   */
-  it('names each rollout of the window above the charts and links to it', () => {
-    const el = render().nativeElement as HTMLElement;
-
-    const links = el.querySelectorAll<HTMLAnchorElement>('.metrics-markers a');
-    expect(links).toHaveLength(1);
-    expect(links[0].textContent).toBe('v3');
-    expect(links[0].getAttribute('href')).toBe('/deployments/dep-dev');
-  });
-
   it('hands the rollouts to every chart, and a tooltip line for the bucket each fell in', () => {
     const fixture = render();
 
@@ -188,7 +174,7 @@ describe('DeploymentMetrics from a deployment', () => {
     }
   });
 
-  it('shows no marker row for a window nobody deployed in', () => {
+  it('draws the charts for a window nobody deployed in', () => {
     const fixture = TestBed.createComponent(DeploymentMetricsTab);
     fixture.detectChanges();
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
@@ -203,7 +189,6 @@ describe('DeploymentMetrics from a deployment', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.metrics-markers')).toBeNull();
     expect(el.textContent).toContain('CPU used');
   });
 });
