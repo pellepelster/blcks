@@ -207,7 +207,7 @@ abstract class ServiceDeploymentIntegrationTestBase(
         adminApi()
             .post(
                 "/api/v1/admin/register",
-                mapOf("name" to name, "email" to "$name@blcks.local", "password" to "password1"),
+                mapOf("name" to name, "email" to "$name@blcks.local", "password" to "password1-local"),
             ).successful()
 
         return RegisteredTenant(
