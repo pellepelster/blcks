@@ -31,7 +31,7 @@ import { pageEnvironments } from '../page-environments';
       <blcks-request-state
         [loading]="loading()"
         [error]="loadError()"
-        [errorText]="t().pages.endpoints.errorText"
+        [errorText]="t().pages.view.errorText"
       >
         @if (page()) {
           <blcks-environment-scope

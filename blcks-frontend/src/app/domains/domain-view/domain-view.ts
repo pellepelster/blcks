@@ -11,7 +11,7 @@ import { DomainStore } from '../domain-store';
 const DOMAIN_TABS: readonly TabEntry[] = [
   {
     path: 'configuration',
-    label: (messages) => messages.domains.view.tab.configuration,
+    label: (messages) => messages.common.tab.configuration,
     help: (messages) => messages.domains.view.tabHelp.configuration,
   },
   {

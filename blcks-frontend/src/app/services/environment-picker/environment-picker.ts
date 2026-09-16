@@ -20,7 +20,7 @@ export interface PickableEnvironment {
   selector: 'blcks-environment-picker',
   template: `
     <div class="d-flex align-items-center gap-2">
-      <label [for]="id" class="form-label mb-0">{{ t().services.logs.environment }}</label>
+      <label [for]="id" class="form-label mb-0">{{ t().common.column.environment }}</label>
       <select
         [id]="id"
         class="form-select form-select-sm w-auto"

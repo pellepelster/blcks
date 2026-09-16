@@ -23,7 +23,7 @@ import { DeploymentStore } from '../deployment-store';
       <blcks-request-state
         [loading]="loading()"
         [error]="loadError()"
-        [errorText]="t().pages.publish.errorText"
+        [errorText]="t().pages.view.errorText"
       >
         @if (page(); as page) {
           <blcks-page-hugo-deployment-hint [page]="page" [environmentId]="environmentId()" />

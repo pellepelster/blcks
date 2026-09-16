@@ -112,7 +112,7 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
 
   /** Which of the two failures happened; the reader is told them apart. */
   protected readonly failureText = computed(() =>
-    this.loadError() ? this.t().services.editor.errorText : this.t().services.editor.notFound,
+    this.loadError() ? this.t().services.view.errorText : this.t().services.view.notFound,
   );
 
   protected readonly submitting = signal(false);

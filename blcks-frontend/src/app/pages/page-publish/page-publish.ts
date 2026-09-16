@@ -28,7 +28,7 @@ interface PublishVariant {
       @if (store.view.loading()) {
         <p class="text-muted">{{ t().common.loading }}</p>
       } @else if (store.view.error()) {
-        <div class="alert alert-danger" role="alert">{{ t().pages.publish.errorText }}</div>
+        <div class="alert alert-danger" role="alert">{{ t().pages.view.errorText }}</div>
       } @else {
         <!-- the tab's own control, above the variants: every way of publishing writes to the
              bucket of one environment, so the choice belongs to the tab and not to a variant -->

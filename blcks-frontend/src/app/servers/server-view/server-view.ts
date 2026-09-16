@@ -23,7 +23,7 @@ const SERVER_TABS: readonly TabEntry[] = [
   },
   {
     path: 'activity-log',
-    label: (messages) => messages.servers.view.tab.activityLog,
+    label: (messages) => messages.common.tab.activityLog,
     help: (messages) => messages.servers.view.tabHelp.activityLog,
   },
 ];

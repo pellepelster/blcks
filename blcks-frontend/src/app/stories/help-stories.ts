@@ -61,7 +61,7 @@ function viewRows(feature: string, view: ViewHelp): HelpRow[] {
         <h2 class="h5 mb-3">A view with help</h2>
         <blcks-page-header
           title="orders"
-          [subtitle]="t().services.view.tab.logs"
+          [subtitle]="t().common.tab.logs"
           [help]="t().services.view.help"
         />
       </section>
@@ -124,7 +124,7 @@ export class HelpStories {
   constructor() {
     // the section a tab bar would declare, so the drawer shows both parts
     this.context.tab.set({
-      label: this.t().services.view.tab.logs,
+      label: this.t().common.tab.logs,
       help: this.t().services.view.tabHelp.logs,
     });
     inject(DestroyRef).onDestroy(() => this.context.tab.set(null));

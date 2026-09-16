@@ -27,6 +27,10 @@ export const de: Messages = {
     continue: 'Weiter',
     refresh: 'Aktualisieren',
     checking: 'Wird geprüft…',
+    deleteAction: 'Löschen…',
+    delete: 'Löschen',
+    deleting: 'Wird gelöscht…',
+    removing: 'Wird entfernt…',
     list: {
       errorText: 'Daten konnten nicht geladen werden.',
       emptyText: 'Noch nichts vorhanden.',
@@ -43,6 +47,21 @@ export const de: Messages = {
       version: 'Version',
       environment: 'Umgebung',
       environments: 'Umgebungen',
+      service: 'Service',
+      server: 'Server',
+      serverType: 'Servertyp',
+      time: 'Zeit',
+    },
+    tab: {
+      configuration: 'Konfiguration',
+      publish: 'Veröffentlichen',
+      endpoints: 'Endpunkte',
+      connect: 'Verbinden',
+      logs: 'Logs',
+      metrics: 'Metriken',
+      backups: 'Backups',
+      exports: 'Exporte',
+      activityLog: 'Protokoll',
     },
     deployedIn: 'Ausgerollt in',
     notDeployed: 'Noch nirgends ausgerollt.',
@@ -177,13 +196,10 @@ export const de: Messages = {
     section: 'Navigation',
     home: 'Start',
     services: 'Services',
-    pages: 'Pages',
     domains: 'Domains',
     deployments: 'Deployments',
     servers: 'Server',
     environments: 'Umgebungen',
-    javaSpring: 'Java Spring',
-    postgresql: 'PostgreSQL',
     activityLog: 'Protokoll',
     cli: 'CLI',
     logout: 'Abmelden',
@@ -230,7 +246,6 @@ export const de: Messages = {
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
-        time: 'Zeit',
         severity: 'Level',
         scope: 'Resource',
         message: 'Log',
@@ -274,12 +289,8 @@ export const de: Messages = {
   },
   environments: {
     listOverview: {
-      title: 'Umgebungen',
       subtitle: 'Umgebungen, in die Ihre Services ausgerollt werden können',
       count: plural({ one: '{count} Umgebung', other: '{count} Umgebungen' }),
-      errorText: 'Umgebungen konnten nicht geladen werden.',
-      emptyText: 'Noch keine Umgebungen.',
-      action: 'Umgebung hinzufügen',
     },
     list: {
       title: 'Umgebungen',
@@ -349,20 +360,14 @@ export const de: Messages = {
         withoutServer: 'Ohne Server',
         withoutServerHint:
           'Diese Services werden über den blcks-Ingress ausgeliefert und laufen auf keiner eigenen Maschine.',
-        column: {
-          server: 'Server',
-        },
       },
     },
   },
   deployments: {
     delete: {
-      action: 'Löschen…',
       title: '{service} aus {environment} löschen',
       intro:
         'Das löscht den Service aus der Umgebung und zerstört die Maschine, auf der er läuft. Das Löschen läuft im Hintergrund; das Deployment wird bis dahin als „wird gelöscht“ angezeigt.',
-      submit: 'Löschen',
-      submitting: 'Wird gelöscht…',
       failed: 'Konnte nicht löschen.',
       deleting: 'wird gelöscht',
       deleted: 'gelöscht',
@@ -386,13 +391,6 @@ export const de: Messages = {
           'health',
         ],
       }),
-      tab: {
-        logs: 'Logs',
-        metrics: 'Metriken',
-        endpoints: 'Endpunkte',
-        exports: 'Exporte',
-        activityLog: 'Aktivitätsprotokoll',
-      },
       tabHelp: {
         publish: help({
           summary: 'Wie der Inhalt dieser Website in den Bucket dieser Umgebung gelangt.',
@@ -466,20 +464,14 @@ export const de: Messages = {
         live: 'Live',
         deploymentOnly: 'Nur dieses Deployment',
         column: {
-          version: 'Version',
-          time: 'Zeit',
           level: 'Level',
           message: 'Nachricht',
         },
       },
     },
     listOverview: {
-      title: 'Deployments',
       subtitle: 'Ihre Services, wie sie gerade laufen, eine Version je Umgebung',
       count: plural({ one: '{count} Deployment', other: '{count} Deployments' }),
-      errorText: 'Deployments konnten nicht geladen werden.',
-      emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
-      action: 'Neues Deployment',
     },
     list: {
       title: 'Deployments',
@@ -488,22 +480,11 @@ export const de: Messages = {
       errorText: 'Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Neues Deployment',
-      column: {
-        service: 'Service',
-        version: 'Version',
-        environment: 'Umgebung',
-      },
     },
     wizard: {
       title: 'Neues Deployment',
       subtitle: 'Wählen Sie einen Service und eine Umgebung, und blcks rollt ihn für Sie aus.',
       errorText: 'Die Deployment-Optionen konnten nicht geladen werden.',
-      step: {
-        service: 'Service',
-        version: 'Version',
-        environment: 'Umgebung',
-        server: 'Server',
-      },
       selectService: 'Service auswählen',
       noServices: 'Keine Services vorhanden. Erstellen Sie zuerst einen Service.',
       selectVersion: 'Version auswählen',
@@ -551,7 +532,6 @@ export const de: Messages = {
         terms: ['domain', 'service', 'environment', 'health'],
       }),
       tab: {
-        configuration: 'Konfiguration',
         verify: 'Verifikation',
       },
       tabHelp: {
@@ -591,17 +571,13 @@ export const de: Messages = {
       }),
     },
     delete: {
-      action: 'Löschen…',
       title: '{domain} löschen',
       intro:
         'Das entfernt die Domain aus Ihrem Konto. Dienste bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
       name: 'Der Name wird wieder frei, und danach kann ihn jeder registrieren. Fügen Sie ihn erneut hinzu, um ihn zurückzubekommen, sofern er noch frei ist.',
-      submit: 'Löschen',
-      submitting: 'Wird gelöscht…',
       failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
-      errorText: 'Die Domain konnte nicht geladen werden.',
       immutable: 'Der Domainname ist unveränderlich.',
     },
     verify: {
@@ -650,9 +626,6 @@ export const de: Messages = {
       errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine PostgreSQL-Services. Fügen Sie Ihren ersten hinzu.',
       action: 'Service hinzufügen',
-      column: {
-        version: 'Version',
-      },
     },
     view: {
       errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
@@ -681,7 +654,6 @@ export const de: Messages = {
       type: { full: 'vollständig', diff: 'differenziell', incr: 'inkrementell' },
       column: {
         label: 'Backup',
-        type: 'Typ',
         started: 'Start',
         finished: 'Ende',
         size: 'Datenbank',
@@ -717,7 +689,6 @@ export const de: Messages = {
       errorText: 'Die Page konnte nicht geladen werden.',
     },
     endpoints: {
-      errorText: 'Die Page konnte nicht geladen werden.',
       servedAt: 'Erreichbar unter',
       notDeployedText:
         'Hier ist noch nichts ausgerollt, die Adresse antwortet also mit einer Wartungsseite.',
@@ -798,7 +769,6 @@ export const de: Messages = {
       },
     },
     publish: {
-      errorText: 'Die Page konnte nicht geladen werden.',
       targetHint:
         'Veröffentlichen Sie diese Page mit hugo deploy, indem Sie dieses Deployment-Ziel in Ihre Site-Konfiguration aufnehmen:',
       commandHint: 'dann mit den S3-Zugangsdaten der Page veröffentlichen:',
@@ -814,11 +784,8 @@ export const de: Messages = {
   },
   servers: {
     listOverview: {
-      title: 'Server',
       subtitle: 'die Maschinen, die für Ihre Deployments angelegt wurden',
       count: plural({ one: '{count} Server', other: '{count} Server' }),
-      errorText: 'Server konnten nicht geladen werden.',
-      emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
     },
     list: {
       title: 'Server',
@@ -828,7 +795,6 @@ export const de: Messages = {
       emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
       column: {
         providerType: 'Anbietertyp',
-        serverType: 'Servertyp',
         cpu: 'CPU',
         memory: 'Arbeitsspeicher',
         disk: 'Speicher',
@@ -849,7 +815,6 @@ export const de: Messages = {
       }),
       tab: {
         sbom: 'SBOM',
-        activityLog: 'Protokoll',
       },
       tabHelp: {
         sbom: help({
@@ -879,7 +844,6 @@ export const de: Messages = {
         scanned: 'Gescannt',
         column: {
           name: 'Paket',
-          version: 'Version',
         },
       },
     },
@@ -901,7 +865,6 @@ export const de: Messages = {
         one: 'Dieser Service exportiert einen Port, und die CLI nimmt ihn.',
         several: 'Dieser Service exportiert mehrere Ports. Wählen Sie einen mit --port aus.',
         column: {
-          name: 'Name',
           port: 'Port',
           description: 'Beschreibung',
         },
@@ -917,8 +880,6 @@ export const de: Messages = {
         removeTitle: '{device} entfernen',
         removeIntro:
           'Das entfernt das Gerät aus Ihrem Konto. Es kann sich nicht mehr mit Ihren Services verbinden, sobald jede Maschine abgeglichen wurde.',
-        removeSubmit: 'Entfernen',
-        removeSubmitting: 'Wird entfernt…',
         removeFailed: 'Das Gerät konnte nicht entfernt werden.',
         column: {
           device: 'Gerät',
@@ -936,12 +897,8 @@ export const de: Messages = {
       action: 'Neuer Service',
     },
     listOverview: {
-      title: 'Services',
       subtitle: 'was Sie betreiben: Anwendungen, statische Websites und Datenbanken',
       count: plural({ one: '{count} verwalteter Service', other: '{count} verwaltete Services' }),
-      errorText: 'Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
-      action: 'Neuer Service',
     },
     wizard: {
       title: 'Neuen Service erstellen',
@@ -1069,8 +1026,6 @@ export const de: Messages = {
       },
     },
     editor: {
-      errorText: 'Der Service konnte nicht geladen werden.',
-      notFound: 'Service nicht gefunden.',
       back: 'Zurück zur Übersicht',
       failed: 'Der Service konnte nicht aktualisiert werden.',
     },
@@ -1095,7 +1050,6 @@ export const de: Messages = {
       notFound: 'Der Export existiert nicht mehr.',
     },
     logs: {
-      environment: 'Umgebung',
       notDeployed:
         'Dieser Service ist nirgends ausgerollt, es gibt also noch kein Protokoll und keine Metriken.',
     },
@@ -1136,7 +1090,6 @@ export const de: Messages = {
       upToDate: 'aktuell',
       first: 'erster Rollout',
       deleting: 'wird gelöscht',
-      serverType: 'Servertyp',
       serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
       serverTypeHint:
         'Der Service lief hier noch nie, dieser Rollout bringt also seine Maschine mit.',
@@ -1160,7 +1113,6 @@ export const de: Messages = {
         'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut veröffentlichen.',
       neverDeployed: 'hier nie deployt',
       notRunning: 'läuft nicht',
-      errorText: 'Die Umgebungen konnten nicht gelesen werden.',
       emptyText: 'Es gibt keine Umgebungen, in denen Secrets rotiert werden können.',
       submit: 'Secrets rotieren',
       submitting: 'Rotiere…',
@@ -1170,12 +1122,9 @@ export const de: Messages = {
       failed: 'Die Secrets konnten nicht rotiert werden.',
     },
     delete: {
-      action: 'Löschen…',
       title: '{service} löschen',
       intro:
         'Das entfernt den Service aus Ihrem Konto. Das geht nur, wenn kein Deployment des Service läuft oder gelöscht wird und seine Maschinen zerstört sind.',
-      submit: 'Löschen',
-      submitting: 'Wird gelöscht…',
       failed: 'Der Service konnte nicht gelöscht werden.',
     },
     view: {
@@ -1194,17 +1143,6 @@ export const de: Messages = {
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
       }),
-      tab: {
-        configuration: 'Konfiguration',
-        publish: 'Veröffentlichen',
-        endpoints: 'Endpunkte',
-        connect: 'Verbinden',
-        logs: 'Logs',
-        metrics: 'Metriken',
-        backups: 'Backups',
-        exports: 'Exporte',
-        activityLog: 'Protokoll',
-      },
       tabHelp: {
         configuration: help({
           summary:
@@ -1299,8 +1237,8 @@ export const de: Messages = {
     belowMinItems: 'Mindestens {count} müssen in der Liste sein, damit gespeichert werden kann.',
     removeEntry: 'Eintrag entfernen',
     removeItem: 'Element entfernen',
+    needsService: 'Verfügbar, sobald der Service angelegt ist.',
     artifact: {
-      needsService: 'Verfügbar, sobald der Service angelegt ist.',
       empty: 'Noch nichts hochgeladen.',
       loadFailed: 'Die hochgeladenen Dateien konnten nicht geladen werden.',
       upload: 'Datei hochladen',
@@ -1315,17 +1253,14 @@ export const de: Messages = {
       loadFailed: '{label} konnten nicht geladen werden.',
     },
     environmentEntityList: {
-      environment: 'Umgebung',
       pickEntity: 'Eintrag wählen…',
       pickEnvironment: 'Umgebung wählen…',
       loadFailed: 'Die Einträge konnten nicht geladen werden.',
     },
     serviceLink: {
-      needsService: 'Verfügbar, sobald der Service angelegt ist.',
       empty: 'Noch keine Verknüpfungen.',
       add: 'Verknüpfung hinzufügen',
       remove: 'Verknüpfung entfernen',
-      service: 'Service',
       pickService: 'Service wählen…',
       groups: 'Variablen',
       groupsHint: 'Wählen Sie die Variablengruppen, die die Anwendung erhält.',
@@ -1333,7 +1268,6 @@ export const de: Messages = {
       loadFailed: 'Die Services konnten nicht geladen werden.',
       groupsFailed: 'Die Variablen dieses Services konnten nicht geladen werden.',
       secret: 'geheim',
-      cancel: 'Abbrechen',
       confirm: 'Verknüpfen',
     },
   },

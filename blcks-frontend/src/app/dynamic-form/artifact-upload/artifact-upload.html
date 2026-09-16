@@ -7,7 +7,7 @@
   [blockFeedback]="true"
 >
   @if (!serviceId()) {
-    <p class="text-muted mb-0">{{ t().dynamicForm.artifact.needsService }}</p>
+    <p class="text-muted mb-0">{{ t().dynamicForm.needsService }}</p>
   } @else {
     @if (current(); as artifact) {
       <p class="form-control-plaintext mb-0" data-testid="current-artifact">

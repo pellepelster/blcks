@@ -48,7 +48,7 @@
               <thead>
                 <tr>
                   <th scope="col" class="label-mono">
-                    {{ t().services.connect.ports.column.name }}
+                    {{ t().common.column.name }}
                   </th>
                   <th scope="col" class="label-mono">
                     {{ t().services.connect.ports.column.port }}
@@ -149,11 +149,7 @@
         {{ t().common.cancel }}
       </button>
       <button type="button" class="btn btn-danger" [disabled]="removing()" (click)="remove()">
-        {{
-          removing()
-            ? t().services.connect.devices.removeSubmitting
-            : t().services.connect.devices.removeSubmit
-        }}
+        {{ removing() ? t().common.removing : t().common.remove }}
       </button>
     </ng-container>
   </blcks-modal>
