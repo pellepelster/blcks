@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -89,19 +90,37 @@ func newLoginCommand(opts *options) *cobra.Command {
 func newLogoutCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "logout",
-		Short: "Forget the stored session",
-		Long: "Forgets the session for this API url. The device key is kept, so connecting\n" +
-			"again after signing back in does not enrol a second device.",
+		Short: "End the stored session",
+		Long: "Ends the session for this API url at the provider and forgets it on this machine.\n" +
+			"The device key is kept, so connecting again after signing back in does not enrol\n" +
+			"a second device.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			messages := cmd.ErrOrStderr()
+
 			session, err := newSession(opts)
 			if err != nil {
 				return err
 			}
+
+			// The session on disk is an offline one and does not end with the browser's, so
+			// it is ended at the provider first. A provider that cannot be reached does not
+			// stop the sign-out: the token still goes, and the session idles out on its own.
+			token, found, err := session.dir.Token(session.apiURL())
+			if err != nil {
+				return err
+			}
+			if found && token.RefreshToken != "" {
+				if err := revoke(ctx, session, token.RefreshToken); err != nil {
+					fmt.Fprintf(messages, "the session could not be ended at the provider and expires on its own: %v\n", err)
+				}
+			}
+
 			if err := session.dir.DeleteToken(session.apiURL()); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.ErrOrStderr(), "signed out of %s\n", session.environment.Name)
+			fmt.Fprintf(messages, "signed out of %s\n", session.environment.Name)
 			return nil
 		},
 	}
@@ -138,6 +157,15 @@ func newWhoamiCommand(opts *options) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func revoke(ctx context.Context, session *session, refreshToken string) error {
+	authConfig := session.authConfig()
+	endpoints, err := auth.Discover(ctx, authConfig)
+	if err != nil {
+		return err
+	}
+	return auth.Revoke(ctx, authConfig, endpoints, refreshToken)
 }
 
 // value renders an absent field the way the console does, as a dash.

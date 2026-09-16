@@ -10,6 +10,30 @@ variable "frontend_web_origins" {
   default     = ["http://localhost:4200"]
 }
 
+variable "console_session_idle_timeout" {
+  description = "How long a console sign-in (the realm SSO session) may go unused before it ends."
+  type        = string
+  default     = "8h"
+}
+
+variable "console_session_max_lifespan" {
+  description = "The longest a console sign-in (the realm SSO session) lives, however busy."
+  type        = string
+  default     = "168h"
+}
+
+variable "cli_session_idle_timeout" {
+  description = "How long a CLI sign-in (an offline session) may go unused before it ends. Three days carries a person over a weekend."
+  type        = string
+  default     = "72h"
+}
+
+variable "cli_session_max_lifespan" {
+  description = "The longest a CLI sign-in (an offline session) lives before the person signs in again."
+  type        = string
+  default     = "720h"
+}
+
 variable "smtp_host" {
   description = "SMTP host realm mail is sent through; empty leaves the realm without mail."
   type        = string

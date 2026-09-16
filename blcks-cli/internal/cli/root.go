@@ -80,13 +80,17 @@ func (s *session) authConfig() auth.Config {
 	return auth.Config{
 		Issuer:   s.environment.Issuer,
 		ClientID: s.environment.ClientID,
-		Scopes:   []string{"openid"},
+		// offline_access asks for a refresh token that lives in an offline session: one
+		// with lifetimes of its own, that does not end when the browser's session does.
+		// Without it the CLI's sign-in would last exactly as long as the console's.
+		Scopes: []string{"openid", "offline_access"},
 	}
 }
 
 // tokenSource hands the stored access token to each request, refreshing it first when it
 // has expired. A device that was signed in days ago therefore keeps working without the
-// user being sent through the browser again.
+// user being sent through the browser again, for as long as the provider's offline
+// session lasts.
 func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 	return func() (string, error) {
 		token, found, err := s.dir.Token(s.apiURL())

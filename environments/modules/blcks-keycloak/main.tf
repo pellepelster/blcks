@@ -7,14 +7,22 @@ resource "keycloak_realm" "blcks" {
   display_name      = "Solidblocks"
   display_name_html = "Solidblocks"
 
-  # How long a sign-in lasts. Keycloak's defaults are 30 minutes idle and 10 hours
-  # in total, which is a session for a browser tab. The CLI keeps its refresh token
-  # on disk and refreshes it on each command (see `session.tokenSource`), so with the
-  # defaults a person who does not use the CLI for half an hour has to sign in again.
-  # Three days idle carries a person over a weekend, and 30 days is the longest a
-  # sign-in lives without the browser. The console reads the same two values.
-  sso_session_idle_timeout = "72h"
-  sso_session_max_lifespan = "720h"
+  # How long a sign-in lasts. Keycloak binds every refresh token to the user's SSO
+  # session, and a client can shorten its share of that session but never outlive it,
+  # so one pair of values would have to serve the console and the CLI alike. The two
+  # want different things: the console is a browser tab, the CLI keeps its refresh
+  # token on disk and refreshes it on each command (see `session.tokenSource`).
+  #
+  # The SSO session is therefore the console's, and the CLI signs in with the
+  # `offline_access` scope, which puts its refresh token into an offline session
+  # with lifetimes of its own. An offline session does not end with the browser's,
+  # survives a keycloak restart, and is what `blcks auth logout` revokes.
+  sso_session_idle_timeout = var.console_session_idle_timeout
+  sso_session_max_lifespan = var.console_session_max_lifespan
+
+  offline_session_idle_timeout         = var.cli_session_idle_timeout
+  offline_session_max_lifespan_enabled = true
+  offline_session_max_lifespan         = var.cli_session_max_lifespan
 
   # Solidblocks-branded login theme, shipped as a provider JAR in the custom Keycloak
   # image (blcks-keycloak-theme.jar). The theme is set on the realm, not on the clients:
@@ -98,6 +106,34 @@ resource "keycloak_openid_client" "cli" {
   direct_access_grants_enabled = false
 
   oauth2_device_authorization_grant_enabled = true
+}
+
+# Which scopes a client may ask for on top of its default ones. Keycloak offers every
+# new client the same set, `offline_access` included; it is listed here so that the CLI
+# keeps it, and left out of the console's list below so that only the CLI can open an
+# offline session. The resource owns the whole list, thus a scope keycloak adds to its
+# defaults later stays off both clients until it is named here.
+resource "keycloak_openid_client_optional_scopes" "cli" {
+  realm_id  = keycloak_realm.blcks.id
+  client_id = keycloak_openid_client.cli.id
+
+  optional_scopes = [
+    "address",
+    "phone",
+    "offline_access",
+    "microprofile-jwt",
+  ]
+}
+
+resource "keycloak_openid_client_optional_scopes" "frontend" {
+  realm_id  = keycloak_realm.blcks.id
+  client_id = keycloak_openid_client.frontend.id
+
+  optional_scopes = [
+    "address",
+    "phone",
+    "microprofile-jwt",
+  ]
 }
 
 # Same group membership mapper as the frontend client, so CLI-issued tokens carry the

@@ -44,7 +44,8 @@ class KeycloakDeviceFlowTest {
 
             val request = server.takeRequest()
             request.path shouldBe "/realms/blcks/protocol/openid-connect/auth/device"
-            request.body.readUtf8() shouldBe "client_id=blcks-cli"
+            // an offline session, so the sign-in outlives the browser's
+            request.body.readUtf8() shouldBe "client_id=blcks-cli&scope=openid%20offline_access"
         }
     }
 
