@@ -646,12 +646,12 @@ terraform -chdir="environments/prod/$stack" "$@"
 '''
 
 [tasks."env:prod:provision"]
-description = "Provision the dev environment end to end"
+description = "Provision the prod environment end to end"
 run = [
     "mise run env:prod:tf:base:init",
     "mise run env:prod:tf:base:apply",
-    #"mise run env:prod:tf:instance:init",
-    #"mise run env:prod:tf:instance:apply",
+    "mise run env:prod:tf:instance:init",
+    "mise run env:prod:tf:instance:apply",
     "mise run env:prod:ansible:run",
     "mise run env:prod:tf:config:init",
     "mise run env:prod:tf:config:apply",
@@ -702,25 +702,45 @@ run = 'mise run env:dev:tf -- instance init -input=false -reconfigure'
 description = "Apply the dev instance stack"
 run = "mise run env:dev:tf -- instance apply -input=false"
 
+[tasks."env:prod:tf:base"]
+description = "Run terraform in the prod base stack (the mail domain, backup bucket and image repositories)"
+usage = '''
+arg "<args>" var=#true help="arguments passed to terraform"
+'''
+run = '''
+eval "set -- ${usage_args}"
+mise run env:prod:tf -- base "$@"
+'''
+
 [tasks."env:prod:tf:base:apply"]
 description = "Apply the prod base stack"
 run = "mise run env:prod:tf -- base apply -input=false"
 
-[tasks."env:dev:tf:instance:taint"]
-description = "Taint the dev server so the next apply replaces it"
-run = "mise run env:dev:tf -- instance taint module.blcks-dev.hcloud_server.blcks"
+[tasks."env:prod:tf:base:destroy"]
+description = "Destroy the prod base stack; the mail domain, the backup bucket and the image repositories"
+run = "mise run env:prod:tf -- base destroy"
 
-[tasks."env:dev:tf:instance:taint:logs"]
-description = "Taint the dev logs server so the next apply replaces it"
-run = "mise run env:dev:tf -- instance taint module.blcks-dev.hcloud_server.logs"
+[tasks."env:prod:tf:instance"]
+description = "Run terraform in the prod instance stack (the servers, volumes, network and DNS records)"
+usage = '''
+arg "<args>" var=#true help="arguments passed to terraform"
+'''
+run = '''
+eval "set -- ${usage_args}"
+mise run env:prod:tf -- instance "$@"
+'''
 
-[tasks."env:dev:tf:instance:destroy:server"]
-description = "Destroy the dev server, keeping its volume and backups"
-run = "mise run env:dev:tf -- instance destroy -target=module.blcks-dev.hcloud_server.blcks"
+[tasks."env:prod:tf:instance:init"]
+description = "Initialize terraform for the prod instance stack"
+run = 'mise run env:prod:tf -- instance init -input=false -reconfigure'
 
-[tasks."env:dev:tf:instance:destroy:volume"]
-description = "Destroy the dev server and its data volume"
-run = "mise run env:dev:tf -- instance destroy -target=module.blcks-dev.hcloud_server.blcks -target=module.blcks-dev.hcloud_volume.data"
+[tasks."env:prod:tf:instance:apply"]
+description = "Apply the prod instance stack"
+run = "mise run env:prod:tf -- instance apply -input=false"
+
+[tasks."env:prod:tf:instance:destroy"]
+description = "Destroy the prod instance stack; the servers and volumes, not the mail domain, backups or images"
+run = "mise run env:prod:tf -- instance destroy"
 
 [tasks."env:dev:tf:instance:destroy"]
 description = "Destroy the dev instance stack; the servers and volumes, not the mail domain, backups or images"

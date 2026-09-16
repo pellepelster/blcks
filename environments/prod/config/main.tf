@@ -1,7 +1,15 @@
+# The blcks realm and clients on the environment's Keycloak. Separated from the
+# base stack because it can only apply once ansible has deployed the stack onto
+# the provisioned server: base infra -> ansible -> this config (orchestrated by
+# `mise env:prod:provision`).
+
 locals {
   dns_zone = "blcks.de"
 }
 
+# The base stack owns the mail domain the realm sends through, and the keycloak
+# bootstrap admin password: it outlives a rebuilt controller, like every other secret
+# of the environment.
 data "terraform_remote_state" "base" {
   backend = "s3"
 
@@ -39,6 +47,8 @@ module "blcks-keycloak" {
   frontend_redirect_uris = ["https://console.${local.dns_zone}/*"]
   frontend_web_origins   = ["https://console.${local.dns_zone}"]
 
+  # realm mail through the environment's scaleway transactional email domain,
+  # provisioned by the base stack's blcks-mail module (smtps port, so implicit tls)
   smtp_host     = data.terraform_remote_state.base.outputs.smtp_host
   smtp_port     = tostring(data.terraform_remote_state.base.outputs.smtp_port)
   smtp_user     = data.terraform_remote_state.base.outputs.smtp_user
