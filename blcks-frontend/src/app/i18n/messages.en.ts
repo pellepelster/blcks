@@ -30,7 +30,6 @@ export const en = {
     no: 'No',
     add: 'Add',
     remove: 'Remove',
-    delete: 'Delete',
     save: 'Save',
     saving: 'Saving…',
     creating: 'Creating…',
