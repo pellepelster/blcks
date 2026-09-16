@@ -45,7 +45,13 @@ function deployment(environment: string, version: number, supersededBy?: string)
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
     supersededBy,
+    deletionRequested: null,
   };
+}
+
+/** The same, with its undeploy asked for and still running: active, but on its way out. */
+function deletingDeployment(environment: string, version: number) {
+  return { ...deployment(environment, version), deletionRequested: '2026-08-09T12:00:00Z' };
 }
 
 describe('ServiceDeploy', () => {
@@ -134,6 +140,20 @@ describe('ServiceDeploy', () => {
     ]);
     // the backend refuses redeploying the running version, so that one is withdrawn
     expect(menuItems(el).map((item) => item.disabled)).toEqual([false, false, true]);
+  });
+
+  // The backend keeps a rollout active until its undeploy is done, and refuses deploying into
+  // that environment meanwhile - so the menu says that, rather than calling the version that
+  // is on its way out up to date, whether or not it is the service's current one.
+  it('withdraws an environment the service is being undeployed from', () => {
+    const el = open([deletingDeployment('prod', 5), deletingDeployment('staging', 3)]);
+
+    expect(entries(el)).toEqual([
+      'dev first deployment · v5',
+      'prod v5 · deleting',
+      'staging v3 · deleting',
+    ]);
+    expect(menuItems(el).map((item) => item.disabled)).toEqual([false, true, true]);
   });
 
   // A superseded deployment is history: its machine is gone. The backend leaves those out, so

@@ -13,7 +13,7 @@ import { Observable } from 'rxjs';
 import { ErrorMessageResponse } from '../../api';
 import { Input } from '../../dynamic-form/input/input';
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
-import { Translations } from '../../i18n';
+import { type HelpText, Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 
 /** The words of one create page; every one of them comes from the feature's catalog block. */
@@ -27,6 +27,8 @@ export interface NameAddTexts {
   invalidFormat: string;
   /** What a refused create says when the response carries no message of its own. */
   failed: string;
+  /** What the name field explains on demand; left out, the field has no toggle. */
+  help?: HelpText;
 }
 
 /**
@@ -60,6 +62,7 @@ export interface NameAddTexts {
             <blcks-input
               [label]="texts().label"
               [description]="texts().description"
+              [help]="texts().help ?? null"
               field="name"
               formControlName="name"
               [errors]="errors()"

@@ -1,15 +1,9 @@
 import { Component, computed, effect, inject } from '@angular/core';
-import {
-  ActivatedRoute,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, OverviewField, RequestState } from '../../shared';
+import { EntityOverviewPanel, OverviewField, RequestState, TabNav } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 import { DeploymentDelete } from '../deployment-delete/deployment-delete';
 import { deploymentTabsFor } from '../deployment-tabs';
@@ -26,14 +20,13 @@ import { deploymentTabsFor } from '../deployment-tabs';
 @Component({
   selector: 'blcks-deployment-view',
   imports: [
-    RouterLink,
-    RouterLinkActive,
     RouterOutlet,
     PageHeader,
     EntityOverviewPanel,
     OverviewField,
     DeploymentDelete,
     RequestState,
+    TabNav,
   ],
   templateUrl: './deployment-view.html',
   // the tabs render in this component's outlet, so they read the deployment it loaded

@@ -73,11 +73,6 @@
           <h2 class="h6 mt-4">{{ t().services.connect.devices.title }}</h2>
           <p class="text-muted">{{ t().services.connect.devices.description }}</p>
 
-          <!-- A refused removal stands over the list rather than in its place: the devices were
-               read and are still what the reader came for. No control renders here, so a field
-               error belongs in the alert too. -->
-          <blcks-form-errors [errors]="removeErrors()" [includeFieldErrors]="true" />
-
           <!-- The devices are a read of their own, so they carry their own two states. -->
           <blcks-request-state
             [loading]="devicesLoading()"
@@ -114,9 +109,8 @@
                         <td class="text-end">
                           <button
                             type="button"
-                            class="btn btn-sm btn-secondary"
-                            [disabled]="removing() === device.id"
-                            (click)="remove(device)"
+                            class="btn btn-sm btn-outline-danger"
+                            (click)="askRemove(device)"
                           >
                             {{ t().services.connect.devices.remove }}
                           </button>
@@ -126,9 +120,6 @@
                   </tbody>
                 </table>
               </div>
-              <p class="text-muted small mt-2 mb-0">
-                {{ t().services.connect.devices.removeHint }}
-              </p>
             }
           </blcks-request-state>
         </blcks-environment-scope>
@@ -136,3 +127,34 @@
     }
   </blcks-request-state>
 </div>
+
+@if (pendingRemoval(); as device) {
+  <blcks-modal [title]="removeTitle()" [dismissible]="!removing()" (closed)="closeRemove()">
+    <p class="mb-0">{{ t().services.connect.devices.removeIntro }}</p>
+
+    <!-- A refused removal is answered where it was asked for: the list behind the dialog was read
+         and is still what the reader came for. No control renders here, so a field error belongs
+         in the alert too. -->
+    <div class="mt-3">
+      <blcks-form-errors [errors]="removeErrors()" [includeFieldErrors]="true" />
+    </div>
+
+    <ng-container ngProjectAs="[footer]">
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="removing()"
+        (click)="closeRemove()"
+      >
+        {{ t().common.cancel }}
+      </button>
+      <button type="button" class="btn btn-danger" [disabled]="removing()" (click)="remove()">
+        {{
+          removing()
+            ? t().services.connect.devices.removeSubmitting
+            : t().services.connect.devices.removeSubmit
+        }}
+      </button>
+    </ng-container>
+  </blcks-modal>
+}

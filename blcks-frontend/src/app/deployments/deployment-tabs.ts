@@ -1,7 +1,8 @@
 import { Type } from '@angular/core';
 
 import { DeploymentResponse } from '../api';
-import { type Messages } from '../i18n';
+import { type HelpText, type Messages } from '../i18n';
+import { type TabEntry } from '../shared';
 
 /**
  * One tab of a deployment's view: where it sits, what it is called, what renders it, and which
@@ -16,11 +17,13 @@ import { type Messages } from '../i18n';
  * other way round. What a tab depends on is asked in [appliesTo] alone, which keeps the condition
  * out of the shared template.
  */
-export interface DeploymentTabRegistration {
+export interface DeploymentTabRegistration extends TabEntry {
   /** The segment under `/deployments/:id`; also what the tab bar links to. */
   readonly path: string;
   /** The tab's name, read from the catalog rather than written here. */
   readonly label: (messages: Messages) => string;
+  /** What the help drawer says about the tab; every tab has one, so the bar never lacks it. */
+  readonly help: (messages: Messages) => HelpText;
   /** Loaded when the tab is opened, so a type's tab costs the others nothing. */
   readonly component: () => Promise<Type<unknown>>;
   /** Which deployments carry it; left out, every deployment does. */
@@ -44,6 +47,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     // how a page's content gets into the bucket of this rollout's environment
     path: 'publish',
     label: (messages) => messages.services.view.tab.publish,
+    help: (messages) => messages.deployments.view.tabHelp.publish,
     component: () =>
       import('./deployment-publish/deployment-publish-tab').then((m) => m.DeploymentPublishTab),
     appliesTo: (deployment) => deployment.service.type === PAGES,
@@ -51,12 +55,14 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     path: 'logs',
     label: (messages) => messages.deployments.view.tab.logs,
+    help: (messages) => messages.deployments.view.tabHelp.logs,
     component: () =>
       import('./deployment-logs/deployment-logs-tab').then((m) => m.DeploymentLogsTab),
   },
   {
     path: 'metrics',
     label: (messages) => messages.deployments.view.tab.metrics,
+    help: (messages) => messages.deployments.view.tabHelp.metrics,
     component: () =>
       import('./deployment-metrics/deployment-metrics-tab').then((m) => m.DeploymentMetricsTab),
     // a page owns no machine, and is read for the traffic of its environment instead
@@ -70,6 +76,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     // route is built for every entry, and two entries would claim the same path.
     path: 'endpoints',
     label: (messages) => messages.deployments.view.tab.endpoints,
+    help: (messages) => messages.deployments.view.tabHelp.endpoints,
     component: () =>
       import('./deployment-endpoints/deployment-endpoints-tab').then(
         (m) => m.DeploymentEndpointsTab,
@@ -83,6 +90,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     // the tunnel reaches something that listens on its machine alone, which these types do
     path: 'connect',
     label: (messages) => messages.services.view.tab.connect,
+    help: (messages) => messages.deployments.view.tabHelp.connect,
     component: () =>
       import('./deployment-connect/deployment-connect-tab').then((m) => m.DeploymentConnectTab),
     appliesTo: (deployment) => (ON_A_SERVER as readonly string[]).includes(deployment.service.type),
@@ -91,6 +99,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     // the repository is written by the machine of this one type, and read back off it
     path: 'backups',
     label: (messages) => messages.services.view.tab.backups,
+    help: (messages) => messages.deployments.view.tabHelp.backups,
     component: () =>
       import('./deployment-backups/deployment-backups-tab').then((m) => m.DeploymentBackupsTab),
     appliesTo: (deployment) => deployment.service.type === POSTGRESQL_STANDALONE,
@@ -99,6 +108,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     // only a type that can export what it holds has anything to put on the tab
     path: 'exports',
     label: (messages) => messages.deployments.view.tab.exports,
+    help: (messages) => messages.deployments.view.tabHelp.exports,
     component: () =>
       import('./deployment-exports/deployment-exports-tab').then((m) => m.DeploymentExportsTab),
     appliesTo: (deployment) => deployment.service.capabilities.supportsTakeout,
@@ -107,6 +117,7 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     // what blcks did to the rollout, which every rollout has whatever its type
     path: 'activity-log',
     label: (messages) => messages.deployments.view.tab.activityLog,
+    help: (messages) => messages.deployments.view.tabHelp.activityLog,
     component: () =>
       import('./deployment-activity-log/deployment-activity-log-tab').then(
         (m) => m.DeploymentActivityLogTab,

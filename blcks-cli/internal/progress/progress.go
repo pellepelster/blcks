@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -47,6 +48,12 @@ func IsTerminal(out io.Writer) bool {
 // A nil *Bar is a bar that draws nothing, and every method takes one. That is what a caller
 // without a terminal, or one told --no-progress, holds - so nothing has to be turned off
 // twice.
+//
+// Every method may be called from any goroutine, and [Bar.Add] and [Bar.Done] from two at
+// once. They are: net/http writes a request body on a goroutine of its own, so the reader
+// [Bar.Wrap] returns is read there while the command that started the upload is on its own
+// goroutine. A server that answers before the body is sent - which is what a refused upload
+// does - returns that command from Do while the write is still going.
 type Bar struct {
 	out   io.Writer
 	total int64
@@ -55,10 +62,17 @@ type Bar struct {
 	// now is swapped by tests, so a drawn line does not depend on how fast the test ran.
 	now func() time.Time
 
+	// mutex guards everything below, for the two goroutines described above.
+	mutex    sync.Mutex
 	done     int64
 	started  time.Time
 	lastDraw time.Time
 	drawn    bool
+
+	// finished is set by [Bar.Done]. A read still in flight must not draw another frame
+	// after the line was closed: that frame would land on top of whatever the command
+	// printed next, which is the error saying why the upload was refused.
+	finished bool
 }
 
 // New starts a bar for a transfer of [total] bytes, named [label].
@@ -88,6 +102,14 @@ func (b *Bar) Add(n int64) {
 		return
 	}
 
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+
+	// The line is closed, so there is nothing left to draw on.
+	if b.finished {
+		return
+	}
+
 	b.done += n
 	if b.done > b.total {
 		b.done = b.total
@@ -101,14 +123,26 @@ func (b *Bar) Add(n int64) {
 }
 
 // Done ends the line the bar has been rewriting, so what is printed next starts on its own.
-// It is safe to call whether the transfer finished or failed half way.
+// It is safe to call whether the transfer finished or failed half way, and more than once.
 func (b *Bar) Done() {
-	if b == nil || !b.drawn {
+	if b == nil {
 		return
 	}
-	fmt.Fprintln(b.out)
+
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+
+	if b.finished {
+		return
+	}
+	b.finished = true
+
+	if b.drawn {
+		fmt.Fprintln(b.out)
+	}
 }
 
+// draw rewrites the line. The caller holds [Bar.mutex].
 func (b *Bar) draw() {
 	b.lastDraw = b.now()
 	b.drawn = true

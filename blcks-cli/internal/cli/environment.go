@@ -39,6 +39,11 @@ func newEnvironmentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "environments",
 		Short: "Read the environments of this tenant",
+		Long: "Reads the environments a service can be rolled out into. An environment is\n" +
+			"named to other commands by its name (--env-name) or its resource id\n" +
+			"(--env-resource-id), both of which `list` prints.",
+		Example: "  blcks environments list\n" +
+			"  blcks environments get --name default --format json",
 	}
 	command.AddCommand(newEnvironmentListCommand(opts), newEnvironmentGetCommand(opts))
 	return command
@@ -48,7 +53,12 @@ func newEnvironmentListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List the environments of this tenant",
-		Args:  cobra.NoArgs,
+		Long: "Lists every environment of the tenant, one row each, with its resource id,\n" +
+			"status and health. In json it is an array of environment objects, empty when\n" +
+			"there are none.",
+		Example: "  blcks environments list\n" +
+			"  blcks environments list --format json | jq -r '.[].name'",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			session, err := newSession(opts)
 			if err != nil {
@@ -71,7 +81,11 @@ func newEnvironmentGetCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "get",
 		Short: "Show one environment",
-		Args:  cobra.NoArgs,
+		Long: "Shows one environment, named by --name or --resource-id, one of the two.\n" +
+			"Exit code 4 when the tenant has none by that name, with the names it has.",
+		Example: "  blcks environments get --name default\n" +
+			"  blcks environments get --resource-id d4n8r2w6y1jf --format json",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 

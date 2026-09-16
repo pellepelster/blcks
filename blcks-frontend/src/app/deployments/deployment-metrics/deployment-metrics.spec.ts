@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { DeploymentMetricsTab } from './deployment-metrics-tab';
 import { DeploymentStore } from '../deployment-store';
+import { TimeSeriesChart } from '../../shared/charts';
 
 const DEPLOYMENT = {
   id: 'dep-dev',
@@ -47,6 +49,8 @@ const METRICS = {
     { id: 'cpu', lines: [{ label: 'used', values: [10, 20] }] },
     { id: 'memory', lines: [{ label: 'used', values: [30, 40] }] },
   ],
+  // the rollout the tab is about, made ten seconds into the first bucket
+  markers: [{ id: 'dep-dev', resourceId: 'dep-dev', version: 3, at: '2026-08-09T10:00:10Z' }],
 };
 
 describe('DeploymentMetrics from a deployment', () => {
@@ -153,5 +157,53 @@ describe('DeploymentMetrics from a deployment', () => {
     httpTesting.expectOne(
       (req) => req.url.endsWith('/deployments/dep-dev/metrics') && req.params.get('range') === '1h',
     );
+  });
+
+  /**
+   * The line a chart draws is on a canvas, where no screen reader and no test can see it, so the
+   * rollouts of the window are named in html above the charts - and each one links to its own
+   * view, which is where a reader who wants to know what changed goes next.
+   */
+  it('names each rollout of the window above the charts and links to it', () => {
+    const el = render().nativeElement as HTMLElement;
+
+    const links = el.querySelectorAll<HTMLAnchorElement>('.metrics-markers a');
+    expect(links).toHaveLength(1);
+    expect(links[0].textContent).toBe('v3');
+    expect(links[0].getAttribute('href')).toBe('/deployments/dep-dev');
+  });
+
+  it('hands the rollouts to every chart, and a tooltip line for the bucket each fell in', () => {
+    const fixture = render();
+
+    const charts = fixture.debugElement
+      .queryAll(By.directive(TimeSeriesChart))
+      .map((chart) => chart.componentInstance as TimeSeriesChart);
+    expect(charts).toHaveLength(2);
+    for (const chart of charts) {
+      expect(chart.markers().map((marker) => marker.label)).toEqual(['v3']);
+      // ten seconds into the first bucket: that bucket's tooltip names it, the next one's does not
+      expect(chart.tooltipLines()!(0)).toEqual([expect.stringContaining('Deployed v3')]);
+      expect(chart.tooltipLines()!(1)).toEqual([]);
+    }
+  });
+
+  it('shows no marker row for a window nobody deployed in', () => {
+    const fixture = TestBed.createComponent(DeploymentMetricsTab);
+    fixture.detectChanges();
+    httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics/config'))
+      .flush(CONFIG);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne((req) => req.url.endsWith('/deployments/dep-dev/metrics'))
+      .flush({ ...METRICS, markers: [] });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.metrics-markers')).toBeNull();
+    expect(el.textContent).toContain('CPU used');
   });
 });

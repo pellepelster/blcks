@@ -15,7 +15,9 @@ import { BaseChartDirective, provideCharts } from 'ng2-charts';
 import {
   ChartInputs,
   TimeSeries,
+  TimeSeriesMarker,
   TimeSeriesStyle,
+  markersPlugin,
   toChartData,
   toChartOptions,
 } from './chart-config';
@@ -83,11 +85,22 @@ export class TimeSeriesChart {
   readonly tooltipLines = input<(index: number) => string[]>();
   /** How the legend reads a series; a level or a rate does not add up - see {@link SeriesSummary}. */
   readonly summary = input<SeriesSummary>('total');
+  /**
+   * Moments drawn as lines across the chart - the rollouts inside the window. One outside the
+   * window is left out. The canvas is all this draws; the caller names them in html beside the
+   * chart for a reader who cannot see it.
+   */
+  readonly markers = input<TimeSeriesMarker[]>([]);
 
   /** An area is a filled, stacked line; chart.js knows only the two types. */
   protected readonly chartType = computed<'bar' | 'line'>(() =>
     this.style() === 'bar' ? 'bar' : 'line',
   );
+
+  /** A fresh plugin per change of markers or grid: the plugin closes over where each one falls. */
+  protected readonly chartPlugins = computed(() => [
+    markersPlugin(this.markers(), this.buckets(), this.stepSeconds()),
+  ]);
 
   private readonly inputs = computed<ChartInputs>(() => ({
     buckets: this.buckets(),

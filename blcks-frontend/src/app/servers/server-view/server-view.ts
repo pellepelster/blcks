@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
@@ -9,8 +9,24 @@ import {
   formatMemory,
   OverviewField,
   RequestState,
+  type TabEntry,
+  TabNav,
 } from '../../shared';
 import { ServerStore } from '../server-store';
+
+/** The tabs of a server, matching the child routes in servers.routes.ts. */
+const SERVER_TABS: readonly TabEntry[] = [
+  {
+    path: 'sbom',
+    label: (messages) => messages.servers.view.tab.sbom,
+    help: (messages) => messages.servers.view.tabHelp.sbom,
+  },
+  {
+    path: 'activity-log',
+    label: (messages) => messages.servers.view.tab.activityLog,
+    help: (messages) => messages.servers.view.tabHelp.activityLog,
+  },
+];
 
 /**
  * A read-only shell for one server, like the domain view: title, what the server is, then a
@@ -26,15 +42,7 @@ import { ServerStore } from '../server-store';
  */
 @Component({
   selector: 'blcks-server-view',
-  imports: [
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-    PageHeader,
-    EntityOverviewPanel,
-    OverviewField,
-    RequestState,
-  ],
+  imports: [RouterOutlet, PageHeader, EntityOverviewPanel, OverviewField, RequestState, TabNav],
   templateUrl: './server-view.html',
   providers: [ServerStore],
 })
@@ -45,4 +53,6 @@ export class ServerView {
 
   protected readonly formatMemory = formatMemory;
   protected readonly formatDisk = formatDisk;
+
+  protected readonly tabs = SERVER_TABS;
 }

@@ -68,6 +68,17 @@ describe('ServiceConnect', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  function click(fixture: ReturnType<typeof render>, selector: string): void {
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(selector)!.click();
+    fixture.detectChanges();
+  }
+
+  /** The row's "Remove…" only opens the dialog; the dialog's "Remove" is what sends the request. */
+  function confirmRemove(fixture: ReturnType<typeof render>): void {
+    click(fixture, 'tbody tr td.text-end button');
+    click(fixture, '.modal-footer .btn-danger');
+  }
+
   it('shows the command to run', () => {
     const fixture = render();
 
@@ -163,14 +174,23 @@ describe('ServiceConnect', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('tbody tr td.text-end')).toBeNull();
   });
 
+  it('asks before a device is removed, and a cancelled ask sends nothing', () => {
+    const fixture = render();
+
+    click(fixture, 'tbody tr td.text-end button');
+
+    expect(text(fixture)).toContain('Remove pelle-laptop');
+    click(fixture, '.modal-footer .btn-secondary');
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.modal')).toBeNull();
+    httpTesting.expectNone((req) => req.url.endsWith('/connect/devices/device-1'));
+    expect(text(fixture)).toContain('pelle-laptop');
+  });
+
   it('removes a device and reloads the list', () => {
     const fixture = render();
 
-    const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'tbody tr td.text-end button',
-    );
-    remove!.click();
-    fixture.detectChanges();
+    confirmRemove(fixture);
 
     httpTesting.expectOne((req) => req.url.endsWith('/connect/devices/device-1')).flush(null);
     httpTesting.expectOne((req) => req.url.endsWith('/connect/devices')).flush(pageOf([]));
@@ -182,11 +202,7 @@ describe('ServiceConnect', () => {
   it("says why a removal was refused, in the backend's words, and keeps the list up", () => {
     const fixture = render();
 
-    const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'tbody tr td.text-end button',
-    );
-    remove!.click();
-    fixture.detectChanges();
+    confirmRemove(fixture);
 
     httpTesting
       .expectOne((req) => req.url.endsWith('/connect/devices/device-1'))
@@ -197,8 +213,9 @@ describe('ServiceConnect', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('The device is connected right now.');
-    // the read did not fail, so the devices stay on screen rather than being replaced by the
-    // message for a list that could not be loaded
+    // the dialog stays open with the answer, and the read did not fail, so the devices stay on
+    // screen rather than being replaced by the message for a list that could not be loaded
+    expect((fixture.nativeElement as HTMLElement).querySelector('.modal')).not.toBeNull();
     expect(text(fixture)).toContain('pelle-laptop');
     expect(text(fixture)).not.toContain('Could not load the devices');
   });
@@ -206,10 +223,7 @@ describe('ServiceConnect', () => {
   it('falls back to its own words when a refused removal carries no message', () => {
     const fixture = render();
 
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('tbody tr td.text-end button')!
-      .click();
-    fixture.detectChanges();
+    confirmRemove(fixture);
 
     httpTesting
       .expectOne((req) => req.url.endsWith('/connect/devices/device-1'))

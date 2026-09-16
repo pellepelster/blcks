@@ -75,26 +75,26 @@ func (b *fakeBackend) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 }
 
 // run executes the CLI against [backend] and answers what went to each stream.
+func run(t *testing.T, backend *fakeBackend, args ...string) (stdout string, stderr string, err error) {
+	t.Helper()
+	return runAs(t, backend, true, args...)
+}
+
+// runSignedOut is [run] on a machine that never signed in: its configuration directory holds
+// no token for the installation under test.
+func runSignedOut(t *testing.T, backend *fakeBackend, args ...string) (stdout string, stderr string, err error) {
+	t.Helper()
+	return runAs(t, backend, false, args...)
+}
+
+// runAs executes the CLI against [backend], having stored a session first when [signedIn].
 //
 // The installation is swapped rather than configured: which one the CLI reaches is deliberately
 // not a flag, so a test that wants its own server is what [resolveEnvironment] exists for.
-func run(t *testing.T, backend *fakeBackend, args ...string) (stdout string, stderr string, err error) {
+func runAs(t *testing.T, backend *fakeBackend, signedIn bool, args ...string) (stdout string, stderr string, err error) {
 	t.Helper()
 
-	server := httptest.NewServer(backend)
-	t.Cleanup(server.Close)
-
-	dir := config.At(t.TempDir())
-	token := config.Token{AccessToken: "an-access-token", Expires: time.Now().Add(time.Hour)}
-	if err := dir.SaveToken(server.URL, token); err != nil {
-		t.Fatal(err)
-	}
-
-	previous := resolveEnvironment
-	resolveEnvironment = func(string) (environment.Environment, error) {
-		return environment.Environment{Name: "under-test", APIURL: server.URL}, nil
-	}
-	t.Cleanup(func() { resolveEnvironment = previous })
+	dir := install(t, backend, signedIn)
 
 	var out, errOut bytes.Buffer
 	root := newRootCommand()
@@ -104,6 +104,31 @@ func run(t *testing.T, backend *fakeBackend, args ...string) (stdout string, std
 
 	err = root.ExecuteContext(context.Background())
 	return out.String(), errOut.String(), err
+}
+
+// install serves [backend] as the installation the CLI reaches for the rest of the test, and
+// answers a configuration directory that holds a session for it when [signedIn].
+func install(t *testing.T, backend *fakeBackend, signedIn bool) *config.Dir {
+	t.Helper()
+
+	server := httptest.NewServer(backend)
+	t.Cleanup(server.Close)
+
+	dir := config.At(t.TempDir())
+	if signedIn {
+		token := config.Token{AccessToken: "an-access-token", Expires: time.Now().Add(time.Hour)}
+		if err := dir.SaveToken(server.URL, token); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	previous := resolveEnvironment
+	resolveEnvironment = func(string) (environment.Environment, error) {
+		return environment.Environment{Name: "under-test", APIURL: server.URL}, nil
+	}
+	t.Cleanup(func() { resolveEnvironment = previous })
+
+	return dir
 }
 
 func anEnvironment(name, resourceID string) api.EnvironmentResponse {
@@ -915,5 +940,58 @@ func TestWaitForStopsOnlyOnce(t *testing.T) {
 
 	if lines := strings.Count(messages.String(), "\n"); lines != 1 {
 		t.Errorf("want the line said once, got %q", messages.String())
+	}
+}
+
+// A command run without a session says what to do about it, and says only that.
+//
+// The token source runs inside the bearer transport, so net/http wraps whatever it answers in
+// a *url.Error carrying the whole request url. That url holds the query the command built,
+// which is not something this repository prints, and it buries the one sentence worth reading.
+func TestASignedOutCommandSaysToSignInAndNamesNoURL(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{Items: []api.ServiceResponse{}, Total: 0}),
+	})
+
+	_, _, err := runSignedOut(t, backend, "services", "list")
+	if err == nil {
+		t.Fatal("a command run without a session should fail")
+	}
+
+	message := err.Error()
+
+	if !strings.Contains(message, "run `blcks auth login`") {
+		t.Errorf("the error should say what to do, got %q", message)
+	}
+	for _, forbidden := range []string{"http://", "?", "pageSize"} {
+		if strings.Contains(message, forbidden) {
+			t.Errorf("the error should not carry the request url, found %q in %q", forbidden, message)
+		}
+	}
+}
+
+// The same holds for the upload, which is the one call made by hand rather than through the
+// generated client and so has an error path of its own.
+func TestASignedOutUploadSaysToSignInAndNamesNoURL(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/services": static(api.PagedResponseServiceResponse{
+			Items: []api.ServiceResponse{aService("app", "aaaabbbbcccc", "java-spring")},
+			Total: 1,
+		}),
+	})
+
+	_, _, err := runSignedOut(t, backend,
+		"java-spring", "upload-artifact", anArchive(t, "app.jar"), "--name", "app")
+	if err == nil {
+		t.Fatal("an upload without a session should fail")
+	}
+
+	message := err.Error()
+
+	if !strings.Contains(message, "run `blcks auth login`") {
+		t.Errorf("the error should say what to do, got %q", message)
+	}
+	if strings.Contains(message, "http://") {
+		t.Errorf("the error should not carry the request url, got %q", message)
 	}
 }

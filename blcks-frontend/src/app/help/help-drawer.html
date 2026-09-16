@@ -1,0 +1,57 @@
+@if (help.open()) {
+  <!-- below the docking width the drawer lies over the content; the backdrop is the way out -->
+  <div class="help-backdrop" (click)="help.hide()"></div>
+  <aside
+    #panel
+    class="help-drawer"
+    role="complementary"
+    tabindex="-1"
+    [attr.aria-labelledby]="titleId"
+    data-help-drawer
+  >
+    <div class="help-drawer-header">
+      <h2 class="h6 mb-0" [id]="titleId">{{ t().common.help.title }}</h2>
+      <button
+        type="button"
+        class="btn-close"
+        [attr.aria-label]="t().common.help.closeLabel"
+        (click)="help.hide()"
+      ></button>
+    </div>
+
+    <div class="help-drawer-body">
+      @if (help.view(); as view) {
+        <p class="help-summary">{{ view.summary }}</p>
+        @for (paragraph of view.body ?? []; track $index) {
+          <p>{{ paragraph }}</p>
+        }
+      } @else if (!help.tab()) {
+        <p class="text-secondary mb-0">{{ t().common.help.none }}</p>
+      }
+
+      @if (help.tab(); as tab) {
+        @if (help.view()) {
+          <hr class="section-divider" />
+        }
+        <div class="label-mono mb-2">{{ tabHeading() }}</div>
+        <p class="help-summary">{{ tab.help.summary }}</p>
+        @for (paragraph of tab.help.body ?? []; track $index) {
+          <p>{{ paragraph }}</p>
+        }
+      }
+
+      @if (terms().length) {
+        <hr class="section-divider" />
+        <div class="label-mono mb-2">{{ t().common.help.terms }}</div>
+        <dl class="help-terms mb-0">
+          @for (term of terms(); track term.id) {
+            <dt>{{ term.title }}</dt>
+            <dd>{{ term.text }}</dd>
+          }
+        </dl>
+      }
+    </div>
+
+    <div class="help-drawer-footer text-secondary">{{ t().common.help.shortcut }}</div>
+  </aside>
+}

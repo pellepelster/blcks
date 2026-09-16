@@ -1,6 +1,24 @@
 <div class="page-header d-flex align-items-start justify-content-between">
   <div>
-    <h1 class="mb-1">{{ title() }}</h1>
+    <div class="d-flex align-items-center gap-2">
+      <h1 class="mb-1">{{ title() }}</h1>
+      <!-- the toggle opens the drawer in the shell; the glyph stays here, the words in the catalog -->
+      @if (help()) {
+        <button
+          type="button"
+          class="help-toggle"
+          [class.active]="context.open()"
+          [attr.aria-label]="
+            context.open() ? t().common.help.closeLabel : t().common.help.openLabel
+          "
+          [attr.aria-expanded]="context.open()"
+          (click)="context.toggle()"
+          data-help-toggle
+        >
+          ?
+        </button>
+      }
+    </div>
     <!-- a page whose heading says it all leaves this out rather than reserving a blank line -->
     @if (subtitle()) {
       <div class="page-subtitle">{{ subtitle() }}</div>

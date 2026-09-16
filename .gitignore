@@ -16,6 +16,11 @@ blcks-frontend/.angular/
 # static.<root domain>/cli, and the blcks_static ansible role installs them.
 /static/cli/
 
+# The java-spring example archive `mise run dev:examples:build` publishes for the
+# same host, served at static.<root domain>/java-spring-wuphf.zip. Build output of
+# contrib/examples/java-spring-wuphf, not tracked content.
+/static/java-spring-wuphf.zip
+
 # Generated OpenAPI clients (regenerated from the backend spec by `mise run dev:generate`)
 blcks-frontend/src/app/api/
 # Contents only, so the generator's own ignore file - which is what keeps the docs and

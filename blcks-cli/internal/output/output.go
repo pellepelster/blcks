@@ -124,6 +124,19 @@ func Entity(out io.Writer, format Format, entity any, fields []Field) error {
 	return nil
 }
 
+// Failure is what an error looks like in [JSON]: the message, and the exit code the process ends
+// with. It goes to stderr like every other error, so stdout stays the answer alone.
+type Failure struct {
+	Error string `json:"error"`
+	Exit  int    `json:"exit"`
+}
+
+// Error renders a failed command in [JSON]. The text form is printed by the caller, because it
+// is one line and the caller owns its prefix.
+func Error(errOut io.Writer, message string, exit int) error {
+	return writeJSON(errOut, Failure{Error: message, Exit: exit})
+}
+
 // writeJSON prints indented json with a closing newline, so the output is a text file and a
 // terminal does not run the next prompt into it.
 func writeJSON(out io.Writer, value any) error {

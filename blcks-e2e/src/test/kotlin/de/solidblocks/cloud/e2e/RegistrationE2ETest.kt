@@ -86,11 +86,16 @@ class RegistrationE2ETest {
             flows.approveDeviceLogin(context.newPage(), authorization.verificationUriComplete, email, password)
         }
 
-        val accessToken = cli.awaitAccessToken(authorization)
-        accessToken.shouldNotBeBlank()
+        val tokens = cli.awaitTokens(authorization)
+        tokens.accessToken.shouldNotBeBlank()
+
+        // the sign-in has to land in an offline session, which takes the client's scope, the
+        // user's default role and the realm agreeing; a plain refresh token would end with the
+        // console's session
+        tokens.refreshTokenType shouldBe "Offline"
 
         // and the half that broke: the api has to accept a token minted for the CLI's own client
-        cli.apiStatus("/api/v1/environments", accessToken) shouldBe 200
+        cli.apiStatus("/api/v1/environments", tokens.accessToken) shouldBe 200
     }
 
     @Test

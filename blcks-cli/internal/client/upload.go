@@ -79,7 +79,9 @@ func (u *Uploader) Upload(
 	// nobody asked for.
 	response, err := u.client.Do(request)
 	if err != nil {
-		return nil, nil, err
+		// Through [TransportError] for the reason [Error] is: a signed-out upload fails in
+		// the bearer transport, and net/http would otherwise bury that behind the url.
+		return nil, nil, TransportError(err)
 	}
 	defer response.Body.Close()
 

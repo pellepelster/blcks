@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.backend.deployment
 
+import de.solidblocks.base.entities.DeploymentId
+import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.backend.metrics.TimeSeriesGrid
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
@@ -32,13 +34,27 @@ data class DeploymentMetricsLine(
 )
 
 /**
+ * A rollout that fell inside the window: what the console draws as a marker across every chart.
+ * [at] is when the deployment was made - the moment the tenant asked for it, which is what a
+ * deployment records; the apply that follows takes a while and is not a single instant.
+ */
+data class DeploymentMetricsMarker(
+    val id: DeploymentId,
+    val resourceId: DeploymentResourceId,
+    val version: Int,
+    val at: Instant,
+)
+
+/**
  * The charts of one deployment over one window, on the grid every chart shares. [buckets] are
- * bucket starts aligned to the epoch, the same grid a page's metrics use.
+ * bucket starts aligned to the epoch, the same grid a page's metrics use. [markers] are the
+ * rollouts of the pair inside the window, oldest first.
  */
 data class DeploymentMetrics(
     val range: MetricsRange,
     val buckets: List<Instant>,
     val charts: List<DeploymentMetricsChart>,
+    val markers: List<DeploymentMetricsMarker> = emptyList(),
 )
 
 /**
@@ -58,6 +74,8 @@ class DeploymentMetricsService(
     // is registered beside
     @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
     @param:Lazy private val serviceService: ServiceService,
+    // lazy like the others: the deployment service reaches the registry too
+    @param:Lazy private val deploymentService: DeploymentService,
 ) {
     fun metrics(
         deployment: DeploymentEntity,
@@ -84,8 +102,33 @@ class DeploymentMetricsService(
 
         // the store answers a point per step from the start, so asked up to the last bucket's start
         // its points fall on the grid's buckets exactly; the grid's end is the exclusive one after
-        return DeploymentMetrics(range, buckets, definitions.map { it.execute(context, grid.start, buckets.last(), range.step, buckets) })
+        return DeploymentMetrics(
+            range,
+            buckets,
+            definitions.map { it.execute(context, grid.start, buckets.last(), range.step, buckets) },
+            markers(deployment, grid),
+        )
     }
+
+    /**
+     * The rollouts of this deployment's service into its environment that were made inside the
+     * window, oldest first, the deployment itself among them. The readings are the server's, and
+     * the server outlives a rollout, so a chart of this machine spans every deployment of the pair
+     * - and a step in a reading is explained by the rollout that made it.
+     *
+     * Read through the tenant's own permissions: what the console lists as the service's history
+     * is what it may see here.
+     */
+    private fun markers(
+        deployment: DeploymentEntity,
+        grid: TimeSeriesGrid,
+    ): List<DeploymentMetricsMarker> =
+        deploymentService
+            .list(deployment.service.id, ResourcePermissions.tenantPermissions(deployment.service.resourceGroup.tenant.name))
+            .filter { it.environment.id == deployment.environment.id }
+            .filter { it.created >= grid.start && it.created < grid.end }
+            .sortedBy { it.created }
+            .map { DeploymentMetricsMarker(it.id, it.resourceId, it.version, it.created) }
 
     /**
      * The charts this deployment's tab has: the machine's, then whatever its type adds for the

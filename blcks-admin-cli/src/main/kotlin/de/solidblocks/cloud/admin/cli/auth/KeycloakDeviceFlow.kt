@@ -45,13 +45,23 @@ class KeycloakDeviceFlow(
 ) {
     private val objectMapper = jacksonObjectMapper()
 
+    /**
+     * Asks for a device code. `offline_access` puts the refresh token into an offline session,
+     * which has lifetimes of its own and does not end with the browser's; without it the sign-in
+     * would last only as long as the console's.
+     */
     fun start(): DeviceAuthorization {
         val request =
             Request
                 .Builder()
                 .url("$serverUrl/realms/$realm/protocol/openid-connect/auth/device")
-                .post(FormBody.Builder().add("client_id", clientId).build())
-                .build()
+                .post(
+                    FormBody
+                        .Builder()
+                        .add("client_id", clientId)
+                        .add("scope", "openid offline_access")
+                        .build(),
+                ).build()
 
         httpClient.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()

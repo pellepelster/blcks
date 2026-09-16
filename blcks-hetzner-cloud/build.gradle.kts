@@ -12,4 +12,9 @@ dependencies {
     implementation("io.ktor:ktor-client-java:3.1.2")
     implementation("io.ktor:ktor-client-logging:3.1.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+    // the read cache; `api`, because its ticker is a parameter of HetznerApiCache
+    api(libs.caffeine)
+
+    // a mock transport, so the cache is tested without a token or a request to hetzner
+    testImplementation("io.ktor:ktor-client-mock:3.1.2")
 }

@@ -6,13 +6,27 @@ import java.time.Instant
 /**
  * What a deployment's server was doing over one window. Every chart is on [buckets], the start of
  * each, oldest first, on the grid a page's metrics share, so the view renders one axis for all of
- * them. [stepSeconds] is the bucket width, which picks the resolution of the labels.
+ * them. [stepSeconds] is the bucket width, which picks the resolution of the labels. [markers]
+ * are the rollouts made inside the window, oldest first; empty, never null, when there was none.
  */
 data class DeploymentMetricsResponse(
     val range: String,
     val stepSeconds: Long,
     val buckets: List<Instant>,
     val charts: List<DeploymentMetricsChartResponse>,
+    val markers: List<DeploymentMetricsMarkerResponse>,
+)
+
+/**
+ * A rollout of the same service into the same environment, made inside the window. The console
+ * draws it as a line across every chart, at [at], and names it by [version]; [id] is what a link
+ * to the deployment's own view names.
+ */
+data class DeploymentMetricsMarkerResponse(
+    val id: String,
+    val resourceId: String,
+    val version: Int,
+    val at: Instant,
 )
 
 /**
@@ -43,4 +57,5 @@ fun DeploymentMetrics.toResponse() =
                     chart.lines.map { DeploymentMetricsLineResponse(it.label, it.values) },
                 )
             },
+        markers = markers.map { DeploymentMetricsMarkerResponse(it.id.uuid.toString(), it.resourceId.id, it.version, it.at) },
     )

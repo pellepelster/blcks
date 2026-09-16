@@ -21,6 +21,7 @@ import de.solidblocks.base.entities.ServiceResourceId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.cloud.backend.deployment.model.toResponse
 import de.solidblocks.cloud.backend.metrics.MetricsRange
 import de.solidblocks.cloud.controller.service.ServiceManager
 import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
@@ -70,7 +71,10 @@ class DeploymentMetricsServiceTest {
 
     private val serviceService = mock(ServiceService::class.java)
 
-    private val service = DeploymentMetricsService(manager, registry, serviceService)
+    /** Answers no rollouts unless a test lists some: a window without a marker is the usual one. */
+    private val deploymentService = mock(DeploymentService::class.java)
+
+    private val service = DeploymentMetricsService(manager, registry, serviceService, deploymentService)
 
     @Test
     fun `every chart is asked for on the window the range describes`() {
@@ -336,6 +340,92 @@ class DeploymentMetricsServiceTest {
         metrics.buckets.size shouldBe MetricsRange.LAST_7_DAYS.buckets
         verify(manager, never()).queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())
     }
+
+    /**
+     * The readings are the server's, and the server outlives a rollout, so a chart of this machine
+     * spans every deployment of the pair: each one made inside the window is a marker, the
+     * deployment the tab is about included, in the order they were made.
+     */
+    @Test
+    fun `every rollout of the pair made inside the window is a marker, oldest first`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+        val current = deployment().copy(version = 3, created = NOW.minus(Duration.ofHours(2)))
+        val earlier = rollout(current, version = 2, created = NOW.minus(Duration.ofHours(20)))
+        val later = rollout(current, version = 4, created = NOW.minus(Duration.ofMinutes(5)))
+        `when`(deploymentService.list(anyServiceId(), anyPermissions())).thenReturn(listOf(later, earlier, current))
+
+        val markers = service.metrics(current, MetricsRange.LAST_24_HOURS, NOW).markers
+
+        markers.map { it.version } shouldBe listOf(2, 3, 4)
+        markers.map { it.id } shouldBe listOf(earlier.id, current.id, later.id)
+        markers[1].resourceId shouldBe current.resourceId
+        markers[1].at shouldBe current.created
+    }
+
+    /**
+     * A rollout before the window's first bucket has nothing on the chart to mark, and one into
+     * another environment ran on another machine: neither explains a reading here.
+     */
+    @Test
+    fun `a rollout before the window, or into another environment, is no marker`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+        val current = deployment().copy(created = NOW.minus(Duration.ofHours(1)))
+        val beforeWindow = rollout(current, version = 0, created = NOW.minus(Duration.ofDays(2)))
+        val elsewhere =
+            rollout(current, version = 2, created = NOW.minus(Duration.ofMinutes(30))).copy(
+                environment =
+                    EnvironmentEntityReference(
+                        EnvironmentId(UUID.randomUUID()),
+                        EnvironmentResourceId("env000000002"),
+                        EnvironmentName("staging"),
+                        current.environment.tenant,
+                        LogsProjectId(8),
+                    ),
+            )
+        `when`(deploymentService.list(anyServiceId(), anyPermissions())).thenReturn(listOf(beforeWindow, current, elsewhere))
+
+        val markers = service.metrics(current, MetricsRange.LAST_24_HOURS, NOW).markers
+
+        markers.map { it.id } shouldBe listOf(current.id)
+    }
+
+    /** A window nobody deployed in answers an empty list, which the console draws as no line at all. */
+    @Test
+    fun `a window without a rollout carries no marker`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+        val current = deployment().copy(created = NOW.minus(Duration.ofDays(3)))
+        `when`(deploymentService.list(anyServiceId(), anyPermissions())).thenReturn(listOf(current))
+
+        service.metrics(current, MetricsRange.LAST_24_HOURS, NOW).markers.shouldBeEmpty()
+    }
+
+    @Test
+    fun `the response names a marker by its ids, version and moment`() {
+        `when`(manager.queryRange(anyString(), anyInstant(), anyInstant(), anyDuration())).thenReturn(emptyList())
+        val current = deployment().copy(version = 5, created = NOW.minus(Duration.ofHours(1)))
+        `when`(deploymentService.list(anyServiceId(), anyPermissions())).thenReturn(listOf(current))
+
+        val response = service.metrics(current, MetricsRange.LAST_24_HOURS, NOW).toResponse()
+
+        response.markers shouldHaveSize 1
+        response.markers.single().id shouldBe current.id.uuid.toString()
+        response.markers.single().resourceId shouldBe current.resourceId.id
+        response.markers.single().version shouldBe 5
+        response.markers.single().at shouldBe current.created
+    }
+
+    /** Another rollout of the same pair: same service and environment, its own id. */
+    private fun rollout(
+        of: DeploymentEntity,
+        version: Int,
+        created: Instant,
+    ): DeploymentEntity =
+        of.copy(
+            id = DeploymentId(UUID.randomUUID()),
+            resourceId = DeploymentResourceId("dep00000000$version"),
+            version = version,
+            created = created,
+        )
 
     /**
      * A type can report something only when the deployment was set up for it, so the charts are

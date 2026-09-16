@@ -43,3 +43,4 @@ export {
   type MetricsWindow,
 } from './metrics-window-picker/metrics-window-picker';
 export { stepNav, type StepNav } from './step-nav';
+export { TabNav, type TabEntry } from './tab-nav/tab-nav';

@@ -5,7 +5,11 @@
     [errorText]="t().servers.view.errorText"
   >
     @if (server.value(); as s) {
-      <blcks-page-header [title]="s.name" [subtitle]="t().servers.view.subtitle" />
+      <blcks-page-header
+        [title]="s.name"
+        [subtitle]="t().servers.view.subtitle"
+        [help]="t().servers.view.help"
+      />
 
       <blcks-entity-overview-panel
         [name]="s.name"
@@ -26,14 +30,8 @@
         <blcks-overview-field [label]="t().servers.list.column.disk" [value]="formatDisk(s)" />
       </blcks-entity-overview-panel>
 
-      <nav class="nav nav-underline tab-nav">
-        <a class="nav-link" routerLink="sbom" routerLinkActive="active">{{
-          t().servers.view.tab.sbom
-        }}</a>
-        <a class="nav-link" routerLink="activity-log" routerLinkActive="active">{{
-          t().servers.view.tab.activityLog
-        }}</a>
-      </nav>
+      <!-- the tabs match the child routes in servers.routes.ts -->
+      <blcks-tab-nav [tabs]="tabs" />
     }
   </blcks-request-state>
 </div>

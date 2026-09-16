@@ -78,4 +78,8 @@ export const storyRoutes: Routes = [
     path: 'stories/i18n',
     loadComponent: () => import('./i18n-stories').then((m) => m.I18nStories),
   },
+  {
+    path: 'stories/help',
+    loadComponent: () => import('./help-stories').then((m) => m.HelpStories),
+  },
 ];

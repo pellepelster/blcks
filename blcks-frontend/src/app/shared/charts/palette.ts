@@ -42,3 +42,9 @@ export const SERIES_COLORS = [CHART_ACCENT, '#4a90d9', '#c9a300', '#e0604f'];
 
 /** A part of a named set that the palettes do not name. */
 export const UNKNOWN_PART_COLOR = '#6b6b6b';
+
+/**
+ * The line a marker draws across a chart. Not a series colour, so a rollout never reads as a
+ * reading: a dark warm grey that sits on the card surface and off every hue of the palette.
+ */
+export const CHART_MARKER = '#4a4238';

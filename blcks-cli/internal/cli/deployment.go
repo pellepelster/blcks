@@ -85,6 +85,11 @@ func newDeploymentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "deployments",
 		Short: "Read the deployments of this tenant",
+		Long: "Reads the rollouts: each is one version of one service in one environment,\n" +
+			"with the status of the machine it went onto. `services deploy` makes one;\n" +
+			"`deployments get` is what says whether it is running.",
+		Example: "  blcks deployments list --active\n" +
+			"  blcks deployments get --service-name app --env-name default --format json",
 	}
 	command.AddCommand(newDeploymentListCommand(opts), newDeploymentGetCommand(opts))
 	return command
@@ -97,7 +102,13 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 		Use:   "list",
 		Short: "List the deployments of this tenant",
 		Long: "Lists every rollout, newest first: the history, superseded rollouts included.\n" +
-			"Pass --active to keep only what each service runs now.",
+			"Pass --active to keep only what each service runs now, and --service-name or\n" +
+			"--env-name (or their --*-resource-id forms) to keep one service or one\n" +
+			"environment. In json it is an array of deployment objects, empty when nothing\n" +
+			"matches.",
+		Example: "  blcks deployments list\n" +
+			"  blcks deployments list --active --service-name app\n" +
+			"  blcks deployments list --env-name default --format json | jq -r '.[] | .resourceId'",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -152,7 +163,13 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 		Short: "Show one deployment",
 		Long: "Shows one rollout. A deployment has no name, so it is named either by its resource\n" +
 			"id, or by the service and the environment that hold it. Without --version that is\n" +
-			"the rollout the service runs now.",
+			"the rollout the service runs now.\n\n" +
+			"The status and health fields say whether the rollout is running; after a\n" +
+			"`services deploy`, poll this until they do. Exit code 4 when there is no such\n" +
+			"deployment, service, environment or version.",
+		Example: "  blcks deployments get --service-name app --env-name default\n" +
+			"  blcks deployments get --service-name app --env-name default --version 3\n" +
+			"  blcks deployments get --resource-id d4n8r2w6y1jf --format json | jq -r .status",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -288,8 +305,8 @@ func resolveDeploymentID(ctx context.Context, session *session, want deploymentS
 	// Named by what was typed rather than by the ids they were resolved to, so the reader sees
 	// what they asked for.
 	if want.version != 0 {
-		return "", fmt.Errorf("service %q has no version %d in the environment with %s",
+		return "", notFound("service %q has no version %d in the environment with %s",
 			service.Name, want.version, want.environment)
 	}
-	return "", fmt.Errorf("service %q runs nothing in the environment with %s", service.Name, want.environment)
+	return "", notFound("service %q runs nothing in the environment with %s", service.Name, want.environment)
 }

@@ -41,12 +41,15 @@ func (c Config) httpClient() *http.Client {
 	return http.DefaultClient
 }
 
-// Endpoints are the two the device grant needs, as the provider's discovery document
-// names them. Reading them rather than building them by hand keeps this working against
-// any OIDC provider, and against a keycloak that moves its paths.
+// Endpoints are the ones the device grant and the sign-out need, as the provider's
+// discovery document names them. Reading them rather than building them by hand keeps
+// this working against any OIDC provider, and against a keycloak that moves its paths.
 type Endpoints struct {
 	DeviceAuthorization string `json:"device_authorization_endpoint"`
 	Token               string `json:"token_endpoint"`
+	// Revocation (RFC 7009) is optional in a discovery document; empty means the
+	// provider offers none, and a sign-out then only forgets the session locally.
+	Revocation string `json:"revocation_endpoint"`
 }
 
 func Discover(ctx context.Context, cfg Config) (Endpoints, error) {
@@ -204,6 +207,23 @@ func Refresh(ctx context.Context, cfg Config, endpoints Endpoints, refreshToken 
 	return token, nil
 }
 
+// Revoke ends the session behind a refresh token at the provider (RFC 7009), so that a
+// sign-out is more than forgetting the token: an offline session outlives the browser's
+// and would otherwise stay open until it idles out. A provider that advertises no
+// revocation endpoint is left alone.
+func Revoke(ctx context.Context, cfg Config, endpoints Endpoints, refreshToken string) error {
+	if endpoints.Revocation == "" {
+		return nil
+	}
+
+	form := url.Values{}
+	form.Set("token", refreshToken)
+	form.Set("token_type_hint", "refresh_token")
+	form.Set("client_id", cfg.ClientID)
+
+	return postForm(ctx, cfg, endpoints.Revocation, form, nil)
+}
+
 // Error is what the provider says went wrong, in the shape RFC 6749 defines.
 type Error struct {
 	Code        string `json:"error"`
@@ -251,6 +271,10 @@ func postForm(ctx context.Context, cfg Config, endpoint string, form url.Values,
 		return fmt.Errorf("%s answered %s: %s", endpoint, response.Status, strings.TrimSpace(string(body)))
 	}
 
+	// A revocation answers with an empty body, and nil says the caller wants nothing back.
+	if into == nil {
+		return nil
+	}
 	if err := json.Unmarshal(body, into); err != nil {
 		return fmt.Errorf("decoding the answer from %s: %w", endpoint, err)
 	}

@@ -160,6 +160,11 @@ it; do not set this variable on a deployed environment.
 
 Do not change the value of an existing version. The rows and backups that use it then
 become unreadable.
+`static/java-spring-wuphf.zip` holds the archive of the java-spring example in
+[`contrib/examples/java-spring-wuphf`](../contrib/examples/java-spring-wuphf), served at
+`static.<zone>/java-spring-wuphf.zip`. A person uploads it to a java-spring service to
+try one. It is build output too: `mise dev:examples:build` writes it, and the same two
+playbook tasks run that task first.
 
 ## Backups
 

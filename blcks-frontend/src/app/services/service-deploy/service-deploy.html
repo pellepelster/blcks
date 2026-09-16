@@ -36,12 +36,13 @@
   } @else {
     @for (choice of choices(); track choice.environmentId) {
       <li>
-        <!-- An environment already on this version is shown and withdrawn: the backend
-               refuses redeploying it, and hiding it would leave the reader looking for it. -->
+        <!-- An environment already on this version, or one the service is being undeployed
+               from, is shown and withdrawn: the backend refuses deploying there, and hiding it
+               would leave the reader looking for it. -->
         <button
           type="button"
           class="dropdown-item d-flex align-items-center justify-content-between gap-3"
-          [disabled]="choice.action === 'up-to-date'"
+          [disabled]="isWithdrawn(choice)"
           (click)="choose(choice)"
         >
           <span>{{ choice.environmentName }}</span>

@@ -1,13 +1,15 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
+  DeploymentMetricsMarkerResponse,
   DeploymentMetricsResponse,
   DeploymentsControllerService,
   ServiceMetricsChartResponse,
   ServiceMetricsConfigResponse,
 } from '../../api';
-import { Translations } from '../../i18n';
-import { MetricsWindowPicker } from '../../shared';
+import { Translations, interpolate } from '../../i18n';
+import { LocalDateTimePipe, MetricsWindowPicker } from '../../shared';
 import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
 import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { formatBytes, formatCount, formatPercent, loadOn, RequestState } from '../../shared';
@@ -17,8 +19,10 @@ import {
   SERIES_COLORS,
   TimeSeries,
   TimeSeriesChart,
+  TimeSeriesMarker,
   TimeSeriesStyle,
   UNKNOWN_PART_COLOR,
+  markerIndex,
 } from '../../shared/charts';
 
 /** The ids the backend gives the machine's own charts whose lines are a fixed set of parts. */
@@ -86,6 +90,18 @@ export type MetricsSource =
   | { readonly kind: 'deployment'; readonly deploymentId: string }
   | { readonly kind: 'service'; readonly serviceId: string };
 
+/**
+ * A rollout inside the window, as the row above the charts lists it: the deployment it links to,
+ * the version it rolled out and when. The charts draw the same moment as a line.
+ */
+export interface MetricsMarker {
+  deploymentId: string;
+  version: number;
+  at: string;
+  /** What the line on the chart is captioned with; see {@link TimeSeriesMarker}. */
+  label: string;
+}
+
 /** One chart as the view renders it: its title, its lines and how a value reads. */
 export interface MetricsChart {
   id: string;
@@ -112,7 +128,14 @@ export interface MetricsChart {
  */
 @Component({
   selector: 'blcks-deployment-metrics',
-  imports: [EnvironmentScope, MetricsWindowPicker, RequestState, TimeSeriesChart],
+  imports: [
+    EnvironmentScope,
+    LocalDateTimePipe,
+    MetricsWindowPicker,
+    RequestState,
+    RouterLink,
+    TimeSeriesChart,
+  ],
   templateUrl: './deployment-metrics.html',
 })
 export class DeploymentMetrics implements OnInit {
@@ -180,6 +203,53 @@ export class DeploymentMetrics implements OnInit {
         readings?.charts.find((answered) => answered.id === chart.id)?.lines ?? [],
       ),
     );
+  });
+
+  /**
+   * The rollouts made inside the window, oldest first, as the backend listed them. Drawn as a
+   * line across every chart, and named in the row above them, which is what a reader who cannot
+   * see the canvas gets.
+   */
+  protected readonly markers = computed<MetricsMarker[]>(() =>
+    (this.metrics()?.markers ?? []).map((marker) => this.toMarker(marker)),
+  );
+
+  /** The same moments, in the shape the chart draws. */
+  protected readonly chartMarkers = computed<TimeSeriesMarker[]>(() =>
+    this.markers().map((marker) => ({
+      key: marker.deploymentId,
+      at: marker.at,
+      label: marker.label,
+    })),
+  );
+
+  /**
+   * What the tooltip of a bucket adds: the rollouts that landed in it. A line on the canvas is
+   * easy to miss under a cursor, and the moment of a rollout is what a reader hovering a step in
+   * a reading asks about.
+   */
+  protected readonly tooltipLines = computed(() => {
+    const answered = this.metrics();
+    const markers = this.markers();
+    if (!answered || markers.length === 0) {
+      return undefined;
+    }
+    const byBucket = new Map<number, string[]>();
+    for (const marker of markers) {
+      const index = markerIndex(
+        { key: marker.deploymentId, at: marker.at, label: marker.label },
+        answered.buckets,
+        answered.stepSeconds,
+      );
+      if (index === null) {
+        continue;
+      }
+      // the index names the bucket a moment falls in: a column is centred on its index, and
+      // the moment sits half a column to the left of that centre
+      const bucket = Math.floor(index + 0.5);
+      byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), this.tooltipLine(marker)]);
+    }
+    return (index: number) => byBucket.get(index) ?? [];
   });
 
   constructor() {
@@ -298,6 +368,25 @@ export class DeploymentMetrics implements OnInit {
       // spare. Left off elsewhere, so a quiet window still fills its chart.
       max: chart.style === 'area' && chart.unit === 'percent' ? FULL_PERCENT : undefined,
     };
+  }
+
+  private toMarker(marker: DeploymentMetricsMarkerResponse): MetricsMarker {
+    return {
+      deploymentId: marker.id,
+      version: marker.version,
+      at: marker.at,
+      label: interpolate(this.t().services.metrics.markers.label, { version: marker.version }),
+    };
+  }
+
+  private tooltipLine(marker: MetricsMarker): string {
+    return interpolate(this.t().services.metrics.markers.tooltip, {
+      version: marker.version,
+      time: new Date(marker.at).toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    });
   }
 
   /**

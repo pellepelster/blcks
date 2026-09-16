@@ -2,11 +2,13 @@ package de.solidblocks.cloud.e2e
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.net.URI
+import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
+import java.util.Base64
 
 /** What the provider hands back to start a device sign-in: a code, and where to approve it. */
 data class DeviceAuthorization(
@@ -14,6 +16,18 @@ data class DeviceAuthorization(
     val userCode: String,
     val verificationUriComplete: String,
 )
+
+/** What an approved device sign-in yields: the token for the api, and the one that renews it. */
+data class DeviceTokens(
+    val accessToken: String,
+    val refreshToken: String,
+) {
+    /** The `typ` claim of the refresh token: `Offline` for an offline session, `Refresh` otherwise. */
+    val refreshTokenType: String
+        get() = claims(refreshToken).path("typ").asText()
+
+    private fun claims(jwt: String) = ObjectMapper().readTree(Base64.getUrlDecoder().decode(jwt.split(".")[1]))
+}
 
 /**
  * The OAuth 2.0 device authorization grant `blcks auth login` performs, driven from the test.
@@ -40,9 +54,12 @@ class CliLogin(
         )
     }
 
-    /** Asks for a device code, the way the CLI does when `blcks auth login` starts. */
+    /**
+     * Asks for a device code, the way the CLI does when `blcks auth login` starts: with
+     * `offline_access`, so the sign-in lands in an offline session and outlives the console's.
+     */
     fun authorize(): DeviceAuthorization {
-        val response = postForm(endpoints.device, mapOf("client_id" to clientId, "scope" to "openid"))
+        val response = postForm(endpoints.device, mapOf("client_id" to clientId, "scope" to "openid offline_access"))
         val body = mapper.readTree(response.body())
 
         check(response.statusCode() == 200) {
@@ -58,13 +75,13 @@ class CliLogin(
     }
 
     /**
-     * Polls the token endpoint until the sign-in is approved, and returns the access token.
+     * Polls the token endpoint until the sign-in is approved, and returns the tokens.
      * `authorization_pending` is the answer while nobody has approved, so it keeps the loop going.
      */
-    fun awaitAccessToken(
+    fun awaitTokens(
         authorization: DeviceAuthorization,
         timeout: Duration = Duration.ofSeconds(60),
-    ): String {
+    ): DeviceTokens {
         val deadline = Instant.now().plus(timeout)
 
         while (Instant.now().isBefore(deadline)) {
@@ -80,7 +97,10 @@ class CliLogin(
 
             val body = mapper.readTree(response.body())
             if (response.statusCode() == 200) {
-                return body.path("access_token").asText()
+                return DeviceTokens(
+                    accessToken = body.path("access_token").asText(),
+                    refreshToken = body.path("refresh_token").asText(),
+                )
             }
 
             val error = body.path("error").asText()
@@ -120,7 +140,7 @@ class CliLogin(
         url: String,
         form: Map<String, String>,
     ): HttpResponse<String> {
-        val body = form.entries.joinToString("&") { "${it.key}=${it.value}" }
+        val body = form.entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, Charsets.UTF_8)}" }
         val request =
             HttpRequest
                 .newBuilder(URI.create(url))

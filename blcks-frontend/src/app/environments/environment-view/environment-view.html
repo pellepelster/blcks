@@ -5,7 +5,11 @@
     [errorText]="t().environments.view.errorText"
   >
     @if (environment.value(); as e) {
-      <blcks-page-header [title]="e.name" [subtitle]="t().environments.view.subtitle" />
+      <blcks-page-header
+        [title]="e.name"
+        [subtitle]="t().environments.view.subtitle"
+        [help]="t().environments.view.help"
+      />
 
       <blcks-entity-overview-panel
         [name]="e.name"
@@ -16,11 +20,8 @@
         [health]="e.health"
       />
 
-      <nav class="nav nav-underline tab-nav">
-        <a class="nav-link" routerLink="active-deployments" routerLinkActive="active">{{
-          t().environments.view.tab.activeDeployments
-        }}</a>
-      </nav>
+      <!-- the tabs match the child routes in environments.routes.ts -->
+      <blcks-tab-nav [tabs]="tabs" />
     }
   </blcks-request-state>
 </div>

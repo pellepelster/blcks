@@ -1,11 +1,38 @@
-<label [for]="for()" class="form-label">
-  {{ label() }}
-  @if (required()) {
-    <span class="text-danger" aria-hidden="true">&nbsp;*</span>
+<div class="form-label d-flex align-items-center gap-2">
+  <label [for]="for()" class="mb-0">
+    {{ label() }}
+    @if (required()) {
+      <span class="text-danger" aria-hidden="true">&nbsp;*</span>
+    }
+  </label>
+  <!-- the glyph stays here; the words are in the catalog -->
+  @if (help()) {
+    <button
+      type="button"
+      class="help-toggle help-toggle-sm"
+      [class.active]="helpOpen()"
+      [attr.aria-label]="helpToggleLabel()"
+      [attr.aria-expanded]="helpOpen()"
+      [attr.aria-controls]="helpId()"
+      (click)="toggleHelp()"
+      data-field-help-toggle
+    >
+      ?
+    </button>
   }
-</label>
+</div>
 @if (description()) {
-  <div class="form-text mt-0 mb-1">{{ description() }}</div>
+  <div class="form-text mt-0 mb-1" [id]="descriptionId()">{{ description() }}</div>
+}
+@if (help(); as help) {
+  @if (helpOpen()) {
+    <div class="form-text field-help" [id]="helpId()" data-field-help>
+      <p class="fw-semibold">{{ help.summary }}</p>
+      @for (paragraph of help.body ?? []; track $index) {
+        <p>{{ paragraph }}</p>
+      }
+    </div>
+  }
 }
 
 <ng-content />

@@ -159,6 +159,20 @@ carries the action out, or states the plan it would carry out.
 The theme carries bootstrap's dropdown layer but no popper, so a menu is opened by the component
 and placed by css.
 
+## A moment on a chart is drawn on the canvas and named in html
+
+A metrics tab marks each rollout made inside the window with a dashed line across every chart, the
+rollout marker of the glossary. The line is drawn by an inline chart.js plugin in
+`shared/charts/chart-config.ts`, on the same grid every chart of the tab shares.
+
+| Rule                       | Detail                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| the html twin is required  | a canvas line is invisible to a screen reader and to a test; the tab names each marker in a row above the charts, with a link  |
+| the tooltip names it too   | the bucket a rollout fell in adds a line to its tooltip, so a reader hovering a step in a reading is told what made it         |
+| outside the window is gone | a moment before the first bucket or after the last one is dropped, never clamped onto the edge of the chart                     |
+| no dependency              | the plugin is forty lines; the annotation plugin would bring a bundle for the rest                                              |
+| not a series colour        | a marker draws in `CHART_MARKER`, off every hue of the palette, so a rollout never reads as a reading                          |
+
 ## A view's tabs are registered, not written into its template
 
 Which tabs a deployment's view carries depends on the type it rolled out, and which tabs a
@@ -166,9 +180,14 @@ service's view carries depends on its type and on what it can do. They are regis
 each, `deployment-tabs.ts` and `service-tabs.ts`, and both the tab bar and the child routes are
 built from it, so a tab cannot exist in the bar without a route or the other way round.
 
+Every bar is `blcks-tab-nav`: it draws the links and declares the active tab's help to the drawer.
+A domain, an environment and a server carry a fixed set of tabs; their views hold a `TabEntry`
+list beside the routes that match it, and pass that list to the same bar.
+
 | Rule                             | Detail                                                                                                                                 |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | one list                         | the bar loops over it, the routes map over it; a condition in the shared template is the thing this replaces                           |
+| every tab has help               | `help` names a catalog entry the way `label` does; the type makes it required, so a tab without one does not compile                   |
 | `appliesTo` asks once            | a capability for a tab that depends on what the backend can do, the service type for a tab that renders that type's own                 |
 | lazily loaded                    | a type's tab costs the deployments that do not carry it nothing                                                                        |
 | the label comes from the catalog | a registration names a message, never a literal                                                                                        |
@@ -176,6 +195,31 @@ built from it, so a tab cannot exist in the bar without a route or the other way
 | two gates, two moments           | a service tab gated on `types` is in the bar before the read lands, so a failed read can be left through it; one gated on a capability waits |
 | one component per tab            | a tab two types render differently is one registration whose component switches on the type, because a route is built per entry         |
 | a counterpart on the deployment  | every service tab that picks an environment has one in `deployment-tabs.ts`, with the environment named rather than picked              |
+
+## Help is asked for, never shown
+
+A page explains itself only when a reader asks. The help is a message like every other console
+text: it lives in the catalog under the feature's `view.help`, `view.tabHelp` and `add.help`, and
+renders in one drawer at the right edge of the shell, closed by default. Nothing sits between the
+header and the tabs, so a view keeps its layout whether the help is open or not.
+
+| Rule                                | Detail                                                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| one drawer                          | `blcks-help-drawer` in the app shell; a page declares its help to `HelpContext` and never renders it                                         |
+| a view declares through its header  | `[help]` on `blcks-page-header` draws the `?` beside the title and sets the context; a header without help draws nothing and declares nothing |
+| a tab declares through the bar      | `help` on the registration or the `TabEntry`; `blcks-tab-nav` sets the active tab's section and clears it when the view leaves               |
+| a field explains itself in place    | `[help]` on a control opens a block under the label from its own `?`; it does not go through the drawer, because the reader's eye is on the field |
+| the description stays               | one line, always visible, with the id `<for>-description` a control names in `aria-describedby`; `help` is for what one line cannot say      |
+| the words are a `HelpText`          | a summary, paragraphs and glossary terms, wrapped in `help()` in the catalog; a term comes from `common.glossary`, so it cannot lack a definition |
+| it opens when needed                | the `?` key on a page that declared help, and the **Help** link in the "deployed nowhere" sentence of `blcks-environment-scope`               |
+| the reader's choice is kept         | one flag in local storage; the drawer stays open across views for a reader who keeps it open, and closed for everyone else                   |
+| docked or over                      | above the xl breakpoint the drawer is a column beside the content; below it lies over the content with a backdrop, and Escape closes it      |
+| never a `title`                     | a title attribute reaches no touch screen and no keyboard                                                                                    |
+| reviewed as one set                 | `/stories/help` renders every help text in both locales, beside a live header and a live field                                               |
+
+Help says why a thing exists, what it changes and what cannot be undone. It never repeats the
+subtitle or what the screen already says. A service configuration option keeps its server-sent
+`description`; a `help` on it is a follow-up that needs the controller to send it.
 
 ## A tab that reads an environment says when there is none
 
@@ -310,6 +354,11 @@ reset on a filter change, the `serviceTypeLabel` pipe and the `-` for an empty v
 state, a panel one view has and its neighbour does not. Check the overview panel, the store on the
 component, the chrome that stays up when the entity fails, the registered tabs, the shared pickers,
 the sentence for no environment, the hidden secret and the editor's return route.
+
+**Help.** Every entity view passes `[help]` to its header and every tab names one; a field whose
+description grew past one line is a field that wants `help`. Look for a help text that repeats the
+subtitle, names a term `common.glossary` does not define, or describes an action the screen does
+not offer.
 
 **Spacings** Compare used spacings across all views and lists for inconsistent usage or widths
 

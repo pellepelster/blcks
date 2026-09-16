@@ -17,6 +17,10 @@ blcks environments list
 blcks connect postgres-1
 ```
 
+Each command has a `--help` that says what it does, which flags it takes, what it changes,
+and shows examples. `blcks auth whoami` says whether this machine has a session, and for
+which installation. All commands except `auth login` and `version` need a session.
+
 The first connection to a service also installs this machine as a peer on the server,
 which takes a moment. Later connections do not.
 
@@ -88,6 +92,41 @@ The answer goes to stdout. All other text, such as a note, a warning or an error
 stderr. Thus you can send the answer to a different program, and you continue to see the
 messages. An empty list writes nothing to stdout in the `text` format, and `[]` in the
 `json` format.
+
+`auth whoami` and `version` also answer in `json`. Their objects are the CLI's own, because
+the API does not know which installation or which binary you use:
+
+```
+blcks auth whoami --format json   # {"environment": "prod", "api": "...", "user": "...", "tenant": "...", "config": "..."}
+blcks version --format json       # {"version": "..."}
+```
+
+`auth login`, `auth logout` and `connect` answer nothing on stdout. The exit code says
+whether they did what you asked.
+
+### Exit codes and errors
+
+The exit code says what kind of thing went wrong. The message on stderr says which.
+
+| Exit code | Meaning                                                                          |
+| --------- | -------------------------------------------------------------------------------- |
+| `0`       | The command did what you asked, or you ended a `connect` with ctrl-c.            |
+| `1`       | The command failed: the backend refused, the network, a file.                     |
+| `2`       | The command line was wrong: an unknown command, flag or argument, a flag without its pair, or a bad `--format` or `$BLCKS_ENV`. |
+| `3`       | This machine is not signed in, or the session expired. Run `blcks auth login`.   |
+| `4`       | The tenant has nothing with that name: no such service, environment, domain, deployment or server type. |
+
+In the `text` format, an error is one line on stderr that starts with `error:`. In the
+`json` format, an error is one object on stderr, so a program does not have to parse a
+sentence. The object repeats the exit code:
+
+```
+$ blcks services get --name blog --format json
+{
+  "error": "no service with name \"blog\", available: site, app",
+  "exit": 4
+}
+```
 
 ## Roll out a new build
 

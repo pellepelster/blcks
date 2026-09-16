@@ -1,15 +1,9 @@
 import { Component, computed, effect, inject } from '@angular/core';
-import {
-  ActivatedRoute,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, RequestState, serviceTitle } from '../../shared';
+import { EntityOverviewPanel, RequestState, serviceTitle, TabNav } from '../../shared';
 import { ServiceDeploy } from '../service-deploy/service-deploy';
 import { ServiceRotateSecrets } from '../service-rotate-secrets/service-rotate-secrets';
 import { ServiceStore } from '../service-store';
@@ -32,11 +26,11 @@ import { serviceTabsFor } from '../service-tabs';
   selector: 'blcks-service-view-shell',
   imports: [
     RouterLink,
-    RouterLinkActive,
     RouterOutlet,
     PageHeader,
     EntityOverviewPanel,
     RequestState,
+    TabNav,
     ServiceDeploy,
     ServiceRotateSecrets,
   ],

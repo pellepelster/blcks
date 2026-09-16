@@ -240,5 +240,5 @@ class HetznerNetworksApi(
     ) = api.put<NetworkResponseWrapper>("v1/networks/$id", request)
 
     override suspend fun action(id: Long): ActionResponseWrapper =
-        api.get("v1/networks/actions/$id") ?: throw RuntimeException("failed to get network action")
+        api.get("v1/networks/actions/$id", cached = false) ?: throw RuntimeException("failed to get network action")
 }

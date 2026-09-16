@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -20,6 +21,9 @@ type provider struct {
 	server     *httptest.Server
 	tokenReply func(attempt int) (int, string)
 	attempts   atomic.Int32
+	// What the device authorization and the revocation were asked with.
+	deviceForm url.Values
+	revokeForm url.Values
 }
 
 func newProvider(t *testing.T) *provider {
@@ -32,10 +36,20 @@ func newProvider(t *testing.T) *provider {
 		json.NewEncoder(w).Encode(map[string]string{
 			"device_authorization_endpoint": p.server.URL + "/device",
 			"token_endpoint":                p.server.URL + "/token",
+			"revocation_endpoint":           p.server.URL + "/revoke",
 		})
 	})
 
-	mux.HandleFunc("/device", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/revoke", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		p.revokeForm = r.PostForm
+		// RFC 7009: a revocation answers 200 with nothing to say.
+		w.WriteHeader(http.StatusOK)
+	})
+
+	mux.HandleFunc("/device", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		p.deviceForm = r.PostForm
 		json.NewEncoder(w).Encode(map[string]any{
 			"device_code":               "device-code",
 			"user_code":                 "WXYZ-1234",
@@ -117,6 +131,78 @@ func TestAuthorize(t *testing.T) {
 	if !strings.Contains(authorization.URL(), "user_code=") {
 		t.Fatalf("URL() is %q, want the one with the code in it", authorization.URL())
 	}
+
+	t.Run("asks for the scopes it was configured with", func(t *testing.T) {
+		p := newProvider(t)
+		cfg := p.config()
+		cfg.Scopes = []string{"openid", "offline_access"}
+
+		endpoints, err := auth.Discover(context.Background(), cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if _, err := auth.Authorize(context.Background(), cfg, endpoints); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if got := p.deviceForm.Get("scope"); got != "openid offline_access" {
+			t.Fatalf("scope is %q", got)
+		}
+	})
+}
+
+func TestRevoke(t *testing.T) {
+	t.Run("posts the refresh token to the revocation endpoint", func(t *testing.T) {
+		p := newProvider(t)
+		cfg := p.config()
+
+		endpoints, err := auth.Discover(context.Background(), cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if err := auth.Revoke(context.Background(), cfg, endpoints, "rt"); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if got := p.revokeForm.Get("token"); got != "rt" {
+			t.Fatalf("token is %q", got)
+		}
+		if got := p.revokeForm.Get("token_type_hint"); got != "refresh_token" {
+			t.Fatalf("token_type_hint is %q", got)
+		}
+		if got := p.revokeForm.Get("client_id"); got != "blcks-cli" {
+			t.Fatalf("client_id is %q", got)
+		}
+	})
+
+	t.Run("does nothing against a provider that offers no revocation", func(t *testing.T) {
+		p := newProvider(t)
+		cfg := p.config()
+
+		if err := auth.Revoke(context.Background(), cfg, auth.Endpoints{}, "rt"); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if p.revokeForm != nil {
+			t.Fatalf("revoked anyway: %v", p.revokeForm)
+		}
+	})
+
+	t.Run("reports a provider that refuses", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error":"invalid_client"}`)
+		}))
+		defer server.Close()
+
+		cfg := auth.Config{ClientID: "blcks-cli", HTTPClient: server.Client()}
+		err := auth.Revoke(context.Background(), cfg, auth.Endpoints{Revocation: server.URL + "/revoke"}, "rt")
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+		if !strings.Contains(err.Error(), "invalid_client") {
+			t.Fatalf("error is %q", err)
+		}
+	})
 }
 
 func TestAwaitToken(t *testing.T) {
