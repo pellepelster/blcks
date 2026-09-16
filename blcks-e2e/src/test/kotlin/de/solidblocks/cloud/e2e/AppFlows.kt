@@ -31,6 +31,13 @@ const val GRANT_ACCEPT = "Yes"
 /** What keycloak heads the page with once a device sign-in is approved. */
 const val DEVICE_APPROVED_HEADER = "Device Login Successful"
 
+/**
+ * The text input whose accessible name is exactly [label]. `getByLabel` matches a substring, so it
+ * also finds the field's help toggle ("Explain <label>"); an exact `getByLabel` misses a required
+ * field, whose label text ends in an aria-hidden "*".
+ */
+fun Page.textbox(label: String): Locator = getByRole(AriaRole.TEXTBOX, Page.GetByRoleOptions().setName(label).setExact(true))
+
 /** The root domain the local backend serves its hosts under (see application.yml). */
 const val ROOT_DOMAIN = "blcks.local"
 
@@ -70,8 +77,8 @@ class AppFlows(
         page.navigate("$APP_URL/registration")
         page.waitForURL("**/registration")
 
-        page.getByLabel("Name").fill(name)
-        page.getByLabel("Email").fill(email)
+        page.textbox("Name").fill(name)
+        page.textbox("Email").fill(email)
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Register")).click()
         page.getByText("Registered").waitFor()
 

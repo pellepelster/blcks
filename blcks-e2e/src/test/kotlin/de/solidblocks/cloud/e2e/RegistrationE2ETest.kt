@@ -152,8 +152,8 @@ class RegistrationE2ETest {
             val page = context.newPage()
 
             page.navigate("$APP_URL/registration")
-            page.getByLabel("Name").fill(name)
-            page.getByLabel("Email").fill(email)
+            page.textbox("Name").fill(name)
+            page.textbox("Email").fill(email)
             page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Register")).click()
             page.getByText("Registered").waitFor()
             mailpit.awaitMessageCount(email, 1)

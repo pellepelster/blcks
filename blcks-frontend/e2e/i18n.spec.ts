@@ -14,9 +14,13 @@ test.describe('I18n story', () => {
   test('renders the page-header subtitles in English', async ({ page }) => {
     const story = page.locator('[data-story="subtitles"]');
 
-    await expect(story.getByText('Deploy a service to an environment')).toBeVisible();
-    await expect(story.getByText('Serves one service in one environment.')).toBeVisible();
-    await expect(story.getByText('Choose a service type')).toBeVisible();
+    await expect(
+      story.getByText('Pick a service and an environment, and blcks rolls it out for you.'),
+    ).toBeVisible();
+    await expect(
+      story.getByText(/^This domain points at one service in one environment\./),
+    ).toBeVisible();
+    await expect(story.getByText(/^Pick which service type you want to create\./)).toBeVisible();
 
     await story.screenshot({ path: 'e2e/__screenshots__/i18n-subtitles-en.png' });
   });
@@ -27,9 +31,17 @@ test.describe('I18n story', () => {
     await page.locator('[data-locale="de"]').click();
 
     const story = page.locator('[data-story="subtitles"]');
-    await expect(story.getByText('Einen Service in einer Umgebung bereitstellen')).toBeVisible();
-    await expect(story.getByText('Verweist auf einen Service in einer Umgebung.')).toBeVisible();
-    await expect(story.getByText('Service-Typ wählen')).toBeVisible();
+    await expect(
+      story.getByText(
+        'Wählen Sie einen Service und eine Umgebung, und blcks rollt ihn für Sie aus.',
+      ),
+    ).toBeVisible();
+    await expect(
+      story.getByText(/^Diese Domain verweist auf einen Service in einer Umgebung\./),
+    ).toBeVisible();
+    await expect(
+      story.getByText(/^Wählen Sie, welchen Service-Typ Sie erstellen wollen\./),
+    ).toBeVisible();
     await expect(page.locator('[data-active-locale]')).toHaveText('de');
 
     // Survives only if the switch re-rendered in place instead of navigating.

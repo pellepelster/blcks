@@ -206,7 +206,7 @@ describe('DeploymentView', () => {
     expect(TestBed.inject(Router).url).toBe('/deployments/1/logs');
   });
 
-  /** Removing a service from an environment takes its data with it, so it is confirmed first. */
+  /** Removing a service from an environment destroys its machine, so it is confirmed first. */
   it('asks before it deletes, and then shows the deployment as deleting', async () => {
     const harness = await RouterTestingHarness.create('/deployments/1');
 
@@ -223,7 +223,7 @@ describe('DeploymentView', () => {
     // nothing is sent by opening it
     httpTesting.expectNone((req) => req.method === 'DELETE');
     expect(el.querySelector('.modal-title')?.textContent).toContain('checkout');
-    expect(el.querySelector('.modal-body')?.textContent).toContain('data');
+    expect(el.querySelector('.modal-body')?.textContent).toContain('destroys the machine');
 
     (el.querySelector('.modal-footer .btn-danger') as HTMLButtonElement).click();
     httpTesting
