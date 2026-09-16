@@ -2,6 +2,7 @@ import { Directive, computed, input, signal } from '@angular/core';
 import { ControlValueAccessor } from '@angular/forms';
 
 import { ErrorMessageResponse } from '../api';
+import { type HelpText } from '../i18n';
 import { bindControlValidity } from './control-validity';
 
 let nextId = 0;
@@ -24,6 +25,8 @@ export abstract class FieldControl<T> implements ControlValueAccessor {
   readonly label = input('');
   /** Optional helper text rendered under the label. */
   readonly description = input('');
+  /** What the field explains on demand, behind the `?` the shell draws; see {@link FieldShell}. */
+  readonly help = input<HelpText | null>(null);
   /** The error `field` name this control binds to (e.g. "name" or "email"). */
   readonly field = input.required<string>();
   readonly required = input(false);
@@ -31,6 +34,11 @@ export abstract class FieldControl<T> implements ControlValueAccessor {
 
   protected readonly id = `app-field-${nextId++}`;
   protected readonly disabled = signal(false);
+
+  /** The description's element, for the control's `aria-describedby`; null without one. */
+  protected readonly describedBy = computed(() =>
+    this.description() ? `${this.id}-description` : null,
+  );
 
   /** Errors from the response whose `field` matches this control. */
   protected readonly fieldErrors = computed(() =>

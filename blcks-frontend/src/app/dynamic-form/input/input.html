@@ -2,6 +2,7 @@
   [for]="id"
   [label]="label()"
   [description]="description()"
+  [help]="help()"
   [required]="required()"
   [fieldErrors]="fieldErrors()"
   [controlMessages]="controlMessages()"
@@ -13,6 +14,7 @@
     [class.is-invalid]="fieldErrors().length > 0 || controlError()"
     [value]="value()"
     [disabled]="disabled()"
+    [attr.aria-describedby]="describedBy()"
     (input)="onInput($event)"
     (blur)="onTouched()"
   />

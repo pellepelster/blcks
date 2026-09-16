@@ -28,4 +28,12 @@ export type {
   OptionTexts,
   ServiceConfigurationTexts,
 } from './configuration-texts';
+export {
+  GLOSSARY_TERMS,
+  help,
+  type Glossary,
+  type GlossaryEntry,
+  type GlossaryTerm,
+  type HelpText,
+} from './help-text';
 export type { Messages } from './messages.en';

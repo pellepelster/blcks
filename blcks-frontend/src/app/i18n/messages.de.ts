@@ -1,3 +1,4 @@
+import { help } from './help-text';
 import { plural } from './message-format';
 import type { Messages } from './messages.en';
 
@@ -104,6 +105,73 @@ export const de: Messages = {
       OK: 'OK',
       MISSING: 'fehlt',
       MISMATCH: 'abweichend',
+    },
+    help: {
+      title: 'Hilfe',
+      open: 'Hilfe',
+      openLabel: 'Hilfe öffnen',
+      closeLabel: 'Hilfe schließen',
+      tabHeading: 'Tab: {label}',
+      terms: 'Begriffe',
+      none: 'Für diese Seite gibt es noch keine Hilfe.',
+      fieldOpenLabel: '{label} erklären',
+      fieldCloseLabel: 'Erklärung zu {label} ausblenden',
+      shortcut:
+        'Drücken Sie ? auf einer beliebigen Seite, um die Hilfe zu öffnen oder zu schließen.',
+    },
+    glossary: {
+      environment: {
+        title: 'Umgebung',
+        text: 'Ein Ort, an dem Ihre Services laufen. Eine Umgebung hat eigene Server, Secrets, Backups und Logs. Jedes Konto beginnt mit einer Standardumgebung.',
+      },
+      service: {
+        title: 'Service',
+        text: 'Das, was Sie betreiben: eine Anwendung, eine statische Website oder eine Datenbank. Ein Service hat einen Typ und eine Konfiguration, und jede gespeicherte Konfiguration ist eine Version.',
+      },
+      serviceType: {
+        title: 'Service-Typ',
+        text: 'Die Art eines Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbanken. Der Typ bestimmt, welche Tabs ein Service hat.',
+      },
+      link: {
+        title: 'Link',
+        text: 'Eine Verbindung von einem Service zu einem zweiten Service Ihres Kontos. Der verlinkende Service erhält Umgebungsvariablen, die das Ziel erreichen. Beide müssen in derselben Umgebung laufen.',
+      },
+      deployment: {
+        title: 'Deployment',
+        text: 'Ein Rollout einer Version eines Services in eine Umgebung. Ein neueres Deployment ersetzt das ältere, das als Historie bleibt.',
+      },
+      activeDeployment: {
+        title: 'Aktives Deployment',
+        text: 'Das Deployment eines Services, das kein neueres ersetzt hat. Es ist das, was der Service in dieser Umgebung gerade ausführt.',
+      },
+      serviceEnvironment: {
+        title: 'Service-Umgebung',
+        text: 'Ein Service, wie er in einer Umgebung existiert. Sie bewahrt, was über Rollouts hinweg gleich bleibt: auf welchen Maschinen der Service läuft und seine Secrets dort.',
+      },
+      server: {
+        title: 'Server',
+        text: 'Eine Maschine bei einem Anbieter. Das erste Deployment eines Services in eine Umgebung legt seinen Server an, und das Löschen des Deployments entfernt ihn wieder.',
+      },
+      serverType: {
+        title: 'Servertyp',
+        text: 'Die Größe einer Maschine: ihre CPUs, ihr Arbeitsspeicher und ihre Festplatte. Sie wählen ihn, wenn ein Deployment eine neue Maschine mitbringt.',
+      },
+      domain: {
+        title: 'Domain',
+        text: 'Eine Ihrer eigenen Adressen. Eine Domain verweist auf einen Service in einer Umgebung, und blcks prüft ihre DNS-Einträge für Sie.',
+      },
+      sbom: {
+        title: 'SBOM',
+        text: 'Die Liste der Software, die eine Maschine installiert hat. Die Maschine scannt sich nach dem Einspielen von Updates selbst und sendet die Liste an blcks.',
+      },
+      provisionerStatus: {
+        title: 'Provisioner-Status',
+        text: 'Was blcks gerade mit einer Sache tut: idle, wenn nichts zu tun ist, pending oder working, während sich etwas ändert, error, wenn die letzte Änderung fehlgeschlagen ist.',
+      },
+      health: {
+        title: 'Verfügbarkeit',
+        text: 'Ob eine Sache antwortet: verfügbar, nicht verfügbar oder nicht geprüft bei einem Typ, der keine Messwerte liefert. Die Verfügbarkeit sagt nichts über laufende Arbeit; das tut der Provisioner-Status.',
+      },
     },
   },
   sideBar: {
@@ -235,13 +303,41 @@ export const de: Messages = {
       invalidFormat:
         'Muss mit einem Buchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.',
       failed: 'Die Umgebung konnte nicht angelegt werden.',
+      help: help({
+        summary:
+          'Der Name kennzeichnet die Umgebung in der Konsole, in der CLI und in den Namen ihrer Maschinen.',
+        body: [
+          'Wählen Sie ein kurzes Wort, das sagt, wofür die Umgebung da ist, etwa staging oder production. blcks speichert den Namen in Kleinbuchstaben und verwendet ihn in den Namen der Server, die es anlegt, deshalb kann er später nicht geändert werden.',
+          'Wie viele Umgebungen ein Konto haben kann, ist eine Einstellung der Installation. Ein Anlegen, das das Limit erreicht, wird mit einer entsprechenden Meldung abgelehnt.',
+        ],
+        terms: ['environment'],
+      }),
     },
     view: {
       subtitle:
         'Eine Umgebung mit eigenen Servern, Backups, Secrets und Logs. Unten sehen Sie, was in sie ausgerollt ist und auf welchen Servern es läuft.',
       errorText: 'Die Umgebung konnte nicht geladen werden.',
+      help: help({
+        summary:
+          'Eine Umgebung ist ein Ort, an dem Ihre Services laufen, mit eigenen Servern, Secrets, Backups und Logs.',
+        body: [
+          'Ihr Konto beginnt mit einer Standardumgebung. Legen Sie weitere an, um Dinge zu trennen, zum Beispiel eine Staging- und eine Produktionsumgebung. Sie wählen nur den Namen; die Schlüssel, die Zertifizierungsstellen und der Backup-Bucket kommen mit.',
+          'Ein Service gelangt über ein Deployment in eine Umgebung. Das erste Deployment eines Services in eine Umgebung bringt einen Server mit, und das Löschen des Deployments entfernt ihn wieder.',
+        ],
+        terms: ['environment', 'deployment', 'server'],
+      }),
       tab: {
         activeDeployments: 'Aktive Deployments',
+      },
+      tabHelp: {
+        activeDeployments: help({
+          summary:
+            'Die Maschinen dieser Umgebung und die Services, die auf jeder von ihnen laufen.',
+          body: [
+            'Eine Maschine ohne Service bleibt in der Liste, weil sie weiterhin zur Umgebung gehört. Ein Service ohne eigene Maschine, etwa eine statische Website, steht unter den Maschinen.',
+          ],
+          terms: ['activeDeployment', 'server'],
+        }),
       },
       activeDeployments: {
         description:
@@ -277,12 +373,88 @@ export const de: Messages = {
       subtitle:
         'Eine Version eines Services, die in einer Umgebung läuft. Diese Seite zeigt, wie es ihr geht und auf welcher Maschine sie läuft.',
       errorText: 'Das Deployment konnte nicht geladen werden.',
+      help: help({
+        summary: 'Ein Deployment ist eine Version eines Services, ausgerollt in eine Umgebung.',
+        body: [
+          'Die Übersicht zeigt, welche Version läuft, was blcks gerade mit ihr tut und ob sie antwortet. Ein neueres Deployment desselben Services in dieselbe Umgebung ersetzt dieses, das dann als Historie bleibt.',
+          'Löschen entfernt den Service aus der Umgebung: Das Rollout wird von seiner Maschine genommen, und die Maschine geht mit. Der Service selbst und seine Konfiguration bleiben, und Sie können ihn erneut ausrollen.',
+          'Das Löschen wird abgelehnt, solange ein zweiter Service in derselben Umgebung auf diesen verlinkt. Rollen Sie diesen Service zuerst zurück oder entfernen Sie den Link.',
+        ],
+        terms: [
+          'deployment',
+          'activeDeployment',
+          'serviceEnvironment',
+          'provisionerStatus',
+          'health',
+        ],
+      }),
       tab: {
         logs: 'Logs',
         metrics: 'Metriken',
         endpoints: 'Endpunkte',
         exports: 'Exporte',
         activityLog: 'Aktivitätsprotokoll',
+      },
+      tabHelp: {
+        publish: help({
+          summary: 'Wie der Inhalt dieser Website in den Bucket dieser Umgebung gelangt.',
+          body: [
+            'Tragen Sie das gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit hugo deploy, mit den Zugangsdaten dieser Umgebung. Jeder S3-Client funktioniert auf dieselbe Weise. Die Schlüssel entstehen mit dem ersten Deployment, davor gibt es nichts, wohin veröffentlicht werden kann.',
+          ],
+          terms: ['deployment', 'domain'],
+        }),
+        logs: help({
+          summary:
+            'Die Logzeilen, die die Maschine dieses Rollouts geschrieben hat, neueste zuletzt.',
+          body: [
+            'Der Tab liest die letzten sieben Tage und folgt neuen Zeilen, solange er offen ist. Mit der Schaltfläche Aktualisieren lesen Sie nach einem fehlgeschlagenen Abruf erneut.',
+          ],
+          terms: ['deployment', 'server'],
+        }),
+        metrics: help({
+          summary: 'Messwerte dieses Rollouts über ein Zeitfenster.',
+          body: [
+            'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen den Datenverkehr der Umgebung. Wählen Sie das Zeitfenster oben.',
+          ],
+          terms: ['deployment', 'server'],
+        }),
+        endpoints: help({
+          summary: 'Wo dieses Rollout erreichbar ist.',
+          body: [
+            'Eine Datenbank antwortet mit Host, Port und Konto. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie ausgeliefert werden. Die Werte gelten allein für diese Umgebung.',
+          ],
+          terms: ['deployment', 'domain'],
+        }),
+        connect: help({
+          summary:
+            'Erreichen Sie die Maschine dieses Rollouts mit der blcks-CLI von Ihrem eigenen Rechner aus.',
+          body: [
+            'Der Befehl öffnet einen Tunnel zu einem Port, den der Service bereitstellt. Das erste Verbinden registriert Ihren Rechner als Gerät; die Geräte Ihres Kontos stehen unter dem Befehl und können hier entfernt werden.',
+          ],
+          terms: ['deployment', 'server'],
+        }),
+        backups: help({
+          summary:
+            'Die Backups, die die Datenbank dieses Rollouts in den Bucket dieser Umgebung geschrieben hat.',
+          body: [
+            'Das erste Backup entsteht am Ende des Rollouts, spätere nach Zeitplan. Die Liste wird von der Maschine gelesen und ist deshalb leer, solange das Rollout noch läuft.',
+          ],
+          terms: ['deployment', 'environment'],
+        }),
+        exports: help({
+          summary: 'Nehmen Sie die Daten dieses Rollouts als ZIP-Archiv mit.',
+          body: [
+            'Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter. Während das Deployment gelöscht wird, läuft kein Export.',
+          ],
+          terms: ['deployment'],
+        }),
+        activityLog: help({
+          summary: 'Was blcks mit diesem Rollout getan hat, neueste zuerst.',
+          body: [
+            'Jeder Abgleichlauf schreibt hierher: was er geändert hat, was er nicht ändern konnte und warum. Lesen Sie zuerst hier, wenn der Provisioner-Status error meldet.',
+          ],
+          terms: ['deployment', 'provisionerStatus'],
+        }),
       },
       exports: {
         description:
@@ -370,9 +542,34 @@ export const de: Messages = {
       subtitle:
         'Diese Domain verweist auf einen Service in einer Umgebung. Hier sehen Sie, was sie ausliefert und ob die Adresse richtig eingerichtet ist.',
       errorText: 'Die Domain konnte nicht geladen werden.',
+      help: help({
+        summary:
+          'Eine Domain ist eine Ihrer eigenen Adressen, ausgeliefert von einem Service in einer Umgebung.',
+        body: [
+          'Fügen Sie die Domain hier hinzu und legen Sie dann bei Ihrem DNS-Anbieter die Einträge an, die der Tab Verifikation nennt. blcks prüft die Einträge immer wieder, und die Verfügbarkeit der Domain sagt, ob sie korrekt sind.',
+          'Welche Website die Domain ausliefert, wird in der Konfiguration dieses Services festgelegt, je Umgebung. Löschen entfernt die Domain aus Ihrem Konto; bei Ihrem DNS-Anbieter bleibt sie Ihre.',
+        ],
+        terms: ['domain', 'service', 'environment', 'health'],
+      }),
       tab: {
         configuration: 'Konfiguration',
         verify: 'Verifikation',
+      },
+      tabHelp: {
+        configuration: help({
+          summary: 'Die Einstellungen der Domain.',
+          body: [
+            'Der Name kann nicht geändert werden: Eine Domain mit anderem Namen ist eine andere Domain mit eigenen Einträgen. Weitere Einstellungen hat eine Domain noch nicht.',
+          ],
+          terms: ['domain'],
+        }),
+        verify: help({
+          summary: 'Die DNS-Einträge, die die Domain braucht, und ob Ihr DNS-Anbieter sie hat.',
+          body: [
+            'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist OK, wenn er übereinstimmt, fehlt, wenn es keinen gibt, und abweichend, wenn er woandershin zeigt. Die Prüfung wiederholt sich von selbst; eine Änderung bei Ihrem DNS-Anbieter erscheint nach der nächsten.',
+          ],
+          terms: ['domain', 'health'],
+        }),
       },
     },
     add: {
@@ -384,6 +581,15 @@ export const de: Messages = {
       submitting: 'Wird hinzugefügt…',
       invalidFormat: "Muss ein Domainname wie 'example.com' sein.",
       failed: 'Die Domain konnte nicht hinzugefügt werden.',
+      help: help({
+        summary:
+          'Der vollständige Name der Domain, die Ihnen gehört, so wie Sie ihn in einen Browser eingeben würden.',
+        body: [
+          'Schreiben Sie den Namen ohne Protokoll und ohne Pfad: example.com oder www.example.com. Eine Subdomain ist hier eine eigene Domain; fügen Sie jede hinzu, die Sie ausliefern möchten.',
+          'blcks registriert keine Domains. Die Domain muss bei Ihrem DNS-Anbieter existieren, bevor ihre Einträge geprüft werden können.',
+        ],
+        terms: ['domain'],
+      }),
     },
     delete: {
       action: 'Löschen…',
@@ -636,9 +842,34 @@ export const de: Messages = {
       subtitle:
         'Die Maschine, auf der ein Deployment läuft. Hier sehen Sie ihren Status und was sich auf ihr geändert hat.',
       errorText: 'Der Server konnte nicht geladen werden.',
+      help: help({
+        summary: 'Ein Server ist eine Maschine bei einem Anbieter, angelegt für ein Deployment.',
+        body: [
+          'Die Übersicht nennt den Anbieter, den Servertyp und die Größe der Maschine. blcks legt einen Server mit dem ersten Deployment eines Services in eine Umgebung an und entfernt ihn, wenn dieses Deployment gelöscht wird; Sie legen Server nicht selbst an und löschen sie nicht selbst.',
+          'Ein erneutes Deployment landet auf der Maschine, die der Service in dieser Umgebung schon hat. Eine zerstörte Maschine ersetzt das nächste Deployment, das dann wieder nach einem Servertyp fragt.',
+        ],
+        terms: ['server', 'serverType', 'deployment', 'provisionerStatus', 'health'],
+      }),
       tab: {
         sbom: 'SBOM',
         activityLog: 'Protokoll',
+      },
+      tabHelp: {
+        sbom: help({
+          summary:
+            'Die Software, die diese Maschine installiert hat, wie ihr neuester Scan sie meldet.',
+          body: [
+            'Die Maschine scannt sich nach dem Einspielen von Updates selbst und sendet die Liste an blcks. Suchen Sie nach Paketname, Version oder Paket-URL, um zu erfahren, ob eine Maschine ein bestimmtes Paket trägt.',
+          ],
+          terms: ['sbom', 'server'],
+        }),
+        activityLog: help({
+          summary: 'Was blcks mit dieser Maschine getan hat, neueste zuerst.',
+          body: [
+            'Jeder Abgleichlauf der Maschine schreibt hierher: das Anlegen, jede Aktualisierung ihrer Rollen und ihre Entfernung. Lesen Sie zuerst hier, wenn der Provisioner-Status error meldet.',
+          ],
+          terms: ['server', 'provisionerStatus'],
+        }),
       },
       sbom: {
         description:
@@ -940,6 +1171,16 @@ export const de: Messages = {
       edit: 'Bearbeiten',
       history: 'Ältere Version',
       actions: 'Service-Aktionen',
+      help: help({
+        summary:
+          'Ein Service ist das, was Sie betreiben. Seine Konfiguration ist versioniert, und jede Umgebung führt eine Version davon aus.',
+        body: [
+          'Bearbeiten ändert die Konfiguration und speichert sie als neue Version; nichts läuft anders, bis Sie diese Version ausrollen. Ausrollen bringt eine Version in eine Umgebung. Die Übersicht nennt jede Umgebung mit der Version, die sie ausführt, was blcks dort gerade tut und ob sie antwortet.',
+          'Die Tabs hängen vom Service-Typ ab: Eine Website wird veröffentlicht, eine Datenbank hat Backups, ein Service auf eigener Maschine hat Logs und einen Tunnel. Ein Tab, der eine Umgebung liest, lässt Sie diese oben wählen.',
+          'Die Schaltfläche Ältere Version öffnet die Seite der Version vor dieser.',
+        ],
+        terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
+      }),
       tab: {
         configuration: 'Konfiguration',
         publish: 'Veröffentlichen',
@@ -950,6 +1191,77 @@ export const de: Messages = {
         backups: 'Backups',
         exports: 'Exporte',
         activityLog: 'Protokoll',
+      },
+      tabHelp: {
+        configuration: help({
+          summary:
+            'Die Konfiguration der Version, die diese Seite zeigt, so wie sie gespeichert wurde.',
+          body: [
+            'Das ist, was ein Deployment dieser Version ausrollt. Um etwas zu ändern, verwenden Sie Bearbeiten; das speichert eine neue Version und lässt diese, wie sie ist.',
+          ],
+          terms: ['service', 'deployment'],
+        }),
+        publish: help({
+          summary: 'Wie der Inhalt dieser Website in den Bucket einer Umgebung gelangt.',
+          body: [
+            'Wählen Sie die Umgebung, tragen Sie das gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit hugo deploy, mit den Zugangsdaten dieser Umgebung. Jeder S3-Client funktioniert auf dieselbe Weise. Die Schlüssel entstehen mit dem ersten Deployment, davor gibt es nichts, wohin veröffentlicht werden kann.',
+          ],
+          terms: ['environment', 'domain'],
+        }),
+        endpoints: help({
+          summary: 'Wo dieser Service in der gewählten Umgebung erreichbar ist.',
+          body: [
+            'Eine Datenbank antwortet mit Host, Port und Konto. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie ausgeliefert werden. Ein Service, der noch nirgends läuft, hat keine Endpunkte.',
+          ],
+          terms: ['environment', 'domain'],
+        }),
+        connect: help({
+          summary:
+            'Erreichen Sie die Maschine dieses Services mit der blcks-CLI von Ihrem eigenen Rechner aus.',
+          body: [
+            'Der Befehl öffnet einen Tunnel zu einem Port, den der Service in der gewählten Umgebung bereitstellt. Das erste Verbinden registriert Ihren Rechner als Gerät; die Geräte Ihres Kontos stehen unter dem Befehl und können hier entfernt werden.',
+          ],
+          terms: ['server', 'environment'],
+        }),
+        logs: help({
+          summary:
+            'Die Logzeilen, die die Maschine dieses Services in der gewählten Umgebung geschrieben hat, neueste zuletzt.',
+          body: [
+            'Der Tab liest die letzten sieben Tage und folgt neuen Zeilen, solange er offen ist. Mit der Schaltfläche Aktualisieren lesen Sie nach einem fehlgeschlagenen Abruf erneut.',
+          ],
+          terms: ['server', 'environment'],
+        }),
+        metrics: help({
+          summary: 'Messwerte dieses Services in der gewählten Umgebung, über ein Zeitfenster.',
+          body: [
+            'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen ihren Datenverkehr. Wählen Sie die Umgebung und das Zeitfenster oben.',
+          ],
+          terms: ['server', 'environment'],
+        }),
+        backups: help({
+          summary:
+            'Die Backups, die diese Datenbank in den Bucket der gewählten Umgebung geschrieben hat.',
+          body: [
+            'Das erste Backup entsteht am Ende eines Rollouts, spätere nach Zeitplan. Ein Backup gehört zu der Umgebung, in der es entstand, deshalb ändert sich die Liste mit der Auswahl.',
+          ],
+          terms: ['environment', 'server'],
+        }),
+        exports: help({
+          summary:
+            'Nehmen Sie die Daten, die dieser Service in einer Umgebung hält, als ZIP-Archiv mit.',
+          body: [
+            'Wählen Sie die Umgebung im Menü der Export-Schaltfläche. Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
+          ],
+          terms: ['environment', 'deployment'],
+        }),
+        activityLog: help({
+          summary:
+            'Was sich an diesem Service und an jedem seiner Deployments geändert hat, neueste zuerst.',
+          body: [
+            'Jede gespeicherte Version, jedes Deployment und jeder Abgleichlauf schreibt hierher. Wählen Sie eine Umgebung, um allein die Einträge eines Deployments zu lesen. Lesen Sie zuerst hier, wenn ein Provisioner-Status error meldet.',
+          ],
+          terms: ['service', 'deployment', 'provisionerStatus'],
+        }),
       },
       artifact: {
         sha256: 'SHA-256',

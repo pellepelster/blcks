@@ -8,6 +8,7 @@
       <blcks-page-header
         [title]="d.service.name + ' v' + d.version"
         [subtitle]="t().deployments.view.subtitle"
+        [help]="t().deployments.view.help"
       >
         <!-- Once asked for, the removal is the reconcile loop's; the bar says so instead of
            offering to ask again. A superseded or deleted deployment holds nothing to delete. -->
@@ -36,13 +37,7 @@
       </blcks-entity-overview-panel>
 
       <!-- what a deployment's view holds is stated once, in deployment-tabs.ts -->
-      <nav class="nav nav-underline tab-nav">
-        @for (tab of tabs(); track tab.path) {
-          <a class="nav-link" [routerLink]="tab.path" routerLinkActive="active">{{
-            tab.label(t())
-          }}</a>
-        }
-      </nav>
+      <blcks-tab-nav [tabs]="tabs()" />
     }
   </blcks-request-state>
 </div>

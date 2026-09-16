@@ -1,10 +1,19 @@
 import { Component, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, RouterOutlet } from '@angular/router';
 
 import { EnvironmentResponse, EnvironmentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, loaded, RequestState } from '../../shared';
+import { EntityOverviewPanel, loaded, RequestState, type TabEntry, TabNav } from '../../shared';
+
+/** The tabs of an environment, matching the child routes in environments.routes.ts. */
+const ENVIRONMENT_TABS: readonly TabEntry[] = [
+  {
+    path: 'active-deployments',
+    label: (messages) => messages.environments.view.tab.activeDeployments,
+    help: (messages) => messages.environments.view.tabHelp.activeDeployments,
+  },
+];
 
 /**
  * A read-only shell for one environment, like the server view: the title, the shared
@@ -20,14 +29,7 @@ import { EntityOverviewPanel, loaded, RequestState } from '../../shared';
  */
 @Component({
   selector: 'blcks-environment-view',
-  imports: [
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-    PageHeader,
-    EntityOverviewPanel,
-    RequestState,
-  ],
+  imports: [RouterOutlet, PageHeader, EntityOverviewPanel, RequestState, TabNav],
   templateUrl: './environment-view.html',
 })
 export class EnvironmentView {
@@ -41,4 +43,6 @@ export class EnvironmentView {
     this.environmentsService.getEnvironment(this.id),
     null,
   );
+
+  protected readonly tabs = ENVIRONMENT_TABS;
 }

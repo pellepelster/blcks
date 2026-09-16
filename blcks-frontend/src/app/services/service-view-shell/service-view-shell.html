@@ -1,5 +1,5 @@
 <div class="page page-full pb-0">
-  <blcks-page-header [title]="title()">
+  <blcks-page-header [title]="title()" [help]="t().services.view.help">
     <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().services.view.actions">
       <!-- navigation first, then edit, then deploy; see FRONTEND.md, "A view's actions sit in
            one button bar". version 0 is a real version and a falsy number, so the guards are
@@ -51,11 +51,7 @@
   </blcks-request-state>
 
   <!-- what a service's view holds is stated once, in service-tabs.ts -->
-  <nav class="nav nav-underline tab-nav">
-    @for (tab of tabs(); track tab.path) {
-      <a class="nav-link" [routerLink]="tab.path" routerLinkActive="active">{{ tab.label(t()) }}</a>
-    }
-  </nav>
+  <blcks-tab-nav [tabs]="tabs()" />
 </div>
 
 <router-outlet />

@@ -5,7 +5,11 @@
     [errorText]="t().domains.view.errorText"
   >
     @if (domain.value(); as d) {
-      <blcks-page-header [title]="d.name" [subtitle]="t().domains.view.subtitle">
+      <blcks-page-header
+        [title]="d.name"
+        [subtitle]="t().domains.view.subtitle"
+        [help]="t().domains.view.help"
+      >
         <div
           class="btn-group btn-group-sm"
           role="group"
@@ -24,14 +28,8 @@
         [health]="d.health"
       />
 
-      <nav class="nav nav-underline tab-nav">
-        <a class="nav-link" routerLink="configuration" routerLinkActive="active">{{
-          t().domains.view.tab.configuration
-        }}</a>
-        <a class="nav-link" routerLink="verify" routerLinkActive="active">{{
-          t().domains.view.tab.verify
-        }}</a>
-      </nav>
+      <!-- the tabs match the child routes in domains.routes.ts -->
+      <blcks-tab-nav [tabs]="tabs" />
     }
   </blcks-request-state>
 </div>

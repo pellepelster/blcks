@@ -1,4 +1,5 @@
 import type { ConfigurationTexts } from './configuration-texts';
+import { help, type Glossary } from './help-text';
 import { plural } from './message-format';
 
 /**
@@ -136,6 +137,78 @@ export const en = {
       MISSING: 'MISSING',
       MISMATCH: 'MISMATCH',
     },
+    /** The help drawer and the toggles that open it; see `help/help-context.ts`. */
+    help: {
+      title: 'Help',
+      /** The word of the link that opens the drawer from an empty state. */
+      open: 'Help',
+      openLabel: 'Open the help',
+      closeLabel: 'Close the help',
+      /** Above the active tab's section in the drawer; {label} is the tab's name. */
+      tabHeading: 'Tab: {label}',
+      terms: 'Terms',
+      none: 'This page has no help yet.',
+      /** The toggle beside a field's label; {label} is the field's name. */
+      fieldOpenLabel: 'Explain {label}',
+      fieldCloseLabel: 'Hide the explanation of {label}',
+      /** The keyboard shortcut, named in the drawer's footer. */
+      shortcut: 'Press ? on any page to open or close the help.',
+    },
+    /** The console's copy of the glossary; a help entry names the terms it uses. */
+    glossary: {
+      environment: {
+        title: 'Environment',
+        text: 'A place where your services run. An environment holds its own servers, secrets, backups and logs. Every account starts with a default environment.',
+      },
+      service: {
+        title: 'Service',
+        text: 'The thing you run: an application, a static website or a database. A service has a type and a configuration, and each saved configuration is a version.',
+      },
+      serviceType: {
+        title: 'Service type',
+        text: 'The kind of a service: Pages for static websites, Java Spring for Spring Boot applications, PostgreSQL for databases. The type decides which tabs a service has.',
+      },
+      link: {
+        title: 'Link',
+        text: 'A connection from one service to a second service of your account. The service that links gets environment variables that reach the target. Both must run in the same environment.',
+      },
+      deployment: {
+        title: 'Deployment',
+        text: 'One rollout of one version of a service into one environment. A newer deployment replaces the older one, which stays as history.',
+      },
+      activeDeployment: {
+        title: 'Active deployment',
+        text: 'The deployment of a service that no newer one replaced. It is what the service runs now in that environment.',
+      },
+      serviceEnvironment: {
+        title: 'Service environment',
+        text: 'A service as it exists in one environment. It keeps what stays the same across rollouts: which machines the service runs on, and its secrets there.',
+      },
+      server: {
+        title: 'Server',
+        text: 'A machine at a provider. The first deployment of a service into an environment creates its server, and the delete of the deployment removes it again.',
+      },
+      serverType: {
+        title: 'Server type',
+        text: 'The size of a machine: its CPUs, memory and disk. You choose it when a deployment brings a new machine.',
+      },
+      domain: {
+        title: 'Domain',
+        text: 'One of your own addresses. A domain points at one service in one environment, and blcks checks its DNS records for you.',
+      },
+      sbom: {
+        title: 'SBOM',
+        text: 'The list of the software a machine has installed. The machine scans itself after it installs updates and sends the list to blcks.',
+      },
+      provisionerStatus: {
+        title: 'Provisioner status',
+        text: 'What blcks is doing to a thing right now: idle when nothing is to do, pending or working while it changes something, error when the last change failed.',
+      },
+      health: {
+        title: 'Health',
+        text: 'Whether a thing answers: healthy, unhealthy, or not checked for a type that takes no readings. Health says nothing about work in progress; the provisioner status does.',
+      },
+    } satisfies Glossary,
   },
   sideBar: {
     section: 'Manage',
@@ -283,13 +356,40 @@ export const en = {
       invalidFormat:
         'Must start with a letter and contain only lowercase letters, digits and hyphens.',
       failed: 'Could not add the environment.',
+      help: help({
+        summary:
+          'The name identifies the environment in the console, in the CLI and in the names of its machines.',
+        body: [
+          'Choose a short word that says what the environment is for, such as staging or production. blcks stores the name in lowercase and uses it in the names of the servers it creates, so it cannot be changed later.',
+          'How many environments an account can have is a setting of the installation. A create that reaches the limit is refused with a message that says so.',
+        ],
+        terms: ['environment'],
+      }),
     },
     view: {
       subtitle:
         'One environment, with its own servers, backups, secrets and logs. Below you see what is deployed into it and the servers it runs on.',
       errorText: 'Could not load the environment.',
+      help: help({
+        summary:
+          'An environment is a place where your services run, with servers, secrets, backups and logs of its own.',
+        body: [
+          'Your account starts with a default environment. Add more to keep things apart, for example a staging and a production environment. The name is all you choose; the keys, the certificate authorities and the backup bucket come with it.',
+          'A service reaches an environment through a deployment. The first deployment of a service into an environment brings a server, and the delete of the deployment removes it again.',
+        ],
+        terms: ['environment', 'deployment', 'server'],
+      }),
       tab: {
         activeDeployments: 'Active deployments',
+      },
+      tabHelp: {
+        activeDeployments: help({
+          summary: 'The machines of this environment and the services that run on each of them.',
+          body: [
+            'A machine that carries no service stays in the list, because it is still part of the environment. A service that runs on no machine of its own, such as a static website, is listed below the machines.',
+          ],
+          terms: ['activeDeployment', 'server'],
+        }),
       },
       activeDeployments: {
         description:
@@ -328,6 +428,21 @@ export const en = {
       subtitle:
         'One version of a service, running in one environment. This page shows how it is doing and which machine it runs on.',
       errorText: 'Could not load the deployment.',
+      help: help({
+        summary: 'A deployment is one version of a service, rolled out into one environment.',
+        body: [
+          'The overview says which version runs, what blcks is doing to it and whether it answers. A newer deployment of the same service into the same environment replaces this one, which then stays as history.',
+          'Delete removes the service from the environment: the rollout is taken off its machine, and the machine goes with it. The service itself and its configuration stay, and you can deploy it again.',
+          'The delete is refused while a second service links to this one in the same environment. Undeploy or unlink that service first.',
+        ],
+        terms: [
+          'deployment',
+          'activeDeployment',
+          'serviceEnvironment',
+          'provisionerStatus',
+          'health',
+        ],
+      }),
       tab: {
         logs: 'Logs',
         metrics: 'Metrics',
@@ -335,6 +450,66 @@ export const en = {
         endpoints: 'Endpoints',
         exports: 'Exports',
         activityLog: 'Activity log',
+      },
+      /** Help for every tab a deployment can carry, including the ones that reuse a service label. */
+      tabHelp: {
+        publish: help({
+          summary: 'How the content of this website gets into the bucket of this environment.',
+          body: [
+            'Add the deployment target shown here to your site configuration and publish with hugo deploy, using the credentials of this environment. Any S3 client works the same way. The keys are made with the first deployment, so there is nothing to publish to before it.',
+          ],
+          terms: ['deployment', 'domain'],
+        }),
+        logs: help({
+          summary: 'The log lines the machine of this rollout wrote, newest last.',
+          body: [
+            'The tab reads the last seven days and follows new lines while it is open. Use the refresh button to read again after a failed tick.',
+          ],
+          terms: ['deployment', 'server'],
+        }),
+        metrics: help({
+          summary: 'Readings of this rollout over a window of time.',
+          body: [
+            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Pick the window at the top.',
+          ],
+          terms: ['deployment', 'server'],
+        }),
+        endpoints: help({
+          summary: 'Where this rollout is reached.',
+          body: [
+            'A database answers with a host, a port and an account. An application and a website answer with the addresses they are served on. The values are those of this environment alone.',
+          ],
+          terms: ['deployment', 'domain'],
+        }),
+        connect: help({
+          summary: 'Reach the machine of this rollout from your own computer with the blcks CLI.',
+          body: [
+            'The command opens a tunnel to a port the service exposes. The first connect enrols your computer as a device; the devices of your account are listed below the command and can be removed here.',
+          ],
+          terms: ['deployment', 'server'],
+        }),
+        backups: help({
+          summary:
+            'The backups the database of this rollout wrote into the bucket of this environment.',
+          body: [
+            'The first backup is taken at the end of the rollout, later ones on a schedule. The list is read from the machine, so it is empty while the rollout is still running.',
+          ],
+          terms: ['deployment', 'environment'],
+        }),
+        exports: help({
+          summary: 'Take the data this rollout holds with you, as a zip archive.',
+          body: [
+            'An export is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished. No export runs while the deployment is being deleted.',
+          ],
+          terms: ['deployment'],
+        }),
+        activityLog: help({
+          summary: 'What blcks did to this rollout, newest first.',
+          body: [
+            'Every reconcile run writes here: what it changed, what it could not change and why. Read this first when the provisioner status says error.',
+          ],
+          terms: ['deployment', 'provisionerStatus'],
+        }),
       },
       exports: {
         description:
@@ -422,9 +597,33 @@ export const en = {
       subtitle:
         'This domain points at one service in one environment. Here you see what it serves and whether the address is set up correctly.',
       errorText: 'Could not load the domain.',
+      help: help({
+        summary: 'A domain is one of your own addresses, served by one service in one environment.',
+        body: [
+          'Add the domain here, then create the DNS records the Verify tab names at your DNS provider. blcks checks the records again and again, and the health of the domain says whether they are correct.',
+          'Which website serves the domain is set in the configuration of that service, per environment. Delete removes the domain from your account; it stays yours at your DNS provider.',
+        ],
+        terms: ['domain', 'service', 'environment', 'health'],
+      }),
       tab: {
         configuration: 'Configuration',
         verify: 'Verify',
+      },
+      tabHelp: {
+        configuration: help({
+          summary: 'The settings of the domain.',
+          body: [
+            'The name cannot be changed: a domain with a different name is a different domain, with records of its own. A domain carries no further settings yet.',
+          ],
+          terms: ['domain'],
+        }),
+        verify: help({
+          summary: 'The DNS records the domain needs, and whether your DNS provider has them.',
+          body: [
+            'Create each record exactly as shown. A record is OK when it matches, MISSING when there is none, and MISMATCH when it points elsewhere. The check repeats on its own; a change at your DNS provider shows up after the next one.',
+          ],
+          terms: ['domain', 'health'],
+        }),
       },
     },
     add: {
@@ -435,6 +634,14 @@ export const en = {
       submitting: 'Adding…',
       invalidFormat: "Must be a domain name like 'example.com'.",
       failed: 'Could not add the domain.',
+      help: help({
+        summary: 'The full name of the domain you own, as you would type it into a browser.',
+        body: [
+          'Write the name without a protocol and without a path: example.com or www.example.com. A subdomain is its own domain here; add each one you want to serve.',
+          'blcks does not register domains. The domain has to exist at your DNS provider before its records can be verified.',
+        ],
+        terms: ['domain'],
+      }),
     },
     delete: {
       action: 'Delete…',
@@ -703,9 +910,33 @@ export const en = {
     view: {
       subtitle: 'The machine one deployment runs on.',
       errorText: 'Could not load the server.',
+      help: help({
+        summary: 'A server is a machine at a provider, created for one deployment.',
+        body: [
+          'The overview names the provider, the server type and the size of the machine. blcks creates a server with the first deployment of a service into an environment and removes it when that deployment is deleted; you do not create or delete servers yourself.',
+          'A redeploy lands on the machine the service already has in that environment. A machine that was destroyed is replaced by the next deployment, which then asks for a server type again.',
+        ],
+        terms: ['server', 'serverType', 'deployment', 'provisionerStatus', 'health'],
+      }),
       tab: {
         sbom: 'SBOM',
         activityLog: 'Activity log',
+      },
+      tabHelp: {
+        sbom: help({
+          summary: 'The software this machine has installed, as its newest scan reports it.',
+          body: [
+            'The machine scans itself after it installs updates and sends the list to blcks. Search by package name, version or package URL to find out whether a machine carries a given package.',
+          ],
+          terms: ['sbom', 'server'],
+        }),
+        activityLog: help({
+          summary: 'What blcks did to this machine, newest first.',
+          body: [
+            'Every reconcile run of the machine writes here: the creation, each update of its roles, and its removal. Read this first when the provisioner status says error.',
+          ],
+          terms: ['server', 'provisionerStatus'],
+        }),
       },
       sbom: {
         description:
@@ -899,6 +1130,16 @@ export const en = {
       edit: 'Edit',
       history: 'Older version',
       actions: 'Service actions',
+      help: help({
+        summary:
+          'A service is the thing you run. Its configuration is versioned, and each environment runs one version of it.',
+        body: [
+          'Edit changes the configuration and saves it as a new version; nothing runs differently until you deploy that version. Deploy rolls a version out into one environment. The overview lists each environment with the version it runs, what blcks is doing there and whether it answers.',
+          'The tabs depend on the service type: a website is published, a database has backups, a service on a machine of its own has logs and a tunnel. A tab that reads one environment asks you to pick it at the top.',
+          'The older version button opens the page of the version before this one.',
+        ],
+        terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
+      }),
       /** The tabs of every type's view; which of them a type carries is stated in service-tabs.ts. */
       tab: {
         configuration: 'Configuration',
@@ -910,6 +1151,73 @@ export const en = {
         backups: 'Backups',
         exports: 'Exports',
         activityLog: 'Activity log',
+      },
+      /** Help for every tab of every type's view, by the tab's path as registered in service-tabs.ts. */
+      tabHelp: {
+        configuration: help({
+          summary: 'The configuration of the version this page shows, as it was saved.',
+          body: [
+            'This is what a deployment of this version rolls out. To change anything, use Edit, which saves a new version and leaves this one as it is.',
+          ],
+          terms: ['service', 'deployment'],
+        }),
+        publish: help({
+          summary: 'How the content of this website gets into the bucket of an environment.',
+          body: [
+            'Pick the environment, add the deployment target shown to your site configuration and publish with hugo deploy, using the credentials of that environment. Any S3 client works the same way. The keys are made with the first deployment, so there is nothing to publish to before it.',
+          ],
+          terms: ['environment', 'domain'],
+        }),
+        endpoints: help({
+          summary: 'Where this service is reached in the picked environment.',
+          body: [
+            'A database answers with a host, a port and an account. An application and a website answer with the addresses they are served on. A service that runs nowhere yet has no endpoints.',
+          ],
+          terms: ['environment', 'domain'],
+        }),
+        connect: help({
+          summary: 'Reach the machine of this service from your own computer with the blcks CLI.',
+          body: [
+            'The command opens a tunnel to a port the service exposes in the picked environment. The first connect enrols your computer as a device; the devices of your account are listed below the command and can be removed here.',
+          ],
+          terms: ['server', 'environment'],
+        }),
+        logs: help({
+          summary:
+            'The log lines the machine of this service wrote in the picked environment, newest last.',
+          body: [
+            'The tab reads the last seven days and follows new lines while it is open. Use the refresh button to read again after a failed tick.',
+          ],
+          terms: ['server', 'environment'],
+        }),
+        metrics: help({
+          summary: 'Readings of this service in the picked environment, over a window of time.',
+          body: [
+            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Pick the environment and the window at the top.',
+          ],
+          terms: ['server', 'environment'],
+        }),
+        backups: help({
+          summary: 'The backups this database wrote into the bucket of the picked environment.',
+          body: [
+            'The first backup is taken at the end of a rollout, later ones on a schedule. A backup belongs to the environment it was taken in, so the list changes with the picker.',
+          ],
+          terms: ['environment', 'server'],
+        }),
+        exports: help({
+          summary: 'Take the data this service holds in an environment with you, as a zip archive.',
+          body: [
+            'Choose the environment in the menu of the export button. An export is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished.',
+          ],
+          terms: ['environment', 'deployment'],
+        }),
+        activityLog: help({
+          summary: 'What changed on this service and on each of its deployments, newest first.',
+          body: [
+            'Every saved version, every deployment and every reconcile run writes here. Pick an environment to read the entries of one deployment alone. Read this first when a provisioner status says error.',
+          ],
+          terms: ['service', 'deployment', 'provisionerStatus'],
+        }),
       },
       artifact: {
         sha256: 'SHA-256',
