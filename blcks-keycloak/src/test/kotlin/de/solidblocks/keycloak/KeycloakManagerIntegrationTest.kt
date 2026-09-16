@@ -9,6 +9,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotBeBlank
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
@@ -130,9 +131,11 @@ class KeycloakManagerIntegrationTest {
     fun `createUser throws when a user with the same email already exists`() {
         service.createUser("foo-bar", "foo@bar.com")
 
-        shouldThrow<UserAlreadyExistsException> {
-            service.createUser("other-name", "foo@bar.com")
-        }
+        val exception =
+            shouldThrow<UserAlreadyExistsException> {
+                service.createUser("other-name", "foo@bar.com")
+            }
+        exception.message shouldNotContain "foo@bar.com"
     }
 
     @Test
