@@ -86,7 +86,7 @@ describe('ServiceWizard', () => {
     configure({});
     const el = render();
 
-    expect(el.textContent).toContain('Pick which service type you want to create');
+    expect(el.textContent).toContain('Select the service type you want to create');
     // the card names the type the way a reader knows it, not by the id that addresses the route
     expect(el.querySelector('.type-card')?.textContent).toContain('Pages');
   });
@@ -95,7 +95,7 @@ describe('ServiceWizard', () => {
     configure({ type: 'pages' });
     const el = render();
 
-    expect(el.textContent).not.toContain('Pick which service type you want to create');
+    expect(el.textContent).not.toContain('Select the service type you want to create');
     expect(el.textContent).toContain('Create page');
   });
 
@@ -103,7 +103,7 @@ describe('ServiceWizard', () => {
     configure({ type: 'surprise' });
     const el = render();
 
-    expect(el.textContent).toContain('Pick which service type you want to create');
+    expect(el.textContent).toContain('Select the service type you want to create');
   });
 
   // cancelling undoes the type pick, not the decision to create a service: the reader lands on
@@ -118,7 +118,7 @@ describe('ServiceWizard', () => {
       ?.click();
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('Pick which service type you want to create');
+    expect(el.textContent).toContain('Select the service type you want to create');
     expect(el.querySelector('.type-card')?.textContent).toContain('Pages');
   });
 

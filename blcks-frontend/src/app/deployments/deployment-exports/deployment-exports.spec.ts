@@ -13,7 +13,8 @@ const SERVICE = 'service-1';
 const STAGING_DEPLOYMENT = 'deployment-staging';
 const PRODUCTION_DEPLOYMENT = 'deployment-production';
 
-const DESCRIPTION = 'Export everything this service holds.';
+const DESCRIPTION =
+  'Export the data as a zip archive. Preparing one takes a while; the archive is deleted after a few days.';
 
 function takeout(overrides: Partial<TakeoutResponse> = {}): TakeoutResponse {
   return {
@@ -95,7 +96,6 @@ describe('DeploymentExports', () => {
 
   function render(source: ExportsSource, respond: () => void) {
     const fixture = TestBed.createComponent(DeploymentExports);
-    fixture.componentRef.setInput('description', DESCRIPTION);
     fixture.componentRef.setInput('source', source);
     fixture.detectChanges();
     respond();
@@ -116,7 +116,7 @@ describe('DeploymentExports', () => {
     }).nativeElement as HTMLElement;
   }
 
-  it('says what the type it is hosted by exports', () => {
+  it('says what an export holds', () => {
     expect(serviceElement([]).textContent).toContain(DESCRIPTION);
   });
 
@@ -272,7 +272,7 @@ describe('DeploymentExports', () => {
       flushList([]);
     }).nativeElement as HTMLElement;
 
-    expect(el.textContent).toContain('not deployed anywhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
     // the archives of a service that has since been undeployed stay downloadable, so
     // only the button goes
     expect(el.querySelector('.dropdown-toggle')).toBeNull();

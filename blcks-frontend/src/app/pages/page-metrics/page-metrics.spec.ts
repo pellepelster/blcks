@@ -288,7 +288,7 @@ describe('PageMetrics', () => {
     harness.detectChanges();
 
     const el = harness.routeNativeElement!;
-    expect(el.textContent).toContain('not deployed anywhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
     expect(picker(el)).toBeNull();
     httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));
   });

@@ -256,7 +256,7 @@ describe('ServiceView', () => {
     // the configuration was read, so the sections stay and the alert stands over them
     expect(el.textContent).toContain('Application archive');
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
-      'Could not read the uploaded files',
+      'Could not load the uploaded files',
     );
   });
 
@@ -288,7 +288,7 @@ describe('ServiceView', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
-      'Could not read the linked services',
+      'Could not load the linked services',
     );
   });
 

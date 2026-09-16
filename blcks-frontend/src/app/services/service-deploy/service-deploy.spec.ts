@@ -216,7 +216,7 @@ describe('ServiceDeploy', () => {
 
     const select = el.querySelector('select') as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
-      'Choose a server type',
+      'Select a server type',
       'cx22 · 2 vCPU · 4 GB',
       'cx32 · 4 vCPU · 8 GB',
       'small · 1 vCPU · 2 GB',
@@ -328,7 +328,7 @@ describe('ServiceDeploy', () => {
       .flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('Could not read the environments');
+    expect(el.textContent).toContain('Could not load the environments');
   });
 
   /** A click anywhere else is a click away from the menu, and closes it. */

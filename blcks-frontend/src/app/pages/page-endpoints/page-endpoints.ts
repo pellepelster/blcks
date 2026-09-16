@@ -34,10 +34,7 @@ import { pageEnvironments } from '../page-environments';
         [errorText]="t().pages.view.errorText"
       >
         @if (page()) {
-          <blcks-environment-scope
-            [choice]="choice"
-            [notDeployedText]="t().pages.endpoints.notDeployed"
-          >
+          <blcks-environment-scope [choice]="choice">
             @if (selected(); as environment) {
               <div class="card">
                 <div class="card-body">

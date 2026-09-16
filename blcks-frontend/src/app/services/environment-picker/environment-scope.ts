@@ -14,7 +14,7 @@ import { EnvironmentPicker } from './environment-picker';
  *
  * | The choice says | The reader sees |
  * | --------------- | --------------- |
- * | deployed nowhere | [notDeployedText], and the content only where [keepsContent] says so |
+ * | deployed nowhere | `common.notDeployedAnywhere`, and the content only where [keepsContent] says so |
  * | the host named the environment | the content alone; a deployment runs in one and says which |
  * | otherwise | the picker, then the content of the picked environment |
  *
@@ -33,7 +33,7 @@ import { EnvironmentPicker } from './environment-picker';
   template: `
     @if (choice().none()) {
       <p class="text-muted" [class.mb-0]="!keepsContent()">
-        {{ notDeployedText() }}
+        {{ t().common.notDeployedAnywhere }}
         @if (help.available()) {
           <button
             type="button"
@@ -68,9 +68,6 @@ export class EnvironmentScope {
 
   /** The state this renders; the tab holds it and reads which environment was chosen. */
   readonly choice = input.required<ServiceEnvironmentChoice>();
-
-  /** What the reader is told when the service is deployed nowhere, in the tab's own words. */
-  readonly notDeployedText = input.required<string>();
 
   /**
    * Whether the tab has a control of its own beside the picker. The row would otherwise take its

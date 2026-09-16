@@ -87,6 +87,8 @@ export const en = {
     /** Heading of the per-environment rollup on a service's overview panel. */
     deployedIn: 'Deployed in',
     notDeployed: 'Not deployed anywhere yet.',
+    /** A tab of a service or deployment whose service runs in no environment yet. */
+    notDeployedAnywhere: 'Not deployed anywhere yet. Deploy it into an environment first.',
     pagination: {
       label: 'Pagination',
       previous: 'Previous',
@@ -510,10 +512,6 @@ export const en = {
           terms: ['deployment', 'provisionerStatus'],
         }),
       },
-      exports: {
-        description:
-          'Export the data this deployment holds as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
-      },
       logs: {
         errorText: 'Could not load the logs.',
         emptyText: 'No log lines in the last 7 days.',
@@ -540,7 +538,7 @@ export const en = {
     },
     wizard: {
       title: 'New deployment',
-      subtitle: 'Pick a service and an environment, and Solidblocks rolls it out for you.',
+      subtitle: 'Select a service and an environment, and Solidblocks rolls it out for you.',
       errorText: 'Could not load the deployment options.',
       selectService: 'Select a service',
       noServices: 'No services available. Create a service first.',
@@ -567,7 +565,7 @@ export const en = {
       subtitle:
         'Here you connect your own domains. Add a domain and point it at a service in an environment.',
       errorText: 'Could not load domains.',
-      emptyText: 'No domains yet. Add your first one.',
+      emptyText: 'No domains yet. Create your first one.',
       action: 'Add domain',
     },
     listOverview: {
@@ -646,7 +644,7 @@ export const en = {
       subtitle:
         'Add Java Spring services and deploy them into an environment. Solidblocks brings the machine and keeps the application running.',
       errorText: 'Could not load Java Spring services.',
-      emptyText: 'No Java Spring services yet. Add your first one.',
+      emptyText: 'No Java Spring services yet. Create your first one.',
       action: 'Add service',
     },
     view: {
@@ -657,11 +655,6 @@ export const en = {
       servedAt: 'Served at',
       /** No public port, or a machine that has not reported its address yet. */
       noAddressText: 'No address yet. Make one port public on the configuration tab.',
-      notDeployedText: 'This service is deployed nowhere, so there is no address to show.',
-    },
-    exports: {
-      description:
-        'Export what this service holds as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
     },
     version: {
       actions: 'Version navigation',
@@ -677,23 +670,16 @@ export const en = {
       subtitle:
         'Your PostgreSQL databases. Add one to create a managed database, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
       errorText: 'Could not load PostgreSQL databases.',
-      emptyText: 'No PostgreSQL databases yet. Add your first one.',
+      emptyText: 'No PostgreSQL databases yet. Create your first one.',
       action: 'Add service',
     },
     view: {
       errorText: 'Could not load the PostgreSQL database.',
     },
-    exports: {
-      description:
-        'Export every database on this instance as a zip archive of dumps. The archive is deleted after a few days.',
-    },
     backups: {
-      errorText: 'Could not read the backups.',
+      errorText: 'Could not load the backups.',
       /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there are no backups yet.',
-      /** The service view answers for the whole service, where "here" names no environment. */
-      notDeployedAnywhere:
-        'This service is not deployed anywhere, so there are no backups yet.',
       emptyText: 'No backup yet. The first one is taken shortly after the instance is deployed.',
       /** The rollout is still running, so there is nothing on the machine to ask yet. */
       deploying:
@@ -735,7 +721,6 @@ export const en = {
       way: { general: 'General' },
       describeGeneral: 'Connect to database "{database}" as the superuser.',
       describeDatabase: 'Connect to database "{database}" as the admin user.',
-      notDeployed: 'The instance gets an address when the service is deployed.',
       /** Deployed here, but the machine has not reported its address yet. */
       noHost: 'The machine in this environment has not reported an address yet.',
     },
@@ -745,7 +730,7 @@ export const en = {
       subtitle:
         'Add a page to publish a static website and Solidblocks serves it with HTTPS. Connect one of your domains to serve it on your own address.',
       errorText: 'Could not load pages.',
-      emptyText: 'No pages yet. Add your first one.',
+      emptyText: 'No pages yet. Create your first one.',
       action: 'Add page',
     },
     view: {
@@ -759,19 +744,10 @@ export const en = {
       noAddressText:
         'No address yet. Connect a domain to this environment on the configuration tab.',
       emptyText: 'This page has no environments.',
-      /** No rollout in any environment, so every address answers the maintenance page. */
-      notDeployed: 'This page is not deployed anywhere, so no address serves it yet.',
-    },
-    exports: {
-      description:
-        'Export everything this page has published as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
     },
     metrics: {
       errorText: 'Could not load the metrics.',
       emptyText: 'No requests in the selected period.',
-      /** No rollout anywhere, which is not a quiet period; see [emptyText]. */
-      notDeployed:
-        'This page is not deployed anywhere, so nothing was served and there is nothing to count.',
       chartLabel: 'Requests grouped by HTTP status class',
       kpi: {
         totalRequests: 'Total requests',
@@ -848,9 +824,6 @@ export const en = {
       /** The keys come with the first deployment into the environment, so there is none before. */
       notDeployed:
         'Deploy the page into this environment first. The publish keys are made with the first deployment.',
-      /** No rollout in any environment, so there is no bucket and no key to publish with. */
-      notDeployedAnywhere:
-        'This page is not deployed anywhere, so there is nothing to publish to yet. Deploy it into an environment first.',
     },
   },
   servers: {
@@ -926,7 +899,6 @@ export const en = {
       notConnectable:
         'This service type is served through Solidblocks and runs on no machine of its own, ' +
         'so there is nothing to connect a tunnel to.',
-      notDeployed: 'Deploy the service first. There is no machine to reach until then.',
       ports: {
         title: 'Ports',
         one: 'This service exposes exactly one port for the CLI.',
@@ -962,7 +934,7 @@ export const en = {
         'A service describes what you want to run: an application, a static site or a database. It has no machine and no address of its own yet. Add a service here, then deploy it into an environment to bring it online.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
-      action: 'New service',
+      action: 'Add service',
     },
     listOverview: {
       subtitle: 'what you run: applications, static sites and databases',
@@ -970,7 +942,7 @@ export const en = {
     },
     wizard: {
       title: 'Create a new service',
-      subtitle: 'Pick which service type you want to create. You add the details in the next step.',
+      subtitle: 'Select the service type you want to create. You add the details in the next step.',
       errorText: 'Could not load service configuration.',
       submit: 'Create service',
       validateFailed: 'Could not validate step.',
@@ -988,6 +960,8 @@ export const en = {
     },
     exports: {
       action: 'New export',
+      description:
+        'Export the data as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
       /** Header of the environment menu the button opens: what the export is taken of. */
       fromEnvironment: 'From environment',
       pendingHint: 'An export is already running.',
@@ -998,16 +972,12 @@ export const en = {
         size: 'Size',
         expires: 'Expires',
       },
-      notDeployed: 'This service is not deployed anywhere, so there is nothing to export yet.',
       download: 'Download',
       createFailed: 'Could not start the export.',
       downloadFailed: 'Could not download the archive.',
       notFinished: 'The export is not finished yet.',
       gone: 'The archive has expired and is no longer available.',
       notFound: 'The export no longer exists.',
-    },
-    logs: {
-      notDeployed: 'This service is not deployed anywhere, so there is no log or metrics yet.',
     },
     metrics: {
       window: 'Window',
@@ -1049,15 +1019,15 @@ export const en = {
       toEnvironment: 'To environment',
       title: 'Deploy {service} to {environment}',
       intro: 'This deploys version {version}, which is what the environment runs afterwards.',
-      errorText: 'Could not read the environments.',
+      errorText: 'Could not load the environments.',
       emptyText: 'There are no environments to deploy into.',
       upToDate: 'up to date',
       first: 'first deployment',
       /** The environment's rollout is being undeployed; nothing can be deployed there yet. */
       deleting: 'deleting',
-      serverTypesError: 'Could not read the server types.',
+      serverTypesError: 'Could not load the server types.',
       serverTypeHint: 'The service has never run here, so this deployment brings its machine.',
-      chooseServerType: 'Choose a server type',
+      chooseServerType: 'Select a server type',
       submit: 'Deploy version {version}',
       submitting: 'Deploying…',
       deployed: 'Version {version} is on its way to environment {environment}.',
@@ -1179,13 +1149,13 @@ export const en = {
       artifact: {
         sha256: 'SHA-256',
         /** The generations could not be listed, so the file and its checksum read `-`. */
-        errorText: 'Could not read the uploaded files, so the file and its checksum are not shown.',
+        errorText: 'Could not load the uploaded files, so the file and its checksum are not shown.',
       },
       link: {
         unknownService: 'unknown service',
         /** The targets or their variables could not be read, so the link rows say neither. */
         errorText:
-          'Could not read the linked services, so their names and variables are not shown.',
+          'Could not load the linked services, so their names and variables are not shown.',
       },
     },
   },
@@ -1224,15 +1194,15 @@ export const en = {
       loadFailed: 'Could not load {label}.',
     },
     environmentEntityList: {
-      pickEntity: 'Choose an entry…',
-      pickEnvironment: 'Choose an environment…',
+      pickEntity: 'Select an entry…',
+      pickEnvironment: 'Select an environment…',
       loadFailed: 'Could not load the entries.',
     },
     serviceLink: {
       empty: 'No links yet.',
       add: 'Add link',
       remove: 'Remove link',
-      pickService: 'Choose a service…',
+      pickService: 'Select a service…',
       groups: 'Variables',
       groupsHint: 'Tick the groups of variables the application is handed.',
       noGroups: 'This service offers no variables.',

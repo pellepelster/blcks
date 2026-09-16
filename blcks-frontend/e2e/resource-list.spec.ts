@@ -33,7 +33,7 @@ test.describe('Resource list story', () => {
     await expect(error.locator('.alert-danger')).toContainText('Could not load servers.');
     await expect(error.locator('table')).toHaveCount(0);
 
-    await expect(empty).toContainText('No servers yet. Add your first one.');
+    await expect(empty).toContainText('No servers yet. Create your first one.');
     await expect(empty.locator('.alert-danger')).toHaveCount(0);
 
     await error.screenshot({ path: 'e2e/__screenshots__/resource-list-page-error.png' });

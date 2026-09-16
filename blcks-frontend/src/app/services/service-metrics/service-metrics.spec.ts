@@ -193,7 +193,7 @@ describe('ServiceMetrics', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.alert-danger')).not.toBeNull();
-    expect(el.textContent).not.toContain('not deployed anywhere');
+    expect(el.textContent).not.toContain('Not deployed anywhere yet');
   });
 
   // both selects start a fresh read, and a slow answer for the window the user left behind

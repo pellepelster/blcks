@@ -385,7 +385,7 @@ describe('DeploymentLogs', () => {
 
     const el = create({ kind: 'service', serviceId: 'svc-1' }).nativeElement as HTMLElement;
 
-    expect(el.textContent).toContain('not deployed anywhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
     expect(el.querySelector('input[type="search"]')).toBeNull();
     expect(spy).not.toHaveBeenCalled();
   });

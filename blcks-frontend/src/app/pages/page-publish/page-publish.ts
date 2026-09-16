@@ -32,10 +32,7 @@ interface PublishVariant {
       } @else {
         <!-- the tab's own control, above the variants: every way of publishing writes to the
              bucket of one environment, so the choice belongs to the tab and not to a variant -->
-        <blcks-environment-scope
-          [choice]="choice"
-          [notDeployedText]="t().pages.publish.notDeployedAnywhere"
-        >
+        <blcks-environment-scope [choice]="choice">
           <nav class="nav nav-underline tab-nav">
             @for (variant of variants; track variant.id) {
               <button

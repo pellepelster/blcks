@@ -429,7 +429,7 @@ describe('postgresql-standalone service view', () => {
 
     // the service view answers for the whole service, where "here" would name no environment
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('not deployed anywhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 
@@ -473,7 +473,7 @@ describe('postgresql-standalone service view', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not read the backups');
+    expect(el.querySelector('.alert-danger')?.textContent).toContain('Could not load the backups');
   });
 
   /**
@@ -703,7 +703,7 @@ describe('postgresql-standalone service view', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('not deployed anywhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
     httpTesting.expectNone((req) => req.url.includes('/deployments/'));
   });
 
@@ -742,7 +742,7 @@ describe('postgresql-standalone service view', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('gets an address when the service is deployed');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
     expect(el.textContent).not.toContain('Superuser');
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
