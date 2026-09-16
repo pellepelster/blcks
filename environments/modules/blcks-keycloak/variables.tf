@@ -70,3 +70,9 @@ variable "smtp_ssl" {
   type        = bool
   default     = false
 }
+
+variable "events_expiration" {
+  description = "How long, in seconds, the realm keeps user events (sign-ins, failed sign-ins, password resets). The default is 30 days."
+  type        = number
+  default     = 2592000
+}

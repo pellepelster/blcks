@@ -995,3 +995,65 @@ func TestASignedOutUploadSaysToSignInAndNamesNoURL(t *testing.T) {
 		t.Errorf("the error should not carry the request url, got %q", message)
 	}
 }
+
+// The realm rotates refresh tokens: a refresh ends the token it used. The CLI must save the
+// refresh token that the refresh gave, or the next refresh fails and the person signs in again.
+func TestARefreshSavesTheRotatedRefreshToken(t *testing.T) {
+	var issuer string
+	backend := newBackend(map[string]route{
+		"/.well-known/openid-configuration": func(url.Values) any {
+			return map[string]string{
+				"device_authorization_endpoint": issuer + "/device",
+				"token_endpoint":                issuer + "/token",
+			}
+		},
+		"/token": static(map[string]any{
+			"access_token":  "the-new-access-token",
+			"refresh_token": "the-new-refresh-token",
+			"expires_in":    300,
+		}),
+		"/api/v1/services": static(api.PagedResponseServiceResponse{Items: []api.ServiceResponse{}, Total: 0}),
+	})
+
+	// the fake backend is the provider too
+	dir := install(t, backend, false)
+	env, err := resolveEnvironment("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuer = env.APIURL
+
+	previous := resolveEnvironment
+	resolveEnvironment = func(string) (environment.Environment, error) {
+		return environment.Environment{Name: env.Name, APIURL: env.APIURL, Issuer: issuer, ClientID: "blcks-cli"}, nil
+	}
+	t.Cleanup(func() { resolveEnvironment = previous })
+
+	expired := config.Token{AccessToken: "the-old-access-token", RefreshToken: "the-old-refresh-token", Expires: time.Now().Add(-time.Hour)}
+	if err := dir.SaveToken(env.APIURL, expired); err != nil {
+		t.Fatal(err)
+	}
+
+	root := newRootCommand()
+	root.SetOut(io.Discard)
+	root.SetErr(io.Discard)
+	root.SetArgs([]string{"services", "list", "--config-home", dir.Path()})
+	if err := root.ExecuteContext(context.Background()); err != nil {
+		t.Fatalf("the command should refresh and succeed, got %v", err)
+	}
+
+	if !strings.Contains(backend.bodies["/token"], "refresh_token=the-old-refresh-token") {
+		t.Errorf("the refresh should use the stored refresh token, sent %q", backend.bodies["/token"])
+	}
+
+	stored, found, err := dir.Token(env.APIURL)
+	if err != nil || !found {
+		t.Fatalf("the token should still be stored, found=%v err=%v", found, err)
+	}
+	if stored.RefreshToken != "the-new-refresh-token" {
+		t.Errorf("want the rotated refresh token stored, got %q", stored.RefreshToken)
+	}
+	if stored.AccessToken != "the-new-access-token" {
+		t.Errorf("want the new access token stored, got %q", stored.AccessToken)
+	}
+}
