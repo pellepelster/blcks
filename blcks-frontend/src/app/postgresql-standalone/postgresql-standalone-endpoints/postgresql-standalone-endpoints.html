@@ -48,10 +48,14 @@
 
                 <dt class="label-mono">{{ t().postgresql.endpoints.password }}</dt>
                 <dd>
-                  <blcks-secret-value
-                    [value]="database.adminPassword"
-                    [label]="t().postgresql.endpoints.copyPassword"
-                  />
+                  @if (adminPassword(database.name); as databasePassword) {
+                    <blcks-secret-value
+                      [value]="databasePassword"
+                      [label]="t().postgresql.endpoints.copyPassword"
+                    />
+                  } @else {
+                    <span class="font-mono">-</span>
+                  }
                 </dd>
 
                 @if (jdbcUrl(database.name); as databaseJdbcUrl) {

@@ -23,7 +23,13 @@
 
       <!-- The keys are made by the first deployment into the environment, so a command without
            them would only fail; the reader is told what to do first instead. -->
-      @if (hasCredentials()) {
+      @if (credentialsLoading()) {
+        <p class="text-muted mb-0">{{ t().common.loading }}</p>
+      } @else if (credentialsError()) {
+        <div class="alert alert-danger mb-0" role="alert">
+          {{ t().pages.publish.credentialsErrorText }}
+        </div>
+      } @else if (hasCredentials()) {
         <p class="text-muted mb-2">{{ t().pages.publish.commandHint }}</p>
 
         <div class="terminal mb-3">
@@ -32,15 +38,31 @@
             <span class="dot dot--y"></span>
             <span class="dot dot--a"></span>
             <span>hugo deploy</span>
+            <!-- The secret key is masked on screen; the copy action copies the real command, and
+                 offers the text on screen to select only while nothing in it is masked. -->
+            <button
+              type="button"
+              class="secret-toggle ms-auto"
+              [attr.aria-label]="toggleLabel()"
+              (click)="toggleSecret()"
+            >
+              <span aria-live="polite">
+                @if (shown()) {
+                  ◎ {{ t().common.secret.hide }}
+                } @else {
+                  ◉ {{ t().common.secret.show }}
+                }
+              </span>
+            </button>
             <blcks-copy-button
-              class="ms-auto"
+              class="ms-3"
               [text]="deploySnippet()"
-              [selectTarget]="deployText"
+              [selectTarget]="shown() ? deployText : null"
               [label]="t().pages.publish.copyCommand"
             />
           </div>
           <div class="terminal__body">
-            <pre class="mb-0" #deployText>{{ deploySnippet() }}</pre>
+            <pre class="mb-0" #deployText>{{ renderedDeploySnippet() }}</pre>
           </div>
         </div>
       } @else {

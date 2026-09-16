@@ -30,17 +30,22 @@ data class PageEnvironmentResponse(
      */
     val endpoints: List<String>,
     val deployed: Boolean,
-    /**
-     * The keys that publish to this environment's bucket and nothing else. Empty until the page was
-     * deployed here once, which is when they are minted.
-     */
+)
+
+/**
+ * The keys that publish to the bucket of one environment and nothing else. Only the credentials
+ * endpoint answers with them, so a read of the page decrypts no secret.
+ */
+data class PageCredentialsResponse(
+    val environment: NamedResourceReferenceResponse,
+    /** Empty until the page was deployed here once, which is when the keys are minted. */
     val accessKey: String,
     val secretKey: String,
 )
 
 /**
- * One page in full: the single-page read, and what create and update answer with. This is the only
- * response that carries the publish keys; the list answers with [PageListResponse].
+ * One page in full: the single-page read, and what create and update answer with. It carries no
+ * secret; the publish keys come from the credentials endpoint as [PageCredentialsResponse].
  */
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class PageResponse(
@@ -67,8 +72,7 @@ data class PageResponse(
 
 /**
  * The caller reads the domains and the environments, because they come from services a page cannot
- * reach. The s3 secrets ride along in the environments, one pair each, so a key never reaches past
- * its own bucket.
+ * reach.
  */
 fun ServiceEntity.toResponse(
     domains: List<PageDomainResponse>,
@@ -93,9 +97,8 @@ fun ServiceEntity.toResponse(
 )
 
 /**
- * One row of the pages list: what the list shows and nothing more. The buckets, the addresses and
- * the publish keys of a page are only on [PageResponse], the single-page read, so a list never
- * carries a secret and costs no read per row.
+ * One row of the pages list: what the list shows and nothing more. The buckets and the addresses of
+ * a page are only on [PageResponse], the single-page read, so a list costs no read per row.
  */
 data class PageListResponse(
     val id: String,

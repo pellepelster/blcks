@@ -39,6 +39,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotBeBlank
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -108,17 +109,20 @@ class PagesControllerTest
                 listOf(ModelConstants.DEFAULT_ENVIRONMENT_NAME)
             pages["without-status"]!!.status shouldBe ServiceStatus.unknown
             pages["without-status"]!!.health shouldBe "unknown"
-            // the publish keys are for the single-page read alone: a list never carries a secret,
-            // checked on the wire format so a field added later cannot bring one back
+            // the publish keys are for the credentials endpoint alone: a list never carries a
+            // secret, checked on the wire format so a field added later cannot bring one back
             val credentials = pagesService.credentials(serviceEnvironment.id)!!
             val json = jacksonObjectMapper().findAndRegisterModules().writeValueAsString(response)
             json shouldNotContain credentials.accessKey
             json shouldNotContain credentials.secretKey
         }
 
-        /** The publish coordinates a client needs: one bucket per environment, with its keys. */
+        /**
+         * The publish coordinates a client needs, one bucket per environment - and no keys: those
+         * come from the credentials endpoint alone, checked on the wire format.
+         */
         @Test
-        fun `get returns the page with its publish coordinates and keys`() {
+        fun `get returns the page with its publish coordinates and no keys`() {
             val tenant = provisionTenant()
             val page = serviceService.create(tenant.id, "pages", "published", emptyMap(), tenant.permissions)
             // the keys come with the deployment, so the page has to run somewhere to have any
@@ -132,8 +136,82 @@ class PagesControllerTest
             response.environments.map { it.deployed } shouldBe listOf(true)
             response.s3Endpoint shouldBe caddyProxyManager.s3Endpoint
             val credentials = pagesService.credentials(serviceEnvironment.id)!!
-            response.environments.single().accessKey shouldBe credentials.accessKey
-            response.environments.single().secretKey shouldBe credentials.secretKey
+            val json = jacksonObjectMapper().findAndRegisterModules().writeValueAsString(response)
+            json shouldNotContain credentials.accessKey
+            json shouldNotContain credentials.secretKey
+        }
+
+        @Test
+        fun `credentials answers the publish keys of every environment`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "keyed", emptyMap(), tenant.permissions)
+            val serviceEnvironment =
+                deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
+
+            val response = controller.credentials(tenantPrincipal(tenant), page.id.uuid)
+
+            val credentials = pagesService.credentials(serviceEnvironment.id)!!
+            response.map { it.environment.name } shouldBe listOf(ModelConstants.DEFAULT_ENVIRONMENT_NAME)
+            response.single().accessKey shouldBe credentials.accessKey
+            response.single().secretKey shouldBe credentials.secretKey
+        }
+
+        @Test
+        fun `credentials of one environment answers that environment alone`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "narrowed", emptyMap(), tenant.permissions)
+            deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
+            val environment = environmentService.getDefault(tenant.id, tenant.permissions).shouldNotBeNull()
+
+            val response = controller.credentials(tenantPrincipal(tenant), page.id.uuid, environment.id.uuid)
+
+            response.map { it.environment.id } shouldBe listOf(environment.id.uuid.toString())
+            response.single().secretKey.shouldNotBeBlank()
+        }
+
+        /** The keys are minted by the first deployment into an environment. */
+        @Test
+        fun `credentials of a page that was never deployed are empty`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "undeployed", emptyMap(), tenant.permissions)
+
+            val response = controller.credentials(tenantPrincipal(tenant), page.id.uuid).single()
+
+            response.accessKey shouldBe ""
+            response.secretKey shouldBe ""
+        }
+
+        @Test
+        fun `credentials rejects an environment of another tenant`() {
+            val owner = provisionTenant()
+            val other = provisionTenant()
+            val page = serviceService.create(owner.id, "pages", "own-keys", emptyMap(), owner.permissions)
+            val elsewhere = environmentService.getDefault(other.id, other.permissions).shouldNotBeNull()
+
+            shouldThrow<ResponseStatusException> {
+                controller.credentials(tenantPrincipal(owner), page.id.uuid, elsewhere.id.uuid)
+            }.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        fun `credentials answers not found for a page of another tenant`() {
+            val owner = provisionTenant()
+            val other = provisionTenant()
+            val page = serviceService.create(owner.id, "pages", "foreign-keys", emptyMap(), owner.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.credentials(tenantPrincipal(other), page.id.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        fun `credentials answers not found for a service of another type`() {
+            val tenant = provisionTenant()
+            val database = serviceService.create(tenant.id, "postgresql-standalone", "no-keys", emptyMap(), tenant.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.credentials(tenantPrincipal(tenant), database.id.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
         @Test
@@ -164,9 +242,6 @@ class PagesControllerTest
             response.environments.single().endpoints shouldBe
                 listOf("http://${caddyProxyManager.pageHost(tenant.name.name, "fresh")}")
             response.domains.shouldBeEmpty()
-            // and no keys either: they are minted by the first deployment into an environment
-            response.environments.single().accessKey shouldBe ""
-            response.environments.single().secretKey shouldBe ""
             controller.list(tenantPrincipal(tenant)).items.map { it.name } shouldBe listOf("fresh")
         }
 

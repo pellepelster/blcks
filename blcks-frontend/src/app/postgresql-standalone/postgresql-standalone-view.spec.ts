@@ -76,26 +76,68 @@ describe('postgresql-standalone service view', () => {
     version: 17,
     port: 5432,
     superuser: 'rds',
+    databases: [{ name: 'orders', owner: 'orders', adminUser: 'orders_admin', users: [] }],
     endpoints: [
       {
         environmentId: 'env-default',
         environmentName: 'default',
         deployment: 'dep-1',
         host: '10.0.0.1',
-        password: 'secret',
-        databases: [
-          {
-            name: 'orders',
-            owner: 'orders',
-            password: 'owner-secret',
-            adminUser: 'orders_admin',
-            adminPassword: 'admin-secret',
-            users: [],
-          },
-        ],
       },
     ],
   };
+
+  /** The passwords per environment, as the credentials endpoint answers them. */
+  const CREDENTIALS: Record<string, unknown>[] = [
+    {
+      environmentId: 'env-default',
+      environmentName: 'default',
+      deployment: 'dep-1',
+      password: 'secret',
+      databases: [
+        {
+          name: 'orders',
+          owner: 'orders',
+          password: 'owner-secret',
+          adminUser: 'orders_admin',
+          adminPassword: 'admin-secret',
+          users: [],
+        },
+      ],
+    },
+    {
+      environmentId: 'env-prod',
+      environmentName: 'prod',
+      deployment: 'dep-prod',
+      // each environment runs a cluster of its own, so each has its own password
+      password: 'prod-secret',
+      databases: [],
+    },
+    {
+      environmentId: 'env-dev',
+      environmentName: 'dev',
+      deployment: 'dep-dev',
+      password: 'dev-secret',
+      databases: [],
+    },
+  ];
+
+  /**
+   * Answers the credentials reads that are open, each with the environment it asked for alone: the
+   * tab reads the passwords of the environment on screen and no other.
+   */
+  function flushCredentials(): void {
+    const requests = httpTesting.match(
+      (req) =>
+        req.method === 'GET' && req.url.endsWith('/services/postgresql-standalone/1/credentials'),
+    );
+    expect(requests.length).toBeGreaterThan(0);
+    requests.forEach((req) => {
+      const environment = req.request.params.get('environment');
+      expect(environment).not.toBeNull();
+      req.flush(CREDENTIALS.filter((entry) => entry['environmentId'] === environment));
+    });
+  }
 
   function flushCommon(service: Record<string, unknown> = SERVICE): void {
     // the shell and the active tab child each load the service
@@ -263,20 +305,17 @@ describe('postgresql-standalone service view', () => {
           environmentName: 'prod',
           deployment: 'dep-prod',
           host: '10.0.0.9',
-          // each environment runs a cluster of its own, so each has its own password
-          password: 'prod-secret',
-          databases: [],
         },
         {
           environmentId: 'env-dev',
           environmentName: 'dev',
           deployment: 'dep-dev',
           host: '10.0.0.1',
-          password: 'dev-secret',
-          databases: [],
         },
       ],
     });
+    harness.detectChanges();
+    flushCredentials();
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -290,6 +329,8 @@ describe('postgresql-standalone service view', () => {
 
     select.value = 'env-dev';
     select.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    flushCredentials();
     harness.detectChanges();
 
     // the other environment is another machine, reached at another address and with its own
@@ -535,6 +576,8 @@ describe('postgresql-standalone service view', () => {
 
     flushCommon();
     harness.detectChanges();
+    flushCredentials();
+    harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).not.toContain('secret');
@@ -552,6 +595,8 @@ describe('postgresql-standalone service view', () => {
     );
 
     flushCommon();
+    harness.detectChanges();
+    flushCredentials();
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -621,6 +666,8 @@ describe('postgresql-standalone service view', () => {
     httpTesting.expectOne(
       (req) => req.method === 'GET' && req.url.endsWith('/deployments/dep-1/logs'),
     );
+    // the passwords are read on the endpoints tab alone
+    httpTesting.expectNone((req) => req.url.endsWith('/credentials'));
   });
 
   /** A service runs in more than one environment at once, and those are different logs. */

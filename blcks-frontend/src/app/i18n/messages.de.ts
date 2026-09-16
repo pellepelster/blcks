@@ -808,6 +808,8 @@ export const de: Messages = {
       commandHint: 'dann mit den S3-Zugangsdaten der Page veröffentlichen:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
+      secretKey: 'den Secret Key',
+      credentialsErrorText: 'Die Publish-Keys konnten nicht geladen werden.',
       notDeployed:
         'Deployen Sie die Page zuerst in diese Umgebung. Die Publish-Keys entstehen mit dem ersten Deployment.',
       notDeployedAnywhere:

@@ -21,6 +21,7 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserCredentialsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseUserResponse
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlEndpointCredentialsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlEndpointResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneListResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
@@ -92,8 +93,8 @@ class PostgresqlStandaloneController(
         @RequestParam(required = false) pageSize: Int? = null,
     ): PagedResponse<PostgresqlStandaloneListResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row; the endpoints and the passwords
-        // are read by [get] alone, so the list decrypts nothing
+        // one read for the whole list rather than a lookup per row; the endpoints are read by
+        // [get] alone
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
@@ -136,6 +137,65 @@ class PostgresqlStandaloneController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
         return service.response(configuration, permissions)
+    }
+
+    /**
+     * The passwords of the service, one entry per environment it runs in. The only read that
+     * decrypts them, so a reader of the service itself never receives a secret. [environment]
+     * narrows the answer to that environment; one the service does not run in answers nothing.
+     *
+     * The passwords are the ones each deployment rolled out with, which is what the instance answers
+     * to - not whichever generation is active. The databases are those of the newest configuration.
+     * An instance whose secret went missing reads as an empty password rather than failing the read.
+     */
+    @Operation(operationId = "getPostgresqlStandaloneCredentials")
+    @GetMapping(value = ["/services/postgresql-standalone/{id}/credentials"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The passwords of the service, per environment"),
+        ApiResponse(responseCode = "404", description = "No such service"),
+    )
+    fun credentials(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @RequestParam(required = false) environment: UUID? = null,
+    ): List<PostgresqlEndpointCredentialsResponse> {
+        val permissions = principal.permissions()
+        val service =
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        val config = PostgresqlStandaloneServiceConfig.from(serviceService.getConfiguration(service.id, permissions).orEmpty())
+
+        return deploymentService
+            .listActive(service.id, permissions)
+            .filter { environment == null || it.environment.id.uuid == environment }
+            .map { deployment ->
+                fun rolePassword(role: String) = postgresqlStandaloneService.rolePassword(deployment, role).orEmpty()
+
+                PostgresqlEndpointCredentialsResponse(
+                    environmentId =
+                        deployment.environment.id.uuid
+                            .toString(),
+                    environmentName = deployment.environment.name.name,
+                    deployment = deployment.id.uuid.toString(),
+                    password = postgresqlStandaloneService.password(deployment).orEmpty(),
+                    databases =
+                        config.databases.map { database ->
+                            val admin = PostgresqlStandaloneServiceConfig.adminUser(database.name)
+
+                            PostgresqlDatabaseCredentialsResponse(
+                                database.name,
+                                database.name,
+                                rolePassword(database.name),
+                                admin,
+                                rolePassword(admin),
+                                database.users.map {
+                                    PostgresqlDatabaseUserCredentialsResponse(it.name, rolePassword(it.name))
+                                },
+                            )
+                        },
+                )
+            }.sortedBy { it.environmentName }
     }
 
     /**
@@ -280,10 +340,7 @@ class PostgresqlStandaloneController(
     private fun ServiceEntity.withConfiguration(permissions: ResourcePermissions): PostgresqlStandaloneResponse =
         response(serviceService.getConfiguration(id, permissions).orEmpty(), permissions)
 
-    /**
-     * The single-service response. It decrypts the passwords of every environment the service runs
-     * in, which is why the list does not use it.
-     */
+    /** The single-service response. It decrypts nothing: the passwords are read by [credentials] alone. */
     private fun ServiceEntity.response(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
@@ -300,7 +357,7 @@ class PostgresqlStandaloneController(
             port = PostgresqlStandaloneService.PORT,
             superuser = PostgresqlStandaloneService.SUPERUSER,
             // what the service is configured to hold; the passwords go with each environment's
-            // own cluster and are read per endpoint below
+            // own cluster and are read by [credentials] alone
             databases =
                 config.databases.map { database ->
                     PostgresqlDatabaseResponse(
@@ -324,28 +381,6 @@ class PostgresqlStandaloneController(
                             host =
                                 deployment.server?.let {
                                     serverService.get(it.id, permissions)?.server?.let(PostgresqlStandaloneService::reachedAt)
-                                },
-                            // What this deployment rolled out with, which is what the instance
-                            // answers to - not whichever generation is active. An instance whose
-                            // secret went missing reads as an empty password rather than failing
-                            // the whole read.
-                            password = postgresqlStandaloneService.password(deployment).orEmpty(),
-                            databases =
-                                config.databases.map { database ->
-                                    val admin = PostgresqlStandaloneServiceConfig.adminUser(database.name)
-
-                                    fun rolePassword(role: String) = postgresqlStandaloneService.rolePassword(deployment, role).orEmpty()
-
-                                    PostgresqlDatabaseCredentialsResponse(
-                                        database.name,
-                                        database.name,
-                                        rolePassword(database.name),
-                                        admin,
-                                        rolePassword(admin),
-                                        database.users.map {
-                                            PostgresqlDatabaseUserCredentialsResponse(it.name, rolePassword(it.name))
-                                        },
-                                    )
                                 },
                         )
                     }.sortedBy { it.environmentName },

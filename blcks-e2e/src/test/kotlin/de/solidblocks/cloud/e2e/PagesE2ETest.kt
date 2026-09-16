@@ -218,6 +218,9 @@ class PagesE2ETest {
 
         val snippets = page.locator(".terminal__body pre")
         snippets.first().waitFor()
+        // the secret key is masked in the command until the reader shows it
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Show the secret key")).click()
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Hide the secret key")).waitFor()
         val deploymentTarget = snippets.nth(0).textContent()
         val deployCommand = snippets.nth(1).textContent()
         screenshots.capture(page, "publish-tab")

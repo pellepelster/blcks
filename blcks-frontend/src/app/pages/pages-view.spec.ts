@@ -78,8 +78,6 @@ describe('pages service view', () => {
         // the page's own host first, then the domains connected to this environment
         endpoints: ['http://my-site.tenant1.blcks.local', 'http://example.com'],
         deployed: true,
-        accessKey: 'the-access-key',
-        secretKey: 'the-secret-key',
       },
       {
         environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
@@ -87,8 +85,6 @@ describe('pages service view', () => {
         // neither the tenant's default nor a domain of its own: nothing routes here
         endpoints: [],
         deployed: false,
-        accessKey: '',
-        secretKey: '',
       },
     ],
     s3Endpoint: 'http://s3.blcks.local',
@@ -208,6 +204,40 @@ describe('pages service view', () => {
     expect(el.textContent).toContain('endpoint=http://s3.blcks.local');
     // the summary stays visible above the tabs
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
+  });
+
+  // the page carries no secret: the publish tab reads the keys of its one environment, and the
+  // command on screen masks the secret key until the reader asks for it
+  it('reads the publish keys on the publish tab and masks the secret key', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/publish');
+
+    flushCommon();
+    harness.detectChanges();
+    const request = httpTesting.expectOne(
+      (req) => req.method === 'GET' && req.url.endsWith('/services/pages/1/credentials'),
+    );
+    expect(request.request.params.get('environment')).toBe('environment-1');
+    request.flush([
+      {
+        environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+        accessKey: 'the-access-key',
+        secretKey: 'the-secret-key',
+      },
+    ]);
+    harness.detectChanges();
+
+    const el = harness.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('AWS_ACCESS_KEY_ID=the-access-key');
+    expect(el.textContent).not.toContain('the-secret-key');
+  });
+
+  it('reads no publish keys on a tab that does not show them', async () => {
+    const harness = await RouterTestingHarness.create('/services/pages/1/endpoints');
+
+    flushCommon();
+    harness.detectChanges();
+
+    httpTesting.expectNone((req) => req.url.endsWith('/credentials'));
   });
 
   // one environment at a time: an address reaches one environment's content, and a mixed list
