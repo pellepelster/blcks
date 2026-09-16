@@ -8,7 +8,8 @@ import type { Messages } from './messages.en';
  * spelled out rather than left to the `other` fallback.
  *
  * The reader is addressed formally (`Sie`, `Ihr`), never with `du`. Infrastructure terms stay
- * English - Service, Deployment, Domain, Page. The tenant's own account is `Konto`.
+ * English - Service, Deployment, Domain, Page, Link, Secret, Backup, Request. The tenant's own
+ * account is `Konto`. To deploy is `ausrollen`; a deployment stays `Deployment`.
  */
 export const de: Messages = {
   common: {
@@ -32,7 +33,7 @@ export const de: Messages = {
     deleting: 'Wird gelöscht…',
     removing: 'Wird entfernt…',
     list: {
-      errorText: 'Daten konnten nicht geladen werden.',
+      errorText: 'Die Daten konnten nicht geladen werden.',
       emptyText: 'Noch nichts vorhanden.',
     },
     column: {
@@ -70,7 +71,7 @@ export const de: Messages = {
     deployedIn: 'Ausgerollt in',
     notDeployed: 'Noch nirgends ausgerollt.',
     notDeployedAnywhere:
-      'Noch nirgends ausgerollt. Erstellen Sie zuerst ein Deployment in eine Umgebung.',
+      'Noch nirgends ausgerollt. Rollen Sie zuerst eine Version in eine Umgebung aus.',
     pagination: {
       label: 'Seitennavigation',
       previous: 'Zurück',
@@ -113,7 +114,6 @@ export const de: Messages = {
       failed: 'fehlgeschlagen',
       expired: 'abgelaufen',
     },
-    // Phrased as availability, to match the Verfügbarkeit column heading.
     serviceTitle: '{type}-Service {name} Version {version}',
     serviceListTitle: '{type}-Services',
     serviceType: {
@@ -121,6 +121,7 @@ export const de: Messages = {
       'postgresql-standalone': 'PostgreSQL',
       pages: 'Pages',
     },
+    // Phrased as availability, to match the Verfügbarkeit column heading.
     healthValue: {
       healthy: 'verfügbar',
       not_checked: 'nicht geprüft',
@@ -146,60 +147,60 @@ export const de: Messages = {
     glossary: {
       environment: {
         title: 'Umgebung',
-        text: 'Ein Ort, an dem Ihre Services laufen. Eine Umgebung hat eigene Server, Secrets, Backups und Logs. Jedes Konto beginnt mit einer Standardumgebung.',
+        text: 'Eine Stufe, in der Ihre Services laufen. Eine Umgebung hat eigene Server, Secrets, Backups und Logs.',
       },
       service: {
         title: 'Service',
-        text: 'Das, was Sie betreiben: eine Anwendung, eine statische Website oder eine Datenbank. Ein Service hat einen Typ und eine Konfiguration, und jede gespeicherte Konfiguration ist eine Version.',
+        text: 'Das, was Sie betreiben: eine Anwendung, eine statische Website, eine Datenbank oder etwas anderes. Ein Service hat einen Typ und eine versionierte Konfiguration.',
       },
       serviceType: {
         title: 'Service-Typ',
-        text: 'Die Art eines Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbanken. Der Typ bestimmt, welche Tabs ein Service hat.',
+        text: 'Die Art eines Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbanken. Der Typ bestimmt, welche Funktionen ein Service hat.',
       },
       link: {
         title: 'Link',
-        text: 'Eine Verbindung von einem Service zu einem zweiten Service Ihres Kontos. Der verlinkende Service erhält Umgebungsvariablen, die das Ziel erreichen. Beide müssen in derselben Umgebung laufen.',
+        text: 'Eine Verbindung von einem Service zu einem anderen Service Ihres Kontos. Der verlinkende Service erhält Umgebungsvariablen vom Ziel.',
       },
       deployment: {
         title: 'Deployment',
-        text: 'Ein Rollout einer Version eines Services in eine Umgebung. Ein neueres Deployment ersetzt das ältere, das als Historie bleibt.',
+        text: 'Ein Rollout einer Version eines Services in eine Umgebung. Ein neueres Deployment ersetzt das ältere.',
       },
       activeDeployment: {
         title: 'Aktives Deployment',
-        text: 'Das Deployment eines Services, das kein neueres ersetzt hat. Es ist das, was der Service in dieser Umgebung gerade ausführt.',
+        text: 'Das neueste Deployment eines Services.',
       },
       serviceEnvironment: {
         title: 'Service-Umgebung',
-        text: 'Ein Service, wie er in einer Umgebung existiert. Sie bewahrt, was über Rollouts hinweg gleich bleibt: auf welchen Maschinen der Service läuft und seine Secrets dort.',
+        text: 'Ein Service, wie er in einer Umgebung existiert. Sie bewahrt, was über Deployments hinweg gleich bleibt: auf welchen Maschinen der Service läuft und seine Secrets dort.',
       },
       server: {
         title: 'Server',
-        text: 'Eine Maschine bei einem Anbieter. Das erste Deployment eines Services in eine Umgebung legt seinen Server an, und das Löschen des Deployments entfernt ihn wieder.',
+        text: 'Eine virtuelle oder physische Maschine bei einem Anbieter. Das erste Deployment eines Services in eine Umgebung legt seinen Server an, und das Löschen des Deployments entfernt ihn wieder.',
       },
       serverType: {
         title: 'Servertyp',
-        text: 'Die Größe einer Maschine: ihre CPUs, ihr Arbeitsspeicher und ihre Festplatte. Sie wählen ihn, wenn ein Deployment eine neue Maschine mitbringt.',
+        text: 'Die Größe einer Maschine: CPUs, Arbeitsspeicher und Festplatte. Sie wählen ihn aus, wenn ein Deployment eine neue Maschine mitbringt.',
       },
       domain: {
         title: 'Domain',
-        text: 'Eine Ihrer eigenen Adressen. Eine Domain verweist auf einen Service in einer Umgebung, und blcks prüft ihre DNS-Einträge für Sie.',
+        text: 'Eine Ihrer eigenen Adressen. Eine Domain verweist auf einen Service in einer Umgebung.',
       },
       sbom: {
         title: 'SBOM',
-        text: 'Die Liste der Software, die eine Maschine installiert hat. Die Maschine scannt sich nach dem Einspielen von Updates selbst und sendet die Liste an blcks.',
+        text: 'Die Liste der Software, die eine Maschine installiert hat. Die Maschine scannt sich selbst, nachdem sie Updates installiert hat.',
       },
       provisionerStatus: {
         title: 'Provisioner-Status',
-        text: 'Was blcks gerade mit einer Sache tut: idle, wenn nichts zu tun ist, pending oder working, während sich etwas ändert, error, wenn die letzte Änderung fehlgeschlagen ist.',
+        text: 'Was Solidblocks gerade tut: idle, wenn nichts zu tun ist, pending oder working, während es etwas ändert, error, wenn eine Änderung fehlgeschlagen ist.',
       },
       health: {
         title: 'Verfügbarkeit',
-        text: 'Ob eine Sache antwortet: verfügbar, nicht verfügbar oder nicht geprüft bei einem Typ, der keine Messwerte liefert. Die Verfügbarkeit sagt nichts über laufende Arbeit; das tut der Provisioner-Status.',
+        text: 'Ob ein Server, ein Deployment oder etwas anderes antwortet.',
       },
     },
   },
   sideBar: {
-    section: 'Navigation',
+    section: 'Verwalten',
     home: 'Start',
     services: 'Services',
     domains: 'Domains',
@@ -214,7 +215,7 @@ export const de: Messages = {
     register: 'Registrieren',
     registerTitle: 'Konto erstellen',
     registerText:
-      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Seiten mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Workloads mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Exportieren Sie jederzeit alles und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
+      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Websites mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Workloads mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Exportieren Sie jederzeit alles und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
     loginText: 'Melden Sie sich an, wenn Sie bereits ein Konto haben.',
@@ -223,7 +224,7 @@ export const de: Messages = {
     title: 'Konto',
     tenantTitle: 'Konto {name}',
     subtitle:
-      'Beginnen Sie mit einem Service, der beschreibt, was Sie laufen lassen wollen. Legen Sie eine Umgebung an, in der es läuft. Ein Deployment bringt dann eine Version dieses Services in die Umgebung und hält sie in Betrieb.',
+      'Beginnen Sie mit einem Service, den Sie betreiben wollen. Legen Sie eine Umgebung an, in der er läuft. Ein Deployment bringt dann eine Version dieses Services in die Umgebung und hält sie in Betrieb.',
   },
   register: {
     title: 'Registrieren',
@@ -234,15 +235,16 @@ export const de: Messages = {
     noMail: 'Keine E-Mail bekommen? Fordern Sie sie erneut an:',
     resend: 'E-Mail erneut senden',
     resending: 'Wird gesendet…',
-    resent: 'Wenn die Adresse darauf wartet, ist der Aktivierungslink unterwegs.',
+    resent: 'Der Aktivierungslink ist unterwegs.',
     resendFailed: 'Die E-Mail konnte nicht angefordert werden.',
     name: 'Name',
-    nameHint: 'Der Name bestimmt die Adresse aller Services, die keine eigene Domain verwenden:',
+    nameHint:
+      'Der Name bestimmt die Adresse aller Services, die keine Ihrer eigenen Domains verwenden:',
     email: 'E-Mail',
     submit: 'Registrieren',
     submitting: 'Wird gesendet…',
     back: 'Zurück zur Startseite',
-    failed: 'Registrierung fehlgeschlagen.',
+    failed: 'Die Registrierung ist fehlgeschlagen.',
   },
   activityLog: {
     list: {
@@ -252,9 +254,9 @@ export const de: Messages = {
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
-        severity: 'Level',
-        scope: 'Resource',
-        message: 'Log',
+        severity: 'Schweregrad',
+        scope: 'Bereich',
+        message: 'Nachricht',
       },
     },
     severity: {
@@ -276,14 +278,14 @@ export const de: Messages = {
   },
   cli: {
     title: 'CLI',
-    subtitle: 'das Kommandozeilenwerkzeug, das Ihre Maschine mit einem laufenden Service verbindet',
+    subtitle: 'Das Kommandozeilenwerkzeug für Solidblocks',
     intro:
-      'Die CLI öffnet einen Port auf Ihrer Maschine und schickt, was dort ankommt, durch einen Tunnel zu der Maschine, auf der der Service läuft. Laden Sie die Datei für Ihre Maschine herunter, installieren Sie sie und melden Sie sich damit an.',
+      'Mit der CLI arbeiten Sie auf der Kommandozeile mit Solidblocks. Laden Sie die Datei für Ihre Maschine herunter, installieren Sie sie und melden Sie sich damit an.',
     archLabel: 'Architektur',
     platformLabel: 'Betriebssystem',
     downloadHint: 'Laden Sie die Datei für Ihre Maschine herunter:',
     downloadLabel: '{file} herunterladen',
-    installHint: 'Dann installieren Sie die Datei:',
+    installHint: 'Installieren Sie sie dann:',
     copyInstall: 'die Installationsbefehle',
     windowsPathHint:
       'Nehmen Sie dieses Verzeichnis in Ihren PATH auf und öffnen Sie ein neues Terminal.',
@@ -295,36 +297,35 @@ export const de: Messages = {
   },
   environments: {
     listOverview: {
-      subtitle: 'Umgebungen, in die Ihre Services ausgerollt werden können',
+      subtitle: 'die Orte, in die Ihre Services ausgerollt werden',
       count: plural({ one: '{count} Umgebung', other: '{count} Umgebungen' }),
     },
     list: {
       title: 'Umgebungen',
       subtitle:
-        'In einer Umgebung laufen Ihre Services. Beginnen Sie mit einer, zum Beispiel default, und legen Sie eine weitere wie staging an, wenn Sie Änderungen nebenher ausprobieren wollen. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
-      action: 'Umgebung anlegen',
-      errorText: 'Umgebungen konnten nicht geladen werden.',
+        'In einer Umgebung laufen Ihre Services. Mit mehreren Umgebungen unterstützen Sie Ihren Softwareentwicklungsprozess. Jede Umgebung hat ihre eigenen Server, Backups, Secrets und Logs.',
+      action: 'Umgebung hinzufügen',
+      errorText: 'Die Umgebungen konnten nicht geladen werden.',
       emptyText: 'Noch keine Umgebungen.',
       column: {
         resourceId: 'Resource ID',
       },
     },
     add: {
-      title: 'Umgebung anlegen',
+      title: 'Umgebung hinzufügen',
       label: 'Name der Umgebung',
       description:
-        'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Der Name kann später nicht mehr geändert werden.',
-      submit: 'Umgebung anlegen',
-      submitting: 'Wird angelegt…',
+        'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Der Name kann später nicht geändert werden.',
+      submit: 'Umgebung hinzufügen',
+      submitting: 'Wird hinzugefügt…',
       invalidFormat:
         'Muss mit einem Buchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.',
-      failed: 'Die Umgebung konnte nicht angelegt werden.',
+      failed: 'Die Umgebung konnte nicht hinzugefügt werden.',
       help: help({
         summary:
           'Der Name kennzeichnet die Umgebung in der Konsole, in der CLI und in den Namen ihrer Maschinen.',
         body: [
-          'Wählen Sie ein kurzes Wort, das sagt, wofür die Umgebung da ist, etwa staging oder production. blcks speichert den Namen in Kleinbuchstaben und verwendet ihn in den Namen der Server, die es anlegt, deshalb kann er später nicht geändert werden.',
-          'Wie viele Umgebungen ein Konto haben kann, ist eine Einstellung der Installation. Ein Anlegen, das das Limit erreicht, wird mit einer entsprechenden Meldung abgelehnt.',
+          'Verwenden Sie ein kurzes Wort, das sagt, wofür die Umgebung da ist, etwa staging oder production.',
         ],
         terms: ['environment'],
       }),
@@ -337,7 +338,7 @@ export const de: Messages = {
         summary:
           'Eine Umgebung ist ein Ort, an dem Ihre Services laufen, mit eigenen Servern, Secrets, Backups und Logs.',
         body: [
-          'Ihr Konto beginnt mit einer Standardumgebung. Legen Sie weitere an, um Dinge zu trennen, zum Beispiel eine Staging- und eine Produktionsumgebung. Sie wählen nur den Namen; die Schlüssel, die Zertifizierungsstellen und der Backup-Bucket kommen mit.',
+          'Ihr Konto beginnt mit einer Standardumgebung. Fügen Sie weitere hinzu, um Dinge zu trennen, zum Beispiel eine Staging- und eine Produktionsumgebung. Sie legen nur den Namen fest; die Schlüssel, die Zertifizierungsstellen und der Backup-Bucket kommen mit.',
           'Ein Service gelangt über ein Deployment in eine Umgebung. Das erste Deployment eines Services in eine Umgebung bringt einen Server mit, und das Löschen des Deployments entfernt ihn wieder.',
         ],
         terms: ['environment', 'deployment', 'server'],
@@ -347,25 +348,24 @@ export const de: Messages = {
       },
       tabHelp: {
         activeDeployments: help({
-          summary:
-            'Die Maschinen dieser Umgebung und die Services, die auf jeder von ihnen laufen.',
+          summary: 'Die Server dieser Umgebung und die Services, die auf jedem von ihnen laufen.',
           body: [
-            'Eine Maschine ohne Service bleibt in der Liste, weil sie weiterhin zur Umgebung gehört. Ein Service ohne eigene Maschine, etwa eine statische Website, steht unter den Maschinen.',
+            'Ein Server ohne Service bleibt in der Liste, weil er weiterhin zur Umgebung gehört. Ein Service ohne eigene Maschine, etwa eine statische Website, steht unter den Maschinen.',
           ],
           terms: ['activeDeployment', 'server'],
         }),
       },
       activeDeployments: {
         description:
-          'Die Maschinen dieser Umgebung und die Services, die auf ihnen laufen. Eine Maschine ' +
-          'ohne Service bleibt in der Liste, denn sie gehört weiter zur Umgebung.',
+          'Die Maschinen dieser Umgebung und die Services, die auf jeder von ihnen laufen. Eine ' +
+          'Maschine ohne Service bleibt in der Liste, weil sie weiterhin zur Umgebung gehört.',
         errorText: 'Was in der Umgebung läuft, konnte nicht geladen werden.',
         emptyText:
-          'In dieser Umgebung läuft noch nichts. Das erste Deployment eines Services bringt einen Server mit.',
+          'In dieser Umgebung läuft noch nichts. Das erste Deployment eines Services in sie bringt einen Server mit.',
         noDeployments: 'Nichts ausgerollt',
         withoutServer: 'Ohne Server',
         withoutServerHint:
-          'Diese Services werden über den blcks-Ingress ausgeliefert und laufen auf keiner eigenen Maschine.',
+          'Diese Services werden über Solidblocks ausgeliefert und laufen auf keiner eigenen Maschine.',
       },
     },
   },
@@ -373,8 +373,8 @@ export const de: Messages = {
     delete: {
       title: '{service} aus {environment} löschen',
       intro:
-        'Das löscht den Service aus der Umgebung und zerstört die Maschine, auf der er läuft. Das Löschen läuft im Hintergrund; das Deployment wird bis dahin als „wird gelöscht“ angezeigt.',
-      failed: 'Konnte nicht löschen.',
+        'Das entfernt den Service aus der Umgebung und zerstört die Maschine, auf der er läuft. Das Entfernen läuft im Hintergrund und wird bis zum Ende als „wird gelöscht“ angezeigt.',
+      failed: 'Das Deployment konnte nicht gelöscht werden.',
       deleting: 'wird gelöscht',
       deleted: 'gelöscht',
     },
@@ -385,9 +385,8 @@ export const de: Messages = {
       help: help({
         summary: 'Ein Deployment ist eine Version eines Services, ausgerollt in eine Umgebung.',
         body: [
-          'Die Übersicht zeigt, welche Version läuft, was blcks gerade mit ihr tut und ob sie antwortet. Ein neueres Deployment desselben Services in dieselbe Umgebung ersetzt dieses, das dann als Historie bleibt.',
-          'Löschen entfernt den Service aus der Umgebung: Das Rollout wird von seiner Maschine genommen, und die Maschine geht mit. Der Service selbst und seine Konfiguration bleiben, und Sie können ihn erneut ausrollen.',
-          'Das Löschen wird abgelehnt, solange ein zweiter Service in derselben Umgebung auf diesen verlinkt. Rollen Sie diesen Service zuerst zurück oder entfernen Sie den Link.',
+          'Die Übersicht zeigt, welche Version läuft, was Solidblocks gerade mit ihr tut und ob sie antwortet. Ein neueres Deployment desselben Services in dieselbe Umgebung ersetzt dieses.',
+          'Löschen entfernt den Service aus der Umgebung: Das Deployment wird von seiner Maschine genommen, und die Maschine geht mit. Der Service selbst und seine Konfiguration bleiben, und Sie können ihn erneut ausrollen.',
         ],
         terms: [
           'deployment',
@@ -399,62 +398,57 @@ export const de: Messages = {
       }),
       tabHelp: {
         publish: help({
-          summary: 'Wie der Inhalt dieser Website in den Bucket dieser Umgebung gelangt.',
+          summary: 'Wie Sie Inhalte in den Bucket dieser Umgebung veröffentlichen.',
           body: [
-            'Tragen Sie das gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit hugo deploy, mit den Zugangsdaten dieser Umgebung. Jeder S3-Client funktioniert auf dieselbe Weise. Die Schlüssel entstehen mit dem ersten Deployment, davor gibt es nichts, wohin veröffentlicht werden kann.',
+            'Tragen Sie das hier gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit hugo deploy, mit den Zugangsdaten dieser Umgebung. Jeder S3-Client funktioniert auf dieselbe Weise.',
           ],
           terms: ['deployment', 'domain'],
         }),
         logs: help({
           summary:
-            'Die Logzeilen, die die Maschine dieses Rollouts geschrieben hat, neueste zuletzt.',
+            'Die Logzeilen, die die Maschine dieses Deployments geschrieben hat, neueste zuletzt.',
           body: [
-            'Der Tab liest die letzten sieben Tage und folgt neuen Zeilen, solange er offen ist. Mit der Schaltfläche Aktualisieren lesen Sie nach einem fehlgeschlagenen Abruf erneut.',
+            'Der Tab liest die letzten sieben Tage und folgt neuen Zeilen, solange er offen ist.',
           ],
           terms: ['deployment', 'server'],
         }),
         metrics: help({
-          summary: 'Messwerte dieses Rollouts über ein Zeitfenster.',
+          summary: 'Messwerte dieses Deployments über ein Zeitfenster.',
           body: [
-            'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen den Datenverkehr der Umgebung. Wählen Sie das Zeitfenster oben.',
+            'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen den Datenverkehr der Umgebung. Wählen Sie das Zeitfenster oben aus.',
             'Eine gestrichelte Linie über die Diagramme markiert ein Deployment im Zeitfenster. Die Zeile über den Diagrammen nennt jedes und verlinkt es.',
           ],
           terms: ['deployment', 'server'],
         }),
         endpoints: help({
-          summary: 'Wo dieses Rollout erreichbar ist.',
+          summary: 'Wie dieses Deployment erreichbar ist.',
           body: [
-            'Eine Datenbank antwortet mit Host, Port und Konto. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie ausgeliefert werden. Die Werte gelten allein für diese Umgebung.',
+            'Eine Datenbank antwortet mit Host, Port und Konto. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie ausgeliefert werden.',
           ],
           terms: ['deployment', 'domain'],
         }),
         connect: help({
           summary:
-            'Erreichen Sie die Maschine dieses Rollouts mit der blcks-CLI von Ihrem eigenen Rechner aus.',
-          body: [
-            'Der Befehl öffnet einen Tunnel zu einem Port, den der Service bereitstellt. Das erste Verbinden registriert Ihren Rechner als Gerät; die Geräte Ihres Kontos stehen unter dem Befehl und können hier entfernt werden.',
-          ],
+            'Erreichen Sie die Maschine dieses Deployments mit der Solidblocks-CLI von Ihrem eigenen Rechner aus.',
+          body: ['Der Befehl öffnet einen Tunnel zu einem Port, den der Service exportiert.'],
           terms: ['deployment', 'server'],
         }),
         backups: help({
-          summary:
-            'Die Backups, die die Datenbank dieses Rollouts in den Bucket dieser Umgebung geschrieben hat.',
-          body: [
-            'Das erste Backup entsteht am Ende des Rollouts, spätere nach Zeitplan. Die Liste wird von der Maschine gelesen und ist deshalb leer, solange das Rollout noch läuft.',
-          ],
+          summary: 'Die Backups der Datenbank dieses Deployments.',
+          body: ['Das erste Backup entsteht am Ende des Deployments, spätere nach Zeitplan.'],
           terms: ['deployment', 'environment'],
         }),
         exports: help({
-          summary: 'Nehmen Sie die Daten dieses Rollouts als ZIP-Archiv mit.',
+          summary: 'Nehmen Sie die Daten dieses Deployments als ZIP-Archiv mit.',
           body: [
-            'Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter. Während das Deployment gelöscht wird, läuft kein Export.',
+            'Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
           ],
           terms: ['deployment'],
         }),
         activityLog: help({
-          summary: 'Was blcks mit diesem Rollout getan hat, neueste zuerst.',
+          summary: 'Was Solidblocks mit diesem Deployment getan hat, neueste zuerst.',
           body: [
-            'Jeder Abgleichlauf schreibt hierher: was er geändert hat, was er nicht ändern konnte und warum. Lesen Sie zuerst hier, wenn der Provisioner-Status error meldet.',
+            'Jeder Abgleichlauf schreibt hierher: was er geändert hat, was er nicht ändern konnte und warum.',
           ],
           terms: ['deployment', 'provisionerStatus'],
         }),
@@ -479,13 +473,14 @@ export const de: Messages = {
       title: 'Deployments',
       subtitle:
         'Das läuft gerade. Ein Deployment ist ein Rollout eines Services in eine Umgebung. Es hält die Konfigurationsversion, die Sie ausgerollt haben, und legt die Maschine an, auf der sie läuft. Rollen Sie eine neuere Version desselben Services aus, um es zu ersetzen.',
-      errorText: 'Deployments konnten nicht geladen werden.',
+      errorText: 'Die Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Neues Deployment',
     },
     wizard: {
       title: 'Neues Deployment',
-      subtitle: 'Wählen Sie einen Service und eine Umgebung, und blcks rollt ihn für Sie aus.',
+      subtitle:
+        'Wählen Sie einen Service und eine Umgebung aus, und Solidblocks rollt ihn für Sie aus.',
       errorText: 'Die Deployment-Optionen konnten nicht geladen werden.',
       selectService: 'Service auswählen',
       noServices: 'Keine Services vorhanden. Erstellen Sie zuerst einen Service.',
@@ -493,17 +488,17 @@ export const de: Messages = {
       loadingVersions: 'Versionen werden geladen…',
       versionsErrorText: 'Die Versionen dieses Services konnten nicht geladen werden.',
       noVersions:
-        'Für diesen Service sind keine Konfigurationsversionen gespeichert - die aktuelle Konfiguration wird bereitgestellt.',
+        'Für diesen Service sind keine Konfigurationsversionen gespeichert - seine aktuelle Konfiguration wird ausgerollt.',
       selectEnvironment: 'Umgebung auswählen',
       noEnvironments: 'Keine Umgebungen vorhanden.',
       defaultEnvironment: 'Standard',
       selectServerType: 'Servertyp für den neuen Server auswählen',
       noServerTypes: 'Keine Servertypen vorhanden.',
       currentServer:
-        'Dieser Service ist in dieser Umgebung bereits bereitgestellt und bleibt auf seinem Server:',
+        'Dieser Service ist in dieser Umgebung bereits ausgerollt und bleibt auf seinem Server:',
       noServerAssigned: 'Dieses Deployment läuft ohne Server.',
       submit: 'Deployment erstellen',
-      failed: 'Deployment konnte nicht erstellt werden.',
+      failed: 'Das Deployment konnte nicht erstellt werden.',
     },
   },
   domains: {
@@ -511,7 +506,7 @@ export const de: Messages = {
       title: 'Domains',
       subtitle:
         'Hier verbinden Sie Ihre eigenen Domains. Fügen Sie eine Domain hinzu und richten Sie sie auf einen Service in einer Umgebung.',
-      errorText: 'Domains konnten nicht geladen werden.',
+      errorText: 'Die Domains konnten nicht geladen werden.',
       emptyText: 'Noch keine Domains. Erstellen Sie Ihre erste.',
       action: 'Domain hinzufügen',
     },
@@ -528,13 +523,12 @@ export const de: Messages = {
         summary:
           'Eine Domain ist eine Ihrer eigenen Adressen, ausgeliefert von einem Service in einer Umgebung.',
         body: [
-          'Fügen Sie die Domain hier hinzu und legen Sie dann bei Ihrem DNS-Anbieter die Einträge an, die der Tab Verifikation nennt. blcks prüft die Einträge immer wieder, und die Verfügbarkeit der Domain sagt, ob sie korrekt sind.',
-          'Welche Website die Domain ausliefert, wird in der Konfiguration dieses Services festgelegt, je Umgebung. Löschen entfernt die Domain aus Ihrem Konto; bei Ihrem DNS-Anbieter bleibt sie Ihre.',
+          'Fügen Sie die Domain hier hinzu und legen Sie dann bei Ihrem DNS-Anbieter die Einträge an, die der Tab Prüfen nennt. Solidblocks prüft die Einträge regelmäßig, und die Verfügbarkeit der Domain zeigt, ob sie korrekt sind.',
         ],
         terms: ['domain', 'service', 'environment', 'health'],
       }),
       tab: {
-        verify: 'Verifikation',
+        verify: 'Prüfen',
       },
       tabHelp: {
         configuration: help({
@@ -547,7 +541,7 @@ export const de: Messages = {
         verify: help({
           summary: 'Die DNS-Einträge, die die Domain braucht, und ob Ihr DNS-Anbieter sie hat.',
           body: [
-            'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist OK, wenn er übereinstimmt, fehlt, wenn es keinen gibt, und abweichend, wenn er woandershin zeigt. Die Prüfung wiederholt sich von selbst; eine Änderung bei Ihrem DNS-Anbieter erscheint nach der nächsten.',
+            'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist OK, wenn er übereinstimmt, fehlt, wenn es keinen gibt, und abweichend, wenn er woandershin zeigt.',
           ],
           terms: ['domain', 'health'],
         }),
@@ -560,14 +554,14 @@ export const de: Messages = {
         'Ein vollständig qualifizierter Domainname, z. B. example.com. Er kann später nicht geändert werden.',
       submit: 'Domain hinzufügen',
       submitting: 'Wird hinzugefügt…',
-      invalidFormat: "Muss ein Domainname wie 'example.com' sein.",
+      invalidFormat: 'Muss ein Domainname wie „example.com“ sein.',
       failed: 'Die Domain konnte nicht hinzugefügt werden.',
       help: help({
         summary:
           'Der vollständige Name der Domain, die Ihnen gehört, so wie Sie ihn in einen Browser eingeben würden.',
         body: [
-          'Schreiben Sie den Namen ohne Protokoll und ohne Pfad: example.com oder www.example.com. Eine Subdomain ist hier eine eigene Domain; fügen Sie jede hinzu, die Sie ausliefern möchten.',
-          'blcks registriert keine Domains. Die Domain muss bei Ihrem DNS-Anbieter existieren, bevor ihre Einträge geprüft werden können.',
+          'Schreiben Sie den Namen ohne Protokoll und ohne Pfad: example.com oder www.example.com. Eine Subdomain ist hier eine eigene Domain.',
+          'Solidblocks registriert keine Domains. Die Domain muss bei Ihrem DNS-Anbieter existieren, bevor ihre Einträge geprüft werden können.',
         ],
         terms: ['domain'],
       }),
@@ -575,17 +569,17 @@ export const de: Messages = {
     delete: {
       title: '{domain} löschen',
       intro:
-        'Das entfernt die Domain aus Ihrem Konto. Dienste bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
+        'Das entfernt die Domain aus Ihrem Konto. Services bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
       name: 'Der Name wird wieder frei, und danach kann ihn jeder registrieren. Fügen Sie ihn erneut hinzu, um ihn zurückzubekommen, sofern er noch frei ist.',
       failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
-      immutable: 'Der Domainname ist unveränderlich.',
+      immutable: 'Der Domainname kann nicht geändert werden.',
     },
     verify: {
-      errorText: 'Der Verifikationsstand konnte nicht geladen werden.',
-      title: 'Verifikation',
-      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Die Einträge werden regelmäßig erneut geprüft.',
+      errorText: 'Der Prüfstand konnte nicht geladen werden.',
+      title: 'Prüfung',
+      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Solidblocks prüft sie regelmäßig erneut.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
     },
@@ -593,8 +587,8 @@ export const de: Messages = {
   javaSpring: {
     list: {
       subtitle:
-        'Fügen Sie Java-Spring-Services hinzu und rollen Sie sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
-      errorText: 'Java-Spring-Services konnten nicht geladen werden.',
+        'Fügen Sie Java-Spring-Services hinzu und rollen Sie sie in eine Umgebung aus. Solidblocks bringt die Maschine mit und hält die Anwendung am Laufen.',
+      errorText: 'Die Java-Spring-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Java-Spring-Services. Erstellen Sie Ihren ersten.',
       action: 'Service hinzufügen',
     },
@@ -603,7 +597,7 @@ export const de: Messages = {
     },
     endpoints: {
       noAddressText:
-        'Noch keine Adresse. Machen Sie einen Port auf dem Konfigurations-Tab öffentlich.',
+        'Noch keine Adresse. Machen Sie auf dem Tab Konfiguration einen Port öffentlich.',
     },
     version: {
       actions: 'Versionsnavigation',
@@ -617,34 +611,33 @@ export const de: Messages = {
   postgresql: {
     list: {
       subtitle:
-        'Ihre PostgreSQL-Services. Fügen Sie einen hinzu, um eine verwaltete Datenbank zu bekommen, und rollen Sie ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
-      errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine PostgreSQL-Services. Erstellen Sie Ihren ersten.',
+        'Ihre PostgreSQL-Datenbanken. Fügen Sie eine hinzu, um eine verwaltete Datenbank zu erstellen, und rollen Sie sie dann in eine Umgebung aus. Solidblocks kümmert sich um den Server, die Backups und die Updates.',
+      errorText: 'Die PostgreSQL-Datenbanken konnten nicht geladen werden.',
+      emptyText: 'Noch keine PostgreSQL-Datenbanken. Erstellen Sie Ihre erste.',
       action: 'Service hinzufügen',
     },
     view: {
-      errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
+      errorText: 'Die PostgreSQL-Datenbank konnte nicht geladen werden.',
     },
     backups: {
       errorText: 'Die Backups konnten nicht geladen werden.',
-      notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
-      emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
+      notDeployed: 'Dieser Service ist hier nicht ausgerollt, es gibt also noch keine Backups.',
+      emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Ausrollen der Instanz erstellt.',
       deploying:
-        'Diese Instanz wird gerade deployt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
+        'Diese Instanz wird noch ausgerollt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
       repositoryProblem:
-        'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitten Sie einen Operator darum, es zu prüfen.',
+        'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Bitten Sie einen Operator, es zu prüfen.',
       running: 'ein Backup läuft',
       failed: 'fehlgeschlagen',
       recoveryWindow: plural({
-        one: 'Backups werden {count} Tag lang aufbewahrt. Eine neue Instanz erreicht das, sobald ihre Backups sich ansammeln.',
-        other:
-          'Backups werden {count} Tage lang aufbewahrt. Eine neue Instanz erreicht das, sobald ihre Backups sich ansammeln.',
+        one: 'Backups werden {count} Tag lang aufbewahrt.',
+        other: 'Backups werden {count} Tage lang aufbewahrt.',
       }),
       type: { full: 'vollständig', diff: 'differenziell', incr: 'inkrementell' },
       column: {
         label: 'Backup',
-        started: 'Start',
-        finished: 'Ende',
+        started: 'Gestartet',
+        finished: 'Beendet',
         size: 'Datenbank',
         repository: 'Gespeichert',
       },
@@ -667,8 +660,8 @@ export const de: Messages = {
   pages: {
     list: {
       subtitle:
-        'Ihre Pages. Fügen Sie eine Page hinzu, um eine statische Website zu veröffentlichen, laden Sie Ihre Website hoch, und blcks liefert sie mit HTTPS aus. Verbinden Sie eine Ihrer Domains, um sie unter Ihrer eigenen Adresse auszuliefern.',
-      errorText: 'Pages konnten nicht geladen werden.',
+        'Fügen Sie eine Page hinzu, um eine statische Website zu veröffentlichen, und Solidblocks liefert sie mit HTTPS aus. Verbinden Sie eine Ihrer Domains, um sie unter Ihrer eigenen Adresse auszuliefern.',
+      errorText: 'Die Pages konnten nicht geladen werden.',
       emptyText: 'Noch keine Pages. Erstellen Sie Ihre erste.',
       action: 'Page hinzufügen',
     },
@@ -690,7 +683,7 @@ export const de: Messages = {
         totalRequests: 'Requests gesamt',
         errorRate: 'Fehlerquote',
         errorHint: '4xx + 5xx',
-        totalBytes: 'Bytes gesamt',
+        totalBytes: 'Ausgelieferte Bytes',
       },
       statusClass: {
         success: '2xx Erfolg',
@@ -703,15 +696,15 @@ export const de: Messages = {
       },
       sizes: {
         title: 'Antwortgrößen',
-        label: 'Übertragene Bytes',
-        chartLabel: 'Übertragene Bytes pro Zeitraum',
+        label: 'Ausgelieferte Bytes',
+        chartLabel: 'Ausgelieferte Bytes je Zeitabschnitt',
       },
       agents: {
         title: 'Clients',
-        chartLabel: 'Anfragen nach Client im gewählten Zeitraum',
+        chartLabel: 'Requests nach Client im gewählten Zeitraum',
         emptyText: 'Keine Client-Informationen für den gewählten Zeitraum.',
         historyTitle: 'Clients im Zeitverlauf',
-        historyChartLabel: 'Anfragen pro Client-Familie und Zeitraum',
+        historyChartLabel: 'Requests je Client-Familie und Zeitabschnitt',
         family: {
           browser: 'Browser',
           ai: 'KI-Crawler',
@@ -720,7 +713,7 @@ export const de: Messages = {
           feed: 'Feed-Reader',
           script: 'Skripte und SDKs',
           scanner: 'Scanner und Probes',
-          other: 'Unbekannt',
+          other: 'Nicht erkannt',
         },
         group: {
           anthropic: 'Anthropic',
@@ -742,20 +735,20 @@ export const de: Messages = {
           safari: 'Safari',
           edge: 'Edge',
           'other-browser': 'Anderer Browser',
-          other: 'Unbekannt',
+          other: 'Nicht erkannt',
         },
       },
     },
     publish: {
       targetHint:
         'Veröffentlichen Sie diese Page mit hugo deploy, indem Sie dieses Deployment-Ziel in Ihre Site-Konfiguration aufnehmen:',
-      commandHint: 'dann mit den S3-Zugangsdaten der Page veröffentlichen:',
+      commandHint: 'und veröffentlichen Sie dann mit den S3-Zugangsdaten der Page:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
       secretKey: 'den Secret Key',
       credentialsErrorText: 'Die Publish-Keys konnten nicht geladen werden.',
       notDeployed:
-        'Deployen Sie die Page zuerst in diese Umgebung. Die Publish-Keys entstehen mit dem ersten Deployment.',
+        'Rollen Sie die Page zuerst in diese Umgebung aus. Die Publish-Keys werden mit dem ersten Deployment erstellt.',
     },
   },
   servers: {
@@ -767,25 +760,24 @@ export const de: Messages = {
       title: 'Server',
       subtitle:
         'Das sind die Maschinen, auf denen Ihre Deployments laufen. Das erste Deployment in eine Umgebung bringt seinen Server mit. Öffnen Sie einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
-      errorText: 'Server konnten nicht geladen werden.',
+      errorText: 'Die Server konnten nicht geladen werden.',
       emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
       column: {
         providerType: 'Anbietertyp',
         cpu: 'CPU',
         memory: 'Arbeitsspeicher',
-        disk: 'Speicher',
+        disk: 'Festplatte',
         deployment: 'Deployment',
       },
     },
     view: {
-      subtitle:
-        'Die Maschine, auf der ein Deployment läuft. Hier sehen Sie ihren Status und was sich auf ihr geändert hat.',
+      subtitle: 'Die Maschine, auf der ein Deployment läuft.',
       errorText: 'Der Server konnte nicht geladen werden.',
       help: help({
         summary: 'Ein Server ist eine Maschine bei einem Anbieter, angelegt für ein Deployment.',
         body: [
-          'Die Übersicht nennt den Anbieter, den Servertyp und die Größe der Maschine. blcks legt einen Server mit dem ersten Deployment eines Services in eine Umgebung an und entfernt ihn, wenn dieses Deployment gelöscht wird; Sie legen Server nicht selbst an und löschen sie nicht selbst.',
-          'Ein erneutes Deployment landet auf der Maschine, die der Service in dieser Umgebung schon hat. Eine zerstörte Maschine ersetzt das nächste Deployment, das dann wieder nach einem Servertyp fragt.',
+          'Die Übersicht nennt den Anbieter, den Servertyp und die Größe der Maschine. Solidblocks legt einen Server mit dem ersten Deployment eines Services in eine Umgebung an und entfernt ihn, wenn dieses Deployment gelöscht wird.',
+          'Ein erneutes Deployment landet auf der Maschine, die der Service in dieser Umgebung schon hat.',
         ],
         terms: ['server', 'serverType', 'deployment', 'provisionerStatus', 'health'],
       }),
@@ -795,24 +787,24 @@ export const de: Messages = {
       tabHelp: {
         sbom: help({
           summary:
-            'Die Software, die diese Maschine installiert hat, wie ihr neuester Scan sie meldet.',
+            'Die Software, die diese Maschine installiert hat, so wie ihr neuester Scan sie meldet.',
           body: [
-            'Die Maschine scannt sich nach dem Einspielen von Updates selbst und sendet die Liste an blcks. Suchen Sie nach Paketname, Version oder Paket-URL, um zu erfahren, ob eine Maschine ein bestimmtes Paket trägt.',
+            'Die Maschine scannt sich selbst, nachdem sie Updates installiert hat, und sendet die Liste an Solidblocks. Suchen Sie nach Paketname, Version oder Paket-URL, um zu erfahren, ob eine Maschine ein bestimmtes Paket hat.',
           ],
           terms: ['sbom', 'server'],
         }),
         activityLog: help({
-          summary: 'Was blcks mit dieser Maschine getan hat, neueste zuerst.',
+          summary: 'Was Solidblocks mit dieser Maschine getan hat, neueste zuerst.',
           body: [
-            'Jeder Abgleichlauf der Maschine schreibt hierher: das Anlegen, jede Aktualisierung ihrer Rollen und ihre Entfernung. Lesen Sie zuerst hier, wenn der Provisioner-Status error meldet.',
+            'Jeder Abgleichlauf der Maschine schreibt hierher: das Anlegen, jede Aktualisierung ihrer Rollen und ihre Entfernung.',
           ],
           terms: ['server', 'provisionerStatus'],
         }),
       },
       sbom: {
         description:
-          'Die Software, die auf dieser Maschine installiert ist, so wie ihr neuester Scan sie ' +
-          'meldet. Suchen Sie nach Paketname, Version oder Package-URL.',
+          'Die Software, die diese Maschine installiert hat, so wie ihr neuester Scan sie meldet. ' +
+          'Suchen Sie nach Paketname, Version oder Paket-URL.',
         searchPlaceholder: 'Pakete durchsuchen',
         errorText: 'Die Pakete konnten nicht geladen werden.',
         emptyText: 'Noch keine Pakete. Die Maschine hat bisher keinen Scan gemeldet.',
@@ -827,18 +819,18 @@ export const de: Messages = {
   services: {
     connect: {
       description:
-        'Erreichen Sie diesen Service von Ihrem eigenen Rechner mit der blcks CLI. Sie öffnet einen ' +
-        'lokalen Port und schickt, was sie empfängt, durch einen Tunnel an die Maschine des Services.',
+        'Verbinden Sie sich von Ihrem eigenen Rechner mit diesem Service, mit der Solidblocks-CLI.',
       errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
-      command: 'Das hier ausführen',
+      command: 'Führen Sie diesen Befehl aus',
       copyCommand: 'den Connect-Befehl',
       notConnectable:
-        'Dieser Service-Typ wird über den blcks-Ingress ausgeliefert und läuft auf keiner eigenen ' +
-        'Maschine. Es gibt nichts, wohin ein Tunnel führen könnte.',
+        'Dieser Service-Typ wird über Solidblocks ausgeliefert und läuft auf keiner eigenen ' +
+        'Maschine, es gibt also nichts, wohin ein Tunnel führen könnte.',
       ports: {
         title: 'Ports',
-        one: 'Dieser Service exportiert einen Port, und die CLI nimmt ihn.',
-        several: 'Dieser Service exportiert mehrere Ports. Wählen Sie einen mit --port aus.',
+        one: 'Dieser Service exportiert genau einen Port für die CLI.',
+        several:
+          'Dieser Service exportiert mehr als einen Port. Geben Sie mit --port an, mit welchem Sie sich verbinden wollen.',
         column: {
           port: 'Port',
           description: 'Beschreibung',
@@ -846,11 +838,10 @@ export const de: Messages = {
       },
       devices: {
         title: 'Geräte',
-        description:
-          'Die Rechner, die Ihre Services erreichen dürfen. Ein Rechner meldet sich beim ersten ' +
-          'Verbinden selbst an, mit einem Schlüssel, den er erzeugt und behält.',
+        description: 'Die Geräte, die Ihre Services erreichen können.',
         errorText: 'Die Geräte konnten nicht geladen werden.',
-        emptyText: 'Noch keine Geräte. Das erste `blcks connect` meldet den Rechner an.',
+        emptyText:
+          'Noch keine Geräte. Das erste `blcks-cli connect` meldet die Maschine an, auf der es läuft.',
         remove: 'Entfernen…',
         removeTitle: '{device} entfernen',
         removeIntro:
@@ -866,8 +857,8 @@ export const de: Messages = {
     list: {
       title: 'Services',
       subtitle:
-        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine Datenbank. Er hat noch keine eigene Maschine und keine eigene Adresse. Legen Sie hier einen Service an und rollen Sie ihn dann in eine Umgebung aus, um ihn online zu bringen.',
-      errorText: 'Services konnten nicht geladen werden.',
+        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine Datenbank. Er hat noch keine eigene Maschine und keine eigene Adresse. Fügen Sie hier einen Service hinzu und rollen Sie ihn dann in eine Umgebung aus, um ihn online zu bringen.',
+      errorText: 'Die Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
       action: 'Service hinzufügen',
     },
@@ -878,7 +869,7 @@ export const de: Messages = {
     wizard: {
       title: 'Neuen Service erstellen',
       subtitle:
-        'Wählen Sie, welchen Service-Typ Sie erstellen wollen. Die Details ergänzen Sie im nächsten Schritt.',
+        'Wählen Sie den Service-Typ aus, den Sie erstellen wollen. Die Details ergänzen Sie im nächsten Schritt.',
       errorText: 'Die Service-Konfiguration konnte nicht geladen werden.',
       submit: 'Service erstellen',
       validateFailed: 'Der Schritt konnte nicht geprüft werden.',
@@ -886,7 +877,7 @@ export const de: Messages = {
     },
     configuration: {
       pages: {
-        create: { description: 'Statische Websites auf Ihren eigenen Domains' },
+        create: { description: 'Statische Websites, ausgeliefert auf Ihren eigenen Domains' },
         steps: { general: { title: 'Allgemein' } },
         containers: { general: { title: 'Allgemein' } },
         options: {
@@ -905,7 +896,7 @@ export const de: Messages = {
           network: { title: 'Ports' },
           observability: { title: 'Beobachtbarkeit' },
           environment: { title: 'Umgebung' },
-          links: { title: 'Verknüpfungen' },
+          links: { title: 'Links' },
         },
         options: {
           artifact: {
@@ -923,7 +914,7 @@ export const de: Messages = {
           'ports.public': {
             title: 'Öffentlich',
             description:
-              'Diesen Port unter dem Namen des Service nach außen anbieten. Ein Service hat einen öffentlichen Port oder keinen, und nur ein HTTP-Port kann es sein.',
+              'Diesen Port unter dem Namen des Services öffentlich ausliefern. Ein Service hat einen öffentlichen Port oder keinen, und nur ein HTTP-Port kann öffentlich sein.',
           },
           structuredLogging: {
             title: 'Strukturiertes Logging aktivieren',
@@ -933,18 +924,18 @@ export const de: Messages = {
           metrics: {
             title: 'JVM-Metriken',
             description:
-              'Exportiert, was die Java Virtual Machine tut - Heap, Garbage Collection, Threads und Klassen - damit der Metriken-Tab es zeichnen kann. Der Exporter läuft in der Anwendung und antwortet nur auf der Maschine selbst, wo allein der Shipper ihn liest.',
+              'Exportiert, was die Java Virtual Machine tut - Heap, Garbage Collection, Threads und Klassen -, damit der Tab Metriken es zeichnen kann. Der Exporter läuft in der Anwendung und antwortet nur auf der Maschine selbst, wo allein der Shipper ihn liest.',
             choices: { jmx_exporter: 'Prometheus JMX Exporter' },
           },
           environment: {
             title: 'Umgebungsvariablen',
             description:
-              'Variablen, mit denen die Anwendung startet, etwa SPRING_PROFILES_ACTIVE. Namen, die mit BLCKS_ beginnen, setzen die Verknüpfungen, JAVA_TOOL_OPTIONS setzen die JVM-Metriken.',
+              'Variablen, mit denen die Anwendung startet, etwa SPRING_PROFILES_ACTIVE. Namen, die mit BLCKS_ beginnen, setzen die Links, JAVA_TOOL_OPTIONS setzen die JVM-Metriken.',
             keyLabel: 'Name',
             valueLabel: 'Wert',
           },
           links: {
-            title: 'Verknüpfungen',
+            title: 'Links',
             description:
               'Services, deren Verbindungsdaten diese Anwendung als Umgebungsvariablen erhält.',
           },
@@ -963,12 +954,12 @@ export const de: Messages = {
           general: { title: 'Allgemein' },
           contents: {
             title: 'Datenbanken',
-            description: 'Was die Instanz enthält und wer sie nutzen darf.',
+            description: 'Datenbanken und Benutzer dieser Instanz.',
           },
           backups: {
             title: 'Backups',
             description:
-              'Die Instanz wird ungefragt in verschlüsselten Objektspeicher gesichert. So lange werden diese Backups aufbewahrt.',
+              'Die Instanz wird automatisch in verschlüsselten Objektspeicher gesichert.',
           },
         },
         options: {
@@ -976,12 +967,12 @@ export const de: Messages = {
           databases: {
             title: 'Datenbanken',
             description:
-              'Die Datenbanken dieser Instanz. Jede Datenbank gehört einer Rolle mit demselben Namen. Eine hier entfernte Datenbank bleibt auf der Instanz bestehen.',
+              'Jede Datenbank gehört einer Rolle mit demselben Namen. Eine hier entfernte Datenbank bleibt auf der Instanz, bis sie manuell gelöscht wird. Eine Instanz hat höchstens 10 Datenbanken.',
           },
           'databases.users': {
             title: 'Benutzer',
             description:
-              'Die Benutzer, die diese Datenbank erreichen dürfen. Ein hier entfernter Benutzer behält seine Rechte, bis sie auf der Instanz entzogen werden.',
+              'Die Benutzer, die diese Datenbank erreichen dürfen. Für jede Datenbank wird immer automatisch ein eigener Benutzer angelegt.',
           },
           'databases.users.admin': {
             title: 'Admin',
@@ -995,7 +986,7 @@ export const de: Messages = {
           backupRetentionDays: {
             title: 'Wiederherstellungsfenster (Tage)',
             description:
-              'Wie weit eine Wiederherstellung dieser Instanz zurückreichen kann. Backups außerhalb des Fensters werden beim nächsten Rollout gelöscht, und ein vergrößertes Fenster gilt nicht sofort: Das Repository erreicht es mit jedem wöchentlichen Backup ein Stück weiter.',
+              'Wie weit eine Wiederherstellung dieser Instanz zurückreichen kann, in Tagen.',
           },
         },
       },
@@ -1025,7 +1016,7 @@ export const de: Messages = {
       notFound: 'Der Export existiert nicht mehr.',
     },
     metrics: {
-      window: 'Zeitraum',
+      window: 'Zeitfenster',
       windows: {
         '15m': '15 Minuten',
         '1h': '1 Stunde',
@@ -1039,7 +1030,7 @@ export const de: Messages = {
       noReadings: 'Diese Maschine hat noch keine Messwerte gemeldet.',
       markers: {
         label: 'v{version}',
-        tooltip: 'v{version} deployt um {time}',
+        tooltip: 'v{version} ausgerollt um {time}',
       },
       line: {
         used: 'belegt',
@@ -1054,48 +1045,46 @@ export const de: Messages = {
     deploy: {
       action: 'Ausrollen…',
       toEnvironment: 'In Umgebung',
-      title: '{service} nach {environment} ausrollen',
-      intro: 'Das rollt Version {version} aus; die Umgebung läuft danach damit.',
+      title: '{service} in {environment} ausrollen',
+      intro: 'Das rollt Version {version} aus; diese Version läuft danach in der Umgebung.',
       errorText: 'Die Umgebungen konnten nicht geladen werden.',
-      emptyText: 'Es gibt keine Umgebung zum Ausrollen.',
+      emptyText: 'Es gibt keine Umgebungen, in die ausgerollt werden kann.',
       upToDate: 'aktuell',
-      first: 'erster Rollout',
+      first: 'erstes Deployment',
       deleting: 'wird gelöscht',
       serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
       serverTypeHint:
-        'Der Service lief hier noch nie, dieser Rollout bringt also seine Maschine mit.',
+        'Der Service lief hier noch nie, dieses Deployment bringt also seine Maschine mit.',
       chooseServerType: 'Servertyp auswählen',
       submit: 'Version {version} ausrollen',
       submitting: 'Wird ausgerollt…',
       deployed: 'Version {version} ist auf dem Weg in die Umgebung {environment}.',
-      failed: 'Der Rollout ist fehlgeschlagen.',
-      allDeployments: 'Zu den Rollouts',
+      failed: 'Der Service konnte nicht ausgerollt werden.',
+      allDeployments: 'Zu den Deployments',
     },
     rotateSecrets: {
       action: 'Secrets rotieren…',
-      /** Kopfzeile des Umgebungsmenüs: wo die Secrets liegen. */
       inEnvironment: 'In Umgebung',
       title: 'Secrets von {service} in {environment} rotieren',
-      intro:
-        'Das erzeugt eine neue Generation jedes Secrets, das der Service in dieser Umgebung hält, und eine Konfigurationsversion, die sie trägt.',
+      intro: 'Das erzeugt jedes Secret neu, das der Service in dieser Umgebung hat.',
       warningOnDeploy:
-        'Alles, was sich mit den aktuellen Zugangsdaten verbindet, funktioniert bis zum Deployment der neuen Version weiter und danach nicht mehr. Aktualisieren Sie Ihre Clients.',
+        'Alles, was sich mit den aktuellen Zugangsdaten verbindet, funktioniert weiter, bis Sie die neue Version ausrollen.',
       warningImmediate:
         'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut veröffentlichen.',
-      neverDeployed: 'hier nie deployt',
+      neverDeployed: 'hier nie ausgerollt',
       notRunning: 'läuft nicht',
       emptyText: 'Es gibt keine Umgebungen, in denen Secrets rotiert werden können.',
       submit: 'Secrets rotieren',
-      submitting: 'Rotiere…',
-      rotated: 'Die Secrets von {environment} wurden rotiert. Version {version} trägt sie.',
+      submitting: 'Wird rotiert…',
+      rotated: 'Die Secrets von {environment} wurden rotiert. Version {version} enthält sie.',
       deployHint:
-        'Was dort läuft, nutzt weiterhin die Secrets, mit denen es deployt wurde. Deployen Sie die neue Version, um die neuen zu aktivieren.',
+        'Was dort läuft, verwendet weiterhin die Secrets, mit denen es ausgerollt wurde. Rollen Sie die neue Version aus, um die neuen Secrets zu verwenden.',
       failed: 'Die Secrets konnten nicht rotiert werden.',
     },
     delete: {
       title: '{service} löschen',
       intro:
-        'Das entfernt den Service aus Ihrem Konto. Das geht nur, wenn kein Deployment des Service läuft oder gelöscht wird und seine Maschinen zerstört sind.',
+        'Das entfernt den Service aus Ihrem Konto. Das ist nur möglich, wenn kein Deployment des Services läuft oder gelöscht wird und seine Maschinen zerstört sind.',
       failed: 'Der Service konnte nicht gelöscht werden.',
     },
     view: {
@@ -1106,10 +1095,10 @@ export const de: Messages = {
       actions: 'Service-Aktionen',
       help: help({
         summary:
-          'Ein Service ist das, was Sie betreiben. Seine Konfiguration ist versioniert, und jede Umgebung führt eine Version davon aus.',
+          'Ein Service ist der Workload, den Sie betreiben. Seine Konfiguration ist versioniert, und jede Umgebung führt eine Version davon aus.',
         body: [
-          'Bearbeiten ändert die Konfiguration und speichert sie als neue Version; nichts läuft anders, bis Sie diese Version ausrollen. Ausrollen bringt eine Version in eine Umgebung. Die Übersicht nennt jede Umgebung mit der Version, die sie ausführt, was blcks dort gerade tut und ob sie antwortet.',
-          'Die Tabs hängen vom Service-Typ ab: Eine Website wird veröffentlicht, eine Datenbank hat Backups, ein Service auf eigener Maschine hat Logs und einen Tunnel. Ein Tab, der eine Umgebung liest, lässt Sie diese oben wählen.',
+          'Bearbeiten ändert die Konfiguration und speichert sie als neue Version; Änderungen gelten erst, wenn Sie diese Version ausrollen. Ausrollen bringt eine Version in eine Umgebung.',
+          'Die Tabs hängen vom Service-Typ ab: Eine Website wird veröffentlicht, eine Datenbank hat Backups, ein Service auf eigener Maschine hat Logs und einen Tunnel. Ein Tab, der eine Umgebung liest, lässt Sie diese oben auswählen.',
           'Die Schaltfläche Ältere Version öffnet die Seite der Version vor dieser.',
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
@@ -1124,14 +1113,14 @@ export const de: Messages = {
           terms: ['service', 'deployment'],
         }),
         publish: help({
-          summary: 'Wie der Inhalt dieser Website in den Bucket einer Umgebung gelangt.',
+          summary: 'Wie Sie Inhalte in den Bucket einer statischen Website veröffentlichen.',
           body: [
-            'Wählen Sie die Umgebung, tragen Sie das gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit hugo deploy, mit den Zugangsdaten dieser Umgebung. Jeder S3-Client funktioniert auf dieselbe Weise. Die Schlüssel entstehen mit dem ersten Deployment, davor gibt es nichts, wohin veröffentlicht werden kann.',
+            'Wählen Sie die Umgebung aus, tragen Sie das hier gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit hugo deploy, mit den Zugangsdaten dieser Umgebung. Jeder S3-Client funktioniert auf dieselbe Weise.',
           ],
           terms: ['environment', 'domain'],
         }),
         endpoints: help({
-          summary: 'Wo dieser Service in der gewählten Umgebung erreichbar ist.',
+          summary: 'Wo dieser Service in der ausgewählten Umgebung erreichbar ist.',
           body: [
             'Eine Datenbank antwortet mit Host, Port und Konto. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie ausgeliefert werden. Ein Service, der noch nirgends läuft, hat keine Endpunkte.',
           ],
@@ -1139,41 +1128,41 @@ export const de: Messages = {
         }),
         connect: help({
           summary:
-            'Erreichen Sie die Maschine dieses Services mit der blcks-CLI von Ihrem eigenen Rechner aus.',
+            'Erreichen Sie die Maschine dieses Services mit der Solidblocks-CLI von Ihrem eigenen Rechner aus.',
           body: [
-            'Der Befehl öffnet einen Tunnel zu einem Port, den der Service in der gewählten Umgebung bereitstellt. Das erste Verbinden registriert Ihren Rechner als Gerät; die Geräte Ihres Kontos stehen unter dem Befehl und können hier entfernt werden.',
+            'Der Befehl öffnet einen Tunnel zu einem Port, den der Service in der ausgewählten Umgebung exportiert. Das erste Verbinden meldet Ihren Rechner als Gerät an; die Geräte Ihres Kontos stehen unter dem Befehl und können hier entfernt werden.',
           ],
           terms: ['server', 'environment'],
         }),
         logs: help({
           summary:
-            'Die Logzeilen, die die Maschine dieses Services in der gewählten Umgebung geschrieben hat, neueste zuletzt.',
+            'Die Logzeilen, die die Maschine dieses Services in der ausgewählten Umgebung geschrieben hat, neueste zuletzt.',
           body: [
-            'Der Tab liest die letzten sieben Tage und folgt neuen Zeilen, solange er offen ist. Mit der Schaltfläche Aktualisieren lesen Sie nach einem fehlgeschlagenen Abruf erneut.',
+            'Der Tab liest die letzten sieben Tage und folgt neuen Zeilen, solange er offen ist. Mit der Schaltfläche Aktualisieren lesen Sie nach einem fehlgeschlagenen Lesen erneut.',
           ],
           terms: ['server', 'environment'],
         }),
         metrics: help({
-          summary: 'Messwerte dieses Services in der gewählten Umgebung, über ein Zeitfenster.',
+          summary: 'Messwerte dieses Services in der ausgewählten Umgebung, über ein Zeitfenster.',
           body: [
-            'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen ihren Datenverkehr. Wählen Sie die Umgebung und das Zeitfenster oben.',
+            'Ein Service auf eigener Maschine zeigt die Messwerte dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen ihren Datenverkehr. Wählen Sie die Umgebung und das Zeitfenster oben aus.',
             'Eine gestrichelte Linie über die Diagramme markiert ein Deployment im Zeitfenster. Die Zeile über den Diagrammen nennt jedes und verlinkt es.',
           ],
           terms: ['server', 'environment'],
         }),
         backups: help({
           summary:
-            'Die Backups, die diese Datenbank in den Bucket der gewählten Umgebung geschrieben hat.',
+            'Die Backups, die diese Datenbank in den Bucket der ausgewählten Umgebung geschrieben hat.',
           body: [
-            'Das erste Backup entsteht am Ende eines Rollouts, spätere nach Zeitplan. Ein Backup gehört zu der Umgebung, in der es entstand, deshalb ändert sich die Liste mit der Auswahl.',
+            'Das erste Backup entsteht am Ende eines Deployments, spätere nach Zeitplan. Ein Backup gehört zu der Umgebung, in der es entstand, deshalb ändert sich die Liste mit der ausgewählten Umgebung.',
           ],
           terms: ['environment', 'server'],
         }),
         exports: help({
           summary:
-            'Nehmen Sie die Daten, die dieser Service in einer Umgebung hält, als ZIP-Archiv mit.',
+            'Nehmen Sie die Daten, die dieser Service in einer Umgebung hat, als ZIP-Archiv mit.',
           body: [
-            'Wählen Sie die Umgebung im Menü der Export-Schaltfläche. Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
+            'Wählen Sie die Umgebung im Menü der Export-Schaltfläche aus. Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
           ],
           terms: ['environment', 'deployment'],
         }),
@@ -1181,7 +1170,7 @@ export const de: Messages = {
           summary:
             'Was sich an diesem Service und an jedem seiner Deployments geändert hat, neueste zuerst.',
           body: [
-            'Jede gespeicherte Version, jedes Deployment und jeder Abgleichlauf schreibt hierher. Wählen Sie eine Umgebung, um allein die Einträge eines Deployments zu lesen. Lesen Sie zuerst hier, wenn ein Provisioner-Status error meldet.',
+            'Jede gespeicherte Version, jedes Deployment und jeder Abgleichlauf schreibt hierher. Wählen Sie eine Umgebung aus, um nur die Einträge eines Deployments zu lesen.',
           ],
           terms: ['service', 'deployment', 'provisionerStatus'],
         }),
@@ -1194,19 +1183,19 @@ export const de: Messages = {
       link: {
         unknownService: 'unbekannter Service',
         errorText:
-          'Die verknüpften Services konnten nicht geladen werden, daher fehlen ihre Namen und Variablen.',
+          'Die verlinkten Services konnten nicht geladen werden, daher fehlen ihre Namen und Variablen.',
       },
     },
   },
   dynamicForm: {
     addItem: '{title} hinzufügen',
     noEntries: 'Noch keine Einträge.',
-    noCustomControl: 'Für "{type}" ist kein Bedienelement registriert.',
-    invalidItem: 'Unvollständig - entfernen oder erneut hinzufügen.',
+    noCustomControl: 'Für „{type}“ ist kein Bedienelement registriert.',
+    invalidItem: 'Unvollständig - entfernen Sie den Eintrag oder fügen Sie ihn erneut hinzu.',
     atMaxItems: 'Es können nicht mehr als {count} hinzugefügt werden.',
-    belowMinItems: 'Mindestens {count} müssen in der Liste sein, damit gespeichert werden kann.',
+    belowMinItems: 'Mindestens {count} müssen in der Liste sein, bevor gespeichert werden kann.',
     removeEntry: 'Eintrag entfernen',
-    needsService: 'Verfügbar, sobald der Service angelegt ist.',
+    needsService: 'Verfügbar, sobald der Service erstellt ist.',
     artifact: {
       empty: 'Noch nichts hochgeladen.',
       loadFailed: 'Die hochgeladenen Dateien konnten nicht geladen werden.',
@@ -1218,7 +1207,7 @@ export const de: Messages = {
       wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
     },
     entityList: {
-      noSource: "Für '{entity}' ist keine Datenquelle registriert.",
+      noSource: 'Für „{entity}“ ist keine Datenquelle registriert.',
       loadFailed: '{label} konnten nicht geladen werden.',
     },
     environmentEntityList: {
@@ -1227,17 +1216,17 @@ export const de: Messages = {
       loadFailed: 'Die Einträge konnten nicht geladen werden.',
     },
     serviceLink: {
-      empty: 'Noch keine Verknüpfungen.',
-      add: 'Verknüpfung hinzufügen',
-      remove: 'Verknüpfung entfernen',
+      empty: 'Noch keine Links.',
+      add: 'Link hinzufügen',
+      remove: 'Link entfernen',
       pickService: 'Service auswählen…',
       groups: 'Variablen',
-      groupsHint: 'Wählen Sie die Variablengruppen, die die Anwendung erhält.',
+      groupsHint: 'Wählen Sie die Variablengruppen aus, die die Anwendung erhält.',
       noGroups: 'Dieser Service bietet keine Variablen an.',
       loadFailed: 'Die Services konnten nicht geladen werden.',
       groupsFailed: 'Die Variablen dieses Services konnten nicht geladen werden.',
       secret: 'geheim',
-      confirm: 'Verknüpfen',
+      confirm: 'Verlinken',
     },
   },
 };
