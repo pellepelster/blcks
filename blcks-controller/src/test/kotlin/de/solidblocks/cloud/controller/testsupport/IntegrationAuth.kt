@@ -59,7 +59,7 @@ object IntegrationAuth {
     /**
      * A token the converter resolves to [tenantName]. [subject] has to be the `sub` the user was
      * provisioned with: the converter looks the user up by it and checks the tenant, so a mismatch
-     * is a 401.
+     * is a 401. [type] is the Keycloak `typ` claim; `null` leaves the claim out.
      */
     fun tenantToken(
         subject: String,
@@ -68,10 +68,12 @@ object IntegrationAuth {
         clientId: String,
         email: String = "actor@blcks.local",
         expiresAt: Instant = Instant.now().plusSeconds(300),
+        type: String? = "Bearer",
     ): String {
         val claims =
             JWTClaimsSet
                 .Builder()
+                .apply { type?.let { claim("typ", it) } }
                 .subject(subject)
                 .issuer(issuer)
                 .claim("azp", clientId)

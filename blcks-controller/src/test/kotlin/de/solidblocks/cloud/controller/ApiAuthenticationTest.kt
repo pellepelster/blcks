@@ -110,6 +110,25 @@ class ApiAuthenticationTest
             ApiClient("http://localhost:$port", "Bearer $token").get("/api/v1/environments").status shouldBe 401
         }
 
+        /**
+         * Keycloak signs ID and refresh tokens with the same realm key and the same `azp` as access
+         * tokens; only the `typ` claim tells them apart (issue #306).
+         */
+        @Test
+        fun `an id token is refused`() {
+            typedTokenApi("ID").get("/api/v1/environments").status shouldBe 401
+        }
+
+        @Test
+        fun `a refresh token is refused`() {
+            typedTokenApi("Refresh").get("/api/v1/environments").status shouldBe 401
+        }
+
+        @Test
+        fun `a token without a type is refused`() {
+            typedTokenApi(null).get("/api/v1/environments").status shouldBe 401
+        }
+
         @Test
         fun `the admin token opens the admin api`() {
             ApiClient("http://localhost:$port", "Admin ${IntegrationAuth.ADMIN_TOKEN}")
@@ -156,6 +175,14 @@ class ApiAuthenticationTest
         @Test
         fun `the previous spec path is no longer served`() {
             anonymousGet("/v3/api-docs").statusCode() shouldBe 401
+        }
+
+        /** A client with an otherwise valid tenant token of the Keycloak token [type]. */
+        private fun typedTokenApi(type: String?): ApiClient {
+            val subject = UUID.randomUUID().toString()
+            val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
+            val token = IntegrationAuth.tenantToken(subject, tenant.name.name, ISSUER, CLIENT_ID, type = type)
+            return ApiClient("http://localhost:$port", "Bearer $token")
         }
 
         private fun adminApi() = ApiClient("http://localhost:$port", "Admin ${IntegrationAuth.ADMIN_TOKEN}")
