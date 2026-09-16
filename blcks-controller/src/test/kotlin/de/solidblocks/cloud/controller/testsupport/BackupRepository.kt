@@ -94,4 +94,67 @@ object BackupRepository {
         }
         resources.afterAll()
     }
+
+    /**
+     * Asks [admin] for the delete of [tenant], waits for it, and takes the object storage of
+     * [tenantResourceId] afterwards. What a deployment integration test runs after every test.
+     *
+     * The delete request only records the wish: the tenant's destroy job then undeploys what the
+     * tenant runs, and the undeploy of a `postgresql-standalone` instance writes a final backup
+     * into the bucket before the instance goes. A bucket emptied while that backup runs leaves the
+     * pgBackRest repository half there, and the `stanza-create` of the undeploy reads a repository
+     * with a `backup.info` and no `archive.info` as corrupt, fails on it, and fails the destroy job
+     * with it. The environment's diff also re-creates a bucket deleted under a tenant that is still
+     * alive, which leaves a bucket behind to be paid for.
+     *
+     * The wait ends when the tenant is gone: the purge is the last step of the wipe, so a tenant
+     * that no longer answers is one whose deployments are undeployed and whose jobs have stopped.
+     *
+     * The object storage goes even when the wait runs out, because a bucket left behind costs money
+     * whatever state the tenant is in.
+     */
+    fun deleteTenantAndItsObjectStorage(
+        admin: ApiClient,
+        tenant: String,
+        tenantResourceId: String,
+    ) {
+        runCatching { admin.delete("/api/v1/admin/tenants/$tenant") }
+
+        runCatching {
+            await atMost DELETE_TIMEOUT withPollInterval ofSeconds(5) until { !tenantExists(admin, tenant) }
+        }
+
+        deleteObjectStorage(tenantResourceId)
+    }
+
+    /**
+     * Whether the installation still holds a tenant named [tenant], read from the admin listing
+     * page by page. Paged rather than read from one page, because the listing holds every tenant of
+     * the installation and a run leaves more of them than one page carries.
+     */
+    private fun tenantExists(
+        admin: ApiClient,
+        tenant: String,
+    ): Boolean {
+        var page = 0
+
+        while (true) {
+            val items =
+                admin
+                    .get("/api/v1/admin/tenants?page=$page&pageSize=$PAGE_SIZE")
+                    .successful()
+                    .json()["items"]
+
+            if (items.isEmpty) return false
+            if (items.any { it["name"].asText() == tenant }) return true
+
+            page++
+        }
+    }
+
+    /** How long [deleteTenantAndItsObjectStorage] waits, the wait `TenantDeleteIntegrationTest` gives the delete. */
+    private val DELETE_TIMEOUT = ofMinutes(10)
+
+    /** The page size of the admin tenant listing, which is the largest the endpoint accepts. */
+    private const val PAGE_SIZE = 200
 }
