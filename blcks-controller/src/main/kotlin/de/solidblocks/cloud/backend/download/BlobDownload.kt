@@ -2,12 +2,14 @@ package de.solidblocks.cloud.backend.download
 
 import org.springframework.core.io.InputStreamResource
 import org.springframework.core.io.Resource
+import org.springframework.http.ContentDisposition
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpRange
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import java.io.InputStream
+import java.nio.charset.StandardCharsets
 
 /**
  * Serves stored bytes as a download, honouring a `Range` request so an interrupted download can be
@@ -69,5 +71,7 @@ private fun HttpHeaders.setDownload(
     // advertised on every response, so a client knows a resumed download is possible before
     // it has to interrupt one
     set(HttpHeaders.ACCEPT_RANGES, "bytes")
-    set(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"$filename\"")
+    // encoded, not concatenated: the name comes from the uploader, and a `"` or `;` in it must
+    // not add a parameter such as a second `filename*`
+    contentDisposition = ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build()
 }

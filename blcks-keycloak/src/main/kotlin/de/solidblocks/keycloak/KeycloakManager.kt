@@ -60,14 +60,14 @@ class KeycloakManager(
         email: String,
         attributes: Map<String, String> = emptyMap(),
     ): String =
-        createdId("user '$email'") {
+        createdId("user") {
             keycloak.realm(properties.realm).users().create(
                 userRepresentation(name, email, attributes).apply {
                     isEmailVerified = false
                     requiredActions = REQUIRED_ACTIONS
                 },
             )
-        } ?: throw UserAlreadyExistsException(email)
+        } ?: throw UserAlreadyExistsException()
 
     /**
      * Creates a user that can log in immediately - email verified, permanent password, no required
@@ -79,7 +79,7 @@ class KeycloakManager(
         password: String,
         attributes: Map<String, String> = emptyMap(),
     ): String =
-        createdId("user '$email'") {
+        createdId("user") {
             keycloak.realm(properties.realm).users().create(
                 userRepresentation(name, email, attributes).apply {
                     isEmailVerified = true
@@ -95,7 +95,7 @@ class KeycloakManager(
                 },
             )
         } ?: findUserId(email)
-            ?: throw IllegalStateException("User '$email' exists but could not be looked up")
+            ?: throw IllegalStateException("Keycloak user exists but could not be looked up")
 
     /** The common shape of a realm user; the caller sets what differs between the two flows. */
     private fun userRepresentation(
@@ -113,7 +113,8 @@ class KeycloakManager(
 
     /**
      * The id Keycloak assigned to what [create] created, or null on `409 Conflict`, which both
-     * callers handle themselves. Any other non-created status throws, naming [what].
+     * callers handle themselves. Any other non-created status throws, naming [what]. The message
+     * reaches the log, so [what] names the operation and never PII such as the email.
      */
     private fun createdId(
         what: String,

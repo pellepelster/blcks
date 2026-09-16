@@ -10,12 +10,14 @@ import de.solidblocks.cloud.controller.service.distributionZipBytes
 import de.solidblocks.cloud.controller.service.executableJarBytes
 import de.solidblocks.cloud.controller.service.zipBytes
 import de.solidblocks.cloud.controller.services.javaspring.JavaSpringController
+import de.solidblocks.cloud.controller.services.javaspring.JavaSpringService.Companion.MAX_JAR_SIZE_BYTES
 import de.solidblocks.cloud.controller.services.javaspring.model.CreateJavaSpringRequest
 import de.solidblocks.cloud.controller.services.javaspring.model.UpdateJavaSpringRequest
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.BackendServiceTest
 import de.solidblocks.cloud.controller.testsupport.tenantPrincipal
+import de.solidblocks.cloud.controller.utils.RateLimitedException
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.artifacts.ArtifactFormat
 import de.solidblocks.cloud.model.artifacts.ArtifactInspection
@@ -24,6 +26,7 @@ import de.solidblocks.cloud.model.randomName
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.core.artifact.ArtifactService
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -164,6 +167,90 @@ class ArtifactsControllerTest
                 }
 
             error.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        fun `an upload declared larger than the artifact allows is refused from its headers`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+
+            val error =
+                shouldThrow<ResponseStatusException> {
+                    controller.checkUploadRequest(
+                        tenantPrincipal(tenant),
+                        UUID.fromString(service.id),
+                        ArtifactType.JavaSpringJar.artifactName,
+                        MAX_JAR_SIZE_BYTES + ArtifactsController.MULTIPART_OVERHEAD_BYTES + 1,
+                    )
+                }
+
+            error.statusCode shouldBe HttpStatus.PAYLOAD_TOO_LARGE
+        }
+
+        @Test
+        fun `an upload up to the limit and its multipart framing passes the header check`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+
+            shouldNotThrowAny {
+                controller.checkUploadRequest(
+                    tenantPrincipal(tenant),
+                    UUID.fromString(service.id),
+                    ArtifactType.JavaSpringJar.artifactName,
+                    MAX_JAR_SIZE_BYTES + ArtifactsController.MULTIPART_OVERHEAD_BYTES,
+                )
+            }
+        }
+
+        @Test
+        fun `an upload without a declared length is refused`() {
+            val tenant = provisionTenant()
+            val service = service(tenant)
+
+            val error =
+                shouldThrow<ResponseStatusException> {
+                    controller.checkUploadRequest(
+                        tenantPrincipal(tenant),
+                        UUID.fromString(service.id),
+                        ArtifactType.JavaSpringJar.artifactName,
+                        -1,
+                    )
+                }
+
+            error.statusCode shouldBe HttpStatus.LENGTH_REQUIRED
+        }
+
+        @Test
+        fun `the header check of another tenant's service is not found`() {
+            val owner = provisionTenant()
+            val service = service(owner)
+
+            val error =
+                shouldThrow<ResponseStatusException> {
+                    controller.checkUploadRequest(
+                        tenantPrincipal(provisionTenant()),
+                        UUID.fromString(service.id),
+                        ArtifactType.JavaSpringJar.artifactName,
+                        1,
+                    )
+                }
+
+            error.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        fun `a tenant that uploads too often is refused`() {
+            val tenant = provisionTenant()
+            val id = UUID.fromString(service(tenant).id)
+            val name = ArtifactType.JavaSpringJar.artifactName
+
+            repeat(ArtifactUploadRateLimiter.DEFAULT_LIMIT.capacity) {
+                controller.checkUploadRequest(tenantPrincipal(tenant), id, name, 1)
+            }
+
+            shouldThrow<RateLimitedException> {
+                controller.checkUploadRequest(tenantPrincipal(tenant), id, name, 1)
+            }
         }
 
         @Test

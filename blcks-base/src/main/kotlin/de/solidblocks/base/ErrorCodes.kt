@@ -56,6 +56,9 @@ enum class ErrorCodes {
     /** The registration carried no password. */
     MISSING_PASSWORD,
 
+    /** The password does not agree with the realm password policy. */
+    INVALID_PASSWORD,
+
     /** The named type has no implementation behind it. */
     UNKNOWN_TYPE,
 

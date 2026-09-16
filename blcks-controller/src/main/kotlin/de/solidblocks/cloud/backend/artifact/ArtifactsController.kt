@@ -65,7 +65,42 @@ class ArtifactsController(
     private val serviceService: ServiceService,
     private val serviceManagerRegistry: ServiceManagerRegistry,
     private val activityLogService: ActivityLogService,
+    private val uploadRateLimiter: ArtifactUploadRateLimiter,
 ) {
+    /**
+     * Refuses an upload from its request headers, before the multipart body is read.
+     * [ArtifactUploadInterceptor] calls this before [create] binds the file part.
+     *
+     * The order of the refusals: unknown service (404), undeclared artifact (400), too many uploads
+     * of the tenant (429), no `Content-Length` (411), `Content-Length` past the option's limit (413).
+     * Without a declared length, the size is not known until the body is spooled. A browser always
+     * sends the length of a form upload.
+     *
+     * [contentLength] is the full multipart body, which also holds the boundaries and part headers,
+     * so it may go past the file size by [MULTIPART_OVERHEAD_BYTES]. [create] checks the exact file
+     * size after the body is read.
+     */
+    fun checkUploadRequest(
+        principal: SolidblocksJwtPrincipal,
+        id: UUID,
+        name: String,
+        contentLength: Long,
+    ) {
+        val service = service(ServiceId(id), principal.permissions())
+        val option = declaredOption(service, name)
+
+        uploadRateLimiter.checkRequest(principal.tenant)
+
+        if (contentLength < 0) {
+            throw ResponseStatusException(HttpStatus.LENGTH_REQUIRED, "an upload must declare its Content-Length")
+        }
+        option.maxSizeBytes?.let { max ->
+            if (contentLength > max + MULTIPART_OVERHEAD_BYTES) {
+                throw tooLarge(max)
+            }
+        }
+    }
+
     @Operation(operationId = "uploadServiceArtifact")
     @PostMapping(
         value = ["/services/{id}/artifacts/{name}"],
@@ -77,6 +112,13 @@ class ArtifactsController(
         ApiResponse(
             responseCode = "400",
             description = "The service type does not take this artifact, or the file is unusable",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+        ApiResponse(responseCode = "411", description = "The request has no Content-Length", content = [Content()]),
+        ApiResponse(responseCode = "413", description = "The file is larger than the artifact allows", content = [Content()]),
+        ApiResponse(
+            responseCode = "429",
+            description = "The tenant uploaded too many artifacts recently",
             content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
         ),
     )
@@ -96,7 +138,7 @@ class ArtifactsController(
         }
         option.maxSizeBytes?.let { max ->
             if (file.size > max) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "the file is larger than the $max bytes allowed")
+                throw tooLarge(max)
             }
         }
 
@@ -291,4 +333,15 @@ class ArtifactsController(
     private fun manager(service: ServiceEntity): ServiceManager =
         serviceManagerRegistry.byType(service.type)
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown service type '${service.type}'")
+
+    private fun tooLarge(max: Long) =
+        ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "the file is larger than the $max bytes allowed")
+
+    companion object {
+        /**
+         * What a multipart body holds in addition to the file: boundaries, part headers and the file
+         * name. A generous upper bound. The exact size check in [create] catches the rest.
+         */
+        const val MULTIPART_OVERHEAD_BYTES = 64L * 1024
+    }
 }

@@ -145,7 +145,7 @@ class RegistrationService(
         email: String,
         password: String,
     ): RegisteredUser {
-        validateFormat(name, email, validatePassword(password))
+        validateFormat(name, email, validatePassword(password, email))
         (nameAvailability(name) + keycloakManager.validateEmailAvailability(email)).throwIfInvalid()
 
         return provision(name, email) { keycloakManager.createActiveUser(name, email, password, it) }.user
@@ -220,14 +220,34 @@ class RegistrationService(
         BaseConstants.userResourceIdLabel to resourceId.id,
     )
 
-    private fun validatePassword(password: String): List<ErrorMessage> =
-        if (password.isBlank()) {
-            listOf(ErrorMessage(ErrorCodes.MISSING_PASSWORD, "password", "password must not be blank"))
-        } else {
-            emptyList()
+    /**
+     * The realm password policy, checked before Keycloak is touched: Keycloak refuses a weaker
+     * password on create too, but not as a validation error.
+     */
+    private fun validatePassword(
+        password: String,
+        email: String,
+    ): List<ErrorMessage> =
+        when {
+            password.isBlank() ->
+                listOf(ErrorMessage(ErrorCodes.MISSING_PASSWORD, "password", "password must not be blank"))
+            password.length < MIN_PASSWORD_LENGTH ->
+                listOf(
+                    ErrorMessage(
+                        ErrorCodes.INVALID_PASSWORD,
+                        "password",
+                        "password must have at least $MIN_PASSWORD_LENGTH characters",
+                    ),
+                )
+            password.equals(email, ignoreCase = true) ->
+                listOf(ErrorMessage(ErrorCodes.INVALID_PASSWORD, "password", "password must not be the email"))
+            else -> emptyList()
         }
 
     companion object {
+        /** Same as `length(12)` of the realm `password_policy` in `environments/modules/blcks-keycloak`. */
+        const val MIN_PASSWORD_LENGTH = 12
+
         private const val MAIL_SEND_ATTEMPTS = 3
 
         /** The wait before the second attempt; it doubles for the third. */

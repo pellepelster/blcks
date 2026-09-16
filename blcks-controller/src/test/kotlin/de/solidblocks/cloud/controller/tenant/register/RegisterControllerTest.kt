@@ -114,7 +114,7 @@ class RegisterControllerTest
             val name = randomName("tenant")
             val email = "$name@example.com"
             keycloakManager.stubRegistration()
-            `when`(keycloakManager.createUser(eqArg(name), eqArg(email), anyArg())).thenThrow(UserAlreadyExistsException(email))
+            `when`(keycloakManager.createUser(eqArg(name), eqArg(email), anyArg())).thenThrow(UserAlreadyExistsException())
             `when`(keycloakManager.sendAccountExistsEmail(eqArg(email))).thenReturn(true)
 
             registerController.register(from("198.51.100.18"), RegisterRequest(name, email)) shouldBe

@@ -12,10 +12,13 @@ spring:
   # Uploaded artifacts are jars, so the servlet defaults (1MB/10MB) are far too small.
   # ArtifactConfigurationOption.maxSizeBytes is the per-artifact limit the endpoint
   # enforces; this is the ceiling the container will accept at all.
+  # resolve-lazily: parse the body when the handler reads it, after the interceptors. Then
+  # ArtifactUploadInterceptor can refuse an upload from its Content-Length before the body is spooled.
   servlet:
     multipart:
       max-file-size: 512MB
       max-request-size: 512MB
+      resolve-lazily: true
 
   # Apply the shared blcks-model changelog on startup to create/upgrade the schema.
   liquibase:

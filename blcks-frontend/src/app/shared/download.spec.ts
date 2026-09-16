@@ -22,6 +22,17 @@ describe('fileNameFrom', () => {
     ).toBe('takeout-größe.zip');
   });
 
+  it('reads the whole uploaded name when it tries to smuggle in a second filename', () => {
+    // as the controller encodes the upload name `a.txt"; filename*=UTF-8''evil.exe`
+    expect(
+      fileNameFrom(
+        'attachment; filename="=?UTF-8?Q?a.txt=22;_filename*=3DUTF-8\'\'evil.exe?="; ' +
+          "filename*=UTF-8''a.txt%22%3B%20filename%2A%3DUTF-8%27%27evil.exe",
+        'fallback.zip',
+      ),
+    ).toBe("a.txt\"; filename*=UTF-8''evil.exe");
+  });
+
   it('falls back when the header is missing or names nothing', () => {
     expect(fileNameFrom(null, 'fallback.zip')).toBe('fallback.zip');
     expect(fileNameFrom('attachment', 'fallback.zip')).toBe('fallback.zip');
