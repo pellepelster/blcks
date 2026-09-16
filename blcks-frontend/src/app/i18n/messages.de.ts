@@ -614,7 +614,6 @@ export const de: Messages = {
   },
   javaSpring: {
     list: {
-      title: 'Java Spring',
       subtitle:
         'Fügen Sie Java-Spring-Services hinzu und rollen Sie sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
       errorText: 'Java-Spring-Services konnten nicht geladen werden.',
@@ -646,7 +645,6 @@ export const de: Messages = {
   },
   postgresql: {
     list: {
-      title: 'PostgreSQL',
       subtitle:
         'Ihre PostgreSQL-Services. Fügen Sie einen hinzu, um eine verwaltete Datenbank zu bekommen, und rollen Sie ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
       errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
@@ -664,7 +662,6 @@ export const de: Messages = {
         'Exportieren Sie jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     backups: {
-      description: 'Was die Instanz in ihrem Backup-Repository hat.',
       errorText: 'Die Backups konnten nicht gelesen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
       notDeployedAnywhere:
@@ -710,7 +707,6 @@ export const de: Messages = {
   },
   pages: {
     list: {
-      title: 'Pages',
       subtitle:
         'Ihre Pages. Fügen Sie eine Page hinzu, um eine statische Website zu veröffentlichen, laden Sie Ihre Website hoch, und blcks liefert sie mit HTTPS aus. Verbinden Sie eine Ihrer Domains, um sie unter Ihrer eigenen Adresse auszuliefern.',
       errorText: 'Pages konnten nicht geladen werden.',
