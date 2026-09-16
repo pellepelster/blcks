@@ -130,7 +130,7 @@ describe('ServiceWizard', () => {
     const el = render();
 
     expect(el.querySelector('.type-description')?.textContent).toBe(
-      'Statische Websites auf Ihren eigenen Domains',
+      'Statische Websites, ausgeliefert auf Ihren eigenen Domains',
     );
     el.querySelector<HTMLButtonElement>('.type-card')?.click();
     fixture.detectChanges();

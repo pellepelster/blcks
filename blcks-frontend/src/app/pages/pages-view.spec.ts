@@ -346,7 +346,7 @@ describe('pages service view', () => {
     harness.detectChanges();
 
     expect(el.querySelectorAll('blcks-page-endpoints a[href]')).toHaveLength(1);
-    expect(el.textContent).toContain('Nothing is rolled out here yet');
+    expect(el.textContent).toContain('Nothing is deployed here yet');
   });
 
   it('says so when the page is deployed nowhere, and offers no environment', async () => {

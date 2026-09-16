@@ -58,7 +58,7 @@ describe('EntityListSelect', () => {
   it('shows a hint when no source is registered for the entity', () => {
     const el = render('unregistered');
 
-    expect(el.textContent).toContain("No entity source registered for 'unregistered'");
+    expect(el.textContent).toContain('No entity source registered for "unregistered"');
     expect(el.querySelector('blcks-tag-select')).toBeNull();
   });
 

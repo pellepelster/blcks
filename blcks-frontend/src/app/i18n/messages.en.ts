@@ -192,7 +192,7 @@ export const en = {
       },
       service: {
         title: 'Service',
-        text: 'What you run: an application, a static website or a database or anything else. A service has a type and a versioned configuration.',
+        text: 'What you run: an application, a static website, a database or anything else. A service has a type and a versioned configuration.',
       },
       serviceType: {
         title: 'Service type',
@@ -220,7 +220,7 @@ export const en = {
       },
       serverType: {
         title: 'Server type',
-        text: 'The size of a machine: CPUs, memory and disk. You choose it when a deployment brings a new machine.',
+        text: 'The size of a machine: CPUs, memory and disk. You select it when a deployment brings a new machine.',
       },
       domain: {
         title: 'Domain',
@@ -232,11 +232,11 @@ export const en = {
       },
       provisionerStatus: {
         title: 'Provisioner status',
-        text: 'What Solidblocks is doing right now: idle when nothing is to do, pending or working while it changes something, error when a change failed.',
+        text: 'What Solidblocks is doing right now: idle when there is nothing to do, pending or working while it changes something, error when a change failed.',
       },
       health: {
         title: 'Health',
-        text: 'Availability of a server, deployment or anything else.',
+        text: 'Whether a server, a deployment or anything else answers.',
       },
     } satisfies Glossary,
   },
@@ -256,7 +256,7 @@ export const en = {
     register: 'Register',
     registerTitle: 'Create your account',
     registerText:
-      'Managed services without the busywork, with a human when you need one. Publish static sites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: export everything and leave whenever you want. Create a free account and have your first service online in minutes.',
+      'Managed services without the busywork, with a human when you need one. Publish static websites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: export everything and leave whenever you want. Create a free account and have your first service online in minutes.',
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
@@ -271,7 +271,7 @@ export const en = {
     // (`solidblocks.limits.environments-per-tenant`), and a number repeated here would drift
     // from the enforced one.
     subtitle:
-      'Start with a service, you want to run. Add an environment, which is where it runs. A deployment then puts one version of that service into the environment and keeps it running.',
+      'Start with a service you want to run. Add an environment, which is where it runs. A deployment then puts one version of that service into the environment and keeps it running.',
   },
   register: {
     title: 'Register',
@@ -289,7 +289,8 @@ export const en = {
     name: 'Name',
     // The address itself is rendered next to this in the template, so that the code
     // styling and the `<name>`/`<root_domain>` placeholders stay out of the catalogs.
-    nameHint: 'The name determines the address for all services that do not use a custom domain:',
+    nameHint:
+      'The name determines the address of all services that do not use one of your own domains:',
     email: 'Email',
     submit: 'Register',
     submitting: 'Submitting…',
@@ -330,10 +331,10 @@ export const en = {
   },
   cli: {
     title: 'CLI',
-    subtitle: 'Command line tooling to interact with Solidblocks',
+    subtitle: 'The command line tool for Solidblocks',
     /** What the tool is for, before the reader decides to download it. */
     intro:
-      'The CLI lets your interact with Solidblocks on the command line. Download the binary for your machine, install it, and log in with it.',
+      'The CLI lets you work with Solidblocks on the command line. Download the binary for your machine, install it, and log in with it.',
     archLabel: 'Architecture',
     /** Names the tab bar that selects the operating system the instructions are for. */
     platformLabel: 'Operating system',
@@ -354,7 +355,7 @@ export const en = {
   },
   environments: {
     listOverview: {
-      subtitle: 'environments where your services can be deployed to',
+      subtitle: 'the places your services are deployed into',
       count: plural({ one: '{count} environment', other: '{count} environments' }),
     },
     list: {
@@ -382,7 +383,7 @@ export const en = {
         summary:
           'The name identifies the environment in the console, in the CLI and in the names of its machines.',
         body: [
-          'Choose a short word that says what the environment is for, such as staging or production.',
+          'Use a short word that says what the environment is for, such as staging or production.',
         ],
         terms: ['environment'],
       }),
@@ -395,7 +396,7 @@ export const en = {
         summary:
           'An environment is a place where your services run, with servers, secrets, backups and logs of its own.',
         body: [
-          'Your account starts with a default environment. Add more to keep things apart, for example a staging and a production environment. The name is all you choose; the keys, the certificate authorities and the backup bucket come with it.',
+          'Your account starts with a default environment. Add more to keep things apart, for example a staging and a production environment. The name is all you set; the keys, the certificate authorities and the backup bucket come with it.',
           'A service reaches an environment through a deployment. The first deployment of a service into an environment brings a server, and the delete of the deployment removes it again.',
         ],
         terms: ['environment', 'deployment', 'server'],
@@ -433,7 +434,7 @@ export const en = {
       title: 'Delete {service} from {environment}',
       intro:
         'This removes the service from the environment and destroys the machine it runs on. The removal runs in the background and shows as deleting until it is done.',
-      failed: 'Could not delete.',
+      failed: 'Could not delete the deployment.',
       /** The action bar's word for a deployment whose removal was asked for and runs. */
       deleting: 'deleting',
       deleted: 'deleted',
@@ -467,15 +468,13 @@ export const en = {
         }),
         logs: help({
           summary: 'The log lines the machine of this deployment wrote, newest last.',
-          body: [
-            'The tab reads the last seven days and follows new lines while it is open.',
-          ],
+          body: ['The tab reads the last seven days and follows new lines while it is open.'],
           terms: ['deployment', 'server'],
         }),
         metrics: help({
-          summary: 'Metrics for this deployment .',
+          summary: 'Readings of this deployment, over a window of time.',
           body: [
-            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Pick the window at the top.',
+            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Select the window at the top.',
             'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['deployment', 'server'],
@@ -488,15 +487,13 @@ export const en = {
           terms: ['deployment', 'domain'],
         }),
         connect: help({
-          summary: 'Connect to the machine of this deployment from your own computer with the Solidblocks CLI.',
-          body: [
-            'The command opens a tunnel to a port the service exposes.',
-          ],
+          summary:
+            'Reach the machine of this deployment from your own computer with the Solidblocks CLI.',
+          body: ['The command opens a tunnel to a port the service exports.'],
           terms: ['deployment', 'server'],
         }),
         backups: help({
-          summary:
-            'The backups the database for this deployment.',
+          summary: 'The backups of the database of this deployment.',
           body: [
             'The first backup is taken at the end of the deployment, later ones on a schedule.',
           ],
@@ -536,7 +533,7 @@ export const en = {
     list: {
       title: 'Deployments',
       subtitle:
-        'This is what runs right now. A deployment is one deployment of a service into an environment. It holds the configuration version you rolled out and creates the machine that runs it. Deploy a newer version of the same service to replace it.',
+        'This is what runs right now. A deployment is one rollout of a service into an environment. It holds the configuration version you rolled out and creates the machine that runs it. Deploy a newer version of the same service to replace it.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'New deployment',
@@ -561,7 +558,7 @@ export const en = {
         'This service is already deployed in this environment and stays on its server:',
       noServerAssigned: 'This deployment runs without a server.',
       submit: 'Create deployment',
-      failed: 'Could not create deployment.',
+      failed: 'Could not create the deployment.',
     },
   },
   domains: {
@@ -585,7 +582,7 @@ export const en = {
       help: help({
         summary: 'A domain is one of your own addresses, served by one service in one environment.',
         body: [
-          'Add the domain here, then create the DNS records the Verify tab names at your DNS provider. Solidblocks regular checks the, and the health of the domain indicate whether they are correct.',
+          'Add the domain here, then create the DNS records the Verify tab names at your DNS provider. Solidblocks checks the records regularly, and the health of the domain shows whether they are correct.',
         ],
         terms: ['domain', 'service', 'environment', 'health'],
       }),
@@ -639,7 +636,7 @@ export const en = {
     verify: {
       errorText: 'Could not load the verification state.',
       title: 'Verification',
-      hint: 'Create these DNS records for the domain. The DNS is re-checked periodically.',
+      hint: 'Create these DNS records for the domain. Solidblocks checks them again regularly.',
       found: 'Found',
       copyLabel: 'the {type} record value',
     },
@@ -699,8 +696,7 @@ export const en = {
        */
       recoveryWindow: plural({
         one: 'Backups are kept for {count} day.',
-        other:
-          'Backups are kept for {count} days.',
+        other: 'Backups are kept for {count} days.',
       }),
       type: { full: 'full', diff: 'differential', incr: 'incremental' },
       column: {
@@ -717,9 +713,9 @@ export const en = {
       database: 'Database',
       user: 'User',
       password: 'Password',
-      jdbc: 'JDBC url',
+      jdbc: 'JDBC URL',
       copyPassword: 'the password',
-      copyJdbc: 'the jdbc url',
+      copyJdbc: 'the JDBC URL',
       way: { general: 'General' },
       describeGeneral: 'Connect to database "{database}" as the superuser.',
       describeDatabase: 'Connect to database "{database}" as the admin user.',
@@ -740,7 +736,8 @@ export const en = {
     },
     endpoints: {
       /** An environment the page is reachable in, but has not been rolled out to yet. */
-      notDeployedText: 'Nothing is rolled out here yet, so the address answers a maintenance page.',
+      notDeployedText:
+        'Nothing is deployed here yet, so the address answers with a maintenance page.',
       /** An environment no name routes to: not the tenant's default, and no domain connected. */
       noAddressText:
         'No address yet. Connect a domain to this environment on the configuration tab.',
@@ -824,7 +821,7 @@ export const en = {
       credentialsErrorText: 'Could not load the publish keys.',
       /** The keys come with the first deployment into the environment, so there is none before. */
       notDeployed:
-        'Deploy the page into this environment first. The publish keys are made with the first deployment.',
+        'Deploy the page into this environment first. The publish keys are created with the first deployment.',
     },
   },
   servers: {
@@ -902,7 +899,7 @@ export const en = {
         'so there is nothing to connect a tunnel to.',
       ports: {
         title: 'Ports',
-        one: 'This service exposes exactly one port for the CLI.',
+        one: 'This service exports exactly one port for the CLI.',
         several:
           'This service exports more than one port. Name the one you want to connect to with --port.',
         column: {
@@ -919,7 +916,7 @@ export const en = {
         remove: 'Remove…',
         removeTitle: 'Remove {device}',
         removeIntro:
-          'This removes the device from your service. It can no longer connect to your services once each machine has been reconciled.',
+          'This removes the device from your account. It can no longer connect to your services once each machine has been reconciled.',
         /** What a refused removal says when the response carries no message of its own. */
         removeFailed: 'Could not remove the device.',
         column: {
@@ -932,22 +929,22 @@ export const en = {
     list: {
       title: 'Services',
       subtitle:
-        'A service describes what you want to run: an application, a static site or a database. It has no machine and no address of its own yet. Add a service here, then deploy it into an environment to bring it online.',
+        'A service describes what you want to run: an application, a static website or a database. It has no machine and no address of its own yet. Add a service here, then deploy it into an environment to bring it online.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
       action: 'Add service',
     },
     listOverview: {
-      subtitle: 'what you run: applications, static sites and databases',
+      subtitle: 'what you run: applications, static websites and databases',
       count: plural({ one: '{count} managed service', other: '{count} managed services' }),
     },
     wizard: {
       title: 'Create a new service',
       subtitle: 'Select the service type you want to create. You add the details in the next step.',
-      errorText: 'Could not load service configuration.',
+      errorText: 'Could not load the service configuration.',
       submit: 'Create service',
-      validateFailed: 'Could not validate step.',
-      failed: 'Could not create service.',
+      validateFailed: 'Could not validate the step.',
+      failed: 'Could not create the service.',
     },
     /**
      * Texts of the service configuration the controller serves, by type - see
@@ -957,7 +954,7 @@ export const en = {
     configuration: {} as ConfigurationTexts,
     editor: {
       back: 'Back to overview',
-      failed: 'Could not update service.',
+      failed: 'Could not update the service.',
     },
     exports: {
       action: 'New export',
@@ -1032,7 +1029,7 @@ export const en = {
       submit: 'Deploy version {version}',
       submitting: 'Deploying…',
       deployed: 'Version {version} is on its way to environment {environment}.',
-      failed: 'Could not deploy.',
+      failed: 'Could not deploy the service.',
       allDeployments: 'Go to deployments',
     },
     rotateSecrets: {
@@ -1040,7 +1037,7 @@ export const en = {
       /** Header of the environment menu the button opens: where the secrets belong. */
       inEnvironment: 'In environment',
       title: 'Rotate the secrets of {service} in {environment}',
-      intro: 'This re-generates every secret the service keeps in this environment.',
+      intro: 'This regenerates every secret the service keeps in this environment.',
       /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
       warningOnDeploy:
         'Anything that connects with the current credentials keeps working until you deploy the new version.',
@@ -1074,7 +1071,7 @@ export const en = {
           'A service is the workload you run. Its configuration is versioned, and each environment runs one version of it.',
         body: [
           'Edit changes the configuration and saves it as a new version; changes are not live until you deploy that version. Deploy rolls a version out into one environment.',
-          'The tabs depend on the service type: a website is published, a database has backups, a service on a machine of its own has logs and a tunnel. A tab that reads one environment asks you to pick it at the top.',
+          'The tabs depend on the service type: a website is published, a database has backups, a service on a machine of its own has logs and a tunnel. A tab that reads one environment asks you to select it at the top.',
           'The older version button opens the page of the version before this one.',
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
@@ -1091,58 +1088,59 @@ export const en = {
         publish: help({
           summary: 'How to publish content into the backing bucket for a static website.',
           body: [
-            'Pick the environment, add the deployment target shown to your hugo configuration and publish with `hugo deploy`, using the provided credentials. Any S3 client works the same way.',
+            'Select the environment, add the deployment target shown here to your site configuration and publish with hugo deploy, using the credentials of that environment. Any S3 client works the same way.',
           ],
           terms: ['environment', 'domain'],
         }),
         endpoints: help({
-          summary: 'Where this service is reached in the picked environment.',
+          summary: 'Where this service is reached in the selected environment.',
           body: [
             'A database answers with a host, a port and an account. An application and a website answer with the addresses they are served on. A service that runs nowhere yet has no endpoints.',
           ],
           terms: ['environment', 'domain'],
         }),
         connect: help({
-          summary: 'Reach the machine of this service from your own computer with the Solidblocks CLI.',
+          summary:
+            'Reach the machine of this service from your own computer with the Solidblocks CLI.',
           body: [
-            'The command opens a tunnel to a port the service exposes in the picked environment. The first connect enrols your computer as a device; the devices of your account are listed below the command and can be removed here.',
+            'The command opens a tunnel to a port the service exports in the selected environment. The first connect enrols your computer as a device; the devices of your account are listed below the command and can be removed here.',
           ],
           terms: ['server', 'environment'],
         }),
         logs: help({
           summary:
-            'The log lines the machine of this service wrote in the picked environment, newest last.',
+            'The log lines the machine of this service wrote in the selected environment, newest last.',
           body: [
-            'The tab reads the last seven days and follows new lines while it is open. Use the refresh button to read again after a failed tick.',
+            'The tab reads the last seven days and follows new lines while it is open. Use the refresh button to read again after a failed read.',
           ],
           terms: ['server', 'environment'],
         }),
         metrics: help({
-          summary: 'Readings of this service in the picked environment, over a window of time.',
+          summary: 'Readings of this service in the selected environment, over a window of time.',
           body: [
-            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Pick the environment and the window at the top.',
-            'A dashed line across the charts marks a deployment made in the selected time-window.',
+            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Select the environment and the window at the top.',
+            'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['server', 'environment'],
         }),
         backups: help({
-          summary: 'The backups this database wrote into the bucket of the picked environment.',
+          summary: 'The backups this database wrote into the bucket of the selected environment.',
           body: [
-            'The first backup is taken at the end of a deployment, later ones on a schedule. A backup belongs to the environment it was taken in, so the list changes with the picker.',
+            'The first backup is taken at the end of a deployment, later ones on a schedule. A backup belongs to the environment it was taken in, so the list changes with the selected environment.',
           ],
           terms: ['environment', 'server'],
         }),
         exports: help({
           summary: 'Take the data this service holds in an environment with you, as a zip archive.',
           body: [
-            'Choose the environment in the menu of the export button. An export is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished.',
+            'Select the environment in the menu of the export button. An export is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished.',
           ],
           terms: ['environment', 'deployment'],
         }),
         activityLog: help({
           summary: 'What changed on this service and on each of its deployments, newest first.',
           body: [
-            'Every saved version, every deployment and every reconcile run writes here. Pick an environment to read the entries of one deployment alone.',
+            'Every saved version, every deployment and every reconcile run writes here. Select an environment to read the entries of one deployment alone.',
           ],
           terms: ['service', 'deployment', 'provisionerStatus'],
         }),
@@ -1189,7 +1187,7 @@ export const en = {
       wrongType: 'Only {accept} files can be uploaded.',
     },
     entityList: {
-      noSource: "No entity source registered for '{entity}'.",
+      noSource: 'No entity source registered for "{entity}".',
       loadFailed: 'Could not load {label}.',
     },
     environmentEntityList: {
@@ -1203,7 +1201,7 @@ export const en = {
       remove: 'Remove link',
       pickService: 'Select a service…',
       groups: 'Variables',
-      groupsHint: 'Tick the groups of variables the application is handed.',
+      groupsHint: 'Select the variable groups the application gets.',
       noGroups: 'This service offers no variables.',
       loadFailed: 'Could not load the services.',
       groupsFailed: 'Could not load the variables of this service.',
