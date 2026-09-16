@@ -68,6 +68,7 @@ export const en = {
       server: 'Server',
       serverType: 'Server type',
       time: 'Time',
+      servedAt: 'Served at',
     },
     /**
      * The tab labels of the service, deployment, server and domain views. Which tabs a view carries
@@ -83,6 +84,10 @@ export const en = {
       backups: 'Backups',
       exports: 'Exports',
       activityLog: 'Activity log',
+    },
+    /** The endpoints tab of every service type that has its own endpoints request. */
+    endpoints: {
+      errorText: 'Could not load the endpoints.',
     },
     /** Heading of the per-environment rollup on a service's overview panel. */
     deployedIn: 'Deployed in',
@@ -651,8 +656,6 @@ export const en = {
       errorText: 'Could not load the Java Spring service.',
     },
     endpoints: {
-      errorText: 'Could not load the endpoints.',
-      servedAt: 'Served at',
       /** No public port, or a machine that has not reported its address yet. */
       noAddressText: 'No address yet. Make one port public on the configuration tab.',
     },
@@ -709,7 +712,6 @@ export const en = {
       },
     },
     endpoints: {
-      errorText: 'Could not load the endpoints.',
       host: 'Host',
       port: 'Port',
       database: 'Database',
@@ -737,7 +739,6 @@ export const en = {
       errorText: 'Could not load the page.',
     },
     endpoints: {
-      servedAt: 'Served at',
       /** An environment the page is reachable in, but has not been rolled out to yet. */
       notDeployedText: 'Nothing is rolled out here yet, so the address answers a maintenance page.',
       /** An environment no name routes to: not the tenant's default, and no domain connected. */
@@ -1165,7 +1166,6 @@ export const en = {
     addItem: 'Add {title}',
     noEntries: 'No entries yet.',
     noCustomControl: 'No control registered for "{type}".',
-    noItems: 'No items yet.',
     /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
     invalidItem: 'Incomplete - remove it or add it again.',
     /** Beside a disabled add button: the list holds as many items as the server takes. */
@@ -1176,7 +1176,6 @@ export const en = {
      */
     belowMinItems: 'At least {count} must be in the list before this can be saved.',
     removeEntry: 'Remove entry',
-    removeItem: 'Remove item',
     /** An upload or link field on a service that is not created yet: it needs the service's id. */
     needsService: 'Available once the service has been created.',
     artifact: {

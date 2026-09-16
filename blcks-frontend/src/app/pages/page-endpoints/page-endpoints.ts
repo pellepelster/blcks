@@ -38,7 +38,7 @@ import { pageEnvironments } from '../page-environments';
             @if (selected(); as environment) {
               <div class="card">
                 <div class="card-body">
-                  <div class="label-mono">{{ t().pages.endpoints.servedAt }}</div>
+                  <div class="label-mono">{{ t().common.column.servedAt }}</div>
 
                   <dl class="detail-list endpoint-groups mt-3">
                     <dt class="label-mono">{{ environment.environment.name }}</dt>

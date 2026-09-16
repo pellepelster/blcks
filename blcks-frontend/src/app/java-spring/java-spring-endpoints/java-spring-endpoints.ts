@@ -28,13 +28,13 @@ import { RequestState } from '../../shared';
       <blcks-request-state
         [loading]="loading()"
         [error]="loadError()"
-        [errorText]="t().javaSpring.endpoints.errorText"
+        [errorText]="t().common.endpoints.errorText"
       >
         <blcks-environment-scope [choice]="choice">
           @if (selected(); as endpoint) {
             <div class="card">
               <div class="card-body">
-                <div class="label-mono">{{ t().javaSpring.endpoints.servedAt }}</div>
+                <div class="label-mono">{{ t().common.column.servedAt }}</div>
 
                 <dl class="detail-list endpoint-groups mt-3">
                   <dt class="label-mono">{{ endpoint.environmentName }}</dt>
