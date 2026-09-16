@@ -1,5 +1,6 @@
 import { Meta, StoryObj } from '@storybook/angular';
 import { decorators, KcPageStory } from '../KcPageStory';
+import { expectMarkupInjectionSanitized, markupInjectionPayload } from '../markupInjectionStory';
 
 const meta: Meta<KcPageStory> = {
     title: 'login/error.ftl',
@@ -24,4 +25,17 @@ export const ExpiredActionLink: Story = {
             }
         }
     }
+};
+
+/** Attacker markup in the error message is sanitized. */
+export const MarkupInjection: Story = {
+    globals: {
+        kcContext: {
+            message: {
+                type: 'error',
+                summary: markupInjectionPayload('Error')
+            }
+        }
+    },
+    play: expectMarkupInjectionSanitized
 };

@@ -17,7 +17,7 @@ import {
     ViewContainerRef
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { KcSanitizePipe } from '@keycloakify/angular/lib/pipes/kc-sanitize';
+import { KcSanitizeHtmlPipe } from './kc-sanitize-html.pipe';
 import { USE_DEFAULT_CSS } from '@keycloakify/angular/lib/tokens/use-default-css';
 import { ComponentReference } from '@keycloakify/angular/login/classes/component-reference';
 import type { I18n } from '@keycloakify/angular/login/i18n';
@@ -34,7 +34,7 @@ import logoUrl from './blcks-logo.png';
 @Component({
     selector: 'kc-root',
     templateUrl: 'Template.component.html',
-    imports: [AsyncPipe, KcSanitizePipe, NgTemplateOutlet],
+    imports: [AsyncPipe, KcSanitizeHtmlPipe, NgTemplateOutlet],
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [
         {

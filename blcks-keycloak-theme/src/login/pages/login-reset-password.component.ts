@@ -7,7 +7,7 @@ import {
     type TemplateRef,
     viewChild
 } from '@angular/core';
-import { KcSanitizePipe } from '@keycloakify/angular/lib/pipes/kc-sanitize';
+import { KcSanitizeHtmlPipe } from '../kc-sanitize-html.pipe';
 import { USE_DEFAULT_CSS } from '@keycloakify/angular/lib/tokens/use-default-css';
 import { ComponentReference } from '@keycloakify/angular/login/classes/component-reference';
 import type { I18n } from '@keycloakify/angular/login/i18n';
@@ -27,7 +27,7 @@ import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
     selector: 'kc-login-reset-password',
     templateUrl: 'login-reset-password.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [KcSanitizePipe],
+    imports: [KcSanitizeHtmlPipe],
     providers: [
         {
             provide: ComponentReference,
