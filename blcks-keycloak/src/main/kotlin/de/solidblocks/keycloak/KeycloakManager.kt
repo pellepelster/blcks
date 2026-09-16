@@ -28,16 +28,25 @@ class KeycloakManager(
             }
         }
 
-    fun validateAvailability(
-        name: String,
-        email: String,
-    ): List<ErrorMessage> =
+    /**
+     * Refuses a taken tenant name. The name is part of every host name of the tenant and so is
+     * public, which is why an anonymous caller may learn that it is taken.
+     */
+    fun validateNameAvailability(name: String): List<ErrorMessage> =
+        buildList {
+            if (findGroupId(name) != null) {
+                add(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an account with this name already exists"))
+            }
+        }
+
+    /**
+     * Refuses a taken email. Only for authenticated callers: an anonymous caller must not learn
+     * which addresses have an account (see `RegistrationService.register`).
+     */
+    fun validateEmailAvailability(email: String): List<ErrorMessage> =
         buildList {
             if (findUserId(email) != null) {
                 add(ErrorMessage(ErrorCodes.USER_EXISTS, "email", "a user with this email already exists"))
-            }
-            if (findGroupId(name) != null) {
-                add(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an account with this name already exists"))
             }
         }
 
@@ -261,6 +270,35 @@ class KeycloakManager(
         )
     }
 
+    /**
+     * Tells the user registered under [email] that a registration for their address came in, and
+     * answers false when there is no such user.
+     *
+     * A user still waiting to activate gets the activation email again. An activated user gets a
+     * link that only sets a new password; the email theme tells from the missing `VERIFY_EMAIL`
+     * that the account exists already. This link is what the public reset of a password on the
+     * login page sends too, so it gives a caller nothing new.
+     */
+    fun sendAccountExistsEmail(email: String): Boolean {
+        val user =
+            keycloak
+                .realm(properties.realm)
+                .users()
+                .search(email, true)
+                .firstOrNull() ?: return false
+
+        if (user.isEmailVerified != true || !user.requiredActions.isNullOrEmpty()) {
+            sendRegistrationEmail(user.id)
+        } else {
+            keycloak.realm(properties.realm).users().get(user.id).executeActionsEmail(
+                properties.clientId,
+                properties.appRedirectUri,
+                ACCOUNT_EXISTS_ACTIONS,
+            )
+        }
+        return true
+    }
+
     override val what = "keycloak"
 
     override val stage = TenantDeletionStages.KEYCLOAK
@@ -283,6 +321,9 @@ class KeycloakManager(
 
     companion object {
         private val REQUIRED_ACTIONS = listOf("UPDATE_PASSWORD", "VERIFY_EMAIL")
+
+        /** Without `VERIFY_EMAIL`, which is how the email theme tells this email from the activation. */
+        private val ACCOUNT_EXISTS_ACTIONS = listOf("UPDATE_PASSWORD")
         private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
         private const val MEMBER_PAGE_SIZE = 100
     }

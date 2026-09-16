@@ -188,22 +188,32 @@ class KeycloakManagerIntegrationTest {
     }
 
     @Test
-    fun `validateAvailability is empty when the name and email are free`() {
-        service.validateAvailability("free-name", "free@example.com").shouldBeEmpty()
+    fun `validateNameAvailability is empty when the name is free`() {
+        service.validateNameAvailability("free-name").shouldBeEmpty()
     }
 
     @Test
-    fun `validateAvailability reports USER_EXISTS for a taken email`() {
-        service.createUser("someone", "taken@example.com")
-
-        service.validateAvailability("free-name", "taken@example.com").map { it.code } shouldContain ErrorCodes.USER_EXISTS
-    }
-
-    @Test
-    fun `validateAvailability reports NAME_TAKEN for a taken group name`() {
+    fun `validateNameAvailability reports NAME_TAKEN for a taken group name`() {
         service.createGroup("taken-name")
 
-        service.validateAvailability("taken-name", "free@example.com").map { it.code } shouldContain ErrorCodes.NAME_TAKEN
+        service.validateNameAvailability("taken-name").map { it.code } shouldContain ErrorCodes.NAME_TAKEN
+    }
+
+    @Test
+    fun `validateEmailAvailability is empty when the email is free`() {
+        service.validateEmailAvailability("free@example.com").shouldBeEmpty()
+    }
+
+    @Test
+    fun `validateEmailAvailability reports USER_EXISTS for a taken email`() {
+        service.createUser("someone", "taken@example.com")
+
+        service.validateEmailAvailability("taken@example.com").map { it.code } shouldContain ErrorCodes.USER_EXISTS
+    }
+
+    @Test
+    fun `sendAccountExistsEmail sends nothing to an address without an account`() {
+        service.sendAccountExistsEmail("nobody@example.com") shouldBe false
     }
 
     private fun createRealm() {

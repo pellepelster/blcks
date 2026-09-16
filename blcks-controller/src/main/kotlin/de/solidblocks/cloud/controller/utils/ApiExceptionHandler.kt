@@ -70,6 +70,8 @@ class ApiExceptionHandler {
 
     // Fallback for the check-then-create race: availability is validated up front,
     // but a concurrent registration can still win between the check and the create.
+    // The public registration catches this itself and answers as for a new email, so
+    // only an authenticated caller can get here.
     @ExceptionHandler(UserAlreadyExistsException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun handleUserExists(exception: UserAlreadyExistsException): ValidationErrorResponse =
