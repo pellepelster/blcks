@@ -900,6 +900,7 @@ export const de: Messages = {
       emptyText: 'Es gibt keine Umgebung zum Ausrollen.',
       upToDate: 'aktuell',
       first: 'erster Rollout',
+      deleting: 'wird gelöscht',
       serverType: 'Servertyp',
       serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
       serverTypeHint:

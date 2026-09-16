@@ -858,6 +858,8 @@ export const en = {
       emptyText: 'There are no environments to deploy into.',
       upToDate: 'up to date',
       first: 'first deployment',
+      /** The environment's rollout is being undeployed; nothing can be deployed there yet. */
+      deleting: 'deleting',
       serverType: 'Server type',
       serverTypesError: 'Could not read the server types.',
       serverTypeHint: 'The service has never run here, so this deployment brings its machine.',

@@ -14,16 +14,27 @@ import { Translations } from '../../i18n';
 import { formatMemory, MenuKeyboard, Modal } from '../../shared';
 import { EnvironmentActionMenu } from '../environment-action-menu';
 
-/** What deploying the service would do in one environment. */
-export type DeployAction = 'up-to-date' | 'redeploy' | 'first';
+/**
+ * What deploying the service would do in one environment. `deleting` is an environment the
+ * service is being undeployed from: nothing can be deployed there until the undeploy is done.
+ */
+export type DeployAction = 'up-to-date' | 'redeploy' | 'first' | 'deleting';
 
 /** One environment the button offers, and what deploying into it would mean. */
 export interface DeployChoice {
   environmentId: string;
   environmentName: string;
-  /** The version running there, or null while the service has never run in it. */
+  /**
+   * The version running there, or null while the service has never run in it. Still set
+   * while that version is being undeployed: the rollout is active until the undeploy is done.
+   */
   runningVersion: number | null;
   action: DeployAction;
+}
+
+/** Whether the menu withdraws [choice]: the backend refuses deploying there right now. */
+export function isWithdrawn(choice: DeployChoice): boolean {
+  return choice.action === 'up-to-date' || choice.action === 'deleting';
 }
 
 /**
@@ -31,9 +42,11 @@ export interface DeployChoice {
  * view's actions sit in one button bar"). Its menu names the tenant's environments, and choosing
  * one deploys the service's current configuration version there.
  *
- * The three cases mirror what the backend allows: redeploying the running version is refused, so an
- * environment already on it is offered and withdrawn, and a server type is asked for on the first
- * deployment of a pair alone. {@link EnvironmentActionMenu} owns the menu, the read and the dialog.
+ * The four cases mirror what the backend allows: redeploying the running version is refused, so an
+ * environment already on it is offered and withdrawn, and so is one the service is being undeployed
+ * from, because the rollout there is active until its undeploy is done. A server type is asked for
+ * on the first deployment of a pair alone. {@link EnvironmentActionMenu} owns the menu, the read
+ * and the dialog.
  */
 @Component({
   selector: 'blcks-service-deploy',
@@ -133,15 +146,20 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
       .sort((a, b) => a.provider.localeCompare(b.provider));
   });
 
+  protected readonly isWithdrawn = isWithdrawn;
+
   /**
    * What deploying into that environment would mean, as the menu says it: the version it would
-   * be brought from, or that it has never run the service.
+   * be brought from, that it has never run the service, or that the version there is on its
+   * way out.
    */
   protected hint(choice: DeployChoice): string {
     const messages = this.t().services.deploy;
     switch (choice.action) {
       case 'up-to-date':
         return `v${choice.runningVersion} · ${messages.upToDate}`;
+      case 'deleting':
+        return `v${choice.runningVersion} · ${messages.deleting}`;
       case 'redeploy':
         return `v${choice.runningVersion} → v${this.version()}`;
       default:
@@ -209,16 +227,13 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
   ): DeployChoice[] {
     return environments.map((environment) => {
       // The read asks for this service's active rollouts alone, so the environment is all that
-      // is left to match on.
-      const active = deployments.find(
-        (deployment) => deployment.environment.id === environment.id,
-      );
-      const runningVersion = active?.version ?? null;
+      // is left to match on. A rollout whose undeploy is running is still among them.
+      const active = deployments.find((deployment) => deployment.environment.id === environment.id);
       return {
         environmentId: environment.id,
         environmentName: environment.name,
-        runningVersion,
-        action: this.action(runningVersion),
+        runningVersion: active?.version ?? null,
+        action: this.action(active),
       };
     });
   }
@@ -227,11 +242,19 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
     return choice.environmentName;
   }
 
-  private action(runningVersion: number | null): DeployAction {
-    if (runningVersion === null) {
+  /**
+   * An undeploy that was asked for and still runs comes first: the backend refuses a deployment
+   * into that environment whatever version it is at, and once the undeploy is done the next
+   * read finds no rollout there and offers a first deployment again.
+   */
+  private action(active: DeploymentResponse | undefined): DeployAction {
+    if (active === undefined) {
       return 'first';
     }
-    return runningVersion === this.version() ? 'up-to-date' : 'redeploy';
+    if (active.deletionRequested) {
+      return 'deleting';
+    }
+    return active.version === this.version() ? 'up-to-date' : 'redeploy';
   }
 
   protected serverTypeLabel(serverType: ServerTypeResponse): string {
