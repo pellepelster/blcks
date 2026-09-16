@@ -36,6 +36,10 @@ func newDomainsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "domains",
 		Short: "Read the domains of this tenant",
+		Long: "Reads the domains the tenant holds: the names it serves its services under.\n" +
+			"Domains are made and verified in the console; the CLI only reads them.",
+		Example: "  blcks domains list\n" +
+			"  blcks domains get --name example.com --format json",
 	}
 	command.AddCommand(newDomainListCommand(opts), newDomainGetCommand(opts))
 	return command
@@ -45,7 +49,11 @@ func newDomainListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List the domains of this tenant",
-		Args:  cobra.NoArgs,
+		Long: "Lists every domain of the tenant, one row each. In json it is an array of\n" +
+			"domain objects, empty when there are none.",
+		Example: "  blcks domains list\n" +
+			"  blcks domains list --format json",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			session, err := newSession(opts)
 			if err != nil {
@@ -68,7 +76,11 @@ func newDomainGetCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "get",
 		Short: "Show one domain",
-		Args:  cobra.NoArgs,
+		Long: "Shows one domain, named by --name or --resource-id, one of the two.\n" +
+			"Exit code 4 when the tenant has none by that name, with the names it has.",
+		Example: "  blcks domains get --name example.com\n" +
+			"  blcks domains get --resource-id ph7k2m4x9q1c --format json",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 

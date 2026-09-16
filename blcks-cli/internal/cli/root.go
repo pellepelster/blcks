@@ -4,7 +4,9 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strings"
@@ -31,6 +33,36 @@ var Version = "dev"
 // service runs in, and one word for two things is how somebody tunnels into the wrong place.
 const EnvironmentVariable = "BLCKS_ENV"
 
+// The exit codes. They are the contract a script or an agent reads before the message, so each
+// says what kind of thing went wrong rather than which; the message on stderr says which.
+const (
+	// ExitOK: the command did what it was asked, or a forward was ended with ctrl-c.
+	ExitOK = 0
+
+	// ExitFailure: the command could not do it - the backend refused, the network, a file.
+	ExitFailure = 1
+
+	// ExitUsage: the command line was wrong - an unknown command, flag or argument, a flag
+	// without its pair, or a --format or BLCKS_ENV that is not one of the known values.
+	ExitUsage = 2
+
+	// ExitSignedOut: this machine has no session for the installation, or it expired.
+	ExitSignedOut = 3
+
+	// ExitNotFound: the tenant has nothing named what was asked for.
+	ExitNotFound = 4
+)
+
+// usageError says the command line was wrong, so the answer is [ExitUsage]. Cobra's own
+// errors - unknown command, bad flag, wrong argument count - are wrapped in it by [Execute];
+// this is for what the CLI checks itself, such as the value of --format.
+type usageError struct {
+	err error
+}
+
+func (e *usageError) Error() string { return e.err.Error() }
+func (e *usageError) Unwrap() error { return e.err }
+
 type options struct {
 	configHome string
 	verbose    bool
@@ -56,12 +88,12 @@ func newSession(opts *options) (*session, error) {
 	// tunnelling into the wrong installation.
 	resolved, err := resolveEnvironment(os.Getenv(EnvironmentVariable))
 	if err != nil {
-		return nil, err
+		return nil, &usageError{err}
 	}
 
 	format, err := output.Parse(opts.format)
 	if err != nil {
-		return nil, err
+		return nil, &usageError{err}
 	}
 
 	dir := config.At(opts.configHome)
@@ -151,20 +183,46 @@ func (s *session) uploader(ctx context.Context) *client.Uploader {
 	return client.NewUploader(s.apiURL(), s.tokenSource(ctx))
 }
 
+// newRootCommand builds the CLI. Tests run what it answers with their own streams and arguments;
+// [Execute] is the same command with the process's.
 func newRootCommand() *cobra.Command {
+	root, _ := newRoot()
+	return root
+}
+
+// newRoot builds the CLI and hands back the flags it parses into, which is how [Execute] knows
+// the format an error is to be printed in once the command has failed.
+func newRoot() (*cobra.Command, *options) {
 	opts := &options{}
 
 	root := &cobra.Command{
 		Use:   "blcks",
-		Short: "Reach a blcks service from this machine",
-		Long: "blcks reads what a tenant has, and opens a local port that reaches a service\n" +
-			"running on its own machine, through a wireguard tunnel this process runs itself.\n" +
-			"No root, and no network interface on this machine.\n\n" +
-			"What a command answers goes to stdout, and everything else to stderr, so any\n" +
-			"command can be piped into another. Use --format json to pipe it into a program\n" +
-			"rather than read it.\n\n" +
+		Short: "Read, roll out and reach the services of a blcks tenant",
+		Long: "blcks reads what a tenant has, rolls a service out, and opens a local port that\n" +
+			"reaches a service running on its own machine, through a wireguard tunnel this\n" +
+			"process runs itself. No root, and no network interface on this machine.\n\n" +
+			"Every command but `auth login` and `version` needs a session: run `blcks auth\n" +
+			"login` once per machine and installation. `auth whoami` says whether there is one.\n" +
+			"Run `blcks <command> --help` for what one command does, its flags and examples.\n\n" +
+			"What a command answers goes to stdout, and everything else - notes, progress,\n" +
+			"warnings, errors - to stderr, so any command can be piped into another. Use\n" +
+			"--format json to have a program read the answer: a list is a json array, one\n" +
+			"entity is a json object in the shape of the API response, and an error is one\n" +
+			"json object on stderr, {\"error\": \"<message>\", \"exit\": <code>}.\n\n" +
+			"The exit code says what kind of thing went wrong:\n" +
+			"  0  done, or a forward ended with ctrl-c\n" +
+			"  1  failed: the backend refused, the network, a file\n" +
+			"  2  usage: unknown command, flag or argument, or a bad --format or " + EnvironmentVariable + "\n" +
+			"  3  not signed in, or the session expired: run `blcks auth login`\n" +
+			"  4  nothing named what was asked for: no such service, environment, domain,\n" +
+			"     deployment or server type\n\n" +
 			"Set " + EnvironmentVariable + " to reach an installation other than " + environment.Default +
-			": " + strings.Join(environment.Names(), ", ") + ".",
+			": " + strings.Join(environment.Names(), ", ") + ".\n" +
+			"Sessions are kept per installation.",
+		Example: "  blcks auth login\n" +
+			"  blcks services list --format json\n" +
+			"  blcks services deploy --service-name app --env-name default\n" +
+			"  blcks connect postgres-1",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -184,10 +242,10 @@ func newRootCommand() *cobra.Command {
 		newDeploymentsCommand(opts),
 		newDomainsCommand(opts),
 		newServerTypesCommand(opts),
-		newVersionCommand(),
+		newVersionCommand(opts),
 	)
 
-	return root
+	return root, opts
 }
 
 // Execute runs the CLI and returns the process exit code.
@@ -197,22 +255,113 @@ func Execute() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := newRootCommand().ExecuteContext(ctx); err != nil {
-		if ctx.Err() != nil {
-			return 0
-		}
-		fmt.Fprintln(os.Stderr, "error:", err)
-		return 1
-	}
-	return 0
+	return execute(ctx, os.Args[1:], os.Stdout, os.Stderr)
 }
 
-func newVersionCommand() *cobra.Command {
+// execute runs one command line on the given streams and answers the exit code, which is what
+// [Execute] does with the process's own. It is the whole of the exit code contract: what ends
+// on which code, and how an error is printed.
+func execute(ctx context.Context, args []string, out, errOut io.Writer) int {
+	root, opts := newRoot()
+	root.SetArgs(args)
+	root.SetOut(out)
+	root.SetErr(errOut)
+
+	// Cobra answers an unknown command, a bad flag, a wrong argument count and a flag group
+	// that is not satisfied as plain errors, and all of them before any command runs. So
+	// whether a command was reached is what tells a usage error from a failure. It is marked
+	// in the command itself, because the flag groups are checked after every pre-run hook.
+	started := false
+	markStarted(root, &started)
+
+	err := root.ExecuteContext(ctx)
+	if err == nil || ctx.Err() != nil {
+		return ExitOK
+	}
+	if !started {
+		err = &usageError{err}
+	}
+
+	code := exitCode(err)
+	report(errOut, opts.format, err, code)
+	return code
+}
+
+// markStarted wraps every command's RunE so that [started] says whether one was reached: what
+// fails before that is a usage error, and what fails after it is the command's own.
+func markStarted(command *cobra.Command, started *bool) {
+	if run := command.RunE; run != nil {
+		command.RunE = func(cmd *cobra.Command, args []string) error {
+			*started = true
+			return run(cmd, args)
+		}
+	}
+	for _, child := range command.Commands() {
+		markStarted(child, started)
+	}
+}
+
+// exitCode is the code an error is answered with; see the Exit constants.
+func exitCode(err error) int {
+	var usage *usageError
+	var signedOut *client.AuthError
+	var missing *notFoundError
+	var refused *client.APIError
+
+	switch {
+	case errors.As(err, &usage):
+		return ExitUsage
+	case errors.As(err, &signedOut):
+		return ExitSignedOut
+	case errors.As(err, &missing):
+		return ExitNotFound
+	case errors.As(err, &refused) && refused.NotFound():
+		return ExitNotFound
+	}
+	return ExitFailure
+}
+
+// report prints the error the way the caller asked to read answers.
+//
+// In text it is the one line a person reads. In json it is one object, so a program that
+// reads stderr does not have to parse a sentence; the exit code is repeated in it because a
+// program that has the object does not always have the code beside it. The format is read
+// from the flag rather than from a session, because most usage errors happen before there is
+// one; a format that will not parse is reported as text, which is what the error is about.
+func report(errOut io.Writer, formatName string, err error, code int) {
+	format, parseErr := output.Parse(formatName)
+	if parseErr == nil && format == output.JSON {
+		if writeErr := output.Error(errOut, err.Error(), code); writeErr == nil {
+			return
+		}
+	}
+	fmt.Fprintln(errOut, "error:", err)
+}
+
+// versionAnswer is what `version --format json` answers: the one field, named, so a program
+// that reads it does not have to know that the text form is the bare string.
+type versionAnswer struct {
+	Version string `json:"version"`
+}
+
+func newVersionCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "Print the version",
-		Args:  cobra.NoArgs,
+		Short: "Print the version of this binary",
+		Long: "Prints the revision this binary was built from: a short commit hash, a release\n" +
+			"version, or `dev` for a plain build. Needs no session. The controller reports\n" +
+			"its own version the same way.",
+		Example: "  blcks version\n" +
+			"  blcks version --format json",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			format, err := output.Parse(opts.format)
+			if err != nil {
+				return &usageError{err}
+			}
+			if format == output.JSON {
+				return output.Entity(cmd.OutOrStdout(), format, versionAnswer{Version: Version}, nil)
+			}
 			fmt.Fprintln(cmd.OutOrStdout(), Version)
 			return nil
 		},

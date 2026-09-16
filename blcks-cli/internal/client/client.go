@@ -44,6 +44,31 @@ func (e *AuthError) Error() string {
 
 func (e *AuthError) Unwrap() error { return e.Cause }
 
+// APIError is an answer the backend gave and refused with: the status, and what the body said.
+//
+// It is a type so the exit code can be chosen by the status - a 404 is "nothing named that",
+// not a failure of the CLI - while what is printed stays the status line and the detail.
+type APIError struct {
+	// StatusCode is the HTTP status the backend answered with.
+	StatusCode int
+
+	// Status is the status line, such as "404 Not Found".
+	Status string
+
+	// Detail is what the body said, trimmed, or empty.
+	Detail string
+}
+
+func (e *APIError) Error() string {
+	if e.Detail != "" {
+		return e.Status + ": " + e.Detail
+	}
+	return e.Status
+}
+
+// NotFound reports whether the backend answered that there is no such thing.
+func (e *APIError) NotFound() bool { return e.StatusCode == http.StatusNotFound }
+
 func New(apiURL string, token TokenSource) *api.APIClient {
 	configuration := api.NewConfiguration()
 	configuration.Servers = api.ServerConfigurations{{URL: strings.TrimSuffix(apiURL, "/")}}
@@ -94,9 +119,13 @@ func Error(err error, response *http.Response) error {
 
 	if response != nil {
 		if response.StatusCode == http.StatusUnauthorized {
-			return fmt.Errorf("not signed in, run `blcks auth login`%s", detail)
+			return &AuthError{Message: "not signed in, run `blcks auth login`" + detail}
 		}
-		return fmt.Errorf("%s%s", response.Status, detail)
+		return &APIError{
+			StatusCode: response.StatusCode,
+			Status:     response.Status,
+			Detail:     strings.TrimPrefix(detail, ": "),
+		}
 	}
 	return fmt.Errorf("%w%s", TransportError(err), detail)
 }

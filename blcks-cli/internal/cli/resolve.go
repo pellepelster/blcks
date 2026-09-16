@@ -61,6 +61,20 @@ func (s selector) String() string {
 	return fmt.Sprintf("name %q", s.name)
 }
 
+// notFoundError says that nothing the tenant has is named what was asked for. It is a type so
+// [Execute] can answer it with [ExitNotFound] rather than a plain failure: a script that looks
+// something up wants to tell "not there" from "could not look".
+type notFoundError struct {
+	message string
+}
+
+func (e *notFoundError) Error() string { return e.message }
+
+// notFound is a [notFoundError] built like fmt.Errorf.
+func notFound(format string, args ...any) error {
+	return &notFoundError{message: fmt.Sprintf(format, args...)}
+}
+
 // identity is the two ids one entity can be selected by.
 type identity struct {
 	name       string
@@ -95,9 +109,9 @@ func find[T any](kind string, items []T, want selector, identify func(T) identit
 	}
 
 	if len(known) == 0 {
-		return none, fmt.Errorf("no %s with %s, and this tenant has none", kind, want)
+		return none, notFound("no %s with %s, and this tenant has none", kind, want)
 	}
-	return none, fmt.Errorf("no %s with %s, available: %s", kind, want, strings.Join(known, ", "))
+	return none, notFound("no %s with %s, available: %s", kind, want, strings.Join(known, ", "))
 }
 
 // addSelectorFlags declares the two ways a `get` names an entity, and that exactly one of them has

@@ -94,6 +94,23 @@ func runSignedOut(t *testing.T, backend *fakeBackend, args ...string) (stdout st
 func runAs(t *testing.T, backend *fakeBackend, signedIn bool, args ...string) (stdout string, stderr string, err error) {
 	t.Helper()
 
+	dir := install(t, backend, signedIn)
+
+	var out, errOut bytes.Buffer
+	root := newRootCommand()
+	root.SetOut(&out)
+	root.SetErr(&errOut)
+	root.SetArgs(append(args, "--config-home", dir.Path()))
+
+	err = root.ExecuteContext(context.Background())
+	return out.String(), errOut.String(), err
+}
+
+// install serves [backend] as the installation the CLI reaches for the rest of the test, and
+// answers a configuration directory that holds a session for it when [signedIn].
+func install(t *testing.T, backend *fakeBackend, signedIn bool) *config.Dir {
+	t.Helper()
+
 	server := httptest.NewServer(backend)
 	t.Cleanup(server.Close)
 
@@ -111,14 +128,7 @@ func runAs(t *testing.T, backend *fakeBackend, signedIn bool, args ...string) (s
 	}
 	t.Cleanup(func() { resolveEnvironment = previous })
 
-	var out, errOut bytes.Buffer
-	root := newRootCommand()
-	root.SetOut(&out)
-	root.SetErr(&errOut)
-	root.SetArgs(append(args, "--config-home", dir.Path()))
-
-	err = root.ExecuteContext(context.Background())
-	return out.String(), errOut.String(), err
+	return dir
 }
 
 func anEnvironment(name, resourceID string) api.EnvironmentResponse {

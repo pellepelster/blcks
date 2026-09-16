@@ -50,8 +50,23 @@ func newConnectCommand(opts *options) *cobra.Command {
 		Use:   "connect <service>",
 		Short: "Forward a local port to a service",
 		Long: "Opens a local port that reaches a service on its own machine, through a\n" +
-			"wireguard tunnel this process runs. The first connection to a service also\n" +
-			"installs this device on its machine, which takes a moment; later ones do not.",
+			"wireguard tunnel this process runs. <service> is the name of the service, as\n" +
+			"`services list` prints it. The command keeps running with the port open until\n" +
+			"it is ended with ctrl-c, and then exits 0; run it in the background to use the\n" +
+			"port from the same script.\n\n" +
+			"Side effects, on the first run only: a device key is made in the configuration\n" +
+			"directory, and this device is installed as a peer on the service's machine,\n" +
+			"which is an ansible run and takes a minute or so. Later runs open the tunnel\n" +
+			"at once.\n\n" +
+			"Nothing goes to stdout. What it is waiting for, the local address once the\n" +
+			"port is open, and any warning go to stderr. The local port is the service's\n" +
+			"own port number when it is free, else a free one; --local-port pins it.\n" +
+			"--environment is needed only when the service runs in more than one, and\n" +
+			"--port only when the service exports more than one.",
+		Example: "  blcks connect postgres-1\n" +
+			"  blcks connect postgres-1 --local-port 15432\n" +
+			"  blcks connect app --environment staging --port metrics\n" +
+			"  blcks connect postgres-1 &  # then psql -h 127.0.0.1 -p 5432",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runConnect(cmd, opts, connectOpts, args[0])
