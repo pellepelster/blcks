@@ -1115,7 +1115,6 @@ export const de: Messages = {
       errorText: 'Die Metriken konnten nicht geladen werden.',
       noReadings: 'Diese Maschine hat noch keine Messwerte gemeldet.',
       markers: {
-        title: 'Deployments',
         label: 'v{version}',
         tooltip: 'v{version} deployt um {time}',
       },

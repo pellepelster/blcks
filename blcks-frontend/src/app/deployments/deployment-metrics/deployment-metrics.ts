@@ -1,5 +1,4 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   DeploymentMetricsMarkerResponse,
@@ -9,7 +8,7 @@ import {
   ServiceMetricsConfigResponse,
 } from '../../api';
 import { Translations, interpolate } from '../../i18n';
-import { LocalDateTimePipe, MetricsWindowPicker } from '../../shared';
+import { MetricsWindowPicker } from '../../shared';
 import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
 import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { formatBytes, formatCount, formatPercent, loadOn, RequestState } from '../../shared';
@@ -91,8 +90,8 @@ export type MetricsSource =
   | { readonly kind: 'service'; readonly serviceId: string };
 
 /**
- * A rollout inside the window, as the row above the charts lists it: the deployment it links to,
- * the version it rolled out and when. The charts draw the same moment as a line.
+ * A rollout inside the window: the deployment, the version it rolled out and when. The charts draw
+ * it as a line and name it in the tooltip of its bucket.
  */
 export interface MetricsMarker {
   deploymentId: string;
@@ -128,14 +127,7 @@ export interface MetricsChart {
  */
 @Component({
   selector: 'blcks-deployment-metrics',
-  imports: [
-    EnvironmentScope,
-    LocalDateTimePipe,
-    MetricsWindowPicker,
-    RequestState,
-    RouterLink,
-    TimeSeriesChart,
-  ],
+  imports: [EnvironmentScope, MetricsWindowPicker, RequestState, TimeSeriesChart],
   templateUrl: './deployment-metrics.html',
 })
 export class DeploymentMetrics implements OnInit {
@@ -207,8 +199,7 @@ export class DeploymentMetrics implements OnInit {
 
   /**
    * The rollouts made inside the window, oldest first, as the backend listed them. Drawn as a
-   * line across every chart, and named in the row above them, which is what a reader who cannot
-   * see the canvas gets.
+   * line across every chart.
    */
   protected readonly markers = computed<MetricsMarker[]>(() =>
     (this.metrics()?.markers ?? []).map((marker) => this.toMarker(marker)),

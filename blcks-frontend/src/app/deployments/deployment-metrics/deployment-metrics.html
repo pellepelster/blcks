@@ -22,27 +22,6 @@
         @if (empty()) {
           <p class="text-muted mb-0">{{ t().services.metrics.noReadings }}</p>
         } @else {
-          <!-- the rollouts the charts mark, named here for a reader who cannot see the canvas -->
-          @if (markers().length) {
-            <ul
-              class="metrics-markers list-unstyled d-flex flex-wrap align-items-center gap-3 mb-3"
-              [attr.aria-label]="t().services.metrics.markers.title"
-            >
-              <li class="label-mono">{{ t().services.metrics.markers.title }}</li>
-              @for (marker of markers(); track marker.deploymentId) {
-                <li class="d-flex align-items-center gap-2">
-                  <a
-                    class="font-mono fw-semibold text-decoration-none"
-                    [routerLink]="['/deployments', marker.deploymentId]"
-                    >{{ marker.label }}</a
-                  >
-                  <span class="text-muted small">{{
-                    marker.at | localDateTime: { dateStyle: 'short', timeStyle: 'short' }
-                  }}</span>
-                </li>
-              }
-            </ul>
-          }
           <div class="metrics-charts">
             @for (chart of charts(); track chart.id) {
               <blcks-time-series-chart
