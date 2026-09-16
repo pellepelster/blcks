@@ -32,6 +32,7 @@ module "blcks_env_instance" {
   postgres_superuser_password     = data.terraform_remote_state.base.outputs.postgres_superuser_password
   database_passwords              = data.terraform_remote_state.base.outputs.database_passwords
   controller_admin_token          = data.terraform_remote_state.base.outputs.controller_admin_token
+  controller_secret_key           = data.terraform_remote_state.base.outputs.controller_secret_key
   keycloak_admin_password         = data.terraform_remote_state.base.outputs.keycloak_admin_password
   pgbackrest_cipher_pass          = data.terraform_remote_state.base.outputs.pgbackrest_cipher_pass
   restic_password                 = data.terraform_remote_state.base.outputs.restic_password

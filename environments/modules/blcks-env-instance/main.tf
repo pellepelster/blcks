@@ -286,6 +286,7 @@ resource "local_sensitive_file" "ansible_inventory" {
         blcks_controller_image = "${var.controller_repository_url}:latest"
 
         blcks_controller_admin_token  = var.controller_admin_token
+        blcks_controller_secret_key   = var.controller_secret_key
         blcks_root_domain             = var.dns_zone
         blcks_keycloak_admin_password = var.keycloak_admin_password
 

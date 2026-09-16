@@ -123,6 +123,43 @@ output, not tracked content: `mise dev:cli:build` writes them, and both
 `mise env:dev:ansible:run` and `mise env:prod:ansible:run` run that task first, so the
 playbook never installs a static directory that has no binaries in it.
 
+## Secret keys
+
+The controller encrypts the rows of its `secrets` table. These rows hold the cloud
+credentials, the SSH and CA private keys and the database passwords. Each row records
+the secret key version that encrypted it.
+
+The playbook gives the controller one variable for each key version:
+
+| Variable | Value |
+| -------------------------- | -------------------------------------------------------- |
+| `SOLIDBLOCKS_SECRETKEYS_1` | `insecure-default-secret-key`, the public default key |
+| `SOLIDBLOCKS_SECRETKEYS_2` | the `controller_secret_key` output of the `base` stack |
+
+The highest version encrypts. At startup, the controller encrypts again each row with a
+lower version. The log then shows `rotated <n> secrets to key version <version>`.
+
+Version 1 is the public key that encrypted all rows before issue #288. Keep it while a
+database backup from before the change to version 2 exists. pgBackRest keeps twelve
+monthly backups, so remove version 1 one year after the change at the earliest. A
+restore of such a backup without version 1 makes all its secrets unreadable.
+
+The controller does not start when the highest key is the public default key. Only the
+`local`, `test` and `openapi` profiles permit it. `SOLIDBLOCKS_PROD=false` also permits
+it; do not set this variable on a deployed environment.
+
+**To add a key:**
+
+1. Add a new `random_password` to `modules/blcks-env-base/secrets.tf`, and pass it through
+   the stacks as the existing key is.
+2. Add it in `modules/ansible/site.yml` as the next `SOLIDBLOCKS_SECRETKEYS_<version>`.
+   Keep all older versions.
+3. Apply the `base` and `instance` stacks, then run the playbook.
+4. Make sure that the controller log shows the `rotated` line and no
+   `failed to rotate secret` line.
+
+Do not change the value of an existing version. The rows and backups that use it then
+become unreadable.
 `static/java-spring-wuphf.zip` holds the archive of the java-spring example in
 [`contrib/examples/java-spring-wuphf`](../contrib/examples/java-spring-wuphf), served at
 `static.<zone>/java-spring-wuphf.zip`. A person uploads it to a java-spring service to
