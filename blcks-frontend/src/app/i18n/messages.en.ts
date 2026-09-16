@@ -663,7 +663,6 @@ export const en = {
   },
   javaSpring: {
     list: {
-      title: 'Java Spring',
       subtitle:
         'Add Java Spring services and deploy them into an environment. Solidblocks brings the machine and keeps the application running.',
       errorText: 'Could not load Java Spring services.',
@@ -695,7 +694,6 @@ export const en = {
   },
   postgresql: {
     list: {
-      title: 'PostgreSQL',
       subtitle:
         'Your PostgreSQL databases. Add one to create a managed database, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
       errorText: 'Could not load PostgreSQL databases.',
@@ -768,7 +766,6 @@ export const en = {
   },
   pages: {
     list: {
-      title: 'Pages',
       subtitle:
         'Add a page to publish a static website and Solidblocks serves it with HTTPS. Connect one of your domains to serve it on your own address.',
       errorText: 'Could not load pages.',

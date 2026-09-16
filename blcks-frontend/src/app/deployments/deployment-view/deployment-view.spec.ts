@@ -223,7 +223,7 @@ describe('DeploymentView', () => {
     // nothing is sent by opening it
     httpTesting.expectNone((req) => req.method === 'DELETE');
     expect(el.querySelector('.modal-title')?.textContent).toContain('checkout');
-    expect(el.querySelector('.modal-body')?.textContent).toContain('data');
+    expect(el.querySelector('.modal-body')?.textContent).toContain('destroys the machine');
 
     (el.querySelector('.modal-footer .btn-danger') as HTMLButtonElement).click();
     httpTesting
