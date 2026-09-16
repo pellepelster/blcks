@@ -154,6 +154,14 @@ description = "Install the theme npm dependencies"
 dir = "{{config_root}}/blcks-theme"
 run = "npm install"
 
+[tasks."dev:audit"]
+description = "Fail on high or critical npm advisories in the runtime dependencies"
+run = [
+    "npm --prefix blcks-frontend audit --omit=dev --audit-level=high",
+    "npm --prefix blcks-keycloak-theme audit --omit=dev --audit-level=high",
+    "npm --prefix blcks-theme audit --omit=dev --audit-level=high",
+]
+
 [tasks."dev:frontend:run"]
 description = "Run the frontend dev server on :4200"
 dir = "{{config_root}}/blcks-frontend"

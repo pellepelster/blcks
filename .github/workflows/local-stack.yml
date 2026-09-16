@@ -33,6 +33,10 @@ jobs:
         with:
           cache: true
 
+      # Reads the lockfiles only; needs no installed dependencies.
+      - name: Audit the npm runtime dependencies
+        run: mise run dev:audit
+
       - name: Start the base stack
         run: mise run env:local:base:start
 
