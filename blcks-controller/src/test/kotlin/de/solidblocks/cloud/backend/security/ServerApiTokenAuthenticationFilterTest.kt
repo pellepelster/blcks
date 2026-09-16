@@ -37,14 +37,14 @@ class ServerApiTokenAuthenticationFilterTest {
 
     private val serverService =
         mock(ServerService::class.java).also {
-            `when`(it.resolveApiSecret("s3cret")).thenReturn(server)
+            `when`(it.resolveApiToken("srv12345:s3cret")).thenReturn(server)
         }
 
     private val filter = ServerApiTokenAuthenticationFilter(serverService)
 
     @Test
     fun `authenticates the server principal when the token resolves on the events endpoint`() {
-        val authentication = authenticate("Server s3cret")
+        val authentication = authenticate("Server srv12345:s3cret")
 
         authentication.shouldNotBeNull()
         val token = authentication.shouldBeInstanceOf<SolidblocksServerAuthenticationToken>()
@@ -54,13 +54,13 @@ class ServerApiTokenAuthenticationFilterTest {
 
     @Test
     fun `leaves the context unauthenticated when the token does not resolve to a server`() {
-        authenticate("Server wrong") shouldBe null
+        authenticate("Server srv12345:wrong") shouldBe null
     }
 
     @Test
     fun `authenticates each path the api secret of a server opens`() {
         ServerApiTokenAuthenticationFilter.SERVER_PATHS.forEach { path ->
-            authenticate("Server s3cret", uri = path).shouldNotBeNull()
+            authenticate("Server srv12345:s3cret", uri = path).shouldNotBeNull()
         }
     }
 
@@ -83,12 +83,12 @@ class ServerApiTokenAuthenticationFilterTest {
             // the prefix of the report paths is not itself one of them
             "/api/v1/syft/reports",
             "/api/v1/syft/reports/cyclonedx/more",
-        ).forEach { authenticate("Server s3cret", uri = it) shouldBe null }
+        ).forEach { authenticate("Server srv12345:s3cret", uri = it) shouldBe null }
     }
 
     @Test
     fun `does not authenticate any other method even with a valid token`() {
-        authenticate("Server s3cret", method = "GET") shouldBe null
+        authenticate("Server srv12345:s3cret", method = "GET") shouldBe null
     }
 
     @Test

@@ -34,8 +34,8 @@ common_syft_scan_target: "dir:/"
 # Required when common_syft_enabled (see argument_specs.yml):
 #   common_syft_cyclonedx_report_endpoint_url  where the CycloneDX pass is posted
 #   common_syft_spdx_report_endpoint_url       where the SPDX pass is posted
-#   common_syft_api_token                      api secret of the server, sent as
-#     "Authorization: Server <token>"
+#   common_syft_api_token                      api token of the server
+#     (<resourceId>:<secret>), sent as "Authorization: Server <token>"
 common_syft_cyclonedx_report_endpoint_url: ""
 common_syft_spdx_report_endpoint_url: ""
 common_syft_api_token: ""

@@ -175,18 +175,45 @@ class ServerServiceTest
         }
 
         @Test
-        fun `resolveApiSecret returns the server owning the token and null for unknown tokens`(modelTestbed: ModelTestbed) {
+        fun `apiToken is the resource id and the api secret of the server`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val server = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions).server
+
+            serverService.apiToken(server.id) shouldBe
+                "${server.resourceId.id}:${serverService.apiSecret(server.id, adminPermissions())}"
+        }
+
+        @Test
+        fun `resolveApiToken returns the server owning the token and null for unknown tokens`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
             val serverType = seedServerType(providerService, serverTypeService, "cx21")
             val serverA = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions).server
             val serverB = serverService.create(fixture.tenant.id, "web-b", serverType.id, fixture.tenant.permissions).server
 
-            val tokenA = serverService.apiSecret(serverA.id, adminPermissions())!!
-            val tokenB = serverService.apiSecret(serverB.id, adminPermissions())!!
+            val tokenA = serverService.apiToken(serverA.id)!!
+            val tokenB = serverService.apiToken(serverB.id)!!
+            val secretB = serverService.apiSecret(serverB.id, adminPermissions())!!
 
-            serverService.resolveApiSecret(tokenA)!!.id shouldBe serverA.id
-            serverService.resolveApiSecret(tokenB)!!.id shouldBe serverB.id
-            serverService.resolveApiSecret("unknown-token") shouldBe null
+            serverService.resolveApiToken(tokenA)!!.id shouldBe serverA.id
+            serverService.resolveApiToken(tokenB)!!.id shouldBe serverB.id
+
+            // the secret of one server under the resource id of another
+            serverService.resolveApiToken("${serverA.resourceId.id}:$secretB") shouldBe null
+            serverService.resolveApiToken("${serverA.resourceId.id}:wrong") shouldBe null
+            serverService.resolveApiToken("unknown00000:$secretB") shouldBe null
+        }
+
+        @Test
+        fun `resolveApiToken refuses a token that is not a resource id and a secret`(modelTestbed: ModelTestbed) {
+            val fixture = modelTestbed.tenantFixture()
+            val serverType = seedServerType(providerService, serverTypeService, "cx21")
+            val server = serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions).server
+            val secret = serverService.apiSecret(server.id, adminPermissions())!!
+
+            listOf("", secret, ":$secret", "${server.resourceId.id}:", server.resourceId.id).forEach {
+                serverService.resolveApiToken(it) shouldBe null
+            }
         }
 
         /**

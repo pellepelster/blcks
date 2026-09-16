@@ -9,6 +9,7 @@ import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.base.entities.ServerName
+import de.solidblocks.base.entities.ServerResourceId
 import de.solidblocks.base.entities.ServerTypeId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.cloud.ansible.roles.CommonRole
@@ -140,6 +141,9 @@ class ServerService(
         const val MACHINE_ROLES_SCOPE = "machine"
 
         const val CONNECT_ROLES_SCOPE = "connect"
+
+        /** Splits the resource id from the secret in an api token. A resource id never holds it. */
+        const val API_TOKEN_SEPARATOR = ':'
     }
 
     /**
@@ -605,11 +609,11 @@ class ServerService(
 
     /**
      * Where the server posts the SBOM of what it has installed, and with which secret. Null while
-     * it has no api secret. The same secret it reports ansible events with; the controller
-     * resolves the server from it (see `ServerApiTokenAuthenticationFilter`).
+     * it has no api secret. The same token it reports ansible events with; the controller
+     * resolves the server from it (see [resolveApiToken]).
      */
     private fun sbomReport(server: EnvironmentServerEntity) =
-        apiSecret(server.id, adminPermissions())?.let {
+        apiToken(server.id)?.let {
             SbomReportConfig(
                 cycloneDxUrl = apiAddresses.cycloneDxReportUrl,
                 spdxUrl = apiAddresses.spdxReportUrl,
@@ -813,23 +817,38 @@ class ServerService(
     }
 
     /**
-     * Resolves the server owning [candidate] as its api secret, or null if none matches. It
-     * authenticates ansible event callbacks, which arrive before a tenant context exists - hence
-     * the admin-scoped enumeration.
+     * The credential a machine authenticates with under the `Server` scheme: `<resourceId>:<secret>`.
+     * The resource id lets [resolveApiToken] read one server and decrypt one secret. It is not a
+     * secret; the api secret alone is. Null for a server without an api secret.
+     */
+    fun apiToken(id: ServerId): String? {
+        val server = repository.get(id, adminPermissions()) ?: return null
+        return apiSecret(server.id, adminPermissions())?.let { "${server.resourceId.id}$API_TOKEN_SEPARATOR$it" }
+    }
+
+    /**
+     * Resolves the server that owns [token] (see [apiToken]), or null if it matches none. It
+     * authenticates machine callbacks, which arrive before a tenant context exists - hence the
+     * admin-scoped read.
      *
      * Environment servers only, because [create] mints a `ServerApiSecret` for those alone, and
      * only ones that still have their machine: a destroyed machine sends nothing, and its row
-     * keeps the secret it was reached with. The scan is linear and decrypts one secret per
-     * candidate: a keyed lookup needs a searchable column, which encrypted-at-rest storage does
-     * not have.
+     * keeps the secret it was reached with.
+     *
+     * Costs one indexed read and at most one decryption, whatever the number of servers. The
+     * secret is compared in constant time. An unknown resource id returns before the decryption,
+     * which only tells a caller that a resource id exists.
      */
-    fun resolveApiSecret(candidate: String): BaseServerEntity? {
-        val expected = candidate.toByteArray()
-
-        return environmentServersRepository.listActive(adminPermissions()).firstOrNull { server ->
-            secretService.get(SecretType.ServerApiSecret, server.id)?.let {
-                MessageDigest.isEqual(it.toByteArray(), expected)
-            } ?: false
+    fun resolveApiToken(token: String): BaseServerEntity? {
+        val resourceId = token.substringBefore(API_TOKEN_SEPARATOR, "")
+        val candidate = token.substringAfter(API_TOKEN_SEPARATOR, "")
+        if (resourceId.isEmpty() || candidate.isEmpty()) {
+            return null
         }
+
+        val server = environmentServersRepository.getActive(ServerResourceId(resourceId), adminPermissions()) ?: return null
+        val expected = secretService.get(SecretType.ServerApiSecret, server.id) ?: return null
+
+        return server.takeIf { MessageDigest.isEqual(expected.toByteArray(), candidate.toByteArray()) }
     }
 }

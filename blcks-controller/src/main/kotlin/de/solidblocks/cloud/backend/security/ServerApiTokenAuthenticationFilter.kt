@@ -8,8 +8,9 @@ import org.springframework.security.core.Authentication
 import org.springframework.stereotype.Component
 
 /**
- * Authenticates a machine carrying the api secret of its server under the `Server` scheme
- * (`Authorization: Server <token>`), like [AdminApiTokenAuthenticationFilter].
+ * Authenticates a machine carrying the api token of its server under the `Server` scheme
+ * (`Authorization: Server <resourceId>:<secret>`), like [AdminApiTokenAuthenticationFilter]. The
+ * resource id selects the one server whose secret is compared; see [ServerService.resolveApiToken].
  *
  * The scheme names the caller, not what it sends: a machine reports with the one secret it has,
  * whether that is an ansible event or an SBOM.
@@ -31,7 +32,7 @@ class ServerApiTokenAuthenticationFilter(
             return null
         }
 
-        return serverService.resolveApiSecret(token)?.let {
+        return serverService.resolveApiToken(token)?.let {
             SolidblocksServerAuthenticationToken(SolidblocksServerPrincipal(it.id, it.name))
         }
     }

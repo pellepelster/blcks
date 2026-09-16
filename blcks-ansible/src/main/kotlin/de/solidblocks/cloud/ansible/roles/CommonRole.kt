@@ -12,7 +12,8 @@ import java.time.LocalTime
  *
  * @param cycloneDxUrl where the CycloneDX document is posted.
  * @param spdxUrl where the SPDX document is posted.
- * @param apiToken the api secret of the server, sent as `Authorization: Server <token>`.
+ * @param apiToken the api token of the server (`<resourceId>:<secret>`), sent as
+ *   `Authorization: Server <token>`.
  * @param scanTarget what syft reads, in the source syntax of syft. The whole disk by default: the
  *   package database names the packages, but the distribution comes from `/etc/os-release` and the
  *   license from `/usr/share/doc`. The report script leaves the pseudo filesystems and the file
