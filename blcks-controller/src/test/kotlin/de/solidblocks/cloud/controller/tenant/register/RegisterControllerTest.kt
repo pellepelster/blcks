@@ -1,5 +1,7 @@
 package de.solidblocks.cloud.controller.tenant.register
 
+import de.solidblocks.base.ErrorCodes
+import de.solidblocks.base.ErrorMessage
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.tenant.register.model.RegisterRequest
 import de.solidblocks.cloud.controller.tenant.register.model.RegisterResponse
@@ -11,8 +13,10 @@ import de.solidblocks.cloud.controller.testsupport.stubFailingRegistrationEmail
 import de.solidblocks.cloud.controller.testsupport.stubRegistration
 import de.solidblocks.cloud.controller.testsupport.stubWorkingRegistrationEmail
 import de.solidblocks.cloud.controller.utils.RateLimitedException
+import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.model.randomName
 import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.keycloak.UserAlreadyExistsException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
@@ -80,6 +84,56 @@ class RegisterControllerTest
             repeat(REGISTRATIONS_PER_ADDRESS) { register(address) }
 
             shouldThrow<RateLimitedException> { register(address) }.retryAfter shouldBeGreaterThan Duration.ZERO
+        }
+
+        /**
+         * The answer may not differ, because the endpoint is public: one that did would tell
+         * anyone who asked which addresses have an account here. The owner of the address is told
+         * by email instead.
+         */
+        @Test
+        fun `a registration for an email that has an account answers like a new one`() {
+            val name = randomName("tenant")
+            val email = "$name@example.com"
+            `when`(keycloakManager.findUserId(eqArg(email))).thenReturn("the-subject")
+            `when`(keycloakManager.sendAccountExistsEmail(eqArg(email))).thenReturn(true)
+
+            val existing = registerController.register(from("198.51.100.16"), RegisterRequest(name, email))
+            val new = register("198.51.100.17")
+
+            existing shouldBe RegisterResponse(name, email, true)
+            new.activationEmailSent shouldBe existing.activationEmailSent
+            verify(keycloakManager).sendAccountExistsEmail(eqArg(email))
+            verify(keycloakManager, never()).createUser(eqArg(name), anyArg(), anyArg())
+            verify(keycloakManager, never()).createGroup(eqArg(name), anyArg())
+        }
+
+        /** The email was taken between the check and the create: the same answer as above. */
+        @Test
+        fun `a registration that loses the race for its email answers like a new one`() {
+            val name = randomName("tenant")
+            val email = "$name@example.com"
+            keycloakManager.stubRegistration()
+            `when`(keycloakManager.createUser(eqArg(name), eqArg(email), anyArg())).thenThrow(UserAlreadyExistsException(email))
+            `when`(keycloakManager.sendAccountExistsEmail(eqArg(email))).thenReturn(true)
+
+            registerController.register(from("198.51.100.18"), RegisterRequest(name, email)) shouldBe
+                RegisterResponse(name, email, true)
+
+            verify(keycloakManager).sendAccountExistsEmail(eqArg(email))
+            verify(keycloakManager, never()).createGroup(eqArg(name), anyArg())
+        }
+
+        /** The name is in every host name of the tenant and so is public; it may be refused. */
+        @Test
+        fun `a registration for a taken name is refused`() {
+            val name = randomName("tenant")
+            `when`(keycloakManager.validateNameAvailability(eqArg(name)))
+                .thenReturn(listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "taken")))
+
+            shouldThrow<ValidationErrorsException> {
+                registerController.register(from("198.51.100.19"), RegisterRequest(name, "$name@example.com"))
+            }.errors.map { it.code } shouldBe listOf(ErrorCodes.NAME_TAKEN)
         }
 
         /**

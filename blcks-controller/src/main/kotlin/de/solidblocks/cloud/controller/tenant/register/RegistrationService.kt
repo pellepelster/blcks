@@ -10,6 +10,7 @@ import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.keycloak.KeycloakManager
+import de.solidblocks.keycloak.UserAlreadyExistsException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import kotlin.time.Duration
@@ -33,13 +34,48 @@ class RegistrationService(
      * [Registration.activationEmailSent]. The account is complete by then, and removing it would
      * give up the name and the address although the email may well have gone out. The caller asks
      * for the email again through [resendActivationEmail] instead.
+     *
+     * The endpoint is public, so an email that has an account already gets the same answer as a
+     * new one, and nothing is created. The email goes to that address instead
+     * ([KeycloakManager.sendAccountExistsEmail]), so only its owner learns about the account. A
+     * concurrent registration that takes the email between the check and the create gets the
+     * same answer. A taken name is still refused: the name is in every host name of the tenant
+     * and so is public.
      */
     fun register(
         name: String,
         email: String,
-    ): Registration =
-        provision(name, email) { keycloakManager.createUser(name, email, it) }
-            .let { Registration(it.user, activationEmailSent = sendActivationEmail(it.sub)) }
+    ): Registration {
+        validateFormat(name, email)
+        validateNameAvailability(name)
+
+        if (keycloakManager.findUserId(email) != null) {
+            return alreadyRegistered(name, email)
+        }
+
+        val provisioned =
+            try {
+                provision(name, email) { keycloakManager.createUser(name, email, it) }
+            } catch (exception: UserAlreadyExistsException) {
+                return alreadyRegistered(name, email)
+            }
+
+        val sent =
+            sendWithRetries {
+                keycloakManager.sendRegistrationEmail(provisioned.sub)
+                true
+            }
+        return Registration(provisioned.user, activationEmailSent = sent)
+    }
+
+    /** The answer [register] gives a new registration, for an email that has an account already. */
+    private fun alreadyRegistered(
+        name: String,
+        email: String,
+    ) = Registration(
+        RegisteredUser(name, email),
+        activationEmailSent = sendWithRetries { keycloakManager.sendAccountExistsEmail(email) },
+    )
 
     /**
      * Sends the activation email again to a user still waiting for it, and answers whether it went
@@ -48,30 +84,33 @@ class RegistrationService(
      */
     fun resendActivationEmail(email: String): Boolean {
         val sub = keycloakManager.findPendingActivation(email) ?: return false
-        return sendActivationEmail(sub)
+        return sendWithRetries {
+            keycloakManager.sendRegistrationEmail(sub)
+            true
+        }
     }
 
     /**
-     * Asks Keycloak to send the activation email, and answers whether it did.
+     * Asks Keycloak to send an email with [send], and answers whether it did. [send] answers false
+     * when there is nobody to send to; that is not retried.
      *
      * Retried, because most failures here are momentary: a refused connection, a restarting
      * Keycloak. The attempts stop at [MAIL_SEND_BUDGET] rather than at a count, because a refusal
      * comes back in milliseconds and leaves room for another try, while a mail server that hangs
      * uses the whole budget on the first attempt.
      */
-    private fun sendActivationEmail(sub: String): Boolean {
+    private fun sendWithRetries(send: () -> Boolean): Boolean {
         val deadline = System.nanoTime() + MAIL_SEND_BUDGET.inWholeNanoseconds
         var backoff = MAIL_SEND_BACKOFF
 
         repeat(MAIL_SEND_ATTEMPTS) { attempt ->
             try {
-                keycloakManager.sendRegistrationEmail(sub)
-                return true
+                return send()
             } catch (exception: Exception) {
                 // Names neither the user nor the address: the subject of a user is as much an
                 // identifier of a person as their address is. Which registration it was is read
                 // from the activity log entry the provisioner wrote, by resource id.
-                log.warn(exception) { "attempt ${attempt + 1} to send an activation email failed" }
+                log.warn(exception) { "attempt ${attempt + 1} to send a registration email failed" }
             }
 
             if (attempt == MAIL_SEND_ATTEMPTS - 1 || System.nanoTime() + backoff.inWholeNanoseconds > deadline) {
@@ -105,10 +144,23 @@ class RegistrationService(
         name: String,
         email: String,
         password: String,
-    ): RegisteredUser =
-        provision(name, email, extraFormatValidation = validatePassword(password)) {
-            keycloakManager.createActiveUser(name, email, password, it)
-        }.user
+    ): RegisteredUser {
+        validateFormat(name, email, validatePassword(password))
+        (nameAvailability(name) + keycloakManager.validateEmailAvailability(email)).throwIfInvalid()
+
+        return provision(name, email) { keycloakManager.createActiveUser(name, email, password, it) }.user
+    }
+
+    private fun validateFormat(
+        name: String,
+        email: String,
+        extra: List<ErrorMessage> = emptyList(),
+    ) = (userService.validate(name) + keycloakManager.validateEmail(email) + extra).throwIfInvalid()
+
+    /** Only meaningful once the inputs are well-formed ([validateFormat]). */
+    private fun nameAvailability(name: String) = keycloakManager.validateNameAvailability(name) + tenantService.validateAvailability(name)
+
+    private fun validateNameAvailability(name: String) = nameAvailability(name).throwIfInvalid()
 
     /** A completed provisioning, carrying the keycloak subject the caller may still act on. */
     private data class Provisioned(
@@ -117,8 +169,8 @@ class RegistrationService(
     )
 
     /**
-     * The registration flow both entry points share: validate, create the Keycloak user with
-     * [createUser], then the group, membership and database rows.
+     * The registration flow both entry points share once they validated the input: create the
+     * Keycloak user with [createUser], then the group, membership and database rows.
      *
      * Keycloak is not in the database transaction, so a failed provisioning removes the Keycloak
      * user and group by hand; otherwise the email and name stay taken. The compensation covers
@@ -131,14 +183,8 @@ class RegistrationService(
     private fun provision(
         name: String,
         email: String,
-        extraFormatValidation: List<ErrorMessage> = emptyList(),
         createUser: (attributes: Map<String, String>) -> String,
     ): Provisioned {
-        (userService.validate(name) + keycloakManager.validateEmail(email) + extraFormatValidation).throwIfInvalid()
-
-        // Phase 2: uniqueness, only meaningful once the inputs are well-formed.
-        (keycloakManager.validateAvailability(name, email) + tenantService.validateAvailability(name)).throwIfInvalid()
-
         // pre-generated so the keycloak objects carry them as metadata from the
         // start; the db rows created by the provisioner use the same ids
         val tenantResourceId = TenantResourceId(newResourceId())

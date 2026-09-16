@@ -35,6 +35,13 @@ class RegisterController(
     private val registrationService: RegistrationService,
     private val rateLimiter: RegistrationRateLimiter,
 ) {
+    /**
+     * Registers a tenant and its first user.
+     *
+     * An email that has an account already gets the same 201 answer as a new one, and the email
+     * goes to that address ([RegistrationService.register]). A taken name answers 400
+     * `NAME_TAKEN`, because the name is public in the host names of the tenant.
+     */
     @Operation(operationId = "register")
     @PostMapping(value = ["/register"])
     @ResponseStatus(HttpStatus.CREATED)
