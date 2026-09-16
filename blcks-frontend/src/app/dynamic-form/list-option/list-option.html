@@ -21,7 +21,7 @@
 }
 
 @if (itemGroups().length === 0) {
-  <p class="text-muted small mb-2">{{ t().dynamicForm.noItems }}</p>
+  <p class="text-muted small mb-2">{{ t().dynamicForm.noEntries }}</p>
 } @else {
   <div class="d-flex flex-column gap-2 mb-2">
     @for (item of itemGroups(); track $index) {
@@ -39,7 +39,7 @@
             class="btn btn-sm btn-outline-danger"
             (click)="remove($index)"
             [disabled]="array().disabled"
-            [attr.aria-label]="t().dynamicForm.removeItem"
+            [attr.aria-label]="t().dynamicForm.removeEntry"
           >
             {{ t().common.remove }}
           </button>

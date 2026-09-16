@@ -31,14 +31,14 @@ import { pageEnvironments } from '../page-environments';
       <blcks-request-state
         [loading]="loading()"
         [error]="loadError()"
-        [errorText]="t().pages.view.errorText"
+        [errorText]="t().common.endpoints.errorText"
       >
         @if (page()) {
           <blcks-environment-scope [choice]="choice">
             @if (selected(); as environment) {
               <div class="card">
                 <div class="card-body">
-                  <div class="label-mono">{{ t().pages.endpoints.servedAt }}</div>
+                  <div class="label-mono">{{ t().common.column.servedAt }}</div>
 
                   <dl class="detail-list endpoint-groups mt-3">
                     <dt class="label-mono">{{ environment.environment.name }}</dt>

@@ -51,6 +51,7 @@ export const de: Messages = {
       server: 'Server',
       serverType: 'Servertyp',
       time: 'Zeit',
+      servedAt: 'Erreichbar unter',
     },
     tab: {
       configuration: 'Konfiguration',
@@ -62,6 +63,9 @@ export const de: Messages = {
       backups: 'Backups',
       exports: 'Exporte',
       activityLog: 'Protokoll',
+    },
+    endpoints: {
+      errorText: 'Die Endpunkte konnten nicht geladen werden.',
     },
     deployedIn: 'Ausgerollt in',
     notDeployed: 'Noch nirgends ausgerollt.',
@@ -598,8 +602,6 @@ export const de: Messages = {
       errorText: 'Der Java-Spring-Service konnte nicht geladen werden.',
     },
     endpoints: {
-      errorText: 'Die Endpunkte konnten nicht geladen werden.',
-      servedAt: 'Erreichbar unter',
       noAddressText:
         'Noch keine Adresse. Machen Sie einen Port auf dem Konfigurations-Tab öffentlich.',
     },
@@ -648,7 +650,6 @@ export const de: Messages = {
       },
     },
     endpoints: {
-      errorText: 'Die Endpunkte konnten nicht geladen werden.',
       host: 'Host',
       port: 'Port',
       database: 'Datenbank',
@@ -675,7 +676,6 @@ export const de: Messages = {
       errorText: 'Die Page konnte nicht geladen werden.',
     },
     endpoints: {
-      servedAt: 'Erreichbar unter',
       notDeployedText:
         'Hier ist noch nichts ausgerollt, die Adresse antwortet also mit einer Wartungsseite.',
       noAddressText:
@@ -1202,12 +1202,10 @@ export const de: Messages = {
     addItem: '{title} hinzufügen',
     noEntries: 'Noch keine Einträge.',
     noCustomControl: 'Für "{type}" ist kein Bedienelement registriert.',
-    noItems: 'Noch keine Elemente.',
     invalidItem: 'Unvollständig - entfernen oder erneut hinzufügen.',
     atMaxItems: 'Es können nicht mehr als {count} hinzugefügt werden.',
     belowMinItems: 'Mindestens {count} müssen in der Liste sein, damit gespeichert werden kann.',
     removeEntry: 'Eintrag entfernen',
-    removeItem: 'Element entfernen',
     needsService: 'Verfügbar, sobald der Service angelegt ist.',
     artifact: {
       empty: 'Noch nichts hochgeladen.',
