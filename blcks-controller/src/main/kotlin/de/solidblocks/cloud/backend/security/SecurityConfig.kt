@@ -123,7 +123,7 @@ class SecurityConfig(
 
     /**
      * Validates bearer tokens against the realm JWKs and, beyond signature and expiry, enforces the
-     * issuer and the intended client. Built from the jwk-set-uri rather than the issuer-uri, so the
+     * issuer, the intended client and the token type. Built from the jwk-set-uri rather than the issuer-uri, so the
      * JWKs are fetched on first use and the app boots for the OpenAPI dump without Keycloak.
      */
     @Bean
@@ -140,6 +140,7 @@ class SecurityConfig(
                 JwtValidators.createDefault(),
                 JwtIssuerValidator(issuer),
                 audienceValidator(setOf(keycloakProperties.clientId, keycloakProperties.cliClientId)),
+                tokenTypeValidator(),
             ),
         )
         return decoder
@@ -164,4 +165,28 @@ class SecurityConfig(
                 )
             }
         }
+
+    /**
+     * Rejects every token that is not an access token. Keycloak signs ID, refresh and access tokens
+     * with the same realm key and names the same `azp` in each, so only its `typ` claim tells them
+     * apart (issue #306). A token without `typ` fails as well.
+     */
+    private fun tokenTypeValidator(): OAuth2TokenValidator<Jwt> =
+        OAuth2TokenValidator { jwt ->
+            if (jwt.getClaimAsString(TOKEN_TYPE_CLAIM) == ACCESS_TOKEN_TYPE) {
+                OAuth2TokenValidatorResult.success()
+            } else {
+                OAuth2TokenValidatorResult.failure(
+                    OAuth2Error("invalid_token", "the token is not an access token", null),
+                )
+            }
+        }
+
+    private companion object {
+        /** The Keycloak claim that names the token type, not the `typ` of the JWS header. */
+        const val TOKEN_TYPE_CLAIM = "typ"
+
+        /** The [TOKEN_TYPE_CLAIM] value of a Keycloak access token. */
+        const val ACCESS_TOKEN_TYPE = "Bearer"
+    }
 }
