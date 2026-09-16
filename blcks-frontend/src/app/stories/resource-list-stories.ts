@@ -51,7 +51,7 @@ import { ResourceListPage, ResourceListSection } from '../shared';
         <blcks-resource-list-page
           title="Servers"
           [empty]="true"
-          emptyText="No servers yet. Add your first one."
+          emptyText="No servers yet. Create your first one."
         />
       </section>
 

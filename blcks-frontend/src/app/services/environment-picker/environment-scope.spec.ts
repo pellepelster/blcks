@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { EnvironmentScope } from './environment-scope';
 import { ServiceEnvironment, ServiceEnvironmentChoice } from '../service-environments';
 
-const NOT_DEPLOYED = 'This service is not deployed anywhere.';
+const NOT_DEPLOYED = 'Not deployed anywhere yet. Deploy it into an environment first.';
 
 function environment(id: string, name: string, deployed = true): ServiceEnvironment {
   return { deploymentId: `dep-${id}`, environmentId: id, environmentName: name, deployed };
@@ -15,7 +15,6 @@ function environment(id: string, name: string, deployed = true): ServiceEnvironm
   template: `
     <blcks-environment-scope
       [choice]="choice"
-      [notDeployedText]="text"
       [hasControls]="hasControls()"
       [keepsContent]="keepsContent()"
       (environmentChange)="moved.set($event)"
@@ -27,7 +26,6 @@ function environment(id: string, name: string, deployed = true): ServiceEnvironm
 })
 class Host {
   readonly choice = new ServiceEnvironmentChoice();
-  readonly text = NOT_DEPLOYED;
   readonly hasControls = signal(false);
   readonly keepsContent = signal(false);
   readonly moved = signal<string | null>(null);

@@ -30,10 +30,7 @@ import { RequestState } from '../../shared';
         [error]="loadError()"
         [errorText]="t().javaSpring.endpoints.errorText"
       >
-        <blcks-environment-scope
-          [choice]="choice"
-          [notDeployedText]="t().javaSpring.endpoints.notDeployedText"
-        >
+        <blcks-environment-scope [choice]="choice">
           @if (selected(); as endpoint) {
             <div class="card">
               <div class="card-body">

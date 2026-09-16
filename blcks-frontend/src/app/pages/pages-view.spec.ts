@@ -357,7 +357,7 @@ describe('pages service view', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('blcks-page-endpoints a[href]')).toBeNull();
-    expect(el.textContent).toContain('This page is not deployed anywhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 
@@ -370,6 +370,6 @@ describe('pages service view', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('blcks-page-endpoints a[href]')).toBeNull();
     // no environment at all is deployed nowhere too, and the sentence says the same thing
-    expect(el.textContent).toContain('This page is not deployed anywhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
   });
 });

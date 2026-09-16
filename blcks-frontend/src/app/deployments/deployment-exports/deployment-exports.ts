@@ -56,7 +56,7 @@ export type ExportsSource =
  * ready. Producing one is asynchronous, so the table refreshes itself while an export runs.
  *
  * Nothing here is specific to a service type: a takeout is requested, polled and downloaded through
- * the same endpoints whatever produced it, and only [description] says what is exported.
+ * the same endpoints whatever produced it, and the tab describes the archive in the same words.
  *
  * [source] is what differs. A deployment page lists that deployment's archives and exports it
  * again; a service page reads one environment at a time, picked in the shared
@@ -86,9 +86,6 @@ export type ExportsSource =
   },
 })
 export class DeploymentExports implements OnInit {
-  /** What this type's archive holds, in one sentence: the only copy on the tab that differs. */
-  readonly description = input.required<string>();
-
   readonly source = input.required<ExportsSource>();
 
   protected readonly t = inject(Translations).messages;

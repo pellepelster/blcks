@@ -65,6 +65,8 @@ export const de: Messages = {
     },
     deployedIn: 'Ausgerollt in',
     notDeployed: 'Noch nirgends ausgerollt.',
+    notDeployedAnywhere:
+      'Noch nirgends ausgerollt. Erstellen Sie zuerst ein Deployment in eine Umgebung.',
     pagination: {
       label: 'Seitennavigation',
       previous: 'Zurück',
@@ -453,10 +455,6 @@ export const de: Messages = {
           terms: ['deployment', 'provisionerStatus'],
         }),
       },
-      exports: {
-        description:
-          'Exportieren Sie die Daten dieses Deployments als ZIP-Archiv. Die Vorbereitung dauert eine Weile; das Archiv wird nach einigen Tagen gelöscht.',
-      },
       logs: {
         errorText: 'Die Logs konnten nicht geladen werden.',
         emptyText: 'Keine Logzeilen in den letzten 7 Tagen.',
@@ -510,7 +508,7 @@ export const de: Messages = {
       subtitle:
         'Hier verbinden Sie Ihre eigenen Domains. Fügen Sie eine Domain hinzu und richten Sie sie auf einen Service in einer Umgebung.',
       errorText: 'Domains konnten nicht geladen werden.',
-      emptyText: 'Noch keine Domains. Fügen Sie Ihre erste hinzu.',
+      emptyText: 'Noch keine Domains. Erstellen Sie Ihre erste.',
       action: 'Domain hinzufügen',
     },
     listOverview: {
@@ -593,7 +591,7 @@ export const de: Messages = {
       subtitle:
         'Fügen Sie Java-Spring-Services hinzu und rollen Sie sie in eine Umgebung aus. blcks bringt die Maschine mit und hält die Anwendung am Laufen.',
       errorText: 'Java-Spring-Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine Java-Spring-Services. Fügen Sie Ihren ersten hinzu.',
+      emptyText: 'Noch keine Java-Spring-Services. Erstellen Sie Ihren ersten.',
       action: 'Service hinzufügen',
     },
     view: {
@@ -604,11 +602,6 @@ export const de: Messages = {
       servedAt: 'Erreichbar unter',
       noAddressText:
         'Noch keine Adresse. Machen Sie einen Port auf dem Konfigurations-Tab öffentlich.',
-      notDeployedText: 'Dieser Service ist nirgends deployt, es gibt also keine Adresse.',
-    },
-    exports: {
-      description:
-        'Exportieren Sie, was dieser Service hält, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     version: {
       actions: 'Versionsnavigation',
@@ -624,21 +617,15 @@ export const de: Messages = {
       subtitle:
         'Ihre PostgreSQL-Services. Fügen Sie einen hinzu, um eine verwaltete Datenbank zu bekommen, und rollen Sie ihn dann in eine Umgebung aus. blcks kümmert sich um den Server, die Backups und die Updates.',
       errorText: 'PostgreSQL-Services konnten nicht geladen werden.',
-      emptyText: 'Noch keine PostgreSQL-Services. Fügen Sie Ihren ersten hinzu.',
+      emptyText: 'Noch keine PostgreSQL-Services. Erstellen Sie Ihren ersten.',
       action: 'Service hinzufügen',
     },
     view: {
       errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
     },
-    exports: {
-      description:
-        'Exportieren Sie jede Datenbank dieser Instanz als Zip-Archiv mit Dumps. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
-    },
     backups: {
-      errorText: 'Die Backups konnten nicht gelesen werden.',
+      errorText: 'Die Backups konnten nicht geladen werden.',
       notDeployed: 'Dieser Service ist hier nicht deployt, es gibt also kein Repository zu lesen.',
-      notDeployedAnywhere:
-        'Dieser Service ist nirgends deployt, es gibt also kein Repository zu lesen.',
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Deployment der Instanz erstellt.',
       deploying:
         'Diese Instanz wird gerade deployt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
@@ -673,7 +660,6 @@ export const de: Messages = {
       way: { general: 'Allgemein' },
       describeGeneral: 'Verbinden Sie sich als Superuser mit der Datenbank „{database}“.',
       describeDatabase: 'Verbinden Sie sich als Admin-Benutzer mit der Datenbank „{database}“.',
-      notDeployed: 'Die Instanz bekommt eine Adresse, sobald der Service deployt ist.',
       noHost: 'Die Maschine in dieser Umgebung hat noch keine Adresse gemeldet.',
     },
   },
@@ -682,7 +668,7 @@ export const de: Messages = {
       subtitle:
         'Ihre Pages. Fügen Sie eine Page hinzu, um eine statische Website zu veröffentlichen, laden Sie Ihre Website hoch, und blcks liefert sie mit HTTPS aus. Verbinden Sie eine Ihrer Domains, um sie unter Ihrer eigenen Adresse auszuliefern.',
       errorText: 'Pages konnten nicht geladen werden.',
-      emptyText: 'Noch keine Pages. Fügen Sie Ihre erste hinzu.',
+      emptyText: 'Noch keine Pages. Erstellen Sie Ihre erste.',
       action: 'Page hinzufügen',
     },
     view: {
@@ -695,17 +681,9 @@ export const de: Messages = {
       noAddressText:
         'Noch keine Adresse. Verbinden Sie auf dem Tab Konfiguration eine Domain mit dieser Umgebung.',
       emptyText: 'Diese Page hat keine Umgebungen.',
-      notDeployed:
-        'Diese Page ist nirgends ausgerollt, es liefert sie also noch keine Adresse aus.',
-    },
-    exports: {
-      description:
-        'Exportieren Sie alles, was diese Page veröffentlicht hat, als Zip-Archiv. Die Vorbereitung dauert einen Moment; das Archiv wird nach einigen Tagen gelöscht.',
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',
-      notDeployed:
-        'Diese Page ist nirgends ausgerollt, es wurde also nichts ausgeliefert und es gibt nichts zu zählen.',
       emptyText: 'Keine Requests im gewählten Zeitraum.',
       chartLabel: 'Requests nach HTTP-Statusklasse',
       kpi: {
@@ -778,8 +756,6 @@ export const de: Messages = {
       credentialsErrorText: 'Die Publish-Keys konnten nicht geladen werden.',
       notDeployed:
         'Deployen Sie die Page zuerst in diese Umgebung. Die Publish-Keys entstehen mit dem ersten Deployment.',
-      notDeployedAnywhere:
-        'Diese Page ist nirgends ausgerollt, es gibt also noch nichts, wohin veröffentlicht werden kann. Deployen Sie sie zuerst in eine Umgebung.',
     },
   },
   servers: {
@@ -859,7 +835,6 @@ export const de: Messages = {
       notConnectable:
         'Dieser Service-Typ wird über den blcks-Ingress ausgeliefert und läuft auf keiner eigenen ' +
         'Maschine. Es gibt nichts, wohin ein Tunnel führen könnte.',
-      notDeployed: 'Deployen Sie den Service zuerst. Vorher gibt es keine Maschine zu erreichen.',
       ports: {
         title: 'Ports',
         one: 'Dieser Service exportiert einen Port, und die CLI nimmt ihn.',
@@ -894,7 +869,7 @@ export const de: Messages = {
         'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine Datenbank. Er hat noch keine eigene Maschine und keine eigene Adresse. Legen Sie hier einen Service an und rollen Sie ihn dann in eine Umgebung aus, um ihn online zu bringen.',
       errorText: 'Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
-      action: 'Neuer Service',
+      action: 'Service hinzufügen',
     },
     listOverview: {
       subtitle: 'was Sie betreiben: Anwendungen, statische Websites und Datenbanken',
@@ -1031,6 +1006,8 @@ export const de: Messages = {
     },
     exports: {
       action: 'Neuer Export',
+      description:
+        'Exportieren Sie die Daten als ZIP-Archiv. Die Vorbereitung dauert eine Weile; das Archiv wird nach einigen Tagen gelöscht.',
       fromEnvironment: 'Aus Umgebung',
       pendingHint: 'Es läuft bereits ein Export.',
       errorText: 'Die Exporte konnten nicht geladen werden.',
@@ -1040,18 +1017,12 @@ export const de: Messages = {
         size: 'Größe',
         expires: 'Läuft ab',
       },
-      notDeployed:
-        'Dieser Service ist nirgends ausgerollt, es gibt also noch nichts zu exportieren.',
       download: 'Herunterladen',
       createFailed: 'Der Export konnte nicht gestartet werden.',
       downloadFailed: 'Das Archiv konnte nicht heruntergeladen werden.',
       notFinished: 'Der Export ist noch nicht fertig.',
       gone: 'Das Archiv ist abgelaufen und nicht mehr verfügbar.',
       notFound: 'Der Export existiert nicht mehr.',
-    },
-    logs: {
-      notDeployed:
-        'Dieser Service ist nirgends ausgerollt, es gibt also noch kein Protokoll und keine Metriken.',
     },
     metrics: {
       window: 'Zeitraum',
@@ -1093,7 +1064,7 @@ export const de: Messages = {
       serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
       serverTypeHint:
         'Der Service lief hier noch nie, dieser Rollout bringt also seine Maschine mit.',
-      chooseServerType: 'Servertyp wählen',
+      chooseServerType: 'Servertyp auswählen',
       submit: 'Version {version} ausrollen',
       submitting: 'Wird ausgerollt…',
       deployed: 'Version {version} ist auf dem Weg in die Umgebung {environment}.',
@@ -1218,12 +1189,12 @@ export const de: Messages = {
       artifact: {
         sha256: 'SHA-256',
         errorText:
-          'Die hochgeladenen Dateien konnten nicht gelesen werden, daher fehlen Datei und Prüfsumme.',
+          'Die hochgeladenen Dateien konnten nicht geladen werden, daher fehlen Datei und Prüfsumme.',
       },
       link: {
         unknownService: 'unbekannter Service',
         errorText:
-          'Die verknüpften Services konnten nicht gelesen werden, daher fehlen ihre Namen und Variablen.',
+          'Die verknüpften Services konnten nicht geladen werden, daher fehlen ihre Namen und Variablen.',
       },
     },
   },
@@ -1253,15 +1224,15 @@ export const de: Messages = {
       loadFailed: '{label} konnten nicht geladen werden.',
     },
     environmentEntityList: {
-      pickEntity: 'Eintrag wählen…',
-      pickEnvironment: 'Umgebung wählen…',
+      pickEntity: 'Eintrag auswählen…',
+      pickEnvironment: 'Umgebung auswählen…',
       loadFailed: 'Die Einträge konnten nicht geladen werden.',
     },
     serviceLink: {
       empty: 'Noch keine Verknüpfungen.',
       add: 'Verknüpfung hinzufügen',
       remove: 'Verknüpfung entfernen',
-      pickService: 'Service wählen…',
+      pickService: 'Service auswählen…',
       groups: 'Variablen',
       groupsHint: 'Wählen Sie die Variablengruppen, die die Anwendung erhält.',
       noGroups: 'Dieser Service bietet keine Variablen an.',

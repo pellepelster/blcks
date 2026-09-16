@@ -7,10 +7,7 @@
     @if (service(); as service) {
       <!-- The tab's own control, above the ways of connecting: every one of them reaches the
            machine of one environment, so the choice belongs to the tab and not to a way. -->
-      <blcks-environment-scope
-        [choice]="choice"
-        [notDeployedText]="t().postgresql.endpoints.notDeployed"
-      >
+      <blcks-environment-scope [choice]="choice">
         <nav class="nav nav-underline tab-nav">
           @for (way of ways(); track way.id) {
             <button

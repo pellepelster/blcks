@@ -140,7 +140,7 @@ describe('ServiceConnect', () => {
   it('says so when the service is deployed nowhere, and offers no command', () => {
     const fixture = render(info({ environments: [] }));
 
-    expect(text(fixture)).toContain('Deploy the service first');
+    expect(text(fixture)).toContain('Not deployed anywhere yet');
     expect(text(fixture)).not.toContain('blcks connect');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('blcks-environment-picker'),

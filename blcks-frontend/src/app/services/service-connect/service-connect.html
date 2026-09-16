@@ -10,10 +10,7 @@
       } @else {
         <!-- The picker stands for a single environment too: the command names the machine it
              opens a tunnel to, and a reader should not have to guess which one that is. -->
-        <blcks-environment-scope
-          [choice]="choice"
-          [notDeployedText]="t().services.connect.notDeployed"
-        >
+        <blcks-environment-scope [choice]="choice">
           <p class="text-muted">{{ t().services.connect.description }}</p>
 
           <div class="terminal">

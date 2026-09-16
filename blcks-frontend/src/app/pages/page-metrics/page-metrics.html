@@ -1,9 +1,5 @@
 <div class="page">
-  <blcks-environment-scope
-    [choice]="choice"
-    [hasControls]="true"
-    [notDeployedText]="t().pages.metrics.notDeployed"
-  >
+  <blcks-environment-scope [choice]="choice" [hasControls]="true">
     <blcks-metrics-window-picker
       scopeControls
       [choices]="ranges()"

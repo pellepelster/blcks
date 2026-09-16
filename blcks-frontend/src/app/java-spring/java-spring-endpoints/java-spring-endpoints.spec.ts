@@ -98,7 +98,7 @@ describe('JavaSpringEndpoints', () => {
   it('says so when the service is deployed nowhere', async () => {
     const el = await render([]);
 
-    expect(el.textContent).toContain('deployed nowhere');
+    expect(el.textContent).toContain('Not deployed anywhere yet');
   });
 
   /**
