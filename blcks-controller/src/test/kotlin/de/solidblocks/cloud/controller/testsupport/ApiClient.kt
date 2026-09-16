@@ -94,10 +94,12 @@ class ApiClient(
             ).toByteArray()
         val epilogue = "\r\n--$boundary--\r\n".toByteArray()
 
+        // one array, not `ofByteArrays`: a body of unknown length is sent chunked, and the
+        // artifact endpoint refuses an upload without a Content-Length
         return send(
             request(path)
                 .header("Content-Type", "multipart/form-data; boundary=$boundary")
-                .POST(BodyPublishers.ofByteArrays(listOf(prologue, bytes, epilogue))),
+                .POST(BodyPublishers.ofByteArray(prologue + bytes + epilogue)),
         )
     }
 

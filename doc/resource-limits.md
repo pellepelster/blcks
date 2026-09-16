@@ -124,6 +124,20 @@ and not configuration:
   option carries the bound as `maxItems`, so the console stops offering the add
   dialog at the maximum and the api refuses a larger document with
   `ErrorCodes.MAX` on the `databases` field.
+* An artifact upload is at most `maxSizeBytes` of its artifact option, and
+  at most `512MB` for all uploads (`spring.servlet.multipart` in
+  `application.yml`). `ArtifactUploadInterceptor` refuses an upload before
+  the controller reads the body:
+  * `411` when the request has no `Content-Length`.
+  * `413` when the `Content-Length` is more than `maxSizeBytes` plus
+    `ArtifactsController.MULTIPART_OVERHEAD_BYTES`.
+  * `429` when the tenant sent more than `30` uploads in one hour,
+    `ArtifactUploadRateLimiter.DEFAULT_LIMIT`.
+
+  The early refusal works only with `spring.servlet.multipart.resolve-lazily`
+  set to `true`. If it is `false`, Spring reads the full body before the
+  interceptor. After the body is read, the controller does a check of the
+  exact file size again.
 
 ## Not covered
 
