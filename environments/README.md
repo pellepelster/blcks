@@ -123,6 +123,12 @@ output, not tracked content: `mise dev:cli:build` writes them, and both
 `mise env:dev:ansible:run` and `mise env:prod:ansible:run` run that task first, so the
 playbook never installs a static directory that has no binaries in it.
 
+`static/java-spring-wuphf.zip` holds the archive of the java-spring example in
+[`contrib/examples/java-spring-wuphf`](../contrib/examples/java-spring-wuphf), served at
+`static.<zone>/java-spring-wuphf.zip`. A person uploads it to a java-spring service to
+try one. It is build output too: `mise dev:examples:build` writes it, and the same two
+playbook tasks run that task first.
+
 ## Backups
 
 Everything an environment cannot rebuild from this repository is backed up into

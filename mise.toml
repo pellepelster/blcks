@@ -120,9 +120,25 @@ fi
 """
 
 [tasks."dev:examples:build"]
-description = "Build example applications"
+description = "Build the example applications, and publish the java-spring archive to the static directory"
 dir = "{{config_root}}/contrib/examples/java-spring-wuphf"
-run = "./gradlew assemble"
+run = '''
+set -eu
+
+./gradlew assemble
+
+# The archive is what a person uploads to a java-spring service to try one, so it is
+# served beside the CLI binaries, at static.<root domain>/java-spring-wuphf.zip. The
+# build also publishes it into the repository's static directory: the blcks_static
+# ansible role installs that directory and deletes what the directory does not hold,
+# so a playbook run that is not preceded by this task would take the archive off the
+# controller.
+publish_dir="../../../static"
+mkdir -p "$publish_dir"
+
+cp build/distributions/java-spring-wuphf.zip "$publish_dir/java-spring-wuphf.zip"
+echo "published build/distributions/java-spring-wuphf.zip to static/java-spring-wuphf.zip"
+'''
 
 [tasks."dev:keycloak:install"]
 description = "Install the keycloak-theme npm dependencies"
@@ -401,7 +417,8 @@ description = "Build everything: the example apps, the CLI, the frontend, the th
 # the way `env:dev:publish` leaves it to the same declaration.
 run = [
     # No consumer among the rest, and the slowest to notice when it breaks, so it goes
-    # first rather than after the images.
+    # first rather than after the images. Publishes the java-spring archive into
+    # `static`, which the blcks_static ansible role installs on the controller.
     "mise run dev:examples:build",
     # Publishes the binaries into `static/cli`, which the blcks_static ansible role
     # installs on the controller. Not baked into an image, so the order against them
@@ -910,9 +927,10 @@ run = "ssh -F output/environments/prod/ssh/config -N -L 18081:127.0.0.1:18081 bl
 [tasks."env:dev:ansible:run"]
 description = "Run the ansible playbook against the dev environment"
 # The playbook installs the repository's static directory, which holds the CLI
-# binaries the console links to, and the blcks_static role deletes what that
-# directory does not hold. Building them first keeps them on the controller.
-depends = ["dev:cli:build"]
+# binaries the console links to and the java-spring example archive, and the
+# blcks_static role deletes what that directory does not hold. Building them
+# first keeps them on the controller.
+depends = ["dev:cli:build", "dev:examples:build"]
 # The `blcks.cloud` collection is in the repository, its dependencies are where
 # `dev:ansible:install` puts them. A path with the repository only hides those:
 # `ANSIBLE_COLLECTIONS_PATH` replaces ansible's default paths, it does not add
@@ -927,10 +945,10 @@ ansible-playbook \
 
 [tasks."env:prod:ansible:run"]
 description = "Run the ansible playbook against the prod environment"
-# See env:dev:ansible:run - the CLI binaries have to exist before the playbook
-# installs the static directory, and the collections path names more than the
-# repository.
-depends = ["dev:cli:build"]
+# See env:dev:ansible:run - the CLI binaries and the example archive have to
+# exist before the playbook installs the static directory, and the collections
+# path names more than the repository.
+depends = ["dev:cli:build", "dev:examples:build"]
 env = { ANSIBLE_COLLECTIONS_PATH = "{{config_root}}/blcks-ansible:{{env.HOME}}/.ansible/collections:/usr/share/ansible/collections", ANSIBLE_ROLES_PATH = "{{config_root}}/environments/modules/ansible" }
 run = """
 ansible-playbook \
