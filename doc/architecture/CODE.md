@@ -165,10 +165,14 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - **The controller's local caches are declared in `CacheConfiguration`**, each with its lifetime and size. One process
   holds them, a restart loses them, and a name that is not declared there is a typo.
 - **The Hetzner Cloud client keeps its reads for 60 seconds** (`HetznerApiCache`): one cache per token for the process
-  (`HetznerApiCaches`), keyed by the request path with its query string. Hetzner allows 3600 requests per hour per
-  token, and the diff jobs ask the same paths every 30 seconds. A write drops the whole cache before and after its
-  request, a finished action drops it too, and an action poll reads live. A change made outside the controller shows
-  within 60 seconds. A cache with a zero ttl reads live, for a test that must see every request.
+  (`HetznerApiCaches`), one Caffeine cache per resource family (`servers`, `volumes`, `zones`, ...) inside it, keyed by
+  the request path with its query string. Hetzner allows 3600 requests per hour per token, and the diff jobs ask the
+  same paths every 30 seconds. A write drops the family of its path and the families related to it (a server lists its
+  volumes and networks, a load balancer its certificates) before and after its request, and keeps the rest: a server
+  create keeps the server types, the ssh keys and the dns zones. A finished action drops the families of the resources
+  it names. A path or a resource type the cache does not know drops everything. An action poll reads live. A change
+  made outside the controller shows within 60 seconds. A cache with a zero ttl reads live, for a test that must see
+  every request.
 
 ### Security headers
 

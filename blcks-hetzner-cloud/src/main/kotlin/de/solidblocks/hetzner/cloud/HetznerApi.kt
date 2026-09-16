@@ -116,10 +116,11 @@ fun listQuery(
  * The Hetzner Cloud API for one token.
  *
  * Reads go through [get] and are answered from [cache] while an entry is fresh; writes go through
- * [post], [put], [delete] and [deleteWithAction] and drop the cache before and after the request.
- * The cache defaults to the process-wide one of the token ([HetznerApiCaches]), so every instance
- * built for the same token, including one built per run, shares it and a write through any of
- * them is seen by all. Pass a [HetznerApiCache] with a zero ttl to read live.
+ * [post], [put], [delete] and [deleteWithAction] and drop the family of the written path, and the
+ * families related to it, before and after the request. The cache defaults to the process-wide
+ * one of the token ([HetznerApiCaches]), so every instance built for the same token, including
+ * one built per run, shares it and a write through any of them is seen by all. Pass a
+ * [HetznerApiCache] with a zero ttl to read live.
  *
  * [httpClientEngine] is the transport; tests pass a mock engine.
  */
@@ -197,12 +198,12 @@ public class HetznerApi(
         }
     }
 
-    /** A write: the cache is dropped before the request, and again after it returned. */
+    /** A write: the families of [path] are dropped before the request, and again after it returned. */
     internal suspend inline fun <reified T> post(
         path: String,
         data: Any? = null,
     ): T =
-        write {
+        write(path) {
             client
                 .post(path) {
                     contentType(ContentType.Application.Json)
@@ -212,12 +213,12 @@ public class HetznerApi(
                 }.handle<T>()
         }
 
-    /** A write: the cache is dropped before the request, and again after it returned. */
+    /** A write: the families of [path] are dropped before the request, and again after it returned. */
     internal suspend inline fun <reified T> put(
         path: String,
         data: Any? = null,
     ): T =
-        write {
+        write(path) {
             client
                 .put(path) {
                     contentType(ContentType.Application.Json)
@@ -241,19 +242,23 @@ public class HetznerApi(
             client.get(path).handleOptional<T>()
         }
 
-    /** A write: the cache is dropped before the request, and again after it returned. */
-    internal suspend inline fun <reified T> deleteWithAction(path: String): T? = write { client.delete(path).handleOptional() }
+    /** A write: the families of [path] are dropped before the request, and again after it returned. */
+    internal suspend inline fun <reified T> deleteWithAction(path: String): T? = write(path) { client.delete(path).handleOptional() }
 
-    /** A write: the cache is dropped before the request, and again after it returned. */
-    internal suspend fun delete(path: String): Boolean = write { client.delete(path).handleDelete() }
+    /** A write: the families of [path] are dropped before the request, and again after it returned. */
+    internal suspend fun delete(path: String): Boolean = write(path) { client.delete(path).handleDelete() }
 
     /**
-     * Drops the cache on both sides of [block]: before, so a failed write leaves no entry that
-     * predates it; after, so a read that was in flight during the write cannot have left one.
+     * Drops the family of [path] and its related families on both sides of [block]: before, so a
+     * failed write leaves no entry that predates it; after, so a read that was in flight during
+     * the write cannot have left one.
      */
-    internal inline fun <T> write(block: () -> T): T {
-        cache.invalidate()
-        return block().also { cache.invalidate() }
+    internal inline fun <T> write(
+        path: String,
+        block: () -> T,
+    ): T {
+        cache.invalidate(path)
+        return block().also { cache.invalidate(path) }
     }
 
     private suspend fun HttpResponse.handleDelete(): Boolean {
@@ -301,9 +306,10 @@ public class HetznerApi(
     }
 
     /**
-     * Runs [action] and polls it until it succeeded or the retries are spent. The cache is dropped
-     * once the wait is over: a read made while the action ran may have kept the resource in a
-     * state the action has since left.
+     * Runs [action] and polls it until it succeeded or the retries are spent. Once the wait is
+     * over, the families of the resources the action names are dropped: a read made while the
+     * action ran may have kept a resource in a state the action has since left. A spent wait
+     * drops everything.
      */
     fun waitForAction(
         action: suspend () -> ActionResponseWrapper,
@@ -315,9 +321,18 @@ public class HetznerApi(
             retryUtil(
                 block = { getAction.invoke(response.action.id) },
                 condition = { it.action.status == ActionStatus.SUCCESS },
-            ).also { cache.invalidate() } ?: return@runBlocking true
+            ).also { finished(it) } ?: return@runBlocking true
 
         result.action.status == ActionStatus.SUCCESS
+    }
+
+    /** Drops what a finished action changed; nothing known about it drops everything. */
+    private fun finished(result: ActionResponseWrapper?) {
+        if (result == null) {
+            cache.invalidateAll()
+        } else {
+            cache.invalidate(result.action.resources)
+        }
     }
 
     fun waitForAction(
@@ -337,7 +352,7 @@ public class HetznerApi(
                     }
                 },
                 condition = { it.action.status == ActionStatus.SUCCESS },
-            ).also { cache.invalidate() } ?: return@runBlocking true
+            ).also { finished(it) } ?: return@runBlocking true
 
         result.action.status == ActionStatus.SUCCESS
     }
