@@ -34,6 +34,21 @@ test.describe('Publish panel story', () => {
     );
   });
 
+  test('masks the secret key in the deploy command until the reader shows it', async ({ page }) => {
+    const deploy = page.locator('[data-story="publish"] .terminal').nth(1);
+
+    await expect(deploy.locator('.terminal__body pre')).toContainText(
+      'AWS_SECRET_ACCESS_KEY=••••••••••••',
+    );
+    await expect(deploy.locator('.terminal__body pre')).not.toContainText('blog-secret-key');
+
+    await deploy.getByRole('button', { name: 'Show the secret key' }).click();
+
+    await expect(deploy.locator('.terminal__body pre')).toContainText(
+      'AWS_SECRET_ACCESS_KEY=blog-secret-key',
+    );
+  });
+
   test('names the missing deployment where the environment has no keys', async ({ page }) => {
     const story = page.locator('[data-story="publish-not-deployed"]');
 

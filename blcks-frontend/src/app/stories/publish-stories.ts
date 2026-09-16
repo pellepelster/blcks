@@ -1,12 +1,35 @@
 import { Component } from '@angular/core';
+import { of } from 'rxjs';
 
-import { PageResponse } from '../api';
+import { PageCredentialsResponse, PageResponse, PagesControllerService } from '../api';
 import { PageHugoDeploymentHint } from '../pages/page-publish/page-hugo-deployment-hint';
+
+/** The publish keys per environment; staging was never deployed, so it has none yet. */
+const CREDENTIALS: PageCredentialsResponse[] = [
+  {
+    environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
+    accessKey: 'blog-access-key',
+    secretKey: 'blog-secret-key',
+  },
+  {
+    environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
+    accessKey: '',
+    secretKey: '',
+  },
+];
+
+/** Stands in for the backend: the credentials endpoint, which answers the one environment asked for. */
+class StubPages {
+  getPageCredentials(_id: string, environment?: string) {
+    return of(CREDENTIALS.filter((entry) => entry.environment.id === environment));
+  }
+}
 
 /** Visual story for the publish snippet panel, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-publish-stories',
   imports: [PageHugoDeploymentHint],
+  providers: [{ provide: PagesControllerService, useClass: StubPages }],
   template: `
     <div class="container py-4" style="max-width: 48rem">
       <section data-story="publish">
@@ -48,17 +71,12 @@ export class PublishStories {
         // the page's own host serves the tenant's default environment and no other
         endpoints: ['http://blog.tenant1.blcks.local'],
         deployed: true,
-        accessKey: 'blog-access-key',
-        secretKey: 'blog-secret-key',
       },
       {
         environment: { id: 'environment-2', resourceId: 'env0000000002', name: 'staging' },
         bucket: 'tenant1-staging-blog',
         endpoints: [],
         deployed: false,
-        // never deployed there, so it has no keys yet
-        accessKey: '',
-        secretKey: '',
       },
     ],
     s3Endpoint: 'http://s3.blcks.local',

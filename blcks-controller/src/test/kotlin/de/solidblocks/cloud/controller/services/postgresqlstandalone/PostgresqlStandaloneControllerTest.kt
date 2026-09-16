@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import de.solidblocks.base.entities.EnvironmentId
 import de.solidblocks.base.entities.ServiceId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.ansible.roles.PgbackrestRetention
@@ -28,6 +29,7 @@ import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -101,7 +103,7 @@ class PostgresqlStandaloneControllerTest
 
         /**
          * What a client needs to connect, apart from the passwords: those belong to one
-         * environment's cluster and come with its endpoint, once there is one.
+         * environment's cluster and come from the credentials endpoint, once there is one.
          */
         @Test
         fun `a new service reports what it is reached as, and nowhere it is reached yet`() {
@@ -147,6 +149,97 @@ class PostgresqlStandaloneControllerTest
             response.endpoints.map { it.host } shouldBe listOf("10.0.1.7")
         }
 
+        /**
+         * The passwords are for the credentials endpoint alone: the single-service read carries no
+         * secret, checked on the wire format so a field added later cannot bring one back.
+         */
+        @Test
+        fun `get of a deployed service carries no password fields`(modelTestbed: ModelTestbed) {
+            val (tenant, service) = deployedService(modelTestbed)
+
+            val json =
+                jacksonObjectMapper().findAndRegisterModules().writeValueAsString(
+                    controller.get(tenantPrincipal(tenant), service.uuid),
+                )
+
+            json shouldContain "\"endpoints\""
+            json shouldNotContain "\"password\""
+            json shouldNotContain "\"adminPassword\""
+        }
+
+        /** One entry per environment the service runs in, each with the roles of the configured databases. */
+        @Test
+        fun `credentials answers the roles of every environment the service runs in`(modelTestbed: ModelTestbed) {
+            val (tenant, service) = deployedService(modelTestbed)
+
+            val credentials = controller.credentials(tenantPrincipal(tenant), service.uuid).single()
+
+            val database = credentials.databases.single()
+            database.name shouldBe "orders"
+            database.adminUser shouldBe PostgresqlStandaloneServiceConfig.adminUser("orders")
+            database.users.map { it.name } shouldBe listOf("reporting")
+        }
+
+        @Test
+        fun `credentials of one environment answers that environment alone`(modelTestbed: ModelTestbed) {
+            val (tenant, service, environment) = deployedService(modelTestbed)
+
+            controller.credentials(tenantPrincipal(tenant), service.uuid, environment.uuid).map { it.environmentId } shouldBe
+                listOf(environment.uuid.toString())
+            controller.credentials(tenantPrincipal(tenant), service.uuid, UUID.randomUUID()).shouldBeEmpty()
+        }
+
+        @Test
+        fun `credentials of a service deployed nowhere are empty`() {
+            val tenant = provisionTenant()
+            val created = controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("nowhere", null))
+
+            controller.credentials(tenantPrincipal(tenant), UUID.fromString(created.id)).shouldBeEmpty()
+        }
+
+        @Test
+        fun `credentials refuses a service of another type`() {
+            val tenant = provisionTenant()
+            val page = serviceService.create(tenant.id, "pages", "a-page", emptyMap(), tenant.permissions)
+
+            shouldThrow<ResponseStatusException> {
+                controller.credentials(tenantPrincipal(tenant), page.id.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        fun `credentials refuses a service of another tenant`(modelTestbed: ModelTestbed) {
+            val (_, service) = deployedService(modelTestbed)
+            val other = provisionTenant()
+
+            shouldThrow<ResponseStatusException> {
+                controller.credentials(tenantPrincipal(other), service.uuid)
+            }.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        /** A service with one database, deployed into the fixture's environment. */
+        private fun deployedService(modelTestbed: ModelTestbed): Triple<TenantEntity, ServiceId, EnvironmentId> {
+            val fixture = modelTestbed.serviceFixture(pinServer = false)
+            val service =
+                modelTestbed.servicesRepository.create(
+                    fixture.resourceGroup.id,
+                    randomName("deployed"),
+                    PostgresqlStandaloneService.TYPE,
+                    adminPermissions(),
+                    mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"),
+                )
+            controller.update(
+                tenantPrincipal(fixture.tenant),
+                service.id.uuid,
+                UpdatePostgresqlStandaloneRequest(
+                    listOf(PostgresqlDatabaseRequest("orders", listOf(PostgresqlDatabaseUserRequest("reporting", read = true)))),
+                ),
+            )
+            modelTestbed.serviceEnvironmentsRepository.create(service.id, fixture.environment.id, adminPermissions())
+            modelTestbed.deploymentsRepository.create(service.id, fixture.environment.id, adminPermissions(), version = 0)
+            return Triple(fixture.tenant, service.id, fixture.environment.id)
+        }
+
         @Test
         fun `get reads the service back`() {
             val tenant = provisionTenant()
@@ -181,7 +274,7 @@ class PostgresqlStandaloneControllerTest
         }
 
         /**
-         * The passwords are for the single-service read alone: a list never carries a secret,
+         * The passwords are for the credentials endpoint alone: a list never carries a secret,
          * checked on the wire format so a field added later cannot bring one back. A deployment
          * needs a provider this context has none of, so the check is on the field names.
          */

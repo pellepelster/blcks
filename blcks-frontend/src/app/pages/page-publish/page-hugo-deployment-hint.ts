@@ -1,8 +1,8 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 
-import { PageResponse } from '../../api';
+import { PageCredentialsResponse, PageResponse, PagesControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { CopyButton } from '../../shared';
+import { CopyButton, loadOn, SECRET_MASK } from '../../shared';
 
 /**
  * A pages-specific add-on: the `hugo deploy` target that publishes a page through the blcks S3
@@ -12,24 +12,74 @@ import { CopyButton } from '../../shared';
  *
  * Each environment holds its own content and so its own bucket and secrets, so the snippet is built
  * for the environment the publish tab is set to. A staging key cannot write over production.
+ *
+ * The page carries no secret. The keys of that one environment are read from the credentials
+ * endpoint when the hint renders, and nowhere else. The secret key is masked in the rendered command
+ * until the reader shows it; the copy action always copies the real command.
  */
 @Component({
   selector: 'blcks-page-hugo-deployment-hint',
   imports: [CopyButton],
   templateUrl: './page-hugo-deployment-hint.html',
+  styles: `
+    /* Quiet until hovered, like the copy action beside it. */
+    .secret-toggle {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      white-space: nowrap;
+    }
+
+    .secret-toggle:hover {
+      color: var(--app-accent);
+    }
+  `,
 })
 export class PageHugoDeploymentHint {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
+  private readonly pages = inject(PagesControllerService);
 
   readonly page = input.required<PageResponse | null>();
 
   /** The environment the publish tab is set to; the snippet publishes to its bucket. */
   readonly environmentId = input.required<string>();
 
-  /** The publish tab's environment: the bucket to write to, and the keys that may write to it. */
+  /** The publish tab's environment: the bucket to write to. */
   private readonly environment = computed(() =>
     this.page()?.environments.find((entry) => entry.environment.id === this.environmentId()),
   );
+
+  /**
+   * What the credentials are read for: the page and the environment, as one string. A string, so a
+   * new read of the page with the same id and environment does not read the keys again.
+   */
+  private readonly credentialsKey = computed(() => {
+    const id = this.page()?.id;
+    const environmentId = this.environmentId();
+    return id && environmentId ? `${id}/${environmentId}` : null;
+  });
+
+  private readonly credentials = signal<PageCredentialsResponse[]>([]);
+  protected readonly credentialsLoading = signal(true);
+  protected readonly credentialsError = signal(false);
+
+  /** The keys of the publish tab's environment; the endpoint answers that environment alone. */
+  private readonly environmentCredentials = computed(() =>
+    this.credentials().find((entry) => entry.environment.id === this.environmentId()),
+  );
+
+  /** Whether the secret key is shown in the rendered command. Hidden again for another environment. */
+  protected readonly shown = signal(false);
+
+  protected readonly toggleLabel = computed(() => {
+    const messages = this.t().common.secret;
+    return this.translations.format(this.shown() ? messages.hideLabel : messages.showLabel, {
+      label: this.t().pages.publish.secretKey,
+    });
+  });
 
   protected readonly bucket = computed(() => this.environment()?.['bucket'] ?? '');
 
@@ -39,8 +89,8 @@ export class PageHugoDeploymentHint {
    * the deploy command cannot be built. See the pages service, which mints them before a deploy.
    */
   protected readonly hasCredentials = computed(() => {
-    const environment = this.environment();
-    return !!environment?.['accessKey'] && !!environment['secretKey'];
+    const credentials = this.environmentCredentials();
+    return !!credentials?.accessKey && !!credentials.secretKey;
   });
 
   /**
@@ -65,17 +115,43 @@ export class PageHugoDeploymentHint {
     ].join('\n');
   });
 
+  /** The command that is copied: always with the real secret key. */
+  protected readonly deploySnippet = computed(() => this.buildDeploySnippet(false));
+
+  /** The command on screen: the secret key is masked until the reader shows it. */
+  protected readonly renderedDeploySnippet = computed(() => this.buildDeploySnippet(!this.shown()));
+
+  constructor() {
+    loadOn(
+      this.credentialsKey,
+      (key) => {
+        const [id, environmentId] = key.split('/');
+        return this.pages.getPageCredentials(id, environmentId);
+      },
+      { loading: this.credentialsLoading, error: this.credentialsError, value: this.credentials },
+    );
+
+    effect(() => {
+      this.environmentId();
+      this.shown.set(false);
+    });
+  }
+
+  protected toggleSecret(): void {
+    this.shown.update((shown) => !shown);
+  }
+
   // hugo takes the S3 credentials from the AWS environment variables
-  protected readonly deploySnippet = computed(() => {
-    const environment = this.environment();
-    if (!environment) {
+  private buildDeploySnippet(masked: boolean): string {
+    const credentials = this.environmentCredentials();
+    if (!credentials) {
       return '';
     }
     return [
-      `AWS_ACCESS_KEY_ID=${environment['accessKey']} \\`,
-      `AWS_SECRET_ACCESS_KEY=${environment['secretKey']} \\`,
+      `AWS_ACCESS_KEY_ID=${credentials.accessKey} \\`,
+      `AWS_SECRET_ACCESS_KEY=${masked ? SECRET_MASK : credentials.secretKey} \\`,
       'AWS_REGION=blcks \\',
       `hugo deploy --target ${this.target()}`,
     ].join('\n');
-  });
+  }
 }

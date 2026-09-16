@@ -9,8 +9,9 @@ import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 
 /**
- * One service in full: the single-service read, and what create and update answer with. This is the
- * only response that carries the passwords; the list answers with [PostgresqlStandaloneListResponse].
+ * One service in full: the single-service read, and what create and update answer with. It carries
+ * no secret; the passwords come from the credentials endpoint as
+ * [PostgresqlEndpointCredentialsResponse]. The list answers with [PostgresqlStandaloneListResponse].
  */
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
 data class PostgresqlStandaloneResponse(
@@ -31,11 +32,12 @@ data class PostgresqlStandaloneResponse(
     val backupRetentionDays: Int,
     /** Where the instance listens on its machine. */
     val port: Int,
-    /** The superuser the role creates. Its password is per environment, in [endpoints]. */
+    /** The superuser the role creates. Its password is per environment; see [PostgresqlEndpointCredentialsResponse]. */
     val superuser: String,
     /**
      * The databases the instance holds, each owned by a role of the same name. Configuration, so it
-     * reads the same wherever it runs; the passwords are per environment, in [endpoints].
+     * reads the same wherever it runs; the passwords are per environment, see
+     * [PostgresqlEndpointCredentialsResponse].
      */
     val databases: List<PostgresqlDatabaseResponse>,
     /**
@@ -54,11 +56,9 @@ data class PostgresqlStandaloneResponse(
 )
 
 /**
- * One environment the instance runs in: the server to reach it at, the deployment running there,
- * and the secrets of that cluster.
- *
- * The passwords are here rather than on the service, because each environment runs a cluster of its
- * own. That is what keeps a staging password from opening the production instance.
+ * One environment the instance runs in: the server to reach it at and the deployment running there.
+ * The passwords of that cluster come from the credentials endpoint as
+ * [PostgresqlEndpointCredentialsResponse].
  */
 data class PostgresqlEndpointResponse(
     val environmentId: String,
@@ -70,6 +70,19 @@ data class PostgresqlEndpointResponse(
      * [de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService.reachedAt].
      */
     val host: String?,
+)
+
+/**
+ * The secrets of the cluster in one environment. Only the credentials endpoint answers with them, so
+ * a read of the service decrypts no password.
+ *
+ * The passwords are per environment rather than on the service, because each environment runs a
+ * cluster of its own. That is what keeps a staging password from opening the production instance.
+ */
+data class PostgresqlEndpointCredentialsResponse(
+    val environmentId: String,
+    val environmentName: String,
+    val deployment: String,
     /** The superuser password of this environment's instance; empty while it has none. */
     val password: String,
     /** The role passwords of this environment's instance, one entry per database. */
@@ -115,10 +128,7 @@ data class PostgresqlDatabaseUserCredentialsResponse(
     val password: String,
 )
 
-/**
- * The endpoints are read by the caller: they belong to whatever is deployed right now, and carry
- * the passwords, which are secrets only the service manager decrypts.
- */
+/** The endpoints are read by the caller: they belong to whatever is deployed right now. */
 fun ServiceEntity.toResponse(
     version: Int,
     backupRetentionDays: Int,
@@ -148,9 +158,8 @@ fun ServiceEntity.toResponse(
 )
 
 /**
- * One row of the postgresql-standalone list: what the list shows and nothing more. The endpoints
- * and the passwords of a service are only on [PostgresqlStandaloneResponse], the single-service
- * read, so a list never carries a secret.
+ * One row of the postgresql-standalone list: what the list shows and nothing more. The endpoints of
+ * a service are only on [PostgresqlStandaloneResponse], the single-service read.
  */
 data class PostgresqlStandaloneListResponse(
     val id: String,

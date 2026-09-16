@@ -875,6 +875,9 @@ export const en = {
       commandHint: "then publish with the page's S3 credentials:",
       copyTarget: 'the deployment target',
       copyCommand: 'the deploy command',
+      /** Names the secret key for the show and hide actions of the deploy command. */
+      secretKey: 'the secret key',
+      credentialsErrorText: 'Could not load the publish keys.',
       /** The keys come with the first deployment into the environment, so there is none before. */
       notDeployed:
         'Deploy the page into this environment first. The publish keys are made with the first deployment.',

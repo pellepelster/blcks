@@ -4,7 +4,7 @@ import { Translations } from '../../i18n';
 import { CopyButton } from '../copy-button/copy-button';
 
 /** What a hidden secret reads as. A fixed width, so the mask says nothing about the length. */
-const MASK = '••••••••••••';
+export const SECRET_MASK = '••••••••••••';
 
 /**
  * A secret as a value in a list: hidden until the reader asks for it, with the copy action beside
@@ -30,7 +30,7 @@ export class SecretValue {
   /** What the secret is, for the labels of the two actions ("the password"). */
   readonly label = input.required<string>();
 
-  protected readonly mask = MASK;
+  protected readonly mask = SECRET_MASK;
   protected readonly shown = signal(false);
 
   /** "Show the password" until it is shown, "Hide the password" after. */

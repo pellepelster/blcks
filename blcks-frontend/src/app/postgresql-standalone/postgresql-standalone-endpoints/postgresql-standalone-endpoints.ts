@@ -1,14 +1,16 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 
 import {
+  PostgresqlDatabaseResponse,
+  PostgresqlEndpointCredentialsResponse,
   PostgresqlEndpointResponse,
-  PostgresqlDatabaseCredentialsResponse,
+  PostgresqlStandaloneControllerService,
   PostgresqlStandaloneResponse,
 } from '../../api';
 import { Translations } from '../../i18n';
 import { EnvironmentScope } from '../../services/environment-picker/environment-scope';
 import { ServiceEnvironmentChoice } from '../../services/service-environments';
-import { CopyButton, RequestState, SecretValue } from '../../shared';
+import { CopyButton, loadOn, RequestState, SecretValue } from '../../shared';
 
 /** The database every instance holds, which the superuser connects to. */
 const MAINTENANCE_DATABASE = 'postgres';
@@ -23,7 +25,7 @@ const GENERAL = 'general';
 interface EndpointWay {
   readonly id: string;
   readonly label: string;
-  readonly database: PostgresqlDatabaseCredentialsResponse | null;
+  readonly database: PostgresqlDatabaseResponse | null;
 }
 
 /**
@@ -46,6 +48,10 @@ interface EndpointWay {
  *
  * The host is empty until there is a server, and the tab says so rather than naming an address that
  * reaches nothing.
+ *
+ * The instance carries no password. The passwords of the chosen environment are read from the
+ * credentials endpoint when this renders, and nowhere else; until they are there, a password reads
+ * as `-`.
  */
 @Component({
   selector: 'blcks-postgresql-standalone-endpoints',
@@ -55,6 +61,7 @@ interface EndpointWay {
 export class PostgresqlStandaloneEndpoints {
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
+  private readonly postgresqlServices = inject(PostgresqlStandaloneControllerService);
 
   /** The database the general way connects to; every instance holds it. */
   protected readonly maintenanceDatabase = MAINTENANCE_DATABASE;
@@ -86,16 +93,37 @@ export class PostgresqlStandaloneEndpoints {
   protected readonly host = computed(() => this.selected()?.host || '-');
 
   /**
-   * The superuser password of the picked environment's cluster; every environment has its own.
-   * Empty while there is no cluster, and the template shows a dash rather than a secret that
-   * would copy as nothing.
+   * What the passwords are read for: the service and the picked environment, as one string. A
+   * string, so a new read of the service with the same id and environment does not read them again.
    */
-  protected readonly password = computed(() => this.selected()?.password || '');
+  private readonly credentialsKey = computed(() => {
+    const id = this.service()?.id;
+    const environmentId = this.selectedEnvironment();
+    return id && environmentId ? `${id}/${environmentId}` : null;
+  });
 
-  /** The instance first, then a database per sub tab, in the order the environment lists them. */
+  private readonly credentials = signal<PostgresqlEndpointCredentialsResponse[]>([]);
+  private readonly credentialsLoading = signal(true);
+  private readonly credentialsError = signal(false);
+
+  /** The passwords of the picked environment's cluster; every environment has its own. */
+  private readonly selectedCredentials = computed(
+    () =>
+      this.credentials().find((entry) => entry.environmentId === this.selectedEnvironment()) ??
+      null,
+  );
+
+  /**
+   * The superuser password of the picked environment's cluster. Empty while there is no cluster or
+   * the passwords are not read yet, and the template shows a dash rather than a secret that would
+   * copy as nothing.
+   */
+  protected readonly password = computed(() => this.selectedCredentials()?.password || '');
+
+  /** The instance first, then a database per sub tab, in the order the service configures them. */
   protected readonly ways = computed<EndpointWay[]>(() => [
     { id: GENERAL, label: this.t().postgresql.endpoints.way.general, database: null },
-    ...(this.selected()?.databases ?? []).map((database) => ({
+    ...(this.selected() ? (this.service()?.databases ?? []) : []).map((database) => ({
       id: `database:${database.name}`,
       label: database.name,
       database,
@@ -124,6 +152,14 @@ export class PostgresqlStandaloneEndpoints {
     this.opened.set(way.id);
   }
 
+  /** The password of a database's admin account on the picked environment's cluster; empty while unknown. */
+  protected adminPassword(database: string): string {
+    return (
+      this.selectedCredentials()?.databases.find((entry) => entry.name === database)
+        ?.adminPassword || ''
+    );
+  }
+
   /**
    * One database of the instance as a jdbc url, which is what a driver on the jvm is configured
    * with. The account is not part of it: a jdbc driver takes the user and the password beside the
@@ -137,6 +173,15 @@ export class PostgresqlStandaloneEndpoints {
   }
 
   constructor() {
+    loadOn(
+      this.credentialsKey,
+      (key) => {
+        const [id, environmentId] = key.split('/');
+        return this.postgresqlServices.getPostgresqlStandaloneCredentials(id, environmentId);
+      },
+      { loading: this.credentialsLoading, error: this.credentialsError, value: this.credentials },
+    );
+
     // the host's environment, where there is one: then nothing is picked and nothing is offered
     effect(() => this.choice.fix(this.environment()));
 

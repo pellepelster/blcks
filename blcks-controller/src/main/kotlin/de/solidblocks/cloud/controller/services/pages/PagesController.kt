@@ -21,6 +21,7 @@ import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.pages.PagesService
 import de.solidblocks.cloud.controller.services.pages.model.CreatePageRequest
 import de.solidblocks.cloud.controller.services.pages.model.DomainAssignmentConfig
+import de.solidblocks.cloud.controller.services.pages.model.PageCredentialsResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageDomainResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageEnvironmentResponse
 import de.solidblocks.cloud.controller.services.pages.model.PageListResponse
@@ -82,8 +83,8 @@ class PagesController(
         @RequestParam(required = false) pageSize: Int? = null,
     ): PagedResponse<PageListResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row; the buckets, the addresses and
-        // the publish keys are read by [get] alone, so the list decrypts nothing
+        // one read for the whole list rather than a lookup per row; the buckets and the addresses
+        // are read by [get] alone
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
@@ -110,6 +111,61 @@ class PagesController(
             principal.tenantName.name,
             principal.permissions(),
         )
+    }
+
+    /**
+     * The publish keys of the page, one pair per environment of the tenant. The only read that
+     * decrypts them, so a reader of the page itself never receives a secret. [environment] narrows
+     * the answer to one environment; left out, every environment is answered.
+     *
+     * The keys of an environment the page was never deployed into are empty: the first deployment
+     * mints them, together with the bucket.
+     */
+    @Operation(operationId = "getPageCredentials")
+    @GetMapping(value = ["/services/pages/{id}/credentials"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The publish keys of the page, per environment"),
+        ApiResponse(responseCode = "400", description = "Unknown environment"),
+        ApiResponse(responseCode = "404", description = "No such page"),
+    )
+    fun credentials(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @RequestParam(required = false) environment: UUID? = null,
+    ): List<PageCredentialsResponse> {
+        val permissions = principal.permissions()
+
+        val page =
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        // resolved with the caller's permissions, so an environment of another tenant is as
+        // unknown as one that does not exist; an admin may see it, but it holds no bucket of this page
+        val environments =
+            if (environment == null) {
+                environmentService.list(page.resourceGroup.tenant.id, permissions)
+            } else {
+                listOf(
+                    environmentService
+                        .get(EnvironmentId(environment), permissions)
+                        ?.takeIf { it.tenant.id == page.resourceGroup.tenant.id }
+                        ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown environment '$environment'"),
+                )
+            }
+
+        return environments.map { entry ->
+            val credentials = pagesService.credentials(page.id, entry.id, permissions)
+            PageCredentialsResponse(
+                environment =
+                    NamedResourceReferenceResponse(
+                        id = entry.id.uuid.toString(),
+                        resourceId = entry.resourceId.id,
+                        name = entry.name.name,
+                    ),
+                accessKey = credentials?.accessKey.orEmpty(),
+                secretKey = credentials?.secretKey.orEmpty(),
+            )
+        }
     }
 
     /**
@@ -218,8 +274,8 @@ class PagesController(
     }
 
     /**
-     * Reads what the conversion cannot read for itself, then hands it over. This is the single-page
-     * read: it decrypts the publish keys of every environment, which is why the list does not use it.
+     * Reads what the conversion cannot read for itself, then hands it over. It decrypts nothing: the
+     * publish keys are read by [credentials] alone.
      */
     private fun pageResponse(
         page: ServiceEntity,
@@ -260,12 +316,6 @@ class PagesController(
 
         val tenantEnvironments = environmentService.list(page.resourceGroup.tenant.id, permissions)
 
-        val credentials =
-            tenantEnvironments
-                .mapNotNull { environment ->
-                    pagesService.credentials(page.id, environment.id, permissions)?.let { environment.id to it }
-                }.toMap()
-
         val environments =
             tenantEnvironments.map { environment ->
                 val environmentId = environment.id.uuid.toString()
@@ -283,11 +333,6 @@ class PagesController(
                                 "${baseConfiguration.scheme()}://${it.domain.name}"
                             },
                     deployed = environment.id in deployed,
-                    // Empty for an environment the page was never deployed into: the keys are
-                    // minted by the first deployment, which is also when the bucket starts
-                    // existing. The console renders that as "-" like every other empty value.
-                    accessKey = credentials[environment.id]?.accessKey.orEmpty(),
-                    secretKey = credentials[environment.id]?.secretKey.orEmpty(),
                 )
             }
 
