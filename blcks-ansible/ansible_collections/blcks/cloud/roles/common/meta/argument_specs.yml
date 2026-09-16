@@ -78,5 +78,5 @@ argument_specs:
         type: str
         no_log: true
         description: >-
-          The api secret of the server, sent with each report as
+          The api token of the server, C(<resourceId>:<secret>), sent with each report as
           C(Authorization: Server <token>). Required when common_syft_enabled.

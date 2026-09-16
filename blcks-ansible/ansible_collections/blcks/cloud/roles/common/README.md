@@ -59,9 +59,10 @@ built from is in `/etc/os-release` and the license of a package is in
 nothing else. The pseudo filesystems and the file catalogers are left out, which
 keeps the scan at seconds and the document at what the packages need.
 
-Each POST carries `Authorization: Server <common_syft_api_token>`, the api secret
-of the server. The controller resolves the server from that secret, so the report
-says nothing about which host it belongs to. The secret is kept in
+Each POST carries `Authorization: Server <common_syft_api_token>`, the api token
+of the server in the form `<resourceId>:<secret>`. The controller finds the server
+from the resource id and compares the secret, so the report body does not have to
+identify the host. The token is kept in
 `/etc/blcks/syft-report.env` (mode 0600) and reaches curl through a configuration
 file rather than the command line, where any user of the host could read it.
 

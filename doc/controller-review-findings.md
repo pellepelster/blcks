@@ -24,11 +24,6 @@ validator (PR #54), and the lock a long apply lost, which
   for every entity, takes a lock, and writes a row. Fix: write the constant
   value when the entity is created, and delete the jobs. `entity_status` is
   durable, so the value has to be written once and not on every start.
-- **`ServerService.resolveApiSecret` decrypts one secret per server per event.**
-  An ansible run posts one event for each task. Each event reads every
-  environment server and decrypts its `ServerApiSecret` until one matches. Fix:
-  keep a hash of the secret in a column the lookup can use as a key, or hold the
-  mapping in memory.
 - **The supersede of a deployment holds a request thread.**
   `DeploymentService.create` is `@Transactional` and calls
   `stopAndDeleteAllJobsForEntity`, which waits up to 30 seconds with

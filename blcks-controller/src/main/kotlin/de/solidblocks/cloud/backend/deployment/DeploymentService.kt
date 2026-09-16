@@ -735,7 +735,7 @@ class DeploymentService(
     fun ansibleTarget(deployment: DeploymentEntity): AnsibleTarget? {
         val server = deployment.server ?: return null
         val token =
-            serverService.apiSecret(server.id, adminPermissions())
+            serverService.apiToken(server.id)
                 ?: throw IllegalStateException("server '${server.name.name}' has no api secret to report ansible events with")
 
         return AnsibleTarget(deployment.resourceId, token)

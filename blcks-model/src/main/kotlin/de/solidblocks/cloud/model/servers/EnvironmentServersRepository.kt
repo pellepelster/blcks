@@ -69,6 +69,12 @@ class EnvironmentServersRepository(
      */
     fun listActive(permissions: ResourcePermissions) = list(permissions, ServersRepository.ACTIVE)
 
+    /** The environment server with [id] that still has its machine, or null. One indexed row. */
+    fun getActive(
+        id: ServerResourceId,
+        permissions: ResourcePermissions,
+    ) = list(permissions, SERVERS.RESOURCE_ID.eq(id.id).and(ServersRepository.ACTIVE), 1).singleOrNull()
+
     fun list(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
