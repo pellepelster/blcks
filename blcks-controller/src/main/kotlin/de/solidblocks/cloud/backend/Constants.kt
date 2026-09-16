@@ -11,8 +11,6 @@ import java.util.UUID
 object Constants {
     const val JOB_DATA_ENTITY_ID_KEY = "entityId"
 
-    const val JOB_DATA_ACTIVITY_LOG_ID_KEY = "activityLogId"
-
     fun triggerName(jobClazz: Class<out Job>) = "${jobClazz.simpleName}-${UUID.randomUUID()}"
 
     fun jobName(jobClazz: Class<out Job>) = jobClazz.simpleName

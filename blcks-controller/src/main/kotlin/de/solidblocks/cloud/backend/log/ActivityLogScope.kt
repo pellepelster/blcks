@@ -6,8 +6,8 @@ import de.solidblocks.cloud.model.log.ActivityLogSeverity
 
 /**
  * An entry other entries hang under, handed to the block of [ActivityLogService.scope]. Its [id] is
- * a plain identifier, so an operation that continues in a background job can carry it along (see
- * `Constants.JOB_DATA_ACTIVITY_LOG_ID_KEY`) and keep logging into the same tree.
+ * a plain identifier, so an operation that continues in a background job can carry it along and
+ * keep logging into the same tree.
  */
 class ActivityLogScope internal constructor(
     private val service: ActivityLogService,

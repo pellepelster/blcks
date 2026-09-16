@@ -234,35 +234,6 @@ class EnvironmentService(
         generation: Int? = null,
     ): String? = secret(SecretType.EnvironmentBackupEncryptionKey, id, permissions, generation)
 
-    /**
-     * Mints a new backup encryption key and retires the one before it.
-     *
-     * Retired generations are kept, because the key is the passphrase every pgBackRest repository
-     * in this environment is encrypted with. A rotation re-encrypts nothing, so an instance that
-     * takes the new key on its next deployment starts a repository of its own; its older backups
-     * are read only under the generation they were written with.
-     *
-     * That next deployment takes the first full backup into the new repository. Until it runs, a
-     * replacement server is handed the new key, finds an empty repository and comes up empty. So
-     * deploy the instances of an environment after its key is rotated.
-     */
-    fun rotateBackupEncryptionKey(
-        id: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): Int {
-        val environment =
-            repository.get(id, permissions)
-                ?: throw IllegalArgumentException("environment ${id.uuid} not found")
-
-        val secret = secretService.rotate(SecretType.EnvironmentBackupEncryptionKey, environment.id, RandomSecrets.hexKey())
-        activityLogService.log(
-            environment,
-            ActivityLogSeverity.info,
-            "backup encryption key rotated to generation ${secret.generation}",
-        )
-        return secret.generation
-    }
-
     fun getDefault(
         tenant: TenantId,
         permissions: ResourcePermissions,

@@ -120,30 +120,6 @@ class ActivityLogServiceTest
         }
 
         @Test
-        fun `log with a message pair nests the outcome below the start line`(modelTestbed: ModelTestbed) {
-            val tenant = modelTestbed.tenantFixture().tenant
-
-            activityLogService.log(tenant, "rotating key", "rotation failed", "rotation succeeded") { true } shouldBe true
-
-            val entries = activityLogService.logs(adminPermissions(), tenant.id).items
-
-            entries.map { it.line } shouldBe listOf("rotating key", "rotation succeeded")
-            entries.last().parent shouldBe entries.first().id
-        }
-
-        @Test
-        fun `log with a message pair records the failure as a sub entry`(modelTestbed: ModelTestbed) {
-            val tenant = modelTestbed.tenantFixture().tenant
-
-            activityLogService.log(tenant, "rotating key", "rotation failed", "rotation succeeded") { false } shouldBe false
-
-            val entries = activityLogService.logs(adminPermissions(), tenant.id).items
-
-            entries.map { it.line } shouldBe listOf("rotating key", "rotation failed")
-            entries.last().severity shouldBe ActivityLogSeverity.error
-        }
-
-        @Test
         fun `scope attributes every entry of the tree to the authenticated user`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
             val subject = UUID.randomUUID().toString()

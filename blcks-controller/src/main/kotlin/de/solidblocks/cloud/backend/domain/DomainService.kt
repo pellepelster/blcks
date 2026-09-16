@@ -145,12 +145,6 @@ class DomainService(
     /** Every assigned domain across all tenants, in one read; see [DomainsRepository.listAssigned]. */
     fun listAssigned(permissions: ResourcePermissions): List<DomainEntity> = repository.listAssigned(permissions)
 
-    fun listForService(
-        service: ServiceId,
-        environment: EnvironmentId,
-        permissions: ResourcePermissions,
-    ): List<DomainEntity> = repository.list(service, environment, permissions)
-
     /**
      * Serves the domain on [service] in [environment], replacing the assignment it has. Callers own
      * the cross-entity validation; this guards the single-assignment invariant, which the primary
