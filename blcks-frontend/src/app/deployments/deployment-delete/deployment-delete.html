@@ -5,8 +5,6 @@
 @if (open()) {
   <blcks-modal [title]="title()" [dismissible]="!submitting()" (closed)="close()">
     <p>{{ t().deployments.delete.intro }}</p>
-    <!-- the data is the one thing that does not come back, so it is said on its own -->
-    <p class="mb-0">{{ t().deployments.delete.data }}</p>
 
     @for (error of errors(); track $index) {
       <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error.message }}</div>

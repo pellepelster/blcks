@@ -454,7 +454,7 @@ class DeploymentService(
                 refuse(
                     ErrorCodes.SERVICE_LINKED,
                     "service '${result.linkingService.name}' runs in ${deployment.environment.logText()} and links to " +
-                        "'${deployment.service.name.name}', so it cannot be undeployed; undeploy or unlink that service first",
+                        "'${deployment.service.name.name}', so it cannot be deleted",
                 )
             DeploymentDeletionResult.AlreadyRequested -> return deployment
             DeploymentDeletionResult.Requested -> {}

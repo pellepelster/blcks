@@ -361,7 +361,6 @@ export const de: Messages = {
       title: '{service} aus {environment} löschen',
       intro:
         'Das löscht den Service aus der Umgebung und zerstört die Maschine, auf der er läuft. Das Löschen läuft im Hintergrund; das Deployment wird bis dahin als „wird gelöscht“ angezeigt.',
-      data: 'Die Daten, die der Service in dieser Umgebung hält, werden mit gelöscht. Exportieren Sie die Daten vorher, wenn Sie sie behalten wollen.',
       submit: 'Löschen',
       submitting: 'Wird gelöscht…',
       failed: 'Konnte nicht löschen.',

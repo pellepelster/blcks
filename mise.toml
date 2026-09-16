@@ -412,25 +412,24 @@ echo "built blcks-controller:latest ($version)"
 
 [tasks."dev:build"]
 description = "Build everything: the example apps, the CLI, the frontend, the themes, and the images"
-# Ordered rather than a `dev:*:build` glob, because two of these feed the next one.
-# `dev:base:build` is not listed: `dev:controller:build` declares it as a dependency,
-# the way `env:dev:publish` leaves it to the same declaration.
 run = [
-    # No consumer among the rest, and the slowest to notice when it breaks, so it goes
-    # first rather than after the images. Publishes the java-spring archive into
-    # `static`, which the blcks_static ansible role installs on the controller.
+    "mise run dev:generate",
     "mise run dev:examples:build",
-    # Publishes the binaries into `static/cli`, which the blcks_static ansible role
-    # installs on the controller. Not baked into an image, so the order against them
-    # does not matter - only that it runs before a playbook does.
     "mise run dev:cli:build",
-    # Before the controller image, which bakes whatever `blcks-frontend/dist` holds.
-    # The dev configuration, because this builds for a developer and the environment
-    # files are what name the keycloak and api hosts; `env:prod:publish` is the task
-    # that pairs the prod build with the image it publishes.
     "mise run dev:frontend:build:dev",
     "mise run dev:controller:build",
-    # Before the keycloak image, which bakes the two jars it builds.
+    "mise run dev:theme:build",
+    "mise run dev:keycloak:build",
+]
+
+[tasks."dev:build:prod"]
+description = "Build everything: the example apps, the CLI, the frontend, the themes, and the images"
+run = [
+    "mise run dev:generate",
+    "mise run dev:examples:build",
+    "mise run dev:cli:build",
+    "mise run dev:frontend:build:prod",
+    "mise run dev:controller:build",
     "mise run dev:theme:build",
     "mise run dev:keycloak:build",
 ]
@@ -456,9 +455,7 @@ run = [
 [tasks."env:prod:publish"]
 description = "Build and push all images to the prod environment"
 run = [
-    "mise run dev:frontend:build:prod",
-    "mise run dev:controller:build",
-    "mise run dev:keycloak:build",
+    "mise run dev:build:prod",
     "mise run dev:keycloak:publish:prod",
     "mise run dev:controller:publish:prod",
 ]
@@ -550,7 +547,6 @@ run = [
     "mise run dev:lint",
     "mise run format",
     "mise run env:local:clean-start",
-    "mise run dev:generate",
     "mise run dev:build",
     "mise dev:controller:preflight-check",
     "mise dev:frontend:preflight-check",
@@ -649,20 +645,18 @@ fi
 terraform -chdir="environments/prod/$stack" "$@"
 '''
 
-[tasks."env:dev:create"]
-description = "Create the dev environment from nothing: its mail domain, its servers, then its provisioning"
+[tasks."env:prod:provision"]
+description = "Provision the prod environment end to end"
 run = [
-    "mise run env:dev:tf:base apply -input=false -auto-approve",
-    "mise run env:dev:tf:instance apply -input=false -auto-approve",
-    "mise run env:dev:ansible:run",
+    "mise run env:prod:tf:base:init",
+    "mise run env:prod:tf:base:apply",
+    "mise run env:prod:tf:instance:init",
+    "mise run env:prod:tf:instance:apply",
+    "mise run env:prod:ansible:run",
+    "mise run env:prod:tf:config:init",
+    "mise run env:prod:tf:config:apply",
 ]
 
-[tasks."env:prod:create"]
-description = "Create the prod environment from nothing: its infrastructure, then its provisioning"
-run = [
-    "mise run env:prod:tf:base apply -input=false -auto-approve",
-    "mise run env:prod:ansible:run",
-]
 
 [tasks."env:dev:tf:base"]
 description = "Run terraform in the dev base stack (the mail domain, backup bucket and image repositories)"
@@ -708,25 +702,45 @@ run = 'mise run env:dev:tf -- instance init -input=false -reconfigure'
 description = "Apply the dev instance stack"
 run = "mise run env:dev:tf -- instance apply -input=false"
 
+[tasks."env:prod:tf:base"]
+description = "Run terraform in the prod base stack (the mail domain, backup bucket and image repositories)"
+usage = '''
+arg "<args>" var=#true help="arguments passed to terraform"
+'''
+run = '''
+eval "set -- ${usage_args}"
+mise run env:prod:tf -- base "$@"
+'''
+
 [tasks."env:prod:tf:base:apply"]
 description = "Apply the prod base stack"
 run = "mise run env:prod:tf -- base apply -input=false"
 
-[tasks."env:dev:tf:instance:taint"]
-description = "Taint the dev server so the next apply replaces it"
-run = "mise run env:dev:tf -- instance taint module.blcks-dev.hcloud_server.blcks"
+[tasks."env:prod:tf:base:destroy"]
+description = "Destroy the prod base stack; the mail domain, the backup bucket and the image repositories"
+run = "mise run env:prod:tf -- base destroy"
 
-[tasks."env:dev:tf:instance:taint:logs"]
-description = "Taint the dev logs server so the next apply replaces it"
-run = "mise run env:dev:tf -- instance taint module.blcks-dev.hcloud_server.logs"
+[tasks."env:prod:tf:instance"]
+description = "Run terraform in the prod instance stack (the servers, volumes, network and DNS records)"
+usage = '''
+arg "<args>" var=#true help="arguments passed to terraform"
+'''
+run = '''
+eval "set -- ${usage_args}"
+mise run env:prod:tf -- instance "$@"
+'''
 
-[tasks."env:dev:tf:instance:destroy:server"]
-description = "Destroy the dev server, keeping its volume and backups"
-run = "mise run env:dev:tf -- instance destroy -target=module.blcks-dev.hcloud_server.blcks"
+[tasks."env:prod:tf:instance:init"]
+description = "Initialize terraform for the prod instance stack"
+run = 'mise run env:prod:tf -- instance init -input=false -reconfigure'
 
-[tasks."env:dev:tf:instance:destroy:volume"]
-description = "Destroy the dev server and its data volume"
-run = "mise run env:dev:tf -- instance destroy -target=module.blcks-dev.hcloud_server.blcks -target=module.blcks-dev.hcloud_volume.data"
+[tasks."env:prod:tf:instance:apply"]
+description = "Apply the prod instance stack"
+run = "mise run env:prod:tf -- instance apply -input=false"
+
+[tasks."env:prod:tf:instance:destroy"]
+description = "Destroy the prod instance stack; the servers and volumes, not the mail domain, backups or images"
+run = "mise run env:prod:tf -- instance destroy"
 
 [tasks."env:dev:tf:instance:destroy"]
 description = "Destroy the dev instance stack; the servers and volumes, not the mail domain, backups or images"

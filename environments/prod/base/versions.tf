@@ -17,6 +17,9 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    scaleway = {
+      source = "scaleway/scaleway"
+    }
   }
 }
 
@@ -25,5 +28,3 @@ provider "hcloud" {}
 provider "aws" {
   region = "eu-central-1"
 }
-
-

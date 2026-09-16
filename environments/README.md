@@ -21,8 +21,8 @@ Each deployed environment is more than one terraform stack, each with its own st
   ECR repositories, the AWS users the server reaches them with, and every generated
   secret of the environment - the database and keycloak passwords, the controller's
   admin token, the two backup repository passwords and the log store's accounts and
-  signing key. `prod` still keeps its servers here too.
-- **`instance`** (`dev` only) - the servers, volumes, network and DNS records,
+  signing key.
+- **`instance`** - the servers, volumes, network and DNS records,
   described by [`modules/blcks-env-instance`](modules/blcks-env-instance). Destroy and apply it as often
   as necessary, the mail domain, backups, images and secrets in `base` stay in place.
   It generates nothing but the machines' own ssh identity; the secrets reach it from
@@ -219,6 +219,6 @@ mise env:dev:tf:base:destroy         # the mail domain, backup bucket and image 
 ```
 
 Nothing outside terraform's state is removed: the ECR images, the S3 backup bucket's
-contents and whatever the log store still holds outlive it. `env:dev:tf:instance:taint`
-and `env:dev:tf:instance:destroy:server` replace or remove only the controller, and
-keep its volume.
+contents and whatever the log store still holds outlive it. `prod` has the same tasks
+below `env:prod:tf:`.
+
