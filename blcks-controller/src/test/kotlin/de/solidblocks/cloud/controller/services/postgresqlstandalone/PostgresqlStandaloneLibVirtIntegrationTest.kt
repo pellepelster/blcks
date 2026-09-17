@@ -296,7 +296,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             endpoint["environmentId"].asText() shouldBe
                 deployed.deployment.environment.id.uuid
                     .toString()
-            val password = endpoint["password"].asText()
+            val password = credentials(api, service)["password"].asText()
             password.shouldNotBeBlank()
 
             // The role left a database behind: the instance answers, the superuser logs in with
@@ -358,7 +358,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             // the endpoint follows the new deployment, and the pair kept the superuser password
             val redeployedEndpoint = endpoint(api, service)
             redeployedEndpoint["host"].asText() shouldBe redeployedAddress
-            val redeployedPassword = redeployedEndpoint["password"].asText()
+            val redeployedPassword = credentials(api, service)["password"].asText()
 
             // the instance comes up again, at the version the service was created with
             await atMost ofMinutes(5) withPollInterval ofSeconds(5) until {
@@ -417,7 +417,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             val deployed = deploy(api, registered.tenant, service, awaitBackupRepository(defaultEnvironment(api)))
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
-            val password = endpoint(api, service)["password"].asText()
+            val password = credentials(api, service)["password"].asText()
 
             await atMost ofMinutes(2) withPollInterval ofSeconds(5) until {
                 runCatching { connect(address, password).use { true } }.getOrDefault(false)
@@ -533,7 +533,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
             // the passwords belong to this environment's cluster, which the deployment made
-            val credentials = endpoint(api, service)
+            val credentials = credentials(api, service)
             val superuserPassword = credentials["password"].asText()
             val database = credentials["databases"].single { it["name"].asText() == DATABASE }
             val ownerPassword = database["password"].asText()
@@ -619,7 +619,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val address = deployed.server.ipAddressV4.shouldNotBeNull()
 
             // the secrets of the cluster this environment got
-            val credentials = endpoint(api, service)
+            val credentials = credentials(api, service)
             val superuserPassword = credentials["password"].asText()
             val ownerPassword = credentials["databases"].single { it["name"].asText() == DATABASE }["password"].asText()
 
@@ -830,11 +830,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 .shouldContain(PostgresqlStandaloneService.MAINTENANCE_DATABASE)
         }
 
-        /**
-         * What the service reports for the environment it runs in: where its instance is reached,
-         * and the secrets of that cluster. The passwords belong to the service/environment pair,
-         * so they exist only once a deployment has made it.
-         */
+        /** Where the instance of the environment it runs in is reached. Holds no secrets. */
         private fun endpoint(
             api: ApiClient,
             service: JsonNode,
@@ -843,6 +839,20 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}")
                 .successful()
                 .json()["endpoints"]
+                .single()
+
+        /**
+         * The secrets of the cluster of the environment it runs in. The passwords belong to the
+         * service/environment pair, so they exist only once a deployment has made it.
+         */
+        private fun credentials(
+            api: ApiClient,
+            service: JsonNode,
+        ): JsonNode =
+            api
+                .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}/credentials")
+                .successful()
+                .json()
                 .single()
 
         /** What the api says is in the instance's repository, for the environment it runs in. */
