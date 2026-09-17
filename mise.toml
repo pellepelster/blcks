@@ -627,6 +627,7 @@ env = {
     SCW_ACCESS_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/access_key_id') }}",
     SCW_SECRET_KEY = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/secret_key') }}",
     TF_VAR_scaleway_project_id = "{{ exec(command='pass-secret scaleway/solidblocks.de/blcks-prod/project_id') }}",
+    TF_VAR_controller_secret_key = "{{ exec(command='pass-secret env/prod/controller_secret_key') }}",
     SCW_DEFAULT_ORGANIZATION_ID = "{{ exec(command='pass-secret scaleway/solidblocks.de/organization_id') }}" }
 usage = '''
 arg "<stack>" help="terraform stack directory below environments/prod/"
@@ -1051,3 +1052,6 @@ run = "mise run env:github:tf -- apply -input=false -auto-approve"
 [tasks."env:github:tf:destroy"]
 description = "Remove the Actions secrets from the blcks GitHub repository"
 run = "mise run env:github:tf -- destroy"
+
+[tasks."pass"]
+run = "pass"

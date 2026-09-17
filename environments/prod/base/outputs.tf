@@ -71,11 +71,6 @@ output "controller_admin_token" {
   sensitive = true
 }
 
-output "controller_secret_key" {
-  value     = module.blcks_env_base.controller_secret_key
-  sensitive = true
-}
-
 output "keycloak_admin_password" {
   value     = module.blcks_env_base.keycloak_admin_password
   sensitive = true

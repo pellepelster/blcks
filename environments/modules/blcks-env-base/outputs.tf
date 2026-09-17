@@ -88,12 +88,6 @@ output "controller_admin_token" {
   sensitive   = true
 }
 
-output "controller_secret_key" {
-  description = "Key the controller encrypts its secrets table with; key version 2 in solidblocks.secret-keys."
-  value       = random_password.controller_secret_key.result
-  sensitive   = true
-}
-
 output "keycloak_admin_password" {
   description = "Password of keycloak's bootstrap admin; consumed by the config stack's keycloak provider."
   value       = random_password.keycloak_admin.result

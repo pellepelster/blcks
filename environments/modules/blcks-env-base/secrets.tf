@@ -24,15 +24,6 @@ resource "random_password" "controller_admin_token" {
   special = false
 }
 
-# The key the controller encrypts the rows of its secrets table with. It belongs to the
-# database, not to the server: a backup of the database holds rows that only this key
-# decrypts. Do not replace it. Add a new key as a new key version, see
-# environments/README.md.
-resource "random_password" "controller_secret_key" {
-  length  = 48
-  special = false
-}
-
 resource "random_password" "keycloak_admin" {
   length  = 32
   special = false
