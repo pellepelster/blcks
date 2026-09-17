@@ -301,9 +301,9 @@ abstract class JavaSpringServiceIntegrationTestBase(
         // only once a deployment has made that pair.
         val adminPassword =
             api
-                .get("/api/v1/services/postgresql-standalone/${database["id"].asText()}")
+                .get("/api/v1/services/postgresql-standalone/${database["id"].asText()}/credentials")
                 .successful()
-                .json()["endpoints"]
+                .json()
                 .single()["databases"]
                 .single()["adminPassword"]
                 .asText()
