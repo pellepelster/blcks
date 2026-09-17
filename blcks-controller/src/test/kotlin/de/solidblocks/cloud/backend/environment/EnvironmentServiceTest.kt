@@ -235,5 +235,4 @@ class EnvironmentServiceTest
                 listed.map { it.id } shouldNotContain first.id
             }
         }
-
     }
