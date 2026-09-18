@@ -17,6 +17,7 @@ import de.solidblocks.cloud.controller.providers.NetworkResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.providers.aws.AwsProviderService
 import de.solidblocks.cloud.controller.providers.aws.SolidblocksAwsConfiguration
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.quotedNames
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
@@ -401,12 +402,14 @@ class EnvironmentService(
             EnvironmentDeletionResult.HasServers ->
                 refuse(
                     ErrorCodes.REJECTED,
-                    "${environment.logText()} still has servers; delete them before the environment",
+                    "${environment.logText()} still has servers (${quotedNames(repository.activeServerNames(id))}); " +
+                        "delete them before the environment",
                 )
             EnvironmentDeletionResult.HasDeployments ->
                 refuse(
                     ErrorCodes.REJECTED,
-                    "${environment.logText()} still has deployed services; delete them before the environment",
+                    "${environment.logText()} still has deployed services (${quotedNames(repository.deployedServiceNames(id))}); " +
+                        "delete their deployments in it before the environment",
                 )
             EnvironmentDeletionResult.AlreadyRequested -> return environment
             EnvironmentDeletionResult.Requested -> {}

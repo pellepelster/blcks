@@ -13,6 +13,7 @@ import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.quotedNames
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.Page
@@ -313,7 +314,11 @@ class ServiceService(
         when (servicesRepository.markDeleted(id, permissions, ignoreLinks = ignoreLinks)) {
             ServiceDeleteResult.NotFound -> return false
             ServiceDeleteResult.Deployed ->
-                refuse(ErrorCodes.SERVICE_DEPLOYED, "service '$name' cannot be deleted because it still has an active deployment")
+                refuse(
+                    ErrorCodes.SERVICE_DEPLOYED,
+                    "service '$name' cannot be deleted because it is still deployed in " +
+                        "${quotedNames(servicesRepository.deployedEnvironmentNames(id))}; delete those deployments first",
+                )
             ServiceDeleteResult.Undeploying ->
                 refuse(
                     ErrorCodes.DEPLOYMENT_UNDEPLOYING,
@@ -325,7 +330,11 @@ class ServiceService(
                     "service '$name' cannot be deleted while a server of it is being destroyed; delete it once the server is gone",
                 )
             ServiceDeleteResult.Linked ->
-                refuse(ErrorCodes.SERVICE_LINKED, "service '$name' cannot be deleted because another service links to it")
+                refuse(
+                    ErrorCodes.SERVICE_LINKED,
+                    "service '$name' cannot be deleted because it is linked from " +
+                        "${quotedNames(servicesRepository.linkingServiceNames(id))}; remove those links first",
+                )
             ServiceDeleteResult.Deleted -> {}
         }
 

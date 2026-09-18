@@ -56,6 +56,7 @@ class EnvironmentsRepositoryTest
             val fixture = modelTestbed.serviceFixture()
 
             repository.requestDeletion(fixture.environment.id, adminPermissions()) shouldBe EnvironmentDeletionResult.HasServers
+            repository.activeServerNames(fixture.environment.id) shouldBe listOf(fixture.server.name.name)
             repository
                 .get(fixture.environment.id, adminPermissions())
                 .shouldNotBeNull()
@@ -88,6 +89,7 @@ class EnvironmentsRepositoryTest
             modelTestbed.serversRepository.markDeleted(fixture.server.id) shouldBe true
 
             repository.requestDeletion(fixture.environment.id, adminPermissions()) shouldBe EnvironmentDeletionResult.HasDeployments
+            repository.deployedServiceNames(fixture.environment.id) shouldBe listOf(fixture.service.name.name)
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true

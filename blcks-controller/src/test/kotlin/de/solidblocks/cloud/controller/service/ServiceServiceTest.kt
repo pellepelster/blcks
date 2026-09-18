@@ -248,6 +248,8 @@ class ServiceServiceTest
                 shouldThrow<ValidationErrorsException> { serviceService.delete(service.id, tenant.permissions) }
             exception.errors.single().code shouldBe ErrorCodes.SERVICE_DEPLOYED
             exception.errors.single().field shouldBe ""
+            // the refusal names what has to go first
+            exception.errors.single().message shouldContain "'${environment.name.name}'"
 
             serviceService.get(service.id, tenant.permissions).shouldNotBeNull()
         }
@@ -355,6 +357,8 @@ class ServiceServiceTest
             val exception = shouldThrow<ValidationErrorsException> { serviceService.delete(database.id, tenant.permissions) }
             exception.errors.single().code shouldBe ErrorCodes.SERVICE_LINKED
             exception.errors.single().field shouldBe ""
+            // the refusal names what has to go first
+            exception.errors.single().message shouldContain "'app'"
 
             serviceService.get(database.id, tenant.permissions).shouldNotBeNull()
         }

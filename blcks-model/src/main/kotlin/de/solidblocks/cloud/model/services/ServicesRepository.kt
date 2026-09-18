@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.configuration.VersionedConfigurationsRepository
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
+import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVICES
@@ -400,6 +401,36 @@ class ServicesRepository(
             .filterNotNull()
             .map(::ServiceId)
             .toSet()
+
+    /**
+     * The names of the environments the service [id] has an active deployment in, which keep it
+     * from being deleted ([markDeleted]). For the refusal to name what has to go first.
+     */
+    fun deployedEnvironmentNames(id: ServiceId): List<String> =
+        dsl
+            .selectDistinct(ENVIRONMENTS.NAME)
+            .from(DEPLOYMENTS)
+            .join(ENVIRONMENTS)
+            .on(ENVIRONMENTS.ID.eq(DEPLOYMENTS.ENVIRONMENT))
+            .where(DEPLOYMENTS.SERVICE.eq(id.uuid).and(DeploymentsRepository.ACTIVE))
+            .orderBy(ENVIRONMENTS.NAME)
+            .fetch(ENVIRONMENTS.NAME)
+            .filterNotNull()
+
+    /**
+     * The names of the services that link to the service [id], which keep it from being deleted
+     * ([markDeleted]). For the refusal to name what has to go first.
+     */
+    fun linkingServiceNames(id: ServiceId): List<String> =
+        dsl
+            .selectDistinct(SERVICES.NAME)
+            .from(SERVICE_LINKS)
+            .join(SERVICES)
+            .on(SERVICES.ID.eq(SERVICE_LINKS.SERVICE))
+            .where(SERVICE_LINKS.TARGET.eq(id.uuid))
+            .orderBy(SERVICES.NAME)
+            .fetch(SERVICES.NAME)
+            .filterNotNull()
 
     companion object {
         /**

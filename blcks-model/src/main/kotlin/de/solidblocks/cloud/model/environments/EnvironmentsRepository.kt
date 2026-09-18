@@ -14,6 +14,7 @@ import de.solidblocks.cloud.model.ModelConstants.newResourceId
 import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENTS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
+import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -140,6 +141,34 @@ class EnvironmentsRepository(
             .and(ENVIRONMENTS.DELETED.isNull)
             .execute() == 1
     }
+
+    /**
+     * The names of the servers that keep the environment [id] from being deleted: the active ones,
+     * which [requestDeletion] counts. For the refusal to name what has to go first.
+     */
+    fun activeServerNames(id: EnvironmentId): List<String> =
+        dsl
+            .select(SERVERS.NAME)
+            .from(SERVERS)
+            .where(SERVERS.ENVIRONMENT.eq(id.uuid).and(ServersRepository.ACTIVE))
+            .orderBy(SERVERS.NAME)
+            .fetch(SERVERS.NAME)
+            .filterNotNull()
+
+    /**
+     * The names of the services with an active deployment in the environment [id], which keep it
+     * from being deleted ([requestDeletion]). For the refusal to name what has to go first.
+     */
+    fun deployedServiceNames(id: EnvironmentId): List<String> =
+        dsl
+            .selectDistinct(SERVICES.NAME)
+            .from(DEPLOYMENTS)
+            .join(SERVICES)
+            .on(SERVICES.ID.eq(DEPLOYMENTS.SERVICE))
+            .where(DEPLOYMENTS.ENVIRONMENT.eq(id.uuid).and(DeploymentsRepository.ACTIVE))
+            .orderBy(SERVICES.NAME)
+            .fetch(SERVICES.NAME)
+            .filterNotNull()
 
     companion object {
         /** An environment that still holds its resources: not deleted. One merely requested is still active. */

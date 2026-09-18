@@ -18,6 +18,7 @@ import de.solidblocks.cloud.model.db.tables.references.DEPLOYMENT_INSTANCES
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
 import de.solidblocks.cloud.model.db.tables.references.SERVERS
 import de.solidblocks.cloud.model.db.tables.references.SERVER_TYPES
+import de.solidblocks.cloud.model.db.tables.references.SERVICES
 import de.solidblocks.cloud.model.db.tables.references.TENANTS
 import de.solidblocks.cloud.model.deployments.DeploymentsRepository
 import de.solidblocks.cloud.model.environments.toEnvironmentEntityReference
@@ -333,6 +334,24 @@ class ServersRepository(
             .and(SERVERS.DELETED.isNull)
             .execute() == 1
     }
+
+    /**
+     * The names of the services with an active deployment on the server [id], which keep it from
+     * being deleted ([requestDeletion]). For the refusal to name what has to go first.
+     */
+    fun deployedServiceNames(id: ServerId): List<String> =
+        dsl
+            .selectDistinct(SERVICES.NAME)
+            .from(DEPLOYMENT_INSTANCES)
+            .join(DEPLOYMENTS)
+            .on(DEPLOYMENTS.ID.eq(DEPLOYMENT_INSTANCES.DEPLOYMENT))
+            .join(SERVICES)
+            .on(SERVICES.ID.eq(DEPLOYMENTS.SERVICE))
+            .where(DEPLOYMENT_INSTANCES.SERVER.eq(id.uuid))
+            .and(DeploymentsRepository.ACTIVE)
+            .orderBy(SERVICES.NAME)
+            .fetch(SERVICES.NAME)
+            .filterNotNull()
 
     companion object {
         /** A server that still has its machine: not destroyed. One merely requested is still active. */

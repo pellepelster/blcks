@@ -154,6 +154,7 @@ class ServicesRepositoryTest
             modelTestbed.deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
             repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Deployed
+            repository.deployedEnvironmentNames(fixture.service.id) shouldBe listOf(fixture.environment.name.name)
 
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
         }
@@ -206,6 +207,7 @@ class ServicesRepositoryTest
             modelTestbed.serviceLinksRepository.link(source.id, fixture.tenant.id, 0, listOf(fixture.service.id))
 
             repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.Linked
+            repository.linkingServiceNames(fixture.service.id) shouldBe listOf(source.name.name)
 
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
         }

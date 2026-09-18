@@ -55,6 +55,7 @@ class ServersRepositoryTest
                 )
 
             repository.requestDeletion(fixture.server.id, adminPermissions()) shouldBe ServerDeletionResult.HasDeployments
+            repository.deployedServiceNames(fixture.server.id) shouldBe listOf(fixture.service.name.name)
             repository
                 .get(fixture.server.id, adminPermissions())
                 .shouldNotBeNull()

@@ -36,6 +36,7 @@ import de.solidblocks.cloud.controller.providers.ServerRequest
 import de.solidblocks.cloud.controller.providers.ServerResources
 import de.solidblocks.cloud.controller.providers.ServerResourcesFactoryRegistry
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
+import de.solidblocks.cloud.controller.utils.quotedNames
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
 import de.solidblocks.cloud.model.ModelConstants
@@ -439,7 +440,8 @@ class ServerService(
             ServerDeletionResult.HasDeployments ->
                 refuse(
                     ErrorCodes.REJECTED,
-                    "${server.logText()} still runs a deployed service; delete the deployment before the server",
+                    "${server.logText()} still runs deployed services (${quotedNames(repository.deployedServiceNames(id))}); " +
+                        "delete their deployments before the server",
                 )
             ServerDeletionResult.AlreadyRequested -> return server
             ServerDeletionResult.Requested -> {}
