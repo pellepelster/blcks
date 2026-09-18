@@ -1,6 +1,6 @@
-# Tutorial: deploy wuphf with a database
+# Tutorial: deploy example application with a database
 
-wuphf is an example Spring Boot application that counts visits. Without a database, it keeps the
+wuphf is an example Spring Boot application that counts site visits. Without a database, it keeps the
 count in memory. When it is linked to a PostgreSQL database, it keeps the count in the database.
 
 Download the application archive: [java-spring-wuphf.zip]({{downloadBaseUrl}}/java-spring-wuphf.zip).

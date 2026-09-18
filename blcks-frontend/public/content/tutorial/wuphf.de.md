@@ -1,6 +1,6 @@
 # Tutorial: wuphf mit Datenbank ausrollen
 
-wuphf ist eine Beispielanwendung mit Spring Boot, die Besuche zählt. Ohne Datenbank hält sie den
+wuphf ist eine Spring Boot Beispielanwendung, die Besuche zählt. Ohne Datenbank hält sie den
 Zähler im Speicher. Mit einer verlinkten PostgreSQL-Datenbank speichert sie ihn in der Datenbank.
 
 Laden Sie das Anwendungsarchiv herunter: [java-spring-wuphf.zip]({{downloadBaseUrl}}/java-spring-wuphf.zip).
