@@ -1,6 +1,6 @@
 # blcks-cli
 
-`blcks-cli`, the blcks CLI. It reads what a tenant has, and it opens a local port that reaches a
+`blcks-cli`, the blcks CLI. It reads what an account has, and it opens a local port that reaches a
 service on the machine of its deployment, through a WireGuard tunnel that the CLI runs in
 its own process.
 
@@ -114,7 +114,7 @@ The exit code says what kind of thing went wrong. The message on stderr says whi
 | `1`       | The command failed: the backend refused, the network, a file.                     |
 | `2`       | The command line was wrong: an unknown command, flag or argument, a flag without its pair, or a bad `--format` or `$BLCKS_ENV`. |
 | `3`       | This machine is not signed in, or the session expired. Run `blcks-cli auth login`.   |
-| `4`       | The tenant has nothing with that name: no such service, environment, domain, deployment or server type. |
+| `4`       | The account has nothing with that name: no such service, environment, domain, deployment or server type. |
 
 In the `text` format, an error is one line on stderr that starts with `error:`. In the
 `json` format, an error is one object on stderr, so a program does not have to parse a
@@ -166,7 +166,7 @@ blcks-cli server-types list
 blcks-cli services deploy --service-name app --env-name default --server-type CX23
 ```
 
-`server-types list` prints what this tenant may deploy onto: the name, its provider, and
+`server-types list` prints what this account may deploy onto: the name, its provider, and
 what the machine holds. The name is what `--server-type` takes.
 
 The command returns as soon as the rollout is asked for. The machine is made and the roles
