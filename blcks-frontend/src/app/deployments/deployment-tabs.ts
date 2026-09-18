@@ -127,6 +127,13 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
 ];
 
 /** The tabs this deployment carries, in the order they are registered. */
+/**
+ * The tabs every deployment carries, whatever its type: what the bar offers when the deployment
+ * could not be read, so a reader can still leave through it.
+ */
+export const DEPLOYMENT_TABS_OF_EVERY_TYPE: readonly DeploymentTabRegistration[] =
+  DEPLOYMENT_TABS.filter((tab) => !tab.appliesTo);
+
 export function deploymentTabsFor(
   deployment: DeploymentResponse | null,
 ): readonly DeploymentTabRegistration[] {

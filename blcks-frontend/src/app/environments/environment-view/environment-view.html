@@ -1,16 +1,18 @@
 <div class="page page-full pb-0">
+  <!-- the header and the tabs render whatever the read answered, so a reader whose environment
+       did not load can still leave through the tabs; only the summary waits for it (FRONTEND.md) -->
+  <blcks-page-header
+    [title]="title()"
+    [subtitle]="t().environments.view.subtitle"
+    [help]="t().environments.view.help"
+  />
+
   <blcks-request-state
     [loading]="environment.loading()"
     [error]="environment.error()"
     [errorText]="t().environments.view.errorText"
   >
     @if (environment.value(); as e) {
-      <blcks-page-header
-        [title]="title()"
-        [subtitle]="t().environments.view.subtitle"
-        [help]="t().environments.view.help"
-      />
-
       <blcks-entity-overview-panel
         [name]="e.name"
         [created]="e.created"
@@ -19,11 +21,11 @@
         [statusTone]="e.statusTone"
         [health]="e.health"
       />
-
-      <!-- the tabs match the child routes in environments.routes.ts -->
-      <blcks-tab-nav [tabs]="tabs" />
     }
   </blcks-request-state>
+
+  <!-- the tabs match the child routes in environments.routes.ts -->
+  <blcks-tab-nav [tabs]="tabs" />
 </div>
 
 <router-outlet />

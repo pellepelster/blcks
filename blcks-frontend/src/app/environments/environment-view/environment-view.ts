@@ -53,16 +53,17 @@ export class EnvironmentView {
     null,
   );
 
-  /** The kind and the name, like the heading of every entity view. */
-  protected readonly title = computed(() =>
-    this.translations.format(this.t().environments.view.title, {
-      name: this.environment.value()?.name ?? '',
-    }),
-  );
+  /** The kind and the name, like the heading of every entity view; empty until it is read. */
+  protected readonly title = computed(() => {
+    const environment = this.environment.value();
+    return environment
+      ? this.translations.format(this.t().environments.view.title, { name: environment.name })
+      : '';
+  });
 
   protected readonly tabs = ENVIRONMENT_TABS;
 
   constructor() {
-    usePageTitle(() => (this.environment.value() ? this.title() : ''));
+    usePageTitle(() => this.title());
   }
 }

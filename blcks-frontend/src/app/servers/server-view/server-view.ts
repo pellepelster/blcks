@@ -54,12 +54,13 @@ export class ServerView {
 
   protected readonly server = inject(ServerStore).server;
 
-  /** The kind and the name, like the heading of every entity view. */
-  protected readonly title = computed(() =>
-    this.translations.format(this.t().servers.view.title, {
-      name: this.server.value()?.name ?? '',
-    }),
-  );
+  /** The kind and the name, like the heading of every entity view; empty until it is read. */
+  protected readonly title = computed(() => {
+    const server = this.server.value();
+    return server
+      ? this.translations.format(this.t().servers.view.title, { name: server.name })
+      : '';
+  });
 
   protected readonly formatMemory = formatMemory;
   protected readonly formatDisk = formatDisk;
@@ -67,6 +68,6 @@ export class ServerView {
   protected readonly tabs = SERVER_TABS;
 
   constructor() {
-    usePageTitle(() => (this.server.value() ? this.title() : ''));
+    usePageTitle(() => this.title());
   }
 }

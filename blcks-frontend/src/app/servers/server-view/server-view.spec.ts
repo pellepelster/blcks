@@ -87,6 +87,16 @@ describe('ServerView', () => {
     expect((harness.fixture.nativeElement as HTMLElement).textContent).toContain(
       'Could not load the server',
     );
+    // the header and the tabs stay, so the reader can still leave through them
+    const chrome = harness.fixture.nativeElement as HTMLElement;
+    expect(chrome.querySelector('.page-subtitle')?.textContent).toContain(
+      'The server one deployment runs on.',
+    );
+    expect(
+      Array.from(chrome.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
+        tab.textContent?.trim(),
+      ),
+    ).toEqual(['SBOM', 'Activity log']);
   });
 
   it('renders the activity log on its own tab', async () => {

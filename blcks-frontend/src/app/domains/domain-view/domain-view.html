@@ -1,24 +1,24 @@
 <div class="page pb-0">
+  <!-- the header and the tabs render whatever the read answered, so a reader whose domain did not
+       load can still leave through the tabs; the summary and the actions wait for it (FRONTEND.md) -->
+  <blcks-page-header
+    [title]="title()"
+    [subtitle]="t().domains.view.subtitle"
+    [help]="t().domains.view.help"
+  >
+    @if (domain.value(); as d) {
+      <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().domains.view.actions">
+        <blcks-domain-delete [domain]="d" />
+      </div>
+    }
+  </blcks-page-header>
+
   <blcks-request-state
     [loading]="domain.loading()"
     [error]="domain.error()"
     [errorText]="t().domains.view.errorText"
   >
     @if (domain.value(); as d) {
-      <blcks-page-header
-        [title]="title()"
-        [subtitle]="t().domains.view.subtitle"
-        [help]="t().domains.view.help"
-      >
-        <div
-          class="btn-group btn-group-sm"
-          role="group"
-          [attr.aria-label]="t().domains.view.actions"
-        >
-          <blcks-domain-delete [domain]="d" />
-        </div>
-      </blcks-page-header>
-
       <blcks-entity-overview-panel
         [name]="d.name"
         [created]="d.created"
@@ -27,11 +27,11 @@
         [statusTone]="d.statusTone"
         [health]="d.health"
       />
-
-      <!-- the tabs match the child routes in domains.routes.ts -->
-      <blcks-tab-nav [tabs]="tabs" />
     }
   </blcks-request-state>
+
+  <!-- the tabs match the child routes in domains.routes.ts -->
+  <blcks-tab-nav [tabs]="tabs" />
 </div>
 
 <router-outlet />

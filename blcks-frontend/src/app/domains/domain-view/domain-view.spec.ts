@@ -94,5 +94,15 @@ describe('DomainView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Could not load the domain');
+    // the header and the tabs stay, so the reader can still leave through them
+    const chrome = harness.fixture.nativeElement as HTMLElement;
+    expect(chrome.querySelector('.page-subtitle')?.textContent).toContain(
+      'This domain points at one service',
+    );
+    expect(
+      Array.from(chrome.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
+        tab.textContent?.trim(),
+      ),
+    ).toEqual(['Configuration', 'Verify']);
   });
 });

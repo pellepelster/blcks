@@ -303,5 +303,15 @@ describe('DeploymentView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Could not load the deployment');
+    // the header and the tabs stay, so the reader can still leave through them
+    const chrome = harness.fixture.nativeElement as HTMLElement;
+    expect(chrome.querySelector('.page-subtitle')?.textContent).toContain(
+      'One version of a service',
+    );
+    expect(
+      Array.from(chrome.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
+        tab.textContent?.trim(),
+      ),
+    ).toEqual(['Logs', 'Activity log']);
   });
 });

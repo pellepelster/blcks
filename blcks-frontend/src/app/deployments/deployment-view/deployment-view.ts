@@ -12,7 +12,7 @@ import {
 } from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 import { DeploymentDelete } from '../deployment-delete/deployment-delete';
-import { deploymentTabsFor } from '../deployment-tabs';
+import { DEPLOYMENT_TABS_OF_EVERY_TYPE, deploymentTabsFor } from '../deployment-tabs';
 
 /**
  * A read-only shell for a deployment, like the domain view: title, the shared
@@ -61,6 +61,15 @@ export class DeploymentView {
         })
       : '';
   });
+
+  /**
+   * What the bar shows: the tabs of the type once the deployment is read, the tabs of every type
+   * when it could not be, and nothing while it loads. The redirect below reads [tabs] alone, so a
+   * failed read never sends a reader off the tab they opened.
+   */
+  protected readonly shownTabs = computed(() =>
+    this.deployment.error() ? DEPLOYMENT_TABS_OF_EVERY_TYPE : this.tabs(),
+  );
 
   /** What this deployment's type carries; the bar draws these and the routes match them all. */
   protected readonly tabs = computed(() => deploymentTabsFor(this.deployment.value()));

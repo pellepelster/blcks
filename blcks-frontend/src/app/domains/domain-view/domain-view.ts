@@ -49,16 +49,17 @@ export class DomainView {
 
   protected readonly domain = inject(DomainStore).domain;
 
-  /** The kind and the name, like the heading of every entity view. */
-  protected readonly title = computed(() =>
-    this.translations.format(this.t().domains.view.title, {
-      name: this.domain.value()?.name ?? '',
-    }),
-  );
+  /** The kind and the name, like the heading of every entity view; empty until it is read. */
+  protected readonly title = computed(() => {
+    const domain = this.domain.value();
+    return domain
+      ? this.translations.format(this.t().domains.view.title, { name: domain.name })
+      : '';
+  });
 
   protected readonly tabs = DOMAIN_TABS;
 
   constructor() {
-    usePageTitle(() => (this.domain.value() ? this.title() : ''));
+    usePageTitle(() => this.title());
   }
 }

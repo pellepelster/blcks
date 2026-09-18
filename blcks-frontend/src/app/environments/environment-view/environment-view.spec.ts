@@ -120,5 +120,15 @@ describe('EnvironmentView', () => {
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
       'Could not load the environment.',
     );
+    // the header and the tabs stay, so the reader can still leave through them
+    const chrome = harness.fixture.nativeElement as HTMLElement;
+    expect(chrome.querySelector('.page-subtitle')?.textContent).toContain(
+      'An environment, with its own servers',
+    );
+    expect(
+      Array.from(chrome.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
+        tab.textContent?.trim(),
+      ),
+    ).toEqual(['Active deployments']);
   });
 });
