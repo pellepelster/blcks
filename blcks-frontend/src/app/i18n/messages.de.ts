@@ -151,11 +151,11 @@ export const de: Messages = {
       },
       service: {
         title: 'Service',
-        text: 'Eine Anwendung, eine statische Website, eine Datenbank oder etwas anderes. Ein Service hat einen Typ und eine versionierte Konfiguration.',
+        text: 'Eine Anwendung, eine statische Website, eine PostgreSQL-Instanz oder etwas anderes. Ein Service hat einen Typ und eine versionierte Konfiguration.',
       },
       serviceType: {
         title: 'Service-Typ',
-        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbanken. Der Typ bestimmt, welche Funktionen wie z. B. Metriken und Logs ein Service hat.',
+        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbankinstanzen. Der Typ bestimmt, welche Funktionen wie z. B. Metriken und Logs ein Service hat.',
       },
       link: {
         title: 'Link',
@@ -444,7 +444,7 @@ export const de: Messages = {
         endpoints: help({
           summary: 'Wie dieses Deployment erreichbar ist.',
           body: [
-            'Eine Datenbank mit Host, Port und Anmeldedaten. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie erreicht werden können.',
+            'Eine PostgreSQL-Instanz antwortet mit Host, Port und Anmeldedaten. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie erreicht werden können.',
           ],
           terms: ['deployment', 'domain'],
         }),
@@ -455,7 +455,7 @@ export const de: Messages = {
           terms: ['deployment', 'server'],
         }),
         backups: help({
-          summary: 'Die Backups der Datenbank dieses Deployments.',
+          summary: 'Die Backups der PostgreSQL-Instanz dieses Deployments.',
           body: ['Das erste Backup entsteht am Ende des Deployments, spätere nach Zeitplan.'],
           terms: ['deployment', 'environment'],
         }),
@@ -635,13 +635,13 @@ export const de: Messages = {
   postgresql: {
     list: {
       subtitle:
-        'Ihre PostgreSQL-Datenbanken. Erstellen Sie eine verwaltete Datenbank und rollen Sie sie dann in ein Environment aus. Solidblocks kümmert sich um den Server, die Backups und die Updates.',
-      errorText: 'Die PostgreSQL-Datenbanken konnten nicht geladen werden.',
-      emptyText: 'Noch keine PostgreSQL-Datenbanken. Erstellen Sie Ihre erste.',
+        'Ihre PostgreSQL-Instanzen. Erstellen Sie eine und rollen Sie sie dann in ein Environment aus. Solidblocks kümmert sich um den Server, die Backups und die Updates.',
+      errorText: 'Die PostgreSQL-Instanzen konnten nicht geladen werden.',
+      emptyText: 'Noch keine PostgreSQL-Instanzen. Erstellen Sie Ihre erste.',
       action: 'Service erstellen',
     },
     view: {
-      errorText: 'Die PostgreSQL-Datenbank konnte nicht geladen werden.',
+      errorText: 'Die PostgreSQL-Instanz konnte nicht geladen werden.',
     },
     backups: {
       errorText: 'Die Backups konnten nicht geladen werden.',
@@ -880,13 +880,13 @@ export const de: Messages = {
     list: {
       title: 'Services',
       subtitle:
-        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine Datenbank. Erstellen Sie hier einen Service und rollen Sie ihn dann in ein Environment aus, um ihn online zu bringen.',
+        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine PostgreSQL-Instanz. Erstellen Sie hier einen Service und rollen Sie ihn dann in ein Environment aus, um ihn online zu bringen.',
       errorText: 'Die Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
       action: 'Service erstellen',
     },
     listOverview: {
-      subtitle: 'was Sie betreiben: Anwendungen, statische Websites und Datenbanken',
+      subtitle: 'was Sie betreiben: Anwendungen, statische Websites und PostgreSQL-Instanzen',
       count: plural({ one: '{count} verwalteter Service', other: '{count} verwaltete Services' }),
     },
     wizard: {
@@ -962,7 +962,7 @@ export const de: Messages = {
         },
       },
       'postgresql-standalone': {
-        create: { description: 'Verwaltete PostgreSQL-Datenbanken, Backups inklusive' },
+        create: { description: 'Verwaltete PostgreSQL-Instanzen, Backups inklusive' },
         steps: {
           general: { title: 'Allgemein' },
           instance: {
@@ -1119,7 +1119,7 @@ export const de: Messages = {
           'Ein Service ist der Workload, den Sie betreiben. Seine Konfiguration ist versioniert, und jedes Environment führt eine Version davon aus.',
         body: [
           'Bearbeiten ändert die Konfiguration und speichert sie als neue Version; Änderungen gelten erst, wenn Sie diese Version ausrollen. Ausrollen bringt eine Version in ein Environment.',
-          'Die Tabs hängen vom Service-Typ ab: Eine Website zeigt die Zugriffe, eine Datenbank hat Backups, ein Service auf eigenem Server hat Logs und einen Tunnel.',
+          'Die Tabs hängen vom Service-Typ ab: Eine Website zeigt die Zugriffe, eine PostgreSQL-Instanz hat Backups, ein Service auf eigenem Server hat Logs und einen Tunnel.',
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
       }),
@@ -1142,7 +1142,7 @@ export const de: Messages = {
         endpoints: help({
           summary: 'Wo dieser Service im ausgewählten Environment erreichbar ist.',
           body: [
-            'Eine Datenbank zeigt Host, Port und Anmeldedaten. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie erreicht werden können. Ein Service, der noch nirgends läuft, hat keine Endpunkte.',
+            'Eine PostgreSQL-Instanz zeigt Host, Port und Anmeldedaten. Eine Anwendung und eine Website antworten mit den Adressen, unter denen sie erreicht werden können. Ein Service, der noch nirgends läuft, hat keine Endpunkte.',
           ],
           terms: ['environment', 'domain'],
         }),
@@ -1171,7 +1171,7 @@ export const de: Messages = {
           terms: ['server', 'environment'],
         }),
         backups: help({
-          summary: 'Die Backups, die diese Datenbank erzeugt hat.',
+          summary: 'Die Backups, die diese PostgreSQL-Instanz erzeugt hat.',
           body: [
             'Das erste Backup entsteht am Ende eines Deployments, spätere nach Zeitplan. Ein Backup gehört zu dem Environment, in dem es entstand, deshalb ändert sich die Liste mit dem ausgewählten Environment.',
           ],

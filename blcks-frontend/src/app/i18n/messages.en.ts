@@ -192,11 +192,11 @@ export const en = {
       },
       service: {
         title: 'Service',
-        text: 'What you run: an application, a static website, a database or anything else. A service has a type and a versioned configuration.',
+        text: 'What you run: an application, a static website, a PostgreSQL instance or anything else. A service has a type and a versioned configuration.',
       },
       serviceType: {
         title: 'Service type',
-        text: 'The kind of a service: Pages for static websites, Java Spring for Spring Boot applications, PostgreSQL for databases. The type decides which features a service has.',
+        text: 'The kind of a service: Pages for static websites, Java Spring for Spring Boot applications, PostgreSQL for database instances. The type decides which features a service has.',
       },
       link: {
         title: 'Link',
@@ -512,7 +512,7 @@ export const en = {
         endpoints: help({
           summary: 'How this deployment can be reached.',
           body: [
-            'A database answers with a host, a port and an account. An application and a website answer with the addresses they are served on.',
+            'A PostgreSQL instance answers with a host, a port and an account. An application and a website answer with the addresses they are served on.',
           ],
           terms: ['deployment', 'domain'],
         }),
@@ -522,7 +522,7 @@ export const en = {
           terms: ['deployment', 'server'],
         }),
         backups: help({
-          summary: 'The backups of the database of this deployment.',
+          summary: 'The backups of the PostgreSQL instance of this deployment.',
           body: [
             'The first backup is taken at the end of the deployment, later ones on a schedule.',
           ],
@@ -699,13 +699,13 @@ export const en = {
   postgresql: {
     list: {
       subtitle:
-        'Your PostgreSQL databases. Create one to get a managed database, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
-      errorText: 'Could not load PostgreSQL databases.',
-      emptyText: 'No PostgreSQL databases yet. Create your first one.',
+        'Your PostgreSQL instances. Create one, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
+      errorText: 'Could not load the PostgreSQL instances.',
+      emptyText: 'No PostgreSQL instances yet. Create your first one.',
       action: 'Create service',
     },
     view: {
-      errorText: 'Could not load the PostgreSQL database.',
+      errorText: 'Could not load the PostgreSQL instance.',
     },
     backups: {
       errorText: 'Could not load the backups.',
@@ -962,13 +962,13 @@ export const en = {
     list: {
       title: 'Services',
       subtitle:
-        'A service describes what you want to run: an application, a static website or a database. It has no server and no address of its own yet. Create a service here, then deploy it into an environment to bring it online.',
+        'A service describes what you want to run: an application, a static website or a PostgreSQL instance. It has no server and no address of its own yet. Create a service here, then deploy it into an environment to bring it online.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
       action: 'Create service',
     },
     listOverview: {
-      subtitle: 'what you run: applications, static websites and databases',
+      subtitle: 'what you run: applications, static websites and PostgreSQL instances',
       count: plural({ one: '{count} managed service', other: '{count} managed services' }),
     },
     wizard: {
@@ -1106,7 +1106,7 @@ export const en = {
           'A service is the workload you run. Its configuration is versioned, and each environment runs one version of it.',
         body: [
           'Edit changes the configuration and saves it as a new version; changes are not live until you deploy that version. Deploy rolls a version out into one environment.',
-          'The tabs depend on the service type: a website is published, a database has backups, a service on a server of its own has logs and a tunnel. A tab that reads one environment asks you to select it at the top.',
+          'The tabs depend on the service type: a website is published, a PostgreSQL instance has backups, a service on a server of its own has logs and a tunnel. A tab that reads one environment asks you to select it at the top.',
           'The older version button opens the page of the version before this one.',
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
@@ -1130,7 +1130,7 @@ export const en = {
         endpoints: help({
           summary: 'Where this service is reached in the selected environment.',
           body: [
-            'A database answers with a host, a port and an account. An application and a website answer with the addresses they are served on. A service that runs nowhere yet has no endpoints.',
+            'A PostgreSQL instance answers with a host, a port and an account. An application and a website answer with the addresses they are served on. A service that runs nowhere yet has no endpoints.',
           ],
           terms: ['environment', 'domain'],
         }),
@@ -1158,7 +1158,8 @@ export const en = {
           terms: ['server', 'environment'],
         }),
         backups: help({
-          summary: 'The backups this database wrote into the bucket of the selected environment.',
+          summary:
+            'The backups this PostgreSQL instance wrote into the bucket of the selected environment.',
           body: [
             'The first backup is taken at the end of a deployment, later ones on a schedule. A backup belongs to the environment it was taken in, so the list changes with the selected environment.',
           ],
