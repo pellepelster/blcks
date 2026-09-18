@@ -332,7 +332,7 @@ export const en = {
   },
   welcome: {
     dialog: {
-      title: 'Welcome to blcks',
+      title: 'Welcome to Solidblocks',
       doNotShowAgain: 'Do not show again',
     },
   },

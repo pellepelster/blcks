@@ -36,7 +36,7 @@ func newAuthCommand(opts *options) *cobra.Command {
 func newLoginCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "login",
-		Short: "Sign in to blcks",
+		Short: "Sign in to Solidblocks",
 		Long: "Signs in with the device authorization flow: blcks-cli prints a url and a code on\n" +
 			"stderr, you approve it in a browser on any machine, and the session is stored\n" +
 			"for this machine and this installation. Needs a person at a browser: it cannot\n" +

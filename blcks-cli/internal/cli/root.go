@@ -197,13 +197,13 @@ func newRoot() (*cobra.Command, *options) {
 
 	root := &cobra.Command{
 		Use:   "blcks-cli",
-		Short: "Read, roll out and reach the services of a blcks tenant",
+		Short: "Read, roll out and reach the services of a Solidblocks tenant",
 		Long: "blcks-cli reads what a tenant has, rolls a service out, and opens a local port that\n" +
 			"reaches a service running on its own machine, through a wireguard tunnel this\n" +
 			"process runs itself. No root, and no network interface on this machine.\n\n" +
 			"Every command but `auth login` and `version` needs a session: run `blcks-cli auth\n" +
 			"login` once per machine and installation. `auth whoami` says whether there is one.\n" +
-			"Run `blcks <command> --help` for what one command does, its flags and examples.\n\n" +
+			"Run `blcks-cli <command> --help` for what one command does, its flags and examples.\n\n" +
 			"What a command answers goes to stdout, and everything else - notes, progress,\n" +
 			"warnings, errors - to stderr, so any command can be piped into another. Use\n" +
 			"--format json to have a program read the answer: a list is a json array, one\n" +

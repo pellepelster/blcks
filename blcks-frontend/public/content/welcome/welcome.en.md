@@ -1,11 +1,11 @@
-# Welcome to blcks
+# Welcome to Solidblocks
 
-blcks runs your services for you. You tell us what to run, and we operate the servers, backups and
+Solidblocks runs your services for you. You tell us what to run, and we operate the servers, backups and
 updates.
 
 ## Start in three steps
 
-New to blcks? The [tutorial](/tutorial) shows each step with an example application and a database.
+New to Solidblocks? The [tutorial](/tutorial) shows each step with an example application and a database.
 
 1. **Create a service.** Select a type: a static website (**Pages**), a **Java Spring** application
    or a managed **PostgreSQL** database.
