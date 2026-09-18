@@ -733,8 +733,8 @@ export const en = {
         label: 'Backup',
         started: 'Started',
         finished: 'Finished',
-        size: 'Database',
-        repository: 'Stored',
+        size: 'Database size',
+        repository: 'Stored size',
       },
     },
     endpoints: {

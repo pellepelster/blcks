@@ -662,8 +662,8 @@ export const de: Messages = {
         label: 'Backup',
         started: 'Gestartet',
         finished: 'Beendet',
-        size: 'Datenbank',
-        repository: 'Gespeichert',
+        size: 'Datenbankgröße',
+        repository: 'Gespeicherte Größe',
       },
     },
     endpoints: {
