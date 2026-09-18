@@ -245,7 +245,7 @@ class ServiceService(
 
         val environmentEntity =
             environmentService.get(environment, permissions)
-                ?: refuse(ErrorCodes.UNKNOWN_ENVIRONMENT, "environment '${environment.uuid}' is not one of this account's")
+                ?: refuse(ErrorCodes.UNKNOWN_ENVIRONMENT, "the selected environment is not one of the environments of this account")
 
         val serviceEnvironment =
             deploymentService.serviceEnvironment(id, environment, permissions)

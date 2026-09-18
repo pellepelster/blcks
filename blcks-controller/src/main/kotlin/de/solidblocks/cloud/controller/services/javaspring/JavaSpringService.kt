@@ -671,7 +671,12 @@ class JavaSpringService(
                 .eachCount()
                 .filterValues { it > 1 }
                 .keys
-                .map { ErrorMessage(ErrorCodes.DUPLICATE_VALUE, linksOption.attribute, "service ${it.uuid} is linked more than once") }
+                .map { target ->
+                    // named where the service is found; the reader picked it by its name, not by its id
+                    val name = serviceService.get(target, permissions)?.name?.name
+                    val service = if (name != null) "service '$name'" else "the selected service"
+                    ErrorMessage(ErrorCodes.DUPLICATE_VALUE, linksOption.attribute, "$service is linked more than once")
+                }
 
         val unresolvable =
             links.flatMap { link ->
@@ -682,7 +687,11 @@ class JavaSpringService(
                             ErrorMessage(
                                 ErrorCodes.INVALID_LINK,
                                 linksOption.attribute,
-                                "${link.target.uuid} is not a service that can be linked",
+                                if (target == null) {
+                                    "the selected service does not exist in this account"
+                                } else {
+                                    "service '${target.name.name}' is of a type that cannot be linked"
+                                },
                             ),
                         )
                     target.id == existing.id ->
@@ -807,7 +816,7 @@ class JavaSpringService(
 
         if (artifact == null || artifact.scope != existing.id || artifact.type != ArtifactType.JavaSpringJar) {
             return listOf(
-                ErrorMessage(ErrorCodes.UNKNOWN_ARTIFACT, artifactOption.attribute, "'${selected.uuid}' is not a jar of this service"),
+                ErrorMessage(ErrorCodes.UNKNOWN_ARTIFACT, artifactOption.attribute, "the selected file is not a jar of this service"),
             )
         }
 
