@@ -119,7 +119,7 @@ describe('WelcomeDialog', () => {
     const fixture = await create('en');
     await answer(fixture, '/content/welcome/welcome.en.md', '# Welcome');
 
-    (element(fixture).querySelector('.modal-footer .btn-secondary') as HTMLButtonElement).click();
+    (element(fixture).querySelector('.modal-footer .btn-primary') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(element(fixture).querySelector('.modal')).toBeNull();
@@ -132,7 +132,7 @@ describe('WelcomeDialog', () => {
     const fixture = await create('en');
     await answer(fixture, '/content/welcome/welcome.en.md', '# Welcome');
 
-    (element(fixture).querySelector('.modal-footer .btn-primary') as HTMLButtonElement).click();
+    (element(fixture).querySelector('.modal-footer .btn-secondary') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(element(fixture).querySelector('.modal')).toBeNull();

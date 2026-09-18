@@ -5,11 +5,12 @@
       <blcks-markdown-view [html]="content.html" (linkFollowed)="close()" />
 
       <ng-container ngProjectAs="[footer]">
-        <button type="button" class="btn btn-secondary" (click)="close()">
-          {{ t().common.close }}
-        </button>
-        <button type="button" class="btn btn-primary" (click)="doNotShowAgain()">
+        <!-- close is what a reader does most, so it is the primary action -->
+        <button type="button" class="btn btn-secondary" (click)="doNotShowAgain()">
           {{ t().welcome.dialog.doNotShowAgain }}
+        </button>
+        <button type="button" class="btn btn-primary" (click)="close()">
+          {{ t().common.close }}
         </button>
       </ng-container>
     </blcks-modal>
