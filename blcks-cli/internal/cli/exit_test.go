@@ -182,7 +182,7 @@ func TestWhoamiAnswersTheSessionInTextAndJSON(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("want nothing on stderr, got %q", stderr)
 	}
-	for _, want := range []string{"environment  under-test", "user         pelle", "tenant       acme", "config       "} {
+	for _, want := range []string{"environment  under-test", "user         pelle", "account      acme", "config       "} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("want %q in the text form, got:\n%s", want, stdout)
 		}

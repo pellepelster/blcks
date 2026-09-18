@@ -58,8 +58,8 @@ type serviceListOptions struct {
 func newServicesCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "services",
-		Short: "Read the services of this tenant, and roll one out",
-		Long: "Reads the services of the tenant and rolls one out into an environment. A\n" +
+		Short: "Read the services of this account, and roll one out",
+		Long: "Reads the services of the account and rolls one out into an environment. A\n" +
 			"service is made and configured in the console; the CLI reads it, uploads what\n" +
 			"a java-spring service runs (`java-spring upload-artifact`), and rolls it out\n" +
 			"(`deploy`). `connect` reaches it once it runs.",
@@ -76,8 +76,8 @@ func newServiceListCommand(opts *options) *cobra.Command {
 
 	command := &cobra.Command{
 		Use:   "list",
-		Short: "List the services of this tenant",
-		Long: "Lists every service of the tenant, one row each: name, resource id, type,\n" +
+		Short: "List the services of this account",
+		Long: "Lists every service of the account, one row each: name, resource id, type,\n" +
 			"status and health. --type keeps only one service type. In json it is an array\n" +
 			"of service objects, each with the status per environment it runs in.",
 		Example: "  blcks-cli services list\n" +
@@ -110,7 +110,7 @@ func newServiceGetCommand(opts *options) *cobra.Command {
 		Use:   "get",
 		Short: "Show one service",
 		Long: "Shows one service, named by --name or --resource-id, one of the two, with one\n" +
-			"line per environment it runs in. Exit code 4 when the tenant has none by that\n" +
+			"line per environment it runs in. Exit code 4 when the account has none by that\n" +
 			"name, with the names it has.",
 		Example: "  blcks-cli services get --name app\n" +
 			"  blcks-cli services get --resource-id ph7k2m4x9q1c --format json",

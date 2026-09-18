@@ -45,9 +45,9 @@ func artifactFields(item *api.ArtifactResponse) []output.Field {
 func newJavaSpringCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "java-spring",
-		Short: "Act on the java-spring services of this tenant",
+		Short: "Act on the java-spring services of this account",
 		Long: "Acts on services of type java-spring: the ones that run a jar or a\n" +
-			"distribution the tenant uploads. `services list --type java-spring` says\n" +
+			"distribution the account uploads. `services list --type java-spring` says\n" +
 			"which those are.",
 		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app",
 	}
@@ -79,7 +79,7 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 			"happened and the progress bar go to stderr; the bar is drawn only on a\n" +
 			"terminal, and --no-progress turns it off there too. Exit code 1 when the\n" +
 			"service is not of type java-spring or the file cannot be read, 4 when the\n" +
-			"tenant has no service by that name.",
+			"account has no service by that name.",
 		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app\n" +
 			"  blcks-cli java-spring upload-artifact app.jar --name app --format json | jq -r .generation\n" +
 			"  blcks-cli java-spring upload-artifact app.jar --name app && blcks-cli services deploy --service-name app --env-name default",

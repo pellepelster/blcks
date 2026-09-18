@@ -28,7 +28,7 @@ func newServerTypesCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "server-types",
 		Short: "Read the server types a deployment can be put on",
-		Long: "Reads the kinds of machine this tenant may deploy onto. The name is what\n" +
+		Long: "Reads the kinds of machine this account may deploy onto. The name is what\n" +
 			"`services deploy --server-type` takes, on the first rollout of a service into\n" +
 			"an environment.",
 		Example: "  blcks-cli server-types list\n" +
@@ -42,7 +42,7 @@ func newServerTypeListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List the server types a deployment can be put on",
-		Long: "Lists what this tenant may deploy onto, one row per server type, grouped by\n" +
+		Long: "Lists what this account may deploy onto, one row per server type, grouped by\n" +
 			"nothing: the provider is a column, because a name is unique across all of them.\n\n" +
 			"The name is what `services deploy --server-type` takes. In json it is an array\n" +
 			"of server type objects.",

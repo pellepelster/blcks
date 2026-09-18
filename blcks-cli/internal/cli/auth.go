@@ -167,7 +167,7 @@ func (a whoamiAnswer) fields() []output.Field {
 		{Label: "environment", Value: a.Environment},
 		{Label: "api", Value: a.API},
 		{Label: "user", Value: output.TextOr(a.User)},
-		{Label: "tenant", Value: output.TextOr(a.Tenant)},
+		{Label: "account", Value: output.TextOr(a.Tenant)},
 		{Label: "config", Value: a.Config},
 	}
 }
@@ -176,7 +176,7 @@ func newWhoamiCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "whoami",
 		Short: "Show who this machine is signed in as",
-		Long: "Answers the installation this session is for, the user and the tenant the\n" +
+		Long: "Answers the installation this session is for, the user and the account the\n" +
 			"backend knows it as, and where the session is kept. It is the check that a\n" +
 			"session exists before other commands are run: without one it fails with exit\n" +
 			"code 3, and `blcks-cli auth login` is what makes one.",

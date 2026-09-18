@@ -110,7 +110,7 @@ class EnvironmentService(
         ErrorMessage(
             ErrorCodes.LIMIT_REACHED,
             "",
-            "an organization can have at most ${limits.environmentsPerTenant} environments, " +
+            "an account can have at most ${limits.environmentsPerTenant} environments, " +
                 "delete one before you add another",
         )
 

@@ -77,7 +77,8 @@ class TenantEntityReference(
     HasEntityStatus<TenantStatus> {
     override val statusType get() = TenantStatus::class
 
-    override fun logText() = "tenant '${name.name}'"
+    /** "account": the word a tenant reads for itself, see doc/GLOSSARY.md. */
+    override fun logText() = "account '${name.name}'"
 }
 
 class ResourceGroupEntityReference(

@@ -151,7 +151,7 @@ class PagesService(
                             ErrorMessage(
                                 ErrorCodes.UNKNOWN_DOMAIN,
                                 domainsOption.attribute,
-                                "'${assignment.domain.uuid}' is not one of the tenant's domains",
+                                "'${assignment.domain.uuid}' is not one of the domains of this account",
                             ),
                         )
 
@@ -180,7 +180,7 @@ class PagesService(
                             ErrorMessage(
                                 ErrorCodes.UNKNOWN_ENVIRONMENT,
                                 domainsOption.attribute,
-                                "'${assignment.environment.uuid}' is not one of the tenant's environments",
+                                "'${assignment.environment.uuid}' is not one of the environments of this account",
                             ),
                         )
                     }

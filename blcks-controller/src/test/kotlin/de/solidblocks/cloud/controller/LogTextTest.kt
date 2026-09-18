@@ -204,7 +204,7 @@ class LogTextTest {
 
     @Test
     fun `TenantEntity names itself by its name`() {
-        TENANT shouldBeAndPrint "tenant 'acme'"
+        TENANT shouldBeAndPrint "account 'acme'"
     }
 
     @Test
@@ -279,7 +279,7 @@ class LogTextTest {
 
     @Test
     fun `TenantEntityReference reads like its entity`() {
-        TENANT_REFERENCE shouldBeAndPrint "tenant 'acme'"
+        TENANT_REFERENCE shouldBeAndPrint "account 'acme'"
     }
 
     @Test

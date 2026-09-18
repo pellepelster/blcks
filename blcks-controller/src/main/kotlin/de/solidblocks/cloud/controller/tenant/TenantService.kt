@@ -76,7 +76,7 @@ class TenantService(
                 listOf(ErrorMessage(ErrorCodes.NAME_RESERVED, "name", "a name that starts with '$RESERVED_NAME_PREFIX' is not available"))
 
             repository.list(adminPermissions()).any { it.name.name.sharesBucketNamespaceWith(name) } ->
-                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this name is too close to the name of an existing organization"))
+                listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this name is too close to the name of an existing account"))
 
             else -> emptyList()
         }

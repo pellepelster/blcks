@@ -84,7 +84,7 @@ type deploymentSelector struct {
 func newDeploymentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "deployments",
-		Short: "Read the deployments of this tenant",
+		Short: "Read the deployments of this account",
 		Long: "Reads the rollouts: each is one version of one service in one environment,\n" +
 			"with the status of the machine it went onto. `services deploy` makes one;\n" +
 			"`deployments get` is what says whether it is running.",
@@ -100,7 +100,7 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 
 	command := &cobra.Command{
 		Use:   "list",
-		Short: "List the deployments of this tenant",
+		Short: "List the deployments of this account",
 		Long: "Lists every rollout, newest first: the history, superseded rollouts included.\n" +
 			"Pass --active to keep only what each service runs now, and --service-name or\n" +
 			"--env-name (or their --*-resource-id forms) to keep one service or one\n" +

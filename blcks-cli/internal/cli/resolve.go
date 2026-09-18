@@ -109,7 +109,7 @@ func find[T any](kind string, items []T, want selector, identify func(T) identit
 	}
 
 	if len(known) == 0 {
-		return none, notFound("no %s with %s, and this tenant has none", kind, want)
+		return none, notFound("no %s with %s, and this account has none", kind, want)
 	}
 	return none, notFound("no %s with %s, available: %s", kind, want, strings.Join(known, ", "))
 }
