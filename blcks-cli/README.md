@@ -113,7 +113,7 @@ The exit code says what kind of thing went wrong. The message on stderr says whi
 | `0`       | The command did what you asked, or you ended a `connect` with ctrl-c.            |
 | `1`       | The command failed: the backend refused, the network, a file.                     |
 | `2`       | The command line was wrong: an unknown command, flag or argument, a flag without its pair, or a bad `--format` or `$BLCKS_ENV`. |
-| `3`       | This machine is not signed in, or the session expired. Run `blcks-cli auth login`.   |
+| `3`       | This machine is not logged in, or the session expired. Run `blcks-cli auth login`.   |
 | `4`       | The account has nothing with that name: no such service, environment, domain, deployment or server type. |
 
 In the `text` format, an error is one line on stderr that starts with `error:`. In the
@@ -188,13 +188,13 @@ It is a variable rather than a flag on purpose. `connect --environment` already 
 environment a service runs in, and one word for two things is how somebody ends up
 tunnelling into the wrong installation.
 
-| `$BLCKS_ENV`                   | API                       | Sign-in                |
+| `$BLCKS_ENV`                   | API                       | Login                  |
 | ------------------------------ | ------------------------- | ---------------------- |
 | nothing, or `prod`             | `https://api.blcks.de`    | `https://idp.blcks.de` |
 | `test`                         | `https://api.blcks-test.de` | `https://idp.blcks-test.de` |
 | `local`                        | `http://localhost:8080`   | `http://localhost:8081` |
 
-Sessions are kept per installation, so signing in to more than one is not signing out of
+Sessions are kept per installation, so logging in to more than one is not logging out of
 the others.
 
 `mise run dev:cli:run -- <arguments>` sets `BLCKS_ENV=local` for you.

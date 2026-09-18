@@ -186,7 +186,7 @@ func AwaitToken(ctx context.Context, cfg Config, endpoints Endpoints, authorizat
 		case "expired_token":
 			return Token{}, fmt.Errorf("the code expired before it was approved, run `blcks-cli auth login` again")
 		case "access_denied":
-			return Token{}, fmt.Errorf("the sign-in was denied")
+			return Token{}, fmt.Errorf("the login was denied")
 		default:
 			return Token{}, oauthErr
 		}

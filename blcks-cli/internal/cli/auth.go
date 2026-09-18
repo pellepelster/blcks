@@ -21,7 +21,7 @@ var nowFunc = time.Now
 func newAuthCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "auth",
-		Short: "Sign in, sign out, and read the stored session",
+		Short: "Log in, log out, and read the stored session",
 		Long: "Acts on the session this machine keeps per installation, in ~/.config/blcks.\n" +
 			"Every other command but `version` needs one; `login` makes it, `whoami` checks\n" +
 			"it, and `logout` ends it.",
@@ -36,13 +36,13 @@ func newAuthCommand(opts *options) *cobra.Command {
 func newLoginCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "login",
-		Short: "Sign in to Solidblocks",
-		Long: "Signs in with the device authorization flow: blcks-cli prints a url and a code on\n" +
+		Short: "Log in to Solidblocks",
+		Long: "Logs in with the device authorization flow: blcks-cli prints a url and a code on\n" +
 			"stderr, you approve it in a browser on any machine, and the session is stored\n" +
 			"for this machine and this installation. Needs a person at a browser: it cannot\n" +
-			"be done from a script alone, and it waits until the sign-in is approved.\n\n" +
+			"be done from a script alone, and it waits until the login is approved.\n\n" +
 			"It answers nothing on stdout. Exit code 0 means there is a session now.\n" +
-			"Signing in again replaces the session; the device key is kept.",
+			"Logging in again replaces the session; the device key is kept.",
 		Example: "  blcks-cli auth login\n" +
 			"  BLCKS_ENV=test blcks-cli auth login",
 		Args: cobra.NoArgs,
@@ -77,9 +77,9 @@ func newLoginCommand(opts *options) *cobra.Command {
 				// does not have to show it either - keycloak sends the url straight to the
 				// sign-in page. The code is still printed, because it is what to type if the
 				// url is opened without its query, and what identifies the request.
-				fmt.Fprintf(messages, "and approve the sign-in, entering the code %s if you are asked for it\n", authorization.UserCode)
+				fmt.Fprintf(messages, "and approve the login, entering the code %s if you are asked for it\n", authorization.UserCode)
 			}
-			fmt.Fprintln(messages, "waiting for the sign-in to be approved...")
+			fmt.Fprintln(messages, "waiting for the login to be approved...")
 
 			token, err := auth.AwaitToken(ctx, authConfig, endpoints, authorization)
 			if err != nil {
@@ -94,7 +94,7 @@ func newLoginCommand(opts *options) *cobra.Command {
 				return err
 			}
 
-			fmt.Fprintf(messages, "signed in to %s (%s)\n", session.environment.Name, session.apiURL())
+			fmt.Fprintf(messages, "logged in to %s (%s)\n", session.environment.Name, session.apiURL())
 			return nil
 		},
 	}
@@ -136,7 +136,7 @@ func newLogoutCommand(opts *options) *cobra.Command {
 			if err := session.dir.DeleteToken(session.apiURL()); err != nil {
 				return err
 			}
-			fmt.Fprintf(messages, "signed out of %s\n", session.environment.Name)
+			fmt.Fprintf(messages, "logged out of %s\n", session.environment.Name)
 			return nil
 		},
 	}
@@ -175,7 +175,7 @@ func (a whoamiAnswer) fields() []output.Field {
 func newWhoamiCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "whoami",
-		Short: "Show who this machine is signed in as",
+		Short: "Show who this machine is logged in as",
 		Long: "Answers the installation this session is for, the user and the account the\n" +
 			"backend knows it as, and where the session is kept. It is the check that a\n" +
 			"session exists before other commands are run: without one it fails with exit\n" +
@@ -199,7 +199,7 @@ func newWhoamiCommand(opts *options) *cobra.Command {
 
 			if !response.Authenticated {
 				return &client.AuthError{
-					Message: fmt.Sprintf("not signed in to %s, run `blcks-cli auth login`", session.environment.Name),
+					Message: fmt.Sprintf("not logged in to %s, run `blcks-cli auth login`", session.environment.Name),
 				}
 			}
 

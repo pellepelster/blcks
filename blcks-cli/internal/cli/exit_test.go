@@ -49,7 +49,7 @@ func TestEveryCommandExplainsItselfWithAnExample(t *testing.T) {
 func TestTheRootHelpStatesTheExitCodes(t *testing.T) {
 	long := newRootCommand().Long
 
-	for _, want := range []string{"exit code", "0  done", "1  failed", "2  usage", "3  not signed in", "4  nothing"} {
+	for _, want := range []string{"exit code", "0  done", "1  failed", "2  usage", "3  not logged in", "4  nothing"} {
 		if !strings.Contains(long, want) {
 			t.Errorf("the root help should say %q, got:\n%s", want, long)
 		}

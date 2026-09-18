@@ -133,7 +133,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 			// A [client.AuthError] rather than any error: this runs inside the bearer
 			// transport, and net/http would otherwise wrap it in the request url.
 			return "", &client.AuthError{
-				Message: fmt.Sprintf("not signed in to %s, run `blcks-cli auth login`", s.environment.Name),
+				Message: fmt.Sprintf("not logged in to %s, run `blcks-cli auth login`", s.environment.Name),
 			}
 		}
 		if !token.Expired() {
@@ -213,7 +213,7 @@ func newRoot() (*cobra.Command, *options) {
 			"  0  done, or a forward ended with ctrl-c\n" +
 			"  1  failed: the backend refused, the network, a file\n" +
 			"  2  usage: unknown command, flag or argument, or a bad --format or " + EnvironmentVariable + "\n" +
-			"  3  not signed in, or the session expired: run `blcks-cli auth login`\n" +
+			"  3  not logged in, or the session expired: run `blcks-cli auth login`\n" +
 			"  4  nothing named what was asked for: no such service, environment, domain,\n" +
 			"     deployment or server type\n\n" +
 			"Set " + EnvironmentVariable + " to reach an installation other than " + environment.Default +
