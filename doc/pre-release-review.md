@@ -1,8 +1,9 @@
-# Release review findings
+# Pre-release review
 
 Open findings from the release review of 2026-09-18. The review looked at the
 consistency of the user interface, at the wording and at the texts of everything
-that a tenant sees. Remove an item when it is fixed.
+that a tenant sees. Remove an item when it is fixed. The section
+[Details](#details) holds the lines and the suggested texts.
 
 ## How the review was done
 
@@ -308,3 +309,310 @@ No PII was found in a message or in an activity log line.
   screen, and the home page has three.
 - `domains/domain-list-overview` and `servers/server-list-overview` are used
   nowhere.
+
+## Details
+
+The sections above give each finding one time. This section holds the details
+that a fix needs: the lines, the present text and the suggested text.
+
+### German catalog: term table
+
+| English | German | Where it differs |
+| --- | --- | --- |
+| service, service type | Service, Service-Typ | - |
+| deployment | Deployment | - |
+| to deploy | ausrollen | `:637` "wird noch erstellt" |
+| environment | Environment | `:907` uses it for the environment variables |
+| server, machine | Server | `:853` uses it for the computer of the tenant |
+| your computer | Rechner | `:831` and `:1135` are correct |
+| connect device | Gerät | - |
+| DNS record | Eintrag | - |
+| endpoint | Endpunkt | - |
+| link, to link | Link, verlinken | `:162` "Verbindung" |
+| takeout, export | Export | - |
+| secret, to rotate | Secret, rotieren | - |
+| credentials | Zugangsdaten | `:438`, `:1129` "Anmeldedaten"; `:1076` "Secrets" |
+| publish key | Publish-Key | `:758` "Secret Key" |
+| artifact | Anwendungsarchiv | `wuphf.de.md:16` "Artefakt" |
+| account | Konto | - |
+| create | erstellen | "erzeugen" at `:228`, `:537`, `:555`, `:593`, `welcome.de.md:10`, tutorial headings |
+| activity log | Protokoll | - |
+| severity | Level | `:257`; `:474` uses "Level" for the log level |
+| health | Verfügbarkeit | verfügbar, nicht verfügbar, nicht geprüft, unbekannt |
+| status values | ruhend, in Arbeit, ausstehend, wartet auf Server, Fehler | `:194` explains them in English |
+| window | Zeitfenster | `:690-717` "Zeitraum" |
+| console | Console | `:340`; "Konsole" is German |
+
+### German catalog: suggested texts
+
+- `:584` - "Der Name wird wieder frei, und danach kann ihn ein anderes Konto
+  hinzufügen. Fügen Sie die Domain erneut hinzu, um sie zurückzubekommen, sofern
+  der Name noch frei ist."
+- `:853` - "Noch keine Geräte. Das erste `blcks-cli connect` registriert den
+  Rechner, auf dem es läuft, als Gerät." The template shows this text as plain
+  text in the two languages, so the reader sees the backticks.
+- `:1084` - "Die Secrets von {environment} wurden rotiert. Version {version}
+  enthält sie."
+- `:857` - add "Sobald jeder Server aktualisiert wurde, kann es sich nicht mehr
+  mit Ihren Services verbinden."
+- `:1092` - "Das entfernt den Service aus Ihrem Konto. Das ist nur möglich, wenn
+  kein Deployment des Services mehr läuft oder gerade gelöscht wird und seine
+  Server entfernt sind."
+- `:639` - add the next step, for example "Wenden Sie sich an den Support."
+- `:1101-1107` - the body has 2 paragraphs and the English body has 3. `:1106`
+  says "Eine Website zeigt die Zugriffe" where the English text says "a website
+  is published". The paragraph about the older version button is not there.
+- `:42`, `:193` - "Provisioner-Status".
+- `:443` - "Erreichen Sie den Server dieses Deployments von Ihrem eigenen
+  Rechner aus mit blcks-cli."
+- `:592` - the title "Status" where the English title is "Verification" and the
+  tab is "Prüfen". Fix: "Prüfung".
+- `:833` - "Führen Sie diesen Befehl aus" is long for the title of a terminal
+  bar. Fix: "Befehl".
+- `:1209` - "{label} konnten nicht ..." is wrong for a label in the singular.
+- `:929` "Log-Level", `:968` "Objektspeicher", `:1191` "Steuerelement", `:325`
+  "Ressourcen-ID", `:257` "Schweregrad".
+
+### German catalog: lines that are shorter than the English text
+
+- "newest first" is not there: `:253`, `:268`, `:272`, `:275`, `:460`, `:806`,
+  `:1173`.
+- A sentence or a clause is not there: `:253`, `:286`, `:297`, `:320`, `:355`,
+  `:397`, `:415`, `:431`, `:486`, `:531`, `:537`, `:548`, `:869`, `:1135-1137`,
+  `:1145`, `:1153`, `:1158`, `:1174`, `:1180`, `:1184`, `:190`, `:799-801`.
+- `:801` says "wird regelmäßig gescannt" and `:190` says "scannt sich selbst".
+- German adds what English does not say: `:158` "wie z. B. Metriken und Logs",
+  `:162` "und kann diese direkt erreichen", `:417` "Hugo-".
+- `:462` says "Jedes Deployment schreibt hierher" where the English text says
+  "Every reconcile run".
+- The German configuration texts leave out sentences: `:913` (the previous
+  upload), `:939` (the reserved names `BLCKS_*` and `JAVA_TOOL_OPTIONS`), `:976`
+  (the maximum number of databases), `:917`, and `:956` says "Version der
+  PostgreSQL-Instanz" where the English text says "Initial configuration".
+
+### Console: more findings with a low priority
+
+Buttons:
+- `deployments/deployment-view/deployment-view.html:20` has `role="group"` and no
+  `aria-label`.
+- `deployment-exports.html:116` - Download is a filled `btn-secondary` outside a
+  dialog.
+- The add-row buttons stand at the top right in `list-option.html:3-10` and at
+  the bottom left in `key-value-editor.html:40` and
+  `typed-key-value-editor.html:80`. `service-link-select.html:137` says "+ Add"
+  and the others say "Add".
+- `typed-key-value-editor.html:84` and `service-link-select.html:139` disable
+  Add and give no reason. `list-option.html:15` gives the reason.
+- Only Edit has a glyph (`✎`). Delete, Deploy, Refresh and "Current version"
+  have none.
+- `deployment-logs.html:25` disables the Live switch after the first page and
+  gives no reason.
+
+Lists and views:
+- `environment-list.html` has no paginator, because the backend does not page
+  this list.
+- The home page shows three of the five overview lists. The domain and the
+  server overview are not used.
+- The server view shows no created time, no environment and no deployment. The
+  domain view shows Created and Updated, the environment view shows Created.
+- The deployment panel shows no version and no type. The panel has a `[version]`
+  input.
+- On the home page an environment says `ok` and a deployment says `idle` for the
+  same quiet state. The glossary wants this, but the two words stand one below
+  the other.
+- The side bar cuts the email address of the user, and the initials are "US".
+
+Create pages and dialogs:
+- `service-wizard.html:35` puts the Cancel of the type chooser below the cards
+  and not in the page header. It goes to `/home`, also for a reader who came
+  from `/services`.
+- `name-add-form.ts:72-76` puts the submit button on the left. The wizard and
+  the editor put it on the right.
+- The step heading is `h2.h6` in the deployment wizard and `h3.h5` in the service
+  wizard.
+- The server type is a card picker in the deployment wizard and a `<select>` in
+  the deploy dialog.
+- `service-rotate-secrets.html:29` shows `services.deploy.errorText` for its own
+  read.
+- The finished state of the deploy and the rotate dialog makes Close a
+  `btn-primary`; the welcome dialog makes Close a `btn-secondary`.
+- `service-delete.ts:66` always goes to `/services`, also from the list of one
+  service type.
+- The delete dialogs write their alerts by hand; the connect tab uses
+  `blcks-form-errors`.
+
+Layout:
+- `domain-verify.ts:32-35` - the `<th>` cells have no `scope="col"` and no
+  `label-mono`, and the table is in a `card-body` and not in a
+  `card overflow-hidden`.
+- A section title is `fs-6 fw-semibold` in `service-view.html:19` and a `legend`
+  with regular weight in `config-container.html:4`.
+- Below one view the tabs change between `page` and `page page-full`.
+- The not-found page has no shell and no logo, and its text is on the left. The
+  landing page puts its cards in the centre.
+- ` logo` is a literal in the alt text of `service-wizard.html:21` and
+  `server-type-picker.html:9`. `vCPU` is a literal in
+  `server-type-picker.html:28` and `service-deploy.ts:261`.
+- `src/index.html` has no meta description.
+
+### Login pages: present text and suggested text
+
+Each present text is a Keycloak default.
+
+| File in `blcks-keycloak-theme/src/login/pages` | Present | Suggested |
+| --- | --- | --- |
+| `login.component.html:10` | Sign in to your account | Log in to your account |
+| `login.component.html:173` | Sign In | Log in |
+| `login.component.html:153` | Forgot Password? | Forgot your password? |
+| `login.component.html:15` | New user? | No account yet? |
+| `login.component.html:62` | Username | Email |
+| `login-reset-password.component.html:7` | Forgot Your Password? | Reset your password |
+| `login-reset-password.component.html:63` | Submit | Send the email |
+| `login-reset-password.component.html:68` | « Back to Login | Back to log in |
+| `login-update-password.component.html:6` | Update password | Set your password |
+| `login-update-password.component.html:18` | New Password | New password |
+| `login-update-password.component.html:97` | Sign out from other devices | Log out of other devices |
+| `login-oauth2-device-verify-user-code.component.html:4,20` | Device Login; Enter the code provided by your device and click Submit | Log in to blcks-cli; Enter the code that blcks-cli shows. |
+| `login-oauth-grant.component.html:5,8` | Grant Access to blcks cli; Do you grant these access privileges? | Allow blcks-cli to use your account? with Allow and Cancel |
+| `error.component.html:6,17` | We are sorry...; « Back to Application | Something went wrong; Back to the console |
+| `info.component.html:31,37` | » Click here to proceed | Continue |
+| `login-verify-email.component.html:10-13` | Haven't received a verification code ...? | There is no code, only a link. Name the link. |
+
+- `emailInstruction` says "Enter your username or email address"; it needs the
+  same change as the field label. `KeycloakManager.kt:106` sets the email address
+  as the username, and the realm does not set `registration_email_as_username`.
+- `KcPage.ts` has no case for `register.ftl`, but `register.stories.ts` exists.
+  If the registration of the realm is turned on, that page has no style.
+- The login pages have no footer.
+
+### Emails
+
+- `messages_en.properties:10-11` - "complete the following step(s): {3}" shows
+  the Keycloak labels "Update Password, Verify Email". Fix: "Your account is
+  ready. Select the link below to confirm your email address and set your
+  password."
+- `:23-24` - "This link will expire within {3}". `actionTokenGeneratedByUserLifespan`
+  is not set in Terraform, thus the default of 300 seconds applies.
+- `html/template.ftl:23-26` has no greeting and no closing; the text variant is
+  only the body. Fix: a closing line with the product name, a support address
+  and the company details, in the two variants.
+- The text mixes "weren''t" and "didn''t" with "did not".
+- The html and the text variant agree in all other points.
+
+### Maintenance page
+
+- `maintenance.html:6`, `:171`, `:175` - lowercase "solidblocks" in the title,
+  the alt text and the heading.
+- `:184` - `$ blcks status`.
+- The page is English only, and it has no link to a status page or to a contact.
+- Caddy serves no other error page. A 403 (`CaddyProxyManager.kt:304`) and a 404
+  have an empty body.
+
+### CLI
+
+- "tenant": `root.go:200`, `service.go:61,79`, `environment.go:41,55`,
+  `domain.go:38,51`, `deployment.go:87,103`, `javaspring.go:48`,
+  `resolve.go:112`, and the label of `auth whoami` in `auth.go:170`. Keep the
+  JSON key `tenant`.
+- "sign in": `auth.go:24,39,82`.
+- Internal words: `connect.go:59` "which is an ansible run", `service.go:160`
+  "the roles are applied", `connect.go:269-277` "the controller gave an
+  unusable ...", `servertype.go:45-46` "grouped by nothing: the provider is a
+  column".
+- No next step: `auth/device.go:189` "the sign-in was denied" - add "run
+  `blcks-cli auth login` again". `connect.go:251` "the server may be
+  unreachable" - add "try again, or look at the status of the deployment in the
+  console".
+- The help writes "url", "json" and "wireguard"; the README writes "WireGuard".
+  The ellipsis is `...` (`auth.go:82`, `connect.go:147`) and the console uses
+  `…`. The commands say `deploy` and the help says "roll out".
+- The messages are lowercase and have no period. This is consistent in the CLI.
+
+### Texts of the controller
+
+The paths are below `blcks-controller/src/main/kotlin/de/solidblocks/cloud`.
+
+Suggested error texts:
+- The limit: "an account can have at most N environments; delete one before you
+  add another".
+- A domain of a different account: "'<name>' is not one of the domains of this
+  account".
+- A refused delete of a deployment (`DeploymentService.kt:456-457`): "service
+  'b' cannot be deleted from environment 'e' because service 'a' links to it.
+  Delete the deployment of 'a' or remove the link first."
+- A refused delete of an environment: "environment 'e' still has the servers
+  'x', 'y'. Delete them first."
+- A takeout that failed: a fixed text such as "The takeout failed. Ask for a new
+  one.", with the cause in the application log only.
+
+Where one action has three verbs:
+- "undeploy": `DeploymentService.kt:256-257`, `:447`, `:451`,
+  `TakeoutService.kt:139`.
+- "destroy": `DeploymentService.kt:315`, `ServiceService.kt:325`,
+  `ServerService.kt:438`, `EnvironmentService.kt:400`.
+
+"export" and "take out" for a takeout: `DeploymentService.kt:451`,
+`TakeoutService.kt:127`, `:139`, `:157`, `:327`, `TakeoutsController.kt:84`.
+
+Technical text that reaches the tenant: `TakeoutJob.kt:57` (a deployment UUID),
+`:61` "no manager for service type", `TakeoutService.kt:319` "abandoned: no
+result after N minutes", `NameValidators.kt:44` (a regex; `:24` has the words
+that fit).
+
+The shape of the messages. Each message starts lowercase and has no period; keep
+this as the rule and fix the exceptions:
+- A required field: "'x' must be set" (`Validator.kt:103`), "'x' is required"
+  (`ServiceFrontendConfiguration.kt:61`), "x is required"
+  (`ApiExceptionHandler.kt:98`), "password must not be blank".
+- The mark between the fact and the next step is ";" at
+  `DeploymentService.kt:257` and "," at `EnvironmentService.kt:114`, `:400`.
+- `JavaSpringService.kt:781` puts a port in quotation marks; `:747` and `:769`
+  do not.
+- The messages show "json array" and "json object"
+  (`ServiceFrontendConfiguration.kt:330-516`).
+- `PostgresqlStandaloneService.kt:155`, `:338` say "user"; `:1009` says "dashes".
+- `ConnectService.kt:257` says "has no machine yet". `DeploymentService.kt:241`
+  says "unknown server type" without the value. `JavaSpringService.kt:656` says
+  "spans lines".
+
+Activity log:
+- Also with "provisioner" or "controller": `InterruptedRunReset.kt:97`,
+  `BaseEntityJob.kt:256,262,272`, `ServerService.kt:519`,
+  `EnvironmentService.kt:447`, `DeploymentService.kt:547`.
+- Suggested: "status of server 'x' changed from pending to working", "was
+  working when blcks restarted; its status is set to pending", "cannot be
+  removed automatically and stays behind: ...".
+- `TenantEntity.logText()` is "tenant '<name>'"; `TenantService.kt:96` writes
+  "account".
+- Words of the provisioner in `Provisioner.kt`: `:119` "planning changes for
+  resource group X", `:151` "has breaking changes and needs to be re-created",
+  `:160` "parent resource ... is missing", `:167` "is tainted", `:217` "manual
+  intervention might be needed".
+- `BaseResourceGroupDestroyJob.kt:144` writes "not recorded as removed: " and a
+  reason that starts with "it" (`PostgresqlFinalBackupCheck.kt:54-154`). The
+  reasons say "cluster" where the glossary says "instance", and they show
+  "(code N)" and ssh.
+- Resource ids: "user created (<resource id>)" (`TenantProvisioner.kt:40`) and
+  the "waits for ..." lines.
+- Mixed shape: "X created" and "delete requested for X"; `PagesService.kt:305-320`
+  writes "was removed" where the other lines write "deleted";
+  `ArtifactsController.kt:173` gives the size in bytes; `ConnectService.kt:168`
+  "device 'x' connection removed".
+
+Service type configuration:
+- No catalog entry, thus English in the German console: the link variable
+  groups "Connection", "Superuser" and "Database 'x'" with their descriptions,
+  the connect ports, the chart titles, 10 of the 11 PostgreSQL metric lines, and
+  the messages of `identifierValidator`.
+- `PostgresqlStandaloneService.kt:170-171` - the title "Users" and "A
+  per-database user is always automatically created." Fix: "Database users" and
+  "blcks always makes an admin user for each database."
+- The descriptions write "http", "ECS json" and "java virtual machine".
+  `PagesService.kt:81` and `PostgresqlStandaloneService.kt:206`, `:217` have no
+  period. `:606` ends with spaces. `:142` "may reach in days".
+- The `health` of a DNS record is OK, MISSING or MISMATCH and not a health value
+  of the glossary.
+
+Checked and correct: the registration messages, "too many requests, try again
+later", the takeout rate limit, and the server limit message of
+`ServerService.kt:289-290`, which names the environment and the next step.
