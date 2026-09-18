@@ -400,6 +400,11 @@ takeout, and downloads it when it is complete. A deployment holds one takeout at
 a time, and can be asked for another only so often, which
 `solidblocks.takeout.request-limit` sets.
 
+**export** - The word for a takeout in the text that a tenant reads. The console
+shows the **Exports** tab, the **Create export** button and the archive as an
+export. Write **takeout** in the model, in the API and in the code. The thing is
+the same thing.
+
 **pgBackRest backup** - A copy of a PostgreSQL cluster in the pgBackRest
 repository of its instance. A timer on the server makes the backups, and a
 restore reads them there. This is the one place where the word "backup" is
@@ -427,6 +432,12 @@ A secret of a service environment belongs to that service in that one
 environment only, so two environments of a service do not share it. A secret of
 a placement slot belongs to the slot and not to the machine in it, so a
 replacement machine answers with the same one.
+
+**credentials** - The values that a tenant uses to connect to a service or to
+publish into it, such as the S3 key pair of a page or the host, the user and
+the password of a database. The values are secrets that the console shows.
+Write **credentials** where the reader uses the values, and **secret** where
+blcks keeps them.
 
 **secret generation** - One value of a secret. A secret starts at generation 1,
 and a rotation retires the generation before it and makes the next one. A type
@@ -550,9 +561,8 @@ files; write **pages** for the service type that serves them.
 | VM, node, host   | server      | A machine of a tenant is a server.                      |
 | instance         | server      | An instance is a PostgreSQL cluster.                    |
 | release, rollout | deployment  | One rollout of a service is a deployment.               |
-| export, backup   | takeout     | A takeout is the archive that a tenant asks for.        |
+| backup           | takeout     | A takeout is the archive that a tenant asks for.        |
 | slug, key        | resource id | The short id of an entity is a resource id.             |
-| credentials      | secret      | A stored, encrypted value is a secret.                  |
 | connection       | endpoint    | An address at which a service is reached is an endpoint.|
 | bucket path      | blob path   | A file in the binary storage has a blob path.           |
 | workspace        | account     | A tenant reads "account"; the code writes "tenant".     |
