@@ -248,7 +248,8 @@ func awaitAccess(
 		}
 		if time.Now().After(deadline) {
 			return nil, fmt.Errorf(
-				"tunnel access on %s was not installed within %s; the server may be unreachable",
+				"tunnel access on %s was not installed within %s; the server may be unreachable. "+
+					"Try again in a few minutes, or look at the status of the deployment in the console",
 				access.Server, peerInstallTimeout)
 		}
 	}

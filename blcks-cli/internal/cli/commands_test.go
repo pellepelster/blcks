@@ -27,6 +27,13 @@ type route func(url.Values) any
 // static is a route that answers the same thing whatever the query says.
 func static(answer any) route { return func(url.Values) any { return answer } }
 
+// refused is what a route answers to refuse the request: the status, and the body the backend
+// would send with it.
+type refused struct {
+	status int
+	body   any
+}
+
 // fakeBackend is the API a command test runs against: a path answers a value, and what the command
 // asked for is kept so the test can look at it.
 type fakeBackend struct {
@@ -69,7 +76,12 @@ func (b *fakeBackend) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 	}
 
 	writer.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(writer).Encode(answer(request.URL.Query())); err != nil {
+	value := answer(request.URL.Query())
+	if refusal, ok := value.(refused); ok {
+		writer.WriteHeader(refusal.status)
+		value = refusal.body
+	}
+	if err := json.NewEncoder(writer).Encode(value); err != nil {
 		panic(err)
 	}
 }

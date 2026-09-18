@@ -104,7 +104,7 @@ func uploadError(response *http.Response, body []byte) error {
 		return &AuthError{Message: "not logged in, run `blcks-cli auth login`"}
 	}
 
-	if detail := strings.TrimSpace(string(body)); detail != "" {
+	if detail := DetailText(body); detail != "" {
 		return fmt.Errorf("%s: %s", response.Status, detail)
 	}
 	return fmt.Errorf("%s", response.Status)

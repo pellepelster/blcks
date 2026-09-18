@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -220,5 +221,28 @@ func TestVersionAnswersInTextAndJSON(t *testing.T) {
 	}
 	if answer.Version != Version {
 		t.Errorf("want %q, got %+v", Version, answer)
+	}
+}
+
+// A refusal prints the words of the backend, not the JSON they came in.
+func TestARefusalPrintsTheMessageOfTheBackend(t *testing.T) {
+	backend := newBackend(map[string]route{
+		"/api/v1/environments": static(refused{
+			status: http.StatusBadRequest,
+			body: api.ValidationErrorResponse{Errors: []api.ErrorMessageResponse{
+				{Code: "REJECTED", Field: "", Message: "environment 'e' still has servers ('web-1')"},
+			}},
+		}),
+	})
+
+	code, _, stderr := exit(t, backend, true, "environments", "list")
+	if code != ExitFailure {
+		t.Errorf("a refusal should exit %d, got %d (%q)", ExitFailure, code, stderr)
+	}
+	if !strings.Contains(stderr, "environment 'e' still has servers ('web-1')") {
+		t.Errorf("the error should carry the message of the backend, got %q", stderr)
+	}
+	if strings.Contains(stderr, "{") {
+		t.Errorf("raw json reached the terminal: %q", stderr)
 	}
 }

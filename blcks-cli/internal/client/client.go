@@ -7,6 +7,7 @@
 package client
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -112,8 +113,8 @@ func Error(err error, response *http.Response) error {
 
 	var detail string
 	if apiErr, ok := err.(*api.GenericOpenAPIError); ok {
-		if body := strings.TrimSpace(string(apiErr.Body())); body != "" {
-			detail = ": " + body
+		if text := DetailText(apiErr.Body()); text != "" {
+			detail = ": " + text
 		}
 	}
 
@@ -175,4 +176,48 @@ func withoutQuery(raw string) string {
 	parsed.RawFragment = ""
 	parsed.User = nil
 	return parsed.String()
+}
+
+// DetailText is what a person reads of the body of a refused request: the messages of the
+// backend's ValidationErrorResponse, each after its field, the message or the error of any
+// other JSON answer, a body that is not JSON as it is, and nothing for JSON it cannot read, so
+// that raw JSON never reaches the terminal.
+func DetailText(body []byte) string {
+	trimmed := strings.TrimSpace(string(body))
+	if trimmed == "" {
+		return ""
+	}
+
+	var answer struct {
+		Errors []struct {
+			Field   string `json:"field"`
+			Message string `json:"message"`
+		} `json:"errors"`
+		Message string `json:"message"`
+		Error   string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(trimmed), &answer); err != nil {
+		if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+			return ""
+		}
+		return trimmed
+	}
+
+	var messages []string
+	for _, e := range answer.Errors {
+		switch {
+		case e.Message == "":
+		case e.Field == "":
+			messages = append(messages, e.Message)
+		default:
+			messages = append(messages, e.Field+": "+e.Message)
+		}
+	}
+	if len(messages) > 0 {
+		return strings.Join(messages, "; ")
+	}
+	if answer.Message != "" {
+		return answer.Message
+	}
+	return answer.Error
 }
