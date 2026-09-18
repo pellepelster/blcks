@@ -14,7 +14,7 @@ const STAGING_DEPLOYMENT = 'deployment-staging';
 const PRODUCTION_DEPLOYMENT = 'deployment-production';
 
 const DESCRIPTION =
-  'Export the data as a zip archive. Preparing one takes a while; the archive is deleted after a few days.';
+  'Take the data out as a zip archive. Preparing one takes a while; the archive is deleted after a few days.';
 
 function takeout(overrides: Partial<TakeoutResponse> = {}): TakeoutResponse {
   return {
@@ -263,7 +263,7 @@ describe('DeploymentExports', () => {
   });
 
   it('shows an empty state when the service was never exported', () => {
-    expect(serviceElement([]).textContent).toContain('No exports yet');
+    expect(serviceElement([]).textContent).toContain('No takeouts yet');
   });
 
   it('says there is nothing to export while the service runs nowhere', () => {
@@ -287,7 +287,7 @@ describe('DeploymentExports', () => {
         .flush('nope', { status: 500, statusText: 'Server Error' });
     }).nativeElement as HTMLElement;
 
-    expect(el.textContent).toContain('Could not load the exports');
+    expect(el.textContent).toContain('Could not load the takeouts');
   });
 
   it('offers no download while an export is still running', () => {

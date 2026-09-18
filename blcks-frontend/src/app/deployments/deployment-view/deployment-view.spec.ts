@@ -136,7 +136,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Endpoints', 'Connect', 'Logs', 'Exports', 'Activity log']);
+    ).toEqual(['Endpoints', 'Connect', 'Logs', 'Takeouts', 'Activity log']);
   });
 
   /**
@@ -163,7 +163,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Publish', 'Endpoints', 'Logs', 'Metrics', 'Exports', 'Activity log']);
+    ).toEqual(['Publish', 'Endpoints', 'Logs', 'Metrics', 'Takeouts', 'Activity log']);
   });
 
   /** A host, a port and an account are what this one type's clients need; see deployment-tabs.ts. */
@@ -187,7 +187,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Endpoints', 'Connect', 'Logs', 'Metrics', 'Backups', 'Exports', 'Activity log']);
+    ).toEqual(['Endpoints', 'Connect', 'Logs', 'Metrics', 'Backups', 'Takeouts', 'Activity log']);
   });
 
   /**

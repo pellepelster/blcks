@@ -198,7 +198,7 @@ describe('postgresql-standalone service view', () => {
       'Logs',
       'Metrics',
       'Backups',
-      'Exports',
+      'Takeouts',
       'Activity log',
     ]);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
@@ -219,7 +219,7 @@ describe('postgresql-standalone service view', () => {
     expect(TestBed.inject(Router).url).toBe('/services/postgresql-standalone/1/exports');
     expect(
       harness.fixture.nativeElement.querySelector('.tab-nav .nav-link.active')?.textContent,
-    ).toContain('Exports');
+    ).toContain('Takeouts');
   });
 
   // the databases and users the instance holds can be changed; the name and version cannot

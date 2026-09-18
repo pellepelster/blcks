@@ -62,7 +62,7 @@ export const de: Messages = {
       logs: 'Logs',
       metrics: 'Metriken',
       backups: 'Backups',
-      exports: 'Exporte',
+      exports: 'Takeouts',
       activityLog: 'Protokoll',
     },
     endpoints: {
@@ -216,7 +216,7 @@ export const de: Messages = {
     register: 'Registrieren',
     registerTitle: 'Konto erstellen',
     registerText:
-      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Websites mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Workloads mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Exportieren Sie jederzeit alles und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
+      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Websites mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Workloads mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Nehmen Sie jederzeit alles mit und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
     loginText: 'Mit einem bestehenden Konto anmelden.',
@@ -462,7 +462,7 @@ export const de: Messages = {
         exports: help({
           summary: 'Nehmen Sie die Daten dieses Deployments als ZIP-Archiv mit.',
           body: [
-            'Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
+            'Ein Takeout wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
           ],
           terms: ['deployment'],
         }),
@@ -1016,24 +1016,24 @@ export const de: Messages = {
       failed: 'Der Service konnte nicht aktualisiert werden.',
     },
     exports: {
-      action: 'Export erstellen',
+      action: 'Takeout erstellen',
       description:
-        'Exportieren Sie die Daten als ZIP-Archiv. Das Erzeugen dauert eine Weile und das Archiv wird nach einigen Tagen gelöscht.',
+        'Nehmen Sie die Daten als ZIP-Archiv mit. Das Erzeugen dauert eine Weile und das Archiv wird nach einigen Tagen gelöscht.',
       fromEnvironment: 'Aus Environment',
-      pendingHint: 'Es läuft bereits ein Export.',
-      errorText: 'Die Exporte konnten nicht geladen werden.',
-      emptyText: 'Noch keine Exporte.',
+      pendingHint: 'Es läuft bereits ein Takeout.',
+      errorText: 'Die Takeouts konnten nicht geladen werden.',
+      emptyText: 'Noch keine Takeouts.',
       column: {
-        export: 'Export',
+        export: 'Takeout',
         size: 'Größe',
         expires: 'Läuft ab',
       },
       download: 'Herunterladen',
-      createFailed: 'Der Export konnte nicht gestartet werden.',
+      createFailed: 'Der Takeout konnte nicht gestartet werden.',
       downloadFailed: 'Das Archiv konnte nicht heruntergeladen werden.',
-      notFinished: 'Der Export ist noch nicht fertig.',
+      notFinished: 'Der Takeout ist noch nicht fertig.',
       gone: 'Das Archiv ist abgelaufen und nicht mehr verfügbar.',
-      notFound: 'Der Export existiert nicht mehr.',
+      notFound: 'Der Takeout existiert nicht mehr.',
     },
     metrics: {
       window: 'Zeitfenster',
@@ -1182,7 +1182,7 @@ export const de: Messages = {
           summary:
             'Nehmen Sie die Daten, die dieser Service in einem Environment hat, als ZIP-Archiv mit.',
           body: [
-            'Wählen Sie das Environment im Menü der Export-Schaltfläche aus. Ein Export wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
+            'Wählen Sie das Environment im Menü der Takeout-Schaltfläche aus. Ein Takeout wird im Hintergrund vorbereitet und kann eine Weile dauern. Das Archiv wird einige Tage aufbewahrt und dann gelöscht, laden Sie es also bald nach der Fertigstellung herunter.',
           ],
           terms: ['environment', 'deployment'],
         }),

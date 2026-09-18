@@ -82,7 +82,7 @@ export const en = {
       logs: 'Logs',
       metrics: 'Metrics',
       backups: 'Backups',
-      exports: 'Exports',
+      exports: 'Takeouts',
       activityLog: 'Activity log',
     },
     /** The endpoints tab of every service type. */
@@ -257,7 +257,7 @@ export const en = {
     register: 'Register',
     registerTitle: 'Create your account',
     registerText:
-      'Managed services without the busywork, with a human when you need one. Publish static websites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: export everything and leave whenever you want. Create a free account and have your first service online in minutes.',
+      'Managed services without the busywork, with a human when you need one. Publish static websites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: take all of it out and leave whenever you want. Create a free account and have your first service online in minutes.',
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
@@ -531,7 +531,7 @@ export const en = {
         exports: help({
           summary: 'Take the data this deployment holds with you, as a zip archive.',
           body: [
-            'An export is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished.',
+            'A takeout is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished.',
           ],
           terms: ['deployment'],
         }),
@@ -989,25 +989,25 @@ export const en = {
       failed: 'Could not update the service.',
     },
     exports: {
-      action: 'Create export',
+      action: 'Create takeout',
       description:
-        'Export the data as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
+        'Take the data out as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
       /** Header of the environment menu the button opens: what the export is taken of. */
       fromEnvironment: 'From environment',
-      pendingHint: 'An export is already running.',
-      errorText: 'Could not load the exports.',
-      emptyText: 'No exports yet.',
+      pendingHint: 'A takeout is already running.',
+      errorText: 'Could not load the takeouts.',
+      emptyText: 'No takeouts yet.',
       column: {
-        export: 'Export',
+        export: 'Takeout',
         size: 'Size',
         expires: 'Expires',
       },
       download: 'Download',
-      createFailed: 'Could not start the export.',
+      createFailed: 'Could not start the takeout.',
       downloadFailed: 'Could not download the archive.',
-      notFinished: 'The export is not finished yet.',
+      notFinished: 'The takeout is not finished yet.',
       gone: 'The archive has expired and is no longer available.',
-      notFound: 'The export no longer exists.',
+      notFound: 'The takeout no longer exists.',
     },
     metrics: {
       window: 'Window',
@@ -1167,7 +1167,7 @@ export const en = {
         exports: help({
           summary: 'Take the data this service holds in an environment with you, as a zip archive.',
           body: [
-            'Select the environment in the menu of the export button. An export is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished.',
+            'Select the environment in the menu of the takeout button. A takeout is prepared in the background and can take a while. The archive is kept for a few days and then deleted, so download it soon after it is finished.',
           ],
           terms: ['environment', 'deployment'],
         }),

@@ -400,11 +400,6 @@ takeout, and downloads it when it is complete. A deployment holds one takeout at
 a time, and can be asked for another only so often, which
 `solidblocks.takeout.request-limit` sets.
 
-**export** - The word for a takeout in the text that a tenant reads. The console
-shows the **Exports** tab, the **Create export** button and the archive as an
-export. Write **takeout** in the model, in the API and in the code. The thing is
-the same thing.
-
 **pgBackRest backup** - A copy of a PostgreSQL cluster in the pgBackRest
 repository of its instance. A timer on the server makes the backups, and a
 restore reads them there. This is the one place where the word "backup" is
@@ -561,7 +556,7 @@ files; write **pages** for the service type that serves them.
 | VM, node, host   | server      | A machine of a tenant is a server.                      |
 | instance         | server      | An instance is a PostgreSQL cluster.                    |
 | release, rollout | deployment  | One rollout of a service is a deployment.               |
-| backup           | takeout     | A takeout is the archive that a tenant asks for.        |
+| export, backup   | takeout     | A takeout is the archive that a tenant asks for.        |
 | slug, key        | resource id | The short id of an entity is a resource id.             |
 | connection       | endpoint    | An address at which a service is reached is an endpoint.|
 | bucket path      | blob path   | A file in the binary storage has a blob path.           |
