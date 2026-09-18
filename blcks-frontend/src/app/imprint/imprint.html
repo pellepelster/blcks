@@ -1,0 +1,15 @@
+<div class="page">
+  <blcks-page-header [title]="document.value()?.title || t().imprint.title">
+    <a class="btn btn-link btn-sm" routerLink="/">← {{ t().imprint.back }}</a>
+  </blcks-page-header>
+
+  <blcks-request-state
+    [loading]="document.loading()"
+    [error]="document.error()"
+    [errorText]="t().imprint.errorText"
+  >
+    @if (document.value(); as doc) {
+      <blcks-markdown-view [html]="doc.html" />
+    }
+  </blcks-request-state>
+</div>

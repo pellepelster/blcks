@@ -287,12 +287,16 @@ scripts are not loaded, so what those two do is what the reader gets.
 | a withdrawn entry says why  | the reason stands in the entry as text, never in a `title` alone - a title reaches no touch screen                                           |
 | a step says what is missing | a wizard step that does not pass marks its controls touched on Continue; the button is not disabled without a word                           |
 
-## Markdown pages: the welcome dialog and the tutorial
+## Markdown pages: the welcome dialog, the tutorial and the imprint
 
-The welcome dialog and the tutorial page show a markdown file from `public/content/`, one file for
-each locale: `welcome/welcome.<locale>.md` and `tutorial/wuphf.<locale>.md`. The folder is not named
-like a route, because a static folder hides the route of the same name on a reload. `shared/markdown/` loads and
+The welcome dialog, the tutorial page and the imprint page show a markdown file from
+`public/content/`, one file for each locale: `welcome/welcome.<locale>.md`,
+`tutorial/wuphf.<locale>.md` and `legal/imprint.<locale>.md`. The folder is not named like a route,
+because a static folder hides the route of the same name on a reload. `shared/markdown/` loads and
 renders them.
+
+The imprint at `/imprint` has no guard, because each visitor must reach it. The landing page links to
+it below its cards.
 
 | Rule                           | Detail                                                                                                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

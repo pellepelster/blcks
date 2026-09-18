@@ -220,6 +220,8 @@ export const de: Messages = {
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
     loginText: 'Mit einem bestehenden Konto anmelden.',
+    brand: 'Solidblocks',
+    imprint: 'Impressum',
   },
   home: {
     title: 'Konto',
@@ -289,6 +291,11 @@ export const de: Messages = {
   tutorial: {
     title: 'Tutorial',
     errorText: 'Das Tutorial konnte nicht geladen werden.',
+  },
+  imprint: {
+    title: 'Impressum',
+    errorText: 'Das Impressum konnte nicht geladen werden.',
+    back: 'Zur Startseite',
   },
   cli: {
     title: 'CLI',

@@ -261,6 +261,10 @@ export const en = {
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
+    /** The product name beside the logo; a name, so both catalogs write it alike. */
+    brand: 'Solidblocks',
+    /** The link to the imprint below the cards. */
+    imprint: 'Imprint',
   },
   home: {
     // Fallback only - the page is titled with `tenantTitle` once whoami answers.
@@ -344,6 +348,12 @@ export const en = {
   tutorial: {
     title: 'Tutorial',
     errorText: 'Could not load the tutorial.',
+  },
+  /** The imprint page; its text is a markdown file, see `imprint/imprint.ts`. */
+  imprint: {
+    title: 'Imprint',
+    errorText: 'Could not load the imprint.',
+    back: 'Back to the start page',
   },
   cli: {
     title: 'CLI',

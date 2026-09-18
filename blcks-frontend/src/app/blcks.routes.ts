@@ -79,6 +79,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./tutorial/tutorial').then((m) => m.Tutorial),
   },
+  // no guard: the imprint is for every visitor, signed in or not
+  {
+    path: 'imprint',
+    loadComponent: () => import('./imprint/imprint').then((m) => m.Imprint),
+  },
   ...storyRoutes,
   // last: a URL no route above matches shows a page that says so, not an empty shell
   {

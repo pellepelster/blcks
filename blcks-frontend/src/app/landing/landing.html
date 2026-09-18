@@ -1,5 +1,10 @@
 <blcks-locale-switcher class="landing-locale" />
 
+<header class="landing-brand">
+  <img class="landing-logo" src="/img/logo.png" alt="" width="97" height="43" />
+  <h1 class="landing-name">{{ t().landing.brand }}</h1>
+</header>
+
 <div class="landing-cards">
   <div class="card landing-card">
     <div class="card-body d-flex flex-column">
@@ -24,3 +29,7 @@
     </div>
   </div>
 </div>
+
+<footer class="landing-footer">
+  <a routerLink="/imprint">{{ t().landing.imprint }}</a>
+</footer>
