@@ -45,7 +45,11 @@ describe('DomainDelete', () => {
     httpTesting.expectNone((req) => req.method === 'DELETE');
 
     click(fixture, 'Delete…');
-    expect(fixture.nativeElement.textContent).toContain('The name becomes free again');
+    expect(fixture.nativeElement.textContent).toContain(
+      'This removes the domain from your account',
+    );
+    // the domain stays the customer's, so the dialog says nothing about the name becoming free
+    expect(fixture.nativeElement.textContent).not.toContain('becomes free');
     httpTesting.expectNone((req) => req.method === 'DELETE');
   });
 

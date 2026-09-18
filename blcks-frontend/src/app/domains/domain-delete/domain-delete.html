@@ -4,9 +4,8 @@
 
 @if (open()) {
   <blcks-modal [title]="title()" [dismissible]="!submitting()" (closed)="close()">
-    <p>{{ t().domains.delete.intro }}</p>
-    <!-- the name goes back to everyone, which is the one thing a reader cannot undo alone -->
-    <p class="mb-0">{{ t().domains.delete.name }}</p>
+    <!-- the domain stays the customer's: the delete only stops serving it here -->
+    <p class="mb-0">{{ t().domains.delete.intro }}</p>
 
     @for (error of errors(); track $index) {
       <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error.message }}</div>

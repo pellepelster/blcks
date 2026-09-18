@@ -657,7 +657,6 @@ export const en = {
       title: 'Delete {domain}',
       intro:
         'This removes the domain from your account. Services are not changed, but nothing is served on this address any more.',
-      name: 'The name becomes free again, and anyone can register it afterwards. Create it again to get it back, if it is still free.',
       failed: 'Could not delete the domain.',
     },
     configuration: {

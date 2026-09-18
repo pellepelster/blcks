@@ -592,7 +592,6 @@ export const de: Messages = {
       title: '{domain} löschen',
       intro:
         'Entfernt die Domain aus Ihrem Konto. Services bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
-      name: 'Die Domain wird gelöscht. Erstellen Sie sie erneut, um sie zurückzubekommen.',
       failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
