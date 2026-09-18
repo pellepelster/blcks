@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { Cli, detectPlatform } from './cli';
+import { Cli, detectPlatform, installCommands } from './cli';
 import { environment } from '../../environments/environment';
 
 describe('Cli', () => {
@@ -111,16 +111,35 @@ describe('Cli', () => {
 
     expect(linux).toContain(`curl -fLO ${base}/cli/blcks-cli-linux-amd64`);
     expect(linux).toContain('chmod +x blcks-cli-linux-amd64');
-    expect(linux).toContain('sudo mv blcks-cli-linux-amd64 /usr/local/bin/blcks');
+    expect(linux).toContain('sudo mv blcks-cli-* /usr/local/bin/blcks-cli');
 
     expect(macos).toContain(`curl -fLO ${base}/cli/blcks-cli-darwin-amd64`);
-    expect(macos).toContain('sudo mv blcks-cli-darwin-amd64 /usr/local/bin/blcks');
+    expect(macos).toContain('sudo mv blcks-cli-* /usr/local/bin/blcks-cli');
 
     // windows does not run a file that has no .exe extension, and powershell is not a shell
     // that has chmod
     expect(windows).toContain('Invoke-WebRequest');
     expect(windows).toContain(`${base}/cli/blcks-cli-windows-amd64.exe`);
     expect(windows).not.toContain('chmod');
+  });
+
+  // The last step signs in, so the CLI is ready to use when the commands are through. The CLI
+  // goes to prod when told nothing, so a console for another backend names it.
+  it('ends with the sign-in, naming the backend where it is not prod', () => {
+    const binary = { arch: 'amd64' as const, file: 'blcks-cli-linux-amd64', url: '/x' };
+    const exe = { arch: 'amd64' as const, file: 'blcks-cli-windows-amd64.exe', url: '/x' };
+
+    expect(installCommands('linux', binary, 'prod').split('\n').at(-1)).toBe(
+      'blcks-cli auth login',
+    );
+    expect(installCommands('linux', binary, 'test').split('\n').at(-1)).toBe(
+      'BLCKS_ENV=test blcks-cli auth login',
+    );
+
+    const windows = installCommands('windows', exe, 'local').split('\n');
+    expect(windows.at(-2)).toBe('$Env:BLCKS_ENV = "local"');
+    expect(windows.at(-1)).toBe('& "$Env:LOCALAPPDATA\\Programs\\blcks\\blcks-cli.exe" auth login');
+    expect(installCommands('windows', exe, 'prod')).not.toContain('BLCKS_ENV');
   });
 
   // A reader reads one machine's instructions. The other two are off the page rather than

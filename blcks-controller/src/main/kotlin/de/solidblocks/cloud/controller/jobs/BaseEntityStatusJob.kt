@@ -90,12 +90,13 @@ abstract class BaseEntityStatusJob<T, ID, S>(
         entity: T,
         jobData: JobDataMap,
     ): Boolean {
+
         val latestBefore = entityStatusService.latest(entity)
         val current = latestBefore?.status
         val abandoned = latestBefore != null && isAbandoned(latestBefore)
 
         if (current != null && current !in runOnStatuses && !abandoned) {
-            logger.debug { "not running for ${entity.logText()}, it is '$current'" }
+            logger.info { "not running for ${entity.logText()}, it is '$current'" }
             return true
         }
 

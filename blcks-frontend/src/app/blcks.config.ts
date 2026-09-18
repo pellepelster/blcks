@@ -1,5 +1,6 @@
 import {
   ApplicationConfig,
+  ErrorHandler,
   inject,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
@@ -23,10 +24,13 @@ import { JavaSpringCreator } from './java-spring/java-spring-creator';
 import { PagesCreator } from './pages/pages-creator';
 import { PostgresqlStandaloneCreator } from './postgresql-standalone/postgresql-standalone-creator';
 import { provideServiceCreator } from './services/service-creator';
+import { ChunkLoadErrorHandler } from './shared/chunk-load/chunk-load-error-handler';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // a lazy chunk that is gone after a new deployment reloads the page once
+    { provide: ErrorHandler, useClass: ChunkLoadErrorHandler },
     provideZonelessChangeDetection(),
     // Params inherit into child routes, so tab children (e.g. /services/pages/:id/edit/…)
     // read :id from their own ActivatedRoute.

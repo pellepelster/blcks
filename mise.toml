@@ -34,6 +34,8 @@ run = """
 description = "Run the backend with a watching compile"
 run = """
 # detects the updated classes and restarts the running app.
+# compile once first: two parallel cold builds corrupt the shared kotlin incremental caches
+./gradlew :blcks-controller:classes
 ./gradlew -t :blcks-controller:classes &
 watcher=$!
 trap 'kill $watcher 2>/dev/null' EXIT INT TERM
@@ -55,7 +57,7 @@ run = """
 ./gradlew -q :blcks-admin-cli:run --args="provider create-libvirt --name libvirt-local --description 'Local libvirt host'"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name small --provider libvirt-local --cpus 2 --memory 2048 --disk-size 8 --disk-type ssd"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name large --provider libvirt-local --cpus 4 --memory 4096 --disk-size 16 --disk-type ssd"
-./gradlew -q :blcks-admin-cli:run --args="tenant register --name tenant1 --email tenant1@blcks.local --password password1-local"
+./gradlew -q :blcks-admin-cli:run --args="tenant register --name user1 --email user1@blcks.local --password password1-local"
 """
 
 

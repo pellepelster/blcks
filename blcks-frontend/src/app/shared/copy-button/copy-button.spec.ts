@@ -65,4 +65,17 @@ describe('CopyButton', () => {
     expect(window.getSelection()?.toString()).toContain('192.0.2.1');
     expect(writeText).not.toHaveBeenCalled();
   });
+
+  it('selects the target when the clipboard refuses', async () => {
+    writeText.mockRejectedValue(new DOMException('Write permission denied.', 'NotAllowedError'));
+    window.getSelection()?.removeAllRanges();
+
+    button().click();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(window.getSelection()?.toString()).toContain('192.0.2.1');
+    expect(button().textContent).not.toContain('Copied');
+  });
 });

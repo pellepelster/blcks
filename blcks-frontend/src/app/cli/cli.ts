@@ -1,6 +1,7 @@
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 
 import { environment } from '../../environments/environment';
+import type { Environment } from '../../environments/environment.type';
 import { Translations } from '../i18n';
 import { PageHeader } from '../page-header/page-header';
 import { CopyButton } from '../shared';
@@ -184,24 +185,35 @@ function download(id: CliPlatformId, arch: CliArch): CliDownload {
 }
 
 /**
- * The install commands for one operating system: download the binary, then put it on the
- * path under the name the CLI is called by, `blcks`.
+ * The install commands for one operating system: download the binary, put it on the path under
+ * the name the CLI is called by, `blcks-cli`, and sign in with `blcks-cli auth login`. The sign-in names
+ * `BLCKS_ENV` when this console is not prod, because the CLI goes to prod when told nothing.
  *
  * Words stay out of these strings. They are commands, and a locale does not translate them.
  */
-function installCommands(id: CliPlatformId, binary: CliDownload): string {
+export function installCommands(
+  id: CliPlatformId,
+  binary: CliDownload,
+  cliEnvironment: Environment['cliEnvironment'] = environment.cliEnvironment,
+): string {
+  const named = cliEnvironment !== 'prod';
+
   if (id === 'windows') {
     return [
-      `Invoke-WebRequest -Uri ${binary.url} -OutFile blcks.exe`,
+      `Invoke-WebRequest -Uri ${binary.url} -OutFile blcks-cli.exe`,
       'New-Item -ItemType Directory -Force "$Env:LOCALAPPDATA\\Programs\\blcks"',
-      'Move-Item -Force blcks.exe "$Env:LOCALAPPDATA\\Programs\\blcks\\blcks.exe"',
+      'Move-Item -Force blcks-cli.exe "$Env:LOCALAPPDATA\\Programs\\blcks\\blcks-cli.exe"',
+      ...(named ? [`$Env:BLCKS_ENV = "${cliEnvironment}"`] : []),
+      // the folder is not on the path of this shell yet, so the first call names the file
+      '& "$Env:LOCALAPPDATA\\Programs\\blcks\\blcks-cli.exe" auth login',
     ].join('\n');
   }
 
   return [
     `curl -fLO ${binary.url}`,
     `chmod +x ${binary.file}`,
-    `sudo mv ${binary.file} /usr/local/bin/blcks`,
+    'sudo mv blcks-cli-* /usr/local/bin/blcks-cli',
+    `${named ? `BLCKS_ENV=${cliEnvironment} ` : ''}blcks-cli auth login`,
   ].join('\n');
 }
 

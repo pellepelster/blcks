@@ -102,7 +102,8 @@ class CaddyProxyManager(
      * root domain of this environment, because the console addresses the other hosts of its own
      * environment by their absolute address (see the frontend's `environment.*.ts`).
      *
-     * The console loads nothing from a third party: the fonts and the images are its own files.
+     * The console loads one third party, the Tawk.to chat widget, on every page. Its sources are
+     * [TAWK_SOURCES]; everything else, the fonts and the images, are the console's own files.
      *
      * - `frame-ancestors 'self'`, not `'none'`: keycloak-js checks the session by loading the
      *   console's own `silent-check-sso.html` in a hidden iframe, which `'none'` refuses as well.
@@ -119,12 +120,13 @@ class CaddyProxyManager(
                 "base-uri 'self'",
                 "object-src 'none'",
                 "frame-ancestors 'self'",
-                "script-src 'self'",
-                "style-src 'self' 'unsafe-inline'",
-                "img-src 'self' data:",
-                "font-src 'self'",
-                "connect-src 'self' $apiUrl $idpUrl $staticUrl",
-                "frame-src 'self' $idpUrl",
+                "script-src 'self' ${TAWK_SOURCES.script}",
+                "style-src 'self' 'unsafe-inline' ${TAWK_SOURCES.style}",
+                "img-src 'self' data: blob: ${TAWK_SOURCES.img}",
+                "font-src 'self' ${TAWK_SOURCES.font}",
+                "media-src 'self' ${TAWK_SOURCES.media}",
+                "connect-src 'self' $apiUrl $idpUrl $staticUrl ${TAWK_SOURCES.connect}",
+                "frame-src 'self' $idpUrl ${TAWK_SOURCES.frame}",
                 "form-action 'self' $idpUrl",
             ).joinToString("; ")
 
@@ -493,6 +495,22 @@ class CaddyProxyManager(
 
         const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"
 
+        /**
+         * What the Tawk.to chat widget loads, per directive, as Tawk documents it for a content
+         * security policy. The websocket goes to a numbered host (`wss://vsb81.tawk.to`), hence the
+         * wildcard; the image and font hosts serve avatars, attachments, emoji and the widget's font.
+         */
+        val TAWK_SOURCES =
+            TawkSources(
+                script = "https://*.tawk.to https://cdn.jsdelivr.net",
+                style = "https://*.tawk.to https://fonts.googleapis.com",
+                img = "https://*.tawk.to https://cdn.jsdelivr.net https://tawk.link https://s3.amazonaws.com",
+                font = "https://*.tawk.to https://fonts.gstatic.com",
+                media = "https://*.tawk.to",
+                connect = "https://*.tawk.to wss://*.tawk.to",
+                frame = "https://*.tawk.to",
+            )
+
         const val PERMISSIONS_POLICY = "Permissions-Policy"
 
         /** One year, the shortest age the preload lists accept, and a common one. */
@@ -658,3 +676,14 @@ class CaddyProxyManager(
         return "${address.host}:$port"
     }
 }
+
+/** The sources of one third party, per content security policy directive. */
+data class TawkSources(
+    val script: String,
+    val style: String,
+    val img: String,
+    val font: String,
+    val media: String,
+    val connect: String,
+    val frame: String,
+)

@@ -128,7 +128,7 @@ export class ServiceConnect {
       (environment) => environment.id === this.selectedEnvironment(),
     );
     const environment = this.needsEnvironment() && chosen ? ` --environment ${chosen.name}` : '';
-    return `blcks connect${environment} ${info.serviceName}`;
+    return `blcks-cli connect${environment} ${info.serviceName}`;
   });
 
   constructor() {

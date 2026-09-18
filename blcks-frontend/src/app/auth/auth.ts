@@ -54,6 +54,11 @@ export class Auth {
   readonly authenticated = signal(false);
   /** The user's account language from the token's `locale` claim, if available. */
   readonly localeClaim = signal<string | undefined>(undefined);
+  /**
+   * When the user last signed in, the token's `auth_time` claim in seconds. It changes with each
+   * login and stays the same across reloads and token refreshes, so it tells one login from the next.
+   */
+  readonly authTime = signal<number | undefined>(undefined);
 
   /**
    * Runs once on startup (see blcks.config.ts app initializer), and the app renders nothing until
@@ -69,6 +74,7 @@ export class Auth {
       });
       this.authenticated.set(authenticated);
       this.localeClaim.set(this.keycloak.tokenParsed?.['locale']);
+      this.authTime.set(this.keycloak.tokenParsed?.auth_time);
     } catch (error) {
       // Keep the app usable even if Keycloak is unreachable in local dev.
       console.error('Keycloak initialization failed', error);

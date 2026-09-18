@@ -16,7 +16,7 @@ resource "keycloak_realm" "blcks" {
   # The SSO session is therefore the console's, and the CLI signs in with the
   # `offline_access` scope, which puts its refresh token into an offline session
   # with lifetimes of its own. An offline session does not end with the browser's,
-  # survives a keycloak restart, and is what `blcks auth logout` revokes.
+  # survives a keycloak restart, and is what `blcks-cli auth logout` revokes.
   sso_session_idle_timeout = var.console_session_idle_timeout
   sso_session_max_lifespan = var.console_session_max_lifespan
 
@@ -166,7 +166,7 @@ resource "keycloak_openid_client" "admin_cli" {
   consent_required = true
 }
 
-# CLI client: `blcks auth login` authenticates users via the OAuth 2.0 Device Authorization
+# CLI client: `blcks-cli auth login` authenticates users via the OAuth 2.0 Device Authorization
 # Grant (RFC 8628) - no redirect URIs, the CLI polls the token endpoint while the user
 # approves the request in the browser.
 resource "keycloak_openid_client" "cli" {

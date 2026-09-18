@@ -5,6 +5,7 @@ import { Input } from '../dynamic-form/input/input';
 import { HelpContext } from '../help/help-context';
 import { type HelpText, LocaleSwitcher, Translations } from '../i18n';
 import { PageHeader } from '../page-header/page-header';
+import { MarkdownText } from '../shared/markdown/markdown-text';
 
 interface HelpRow {
   key: string;
@@ -37,7 +38,7 @@ function viewRows(feature: string, view: ViewHelp): HelpRow[] {
  */
 @Component({
   selector: 'blcks-help-stories',
-  imports: [PageHeader, LocaleSwitcher, Input, ReactiveFormsModule],
+  imports: [PageHeader, LocaleSwitcher, Input, ReactiveFormsModule, MarkdownText],
   template: `
     <div class="container py-4" style="max-width: 64rem">
       <h1 class="h4 mb-1">Help</h1>
@@ -84,8 +85,8 @@ function viewRows(feature: string, view: ViewHelp): HelpRow[] {
             <div class="card-body">
               <div class="label-mono small mb-2">{{ row.key }}</div>
               <p class="fw-semibold">{{ row.help.summary }}</p>
-              @for (paragraph of row.help.body ?? []; track $index) {
-                <p>{{ paragraph }}</p>
+              @if (row.help.body?.length) {
+                <blcks-markdown-text [paragraphs]="row.help.body!" />
               }
               @if (row.help.terms?.length) {
                 <div class="label-mono small">

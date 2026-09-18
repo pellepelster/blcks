@@ -287,6 +287,40 @@ scripts are not loaded, so what those two do is what the reader gets.
 | a withdrawn entry says why  | the reason stands in the entry as text, never in a `title` alone - a title reaches no touch screen                                           |
 | a step says what is missing | a wizard step that does not pass marks its controls touched on Continue; the button is not disabled without a word                           |
 
+## Markdown pages: the welcome dialog and the tutorial
+
+The welcome dialog and the tutorial page show a markdown file from `public/content/`, one file for
+each locale: `welcome/welcome.<locale>.md` and `tutorial/wuphf.<locale>.md`. The folder is not named
+like a route, because a static folder hides the route of the same name on a reload. `shared/markdown/` loads and
+renders them.
+
+| Rule                           | Detail                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the text is a file per locale  | the first `# heading` is the title; a locale without a file shows the English file                                                                      |
+| basic markdown only            | `marked` renders it; `[innerHTML]` sanitizes the result; an external link opens a new tab, and a link into the console (`/cli`) goes through the router |
+| help bodies are markdown too   | the `body` paragraphs of a help text render through `blcks-markdown-text`: plain at once, as markdown when `marked` has loaded                          |
+| a link to a file downloads it  | the link gets `download`, and the router does not take it                                                                                               |
+| a host can differ per build    | `{{downloadBaseUrl}}` is replaced with `environment.cliDownloadBaseUrl`, the static host of the CLI binaries and the example archive                    |
+| welcome: close is per login    | Close, Escape and the close button store the `auth_time` of the login in local storage; the next login shows it again                                   |
+| welcome: do not show again     | `blcks_welcome_dismissed=<WELCOME_VERSION>` for one year; the cookie is per browser, not per account                                                    |
+| welcome: a new text shows      | increase `WELCOME_VERSION` in `welcome-state.ts` when the text changes; each reader who dismissed an older version then sees the new text one time      |
+| it stays out of the first load | the shell imports the welcome dialog only when it will open, and `marked` loads only when a text is rendered                                            |
+
+## An unknown address and a missing chunk still show a page
+
+| Rule                       | Detail                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| an unknown address         | the last route, `**`, shows `NotFound` with a link to `/`; without it the shell stays empty                |
+| a chunk that does not load | `ChunkLoadErrorHandler` reloads the page one time, because after a deployment the old chunk names are gone |
+| a reload does not loop     | a second chunk-load error within 30 seconds goes to the default handler                                    |
+| a clipboard that refuses   | the copy button selects the text, as it does without a clipboard api                                       |
+
+## The chat widget is loaded once, from the shell
+
+The Tawk.to chat shows on every page, signed in or not. `ChatWidget` (`src/app/chat/`) adds Tawk's embed script after
+the first render, one time, with the ids from `environment.tawk`; `null` turns the chat off. The script is added from
+the bundle, because the console carries no inline script. No user data goes to Tawk.
+
 ## A page names its rows and its exits the same way
 
 | Rule                              | Detail                                                                                                                       |

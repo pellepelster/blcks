@@ -20,7 +20,7 @@ import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
  * A bootstrap-styled override of the `login-oauth-grant.ftl` page, what a person is asked when an
  * application wants access on their behalf.
  *
- * `blcks auth login` sends someone here: the CLI signs in with the device authorization grant, and the
+ * `blcks-cli auth login` sends someone here: the CLI signs in with the device authorization grant, and the
  * grant is the step it waits on. Without an override it rendered through keycloakify's fallback,
  * which is unstyled and carries none of the ids the other pages are addressed by.
  */

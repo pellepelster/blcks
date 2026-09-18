@@ -293,3 +293,30 @@
   height: 0.75rem;
   border-radius: 2px;
 }
+
+/* Rendered markdown, such as the welcome dialog. Global, because [innerHTML] content does not get
+   the scoping attributes of component styles. Headings are scaled down to sit below a modal title. */
+.markdown-body h2 {
+  font-size: 1.1rem;
+  margin-top: 1rem;
+}
+
+.markdown-body h3 {
+  font-size: 1rem;
+  margin-top: 0.75rem;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.25rem;
+}
+
+.markdown-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* The help drawer's paragraph spacing, for help bodies rendered as markdown: the drawer's own
+   component style does not reach [innerHTML] content. */
+.help-drawer-body .markdown-body p {
+  margin-bottom: 0.75rem;
+}
