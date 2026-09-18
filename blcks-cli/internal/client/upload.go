@@ -100,7 +100,8 @@ func (u *Uploader) Upload(
 // the file is empty, or larger than the type allows - so the status alone would hide it.
 func uploadError(response *http.Response, body []byte) error {
 	if response.StatusCode == http.StatusUnauthorized {
-		return fmt.Errorf("not logged in, run `blcks-cli auth login`")
+		// an AuthError, as every other call answers, so the CLI exits with ExitSignedOut (3)
+		return &AuthError{Message: "not logged in, run `blcks-cli auth login`"}
 	}
 
 	if detail := strings.TrimSpace(string(body)); detail != "" {
