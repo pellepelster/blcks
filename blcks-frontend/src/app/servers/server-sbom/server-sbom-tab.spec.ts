@@ -119,13 +119,13 @@ describe('ServerSbomTab', () => {
     expect(answer([pkg()], 100).params.get('page')).toBe('1');
   });
 
-  it('says the machine reported nothing when nothing was searched for', () => {
+  it('says the server reported nothing when nothing was searched for', () => {
     const fixture = create();
     answer([]);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'The machine has not reported a scan so far',
+      'The server has not reported a scan so far',
     );
   });
 

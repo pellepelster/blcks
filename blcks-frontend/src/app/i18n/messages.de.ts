@@ -447,7 +447,8 @@ export const de: Messages = {
           terms: ['deployment', 'domain'],
         }),
         connect: help({
-          summary: 'Verbinden Sie sich mit den Servern Ihrer Deployments mit blcks-cli.',
+          summary:
+            'Verbinden Sie sich von Ihrem lokalen Rechner aus mit dem Server dieses Deployments, mit blcks-cli.',
           body: ['Der Befehl öffnet einen Tunnel zu einem Port, den der Service exportiert.'],
           terms: ['deployment', 'server'],
         }),
@@ -835,7 +836,7 @@ export const de: Messages = {
   services: {
     connect: {
       description:
-        'Verbinden Sie sich von Ihrem eigenen Rechner mit diesem Service, mit blcks-cli.',
+        'Verbinden Sie sich von Ihrem lokalen Rechner aus mit diesem Service, mit blcks-cli.',
       errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
       command: 'Führen Sie diesen Befehl aus',
       copyCommand: 'den Connect-Befehl',
@@ -857,11 +858,11 @@ export const de: Messages = {
         description: 'Die Geräte, die Ihre Services erreichen können.',
         errorText: 'Die Geräte konnten nicht geladen werden.',
         emptyText:
-          'Noch keine Geräte. Das erste `blcks-cli connect` meldet den Server an, auf dem es läuft.',
+          'Noch keine Geräte. Das erste `blcks-cli connect` meldet den lokalen Rechner an, auf dem es läuft.',
         remove: 'Entfernen…',
         removeTitle: '{device} entfernen',
         removeIntro:
-          'Das entfernt das Gerät aus Ihrem Konto. Es kann sich nicht mehr mit Ihren Services verbinden.',
+          'Das entfernt das Gerät aus Ihrem Konto. Es kann sich nicht mehr mit Ihren Services verbinden, sobald jeder Server aktualisiert wurde.',
         removeFailed: 'Das Gerät konnte nicht entfernt werden.',
         column: {
           device: 'Gerät',
@@ -1139,7 +1140,7 @@ export const de: Messages = {
         }),
         connect: help({
           summary:
-            'Verbinden Sie sich mit dem Server dieses Services über blcks-cli von Ihrem eigenen Rechner aus.',
+            'Verbinden Sie sich von Ihrem lokalen Rechner aus mit dem Server dieses Services, mit blcks-cli.',
           body: [
             'Der Befehl öffnet einen Tunnel zu einem Port, den der Service im ausgewählten Environment exportiert.',
           ],

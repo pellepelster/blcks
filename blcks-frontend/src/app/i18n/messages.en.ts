@@ -212,15 +212,15 @@ export const en = {
       },
       serviceEnvironment: {
         title: 'Service environment',
-        text: 'A service as it exists in one environment. It keeps what stays the same across deployments: which machines the service runs on, and its secrets there.',
+        text: 'A service as it exists in one environment. It keeps what stays the same across deployments: which servers the service runs on, and its secrets there.',
       },
       server: {
         title: 'Server',
-        text: 'A virtual or physical machine backed by a provider. The first deployment of a service into an environment creates its server, and the delete of the deployment removes it again.',
+        text: 'A virtual or physical server at a provider. The first deployment of a service into an environment creates its server, and the delete of the deployment removes it again.',
       },
       serverType: {
         title: 'Server type',
-        text: 'The size of a machine: CPUs, memory and disk. You select it when a deployment brings a new machine.',
+        text: 'The size of a server: CPUs, memory and disk. You select it when a deployment brings a new server.',
       },
       domain: {
         title: 'Domain',
@@ -228,7 +228,7 @@ export const en = {
       },
       sbom: {
         title: 'SBOM',
-        text: 'The list of the software a machine has installed. The machine scans itself after it installs updates.',
+        text: 'The list of the software a server has installed. The server scans itself after it installs updates.',
       },
       provisionerStatus: {
         title: 'Provisioner status',
@@ -360,12 +360,12 @@ export const en = {
     subtitle: 'The command line tool for Solidblocks',
     /** What the tool is for, before the reader decides to download it. */
     intro:
-      'blcks-cli lets you work with Solidblocks on the command line. Download the binary for your machine, install it, and log in with it.',
+      'blcks-cli lets you work with Solidblocks on the command line. Download the binary for your local machine, install it, and log in with it.',
     archLabel: 'Architecture',
     /** Names the tab bar that selects the operating system the instructions are for. */
     platformLabel: 'Operating system',
     /** Above the download links; the commands below them are for the selected architecture. */
-    downloadHint: 'Download the binary for your machine:',
+    downloadHint: 'Download the binary for your local machine:',
     /** The link's aria-label; {file} is the file name ("blcks-cli-linux-amd64"). */
     downloadLabel: 'Download {file}',
     installHint: 'Then install it:',
@@ -407,7 +407,7 @@ export const en = {
       failed: 'Could not create the environment.',
       help: help({
         summary:
-          'The name identifies the environment in the console, in blcks-cli and in the names of its machines.',
+          'The name identifies the environment in the console, in blcks-cli and in the names of its servers.',
         body: [
           'Use a short word that says what the environment is for, such as staging or production.',
         ],
@@ -434,14 +434,14 @@ export const en = {
         activeDeployments: help({
           summary: 'The servers of this environment and the services that run on each of them.',
           body: [
-            'A server that carries no service stays in the list, because it is still part of the environment. A service that runs on no machine of its own, such as a static website, is listed below the machines.',
+            'A server that carries no service stays in the list, because it is still part of the environment. A service that runs on no server of its own, such as a static website, is listed below the servers.',
           ],
           terms: ['activeDeployment', 'server'],
         }),
       },
       activeDeployments: {
         description:
-          'The machines of this environment and the services that run on each of them. A machine ' +
+          'The servers of this environment and the services that run on each of them. A server ' +
           'that carries no service stays in the list, because it is still part of the environment.',
         errorText: 'Could not load what runs in the environment.',
         emptyText:
@@ -451,7 +451,7 @@ export const en = {
         /** Heading of the group of services that run on no machine of the environment. */
         withoutServer: 'Without a server',
         withoutServerHint:
-          'These services are served through Solidblocks and run on no machine of their own.',
+          'These services are served through Solidblocks and run on no server of their own.',
       },
     },
   },
@@ -459,7 +459,7 @@ export const en = {
     delete: {
       title: 'Delete {service} from {environment}',
       intro:
-        'This removes the service from the environment and destroys the machine it runs on. The removal runs in the background and shows as deleting until it is done.',
+        'This removes the service from the environment and destroys the server it runs on. The removal runs in the background and shows as deleting until it is done.',
       failed: 'Could not delete the deployment.',
       /** The action bar's word for a deployment whose removal was asked for and runs. */
       deleting: 'deleting',
@@ -467,13 +467,13 @@ export const en = {
     },
     view: {
       subtitle:
-        'One version of a service, running in one environment. This page shows how it is doing and which machine it runs on.',
+        'One version of a service, running in one environment. This page shows how it is doing and which server it runs on.',
       errorText: 'Could not load the deployment.',
       help: help({
         summary: 'A deployment is one version of a service, rolled out into one environment.',
         body: [
           'The overview says which version runs, what Solidblocks is doing to it and whether it answers. A newer deployment of the same service into the same environment replaces this one.',
-          'Delete removes the service from the environment: the deployment is taken off its machine, and the machine goes with it. The service itself and its configuration stay, and you can deploy it again.',
+          'Delete removes the service from the environment: the deployment is taken off its server, and the server goes with it. The service itself and its configuration stay, and you can deploy it again.',
         ],
         terms: [
           'deployment',
@@ -493,14 +493,14 @@ export const en = {
           terms: ['deployment', 'domain'],
         }),
         logs: help({
-          summary: 'The log lines the machine of this deployment wrote, newest last.',
+          summary: 'The log lines the server of this deployment wrote, newest last.',
           body: ['The tab reads the last seven days and follows new lines while it is open.'],
           terms: ['deployment', 'server'],
         }),
         metrics: help({
           summary: 'Readings of this deployment, over a window of time.',
           body: [
-            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Select the window at the top.',
+            'A service on a server of its own shows the readings of that server: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Select the window at the top.',
             'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['deployment', 'server'],
@@ -513,7 +513,7 @@ export const en = {
           terms: ['deployment', 'domain'],
         }),
         connect: help({
-          summary: 'Reach the machine of this deployment from your own computer with blcks-cli.',
+          summary: 'Reach the server of this deployment from your local machine with blcks-cli.',
           body: ['The command opens a tunnel to a port the service exports.'],
           terms: ['deployment', 'server'],
         }),
@@ -558,7 +558,7 @@ export const en = {
     list: {
       title: 'Deployments',
       subtitle:
-        'This is what runs right now. A deployment is one rollout of a service into an environment. It holds the configuration version you rolled out and creates the machine that runs it. Deploy a newer version of the same service to replace it.',
+        'This is what runs right now. A deployment is one rollout of a service into an environment. It holds the configuration version you rolled out and creates the server that runs it. Deploy a newer version of the same service to replace it.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
       action: 'Create deployment',
@@ -669,7 +669,7 @@ export const en = {
   javaSpring: {
     list: {
       subtitle:
-        'Create Java Spring services and deploy them into an environment. Solidblocks brings the machine and keeps the application running.',
+        'Create Java Spring services and deploy them into an environment. Solidblocks brings the server and keeps the application running.',
       errorText: 'Could not load Java Spring services.',
       emptyText: 'No Java Spring services yet. Create your first one.',
       action: 'Create service',
@@ -745,7 +745,7 @@ export const en = {
       describeGeneral: 'Connect to database "{database}" as the superuser.',
       describeDatabase: 'Connect to database "{database}" as the admin user.',
       /** Deployed here, but the machine has not reported its address yet. */
-      noHost: 'The machine in this environment has not reported an address yet.',
+      noHost: 'The server in this environment has not reported an address yet.',
     },
   },
   pages: {
@@ -851,13 +851,13 @@ export const en = {
   },
   servers: {
     listOverview: {
-      subtitle: 'the machines that were created for your deployments',
+      subtitle: 'the servers that were created for your deployments',
       count: plural({ one: '{count} server', other: '{count} servers' }),
     },
     list: {
       title: 'Servers',
       subtitle:
-        'These are the machines your deployments run on. The first deployment into an environment brings its server along. Open a server to see what runs on it and how it is doing.',
+        'These are the servers your deployments run on. The first deployment into an environment brings its server along. Open a server to see what runs on it and how it is doing.',
       errorText: 'Could not load servers.',
       emptyText: 'No servers yet. The first deployment of a service creates one.',
       column: {
@@ -869,13 +869,13 @@ export const en = {
       },
     },
     view: {
-      subtitle: 'The machine one deployment runs on.',
+      subtitle: 'The server one deployment runs on.',
       errorText: 'Could not load the server.',
       help: help({
-        summary: 'A server is a machine at a provider, created for one deployment.',
+        summary: 'A server runs at a provider and is created for one deployment.',
         body: [
-          'The overview names the provider, the server type and the size of the machine. Solidblocks creates a server with the first deployment of a service into an environment and removes it when that deployment is deleted.',
-          'A redeploy lands on the machine the service already has in that environment.',
+          'The overview names the provider, the server type and the size of the server. Solidblocks creates a server with the first deployment of a service into an environment and removes it when that deployment is deleted.',
+          'A redeploy lands on the server the service already has in that environment.',
         ],
         terms: ['server', 'serverType', 'deployment', 'provisionerStatus', 'health'],
       }),
@@ -884,27 +884,27 @@ export const en = {
       },
       tabHelp: {
         sbom: help({
-          summary: 'The software this machine has installed, as its newest scan reports it.',
+          summary: 'The software this server has installed, as its newest scan reports it.',
           body: [
-            'The machine scans itself after it installs updates and sends the list to Solidblocks. Search by package name, version or package URL to find out whether a machine carries a given package.',
+            'The server scans itself after it installs updates and sends the list to Solidblocks. Search by package name, version or package URL to find out whether a server carries a given package.',
           ],
           terms: ['sbom', 'server'],
         }),
         activityLog: help({
-          summary: 'What Solidblocks did to this machine, newest first.',
+          summary: 'What Solidblocks did to this server, newest first.',
           body: [
-            'Every reconcile run of the machine writes here: the creation, each update of its roles, and its removal.',
+            'Every reconcile run of the server writes here: the creation, each update of its roles, and its removal.',
           ],
           terms: ['server', 'provisionerStatus'],
         }),
       },
       sbom: {
         description:
-          'The software this machine has installed, as its newest scan reports it. Search by ' +
+          'The software this server has installed, as its newest scan reports it. Search by ' +
           'package name, version or package URL.',
         searchPlaceholder: 'Search packages',
         errorText: 'Could not load the packages.',
-        emptyText: 'No packages yet. The machine has not reported a scan so far.',
+        emptyText: 'No packages yet. The server has not reported a scan so far.',
         emptySearchText: 'No package matches your search.',
         scanned: 'Scanned',
         column: {
@@ -920,7 +920,7 @@ export const en = {
       command: 'Run this',
       copyCommand: 'the connect command',
       notConnectable:
-        'This service type is served through Solidblocks and runs on no machine of its own, ' +
+        'This service type is served through Solidblocks and runs on no server of its own, ' +
         'so there is nothing to connect a tunnel to.',
       ports: {
         title: 'Ports',
@@ -936,12 +936,13 @@ export const en = {
         title: 'Devices',
         description: 'The devices that can reach your services.',
         errorText: 'Could not load the devices.',
-        emptyText: 'No devices yet. The first `blcks-cli connect` enrols the machine it runs on.',
+        emptyText:
+          'No devices yet. The first `blcks-cli connect` enrols the local machine it runs on.',
         /** The row's action. The ellipsis says a confirmation follows. */
         remove: 'Remove…',
         removeTitle: 'Remove {device}',
         removeIntro:
-          'This removes the device from your account. It can no longer connect to your services once each machine has been reconciled.',
+          'This removes the device from your account. It can no longer connect to your services once each server has been updated.',
         /** What a refused removal says when the response carries no message of its own. */
         removeFailed: 'Could not remove the device.',
         column: {
@@ -954,7 +955,7 @@ export const en = {
     list: {
       title: 'Services',
       subtitle:
-        'A service describes what you want to run: an application, a static website or a database. It has no machine and no address of its own yet. Create a service here, then deploy it into an environment to bring it online.',
+        'A service describes what you want to run: an application, a static website or a database. It has no server and no address of its own yet. Create a service here, then deploy it into an environment to bring it online.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
       action: 'Create service',
@@ -1018,7 +1019,7 @@ export const en = {
         '30d': '30 days',
       },
       errorText: 'Could not load the metrics.',
-      noReadings: 'This machine has reported no measurements yet.',
+      noReadings: 'This server has reported no measurements yet.',
       /** The rollouts made inside the window: a line across every chart. */
       markers: {
         /** Caption of the line on the chart. */
@@ -1049,7 +1050,7 @@ export const en = {
       /** The environment's rollout is being undeployed; nothing can be deployed there yet. */
       deleting: 'deleting',
       serverTypesError: 'Could not load the server types.',
-      serverTypeHint: 'The service has never run here, so this deployment brings its machine.',
+      serverTypeHint: 'The service has never run here, so this deployment brings its server.',
       chooseServerType: 'Select a server type',
       submit: 'Deploy version {version}',
       submitting: 'Deploying…',
@@ -1082,7 +1083,7 @@ export const en = {
     delete: {
       title: 'Delete {service}',
       intro:
-        'This removes the service from your account. This is only possible when no deployment of the service runs or is being deleted, and its machines are destroyed.',
+        'This removes the service from your account. This is only possible when no deployment of the service runs or is being deleted, and its servers are destroyed.',
       failed: 'Could not delete the service.',
     },
     view: {
@@ -1096,7 +1097,7 @@ export const en = {
           'A service is the workload you run. Its configuration is versioned, and each environment runs one version of it.',
         body: [
           'Edit changes the configuration and saves it as a new version; changes are not live until you deploy that version. Deploy rolls a version out into one environment.',
-          'The tabs depend on the service type: a website is published, a database has backups, a service on a machine of its own has logs and a tunnel. A tab that reads one environment asks you to select it at the top.',
+          'The tabs depend on the service type: a website is published, a database has backups, a service on a server of its own has logs and a tunnel. A tab that reads one environment asks you to select it at the top.',
           'The older version button opens the page of the version before this one.',
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
@@ -1125,15 +1126,15 @@ export const en = {
           terms: ['environment', 'domain'],
         }),
         connect: help({
-          summary: 'Reach the machine of this service from your own computer with blcks-cli.',
+          summary: 'Reach the server of this service from your local machine with blcks-cli.',
           body: [
-            'The command opens a tunnel to a port the service exports in the selected environment. The first connect enrols your computer as a device; the devices of your account are listed below the command and can be removed here.',
+            'The command opens a tunnel to a port the service exports in the selected environment. The first connect enrols your local machine as a device; the devices of your account are listed below the command and can be removed here.',
           ],
           terms: ['server', 'environment'],
         }),
         logs: help({
           summary:
-            'The log lines the machine of this service wrote in the selected environment, newest last.',
+            'The log lines the server of this service wrote in the selected environment, newest last.',
           body: [
             'The tab reads the last seven days and follows new lines while it is open. Use the refresh button to read again after a failed read.',
           ],
@@ -1142,7 +1143,7 @@ export const en = {
         metrics: help({
           summary: 'Readings of this service in the selected environment, over a window of time.',
           body: [
-            'A service on a machine of its own shows the readings of that machine: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Select the environment and the window at the top.',
+            'A service on a server of its own shows the readings of that server: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Select the environment and the window at the top.',
             'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['server', 'environment'],

@@ -17,4 +17,4 @@ Neu bei Solidblocks? Das [Tutorial](/tutorial) zeigt jeden Schritt mit einer Bei
 - Drücken Sie `?` auf einer Seite, um die Hilfe dazu zu öffnen.
 - Das **Protokoll** zeigt jede Änderung in Ihrem Konto.
 - Exportieren Sie Ihre Daten jederzeit. Ihre Daten gehören Ihnen.
-- Mit [`blcks-cli`](/cli) verbinden Sie sich von Ihrem eigenen Rechner mit Ihren Services.
+- Mit [`blcks-cli`](/cli) verbinden Sie sich von Ihrem lokalen Rechner aus mit Ihren Services.
