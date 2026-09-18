@@ -250,6 +250,7 @@ export const en = {
     environments: 'Environments',
     activityLog: 'Activity log',
     cli: 'CLI',
+    tutorial: 'Tutorial',
     logout: 'Log out',
   },
   landing: {
@@ -328,6 +329,21 @@ export const en = {
     server: {
       subtitle: 'What changed on this server, newest first.',
     },
+  },
+  welcome: {
+    dialog: {
+      title: 'Welcome to blcks',
+      doNotShowAgain: 'Do not show again',
+    },
+  },
+  notFound: {
+    title: 'Page not found',
+    text: 'There is no page at this address. It may have moved, or the link is wrong.',
+    home: 'Go to the start page',
+  },
+  tutorial: {
+    title: 'Tutorial',
+    errorText: 'Could not load the tutorial.',
   },
   cli: {
     title: 'CLI',

@@ -46,18 +46,27 @@ export class CopyButton {
 
   protected copy(): void {
     if (!this.canCopy) {
-      const target = this.selectTarget();
-      if (target) {
-        selectContents(target);
-      }
+      this.select();
       return;
     }
 
-    navigator.clipboard.writeText(this.text()).then(() => {
-      this.copied.set(true);
-      clearTimeout(this.resetTimer);
-      this.resetTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
-    });
+    // A clipboard that refuses - permission denied, or the document not focused - gets the same
+    // fallback as no clipboard at all, rather than an uncaught rejection and no feedback.
+    navigator.clipboard.writeText(this.text()).then(
+      () => {
+        this.copied.set(true);
+        clearTimeout(this.resetTimer);
+        this.resetTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
+      },
+      () => this.select(),
+    );
+  }
+
+  private select(): void {
+    const target = this.selectTarget();
+    if (target) {
+      selectContents(target);
+    }
   }
 }
 

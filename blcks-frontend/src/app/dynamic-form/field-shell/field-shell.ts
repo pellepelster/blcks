@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 
 import { type HelpText, Translations } from '../../i18n';
+import { MarkdownText } from '../../shared/markdown/markdown-text';
 
 /**
  * Label, optional description and validation feedback around a field control: the chrome every
@@ -22,6 +23,7 @@ import { type HelpText, Translations } from '../../i18n';
  */
 @Component({
   selector: 'blcks-field-shell',
+  imports: [MarkdownText],
   templateUrl: './field-shell.html',
 })
 export class FieldShell {

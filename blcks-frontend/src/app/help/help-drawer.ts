@@ -1,6 +1,7 @@
 import { Component, computed, effect, ElementRef, inject, viewChild } from '@angular/core';
 
 import { type GlossaryEntry, type GlossaryTerm, type HelpText, Translations } from '../i18n';
+import { MarkdownText } from '../shared/markdown/markdown-text';
 import { HelpContext } from './help-context';
 
 let nextId = 0;
@@ -32,6 +33,7 @@ function isEditable(target: EventTarget | null): boolean {
  */
 @Component({
   selector: 'blcks-help-drawer',
+  imports: [MarkdownText],
   templateUrl: './help-drawer.html',
   styleUrl: './help-drawer.css',
   host: { '(document:keydown)': 'onKeydown($event)' },

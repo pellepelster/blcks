@@ -28,6 +28,7 @@
     "blcks-theme": "file:../blcks-theme",
     "chart.js": "^4.5.1",
     "keycloak-js": "^26.2.4",
+    "marked": "^18.0.13",
     "ng2-charts": "^10.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

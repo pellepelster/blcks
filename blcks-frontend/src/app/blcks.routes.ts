@@ -74,5 +74,15 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./cli/cli').then((m) => m.Cli),
   },
+  {
+    path: 'tutorial',
+    canActivate: [authGuard],
+    loadComponent: () => import('./tutorial/tutorial').then((m) => m.Tutorial),
+  },
   ...storyRoutes,
+  // last: a URL no route above matches shows a page that says so, not an empty shell
+  {
+    path: '**',
+    loadComponent: () => import('./not-found/not-found').then((m) => m.NotFound),
+  },
 ];

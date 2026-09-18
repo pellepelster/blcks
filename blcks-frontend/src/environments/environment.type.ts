@@ -22,6 +22,12 @@ export interface Environment {
    * (see `proxy.conf.json`).
    */
   cliDownloadBaseUrl: string;
+  /**
+   * The `BLCKS_ENV` the CLI needs to reach this console's backend: `prod`, `test` or `local`, the
+   * names in `blcks-cli/internal/environment`. The CLI uses `prod` when it is told nothing, so the
+   * CLI page only prints `BLCKS_ENV` for the other two.
+   */
+  cliEnvironment: 'prod' | 'test' | 'local';
   keycloak: {
     url: string;
     realm: string;

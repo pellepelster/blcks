@@ -8,6 +8,7 @@ import { Environment } from './environment.type';
 export const environment: Environment = {
   apiBaseUrl: '',
   cliDownloadBaseUrl: '/cli-download',
+  cliEnvironment: 'local',
   keycloak: {
     url: 'http://localhost:8081',
     realm: 'blcks',

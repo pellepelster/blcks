@@ -28,8 +28,8 @@
   @if (helpOpen()) {
     <div class="form-text field-help" [id]="helpId()" data-field-help>
       <p class="fw-semibold">{{ help.summary }}</p>
-      @for (paragraph of help.body ?? []; track $index) {
-        <p>{{ paragraph }}</p>
+      @if (help.body?.length) {
+        <blcks-markdown-text [paragraphs]="help.body!" />
       }
     </div>
   }

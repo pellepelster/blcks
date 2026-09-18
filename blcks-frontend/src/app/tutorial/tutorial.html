@@ -1,0 +1,13 @@
+<div class="page">
+  <blcks-page-header [title]="document.value()?.title || t().tutorial.title" />
+
+  <blcks-request-state
+    [loading]="document.loading()"
+    [error]="document.error()"
+    [errorText]="t().tutorial.errorText"
+  >
+    @if (document.value(); as doc) {
+      <blcks-markdown-view [html]="doc.html" />
+    }
+  </blcks-request-state>
+</div>

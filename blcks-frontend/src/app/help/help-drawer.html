@@ -22,8 +22,8 @@
     <div class="help-drawer-body">
       @if (help.view(); as view) {
         <p class="help-summary">{{ view.summary }}</p>
-        @for (paragraph of view.body ?? []; track $index) {
-          <p>{{ paragraph }}</p>
+        @if (view.body?.length) {
+          <blcks-markdown-text [paragraphs]="view.body!" />
         }
       } @else if (!help.tab()) {
         <p class="text-secondary mb-0">{{ t().common.help.none }}</p>
@@ -35,8 +35,8 @@
         }
         <div class="label-mono mb-2">{{ tabHeading() }}</div>
         <p class="help-summary">{{ tab.help.summary }}</p>
-        @for (paragraph of tab.help.body ?? []; track $index) {
-          <p>{{ paragraph }}</p>
+        @if (tab.help.body?.length) {
+          <blcks-markdown-text [paragraphs]="tab.help.body!" />
         }
       }
 

@@ -1,6 +1,10 @@
 <div class="blcks-shell">
   @if (auth.authenticated()) {
     <blcks-side-bar />
+    <!-- opens once per browser session until dismissed (see welcome/welcome-dialog.ts) -->
+    @if (welcome(); as welcome) {
+      <ng-container *ngComponentOutlet="welcome" />
+    }
   }
   <main class="blcks-main"><router-outlet /></main>
   <!-- the one help surface; closed, it renders nothing (see help/help-context.ts) -->

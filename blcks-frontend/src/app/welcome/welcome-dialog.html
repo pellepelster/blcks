@@ -1,0 +1,17 @@
+@if (open()) {
+  @if (content(); as content) {
+    <blcks-modal [title]="content.title || t().welcome.dialog.title" (closed)="close()">
+      <!-- a link in the text closes the dialog: the reader goes on with what it points to -->
+      <blcks-markdown-view [html]="content.html" (linkFollowed)="close()" />
+
+      <ng-container ngProjectAs="[footer]">
+        <button type="button" class="btn btn-secondary" (click)="close()">
+          {{ t().common.close }}
+        </button>
+        <button type="button" class="btn btn-primary" (click)="doNotShowAgain()">
+          {{ t().welcome.dialog.doNotShowAgain }}
+        </button>
+      </ng-container>
+    </blcks-modal>
+  }
+}

@@ -200,7 +200,7 @@ describe('ActivityLog', () => {
 
     const el = create().nativeElement as HTMLElement;
     const headers = Array.from(el.querySelectorAll('th')).map((th) => th.textContent?.trim());
-    expect(headers).toEqual(['Zeit', 'Schweregrad', 'Bereich', 'Nachricht']);
+    expect(headers).toEqual(['Zeit', 'Level', 'Bereich', 'Nachricht']);
   });
 
   it('translates the empty state', () => {
