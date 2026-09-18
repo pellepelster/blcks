@@ -81,7 +81,7 @@ describe('EnvironmentList', () => {
   it('offers the add action', () => {
     const el = render(() => flushList([environment()]));
     expect(el.querySelector('a.btn-primary')).not.toBeNull();
-    expect(el.textContent).toContain('Add environment');
+    expect(el.textContent).toContain('Create environment');
   });
 
   // the limit lives on the backend alone: the console cannot know it without mirroring a number

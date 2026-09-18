@@ -7,7 +7,7 @@ Download the application archive: [java-spring-wuphf.zip]({{downloadBaseUrl}}/ja
 
 ## 1. Create service1
 
-1. Open [Services](/services) and select **Add service**.
+1. Open [Services](/services) and select **Create service**.
 2. Select **Java Spring**.
 3. Enter the name `service1`.
 4. Add a port: `8080`, protocol `http`, **Public** on.
@@ -34,7 +34,7 @@ Download the application archive: [java-spring-wuphf.zip]({{downloadBaseUrl}}/ja
 
 ## 5. Create the database instance
 
-1. Open [Services](/services) and select **Add service**.
+1. Open [Services](/services) and select **Create service**.
 2. Select **PostgreSQL**.
 3. Enter the name `database1`.
 

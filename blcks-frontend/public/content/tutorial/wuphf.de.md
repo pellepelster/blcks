@@ -5,9 +5,9 @@ Zähler im Speicher. Mit einer verlinkten PostgreSQL-Datenbank speichert sie ihn
 
 Laden Sie das Anwendungsarchiv herunter: [java-spring-wuphf.zip]({{downloadBaseUrl}}/java-spring-wuphf.zip).
 
-## 1. service1 erzeugen
+## 1. service1 erstellen
 
-1. Öffnen Sie [Services](/services) und wählen Sie **Service hinzufügen**.
+1. Öffnen Sie [Services](/services) und wählen Sie **Service erstellen**.
 2. Wählen Sie **Java Spring**.
 3. Geben Sie den Namen `service1` ein.
 4. Fügen Sie einen Port hinzu: `8080`, Protokoll `http`, **Öffentlich** an.
@@ -32,15 +32,15 @@ Laden Sie das Anwendungsarchiv herunter: [java-spring-wuphf.zip]({{downloadBaseU
 2. Öffnen Sie auf der Seite von `service1` den Tab **Endpunkte**.
 3. Öffnen Sie die Adresse. wuphf zeigt den Besuchszähler, gehalten im Speicher.
 
-## 5. Datenbankinstanz erzeugen
+## 5. Datenbankinstanz erstellen
 
-1. Öffnen Sie [Services](/services) und wählen Sie **Service hinzufügen**.
+1. Öffnen Sie [Services](/services) und wählen Sie **Service erstellen**.
 2. Wählen Sie **PostgreSQL**.
 3. Geben Sie den Namen `database1` ein.
 
 Der Name muss `database1` sein: wuphf liest die Variablen `BLCKS_DATABASE1_*`.
 
-## 6. wuphf-Datenbank erzeugen
+## 6. wuphf-Datenbank erstellen
 
 1. Fügen Sie bei **Datenbanken** eine Datenbank mit dem Namen `wuphf` hinzu.
 2. Wählen Sie **Service erstellen**.

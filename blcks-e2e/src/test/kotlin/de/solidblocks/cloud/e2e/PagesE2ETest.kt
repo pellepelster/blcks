@@ -94,7 +94,7 @@ class PagesE2ETest {
         name: String,
     ) {
         page.navigate("$APP_URL/services/pages")
-        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Add page")).click()
+        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Create page")).click()
         page.waitForURL("**/services/create**")
 
         page.getByLabel("Name").fill(name)
@@ -111,12 +111,12 @@ class PagesE2ETest {
         domain: String,
     ) {
         page.navigate("$APP_URL/domains")
-        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Add domain")).click()
+        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Create domain")).click()
         page.waitForURL("**/domains/add")
 
         page.getByLabel("Domain name").fill(domain)
         screenshots.capture(page, "domain-form")
-        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Add domain")).click()
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Create domain")).click()
 
         // the created domain's own view is where a successful add lands
         page.waitForURL(RESOURCE_URL)

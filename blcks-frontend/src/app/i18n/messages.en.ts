@@ -276,7 +276,7 @@ export const en = {
     // (`solidblocks.limits.environments-per-tenant`), and a number repeated here would drift
     // from the enforced one.
     subtitle:
-      'Start with a service you want to run. Add an environment, which is where it runs. A deployment then puts one version of that service into the environment and keeps it running.',
+      'Start with a service you want to run. Create an environment, which is where it runs. A deployment then puts one version of that service into the environment and keeps it running.',
   },
   register: {
     title: 'Register',
@@ -388,7 +388,7 @@ export const en = {
       title: 'Environments',
       subtitle:
         'An environment is where your services are deployed. Multiple environments can be used to support your software development lifecycle. Each environment keeps its own servers, backups, secrets and logs.',
-      action: 'Add environment',
+      action: 'Create environment',
       errorText: 'Could not load environments.',
       emptyText: 'No environments yet.',
       column: {
@@ -396,15 +396,15 @@ export const en = {
       },
     },
     add: {
-      title: 'Add environment',
+      title: 'Create environment',
       label: 'Environment name',
       description:
         'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
-      submit: 'Add environment',
-      submitting: 'Adding…',
+      submit: 'Create environment',
+      submitting: 'Creating…',
       invalidFormat:
         'Must start with a letter and contain only lowercase letters, digits and hyphens.',
-      failed: 'Could not add the environment.',
+      failed: 'Could not create the environment.',
       help: help({
         summary:
           'The name identifies the environment in the console, in blcks-cli and in the names of its machines.',
@@ -422,7 +422,7 @@ export const en = {
         summary:
           'An environment is a place where your services run, with servers, secrets, backups and logs of its own.',
         body: [
-          'Your account starts with a default environment. Add more to keep things apart, for example a staging and a production environment. The name is all you set; the keys, the certificate authorities and the backup bucket come with it.',
+          'Your account starts with a default environment. Create more to keep things apart, for example a staging and a production environment. The name is all you set; the keys, the certificate authorities and the backup bucket come with it.',
           'A service reaches an environment through a deployment. The first deployment of a service into an environment brings a server, and the delete of the deployment removes it again.',
         ],
         terms: ['environment', 'deployment', 'server'],
@@ -561,10 +561,10 @@ export const en = {
         'This is what runs right now. A deployment is one rollout of a service into an environment. It holds the configuration version you rolled out and creates the machine that runs it. Deploy a newer version of the same service to replace it.',
       errorText: 'Could not load deployments.',
       emptyText: 'No deployments yet. Create your first one.',
-      action: 'New deployment',
+      action: 'Create deployment',
     },
     wizard: {
-      title: 'New deployment',
+      title: 'Create deployment',
       subtitle: 'Select a service and an environment, and Solidblocks rolls it out for you.',
       errorText: 'Could not load the deployment options.',
       selectService: 'Select a service',
@@ -590,10 +590,10 @@ export const en = {
     list: {
       title: 'Domains',
       subtitle:
-        'Here you connect your own domains. Add a domain and point it at a service in an environment.',
+        'Here you connect your own domains. Create a domain and point it at a service in an environment.',
       errorText: 'Could not load domains.',
       emptyText: 'No domains yet. Create your first one.',
-      action: 'Add domain',
+      action: 'Create domain',
     },
     listOverview: {
       subtitle: 'your own addresses for your services',
@@ -607,7 +607,7 @@ export const en = {
       help: help({
         summary: 'A domain is one of your own addresses, served by one service in one environment.',
         body: [
-          'Add the domain here, then create the DNS records the Verify tab names at your DNS provider. Solidblocks checks the records regularly, and the health of the domain shows whether they are correct.',
+          'Create the domain here, then create the DNS records the Verify tab names at your DNS provider. Solidblocks checks the records regularly, and the health of the domain shows whether they are correct.',
         ],
         terms: ['domain', 'service', 'environment', 'health'],
       }),
@@ -632,13 +632,13 @@ export const en = {
       },
     },
     add: {
-      title: 'Add domain',
+      title: 'Create domain',
       label: 'Domain name',
       description: 'A fully qualified domain name, e.g. example.com. It cannot be changed later.',
-      submit: 'Add domain',
-      submitting: 'Adding…',
+      submit: 'Create domain',
+      submitting: 'Creating…',
       invalidFormat: "Must be a domain name like 'example.com'.",
-      failed: 'Could not add the domain.',
+      failed: 'Could not create the domain.',
       help: help({
         summary: 'The full name of the domain you own, as you would type it into a browser.',
         body: [
@@ -652,7 +652,7 @@ export const en = {
       title: 'Delete {domain}',
       intro:
         'This removes the domain from your account. Services are not changed, but nothing is served on this address any more.',
-      name: 'The name becomes free again, and anyone can register it afterwards. Add it again to get it back, if it is still free.',
+      name: 'The name becomes free again, and anyone can register it afterwards. Create it again to get it back, if it is still free.',
       failed: 'Could not delete the domain.',
     },
     configuration: {
@@ -669,10 +669,10 @@ export const en = {
   javaSpring: {
     list: {
       subtitle:
-        'Add Java Spring services and deploy them into an environment. Solidblocks brings the machine and keeps the application running.',
+        'Create Java Spring services and deploy them into an environment. Solidblocks brings the machine and keeps the application running.',
       errorText: 'Could not load Java Spring services.',
       emptyText: 'No Java Spring services yet. Create your first one.',
-      action: 'Add service',
+      action: 'Create service',
     },
     view: {
       errorText: 'Could not load the Java Spring service.',
@@ -693,10 +693,10 @@ export const en = {
   postgresql: {
     list: {
       subtitle:
-        'Your PostgreSQL databases. Add one to create a managed database, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
+        'Your PostgreSQL databases. Create one to get a managed database, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
       errorText: 'Could not load PostgreSQL databases.',
       emptyText: 'No PostgreSQL databases yet. Create your first one.',
-      action: 'Add service',
+      action: 'Create service',
     },
     view: {
       errorText: 'Could not load the PostgreSQL database.',
@@ -751,10 +751,10 @@ export const en = {
   pages: {
     list: {
       subtitle:
-        'Add a page to publish a static website and Solidblocks serves it with HTTPS. Connect one of your domains to serve it on your own address.',
+        'Create a page to publish a static website and Solidblocks serves it with HTTPS. Connect one of your domains to serve it on your own address.',
       errorText: 'Could not load pages.',
       emptyText: 'No pages yet. Create your first one.',
-      action: 'Add page',
+      action: 'Create page',
     },
     view: {
       errorText: 'Could not load the page.',
@@ -954,17 +954,17 @@ export const en = {
     list: {
       title: 'Services',
       subtitle:
-        'A service describes what you want to run: an application, a static website or a database. It has no machine and no address of its own yet. Add a service here, then deploy it into an environment to bring it online.',
+        'A service describes what you want to run: an application, a static website or a database. It has no machine and no address of its own yet. Create a service here, then deploy it into an environment to bring it online.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
-      action: 'Add service',
+      action: 'Create service',
     },
     listOverview: {
       subtitle: 'what you run: applications, static websites and databases',
       count: plural({ one: '{count} managed service', other: '{count} managed services' }),
     },
     wizard: {
-      title: 'Create a new service',
+      title: 'Create service',
       subtitle: 'Select the service type you want to create. You add the details in the next step.',
       errorText: 'Could not load the service configuration.',
       submit: 'Create service',
@@ -982,7 +982,7 @@ export const en = {
       failed: 'Could not update the service.',
     },
     exports: {
-      action: 'New export',
+      action: 'Create export',
       description:
         'Export the data as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
       /** Header of the environment menu the button opens: what the export is taken of. */

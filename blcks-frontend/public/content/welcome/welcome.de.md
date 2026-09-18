@@ -7,7 +7,7 @@ Backups und Updates.
 
 Neu bei Solidblocks? Das [Tutorial](/tutorial) zeigt jeden Schritt mit einer Beispielanwendung und einer Datenbank.
 
-1. **Service erzeugen.** Wählen Sie einen Typ: eine statische Website (**Pages**), eine
+1. **Service erstellen.** Wählen Sie einen Typ: eine statische Website (**Pages**), eine
    **Java-Spring**-Anwendung oder eine verwaltete **PostgreSQL**-Datenbank.
 2. **Ausrollen.** Ein Deployment bringt Ihren Service in ein Environment und erzeugt den Server dafür.
 3. **Nutzen.** Die Seite des Services zeigt Endpunkte, Logs, Metriken und Backups.

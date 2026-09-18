@@ -74,7 +74,9 @@ describe('DeploymentListOverview', () => {
 
   it('offers the way to a new deployment', () => {
     const el = render(() => flushList([deployment()]));
-    expect(el.querySelector('a[href="/deployments/add"]')?.textContent).toContain('New deployment');
+    expect(el.querySelector('a[href="/deployments/add"]')?.textContent).toContain(
+      'Create deployment',
+    );
   });
 
   // What runs now is what the backend answers: the overview asks for the active rollouts and

@@ -94,7 +94,9 @@ describe('ServiceList', () => {
   it('offers to create a service', () => {
     const el = render(() => flushList([]));
 
-    expect(el.querySelector('a[href="/services/create"]')?.textContent).toContain('+ Add service');
+    expect(el.querySelector('a[href="/services/create"]')?.textContent).toContain(
+      '+ Create service',
+    );
   });
 
   it('shows an empty state when there are no services', () => {

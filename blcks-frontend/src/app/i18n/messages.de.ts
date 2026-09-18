@@ -227,7 +227,7 @@ export const de: Messages = {
     title: 'Konto',
     tenantTitle: 'Konto {name}',
     subtitle:
-      'Beginnen Sie mit einem Service, den Sie betreiben wollen. Erzeugen Sie ein Environment, in dem er läuft. Ein Deployment bringt dann eine Version dieses Services in das Environment und hält sie in Betrieb.',
+      'Beginnen Sie mit einem Service, den Sie betreiben wollen. Erstellen Sie ein Environment, in dem er läuft. Ein Deployment bringt dann eine Version dieses Services in das Environment und hält sie in Betrieb.',
   },
   register: {
     title: 'Registrieren',
@@ -325,7 +325,7 @@ export const de: Messages = {
       title: 'Environments',
       subtitle:
         'In einem Environment laufen Ihre Services. Jedes Environment hat seine eigenen Server, Backups, Secrets und Logs.',
-      action: 'Environment hinzufügen',
+      action: 'Environment erstellen',
       errorText: 'Die Environments konnten nicht geladen werden.',
       emptyText: 'Noch keine Environments.',
       column: {
@@ -333,15 +333,15 @@ export const de: Messages = {
       },
     },
     add: {
-      title: 'Environment hinzufügen',
+      title: 'Environment erstellen',
       label: 'Name des Environments',
       description:
         'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Der Name kann später nicht geändert werden.',
-      submit: 'Environment hinzufügen',
-      submitting: 'Wird hinzugefügt…',
+      submit: 'Environment erstellen',
+      submitting: 'Wird erstellt…',
       invalidFormat:
         'Muss mit einem Buchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.',
-      failed: 'Das Environment konnte nicht hinzugefügt werden.',
+      failed: 'Das Environment konnte nicht erstellt werden.',
       help: help({
         summary:
           'Der Name kennzeichnet das Environment in der Console, in blcks-cli und in den Namen seiner Server.',
@@ -359,7 +359,7 @@ export const de: Messages = {
         summary:
           'Ein Environment ist ein Ort, an dem Ihre Services laufen, mit eigenen Servern, Secrets, Backups und Logs.',
         body: [
-          'Ihr Konto beginnt mit einem Standard-Environment. Fügen Sie weitere hinzu, zum Beispiel ein Staging- und ein Produktions-Environment.',
+          'Ihr Konto beginnt mit einem Standard-Environment. Erstellen Sie weitere, zum Beispiel ein Staging- und ein Produktions-Environment.',
           'Ein Service gelangt über ein Deployment in ein Environment. Das erste Deployment eines Services in ein Environment erzeugt einen Server, und das Löschen des Deployments entfernt ihn wieder.',
         ],
         terms: ['environment', 'deployment', 'server'],
@@ -493,10 +493,10 @@ export const de: Messages = {
         'Ein Deployment ist ein Rollout eines Services in ein Environment. Es erzeugt den Server, auf dem es läuft. Rollen Sie eine neuere Version desselben Services aus, um es zu ersetzen.',
       errorText: 'Die Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
-      action: 'Neues Deployment',
+      action: 'Deployment erstellen',
     },
     wizard: {
-      title: 'Neues Deployment',
+      title: 'Deployment erstellen',
       subtitle:
         'Wählen Sie einen Service und ein Environment aus, und Solidblocks rollt ihn für Sie aus.',
       errorText: 'Die Deployment-Optionen konnten nicht geladen werden.',
@@ -523,10 +523,10 @@ export const de: Messages = {
     list: {
       title: 'Domains',
       subtitle:
-        'Hier verbinden Sie Ihre eigenen Domains. Fügen Sie eine Domain hinzu und verbinden Sie sie mit einem Service in einem Environment.',
+        'Hier verbinden Sie Ihre eigenen Domains. Erstellen Sie eine Domain und verbinden Sie sie mit einem Service in einem Environment.',
       errorText: 'Die Domains konnten nicht geladen werden.',
       emptyText: 'Noch keine Domains. Erstellen Sie Ihre erste.',
-      action: 'Domain hinzufügen',
+      action: 'Domain erstellen',
     },
     listOverview: {
       subtitle: 'Ihre eigenen Adressen für Ihre Services',
@@ -541,7 +541,7 @@ export const de: Messages = {
         summary:
           'Eine Domain ist eine Ihrer eigenen Adressen, verbunden mit einem Service in einem Environment.',
         body: [
-          'Fügen Sie die Domain hier hinzu und erzeugen Sie dann bei Ihrem DNS-Anbieter die entsprechenden Einträge. Solidblocks prüft die Einträge regelmäßig, und die Verfügbarkeit der Domain zeigt, ob sie korrekt sind.',
+          'Erstellen Sie die Domain hier und legen Sie dann bei Ihrem DNS-Anbieter die entsprechenden Einträge an. Solidblocks prüft die Einträge regelmäßig, und die Verfügbarkeit der Domain zeigt, ob sie korrekt sind.',
         ],
         terms: ['domain', 'service', 'environment', 'health'],
       }),
@@ -559,21 +559,21 @@ export const de: Messages = {
         verify: help({
           summary: 'Die DNS-Einträge, die die Domain braucht, und ob Ihr DNS-Anbieter sie hat.',
           body: [
-            'Erzeugen Sie jeden Eintrag genau wie gezeigt. Ein Eintrag ist `OK`, wenn er übereinstimmt, `fehlt`, wenn es keinen gibt, und `abweichend`, wenn er woandershin zeigt.',
+            'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist `OK`, wenn er übereinstimmt, `fehlt`, wenn es keinen gibt, und `abweichend`, wenn er woandershin zeigt.',
           ],
           terms: ['domain', 'health'],
         }),
       },
     },
     add: {
-      title: 'Domain hinzufügen',
+      title: 'Domain erstellen',
       label: 'Domainname',
       description:
         'Ein vollständig qualifizierter Domainname, z. B. example.com. Er kann später nicht geändert werden.',
-      submit: 'Domain hinzufügen',
-      submitting: 'Wird hinzugefügt…',
+      submit: 'Domain erstellen',
+      submitting: 'Wird erstellt…',
       invalidFormat: 'Muss ein Domainname wie „example.com“ sein.',
-      failed: 'Die Domain konnte nicht hinzugefügt werden.',
+      failed: 'Die Domain konnte nicht erstellt werden.',
       help: help({
         summary:
           'Der vollständige Name der Domain, die Ihnen gehört, so wie Sie ihn in einen Browser eingeben würden.',
@@ -588,7 +588,7 @@ export const de: Messages = {
       title: '{domain} löschen',
       intro:
         'Entfernt die Domain aus Ihrem Konto. Services bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
-      name: 'Die Domain wird gelöscht. Fügen Sie sie erneut hinzu, um sie zurückzubekommen.',
+      name: 'Die Domain wird gelöscht. Erstellen Sie sie erneut, um sie zurückzubekommen.',
       failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
@@ -597,7 +597,7 @@ export const de: Messages = {
     verify: {
       errorText: 'Der Status konnte nicht geladen werden.',
       title: 'Status',
-      hint: 'Erzeugen Sie diese DNS-Einträge für die Domain. Solidblocks prüft sie regelmäßig erneut.',
+      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Solidblocks prüft sie regelmäßig erneut.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
     },
@@ -605,10 +605,10 @@ export const de: Messages = {
   javaSpring: {
     list: {
       subtitle:
-        'Fügen Sie Java-Spring-Services hinzu und rollen Sie sie in ein Environment aus. Solidblocks erzeugt den Server und hält die Anwendung am Laufen.',
+        'Erstellen Sie Java-Spring-Services und rollen Sie sie in ein Environment aus. Solidblocks erzeugt den Server und hält die Anwendung am Laufen.',
       errorText: 'Die Java-Spring-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Java-Spring-Services. Erstellen Sie Ihren ersten.',
-      action: 'Service hinzufügen',
+      action: 'Service erstellen',
     },
     view: {
       errorText: 'Der Java-Spring-Service konnte nicht geladen werden.',
@@ -629,10 +629,10 @@ export const de: Messages = {
   postgresql: {
     list: {
       subtitle:
-        'Ihre PostgreSQL-Datenbanken. Fügen Sie eine hinzu, um eine verwaltete Datenbank zu erstellen, und rollen Sie sie dann in ein Environment aus. Solidblocks kümmert sich um den Server, die Backups und die Updates.',
+        'Ihre PostgreSQL-Datenbanken. Erstellen Sie eine verwaltete Datenbank und rollen Sie sie dann in ein Environment aus. Solidblocks kümmert sich um den Server, die Backups und die Updates.',
       errorText: 'Die PostgreSQL-Datenbanken konnten nicht geladen werden.',
       emptyText: 'Noch keine PostgreSQL-Datenbanken. Erstellen Sie Ihre erste.',
-      action: 'Service hinzufügen',
+      action: 'Service erstellen',
     },
     view: {
       errorText: 'Die PostgreSQL-Datenbank konnte nicht geladen werden.',
@@ -677,10 +677,10 @@ export const de: Messages = {
   pages: {
     list: {
       subtitle:
-        'Fügen Sie eine Page hinzu, um eine statische Website zu veröffentlichen, und Solidblocks liefert sie mit HTTPS aus. Verbinden Sie eine Ihrer Domains, um sie unter Ihrer eigenen Adresse auszuliefern.',
+        'Erstellen Sie eine Page, um eine statische Website zu veröffentlichen, und Solidblocks liefert sie mit HTTPS aus. Verbinden Sie eine Ihrer Domains, um sie unter Ihrer eigenen Adresse auszuliefern.',
       errorText: 'Die Pages konnten nicht geladen werden.',
       emptyText: 'Noch keine Pages. Erstellen Sie Ihre erste.',
-      action: 'Page hinzufügen',
+      action: 'Page erstellen',
     },
     view: {
       errorText: 'Die Page konnte nicht geladen werden.',
@@ -873,17 +873,17 @@ export const de: Messages = {
     list: {
       title: 'Services',
       subtitle:
-        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine Datenbank. Fügen Sie hier einen Service hinzu und rollen Sie ihn dann in ein Environment aus, um ihn online zu bringen.',
+        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine Datenbank. Erstellen Sie hier einen Service und rollen Sie ihn dann in ein Environment aus, um ihn online zu bringen.',
       errorText: 'Die Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
-      action: 'Service hinzufügen',
+      action: 'Service erstellen',
     },
     listOverview: {
       subtitle: 'was Sie betreiben: Anwendungen, statische Websites und Datenbanken',
       count: plural({ one: '{count} verwalteter Service', other: '{count} verwaltete Services' }),
     },
     wizard: {
-      title: 'Neuen Service erstellen',
+      title: 'Service erstellen',
       subtitle:
         'Wählen Sie den Service-Typ aus, den Sie erstellen wollen. Die Details ergänzen Sie im nächsten Schritt.',
       errorText: 'Die Service-Konfiguration konnte nicht geladen werden.',
@@ -1008,7 +1008,7 @@ export const de: Messages = {
       failed: 'Der Service konnte nicht aktualisiert werden.',
     },
     exports: {
-      action: 'Neuer Export',
+      action: 'Export erstellen',
       description:
         'Exportieren Sie die Daten als ZIP-Archiv. Das Erzeugen dauert eine Weile und das Archiv wird nach einigen Tagen gelöscht.',
       fromEnvironment: 'Aus Environment',

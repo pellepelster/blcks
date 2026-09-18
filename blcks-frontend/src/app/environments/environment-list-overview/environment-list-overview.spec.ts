@@ -56,7 +56,7 @@ describe('EnvironmentListOverview', () => {
   it('offers the way to a new environment', () => {
     const el = render(() => flushList([environment()]));
     expect(el.querySelector('a[href="/environments/add"]')?.textContent).toContain(
-      'Add environment',
+      'Create environment',
     );
   });
 

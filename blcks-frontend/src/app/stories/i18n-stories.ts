@@ -86,13 +86,13 @@ export class I18nStories {
     return [
       {
         key: 'deployments.wizard.subtitle',
-        title: 'New deployment',
+        title: 'Create deployment',
         text: messages.deployments.wizard.subtitle,
       },
       { key: 'domains.view.subtitle', title: 'example.com', text: messages.domains.view.subtitle },
       {
         key: 'services.wizard.subtitle',
-        title: 'Create a new service',
+        title: 'Create service',
         text: messages.services.wizard.subtitle,
       },
     ];

@@ -97,7 +97,7 @@ describe('PageList', () => {
     const el = render(() => flushList([]));
 
     const action = el.querySelector('a[href="/services/create?type=pages"]');
-    expect(action?.textContent).toContain('+ Add page');
+    expect(action?.textContent).toContain('+ Create page');
   });
 
   it('shows an empty state when there are no pages', () => {
