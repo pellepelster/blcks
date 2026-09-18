@@ -110,7 +110,7 @@ describe('DeploymentView', () => {
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Metrics', 'Endpoints', 'Connect', 'Activity log']);
+    ).toEqual(['Endpoints', 'Connect', 'Logs', 'Metrics', 'Activity log']);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Logs');
     expect(el.textContent).toContain('No log lines');
   });
@@ -136,7 +136,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Endpoints', 'Connect', 'Exports', 'Activity log']);
+    ).toEqual(['Endpoints', 'Connect', 'Logs', 'Exports', 'Activity log']);
   });
 
   /**
@@ -163,7 +163,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Publish', 'Logs', 'Metrics', 'Endpoints', 'Exports', 'Activity log']);
+    ).toEqual(['Publish', 'Endpoints', 'Logs', 'Metrics', 'Exports', 'Activity log']);
   });
 
   /** A host, a port and an account are what this one type's clients need; see deployment-tabs.ts. */
@@ -187,7 +187,7 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(
       Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) => tab.textContent?.trim()),
-    ).toEqual(['Logs', 'Metrics', 'Endpoints', 'Connect', 'Backups', 'Exports', 'Activity log']);
+    ).toEqual(['Endpoints', 'Connect', 'Logs', 'Metrics', 'Backups', 'Exports', 'Activity log']);
   });
 
   /**
@@ -206,7 +206,7 @@ describe('DeploymentView', () => {
     flushLogs();
     harness.detectChanges();
 
-    expect(TestBed.inject(Router).url).toBe('/deployments/1/logs');
+    expect(TestBed.inject(Router).url).toBe('/deployments/1/endpoints');
   });
 
   /** Removing a service from an environment takes its data with it, so it is confirmed first. */

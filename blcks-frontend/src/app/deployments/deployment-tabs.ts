@@ -42,6 +42,7 @@ const PAGES = 'pages';
 /** The types whose service view carries a tunnel, which their deployments carry too. */
 const ON_A_SERVER = [JAVA_SPRING, POSTGRESQL_STANDALONE] as const;
 
+/** In the order of the tabs of a service (service-tabs.ts), so the two views read alike. */
 export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
   {
     // how a page's content gets into the bucket of this rollout's environment
@@ -51,23 +52,6 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     component: () =>
       import('./deployment-publish/deployment-publish-tab').then((m) => m.DeploymentPublishTab),
     appliesTo: (deployment) => deployment.service.type === PAGES,
-  },
-  {
-    path: 'logs',
-    label: (messages) => messages.common.tab.logs,
-    help: (messages) => messages.deployments.view.tabHelp.logs,
-    component: () =>
-      import('./deployment-logs/deployment-logs-tab').then((m) => m.DeploymentLogsTab),
-  },
-  {
-    path: 'metrics',
-    label: (messages) => messages.common.tab.metrics,
-    help: (messages) => messages.deployments.view.tabHelp.metrics,
-    component: () =>
-      import('./deployment-metrics/deployment-metrics-tab').then((m) => m.DeploymentMetricsTab),
-    // a page owns no machine, and is read for the traffic of its environment instead
-    appliesTo: (deployment) =>
-      deployment.service.capabilities.requiresServer || deployment.service.type === PAGES,
   },
   {
     // Where this rollout is reached. Two types answer that, in their own words - a host, a port
@@ -94,6 +78,23 @@ export const DEPLOYMENT_TABS: readonly DeploymentTabRegistration[] = [
     component: () =>
       import('./deployment-connect/deployment-connect-tab').then((m) => m.DeploymentConnectTab),
     appliesTo: (deployment) => (ON_A_SERVER as readonly string[]).includes(deployment.service.type),
+  },
+  {
+    path: 'logs',
+    label: (messages) => messages.common.tab.logs,
+    help: (messages) => messages.deployments.view.tabHelp.logs,
+    component: () =>
+      import('./deployment-logs/deployment-logs-tab').then((m) => m.DeploymentLogsTab),
+  },
+  {
+    path: 'metrics',
+    label: (messages) => messages.common.tab.metrics,
+    help: (messages) => messages.deployments.view.tabHelp.metrics,
+    component: () =>
+      import('./deployment-metrics/deployment-metrics-tab').then((m) => m.DeploymentMetricsTab),
+    // a page owns no machine, and is read for the traffic of its environment instead
+    appliesTo: (deployment) =>
+      deployment.service.capabilities.requiresServer || deployment.service.type === PAGES,
   },
   {
     // the repository is written by the machine of this one type, and read back off it

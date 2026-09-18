@@ -38,10 +38,10 @@ describe('the deployment tabs', () => {
   it('has a route for every tab whatever the deployment is', () => {
     expect(DEPLOYMENT_TABS.map((tab) => tab.path)).toEqual([
       'publish',
-      'logs',
-      'metrics',
       'endpoints',
       'connect',
+      'logs',
+      'metrics',
       'backups',
       'exports',
       'activity-log',
@@ -95,25 +95,25 @@ describe('the deployment tabs', () => {
    */
   it('offers the endpoints to every type, and the repository to one', () => {
     expect(paths(deployment('postgresql-standalone'))).toEqual([
-      'logs',
-      'metrics',
       'endpoints',
       'connect',
+      'logs',
+      'metrics',
       'backups',
       'activity-log',
     ]);
     expect(paths(deployment('java-spring'))).toEqual([
-      'logs',
-      'metrics',
       'endpoints',
       'connect',
+      'logs',
+      'metrics',
       'activity-log',
     ]);
     expect(paths(deployment('pages', { requiresServer: false }))).toEqual([
       'publish',
+      'endpoints',
       'logs',
       'metrics',
-      'endpoints',
       'activity-log',
     ]);
   });
