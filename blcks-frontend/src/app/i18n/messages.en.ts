@@ -945,7 +945,7 @@ export const en = {
         description: 'The devices that can reach your services.',
         errorText: 'Could not load the devices.',
         emptyText:
-          'No devices yet. The first `blcks-cli connect` enrols the local machine it runs on.',
+          'No devices yet. The first "blcks-cli connect" enrols the local machine it runs on as a device.',
         /** The row's action. The ellipsis says a confirmation follows. */
         remove: 'Remove…',
         removeTitle: 'Remove {device}',

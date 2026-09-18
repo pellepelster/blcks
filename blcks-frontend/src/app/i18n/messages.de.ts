@@ -866,7 +866,7 @@ export const de: Messages = {
         description: 'Die Geräte, die Ihre Services erreichen können.',
         errorText: 'Die Geräte konnten nicht geladen werden.',
         emptyText:
-          'Noch keine Geräte. Das erste `blcks-cli connect` meldet den lokalen Rechner an, auf dem es läuft.',
+          'Noch keine Geräte. Das erste „blcks-cli connect“ registriert den lokalen Rechner, auf dem es läuft, als Gerät.',
         remove: 'Entfernen…',
         removeTitle: '{device} entfernen',
         removeIntro:
