@@ -16,6 +16,7 @@ import { BASE_PATH } from './api/variables';
 import { Auth } from './auth/auth';
 import { authInterceptor } from './auth/auth-interceptor';
 import { unauthorizedInterceptor } from './auth/unauthorized-interceptor';
+import { localeInterceptor } from './i18n/locale-interceptor';
 import { DomainsEntitySource } from './domains/domains-entity-source';
 import { provideEntitySource } from './dynamic-form/entity-source/entity-source';
 import { EnvironmentsEntitySource } from './environments/environments-entity-source';
@@ -37,7 +38,9 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'always' })),
     // a page reads its entity id once, so another id has to be another component
     { provide: RouteReuseStrategy, useClass: ParamAwareRouteReuseStrategy },
-    provideHttpClient(withInterceptors([authInterceptor, unauthorizedInterceptor])),
+    provideHttpClient(
+      withInterceptors([authInterceptor, localeInterceptor, unauthorizedInterceptor]),
+    ),
     // Initialize Keycloak (check-sso), then resolve the locale from its token claim,
     // before the app renders. Both belong in one initializer: Angular invokes every
     // initializer up front and only awaits them together, so a separate i18n

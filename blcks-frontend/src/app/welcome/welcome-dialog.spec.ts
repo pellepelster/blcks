@@ -99,7 +99,9 @@ describe('WelcomeDialog', () => {
     const fixture = await create('en');
     await answer(fixture, '/content/welcome/welcome.en.md', 'Just text.');
 
-    expect(element(fixture).querySelector('.modal-title')?.textContent).toBe('Welcome to Solidblocks');
+    expect(element(fixture).querySelector('.modal-title')?.textContent).toBe(
+      'Welcome to Solidblocks',
+    );
   });
 
   it('removes a script from the text', async () => {

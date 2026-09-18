@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import Keycloak from 'keycloak-js';
 
 import { environment } from '../../environments/environment';
+import { Translations } from '../i18n';
 
 const REAUTH_MARKER_KEY = 'blcks.reauth';
 
@@ -45,6 +46,7 @@ function markReauthAttempt(): void {
 @Injectable({ providedIn: 'root' })
 export class Auth {
   private readonly router = inject(Router);
+  private readonly translations = inject(Translations);
   private readonly keycloak = new Keycloak({
     url: environment.keycloak.url,
     realm: environment.keycloak.realm,
@@ -81,8 +83,12 @@ export class Auth {
     }
   }
 
+  /** Opens the Keycloak login in the language of the console (`ui_locales`). */
   login(): Promise<void> {
-    return this.keycloak.login({ redirectUri: window.location.href });
+    return this.keycloak.login({
+      redirectUri: window.location.href,
+      locale: this.translations.locale(),
+    });
   }
 
   logout(): Promise<void> {
@@ -128,6 +134,6 @@ export class Auth {
       return;
     }
     markReauthAttempt();
-    this.keycloak.login({ redirectUri: window.location.href });
+    this.keycloak.login({ redirectUri: window.location.href, locale: this.translations.locale() });
   }
 }

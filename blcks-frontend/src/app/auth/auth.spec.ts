@@ -8,7 +8,7 @@ interface FakeKeycloak {
   authenticated: boolean;
   token?: string;
   updateToken: (minValidity: number) => Promise<boolean>;
-  login: (options?: { redirectUri?: string }) => Promise<void>;
+  login: (options?: { redirectUri?: string; locale?: string }) => Promise<void>;
 }
 
 describe('Auth', () => {
@@ -62,7 +62,7 @@ describe('Auth', () => {
 
     service.handleSessionExpired();
 
-    expect(login).toHaveBeenCalledWith({ redirectUri: window.location.href });
+    expect(login).toHaveBeenCalledWith({ redirectUri: window.location.href, locale: 'en' });
   });
 
   // Without this, a token the server keeps rejecting (a missing email claim, an

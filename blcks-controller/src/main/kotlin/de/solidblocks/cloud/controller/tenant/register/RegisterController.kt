@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import jakarta.servlet.http.HttpServletRequest
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.PostMapping
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.util.Locale
 
 /**
  * The only endpoints an unauthenticated caller can make this application do lasting work with, so
@@ -36,7 +38,8 @@ class RegisterController(
     private val rateLimiter: RegistrationRateLimiter,
 ) {
     /**
-     * Registers a tenant and its first user.
+     * Registers a tenant and its first user. The emails of the user are in the first language of
+     * `Accept-Language` that Keycloak has texts for ([emailLocale]); the console sends its own.
      *
      * An email that has an account already gets the same 201 answer as a new one, and the email
      * goes to that address ([RegistrationService.register]). A taken name answers 400
@@ -64,7 +67,12 @@ class RegisterController(
     ): RegisterResponse {
         rateLimiter.checkRegister(httpRequest.remoteAddr, request.email)
 
-        val registration = registrationService.register(request.name, request.email)
+        val registration =
+            registrationService.register(
+                request.name,
+                request.email,
+                emailLocale(httpRequest.getHeader(HttpHeaders.ACCEPT_LANGUAGE)),
+            )
         return RegisterResponse(
             registration.user.name,
             registration.user.email,
@@ -96,4 +104,27 @@ class RegisterController(
         rateLimiter.checkResend(httpRequest.remoteAddr, request.email)
         registrationService.resendActivationEmail(request.email)
     }
+}
+
+/** The languages the login pages and the emails of Keycloak have texts for. */
+val EMAIL_LOCALES = listOf("en", "de")
+
+/**
+ * The first language of an `Accept-Language` [header] that is one of [EMAIL_LOCALES], or null for
+ * none, for no header and for a header that does not parse. Null leaves the choice to Keycloak,
+ * which then writes English.
+ */
+fun emailLocale(header: String?): String? {
+    if (header.isNullOrBlank()) {
+        return null
+    }
+    val ranges =
+        try {
+            Locale.LanguageRange.parse(header)
+        } catch (exception: IllegalArgumentException) {
+            return null
+        }
+    return ranges
+        .map { it.range.substringBefore('-').lowercase() }
+        .firstOrNull { it in EMAIL_LOCALES }
 }

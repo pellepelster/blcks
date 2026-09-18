@@ -114,7 +114,7 @@ class RegistrationE2ETest {
             val page = context.newPage()
             flows.openKeycloakLogin(page)
 
-            page.locator("a:has-text(\"Forgot Password\")").click()
+            page.locator("a:has-text(\"Forgot your password\")").click()
             page.locator("#username").fill(email)
             screenshots.capture(page, "forgot-password-form")
             page.locator("#kc-reset-password, button[type='submit'], input[type='submit']").first().click()

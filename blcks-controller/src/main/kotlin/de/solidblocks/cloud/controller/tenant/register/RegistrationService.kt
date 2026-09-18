@@ -28,7 +28,8 @@ class RegistrationService(
 
     /**
      * Public self-service registration: creates a Keycloak user without a password and mails them
-     * the link to set one and verify their address.
+     * the link to set one and verify their address. A [locale] is stored on the user, so Keycloak
+     * writes that email and the later ones in that language.
      *
      * A registration whose email could not be sent still succeeds, and says so in
      * [Registration.activationEmailSent]. The account is complete by then, and removing it would
@@ -45,6 +46,7 @@ class RegistrationService(
     fun register(
         name: String,
         email: String,
+        locale: String? = null,
     ): Registration {
         validateFormat(name, email)
         validateNameAvailability(name)
@@ -55,7 +57,7 @@ class RegistrationService(
 
         val provisioned =
             try {
-                provision(name, email) { keycloakManager.createUser(name, email, it) }
+                provision(name, email) { keycloakManager.createUser(name, email, it + localeAttribute(locale)) }
             } catch (exception: UserAlreadyExistsException) {
                 return alreadyRegistered(name, email)
             }
@@ -212,6 +214,13 @@ class RegistrationService(
         BaseConstants.tenantResourceIdLabel to resourceId.id,
     )
 
+    /**
+     * The Keycloak user attribute that selects the language of the login pages and the emails of
+     * the user, or nothing, which leaves Keycloak at its default language.
+     */
+    private fun localeAttribute(locale: String?): Map<String, String> =
+        if (locale == null) emptyMap() else mapOf(KEYCLOAK_LOCALE_ATTRIBUTE to locale)
+
     private fun userAttributes(
         name: String,
         resourceId: UserResourceId,
@@ -247,6 +256,9 @@ class RegistrationService(
     companion object {
         /** Same as `length(12)` of the realm `password_policy` in `environments/modules/blcks-keycloak`. */
         const val MIN_PASSWORD_LENGTH = 12
+
+        /** The Keycloak user attribute that holds the language of the user. */
+        const val KEYCLOAK_LOCALE_ATTRIBUTE = "locale"
 
         private const val MAIL_SEND_ATTEMPTS = 3
 

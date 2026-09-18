@@ -26,10 +26,10 @@ const val S3_API_URL = "$API_URL/s3"
 const val CADDY_PORT = 8888
 
 /** What keycloak labels the "grant access" answer on the oauth grant page. */
-const val GRANT_ACCEPT = "Yes"
+const val GRANT_ACCEPT = "Allow"
 
 /** What keycloak heads the page with once a device sign-in is approved. */
-const val DEVICE_APPROVED_HEADER = "Device Login Successful"
+const val DEVICE_APPROVED_HEADER = "blcks-cli is logged in"
 
 /** The root domain the local backend serves its hosts under (see application.yml). */
 const val ROOT_DOMAIN = "blcks.local"
@@ -80,7 +80,7 @@ class AppFlows(
 
         // Execute-actions flow always opens with a confirmation interstitial.
         screenshots.capture(page, "activation-interstitial")
-        page.locator("a:has-text(\"proceed\")").click()
+        page.locator("a:has-text(\"Continue\")").click()
         submitNewPassword(page, password, "activation")
     }
 
@@ -166,7 +166,7 @@ class AppFlows(
 
         repeat(3) {
             try {
-                page.locator("a:has-text(\"proceed\")").click(Locator.ClickOptions().setTimeout(4_000.0))
+                page.locator("a:has-text(\"Continue\")").click(Locator.ClickOptions().setTimeout(4_000.0))
             } catch (ignored: TimeoutError) {
                 screenshots.capture(page, "$step-completed")
                 return
@@ -261,7 +261,7 @@ class AppFlows(
         }
     }
 
-    /** Clicks a "» Click here to proceed" interstitial if one is shown. */
+    /** Clicks a "Continue" interstitial if one is shown. */
     fun clickProceedIfPresent(
         page: Page,
         step: String,
@@ -270,7 +270,7 @@ class AppFlows(
         // form directly is exactly what this screenshot shows
         screenshots.capture(page, "$step-link-opened")
         try {
-            page.locator("a:has-text(\"proceed\")").click(Locator.ClickOptions().setTimeout(4_000.0))
+            page.locator("a:has-text(\"Continue\")").click(Locator.ClickOptions().setTimeout(4_000.0))
         } catch (ignored: TimeoutError) {
             // No interstitial; the link opened the form directly.
         }

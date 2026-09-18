@@ -7,6 +7,16 @@ resource "keycloak_realm" "blcks" {
   display_name      = "Solidblocks"
   display_name_html = "Solidblocks"
 
+  # The login pages and the emails in the two languages of the console. The login theme holds
+  # the texts (blcks-keycloak-theme/src/login/i18n.ts), the email theme holds one messages file
+  # for each language. The console asks for the language of the reader when it opens the login,
+  # and a registration stores it on the user as `locale`, which selects the language of the
+  # emails. English for everyone else.
+  internationalization {
+    supported_locales = ["en", "de"]
+    default_locale    = "en"
+  }
+
   # How long a sign-in lasts. Keycloak binds every refresh token to the user's SSO
   # session, and a client can shorten its share of that session but never outlive it,
   # so one pair of values would have to serve the console and the CLI alike. The two
@@ -124,7 +134,7 @@ resource "keycloak_realm_events" "blcks" {
 resource "keycloak_openid_client" "frontend" {
   realm_id  = keycloak_realm.blcks.id
   client_id = "blcks-frontend"
-  name      = "blcks frontend"
+  name      = "Solidblocks"
   enabled   = true
 
   access_type = "PUBLIC"
@@ -172,7 +182,7 @@ resource "keycloak_openid_client" "admin_cli" {
 resource "keycloak_openid_client" "cli" {
   realm_id  = keycloak_realm.blcks.id
   client_id = "blcks-cli"
-  name      = "blcks cli"
+  name      = "blcks-cli"
   enabled   = true
 
   access_type = "PUBLIC"

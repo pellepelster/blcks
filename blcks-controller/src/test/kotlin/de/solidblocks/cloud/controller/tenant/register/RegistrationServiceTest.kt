@@ -81,6 +81,19 @@ class RegistrationServiceTest
                 )
         }
 
+        @Test
+        fun `register stores the language on the keycloak user, which selects the language of its emails`() {
+            val name = randomName("tenant")
+            val email = "$name@example.com"
+            keycloakManager.stubRegistration()
+
+            registrationService.register(name, email, "de")
+
+            val userAttributes = attributesCaptor()
+            verify(keycloakManager).createUser(eqArg(name), eqArg(email), capture(userAttributes))
+            userAttributes.value[RegistrationService.KEYCLOAK_LOCALE_ATTRIBUTE] shouldBe "de"
+        }
+
         /** Same rule as the realm `password_policy`; keycloak would refuse these on create. */
         @Test
         fun `registerActive refuses a password the realm policy refuses before keycloak is touched`() {
