@@ -436,7 +436,7 @@ class ServerService(
         when (repository.requestDeletion(id, permissions)) {
             ServerDeletionResult.NotFound -> return null
             ServerDeletionResult.NotActive ->
-                refuse(ErrorCodes.REJECTED, "${server.logText()} is already deleted, there is nothing to destroy")
+                refuse(ErrorCodes.REJECTED, "${server.logText()} is already deleted, there is nothing to delete")
             ServerDeletionResult.HasDeployments ->
                 refuse(
                     ErrorCodes.REJECTED,

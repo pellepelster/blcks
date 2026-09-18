@@ -327,7 +327,7 @@ class ServiceService(
             ServiceDeleteResult.ServerDeleting ->
                 refuse(
                     ErrorCodes.SERVER_DELETING,
-                    "service '$name' cannot be deleted while a server of it is being destroyed; delete it once the server is gone",
+                    "service '$name' cannot be deleted while a server of it is being deleted; delete it once the server is gone",
                 )
             ServiceDeleteResult.Linked ->
                 refuse(

@@ -142,7 +142,7 @@ class BaseResourceGroupDestroyJobTest
             status shouldBe TenantStatus.error
             destroyable.isDestroyed(stubborn.name) shouldBe true
             job.destroyedEntity.shouldBeNull()
-            logLines(tenant).joinToString("\n") shouldContain "destroying ${stubborn.logText()} failed"
+            logLines(tenant).joinToString("\n") shouldContain "deleting ${stubborn.logText()} failed"
         }
 
         /** No retry closes this gap, so it is named rather than failed on forever. */
@@ -158,7 +158,7 @@ class BaseResourceGroupDestroyJobTest
             status shouldBe TenantStatus.ok
             destroyable.isDestroyed(destroyableResource.name) shouldBe true
             job.skipped?.map { it.name } shouldBe listOf(undestroyable.name)
-            logLines(tenant).joinToString("\n") shouldContain "${undestroyable.logText()} cannot be destroyed"
+            logLines(tenant).joinToString("\n") shouldContain "${undestroyable.logText()} cannot be deleted"
         }
 
         /** A database goes with the roles of its instance: nothing stays behind, and nothing is warned about. */

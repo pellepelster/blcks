@@ -253,8 +253,8 @@ class DeploymentService(
                         ErrorMessage(
                             ErrorCodes.DEPLOYMENT_UNDEPLOYING,
                             "",
-                            "service '${entity.name.name}' is being undeployed from environment " +
-                                "'${environmentEntity.name.name}'; deploy it again once the undeploy is complete",
+                            "service '${entity.name.name}' is being deleted from environment " +
+                                "'${environmentEntity.name.name}'; deploy it again once the delete is complete",
                         ),
                     ),
                 )
@@ -312,7 +312,7 @@ class DeploymentService(
                             ErrorCodes.SERVER_DELETING,
                             "",
                             "the server '${going.name.name}' of service '${entity.name.name}' in environment " +
-                                "'${environmentEntity.name.name}' is still being destroyed; deploy again once it is gone",
+                                "'${environmentEntity.name.name}' is still being deleted; deploy again once it is gone",
                         ),
                     ),
                 )
@@ -444,11 +444,11 @@ class DeploymentService(
         when (val result = deploymentsRepository.requestDeletion(id, permissions, ignoreLinks = ignoreLinks)) {
             DeploymentDeletionResult.NotFound -> return null
             DeploymentDeletionResult.NotActive ->
-                refuse(ErrorCodes.DEPLOYMENT_NOT_ACTIVE, "${deployment.logText()} is superseded or deleted, there is nothing to undeploy")
+                refuse(ErrorCodes.DEPLOYMENT_NOT_ACTIVE, "${deployment.logText()} is superseded or deleted, there is nothing to delete")
             DeploymentDeletionResult.TakeoutPending ->
                 refuse(
                     ErrorCodes.TAKEOUT_PENDING,
-                    "${deployment.logText()} has a takeout in progress; undeploy it once the export is finished",
+                    "${deployment.logText()} has a takeout in progress; delete it once the takeout is finished",
                 )
             is DeploymentDeletionResult.Linked ->
                 refuse(
@@ -559,7 +559,7 @@ class DeploymentService(
                 activityLogService.log(
                     it.server,
                     ActivityLogSeverity.warning,
-                    "delete requested for ${it.server.logText()}, the last service deployed on it was undeployed",
+                    "delete requested for ${it.server.logText()}, the deployment of the last service on it was deleted",
                 )
             }
 

@@ -136,7 +136,7 @@ class TakeoutService(
                     ErrorMessage(
                         ErrorCodes.DEPLOYMENT_UNDEPLOYING,
                         "deployment",
-                        "${entity.logText()} is being undeployed; the export would read what the undeploy removes",
+                        "${entity.logText()} is being deleted; the takeout would read what the delete removes",
                     ),
                 ),
             )

@@ -398,7 +398,7 @@ class EnvironmentService(
         when (repository.requestDeletion(id, permissions)) {
             EnvironmentDeletionResult.NotFound -> return null
             EnvironmentDeletionResult.NotActive ->
-                refuse(ErrorCodes.REJECTED, "${environment.logText()} is already deleted, there is nothing to destroy")
+                refuse(ErrorCodes.REJECTED, "${environment.logText()} is already deleted, there is nothing to delete")
             EnvironmentDeletionResult.HasServers ->
                 refuse(
                     ErrorCodes.REJECTED,

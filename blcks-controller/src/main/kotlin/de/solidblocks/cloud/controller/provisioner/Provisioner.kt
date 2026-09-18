@@ -319,7 +319,7 @@ open class Provisioner(
                                 destroyContext(),
                             )
                         if (!result) {
-                            return@runBlocking Error("destroying ${resource.logText()} failed")
+                            return@runBlocking Error("deleting ${resource.logText()} failed")
                         }
                     }
                 }
@@ -431,7 +431,7 @@ open class Provisioner(
                         if (carrier != null) {
                             destroyLog.info("${resource.logText()} goes with ${carrier.logText()}")
                         } else {
-                            destroyLog.warning("${resource.logText()} cannot be destroyed and stays behind")
+                            destroyLog.warning("${resource.logText()} cannot be deleted and stays behind")
                             skipped.add(resource)
                         }
                         continue
@@ -442,7 +442,7 @@ open class Provisioner(
                         continue
                     }
 
-                    destroyLog.info("destroying ${resource.logText()}")
+                    destroyLog.info("deleting ${resource.logText()}")
                     val destroyed =
                         try {
                             registry.destroy(resource.asLookup(), destroyContext)
@@ -452,8 +452,8 @@ open class Provisioner(
                         }
 
                     if (!destroyed) {
-                        destroyLog.error("destroying ${resource.logText()} failed")
-                        return@runBlocking Error<Unit>("destroying ${resource.logText()} failed")
+                        destroyLog.error("deleting ${resource.logText()} failed")
+                        return@runBlocking Error<Unit>("deleting ${resource.logText()} failed")
                     }
                 }
             }
