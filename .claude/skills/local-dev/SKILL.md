@@ -78,7 +78,8 @@ opens. If it exits complaining about missing packages, run `mise run dev:fronten
 ## 4. Signing in
 
 An empty database has no tenant, so the console has nothing to sign in with. `mise run dev:seed`
-registers `tenant1` / `password1-local` along with the providers and server types. It reads a hcloud
+registers the account `user1` along with the providers and server types. Sign in with the email
+address `user1@blcks.local` and the password `password1-local`; the login is the email, not the name. It reads a hcloud
 token from `pass` and fails without that entry.
 
 The story pages under `/stories/*` need no sign-in, which makes them the cheapest way to look at

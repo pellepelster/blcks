@@ -75,9 +75,9 @@ def main() -> None:
     parser.add_argument("--url", default="http://localhost:9428")
     parser.add_argument("--days", type=int, default=31)
     parser.add_argument("--per-hour", type=int, default=40)
-    parser.add_argument("--tenant", default="tenant1")
+    parser.add_argument("--tenant", default="user1")
     parser.add_argument("--service", default="blog")
-    parser.add_argument("--host", default="blog.tenant1.blcks.local")
+    parser.add_argument("--host", default="blog.user1.blcks.local")
     args = parser.parse_args()
 
     lines = records(args)
