@@ -58,8 +58,8 @@ Thus `deployments get` takes its resource id, or the service and the environment
 it. Without `--version` you get the rollout that the service runs now:
 
 ```
-blcks-cli deployments get --service-name website --env-name default
-blcks-cli deployments get --service-name website --env-name default --version 3
+blcks-cli deployments get --service-name website --environment default
+blcks-cli deployments get --service-name website --environment default --version 3
 blcks-cli deployments get --resource-id d4n8r2w6y1jf
 ```
 
@@ -68,7 +68,7 @@ only in ids. If it does not find the name, it tells you the names that are there
 
 A command that names one thing calls its flags `--name` and `--resource-id`. A command that
 names more than one says which is which, so nothing has to be guessed: `--service-name`,
-`--service-resource-id`, `--env-name` and `--env-resource-id`. The plain `--resource-id` of
+`--service-resource-id`, `--environment` and `--env-resource-id`. The plain `--resource-id` of
 `deployments get` is the deployment's own, which is the thing that command reads.
 
 `deployments list` keeps only what you ask for by the same four flags:
@@ -135,7 +135,7 @@ out.
 
 ```
 blcks-cli java-spring upload-artifact build/libs/app.jar --name app
-blcks-cli services deploy --service-name app --env-name default
+blcks-cli services deploy --service-name app --environment default
 ```
 
 `java-spring upload-artifact` sends the jar or the distribution that a java-spring service
@@ -153,7 +153,7 @@ turns it off on a terminal as well.
 holds now, and answers the deployment it made:
 
 ```
-blcks-cli services deploy --service-name app --env-name default
+blcks-cli services deploy --service-name app --environment default
 blcks-cli services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf
 ```
 
@@ -163,7 +163,7 @@ already, and needs no server type:
 
 ```
 blcks-cli server-types list
-blcks-cli services deploy --service-name app --env-name default --server-type CX23
+blcks-cli services deploy --service-name app --environment default --server-type CX23
 ```
 
 `server-types list` prints what this account may deploy onto: the name, its provider, and
@@ -173,7 +173,7 @@ The command returns as soon as the rollout is asked for. The machine is made and
 are applied after that, so `deployments get` is what says whether it is running:
 
 ```
-blcks-cli deployments get --service-name app --env-name default
+blcks-cli deployments get --service-name app --environment default
 ```
 
 A rollout pins what it runs, so a deployment already on a machine keeps its archive until

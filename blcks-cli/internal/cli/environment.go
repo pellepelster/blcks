@@ -40,7 +40,7 @@ func newEnvironmentsCommand(opts *options) *cobra.Command {
 		Use:   "environments",
 		Short: "Read the environments of this account",
 		Long: "Reads the environments a service can be rolled out into. An environment is\n" +
-			"named to other commands by its name (--env-name) or its resource id\n" +
+			"named to other commands by its name (--environment) or its resource id\n" +
 			"(--env-resource-id), both of which `list` prints.",
 		Example: "  blcks-cli environments list\n" +
 			"  blcks-cli environments get --name default --format json",

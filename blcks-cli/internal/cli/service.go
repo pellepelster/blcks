@@ -65,7 +65,7 @@ func newServicesCommand(opts *options) *cobra.Command {
 			"(`deploy`). `connect` reaches it once it runs.",
 		Example: "  blcks-cli services list --type java-spring\n" +
 			"  blcks-cli services get --name app --format json\n" +
-			"  blcks-cli services deploy --service-name app --env-name default",
+			"  blcks-cli services deploy --service-name app --environment default",
 	}
 	command.AddCommand(newServiceListCommand(opts), newServiceGetCommand(opts), newServiceDeployCommand(opts))
 	return command
@@ -154,7 +154,7 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 		Short: "Roll a service out into an environment",
 		Long: "Rolls the service out into one environment, with the configuration it holds now,\n" +
 			"and answers the deployment that was created. The service is named by\n" +
-			"--service-name or --service-resource-id, and the environment by --env-name or\n" +
+			"--service-name or --service-resource-id, and the environment by --environment or\n" +
 			"--env-resource-id.\n\n" +
 			"The command returns as soon as the rollout is asked for. The machine is made and\n" +
 			"the roles are applied after that, so `deployments get` is what says whether it\n" +
@@ -166,8 +166,8 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 			"is made at the provider. Every call makes a new rollout, so it is not\n" +
 			"idempotent. Exit code 4 when the service, the environment or the server type\n" +
 			"is not there.",
-		Example: "  blcks-cli services deploy --service-name app --env-name default\n" +
-			"  blcks-cli services deploy --service-name app --env-name default --server-type CX23\n" +
+		Example: "  blcks-cli services deploy --service-name app --environment default\n" +
+			"  blcks-cli services deploy --service-name app --environment default --server-type CX23\n" +
 			"  blcks-cli services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf --format json",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -217,7 +217,7 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 	// and --resource-id; one that selects two says which is which, so neither has to be guessed
 	// from the order or the command.
 	addSelectorFlagsNamed(command, &deployOpts.service, "service", "service-name", "service-resource-id")
-	addSelectorFlagsNamed(command, &deployOpts.environment, "environment", "env-name", "env-resource-id")
+	addSelectorFlagsNamed(command, &deployOpts.environment, "environment", "environment", "env-resource-id")
 	command.Flags().StringVar(&deployOpts.serverType, "server-type", "",
 		"The kind of machine to make, by name (only the first rollout into an environment makes one)")
 

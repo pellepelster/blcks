@@ -221,7 +221,7 @@ func newRoot() (*cobra.Command, *options) {
 			"Sessions are kept per installation.",
 		Example: "  blcks-cli auth login\n" +
 			"  blcks-cli services list --format json\n" +
-			"  blcks-cli services deploy --service-name app --env-name default\n" +
+			"  blcks-cli services deploy --service-name app --environment default\n" +
 			"  blcks-cli connect postgres-1",
 		SilenceUsage:  true,
 		SilenceErrors: true,

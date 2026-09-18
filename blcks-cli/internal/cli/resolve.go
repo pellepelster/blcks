@@ -124,8 +124,8 @@ func addSelectorFlags(command *cobra.Command, want *selector, kind string) {
 //
 // A command that names two entities cannot put both on --name, and half-naming them would leave
 // a reader working out which of the two the bare --name meant. So a command that selects more
-// than one thing names every one of them: --service-name and --env-name, never --name and
-// --env-name.
+// than one thing names every one of them: --service-name and --environment, never --name and
+// --environment.
 func addSelectorFlagsNamed(command *cobra.Command, want *selector, kind, nameFlag, resourceIDFlag string) {
 	declareSelectorFlags(command, want, kind, nameFlag, resourceIDFlag)
 	command.MarkFlagsOneRequired(nameFlag, resourceIDFlag)

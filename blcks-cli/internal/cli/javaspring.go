@@ -82,7 +82,7 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 			"account has no service by that name.",
 		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app\n" +
 			"  blcks-cli java-spring upload-artifact app.jar --name app --format json | jq -r .generation\n" +
-			"  blcks-cli java-spring upload-artifact app.jar --name app && blcks-cli services deploy --service-name app --env-name default",
+			"  blcks-cli java-spring upload-artifact app.jar --name app && blcks-cli services deploy --service-name app --environment default",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()

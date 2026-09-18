@@ -89,7 +89,7 @@ func newDeploymentsCommand(opts *options) *cobra.Command {
 			"with the status of the machine it went onto. `services deploy` makes one;\n" +
 			"`deployments get` is what says whether it is running.",
 		Example: "  blcks-cli deployments list --active\n" +
-			"  blcks-cli deployments get --service-name app --env-name default --format json",
+			"  blcks-cli deployments get --service-name app --environment default --format json",
 	}
 	command.AddCommand(newDeploymentListCommand(opts), newDeploymentGetCommand(opts))
 	return command
@@ -103,12 +103,12 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 		Short: "List the deployments of this account",
 		Long: "Lists every rollout, newest first: the history, superseded rollouts included.\n" +
 			"Pass --active to keep only what each service runs now, and --service-name or\n" +
-			"--env-name (or their --*-resource-id forms) to keep one service or one\n" +
+			"--environment (or their --*-resource-id forms) to keep one service or one\n" +
 			"environment. In json it is an array of deployment objects, empty when nothing\n" +
 			"matches.",
 		Example: "  blcks-cli deployments list\n" +
 			"  blcks-cli deployments list --active --service-name app\n" +
-			"  blcks-cli deployments list --env-name default --format json | jq -r '.[] | .resourceId'",
+			"  blcks-cli deployments list --environment default --format json | jq -r '.[] | .resourceId'",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -148,7 +148,7 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 	declareSelectorFlags(command, &listOpts.service, "service", "service-name", "service-resource-id",
 		"Keep only the rollouts of the service with this name",
 		"Keep only the rollouts of the service with this resource id")
-	declareSelectorFlags(command, &listOpts.environment, "environment", "env-name", "env-resource-id",
+	declareSelectorFlags(command, &listOpts.environment, "environment", "environment", "env-resource-id",
 		"Keep only the rollouts into the environment with this name",
 		"Keep only the rollouts into the environment with this resource id")
 
@@ -167,8 +167,8 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 			"The status and health fields say whether the rollout is running; after a\n" +
 			"`services deploy`, poll this until they do. Exit code 4 when there is no such\n" +
 			"deployment, service, environment or version.",
-		Example: "  blcks-cli deployments get --service-name app --env-name default\n" +
-			"  blcks-cli deployments get --service-name app --env-name default --version 3\n" +
+		Example: "  blcks-cli deployments get --service-name app --environment default\n" +
+			"  blcks-cli deployments get --service-name app --environment default --version 3\n" +
 			"  blcks-cli deployments get --resource-id d4n8r2w6y1jf --format json | jq -r .status",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -182,7 +182,7 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 			// A rollout is one service in one environment, so half the pair selects nothing.
 			// Cobra can require two flags together but not two pairs, so this is said here.
 			if want.resourceID == "" && want.environment.empty() {
-				return fmt.Errorf("naming the service needs the environment too, by --env-name or --env-resource-id")
+				return fmt.Errorf("naming the service needs the environment too, by --environment or --env-resource-id")
 			}
 
 			id, err := resolveDeploymentID(ctx, session, *want)
@@ -205,10 +205,10 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 	flags.StringVar(&want.resourceID, "resource-id", "", "The resource id of the deployment")
 	flags.Int32Var(&want.version, "version", 0, "Which rollout of that service into that environment (default the one running now)")
 	declareSelectorFlags(command, &want.service, "service", "service-name", "service-resource-id")
-	declareSelectorFlags(command, &want.environment, "environment", "env-name", "env-resource-id")
+	declareSelectorFlags(command, &want.environment, "environment", "environment", "env-resource-id")
 
 	// Either the deployment's own resource id, or the pair that holds it; never a mix of the two.
-	for _, flag := range []string{"service-name", "service-resource-id", "env-name", "env-resource-id", "version"} {
+	for _, flag := range []string{"service-name", "service-resource-id", "environment", "env-resource-id", "version"} {
 		command.MarkFlagsMutuallyExclusive("resource-id", flag)
 	}
 	command.MarkFlagsOneRequired("resource-id", "service-name", "service-resource-id")

@@ -357,7 +357,7 @@ func TestDeploymentGetTakesTheRolloutRunningNow(t *testing.T) {
 		"/api/v1/environments":     static([]api.EnvironmentResponse{anEnvironment("default", "ddddeeeeffff")}),
 	})
 
-	stdout, _, err := run(t, backend, "deployments", "get", "--service-name", "site", "--env-name", "default")
+	stdout, _, err := run(t, backend, "deployments", "get", "--service-name", "site", "--environment", "default")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +388,7 @@ func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
 	})
 
 	stdout, _, err := run(t, backend,
-		"deployments", "get", "--service-name", "site", "--env-name", "default", "--version", "2")
+		"deployments", "get", "--service-name", "site", "--environment", "default", "--version", "2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestDeploymentGetReadsTheHistoryForAVersion(t *testing.T) {
 
 	// A version the service never had is a failure that names the service and the environment.
 	_, _, err = run(t, backend,
-		"deployments", "get", "--service-name", "site", "--env-name", "default", "--version", "9")
+		"deployments", "get", "--service-name", "site", "--environment", "default", "--version", "9")
 	if err == nil {
 		t.Fatal("an unknown version should fail")
 	}
@@ -653,7 +653,7 @@ func TestServiceDeployNamesTheServiceTheEnvironmentAndTheServerType(t *testing.T
 	})
 
 	stdout, stderr, err := run(t, backend,
-		"services", "deploy", "--service-name", "app", "--env-name", "default", "--server-type", "small")
+		"services", "deploy", "--service-name", "app", "--environment", "default", "--server-type", "small")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -717,11 +717,11 @@ func TestServiceDeployNeedsBothAServiceAndAnEnvironment(t *testing.T) {
 	if _, _, err := run(t, backend, "services", "deploy", "--service-name", "app"); err == nil {
 		t.Error("a deploy without an environment should fail")
 	}
-	if _, _, err := run(t, backend, "services", "deploy", "--env-name", "default"); err == nil {
+	if _, _, err := run(t, backend, "services", "deploy", "--environment", "default"); err == nil {
 		t.Error("a deploy without a service should fail")
 	}
 	if _, _, err := run(t, backend,
-		"services", "deploy", "--service-name", "app", "--service-resource-id", "b", "--env-name", "default"); err == nil {
+		"services", "deploy", "--service-name", "app", "--service-resource-id", "b", "--environment", "default"); err == nil {
 		t.Error("a deploy naming the service twice should fail")
 	}
 }
@@ -846,12 +846,12 @@ func TestDeploymentGetNeedsTheWholePair(t *testing.T) {
 	if _, _, err := run(t, backend, "deployments", "get", "--service-name", "site"); err == nil {
 		t.Error("a service without an environment should fail")
 	}
-	if _, _, err := run(t, backend, "deployments", "get", "--env-name", "default"); err == nil {
+	if _, _, err := run(t, backend, "deployments", "get", "--environment", "default"); err == nil {
 		t.Error("an environment without a service should fail")
 	}
 	// the deployment's own resource id is the other way in, and takes neither of the pair
 	if _, _, err := run(t, backend,
-		"deployments", "get", "--resource-id", "aaaa11112222", "--env-name", "default"); err == nil {
+		"deployments", "get", "--resource-id", "aaaa11112222", "--environment", "default"); err == nil {
 		t.Error("a resource id mixed with the pair should fail")
 	}
 	if _, _, err := run(t, backend,

@@ -168,7 +168,7 @@ class JavaSpringServiceCliLibVirtIntegrationTest
                             "deploy",
                             "--service-name",
                             name,
-                            "--env-name",
+                            "--environment",
                             environment["name"].asText(),
                             "--server-type",
                             serverTypeName,
