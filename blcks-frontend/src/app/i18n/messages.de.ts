@@ -596,7 +596,7 @@ export const de: Messages = {
       failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
-      immutable: 'Der Domainname kann nicht geändert werden.',
+      immutable: 'Der Domainname kann später nicht geändert werden.',
     },
     verify: {
       errorText: 'Der Status konnte nicht geladen werden.',

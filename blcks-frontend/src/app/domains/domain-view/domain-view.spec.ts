@@ -58,7 +58,7 @@ describe('DomainView', () => {
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
     expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Configuration');
-    expect(el.textContent).toContain('The domain name is immutable');
+    expect(el.textContent).toContain('The domain name cannot be changed later');
   });
 
   it('renders the DNS verification on the verify tab', async () => {

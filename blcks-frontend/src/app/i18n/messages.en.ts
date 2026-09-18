@@ -661,7 +661,7 @@ export const en = {
       failed: 'Could not delete the domain.',
     },
     configuration: {
-      immutable: 'The domain name is immutable.',
+      immutable: 'The domain name cannot be changed later.',
     },
     verify: {
       errorText: 'Could not load the verification state.',
