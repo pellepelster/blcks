@@ -649,7 +649,8 @@ export const de: Messages = {
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Ausrollen der Instanz erstellt.',
       deploying:
         'Diese Instanz wird noch erstellt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
-      repositoryProblem: 'Das Backup-Repository dieser Instanz kann nicht gelesen werden.',
+      repositoryProblem:
+        'Das Backup-Repository dieser Instanz kann nicht gelesen werden. Wenden Sie sich an den Support.',
       running: 'ein Backup läuft',
       failed: 'fehlgeschlagen',
       recoveryWindow: plural({

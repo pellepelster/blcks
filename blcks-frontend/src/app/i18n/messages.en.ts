@@ -716,8 +716,7 @@ export const en = {
       deploying:
         'This instance is still being deployed. Its first backup is taken at the end of the rollout.',
       /** Generic on purpose: what pgbackrest said is in the controller log, not on this screen. */
-      repositoryProblem:
-        'The backup repository of this instance cannot be read. Ask an operator to look at it.',
+      repositoryProblem: 'The backup repository of this instance cannot be read. Contact support.',
       running: 'a backup is running',
       failed: 'failed',
       /**
