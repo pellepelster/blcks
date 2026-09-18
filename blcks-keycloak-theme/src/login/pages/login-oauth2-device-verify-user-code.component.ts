@@ -20,7 +20,7 @@ import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
  * A bootstrap-styled override of the `login-oauth2-device-verify-user-code.ftl` page, where a
  * person types the code their device shows.
  *
- * `blcks auth login` prints a url with the code in it, which keycloak reads before going on to the login
+ * `blcks-cli auth login` prints a url with the code in it, which keycloak reads before going on to the login
  * form, so this page is the way in for someone who opened the plain verification url. Without an
  * override it rendered through keycloakify's unstyled fallback.
  */

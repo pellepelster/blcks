@@ -7,7 +7,12 @@
   [attr.aria-labelledby]="titleId"
   (keydown)="onKeydown($event)"
 >
-  <div class="modal-dialog" role="document">
+  <div
+    class="modal-dialog"
+    [class.modal-lg]="size() === 'lg'"
+    [class.modal-xl]="size() === 'xl'"
+    role="document"
+  >
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" [id]="titleId">{{ title() }}</h5>

@@ -18,7 +18,7 @@ data class KeycloakProperties(
      */
     val clientId: String,
     /**
-     * The CLI's client. `blcks auth login` uses the device authorization grant, which the console's
+     * The CLI's client. `blcks-cli auth login` uses the device authorization grant, which the console's
      * client does not offer, so the two sign in as different clients and their tokens name
      * different ones in `azp`. Both are ours, and the api accepts both.
      */

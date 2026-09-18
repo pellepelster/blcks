@@ -28,6 +28,12 @@ export interface Environment {
    * CLI page only prints `BLCKS_ENV` for the other two.
    */
   cliEnvironment: 'prod' | 'test' | 'local';
+  /**
+   * The Tawk.to chat widget shown on every page, or null for none. The ids are the two path
+   * segments of the embed url `https://embed.tawk.to/<propertyId>/<widgetId>`. The console's
+   * content security policy allows Tawk's hosts (see `CaddyProxyManager.consoleContentSecurityPolicy`).
+   */
+  tawk: { propertyId: string; widgetId: string } | null;
   keycloak: {
     url: string;
     realm: string;

@@ -17,4 +17,4 @@ New to blcks? The [tutorial](/tutorial) shows each step with an example applicat
 - Press `?` on a page to open the help for it.
 - The **activity log** shows each change in your account.
 - Export your data at any time. Your data stays yours.
-- With the [CLI](/cli), you connect to your services from your own machine.
+- With [`blcks-cli`](/cli), you connect to your services from your own machine.

@@ -42,7 +42,7 @@ export const AccountUpdated: Story = {
     }
 };
 
-/** Where `blcks auth login` ends: keycloak reports the device sign-in through this page. */
+/** Where `blcks-cli auth login` ends: keycloak reports the device sign-in through this page. */
 export const DeviceLoginSuccessful: Story = {
     globals: {
         kcContext: {

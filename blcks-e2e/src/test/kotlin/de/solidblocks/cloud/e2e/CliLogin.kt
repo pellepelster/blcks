@@ -30,7 +30,7 @@ data class DeviceTokens(
 }
 
 /**
- * The OAuth 2.0 device authorization grant `blcks auth login` performs, driven from the test.
+ * The OAuth 2.0 device authorization grant `blcks-cli auth login` performs, driven from the test.
  *
  * The same four steps the CLI takes, in order and against the same endpoints: read the discovery
  * document, ask for a device code, poll while a person approves it, then call the API. Doing them
@@ -55,7 +55,7 @@ class CliLogin(
     }
 
     /**
-     * Asks for a device code, the way the CLI does when `blcks auth login` starts: with
+     * Asks for a device code, the way the CLI does when `blcks-cli auth login` starts: with
      * `offline_access`, so the sign-in lands in an offline session and outlives the console's.
      */
     fun authorize(): DeviceAuthorization {

@@ -1,6 +1,6 @@
 # blcks-cli
 
-The blcks CLI. It reads what a tenant has, and it opens a local port that reaches a
+`blcks-cli`, the blcks CLI. It reads what a tenant has, and it opens a local port that reaches a
 service on the machine of its deployment, through a WireGuard tunnel that the CLI runs in
 its own process.
 
@@ -12,13 +12,13 @@ its own stack. And no other program on the machine can reach the far side.
 ## Use
 
 ```
-blcks auth login
-blcks environments list
-blcks connect postgres-1
+blcks-cli auth login
+blcks-cli environments list
+blcks-cli connect postgres-1
 ```
 
 Each command has a `--help` that says what it does, which flags it takes, what it changes,
-and shows examples. `blcks auth whoami` says whether this machine has a session, and for
+and shows examples. `blcks-cli auth whoami` says whether this machine has a session, and for
 which installation. All commands except `auth login` and `version` need a session.
 
 The first connection to a service also installs this machine as a peer on the server,
@@ -31,7 +31,7 @@ line is rewritten in place on a terminal, and said once anywhere else, as the up
 The device key is made on first use and kept in `~/.config/blcks/device.key`. Only its
 public half goes to the controller. Do not copy this directory to a second machine: two
 peers with one key confuse the endpoint that the server records for the peer, and then
-neither connection works. Run `blcks connect` on the second machine instead, which makes
+neither connection works. Run `blcks-cli connect` on the second machine instead, which makes
 a device of its own.
 
 ## Read what you have
@@ -40,17 +40,17 @@ Four things have a `list` command and a `get` command: `environments`, `services
 `deployments` and `domains`.
 
 ```
-blcks environments list
-blcks services list --type pages
-blcks deployments list --active
-blcks domains list
+blcks-cli environments list
+blcks-cli services list --type pages
+blcks-cli deployments list --active
+blcks-cli domains list
 ```
 
 `get` reads one thing. Give it a `--name` or a `--resource-id`, but not both:
 
 ```
-blcks services get --name website
-blcks domains get --resource-id ph7k2m4x9q1c
+blcks-cli services get --name website
+blcks-cli domains get --resource-id ph7k2m4x9q1c
 ```
 
 A deployment has no name, because it is one rollout of one service into one environment.
@@ -58,9 +58,9 @@ Thus `deployments get` takes its resource id, or the service and the environment
 it. Without `--version` you get the rollout that the service runs now:
 
 ```
-blcks deployments get --service-name website --env-name default
-blcks deployments get --service-name website --env-name default --version 3
-blcks deployments get --resource-id d4n8r2w6y1jf
+blcks-cli deployments get --service-name website --env-name default
+blcks-cli deployments get --service-name website --env-name default --version 3
+blcks-cli deployments get --resource-id d4n8r2w6y1jf
 ```
 
 The CLI finds a name or a resource id in the list that it reads, because the API speaks
@@ -74,8 +74,8 @@ names more than one says which is which, so nothing has to be guessed: `--servic
 `deployments list` keeps only what you ask for by the same four flags:
 
 ```
-blcks deployments list --active --service-name website
-blcks deployments list --env-resource-id d4n8r2w6y1jf
+blcks-cli deployments list --active --service-name website
+blcks-cli deployments list --env-resource-id d4n8r2w6y1jf
 ```
 
 ### Format
@@ -85,7 +85,7 @@ which writes columns for a `list` and one line for each field for a `get`. Set i
 `json` to get the answer of the API: an array for a `list`, an object for a `get`.
 
 ```
-blcks services list --format json | jq -r '.[] | select(.health != "healthy") | .name'
+blcks-cli services list --format json | jq -r '.[] | select(.health != "healthy") | .name'
 ```
 
 The answer goes to stdout. All other text, such as a note, a warning or an error, goes to
@@ -97,8 +97,8 @@ messages. An empty list writes nothing to stdout in the `text` format, and `[]` 
 the API does not know which installation or which binary you use:
 
 ```
-blcks auth whoami --format json   # {"environment": "prod", "api": "...", "user": "...", "tenant": "...", "config": "..."}
-blcks version --format json       # {"version": "..."}
+blcks-cli auth whoami --format json   # {"environment": "prod", "api": "...", "user": "...", "tenant": "...", "config": "..."}
+blcks-cli version --format json       # {"version": "..."}
 ```
 
 `auth login`, `auth logout` and `connect` answer nothing on stdout. The exit code says
@@ -113,7 +113,7 @@ The exit code says what kind of thing went wrong. The message on stderr says whi
 | `0`       | The command did what you asked, or you ended a `connect` with ctrl-c.            |
 | `1`       | The command failed: the backend refused, the network, a file.                     |
 | `2`       | The command line was wrong: an unknown command, flag or argument, a flag without its pair, or a bad `--format` or `$BLCKS_ENV`. |
-| `3`       | This machine is not signed in, or the session expired. Run `blcks auth login`.   |
+| `3`       | This machine is not signed in, or the session expired. Run `blcks-cli auth login`.   |
 | `4`       | The tenant has nothing with that name: no such service, environment, domain, deployment or server type. |
 
 In the `text` format, an error is one line on stderr that starts with `error:`. In the
@@ -121,7 +121,7 @@ In the `text` format, an error is one line on stderr that starts with `error:`. 
 sentence. The object repeats the exit code:
 
 ```
-$ blcks services get --name blog --format json
+$ blcks-cli services get --name blog --format json
 {
   "error": "no service with name \"blog\", available: site, app",
   "exit": 4
@@ -134,8 +134,8 @@ Two commands do what a build server does after it makes an archive: send it, and
 out.
 
 ```
-blcks java-spring upload-artifact build/libs/app.jar --name app
-blcks services deploy --service-name app --env-name default
+blcks-cli java-spring upload-artifact build/libs/app.jar --name app
+blcks-cli services deploy --service-name app --env-name default
 ```
 
 `java-spring upload-artifact` sends the jar or the distribution that a java-spring service
@@ -153,8 +153,8 @@ turns it off on a terminal as well.
 holds now, and answers the deployment it made:
 
 ```
-blcks services deploy --service-name app --env-name default
-blcks services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf
+blcks-cli services deploy --service-name app --env-name default
+blcks-cli services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf
 ```
 
 The first rollout of a service into an environment makes the machine it runs on, and
@@ -162,8 +162,8 @@ The first rollout of a service into an environment makes the machine it runs on,
 already, and needs no server type:
 
 ```
-blcks server-types list
-blcks services deploy --service-name app --env-name default --server-type CX23
+blcks-cli server-types list
+blcks-cli services deploy --service-name app --env-name default --server-type CX23
 ```
 
 `server-types list` prints what this tenant may deploy onto: the name, its provider, and
@@ -173,7 +173,7 @@ The command returns as soon as the rollout is asked for. The machine is made and
 are applied after that, so `deployments get` is what says whether it is running:
 
 ```
-blcks deployments get --service-name app --env-name default
+blcks-cli deployments get --service-name app --env-name default
 ```
 
 A rollout pins what it runs, so a deployment already on a machine keeps its archive until

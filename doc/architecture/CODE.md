@@ -191,6 +191,9 @@ What the names in [Naming](#naming) stand for: which class may talk to which.
 - **The console carries no inline script**, so its policy needs no `unsafe-inline` for scripts: the silent sso check
   is a file of its own, and the production build does not inline the critical css (`inlineCritical` in
   `angular.json`), which would add an inline handler to the stylesheet link.
+- **The one third party is the Tawk.to chat widget.** `ChatWidget` adds its embed script from the bundle, not as the
+  inline snippet Tawk gives, and the policy allows Tawk's hosts (`TAWK_SOURCES` in `CaddyProxyManager`), never
+  `unsafe-inline` or `unsafe-eval` for scripts. The console hands Tawk nothing about the user.
 
 ### Logging
 

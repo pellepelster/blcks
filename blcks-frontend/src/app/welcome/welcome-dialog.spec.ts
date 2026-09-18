@@ -2,13 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
 
+import { Auth } from '../auth/auth';
 import { type Locale, Translations } from '../i18n';
 import { WelcomeDialog } from './welcome-dialog';
 import {
   dismissWelcome,
-  isWelcomeClosedThisSession,
+  isWelcomeClosedForLogin,
   isWelcomeDismissed,
   WELCOME_CLOSED_KEY,
   WELCOME_COOKIE,
@@ -20,8 +22,14 @@ describe('WelcomeDialog', () => {
   beforeEach(async () => {
     document.cookie = `${WELCOME_COOKIE}=; Path=/; Max-Age=0`;
     sessionStorage.removeItem(WELCOME_CLOSED_KEY);
+    localStorage.removeItem(WELCOME_CLOSED_KEY);
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: Auth, useValue: { authTime: signal(1000) } },
+      ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
   });
@@ -105,7 +113,7 @@ describe('WelcomeDialog', () => {
     expect(element(fixture).querySelector('.markdown-body script')).toBeNull();
   });
 
-  it('closes for the session without the cookie', async () => {
+  it('closes until the next login, without the cookie', async () => {
     const fixture = await create('en');
     await answer(fixture, '/content/welcome/welcome.en.md', '# Welcome');
 
@@ -113,7 +121,8 @@ describe('WelcomeDialog', () => {
     fixture.detectChanges();
 
     expect(element(fixture).querySelector('.modal')).toBeNull();
-    expect(isWelcomeClosedThisSession()).toBe(true);
+    expect(isWelcomeClosedForLogin(1000)).toBe(true);
+    expect(isWelcomeClosedForLogin(2000)).toBe(false);
     expect(isWelcomeDismissed()).toBe(false);
   });
 
@@ -148,8 +157,8 @@ describe('WelcomeDialog', () => {
     expect(element(fixture).querySelector('.modal')).toBeNull();
   });
 
-  it('fetches nothing when it was closed in this session', async () => {
-    sessionStorage.setItem(WELCOME_CLOSED_KEY, 'true');
+  it('fetches nothing when it was closed for this login', async () => {
+    localStorage.setItem(WELCOME_CLOSED_KEY, '1000');
     const fixture = await create('en');
 
     httpTesting.expectNone('/content/welcome/welcome.en.md');

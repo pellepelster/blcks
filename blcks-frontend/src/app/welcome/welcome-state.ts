@@ -7,8 +7,39 @@ export const WELCOME_VERSION = 1;
 /** Holds the {@link WELCOME_VERSION} a reader dismissed with "do not show again". */
 export const WELCOME_COOKIE = 'blcks_welcome_dismissed';
 
-/** Set for the browser session when a reader closes the dialog, so a reload does not open it again. */
-export const WELCOME_CLOSED_KEY = 'blcks.welcome.closed';
+/**
+ * The `auth_time` of the login for which the reader closed the dialog, in local storage. A new
+ * login has a new `auth_time`, so the dialog opens again after each login until "do not show
+ * again"; a reload keeps the login and the dialog stays closed.
+ */
+export const WELCOME_CLOSED_KEY = 'blcks.welcome.closedLogin';
+
+/** The value stored for a login without an `auth_time` claim; it is kept for the browser session. */
+const NO_AUTH_TIME = 'session';
+
+/** Whether the reader closed the dialog for the login that has [authTime]. */
+export function isWelcomeClosedForLogin(authTime: number | undefined): boolean {
+  try {
+    return authTime === undefined
+      ? sessionStorage.getItem(WELCOME_CLOSED_KEY) === NO_AUTH_TIME
+      : localStorage.getItem(WELCOME_CLOSED_KEY) === String(authTime);
+  } catch {
+    return false;
+  }
+}
+
+/** Keeps the dialog closed until the next login. */
+export function closeWelcomeForLogin(authTime: number | undefined): void {
+  try {
+    if (authTime === undefined) {
+      sessionStorage.setItem(WELCOME_CLOSED_KEY, NO_AUTH_TIME);
+    } else {
+      localStorage.setItem(WELCOME_CLOSED_KEY, String(authTime));
+    }
+  } catch {
+    // Storage blocked - the dialog opens again on the next reload.
+  }
+}
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
@@ -32,24 +63,6 @@ export function dismissWelcome(): void {
     document.cookie = `${WELCOME_COOKIE}=${WELCOME_VERSION}; Path=/; Max-Age=${ONE_YEAR_SECONDS}; SameSite=Lax${secure}`;
   } catch {
     // Cookies blocked - the dismissal does not survive the session.
-  }
-}
-
-/** Whether the reader closed the dialog in this browser session. */
-export function isWelcomeClosedThisSession(): boolean {
-  try {
-    return sessionStorage.getItem(WELCOME_CLOSED_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-/** Keeps the dialog closed until the browser session ends. */
-export function closeWelcomeForSession(): void {
-  try {
-    sessionStorage.setItem(WELCOME_CLOSED_KEY, 'true');
-  } catch {
-    // Private mode - the dialog opens again on the next reload.
   }
 }
 

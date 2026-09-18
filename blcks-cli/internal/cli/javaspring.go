@@ -49,7 +49,7 @@ func newJavaSpringCommand(opts *options) *cobra.Command {
 		Long: "Acts on services of type java-spring: the ones that run a jar or a\n" +
 			"distribution the tenant uploads. `services list --type java-spring` says\n" +
 			"which those are.",
-		Example: "  blcks java-spring upload-artifact build/libs/app.jar --name app",
+		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app",
 	}
 	command.AddCommand(newJavaSpringUploadArtifactCommand(opts))
 	return command
@@ -80,9 +80,9 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 			"terminal, and --no-progress turns it off there too. Exit code 1 when the\n" +
 			"service is not of type java-spring or the file cannot be read, 4 when the\n" +
 			"tenant has no service by that name.",
-		Example: "  blcks java-spring upload-artifact build/libs/app.jar --name app\n" +
-			"  blcks java-spring upload-artifact app.jar --name app --format json | jq -r .generation\n" +
-			"  blcks java-spring upload-artifact app.jar --name app && blcks services deploy --service-name app --env-name default",
+		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app\n" +
+			"  blcks-cli java-spring upload-artifact app.jar --name app --format json | jq -r .generation\n" +
+			"  blcks-cli java-spring upload-artifact app.jar --name app && blcks-cli services deploy --service-name app --env-name default",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()

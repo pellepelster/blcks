@@ -95,7 +95,7 @@ func TestNoSessionExitsSignedOut(t *testing.T) {
 	if code != ExitSignedOut {
 		t.Errorf("a machine that never signed in should exit %d, got %d (%q)", ExitSignedOut, code, stderr)
 	}
-	if !strings.Contains(stderr, "blcks auth login") {
+	if !strings.Contains(stderr, "blcks-cli auth login") {
 		t.Errorf("the error should say what to do, got %q", stderr)
 	}
 
@@ -159,7 +159,7 @@ func TestAnErrorInJSONIsOneObjectOnStderr(t *testing.T) {
 	if err := json.Unmarshal([]byte(stderr), &failure); err != nil {
 		t.Fatalf("stderr is not one json object: %v (%q)", err, stderr)
 	}
-	if failure.Exit != ExitSignedOut || !strings.Contains(failure.Error, "blcks auth login") {
+	if failure.Exit != ExitSignedOut || !strings.Contains(failure.Error, "blcks-cli auth login") {
 		t.Errorf("unexpected failure %+v", failure)
 	}
 

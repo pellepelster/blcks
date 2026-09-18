@@ -63,9 +63,9 @@ func newServicesCommand(opts *options) *cobra.Command {
 			"service is made and configured in the console; the CLI reads it, uploads what\n" +
 			"a java-spring service runs (`java-spring upload-artifact`), and rolls it out\n" +
 			"(`deploy`). `connect` reaches it once it runs.",
-		Example: "  blcks services list --type java-spring\n" +
-			"  blcks services get --name app --format json\n" +
-			"  blcks services deploy --service-name app --env-name default",
+		Example: "  blcks-cli services list --type java-spring\n" +
+			"  blcks-cli services get --name app --format json\n" +
+			"  blcks-cli services deploy --service-name app --env-name default",
 	}
 	command.AddCommand(newServiceListCommand(opts), newServiceGetCommand(opts), newServiceDeployCommand(opts))
 	return command
@@ -80,9 +80,9 @@ func newServiceListCommand(opts *options) *cobra.Command {
 		Long: "Lists every service of the tenant, one row each: name, resource id, type,\n" +
 			"status and health. --type keeps only one service type. In json it is an array\n" +
 			"of service objects, each with the status per environment it runs in.",
-		Example: "  blcks services list\n" +
-			"  blcks services list --type pages\n" +
-			"  blcks services list --format json | jq -r '.[] | select(.health != \"healthy\") | .name'",
+		Example: "  blcks-cli services list\n" +
+			"  blcks-cli services list --type pages\n" +
+			"  blcks-cli services list --format json | jq -r '.[] | select(.health != \"healthy\") | .name'",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			session, err := newSession(opts)
@@ -112,8 +112,8 @@ func newServiceGetCommand(opts *options) *cobra.Command {
 		Long: "Shows one service, named by --name or --resource-id, one of the two, with one\n" +
 			"line per environment it runs in. Exit code 4 when the tenant has none by that\n" +
 			"name, with the names it has.",
-		Example: "  blcks services get --name app\n" +
-			"  blcks services get --resource-id ph7k2m4x9q1c --format json",
+		Example: "  blcks-cli services get --name app\n" +
+			"  blcks-cli services get --resource-id ph7k2m4x9q1c --format json",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -166,9 +166,9 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 			"is made at the provider. Every call makes a new rollout, so it is not\n" +
 			"idempotent. Exit code 4 when the service, the environment or the server type\n" +
 			"is not there.",
-		Example: "  blcks services deploy --service-name app --env-name default\n" +
-			"  blcks services deploy --service-name app --env-name default --server-type CX23\n" +
-			"  blcks services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf --format json",
+		Example: "  blcks-cli services deploy --service-name app --env-name default\n" +
+			"  blcks-cli services deploy --service-name app --env-name default --server-type CX23\n" +
+			"  blcks-cli services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf --format json",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()

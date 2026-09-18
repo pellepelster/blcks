@@ -63,10 +63,10 @@ func newConnectCommand(opts *options) *cobra.Command {
 			"own port number when it is free, else a free one; --local-port pins it.\n" +
 			"--environment is needed only when the service runs in more than one, and\n" +
 			"--port only when the service exports more than one.",
-		Example: "  blcks connect postgres-1\n" +
-			"  blcks connect postgres-1 --local-port 15432\n" +
-			"  blcks connect app --environment staging --port metrics\n" +
-			"  blcks connect postgres-1 &  # then psql -h 127.0.0.1 -p 5432",
+		Example: "  blcks-cli connect postgres-1\n" +
+			"  blcks-cli connect postgres-1 --local-port 15432\n" +
+			"  blcks-cli connect app --environment staging --port metrics\n" +
+			"  blcks-cli connect postgres-1 &  # then psql -h 127.0.0.1 -p 5432",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runConnect(cmd, opts, connectOpts, args[0])

@@ -82,7 +82,7 @@ describe('ServiceConnect', () => {
   it('shows the command to run', () => {
     const fixture = render();
 
-    expect(text(fixture)).toContain('blcks connect postgres-1');
+    expect(text(fixture)).toContain('blcks-cli connect postgres-1');
   });
 
   it('names the environment only when the service runs in more than one', () => {
@@ -96,7 +96,7 @@ describe('ServiceConnect', () => {
     );
 
     // otherwise the CLI would refuse to guess which one
-    expect(text(fixture)).toContain('blcks connect --environment default postgres-1');
+    expect(text(fixture)).toContain('blcks-cli connect --environment default postgres-1');
   });
 
   // the console used to pick the first one for the reader, in exactly the case where the
@@ -123,7 +123,7 @@ describe('ServiceConnect', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain('blcks connect --environment staging postgres-1');
+    expect(text(fixture)).toContain('blcks-cli connect --environment staging postgres-1');
   });
 
   // The command names the machine the tunnel reaches, so the environment is on screen even where
@@ -134,14 +134,14 @@ describe('ServiceConnect', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('blcks-environment-picker'),
     ).not.toBeNull();
-    expect(text(fixture)).toContain('blcks connect postgres-1');
+    expect(text(fixture)).toContain('blcks-cli connect postgres-1');
   });
 
   it('says so when the service is deployed nowhere, and offers no command', () => {
     const fixture = render(info({ environments: [] }));
 
     expect(text(fixture)).toContain('Not deployed anywhere yet');
-    expect(text(fixture)).not.toContain('blcks connect');
+    expect(text(fixture)).not.toContain('blcks-cli connect');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('blcks-environment-picker'),
     ).toBeNull();
@@ -237,7 +237,7 @@ describe('ServiceConnect', () => {
     // pages serves through the ingress and owns no machine, so there is nowhere to tunnel to
     const fixture = render(info({ serviceType: 'pages', connectable: false, ports: [] }));
 
-    expect(text(fixture)).not.toContain('blcks connect');
+    expect(text(fixture)).not.toContain('blcks-cli connect');
   });
 
   it('reports a connect info that could not be loaded', () => {

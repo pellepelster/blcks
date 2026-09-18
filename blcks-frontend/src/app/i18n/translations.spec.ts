@@ -31,7 +31,7 @@ describe('Translations', () => {
   it('serves the German catalog after switching the locale', async () => {
     await translations().setLocale('de');
     expect(translations().messages().domains.view.subtitle).toBe(
-      'Diese Domain verweist auf einen Service in einem Environment. Hier sehen Sie, was sie ausliefert und ob die Adresse richtig eingerichtet ist.',
+      'Diese Domain verweist auf einen Service in einem Environment. Hier sehen Sie, ob die Adresse richtig eingerichtet ist.',
     );
   });
 

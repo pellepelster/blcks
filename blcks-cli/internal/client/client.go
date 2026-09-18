@@ -119,7 +119,7 @@ func Error(err error, response *http.Response) error {
 
 	if response != nil {
 		if response.StatusCode == http.StatusUnauthorized {
-			return &AuthError{Message: "not signed in, run `blcks auth login`" + detail}
+			return &AuthError{Message: "not signed in, run `blcks-cli auth login`" + detail}
 		}
 		return &APIError{
 			StatusCode: response.StatusCode,

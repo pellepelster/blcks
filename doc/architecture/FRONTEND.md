@@ -301,7 +301,7 @@ renders them.
 | help bodies are markdown too   | the `body` paragraphs of a help text render through `blcks-markdown-text`: plain at once, as markdown when `marked` has loaded                          |
 | a link to a file downloads it  | the link gets `download`, and the router does not take it                                                                                               |
 | a host can differ per build    | `{{downloadBaseUrl}}` is replaced with `environment.cliDownloadBaseUrl`, the static host of the CLI binaries and the example archive                    |
-| welcome: close is per session  | Close, Escape and the close button set a `sessionStorage` flag, thus a reload does not open the dialog again                                            |
+| welcome: close is per login    | Close, Escape and the close button store the `auth_time` of the login in local storage; the next login shows it again                                   |
 | welcome: do not show again     | `blcks_welcome_dismissed=<WELCOME_VERSION>` for one year; the cookie is per browser, not per account                                                    |
 | welcome: a new text shows      | increase `WELCOME_VERSION` in `welcome-state.ts` when the text changes; each reader who dismissed an older version then sees the new text one time      |
 | it stays out of the first load | the shell imports the welcome dialog only when it will open, and `marked` loads only when a text is rendered                                            |
@@ -314,6 +314,12 @@ renders them.
 | a chunk that does not load | `ChunkLoadErrorHandler` reloads the page one time, because after a deployment the old chunk names are gone |
 | a reload does not loop     | a second chunk-load error within 30 seconds goes to the default handler                                    |
 | a clipboard that refuses   | the copy button selects the text, as it does without a clipboard api                                       |
+
+## The chat widget is loaded once, from the shell
+
+The Tawk.to chat shows on every page, signed in or not. `ChatWidget` (`src/app/chat/`) adds Tawk's embed script after
+the first render, one time, with the ids from `environment.tawk`; `null` turns the chat off. The script is added from
+the bundle, because the console carries no inline script. No user data goes to Tawk.
 
 ## A page names its rows and its exits the same way
 

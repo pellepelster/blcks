@@ -350,7 +350,7 @@ export const en = {
     subtitle: 'The command line tool for Solidblocks',
     /** What the tool is for, before the reader decides to download it. */
     intro:
-      'The CLI lets you work with Solidblocks on the command line. Download the binary for your machine, install it, and log in with it.',
+      'blcks-cli lets you work with Solidblocks on the command line. Download the binary for your machine, install it, and log in with it.',
     archLabel: 'Architecture',
     /** Names the tab bar that selects the operating system the instructions are for. */
     platformLabel: 'Operating system',
@@ -397,7 +397,7 @@ export const en = {
       failed: 'Could not add the environment.',
       help: help({
         summary:
-          'The name identifies the environment in the console, in the CLI and in the names of its machines.',
+          'The name identifies the environment in the console, in blcks-cli and in the names of its machines.',
         body: [
           'Use a short word that says what the environment is for, such as staging or production.',
         ],
@@ -503,8 +503,7 @@ export const en = {
           terms: ['deployment', 'domain'],
         }),
         connect: help({
-          summary:
-            'Reach the machine of this deployment from your own computer with the Solidblocks CLI.',
+          summary: 'Reach the machine of this deployment from your own computer with blcks-cli.',
           body: ['The command opens a tunnel to a port the service exports.'],
           terms: ['deployment', 'server'],
         }),
@@ -906,7 +905,7 @@ export const en = {
   },
   services: {
     connect: {
-      description: 'Connect to this service from your local machine with the Solidblocks CLI.',
+      description: 'Connect to this service from your local machine with blcks-cli.',
       errorText: 'Could not load the connect details.',
       command: 'Run this',
       copyCommand: 'the connect command',
@@ -915,7 +914,7 @@ export const en = {
         'so there is nothing to connect a tunnel to.',
       ports: {
         title: 'Ports',
-        one: 'This service exports exactly one port for the CLI.',
+        one: 'This service exports exactly one port for blcks-cli.',
         several:
           'This service exports more than one port. Name the one you want to connect to with --port.',
         column: {
@@ -1116,8 +1115,7 @@ export const en = {
           terms: ['environment', 'domain'],
         }),
         connect: help({
-          summary:
-            'Reach the machine of this service from your own computer with the Solidblocks CLI.',
+          summary: 'Reach the machine of this service from your own computer with blcks-cli.',
           body: [
             'The command opens a tunnel to a port the service exports in the selected environment. The first connect enrols your computer as a device; the devices of your account are listed below the command and can be removed here.',
           ],

@@ -79,7 +79,7 @@ describe('DeploymentConnectTab', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('blcks connect --environment default orders');
+    expect(el.textContent).toContain('blcks-cli connect --environment default orders');
     httpTesting.verify();
   });
 });

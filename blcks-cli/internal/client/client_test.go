@@ -12,7 +12,7 @@ import (
 // the url of the request it was about to sign. What the person has to read is the sentence,
 // not the url.
 func TestTransportErrorAnswersAnAuthErrorAlone(t *testing.T) {
-	signedOut := &AuthError{Message: "not signed in to prod, run `blcks auth login`"}
+	signedOut := &AuthError{Message: "not signed in to prod, run `blcks-cli auth login`"}
 
 	wrapped := &url.Error{
 		Op:  "Get",
@@ -116,7 +116,7 @@ func TestAuthErrorSaysItsCauseAndUnwrapsToIt(t *testing.T) {
 // Error is what every command prints, so an auth error raised inside the transport has to
 // survive the trip through it too.
 func TestErrorAnswersAnAuthErrorRaisedInsideTheTransport(t *testing.T) {
-	signedOut := &AuthError{Message: "not signed in to prod, run `blcks auth login`"}
+	signedOut := &AuthError{Message: "not signed in to prod, run `blcks-cli auth login`"}
 	wrapped := fmt.Errorf("sending the request: %w", &url.Error{
 		Op:  "Get",
 		URL: "https://api.blcks.de/api/v1/services?page=0&pageSize=200",

@@ -1,4 +1,4 @@
-// Package cli is the blcks command line: what a tenant uses to reach a service that
+// Package cli is blcks-cli, the blcks command line: what a tenant uses to reach a service that
 // only listens on its own machine.
 package cli
 
@@ -133,7 +133,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 			// A [client.AuthError] rather than any error: this runs inside the bearer
 			// transport, and net/http would otherwise wrap it in the request url.
 			return "", &client.AuthError{
-				Message: fmt.Sprintf("not signed in to %s, run `blcks auth login`", s.environment.Name),
+				Message: fmt.Sprintf("not signed in to %s, run `blcks-cli auth login`", s.environment.Name),
 			}
 		}
 		if !token.Expired() {
@@ -141,7 +141,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 		}
 		if token.RefreshToken == "" {
 			return "", &client.AuthError{
-				Message: fmt.Sprintf("the session for %s expired, run `blcks auth login`", s.environment.Name),
+				Message: fmt.Sprintf("the session for %s expired, run `blcks-cli auth login`", s.environment.Name),
 			}
 		}
 
@@ -153,7 +153,7 @@ func (s *session) tokenSource(ctx context.Context) client.TokenSource {
 		refreshed, err := auth.Refresh(ctx, cfg, endpoints, token.RefreshToken)
 		if err != nil {
 			return "", &client.AuthError{
-				Message: fmt.Sprintf("the session for %s could not be refreshed, run `blcks auth login`", s.environment.Name),
+				Message: fmt.Sprintf("the session for %s could not be refreshed, run `blcks-cli auth login`", s.environment.Name),
 				Cause:   err,
 			}
 		}
@@ -196,12 +196,12 @@ func newRoot() (*cobra.Command, *options) {
 	opts := &options{}
 
 	root := &cobra.Command{
-		Use:   "blcks",
+		Use:   "blcks-cli",
 		Short: "Read, roll out and reach the services of a blcks tenant",
-		Long: "blcks reads what a tenant has, rolls a service out, and opens a local port that\n" +
+		Long: "blcks-cli reads what a tenant has, rolls a service out, and opens a local port that\n" +
 			"reaches a service running on its own machine, through a wireguard tunnel this\n" +
 			"process runs itself. No root, and no network interface on this machine.\n\n" +
-			"Every command but `auth login` and `version` needs a session: run `blcks auth\n" +
+			"Every command but `auth login` and `version` needs a session: run `blcks-cli auth\n" +
 			"login` once per machine and installation. `auth whoami` says whether there is one.\n" +
 			"Run `blcks <command> --help` for what one command does, its flags and examples.\n\n" +
 			"What a command answers goes to stdout, and everything else - notes, progress,\n" +
@@ -213,16 +213,16 @@ func newRoot() (*cobra.Command, *options) {
 			"  0  done, or a forward ended with ctrl-c\n" +
 			"  1  failed: the backend refused, the network, a file\n" +
 			"  2  usage: unknown command, flag or argument, or a bad --format or " + EnvironmentVariable + "\n" +
-			"  3  not signed in, or the session expired: run `blcks auth login`\n" +
+			"  3  not signed in, or the session expired: run `blcks-cli auth login`\n" +
 			"  4  nothing named what was asked for: no such service, environment, domain,\n" +
 			"     deployment or server type\n\n" +
 			"Set " + EnvironmentVariable + " to reach an installation other than " + environment.Default +
 			": " + strings.Join(environment.Names(), ", ") + ".\n" +
 			"Sessions are kept per installation.",
-		Example: "  blcks auth login\n" +
-			"  blcks services list --format json\n" +
-			"  blcks services deploy --service-name app --env-name default\n" +
-			"  blcks connect postgres-1",
+		Example: "  blcks-cli auth login\n" +
+			"  blcks-cli services list --format json\n" +
+			"  blcks-cli services deploy --service-name app --env-name default\n" +
+			"  blcks-cli connect postgres-1",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -351,8 +351,8 @@ func newVersionCommand(opts *options) *cobra.Command {
 		Long: "Prints the revision this binary was built from: a short commit hash, a release\n" +
 			"version, or `dev` for a plain build. Needs no session. The controller reports\n" +
 			"its own version the same way.",
-		Example: "  blcks version\n" +
-			"  blcks version --format json",
+		Example: "  blcks-cli version\n" +
+			"  blcks-cli version --format json",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			format, err := output.Parse(opts.format)

@@ -111,10 +111,10 @@ describe('Cli', () => {
 
     expect(linux).toContain(`curl -fLO ${base}/cli/blcks-cli-linux-amd64`);
     expect(linux).toContain('chmod +x blcks-cli-linux-amd64');
-    expect(linux).toContain('sudo mv blcks-cli-linux-amd64 /usr/local/bin/blcks');
+    expect(linux).toContain('sudo mv blcks-cli-* /usr/local/bin/blcks-cli');
 
     expect(macos).toContain(`curl -fLO ${base}/cli/blcks-cli-darwin-amd64`);
-    expect(macos).toContain('sudo mv blcks-cli-darwin-amd64 /usr/local/bin/blcks');
+    expect(macos).toContain('sudo mv blcks-cli-* /usr/local/bin/blcks-cli');
 
     // windows does not run a file that has no .exe extension, and powershell is not a shell
     // that has chmod
@@ -129,14 +129,16 @@ describe('Cli', () => {
     const binary = { arch: 'amd64' as const, file: 'blcks-cli-linux-amd64', url: '/x' };
     const exe = { arch: 'amd64' as const, file: 'blcks-cli-windows-amd64.exe', url: '/x' };
 
-    expect(installCommands('linux', binary, 'prod').split('\n').at(-1)).toBe('blcks auth login');
+    expect(installCommands('linux', binary, 'prod').split('\n').at(-1)).toBe(
+      'blcks-cli auth login',
+    );
     expect(installCommands('linux', binary, 'test').split('\n').at(-1)).toBe(
-      'BLCKS_ENV=test blcks auth login',
+      'BLCKS_ENV=test blcks-cli auth login',
     );
 
     const windows = installCommands('windows', exe, 'local').split('\n');
     expect(windows.at(-2)).toBe('$Env:BLCKS_ENV = "local"');
-    expect(windows.at(-1)).toBe('& "$Env:LOCALAPPDATA\\Programs\\blcks\\blcks.exe" auth login');
+    expect(windows.at(-1)).toBe('& "$Env:LOCALAPPDATA\\Programs\\blcks\\blcks-cli.exe" auth login');
     expect(installCommands('windows', exe, 'prod')).not.toContain('BLCKS_ENV');
   });
 

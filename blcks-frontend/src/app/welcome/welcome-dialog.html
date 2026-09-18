@@ -1,6 +1,6 @@
 @if (open()) {
   @if (content(); as content) {
-    <blcks-modal [title]="content.title || t().welcome.dialog.title" (closed)="close()">
+    <blcks-modal size="lg" [title]="content.title || t().welcome.dialog.title" (closed)="close()">
       <!-- a link in the text closes the dialog: the reader goes on with what it points to -->
       <blcks-markdown-view [html]="content.html" (linkFollowed)="close()" />
 

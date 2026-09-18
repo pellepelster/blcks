@@ -1,14 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
+import { Auth } from '../auth/auth';
 import { Translations } from '../i18n';
 import { loadOn } from '../shared/load';
 import { type MarkdownDocument, MarkdownDocuments } from '../shared/markdown/markdown';
 import { MarkdownView } from '../shared/markdown/markdown-view';
 import { Modal } from '../shared/modal/modal';
 import {
-  closeWelcomeForSession,
+  closeWelcomeForLogin,
   dismissWelcome,
-  isWelcomeClosedThisSession,
+  isWelcomeClosedForLogin,
   isWelcomeDismissed,
 } from './welcome-state';
 
@@ -20,7 +21,7 @@ export const WELCOME_DOCUMENT = 'welcome/welcome';
  * (see {@link WELCOME_DOCUMENT}), so it can change without a build; a locale without a file falls
  * back to English, and no file at all shows no dialog.
  *
- * Close, Escape and the close button hide it for the browser session. "Do not show again" also
+ * Close, Escape and the close button hide it until the next login (see `closeWelcomeForLogin`). "Do not show again" also
  * stores a cookie with `WELCOME_VERSION`, and raising that version shows a changed text once.
  */
 @Component({
@@ -34,7 +35,11 @@ export class WelcomeDialog {
 
   protected readonly t = this.translations.messages;
 
-  protected readonly open = signal(!isWelcomeDismissed() && !isWelcomeClosedThisSession());
+  private readonly authTime = inject(Auth).authTime;
+
+  protected readonly open = signal(
+    !isWelcomeDismissed() && !isWelcomeClosedForLogin(this.authTime()),
+  );
 
   /**
    * The text. A locale switch keeps the previous one until the new one is there, so the dialog does
@@ -54,7 +59,7 @@ export class WelcomeDialog {
   }
 
   protected close(): void {
-    closeWelcomeForSession();
+    closeWelcomeForLogin(this.authTime());
     this.open.set(false);
   }
 

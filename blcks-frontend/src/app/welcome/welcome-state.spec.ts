@@ -1,7 +1,7 @@
 import {
-  closeWelcomeForSession,
+  closeWelcomeForLogin,
   dismissWelcome,
-  isWelcomeClosedThisSession,
+  isWelcomeClosedForLogin,
   isWelcomeDismissed,
   WELCOME_CLOSED_KEY,
   WELCOME_COOKIE,
@@ -12,6 +12,7 @@ describe('welcome state', () => {
   beforeEach(() => {
     document.cookie = `${WELCOME_COOKIE}=; Path=/; Max-Age=0`;
     sessionStorage.removeItem(WELCOME_CLOSED_KEY);
+    localStorage.removeItem(WELCOME_CLOSED_KEY);
   });
 
   it('is not dismissed without a cookie', () => {
@@ -33,10 +34,25 @@ describe('welcome state', () => {
     expect(isWelcomeDismissed(`${WELCOME_COOKIE}=yes`)).toBe(false);
   });
 
-  it('remembers a close for the session only', () => {
-    expect(isWelcomeClosedThisSession()).toBe(false);
-    closeWelcomeForSession();
-    expect(isWelcomeClosedThisSession()).toBe(true);
+  it('keeps a close for the login it was made in', () => {
+    closeWelcomeForLogin(1000);
+
+    expect(isWelcomeClosedForLogin(1000)).toBe(true);
     expect(isWelcomeDismissed()).toBe(false);
+  });
+
+  it('opens again after the next login', () => {
+    closeWelcomeForLogin(1000);
+
+    expect(isWelcomeClosedForLogin(2000)).toBe(false);
+  });
+
+  it('keeps a close for the browser session when the token has no auth_time', () => {
+    expect(isWelcomeClosedForLogin(undefined)).toBe(false);
+    closeWelcomeForLogin(undefined);
+
+    expect(isWelcomeClosedForLogin(undefined)).toBe(true);
+    expect(sessionStorage.getItem(WELCOME_CLOSED_KEY)).not.toBeNull();
+    expect(localStorage.getItem(WELCOME_CLOSED_KEY)).toBeNull();
   });
 });

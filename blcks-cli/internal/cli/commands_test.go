@@ -960,7 +960,7 @@ func TestASignedOutCommandSaysToSignInAndNamesNoURL(t *testing.T) {
 
 	message := err.Error()
 
-	if !strings.Contains(message, "run `blcks auth login`") {
+	if !strings.Contains(message, "run `blcks-cli auth login`") {
 		t.Errorf("the error should say what to do, got %q", message)
 	}
 	for _, forbidden := range []string{"http://", "?", "pageSize"} {
@@ -988,7 +988,7 @@ func TestASignedOutUploadSaysToSignInAndNamesNoURL(t *testing.T) {
 
 	message := err.Error()
 
-	if !strings.Contains(message, "run `blcks auth login`") {
+	if !strings.Contains(message, "run `blcks-cli auth login`") {
 		t.Errorf("the error should say what to do, got %q", message)
 	}
 	if strings.Contains(message, "http://") {

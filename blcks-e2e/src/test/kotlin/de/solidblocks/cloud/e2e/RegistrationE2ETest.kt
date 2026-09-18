@@ -55,7 +55,7 @@ class RegistrationE2ETest {
     }
 
     /**
-     * The other way in: `blcks auth login`, which signs in with the device authorization grant,
+     * The other way in: `blcks-cli auth login`, which signs in with the device authorization grant,
      * because a command line program has no browser to be redirected in.
      *
      * The CLI is not the subject; its own tests cover the flow against a fake provider. This covers
@@ -76,7 +76,7 @@ class RegistrationE2ETest {
 
         val cli = CliLogin()
 
-        // what `blcks auth login` prints and then waits on
+        // what `blcks-cli auth login` prints and then waits on
         val authorization = cli.authorize()
         authorization.userCode.shouldNotBeBlank()
         authorization.verificationUriComplete shouldContain authorization.userCode

@@ -12,7 +12,7 @@
       },
       "alt": {
         "en": "The blcks console shows the list of deployments with a Java Spring service and a PostgreSQL service, both healthy.",
-        "de": "Die blcks Console zeigt die Liste der Deployments mit einem Java-Spring-Service und einem PostgreSQL-Service, beide verfügbar."
+        "de": "Die Solidblocks Console zeigt die Liste der Deployments mit einem Java-Spring-Service und einem PostgreSQL-Service, beide verfügbar."
       }
     },
     {
@@ -23,11 +23,11 @@
       },
       "teaser": {
         "en": "Start a PostgreSQL database in minutes. You select the version and the databases. blcks does the backups.",
-        "de": "Starten Sie eine PostgreSQL-Datenbank in wenigen Minuten. Sie wählen Version und Datenbanken, blcks erledigt die Backups."
+        "de": "Starten Sie eine PostgreSQL-Datenbank in wenigen Minuten. Sie wählen Version und Datenbanken, Solidblocks erledigt die Backups."
       },
       "alt": {
         "en": "The configuration of a PostgreSQL service in the blcks console, with version, databases and backup recovery window.",
-        "de": "Die Konfiguration eines PostgreSQL-Services in der blcks Console, mit Version, Datenbanken und Aufbewahrungszeit der Backups."
+        "de": "Die Konfiguration eines PostgreSQL-Services in der Solidblocks Console, mit Version, Datenbanken und Aufbewahrungszeit der Backups."
       }
     },
     {
@@ -52,12 +52,12 @@
         "de": "Privater Zugang von Ihrem Rechner"
       },
       "teaser": {
-        "en": "One command connects you to your service: blcks connect. Your database stays private and is not open to the internet.",
-        "de": "Ein Befehl genügt: blcks connect. Ihre Datenbank bleibt privat und ist nicht aus dem Internet erreichbar."
+        "en": "One command connects you to your service: blcks-cli connect. Your database stays private and is not open to the internet.",
+        "de": "Ein Befehl genügt: blcks-cli connect. Ihre Datenbank bleibt privat und ist nicht aus dem Internet erreichbar."
       },
       "alt": {
-        "en": "The connect page of a PostgreSQL service with the command blcks connect database1 and the exported port 5432.",
-        "de": "Die Connect-Seite eines PostgreSQL-Services mit dem Befehl blcks connect database1 und dem freigegebenen Port 5432."
+        "en": "The connect page of a PostgreSQL service with the command blcks-cli connect database1 and the exported port 5432.",
+        "de": "Die Connect-Seite eines PostgreSQL-Services mit dem Befehl blcks-cli connect database1 und dem freigegebenen Port 5432."
       }
     },
     {
@@ -68,7 +68,7 @@
       },
       "teaser": {
         "en": "Upload your Spring Boot application as an archive. blcks deploys it and makes it available on its port.",
-        "de": "Laden Sie Ihre Spring-Boot-Anwendung als Archiv hoch. blcks rollt sie aus und macht sie erreichbar."
+        "de": "Laden Sie Ihre Spring-Boot-Anwendung als Archiv hoch. Solidblocks rollt sie aus und macht sie erreichbar."
       },
       "alt": {
         "en": "The configuration of a Java Spring service with the application archive, its SHA-256 checksum and port 8080.",
@@ -143,7 +143,7 @@
       },
       "teaser": {
         "en": "blcks backs up your database to encrypted object storage. You see each backup with its time and size.",
-        "de": "blcks sichert Ihre Datenbank automatisch in verschlüsselten Object Storage. Jedes Backup sehen Sie mit Zeitpunkt und Größe."
+        "de": "Solidblocks sichert Ihre Datenbank automatisch in verschlüsselten Object Storage. Jedes Backup sehen Sie mit Zeitpunkt und Größe."
       },
       "alt": {
         "en": "The backups of a PostgreSQL service with a full backup, its start and end time, and its size.",
@@ -177,7 +177,7 @@
       },
       "alt": {
         "en": "The list of environments in the blcks console with the environment default, status ok and healthy.",
-        "de": "Die Liste der Environments in der blcks Console mit dem Environment default, Status ok und verfügbar."
+        "de": "Die Liste der Environments in der Solidblocks Console mit dem Environment default, Status ok und verfügbar."
       }
     },
     {
@@ -188,7 +188,7 @@
       },
       "teaser": {
         "en": "blcks creates the server for each deployment. You see its size, what runs on it and its health.",
-        "de": "blcks legt den Server für jedes Deployment selbst an. Sie sehen Größe, Deployment und Verfügbarkeit."
+        "de": "Solidblocks erzeugt den Server für jedes Deployment selbst. Sie sehen Größe, Deployment und Verfügbarkeit."
       },
       "alt": {
         "en": "The list of servers with CPU, memory, disk, the deployment that runs on each server, and its health.",
@@ -232,12 +232,12 @@
         "de": "Die CLI für Ihr Terminal"
       },
       "teaser": {
-        "en": "Get the blcks CLI for Linux, macOS or Windows. Three commands install it.",
-        "de": "Die blcks CLI für Linux, macOS und Windows - installiert mit drei Befehlen."
+        "en": "Get blcks-cli for Linux, macOS or Windows. Three commands install it.",
+        "de": "blcks-cli für Linux, macOS und Windows - installiert mit drei Befehlen."
       },
       "alt": {
         "en": "The CLI page of the blcks console with download and install commands for Linux on amd64.",
-        "de": "Die CLI-Seite der blcks Console mit Download- und Installationsbefehlen für Linux auf amd64."
+        "de": "Die CLI-Seite der Solidblocks Console mit Download- und Installationsbefehlen für Linux auf amd64."
       }
     }
   ]

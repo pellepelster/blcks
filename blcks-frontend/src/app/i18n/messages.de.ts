@@ -147,7 +147,7 @@ export const de: Messages = {
     glossary: {
       environment: {
         title: 'Environment',
-        text: 'Eine Umgebung, in der Ihre Services laufen. Jedes Environment hat eigene Server, Secrets, Backups und Logs.',
+        text: 'Eine Stufe, in der Ihre Services laufen. Jedes Environment hat eigene Server, Secrets, Backups und Logs.',
       },
       service: {
         title: 'Service',
@@ -155,7 +155,7 @@ export const de: Messages = {
       },
       serviceType: {
         title: 'Service-Typ',
-        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbanken. Der Typ bestimmt, welche Funktionen wie .z.B. Metriken und Logs ein Service hat.',
+        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbanken. Der Typ bestimmt, welche Funktionen wie z. B. Metriken und Logs ein Service hat.',
       },
       link: {
         title: 'Link',
@@ -171,15 +171,15 @@ export const de: Messages = {
       },
       serviceEnvironment: {
         title: 'Service-Environment',
-        text: 'Ein Service, wie er in einem Environment existiert. Es bewahrt, was über Deployments hinweg gleich bleibt: auf welchen Maschinen der Service läuft und seine Secrets dort.',
+        text: 'Ein Service, wie er in einem Environment existiert. Es bewahrt, was über Deployments hinweg gleich bleibt: auf welchen Servern der Service läuft und seine Secrets dort.',
       },
       server: {
         title: 'Server',
-        text: 'Eine virtuelle oder physische Maschine. Das erste Deployment eines Services in ein Environment legt seinen Server an, und das Löschen des Deployments entfernt ihn wieder.',
+        text: 'Ein virtueller oder physischer Server. Das erste Deployment eines Services in ein Environment erzeugt seinen Server, und das Löschen des Deployments entfernt ihn wieder.',
       },
       serverType: {
         title: 'Servertyp',
-        text: 'Die Größe einer Maschine: CPUs, Arbeitsspeicher und Festplatte. Sie wählen sie aus, wenn ein Deployment eine neue Maschine erzeugt.',
+        text: 'Die Größe eines Servers: CPUs, Arbeitsspeicher und Festplatte. Sie wählen sie aus, wenn ein Deployment einen neuen Server erzeugt.',
       },
       domain: {
         title: 'Domain',
@@ -187,7 +187,7 @@ export const de: Messages = {
       },
       sbom: {
         title: 'SBOM',
-        text: 'Die Liste der Software, die eine Maschine installiert hat. Die Maschine scannt sich selbst.',
+        text: 'Die Liste der Software, die ein Server installiert hat. Der Server scannt sich selbst.',
       },
       provisionerStatus: {
         title: 'Provisioner Status',
@@ -219,13 +219,13 @@ export const de: Messages = {
       'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Websites mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Workloads mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Exportieren Sie jederzeit alles und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
-    loginText: 'Mit einem existierendem Konto anmelden.',
+    loginText: 'Mit einem bestehenden Konto anmelden.',
   },
   home: {
     title: 'Konto',
     tenantTitle: 'Konto {name}',
     subtitle:
-      'Beginnen Sie mit einem Service, den Sie betreiben wollen. Legen Sie ein Environment an, in dem er läuft. Ein Deployment bringt dann eine Version dieses Services in das Environment und hält sie in Betrieb.',
+      'Beginnen Sie mit einem Service, den Sie betreiben wollen. Erzeugen Sie ein Environment, in dem er läuft. Ein Deployment bringt dann eine Version dieses Services in das Environment und hält sie in Betrieb.',
   },
   register: {
     title: 'Registrieren',
@@ -250,8 +250,7 @@ export const de: Messages = {
   activityLog: {
     list: {
       title: 'Protokoll',
-      subtitle:
-        'Alles, was in diesem Konto passiert ist.',
+      subtitle: 'Alles, was in diesem Konto passiert ist.',
       errorText: 'Das Protokoll konnte nicht geladen werden.',
       emptyText: 'Noch keine Aktivitäten.',
       column: {
@@ -266,8 +265,7 @@ export const de: Messages = {
       error: 'Fehler',
     },
     service: {
-      subtitle:
-        'Was sich an diesem Service und an jedem seiner Deployments geändert hat.',
+      subtitle: 'Was sich an diesem Service und an jedem seiner Deployments geändert hat.',
       allEnvironments: 'alle',
     },
     deployment: {
@@ -296,7 +294,7 @@ export const de: Messages = {
     title: 'CLI',
     subtitle: 'Das Kommandozeilenwerkzeug für Solidblocks',
     intro:
-      'Mit der CLI arbeiten Sie auf der Kommandozeile mit Solidblocks. Laden Sie die Version für Ihr Betriebssystem herunter, und melden Sie sich damit an.',
+      'Mit blcks-cli arbeiten Sie auf der Kommandozeile mit Solidblocks. Laden Sie die Version für Ihr Betriebssystem herunter, und melden Sie sich damit an.',
     archLabel: 'Architektur',
     platformLabel: 'Betriebssystem',
     downloadHint: 'Laden Sie die Datei für Ihr Betriebssystem herunter:',
@@ -339,7 +337,7 @@ export const de: Messages = {
       failed: 'Das Environment konnte nicht hinzugefügt werden.',
       help: help({
         summary:
-          'Der Name kennzeichnet das Environment in der Konsole, in der CLI und in den Namen seiner Maschinen.',
+          'Der Name kennzeichnet das Environment in der Console, in blcks-cli und in den Namen seiner Server.',
         body: [
           'Verwenden Sie ein kurzes Wort, das sagt, wofür das Environment da ist, etwa staging oder production.',
         ],
@@ -367,22 +365,22 @@ export const de: Messages = {
           summary:
             'Die Server dieses Environments und die Services, die auf jedem von ihnen laufen.',
           body: [
-            'Ein Server ohne Service bleibt in der Liste, weil er weiterhin zum Environment gehört. Ein Service ohne eigene Maschine, etwa eine statische Website, steht unter den Maschinen.',
+            'Ein Server ohne Service bleibt in der Liste, weil er weiterhin zum Environment gehört. Ein Service ohne eigenen Server, etwa eine statische Website, steht unter den Servern.',
           ],
           terms: ['activeDeployment', 'server'],
         }),
       },
       activeDeployments: {
         description:
-          'Die Server dieses Environments und die Services, die auf jeder von ihnen laufen. Ein ' +
-          'Server ohne Service bleibt in der Liste, weil sie weiterhin zum Environment gehört.',
+          'Die Server dieses Environments und die Services, die auf jedem von ihnen laufen. Ein ' +
+          'Server ohne Service bleibt in der Liste, weil er weiterhin zum Environment gehört.',
         errorText: 'Was im Environment läuft, konnte nicht geladen werden.',
         emptyText:
           'In diesem Environment läuft noch nichts. Das erste Deployment eines Services hierher erzeugt einen Server.',
         noDeployments: 'Nichts ausgerollt',
         withoutServer: 'Ohne Server',
         withoutServerHint:
-          'Diese Services werden über Solidblocks betrieben und laufen auf keiner eigenen Maschine.',
+          'Diese Services werden über Solidblocks betrieben und laufen auf keinem eigenen Server.',
       },
     },
   },
@@ -396,14 +394,13 @@ export const de: Messages = {
       deleted: 'gelöscht',
     },
     view: {
-      subtitle:
-        'Eine Version eines Services, die in einem Environment läuft.',
+      subtitle: 'Eine Version eines Services, die in einem Environment läuft.',
       errorText: 'Das Deployment konnte nicht geladen werden.',
       help: help({
         summary: 'Ein Deployment ist eine Version eines Services, ausgerollt in ein Environment.',
         body: [
           'Die Übersicht zeigt, welche Version läuft, was Solidblocks gerade mit ihr tut und ob sie antwortet. Ein neueres Deployment desselben Services in dasselbe Environment ersetzt dieses.',
-          'Löschen entfernt den Service aus dem Environment: Das Deployment wird von seiner Maschine genommen, und die Maschine entfernt. Der Service selbst und seine Konfiguration bleiben, und Sie können ihn erneut ausrollen.',
+          'Löschen entfernt den Service aus dem Environment: Das Deployment wird von seinem Server genommen, und der Server wird entfernt. Der Service selbst und seine Konfiguration bleiben, und Sie können ihn erneut ausrollen.',
         ],
         terms: [
           'deployment',
@@ -417,22 +414,20 @@ export const de: Messages = {
         publish: help({
           summary: 'Wie Sie Inhalte in diesem Environment veröffentlichen.',
           body: [
-            'Tragen Sie das hier gezeigte Deployment-Ziel in Ihre Hugo Site-Konfiguration ein und veröffentlichen Sie mit `hugo deploy`, mit den Zugangsdaten dieses Environments. Jeder S3-Client funktioniert auf dieselbe Weise.',
+            'Tragen Sie das hier gezeigte Deployment-Ziel in Ihre Hugo-Site-Konfiguration ein und veröffentlichen Sie mit `hugo deploy`, mit den Zugangsdaten dieses Environments. Jeder S3-Client funktioniert auf dieselbe Weise.',
           ],
           terms: ['deployment', 'domain'],
         }),
         logs: help({
           summary:
-            'Die Logzeilen, die die Maschine dieses Deployments geschrieben hat, neueste zuletzt.',
-          body: [
-            'Die letzten sieben Tage des Logs, neue Einträge werden automatisch geladen.',
-          ],
+            'Die Logzeilen, die der Server dieses Deployments geschrieben hat, neueste zuletzt.',
+          body: ['Die letzten sieben Tage des Logs, neue Einträge werden automatisch geladen.'],
           terms: ['deployment', 'server'],
         }),
         metrics: help({
-          summary: 'MEtriken für dieses Deployments.',
+          summary: 'Metriken dieses Deployments.',
           body: [
-            'Ein Service auf eigener Maschine zeigt die MEtriken dieser Maschine: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen den Datenverkehr des Environments. Wählen Sie das Zeitfenster oben aus.',
+            'Ein Service auf eigenem Server zeigt die Metriken dieses Servers: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen die Zugriffe des Environments. Wählen Sie das Zeitfenster oben aus.',
             'Eine gestrichelte Linie über die Diagramme markiert ein Deployment im Zeitfenster.',
           ],
           terms: ['deployment', 'server'],
@@ -445,8 +440,7 @@ export const de: Messages = {
           terms: ['deployment', 'domain'],
         }),
         connect: help({
-          summary:
-            'Verbinden Sie Sie sich mit den Servern Ihrer Deployments mit der Solidblocks-CLI.',
+          summary: 'Verbinden Sie sich mit den Servern Ihrer Deployments mit blcks-cli.',
           body: ['Der Befehl öffnet einen Tunnel zu einem Port, den der Service exportiert.'],
           terms: ['deployment', 'server'],
         }),
@@ -489,7 +483,7 @@ export const de: Messages = {
     list: {
       title: 'Deployments',
       subtitle:
-        'Ein Deployment ist ein Rollout eines Services in ein Environment. Es legt die Maschine an, auf der es läuft. Rollen Sie eine neuere Version desselben Services aus, um es zu ersetzen.',
+        'Ein Deployment ist ein Rollout eines Services in ein Environment. Es erzeugt den Server, auf dem es läuft. Rollen Sie eine neuere Version desselben Services aus, um es zu ersetzen.',
       errorText: 'Die Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Neues Deployment',
@@ -497,7 +491,7 @@ export const de: Messages = {
     wizard: {
       title: 'Neues Deployment',
       subtitle:
-        'Wählen Sie einen Service und ein Environment aus, und Solidblocks rollt es für Sie aus.',
+        'Wählen Sie einen Service und ein Environment aus, und Solidblocks rollt ihn für Sie aus.',
       errorText: 'Die Deployment-Optionen konnten nicht geladen werden.',
       selectService: 'Service auswählen',
       noServices: 'Keine Services vorhanden. Erstellen Sie zuerst einen Service.',
@@ -505,7 +499,7 @@ export const de: Messages = {
       loadingVersions: 'Versionen werden geladen…',
       versionsErrorText: 'Die Versionen dieses Services konnten nicht geladen werden.',
       noVersions:
-        'Für diesen Service sind keine VErsionen gespeichert - die aktuelle Konfiguration wird ausgerollt.',
+        'Für diesen Service sind keine Versionen gespeichert - die aktuelle Konfiguration wird ausgerollt.',
       selectEnvironment: 'Environment auswählen',
       noEnvironments: 'Keine Environments vorhanden.',
       defaultEnvironment: 'Standard',
@@ -522,7 +516,7 @@ export const de: Messages = {
     list: {
       title: 'Domains',
       subtitle:
-        'Hier verbinden Sie Ihre eigenen Domains. Fügen Sie eine Domain hinzu und verbinden Sie sie mit einen Service in einem Environment.',
+        'Hier verbinden Sie Ihre eigenen Domains. Fügen Sie eine Domain hinzu und verbinden Sie sie mit einem Service in einem Environment.',
       errorText: 'Die Domains konnten nicht geladen werden.',
       emptyText: 'Noch keine Domains. Erstellen Sie Ihre erste.',
       action: 'Domain hinzufügen',
@@ -534,13 +528,13 @@ export const de: Messages = {
     view: {
       actions: 'Domain-Aktionen',
       subtitle:
-        'Diese Domain verweist auf einen Service in einem Environment. Hier sehen Sie ob die Adresse richtig eingerichtet ist.',
+        'Diese Domain verweist auf einen Service in einem Environment. Hier sehen Sie, ob die Adresse richtig eingerichtet ist.',
       errorText: 'Die Domain konnte nicht geladen werden.',
       help: help({
         summary:
-          'Eine Domain ist eine Ihrer eigenen Adressen verbunden mit einem Service in einem Environment.',
+          'Eine Domain ist eine Ihrer eigenen Adressen, verbunden mit einem Service in einem Environment.',
         body: [
-          'Fügen Sie die Domain hier hinzu und legen Sie dann bei Ihrem DNS-Anbieter die enstprechenden Einträge an. Solidblocks prüft die Einträge regelmäßig, und die Verfügbarkeit der Domain zeigt, ob sie korrekt sind.',
+          'Fügen Sie die Domain hier hinzu und erzeugen Sie dann bei Ihrem DNS-Anbieter die entsprechenden Einträge. Solidblocks prüft die Einträge regelmäßig, und die Verfügbarkeit der Domain zeigt, ob sie korrekt sind.',
         ],
         terms: ['domain', 'service', 'environment', 'health'],
       }),
@@ -551,14 +545,14 @@ export const de: Messages = {
         configuration: help({
           summary: 'Die Einstellungen der Domain.',
           body: [
-            'Der Name kann nicht geändert werden: Weitere Einstellungen hat eine Domain noch nicht.',
+            'Der Name kann nicht geändert werden. Weitere Einstellungen hat eine Domain noch nicht.',
           ],
           terms: ['domain'],
         }),
         verify: help({
           summary: 'Die DNS-Einträge, die die Domain braucht, und ob Ihr DNS-Anbieter sie hat.',
           body: [
-            'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist `OK`, wenn er übereinstimmt, `fehlt`, wenn es keinen gibt, und `abweichend`, wenn er woandershin zeigt.',
+            'Erzeugen Sie jeden Eintrag genau wie gezeigt. Ein Eintrag ist `OK`, wenn er übereinstimmt, `fehlt`, wenn es keinen gibt, und `abweichend`, wenn er woandershin zeigt.',
           ],
           terms: ['domain', 'health'],
         }),
@@ -587,7 +581,7 @@ export const de: Messages = {
       title: '{domain} löschen',
       intro:
         'Entfernt die Domain aus Ihrem Konto. Services bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
-      name: 'Die Domain wird gelöscht, fügen Sie sie erneut hinzu, um sie zurückzubekommen.',
+      name: 'Die Domain wird gelöscht. Fügen Sie sie erneut hinzu, um sie zurückzubekommen.',
       failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
@@ -596,7 +590,7 @@ export const de: Messages = {
     verify: {
       errorText: 'Der Status konnte nicht geladen werden.',
       title: 'Status',
-      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Solidblocks prüft sie regelmäßig erneut.',
+      hint: 'Erzeugen Sie diese DNS-Einträge für die Domain. Solidblocks prüft sie regelmäßig erneut.',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
     },
@@ -622,7 +616,7 @@ export const de: Messages = {
       newer: 'Neuere Version',
       current: 'Aktuelle Version',
       notFound: 'Diese Version gibt es nicht.',
-      errorText: 'Die Versionen konnte nicht geladen werden.',
+      errorText: 'Die Versionen konnten nicht geladen werden.',
     },
   },
   postgresql: {
@@ -642,8 +636,7 @@ export const de: Messages = {
       emptyText: 'Noch kein Backup. Das erste wird kurz nach dem Ausrollen der Instanz erstellt.',
       deploying:
         'Diese Instanz wird noch erstellt. Ihr erstes Backup wird am Ende des Rollouts erstellt.',
-      repositoryProblem:
-        'Das Backup-Repository dieser Instanz kann nicht gelesen werden.',
+      repositoryProblem: 'Das Backup-Repository dieser Instanz kann nicht gelesen werden.',
       running: 'ein Backup läuft',
       failed: 'fehlgeschlagen',
       recoveryWindow: plural({
@@ -671,7 +664,7 @@ export const de: Messages = {
       way: { general: 'Allgemein' },
       describeGeneral: 'Verbinden Sie sich als Superuser mit der Datenbank „{database}“.',
       describeDatabase: 'Verbinden Sie sich als Admin-Benutzer mit der Datenbank „{database}“.',
-      noHost: 'Die Maschine in diesem Environment hat noch keine Adresse gemeldet.',
+      noHost: 'Der Server in diesem Environment hat noch keine Adresse gemeldet.',
     },
   },
   pages: {
@@ -770,15 +763,15 @@ export const de: Messages = {
   },
   servers: {
     listOverview: {
-      subtitle: 'die Server, die für Ihre Deployments angelegt wurden',
+      subtitle: 'die Server, die für Ihre Deployments erzeugt wurden',
       count: plural({ one: '{count} Server', other: '{count} Server' }),
     },
     list: {
       title: 'Server',
       subtitle:
-        'Das sind die Server, auf denen Ihre Deployments laufen. Das erste Deployment in ein Environment bringt seinen Server mit. Öffnen Sie einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
+        'Das sind die Server, auf denen Ihre Deployments laufen. Das erste Deployment in ein Environment erzeugt seinen Server. Öffnen Sie einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
       errorText: 'Die Server konnten nicht geladen werden.',
-      emptyText: 'Noch keine Server. Das erste Deployment eines Services legt einen an.',
+      emptyText: 'Noch keine Server. Das erste Deployment eines Services erzeugt einen.',
       column: {
         providerType: 'Anbietertyp',
         cpu: 'CPU',
@@ -788,13 +781,13 @@ export const de: Messages = {
       },
     },
     view: {
-      subtitle: 'Der Server, auf der ein Deployment läuft.',
+      subtitle: 'Der Server, auf dem ein Deployment läuft.',
       errorText: 'Der Server konnte nicht geladen werden.',
       help: help({
-        summary: 'Ein Server ist eine Virtuelle Maschine, angelegt für ein Deployment.',
+        summary: 'Ein virtueller Server, erzeugt für ein Deployment.',
         body: [
-          'Die Übersicht nennt den Anbieter, den Servertyp und die Größe des Servers. Solidblocks legt einen Server mit dem ersten Deployment eines Services in ein Environment an und entfernt ihn, wenn dieses Deployment gelöscht wird.',
-          'Ein erneutes Deployment landet auf der Maschine, die der Service in diesem Environment schon hat.',
+          'Die Übersicht nennt den Anbieter, den Servertyp und die Größe des Servers. Solidblocks erzeugt einen Server mit dem ersten Deployment eines Services in ein Environment und entfernt ihn, wenn dieses Deployment gelöscht wird.',
+          'Ein erneutes Deployment landet auf dem Server, den der Service in diesem Environment schon hat.',
         ],
         terms: ['server', 'serverType', 'deployment', 'provisionerStatus', 'health'],
       }),
@@ -803,17 +796,16 @@ export const de: Messages = {
       },
       tabHelp: {
         sbom: help({
-          summary:
-            'Die Software, die dieser Server installiert hat.',
+          summary: 'Die Software, die dieser Server installiert hat.',
           body: [
-            'Der Server wird regelmässig gescannt, und sendet die Liste an Solidblocks. Suchen Sie nach Paketname, Version oder Paket-URL, um zu erfahren, ob eine Maschine ein bestimmtes Paket hat.',
+            'Der Server wird regelmäßig gescannt und sendet die Liste an Solidblocks. Suchen Sie nach Paketname, Version oder Paket-URL, um zu erfahren, ob ein Server ein bestimmtes Paket hat.',
           ],
           terms: ['sbom', 'server'],
         }),
         activityLog: help({
-          summary: 'Was Solidblocks mit dieser Maschine getan hat.',
+          summary: 'Was Solidblocks mit diesem Server getan hat.',
           body: [
-            'Alle Aktionen die für einen Server ausgelöst werden erzeugen einen Eintrag hier.',
+            'Alle Aktionen, die für einen Server ausgelöst werden, erzeugen hier einen Eintrag.',
           ],
           terms: ['server', 'provisionerStatus'],
         }),
@@ -824,7 +816,7 @@ export const de: Messages = {
           'Suchen Sie nach Paketname, Version oder Paket-URL.',
         searchPlaceholder: 'Pakete durchsuchen',
         errorText: 'Die Pakete konnten nicht geladen werden.',
-        emptyText: 'Noch keine Pakete. Die Maschine hat bisher keinen Pakete gemeldet.',
+        emptyText: 'Noch keine Pakete. Der Server hat bisher keine Pakete gemeldet.',
         emptySearchText: 'Kein Paket passt zu Ihrer Suche.',
         scanned: 'Gescannt',
         column: {
@@ -836,16 +828,16 @@ export const de: Messages = {
   services: {
     connect: {
       description:
-        'Verbinden Sie sich von Ihrem eigenen Rechner mit diesem Service, mit der Solidblocks-CLI.',
+        'Verbinden Sie sich von Ihrem eigenen Rechner mit diesem Service, mit blcks-cli.',
       errorText: 'Die Verbindungsdaten konnten nicht geladen werden.',
       command: 'Führen Sie diesen Befehl aus',
       copyCommand: 'den Connect-Befehl',
       notConnectable:
-        'Dieser Service-Typ wird über Solidblocks ausgeliefert und läuft auf keiner eigenen ' +
-        'Maschine, es gibt also nichts, wohin ein Tunnel führen könnte.',
+        'Dieser Service-Typ wird über Solidblocks ausgeliefert und läuft auf keinem eigenen ' +
+        'Server, es gibt also nichts, wohin ein Tunnel führen könnte.',
       ports: {
         title: 'Ports',
-        one: 'Dieser Service exportiert genau einen Port für die CLI.',
+        one: 'Dieser Service exportiert genau einen Port für blcks-cli.',
         several:
           'Dieser Service exportiert mehr als einen Port. Geben Sie mit --port an, mit welchem Sie sich verbinden wollen.',
         column: {
@@ -858,7 +850,7 @@ export const de: Messages = {
         description: 'Die Geräte, die Ihre Services erreichen können.',
         errorText: 'Die Geräte konnten nicht geladen werden.',
         emptyText:
-          'Noch keine Geräte. Das erste `blcks-cli connect` meldet die Maschine an, auf der es läuft.',
+          'Noch keine Geräte. Das erste `blcks-cli connect` meldet den Server an, auf dem es läuft.',
         remove: 'Entfernen…',
         removeTitle: '{device} entfernen',
         removeIntro:
@@ -918,13 +910,11 @@ export const de: Messages = {
         options: {
           artifact: {
             title: 'Anwendungsarchiv',
-            description:
-              'Das Jar oder die Distribution, die dieser Service ausführt.',
+            description: 'Das Jar oder die Distribution, die dieser Service ausführt.',
           },
           ports: {
             title: 'Ports',
-            description:
-              'Der Port, auf dem die Anwendung läuft.',
+            description: 'Der Port, auf dem die Anwendung läuft.',
           },
           'ports.port': { title: 'Port' },
           'ports.protocol': { title: 'Protokoll' },
@@ -936,7 +926,7 @@ export const de: Messages = {
           structuredLogging: {
             title: 'Strukturiertes Logging aktivieren',
             description:
-              'Das Anwendungslog als ECS-JSON statt als Text schreiben, damit dea Log Level, Logger und Stacktrace als eigene Felder erhält.',
+              'Das Anwendungslog als ECS-JSON statt als Text schreiben, damit jeder Eintrag Log Level, Logger und Stacktrace als eigene Felder erhält.',
           },
           metrics: {
             title: 'JVM-Metriken',
@@ -946,8 +936,7 @@ export const de: Messages = {
           },
           environment: {
             title: 'Umgebungsvariablen',
-            description:
-              'Variablen, mit denen die Anwendung startet, etwa SPRING_PROFILES_ACTIVE.',
+            description: 'Variablen, mit denen die Anwendung startet, etwa SPRING_PROFILES_ACTIVE.',
             keyLabel: 'Name',
             valueLabel: 'Wert',
           },
@@ -976,7 +965,7 @@ export const de: Messages = {
           backups: {
             title: 'Backups',
             description:
-              'Die Instanz wird automatisch in verschlüsselten extern gesichert.',
+              'Die Instanz wird automatisch in verschlüsselten Object Storage gesichert.',
           },
         },
         options: {
@@ -989,11 +978,11 @@ export const de: Messages = {
           'databases.users': {
             title: 'Benutzer',
             description:
-              'Die Benutzer, die sich mit dieser Datenbank verbinden dürfen. Für jede Datenbank wird immer automatisch ein eigener admin Benutzer angelegt.',
+              'Die Benutzer, die sich mit dieser Datenbank verbinden dürfen. Für jede Datenbank wird immer automatisch ein eigener Admin-Benutzer erzeugt.',
           },
           'databases.users.admin': {
             title: 'Admin',
-            description: 'Darf Tabellen anlegen und löschen sowie alle lesen und schreiben.',
+            description: 'Darf Tabellen erzeugen und löschen sowie alle lesen und schreiben.',
           },
           'databases.users.read': { title: 'Lesen', description: 'Darf alle Tabellen lesen.' },
           'databases.users.write': {
@@ -1002,8 +991,7 @@ export const de: Messages = {
           },
           backupRetentionDays: {
             title: 'Wiederherstellungsfenster (Tage)',
-            description:
-              'Wie weit eine Backuos dieser Instanz zurückreichen, in Tagen.',
+            description: 'Wie weit die Backups dieser Instanz zurückreichen, in Tagen.',
           },
         },
       },
@@ -1071,7 +1059,7 @@ export const de: Messages = {
       deleting: 'wird gelöscht',
       serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
       serverTypeHint:
-        'Der Service lief hier noch nie, dieses Deployment bringt also seine Maschine mit.',
+        'Der Service lief hier noch nie, dieses Deployment erzeugt also seinen Server.',
       chooseServerType: 'Servertyp auswählen',
       submit: 'Version {version} ausrollen',
       submitting: 'Wird ausgerollt…',
@@ -1115,7 +1103,7 @@ export const de: Messages = {
           'Ein Service ist der Workload, den Sie betreiben. Seine Konfiguration ist versioniert, und jedes Environment führt eine Version davon aus.',
         body: [
           'Bearbeiten ändert die Konfiguration und speichert sie als neue Version; Änderungen gelten erst, wenn Sie diese Version ausrollen. Ausrollen bringt eine Version in ein Environment.',
-          'Die Tabs hängen vom Service-Typ ab: Eine Website zeigt die Zugriffe, eine Datenbank hat Backups, ein Service auf eigener Maschine hat Logs und einen Tunnel.'
+          'Die Tabs hängen vom Service-Typ ab: Eine Website zeigt die Zugriffe, eine Datenbank hat Backups, ein Service auf eigenem Server hat Logs und einen Tunnel.',
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
       }),
@@ -1129,7 +1117,7 @@ export const de: Messages = {
           terms: ['service', 'deployment'],
         }),
         publish: help({
-          summary: 'Wie Sie Inhalte für eine statischen Website veröffentlichen.',
+          summary: 'Wie Sie Inhalte für eine statische Website veröffentlichen.',
           body: [
             'Wählen Sie das Environment aus, tragen Sie das hier gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit `hugo deploy`, mit den Zugangsdaten dieses Environments. Jeder S3-Client funktioniert auf dieselbe Weise.',
           ],
@@ -1144,7 +1132,7 @@ export const de: Messages = {
         }),
         connect: help({
           summary:
-            'Verbinden Sie sich mit der Maschine dieses Services über die Solidblocks-CLI von Ihrem eigenen Rechner aus.',
+            'Verbinden Sie sich mit dem Server dieses Services über blcks-cli von Ihrem eigenen Rechner aus.',
           body: [
             'Der Befehl öffnet einen Tunnel zu einem Port, den der Service im ausgewählten Environment exportiert.',
           ],
@@ -1152,23 +1140,22 @@ export const de: Messages = {
         }),
         logs: help({
           summary:
-            'Die Logs, die die Maschine dieses Services im ausgewählten Environment geschrieben hat, neueste zuletzt.',
+            'Die Logs, die der Server dieses Services im ausgewählten Environment geschrieben hat, neueste zuletzt.',
           body: [
-            'Der Tab zeit dieletzten sieben Tage Logs und zeigt neuen Zeilen an sobald sie geschrieben werden.',
+            'Der Tab zeigt die Logs der letzten sieben Tage und zeigt neue Zeilen an, sobald sie geschrieben werden.',
           ],
           terms: ['server', 'environment'],
         }),
         metrics: help({
-          summary: 'Messwerte dieses Services im ausgewählten Environment, über ein Zeitfenster.',
+          summary: 'Metriken dieses Services im ausgewählten Environment, über ein Zeitfenster.',
           body: [
-            'Ein Service auf einem Server zeigt die Messwerte dieses Servers: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen ihre Zugriffe. Wählen Sie das Environment und das Zeitfenster oben aus.',
+            'Ein Service auf einem Server zeigt die Metriken dieses Servers: CPU, Arbeitsspeicher, Festplatte und bei einem Java-Service die JVM. Eine Website zeigt stattdessen ihre Zugriffe. Wählen Sie das Environment und das Zeitfenster oben aus.',
             'Eine gestrichelte Linie über die Diagramme markiert ein Deployment im Zeitfenster.',
           ],
           terms: ['server', 'environment'],
         }),
         backups: help({
-          summary:
-            'Die Backups, die diese Datenbank erzeugt hat.',
+          summary: 'Die Backups, die diese Datenbank erzeugt hat.',
           body: [
             'Das erste Backup entsteht am Ende eines Deployments, spätere nach Zeitplan. Ein Backup gehört zu dem Environment, in dem es entstand, deshalb ändert sich die Liste mit dem ausgewählten Environment.',
           ],
@@ -1183,23 +1170,18 @@ export const de: Messages = {
           terms: ['environment', 'deployment'],
         }),
         activityLog: help({
-          summary:
-            'Was sich an diesem Service und an jedem seiner Deployments geändert hat.',
-          body: [
-            'Wählen Sie ein Environment aus, um nur die Einträge eines Deployments zu lesen.',
-          ],
+          summary: 'Was sich an diesem Service und an jedem seiner Deployments geändert hat.',
+          body: ['Wählen Sie ein Environment aus, um nur die Einträge eines Deployments zu lesen.'],
           terms: ['service', 'deployment', 'provisionerStatus'],
         }),
       },
       artifact: {
         sha256: 'SHA-256',
-        errorText:
-          'Die hochgeladenen Dateien konnten nicht geladen werden.',
+        errorText: 'Die hochgeladenen Dateien konnten nicht geladen werden.',
       },
       link: {
         unknownService: 'unbekannter Service',
-        errorText:
-          'Die verlinkten Services konnten nicht geladen werden.',
+        errorText: 'Die verlinkten Services konnten nicht geladen werden.',
       },
     },
   },

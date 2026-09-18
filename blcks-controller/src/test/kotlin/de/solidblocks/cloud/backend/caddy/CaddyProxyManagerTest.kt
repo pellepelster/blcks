@@ -616,6 +616,19 @@ class CaddyProxyManagerTest {
     }
 
     @Test
+    fun `the console policy lets the chat widget load`() {
+        val policy = responseHeaders(hostRoute("console.example.com"))["Content-Security-Policy"].shouldNotBeNull()
+
+        policy shouldContain "script-src 'self' https://*.tawk.to"
+        // the widget talks to a numbered host over a websocket
+        policy shouldContain "wss://*.tawk.to"
+        policy shouldContain "frame-src 'self' https://idp.example.com https://*.tawk.to"
+        policy shouldContain "media-src 'self' https://*.tawk.to"
+        // the chat adds sources, never 'unsafe-inline' or 'unsafe-eval' for scripts
+        policy.split("; ").first { it.startsWith("script-src") } shouldNotContain "unsafe"
+    }
+
+    @Test
     fun `the console policy follows the scheme the environment is served with`() {
         val policy =
             responseHeaders(

@@ -176,7 +176,7 @@ class AppFlows(
     }
 
     /**
-     * Approves a device sign-in in the browser, the half of `blcks auth login` a person does.
+     * Approves a device sign-in in the browser, the half of `blcks-cli auth login` a person does.
      *
      * The CLI prints [verificationUri] and waits. Opening it leads through up to three pages - the
      * code confirmation, the login form and a grant page - and which appear depends on the session

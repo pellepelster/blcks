@@ -25,9 +25,9 @@ func newAuthCommand(opts *options) *cobra.Command {
 		Long: "Acts on the session this machine keeps per installation, in ~/.config/blcks.\n" +
 			"Every other command but `version` needs one; `login` makes it, `whoami` checks\n" +
 			"it, and `logout` ends it.",
-		Example: "  blcks auth login\n" +
-			"  blcks auth whoami --format json\n" +
-			"  blcks auth logout",
+		Example: "  blcks-cli auth login\n" +
+			"  blcks-cli auth whoami --format json\n" +
+			"  blcks-cli auth logout",
 	}
 	command.AddCommand(newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts))
 	return command
@@ -37,14 +37,14 @@ func newLoginCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "login",
 		Short: "Sign in to blcks",
-		Long: "Signs in with the device authorization flow: blcks prints a url and a code on\n" +
+		Long: "Signs in with the device authorization flow: blcks-cli prints a url and a code on\n" +
 			"stderr, you approve it in a browser on any machine, and the session is stored\n" +
 			"for this machine and this installation. Needs a person at a browser: it cannot\n" +
 			"be done from a script alone, and it waits until the sign-in is approved.\n\n" +
 			"It answers nothing on stdout. Exit code 0 means there is a session now.\n" +
 			"Signing in again replaces the session; the device key is kept.",
-		Example: "  blcks auth login\n" +
-			"  BLCKS_ENV=test blcks auth login",
+		Example: "  blcks-cli auth login\n" +
+			"  BLCKS_ENV=test blcks-cli auth login",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -108,8 +108,8 @@ func newLogoutCommand(opts *options) *cobra.Command {
 			"machine. The device key is kept, so connecting again after signing back in does\n" +
 			"not enrol a second device. Sessions for other installations are not touched.\n\n" +
 			"It answers nothing on stdout, and succeeds when there was no session to end.",
-		Example: "  blcks auth logout\n" +
-			"  BLCKS_ENV=test blcks auth logout",
+		Example: "  blcks-cli auth logout\n" +
+			"  BLCKS_ENV=test blcks-cli auth logout",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -179,10 +179,10 @@ func newWhoamiCommand(opts *options) *cobra.Command {
 		Long: "Answers the installation this session is for, the user and the tenant the\n" +
 			"backend knows it as, and where the session is kept. It is the check that a\n" +
 			"session exists before other commands are run: without one it fails with exit\n" +
-			"code 3, and `blcks auth login` is what makes one.",
-		Example: "  blcks auth whoami\n" +
-			"  blcks auth whoami --format json\n" +
-			"  BLCKS_ENV=test blcks auth whoami",
+			"code 3, and `blcks-cli auth login` is what makes one.",
+		Example: "  blcks-cli auth whoami\n" +
+			"  blcks-cli auth whoami --format json\n" +
+			"  BLCKS_ENV=test blcks-cli auth whoami",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -199,7 +199,7 @@ func newWhoamiCommand(opts *options) *cobra.Command {
 
 			if !response.Authenticated {
 				return &client.AuthError{
-					Message: fmt.Sprintf("not signed in to %s, run `blcks auth login`", session.environment.Name),
+					Message: fmt.Sprintf("not signed in to %s, run `blcks-cli auth login`", session.environment.Name),
 				}
 			}
 

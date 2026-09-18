@@ -39,6 +39,8 @@ export class Modal {
 
   readonly title = input.required<string>();
   readonly dismissible = input(true);
+  /** Bootstrap's wider widths, `lg` (800px) or `xl` (1140px), for a dialog with a lot to read. */
+  readonly size = input<'lg' | 'xl' | null>(null);
   readonly closed = output<void>();
 
   protected readonly titleId = `blcks-modal-title-${nextId++}`;
