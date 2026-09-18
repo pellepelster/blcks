@@ -51,7 +51,15 @@ const { getI18n, ofTypeI18n } = i18nBuilder
             verifyOAuth2DeviceUserCode: 'Enter the code that blcks-cli shows.',
             oauth2DeviceVerificationCompleteHeader: 'blcks-cli is logged in',
             oauth2DeviceVerificationCompleteMessage:
-                'You can close this window and go back to the terminal.'
+                'You can close this window and go back to the terminal.',
+            oauth2DeviceInvalidUserCodeMessage:
+                'This code is not valid. Enter the code that blcks-cli shows.',
+            oauth2DeviceExpiredUserCodeMessage:
+                'The code has expired. Run blcks-cli auth login again in the terminal.',
+            oauth2DeviceVerificationFailedHeader: 'The login of blcks-cli failed',
+            oauth2DeviceVerificationFailedMessage:
+                'You can close this window. Go back to the terminal and run blcks-cli auth login again.',
+            oauth2DeviceConsentDeniedMessage: 'You did not allow blcks-cli to use your account.'
         },
         de: {
             loginAccountTitle: 'Bei Solidblocks anmelden',
@@ -89,7 +97,16 @@ const { getI18n, ofTypeI18n } = i18nBuilder
             verifyOAuth2DeviceUserCode: 'Geben Sie den Code ein, den blcks-cli anzeigt.',
             oauth2DeviceVerificationCompleteHeader: 'blcks-cli ist angemeldet',
             oauth2DeviceVerificationCompleteMessage:
-                'Sie können dieses Fenster schließen und zum Terminal zurückkehren.'
+                'Sie können dieses Fenster schließen und zum Terminal zurückkehren.',
+            oauth2DeviceInvalidUserCodeMessage:
+                'Dieser Code ist ungültig. Geben Sie den Code ein, den blcks-cli anzeigt.',
+            oauth2DeviceExpiredUserCodeMessage:
+                'Der Code ist abgelaufen. Führen Sie blcks-cli auth login im Terminal erneut aus.',
+            oauth2DeviceVerificationFailedHeader: 'Die Anmeldung von blcks-cli ist fehlgeschlagen',
+            oauth2DeviceVerificationFailedMessage:
+                'Sie können dieses Fenster schließen. Führen Sie im Terminal blcks-cli auth login erneut aus.',
+            oauth2DeviceConsentDeniedMessage:
+                'Sie haben blcks-cli den Zugriff auf Ihr Konto nicht erlaubt.'
         }
     })
     .build();
