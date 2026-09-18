@@ -622,6 +622,7 @@ export const de: Messages = {
         'Noch keine Adresse. Machen Sie auf dem Tab Konfiguration einen Port öffentlich.',
     },
     version: {
+      pageTitle: '{title}, Version {version}',
       subtitle:
         'Eine ältere Version des Services, mit ihrer Konfiguration, wie sie gespeichert wurde.',
       actions: 'Versionen',
@@ -1012,6 +1013,7 @@ export const de: Messages = {
       },
     },
     editor: {
+      pageTitle: '{name} bearbeiten',
       back: 'Zurück zur Übersicht',
       failed: 'Der Service konnte nicht aktualisiert werden.',
     },

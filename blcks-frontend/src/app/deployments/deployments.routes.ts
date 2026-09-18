@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { SectionOutlet } from '../shared';
+import { pageTitle, SectionOutlet } from '../shared';
 import { DEPLOYMENT_TABS } from './deployment-tabs';
 import { DeploymentList } from './deployment-list/deployment-list';
 import { DeploymentView } from './deployment-view/deployment-view';
@@ -14,13 +14,23 @@ export const deploymentsRoutes: Routes = [
     path: '',
     component: SectionOutlet,
     children: [
-      { path: '', component: DeploymentList },
-      { path: 'add', component: DeploymentWizard },
+      {
+        path: '',
+        component: DeploymentList,
+        data: pageTitle((t) => t.messages().deployments.list.title),
+      },
+      {
+        path: 'add',
+        component: DeploymentWizard,
+        data: pageTitle((t) => t.messages().deployments.wizard.title),
+      },
     ],
   },
   {
     path: ':id',
     component: DeploymentView,
+    // until the deployment is read; the view names it then
+    data: pageTitle((t) => t.messages().deployments.list.title),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'logs' },
       // Every registered tab has a route, whatever type the deployment turns out to be: the

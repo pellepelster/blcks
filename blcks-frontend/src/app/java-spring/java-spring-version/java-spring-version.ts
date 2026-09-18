@@ -14,7 +14,13 @@ import { PageHeader } from '../../page-header/page-header';
 import { ServiceLoader } from '../../services/editable-service';
 import { ServiceView } from '../../services/service-view/service-view';
 import { newestVersion, sortedVersions } from '../../services/service-versions';
-import { EntityOverviewPanel, loadOn, serviceTitle, WHOLE_LIST_PAGE_SIZE } from '../../shared';
+import {
+  EntityOverviewPanel,
+  loadOn,
+  serviceTitle,
+  usePageTitle,
+  WHOLE_LIST_PAGE_SIZE,
+} from '../../shared';
 
 /**
  * One stored configuration version of a java-spring service, read-only. The service's own view
@@ -115,6 +121,15 @@ export class JavaSpringVersion {
   });
 
   constructor() {
+    // the version tells two open tabs of one service apart
+    usePageTitle(() =>
+      this.title()
+        ? this.translations.format(this.t().javaSpring.version.pageTitle, {
+            title: this.title(),
+            version: this.version(),
+          })
+        : '',
+    );
     loadOn(
       this.version,
       (version) => this.javaSpringService.getJavaSpringService(this.id, version),

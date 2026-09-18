@@ -6,7 +6,12 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter, RouteReuseStrategy, withRouterConfig } from '@angular/router';
+import {
+  provideRouter,
+  RouteReuseStrategy,
+  TitleStrategy,
+  withRouterConfig,
+} from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { environment } from '../environments/environment';
@@ -26,6 +31,7 @@ import { PagesCreator } from './pages/pages-creator';
 import { PostgresqlStandaloneCreator } from './postgresql-standalone/postgresql-standalone-creator';
 import { provideServiceCreator } from './services/service-creator';
 import { ChunkLoadErrorHandler } from './shared/chunk-load/chunk-load-error-handler';
+import { PageTitleStrategy } from './shared/page-title/page-title';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -36,6 +42,8 @@ export const appConfig: ApplicationConfig = {
     // Params inherit into child routes, so tab children (e.g. /services/pages/:id/edit/…)
     // read :id from their own ActivatedRoute.
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'always' })),
+    // "<page> - Solidblocks" in the browser tab, see shared/page-title
+    { provide: TitleStrategy, useClass: PageTitleStrategy },
     // a page reads its entity id once, so another id has to be another component
     { provide: RouteReuseStrategy, useClass: ParamAwareRouteReuseStrategy },
     provideHttpClient(

@@ -6,6 +6,7 @@ import { Whoami } from '../whoami';
 import { Translations } from '../i18n';
 import { PageHeader } from '../page-header/page-header';
 import { ServiceListOverview } from '../services/service-list-overview/service-list-overview';
+import { usePageTitle } from '../shared';
 
 @Component({
   selector: 'blcks-home',
@@ -24,4 +25,8 @@ export class Home {
       ? this.translations.format(this.t().home.tenantTitle, { name: tenant })
       : this.t().home.title;
   });
+
+  constructor() {
+    usePageTitle(() => this.title());
+  }
 }

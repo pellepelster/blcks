@@ -3,7 +3,13 @@ import { RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, RequestState, type TabEntry, TabNav } from '../../shared';
+import {
+  EntityOverviewPanel,
+  RequestState,
+  type TabEntry,
+  TabNav,
+  usePageTitle,
+} from '../../shared';
 import { DomainDelete } from '../domain-delete/domain-delete';
 import { DomainStore } from '../domain-store';
 
@@ -51,4 +57,8 @@ export class DomainView {
   );
 
   protected readonly tabs = DOMAIN_TABS;
+
+  constructor() {
+    usePageTitle(() => (this.domain.value() ? this.title() : ''));
+  }
 }

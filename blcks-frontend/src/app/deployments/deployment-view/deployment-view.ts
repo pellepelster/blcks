@@ -3,7 +3,13 @@ import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, OverviewField, RequestState, TabNav } from '../../shared';
+import {
+  EntityOverviewPanel,
+  OverviewField,
+  RequestState,
+  TabNav,
+  usePageTitle,
+} from '../../shared';
 import { DeploymentStore } from '../deployment-store';
 import { DeploymentDelete } from '../deployment-delete/deployment-delete';
 import { deploymentTabsFor } from '../deployment-tabs';
@@ -60,6 +66,7 @@ export class DeploymentView {
   protected readonly tabs = computed(() => deploymentTabsFor(this.deployment.value()));
 
   constructor() {
+    usePageTitle(() => this.title());
     // A route is matched before the deployment is read, so a reader can arrive at the address of
     // a tab this type does not carry - an empty page that exists is worse than a page that says
     // where it went, so the shell sends them to the first tab it does carry.

@@ -3,7 +3,13 @@ import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/route
 
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, RequestState, serviceTitle, TabNav } from '../../shared';
+import {
+  EntityOverviewPanel,
+  RequestState,
+  serviceTitle,
+  TabNav,
+  usePageTitle,
+} from '../../shared';
 import { ServiceDelete } from '../service-delete/service-delete';
 import { ServiceDeploy } from '../service-deploy/service-deploy';
 import { ServiceRotateSecrets } from '../service-rotate-secrets/service-rotate-secrets';
@@ -77,6 +83,7 @@ export class ServiceViewShell {
   protected readonly tabs = computed(() => serviceTabsFor(this.store.type, this.service()));
 
   constructor() {
+    usePageTitle(() => this.title());
     // A route is matched before the service is read, so a reader can arrive at the address of a
     // tab this type does not carry - an empty page that exists is worse than a page that says
     // where it went, so the shell sends them to the first tab it does carry.

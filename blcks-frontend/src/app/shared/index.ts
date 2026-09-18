@@ -23,6 +23,15 @@ export { statusTone, type EntityStatusTone, type StatusTone } from './entity-sta
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { ServiceTypeLabelPipe, serviceTypeLabel } from './service-type-label.pipe';
 export { serviceListTitle, serviceTitle } from './service-title';
+export {
+  PAGE_TITLE_KEY,
+  PRODUCT_NAME,
+  PageTitle,
+  PageTitleStrategy,
+  pageTitle,
+  usePageTitle,
+  type PageTitleFn,
+} from './page-title/page-title';
 export { load, loaded, loadOn, poll, feed, type LoadTarget } from './load';
 export {
   pagedList,

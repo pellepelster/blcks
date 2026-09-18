@@ -11,6 +11,7 @@ import {
   RequestState,
   type TabEntry,
   TabNav,
+  usePageTitle,
 } from '../../shared';
 import { ServerStore } from '../server-store';
 
@@ -64,4 +65,8 @@ export class ServerView {
   protected readonly formatDisk = formatDisk;
 
   protected readonly tabs = SERVER_TABS;
+
+  constructor() {
+    usePageTitle(() => (this.server.value() ? this.title() : ''));
+  }
 }

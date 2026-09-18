@@ -1,3 +1,4 @@
+import { Title } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -104,6 +105,10 @@ describe('DeploymentView', () => {
     const el = harness.fixture.nativeElement as HTMLElement;
     // the environment is in the heading: it is what tells two deployments of a service apart
     expect(el.querySelector('h1')?.textContent).toContain('Deployment of checkout in default');
+    // the browser tab follows the heading
+    expect(TestBed.inject(Title).getTitle()).toBe(
+      'Deployment of checkout in default - Solidblocks',
+    );
     // the version is a detail, so the panel names it
     expect(el.querySelector('blcks-entity-overview-panel')?.textContent).toContain('3');
     expect(el.textContent).toContain('default');

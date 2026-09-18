@@ -687,6 +687,8 @@ export const en = {
       noAddressText: 'No address yet. Make one port public on the configuration tab.',
     },
     version: {
+      /** The browser tab of an older version: the view title and the version, which tells two tabs apart. */
+      pageTitle: '{title}, version {version}',
       subtitle: 'An older version of the service, with its configuration as it was saved.',
       actions: 'Version navigation',
       older: 'Older version',
@@ -985,6 +987,8 @@ export const en = {
      */
     configuration: {} as ConfigurationTexts,
     editor: {
+      /** The browser tab of the editor; {name} is the service. */
+      pageTitle: 'Edit {name}',
       back: 'Back to overview',
       failed: 'Could not update the service.',
     },

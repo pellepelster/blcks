@@ -273,6 +273,19 @@ without exception - which says the same words the navigation does: `java-spring`
 | a title is the kind and name  | each entity view is titled that way: "PostgreSQL service orders", "Deployment of checkout in default", "Server …"; one catalog `title` for each kind, and a subtitle below it |
 | the version is in the panel   | the overview panel names it, never the title; it is the configuration version, never something the type happens to number                              |
 
+## A browser tab names the page
+
+Each browser tab reads "<page> - Solidblocks"; the landing page reads "Solidblocks" alone.
+`shared/page-title` holds the mechanism.
+
+| Rule                          | Detail                                                                                                     |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| a route names its page        | `data: pageTitle((t) => t.messages()....title)`; `PageTitleStrategy` takes the deepest route that has one  |
+| a view names its entity       | `usePageTitle(() => this.title())` in the constructor, with the heading of the view; empty while it loads |
+| the page first                | a tab shows few characters, so the page comes before the product and no tab name is added                 |
+| the heading and the tab agree | an entity view gives the tab the title of its heading; only an older version adds its number              |
+| the locale is followed        | both read the catalog signals, so a switch of the locale renames the tab without a navigation             |
+
 ## A dialog is the shared modal, a menu takes the keyboard
 
 Every confirmation and every add-item form renders through `blcks-modal`, and every menu the

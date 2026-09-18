@@ -32,7 +32,7 @@ import {
   populateForm,
 } from '../../dynamic-form';
 import { ALERT_ONLY_OPTION_TYPES } from '../../dynamic-form/wizard-form';
-import { RequestState, ServiceTypeLabelPipe } from '../../shared';
+import { RequestState, ServiceTypeLabelPipe, usePageTitle } from '../../shared';
 
 /**
  * A config-driven service editor. It loads the service with its
@@ -58,7 +58,8 @@ import { RequestState, ServiceTypeLabelPipe } from '../../shared';
   providers: [{ provide: DynamicFormModel, useExisting: ServiceEditor }],
 })
 export class ServiceEditor implements DynamicFormModel, OnInit {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   private readonly fb = inject(FormBuilder);
   private readonly serviceService = inject(ServicesControllerService);
@@ -213,5 +214,13 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
         this.submitting.set(false);
       },
     });
+  }
+
+  constructor() {
+    usePageTitle(() =>
+      this.serviceName()
+        ? this.translations.format(this.t().services.editor.pageTitle, { name: this.serviceName() })
+        : '',
+    );
   }
 }

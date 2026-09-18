@@ -4,7 +4,14 @@ import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { EnvironmentResponse, EnvironmentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
-import { EntityOverviewPanel, loaded, RequestState, type TabEntry, TabNav } from '../../shared';
+import {
+  EntityOverviewPanel,
+  loaded,
+  RequestState,
+  type TabEntry,
+  TabNav,
+  usePageTitle,
+} from '../../shared';
 
 /** The tabs of an environment, matching the child routes in environments.routes.ts. */
 const ENVIRONMENT_TABS: readonly TabEntry[] = [
@@ -54,4 +61,8 @@ export class EnvironmentView {
   );
 
   protected readonly tabs = ENVIRONMENT_TABS;
+
+  constructor() {
+    usePageTitle(() => (this.environment.value() ? this.title() : ''));
+  }
 }
