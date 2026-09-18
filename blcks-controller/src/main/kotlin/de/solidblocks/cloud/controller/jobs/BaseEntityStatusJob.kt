@@ -154,9 +154,9 @@ abstract class BaseEntityStatusJob<T, ID, S>(
      * This is the gate that keeps a durable status honest. `runningStatus` is recorded while a run
      * works, and the one-shot apply jobs are the ones that record it. Quartz state does not survive
      * a restart and a diff job excludes the working status by construction, so a controller killed
-     * mid-apply would leave its entity at `working` with nothing left to run on it. `entity_status`
-     * used to be wiped on boot, which cleared that; now the run itself is judged instead, which also
-     * covers a run abandoned without a restart.
+     * mid-apply would leave its entity at `working` with nothing left to run on it. On boot,
+     * [InterruptedRunReset] sets those entities to `pending`. This gate is for a run abandoned
+     * without a restart.
      *
      * [SolidblocksJobsConfiguration.lockDuration] is the threshold, because it has to outlast the
      * longest run it guards: past it shedlock would already let a second run take the work, so no

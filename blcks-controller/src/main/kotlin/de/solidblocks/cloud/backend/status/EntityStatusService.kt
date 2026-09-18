@@ -131,4 +131,18 @@ class EntityStatusService(
             "provisioner for ${entity.logText()} status changed from $previous to $status",
         )
     }
+
+    /**
+     * Records [status] and logs [reason] as a warning, in place of the change entry of
+     * [updateStatus]. For a status the controller sets, not a provisioner: that entry would name
+     * the provisioner as the author of the change.
+     */
+    fun <E, S> resetStatus(
+        entity: E,
+        status: S,
+        reason: String,
+    ) where E : Entity<*>, E : HasEntityStatus<S>, S : Enum<S>, S : EntityStatusValue {
+        repository.updateStatus(entity.id, status)
+        activityLogService.log(entity, ActivityLogSeverity.warning, reason)
+    }
 }

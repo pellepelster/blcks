@@ -517,7 +517,10 @@ machine is ready. Thus the console shows the rollout as blocked, and not as
 for. A service type that needs no machine, `pages` for example, waits for
 nothing and never says `waiting`. A status is kept across a restart of the
 controller, and it is written again only when it changes, thus the record of an
-entity shows when it reached each status.
+entity shows when it reached each status. One exception: a run that the stop
+of the controller interrupted leaves `working`. When the controller starts, it
+sets these entities to `pending`, thus the next reconcile does the work again.
+The activity log of the entity shows this change as a warning.
 
 **activity log** - The record of what changed for an entity. The console shows
 it for the whole account, and for a service, a deployment and a server. A tenant
