@@ -190,7 +190,7 @@ class JavaSpringService(
         ServiceFrontendConfiguration(
             type,
             ServiceFrontendConfigurationCreateWizard(
-                "Java Spring Boot",
+                "Java Spring",
                 emptyList(),
                 description = "Your JVM workloads, tailored to Spring Boot applications.",
             ),
