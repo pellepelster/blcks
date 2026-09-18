@@ -591,7 +591,7 @@ export const de: Messages = {
     delete: {
       title: '{domain} löschen',
       intro:
-        'Entfernt die Domain aus Ihrem Konto. Services bleiben unverändert, aber unter dieser Adresse wird nichts mehr ausgeliefert.',
+        'Entfernt die Domain aus Ihrem Konto. Services bleiben unverändert, aber unter dieser Adresse wird nichts mehr bereitgestellt.',
       failed: 'Die Domain konnte nicht gelöscht werden.',
     },
     configuration: {
@@ -848,7 +848,7 @@ export const de: Messages = {
       command: 'Führen Sie diesen Befehl aus',
       copyCommand: 'den Connect-Befehl',
       notConnectable:
-        'Dieser Service-Typ wird über Solidblocks ausgeliefert und läuft auf keinem eigenen ' +
+        'Dieser Service-Typ wird über Solidblocks bereitgestellt und läuft auf keinem eigenen ' +
         'Server, es gibt also nichts, wohin ein Tunnel führen könnte.',
       ports: {
         title: 'Ports',
@@ -901,14 +901,14 @@ export const de: Messages = {
     },
     configuration: {
       pages: {
-        create: { description: 'Statische Websites, ausgeliefert auf Ihren eigenen Domains' },
+        create: { description: 'Statische Websites, bereitgestellt auf Ihren eigenen Domains' },
         steps: { general: { title: 'Allgemein' } },
         containers: { general: { title: 'Allgemein' } },
         options: {
           domains: {
             title: 'Domains',
             description:
-              'Eigene Domains, die diese Page ausliefern, und das Environment, in dem jede ausgeliefert wird.',
+              'Eigene Domains, die diese Page bereitstellen, und das Environment, in dem jede bereitgestellt wird.',
           },
         },
       },
