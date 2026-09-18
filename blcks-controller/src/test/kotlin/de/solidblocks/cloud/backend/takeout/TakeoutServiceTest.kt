@@ -364,7 +364,7 @@ class TakeoutServiceTest
 
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
-            val abandoned = "takeout for service '${stranded.service.name.name}' was aborted, the export gave no result"
+            val abandoned = "takeout for service '${stranded.service.name.name}' was aborted, it gave no result"
             takeoutLines(stranded) shouldContain abandoned
             activityLogService
                 .logs(adminPermissions(), stranded.service.id)

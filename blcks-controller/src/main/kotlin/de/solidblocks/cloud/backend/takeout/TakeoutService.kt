@@ -124,7 +124,7 @@ class TakeoutService(
                     ErrorMessage(
                         ErrorCodes.DEPLOYMENT_NOT_ACTIVE,
                         "deployment",
-                        "${entity.logText()} is superseded or deleted, there is nothing to take out",
+                        "${entity.logText()} is superseded or deleted, there is nothing to make a takeout of",
                     ),
                 ),
             )
@@ -154,7 +154,7 @@ class TakeoutService(
                     ErrorMessage(
                         ErrorCodes.TAKEOUT_NOT_SUPPORTED,
                         "deployment",
-                        "service type '${entity.service.type}' cannot export its data",
+                        "service type '${entity.service.type}' offers no takeout",
                     ),
                 ),
             )
@@ -324,7 +324,7 @@ class TakeoutService(
             activityLogService.log(
                 takeout,
                 ActivityLogSeverity.error,
-                "takeout for service '${takeout.service.name.name}' was aborted, the export gave no result",
+                "takeout for service '${takeout.service.name.name}' was aborted, it gave no result",
             )
         }
     }

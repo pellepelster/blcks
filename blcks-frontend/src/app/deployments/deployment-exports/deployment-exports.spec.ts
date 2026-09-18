@@ -337,12 +337,12 @@ describe('DeploymentExports', () => {
     httpTesting
       .expectOne((req) => req.method === 'POST')
       .flush(
-        { errors: [{ message: "service type 'java-spring' cannot export its data" }] },
+        { errors: [{ message: "service type 'java-spring' offers no takeout" }] },
         { status: 400, statusText: 'Bad Request' },
       );
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('cannot export its data');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('offers no takeout');
   });
 
   it('explains a download that arrives too late', () => {

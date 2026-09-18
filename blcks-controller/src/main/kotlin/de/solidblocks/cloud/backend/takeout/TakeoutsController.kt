@@ -81,7 +81,7 @@ class TakeoutsController(
                 request.service != null ->
                     takeoutService.request(ServiceId(request.service), request.environment, principal.permissions())
 
-                else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name the service or the deployment to export")
+                else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name the service or the deployment to take a takeout of")
             }
 
         return takeout.toResponse(takeoutService.expiresAt(takeout))
