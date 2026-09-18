@@ -270,8 +270,8 @@ without exception - which says the same words the navigation does: `java-spring`
 | never a raw type on screen   | lists, cards, wizard steps, editor subtitles: all of them pipe it. The id belongs in the url, not in the page                                          |
 | one catalog                  | `common.serviceType`, keyed by the type; a type it has not learned yet renders as it arrived rather than as nothing                                    |
 | server texts, console words  | the wizard, editor, steps, containers and options arrive in English and render through `localizeConfiguration`                                         |
-| the heading says everything  | a service view is titled `serviceTitle(...)` - "PostgreSQL service orders version 3" - and carries no subtitle beside it                               |
-| the version is the service's | the configuration version, never something the type happens to number, and the title falls back to the name until it lands                             |
+| a title is the kind and name  | each entity view is titled that way: "PostgreSQL service orders", "Deployment of checkout in default", "Server …"; one catalog `title` for each kind, and a subtitle below it |
+| the version is in the panel   | the overview panel names it, never the title; it is the configuration version, never something the type happens to number                              |
 
 ## A dialog is the shared modal, a menu takes the keyboard
 

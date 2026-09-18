@@ -6,7 +6,7 @@
   >
     @if (server.value(); as s) {
       <blcks-page-header
-        [title]="s.name"
+        [title]="title()"
         [subtitle]="t().servers.view.subtitle"
         [help]="t().servers.view.help"
       />

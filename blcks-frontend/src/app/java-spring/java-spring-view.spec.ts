@@ -101,12 +101,12 @@ describe('java-spring service view', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    // the heading says what kind of thing this is, what it is called and which version it is
-    expect(el.querySelector('h1')?.textContent?.trim()).toBe(
-      'Java Spring service my-api version 0',
-    );
-    // the type is in the heading now, so the sentence that used to repeat it is gone
-    expect(el.querySelector('.page-subtitle')).toBeNull();
+    // the heading says what kind of thing this is and what it is called, like every entity view
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Java Spring service my-api');
+    expect(el.querySelector('.page-subtitle')?.textContent).toContain('A service describes');
+    // the version is a detail, so the panel names it
+    const panel = el.querySelector('blcks-entity-overview-panel')?.textContent ?? '';
+    expect(panel).toContain('Version');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
     // the health alone is green; a status with nothing to do is quiet

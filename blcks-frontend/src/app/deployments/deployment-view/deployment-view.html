@@ -6,7 +6,7 @@
   >
     @if (deployment.value(); as d) {
       <blcks-page-header
-        [title]="d.service.name + ' v' + d.version"
+        [title]="title()"
         [subtitle]="t().deployments.view.subtitle"
         [help]="t().deployments.view.help"
       >
@@ -25,6 +25,7 @@
 
       <blcks-entity-overview-panel
         [name]="d.service.name"
+        [version]="d.version"
         [created]="d.created"
         [status]="d.status"
         [statusTone]="d.statusTone"

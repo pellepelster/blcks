@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
@@ -37,9 +37,18 @@ const DOMAIN_TABS: readonly TabEntry[] = [
   providers: [DomainStore],
 })
 export class DomainView {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+
+  protected readonly t = this.translations.messages;
 
   protected readonly domain = inject(DomainStore).domain;
+
+  /** The kind and the name, like the heading of every entity view. */
+  protected readonly title = computed(() =>
+    this.translations.format(this.t().domains.view.title, {
+      name: this.domain.value()?.name ?? '',
+    }),
+  );
 
   protected readonly tabs = DOMAIN_TABS;
 }

@@ -6,7 +6,7 @@
   >
     @if (environment.value(); as e) {
       <blcks-page-header
-        [title]="e.name"
+        [title]="title()"
         [subtitle]="t().environments.view.subtitle"
         [help]="t().environments.view.help"
       />

@@ -59,9 +59,9 @@ export class JavaSpringVersion {
 
   protected readonly serviceName = computed(() => this.versioned()?.name ?? '');
 
-  /** The version this page is of, named the way every other service view names itself. */
+  /** Titled like every service view, by the kind and the name; the panel names the version. */
   protected readonly title = computed(() =>
-    serviceTitle(this.translations, 'java-spring', this.serviceName(), this.version()),
+    serviceTitle(this.translations, 'java-spring', this.serviceName()),
   );
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoaded = signal(false);

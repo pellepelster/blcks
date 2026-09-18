@@ -102,7 +102,10 @@ describe('DeploymentView', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('h1')?.textContent).toContain('checkout v3');
+    // the environment is in the heading: it is what tells two deployments of a service apart
+    expect(el.querySelector('h1')?.textContent).toContain('Deployment of checkout in default');
+    // the version is a detail, so the panel names it
+    expect(el.querySelector('blcks-entity-overview-panel')?.textContent).toContain('3');
     expect(el.textContent).toContain('default');
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(

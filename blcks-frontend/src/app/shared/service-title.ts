@@ -2,32 +2,28 @@ import { Translations } from '../i18n';
 import { serviceTypeLabel } from './service-type-label.pipe';
 
 /**
- * The heading of a service view: what kind of thing this is, what it is called, and which
- * configuration version it is - "PostgreSQL service orders version 3".
+ * The heading of a service view: what kind of thing this is and what it is called - "PostgreSQL
+ * service orders". Every entity view is titled this way, the kind and the name; the version a page
+ * shows is a detail, which the overview panel names (see FRONTEND.md).
  *
- * The type is named as a reader knows it rather than by the id that addresses the route, and the
- * version is the service's own, not the PostgreSQL major version an instance also carries.
- *
- * A view that has not read its version is titled by the name alone, because half a sentence reads
- * as a fault rather than as something loading.
+ * The type is named as a reader knows it rather than by the id that addresses the route. A view
+ * that does not know its type yet is titled by the name alone.
  */
 export function serviceTitle(
   translations: Translations,
   type: string | undefined,
   name: string | undefined,
-  version: number | null | undefined,
 ): string {
   if (!name) {
     return '';
   }
-  if (!type || version === null || version === undefined) {
+  if (!type) {
     return name;
   }
 
   return translations.format(translations.messages().common.serviceTitle, {
     type: serviceTypeLabel(translations.messages(), type),
     name,
-    version,
   });
 }
 

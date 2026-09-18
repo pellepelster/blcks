@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 
 import { EnvironmentResponse, EnvironmentsControllerService } from '../../api';
@@ -35,13 +35,22 @@ const ENVIRONMENT_TABS: readonly TabEntry[] = [
 export class EnvironmentView {
   private readonly environmentsService = inject(EnvironmentsControllerService);
 
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+
+  protected readonly t = this.translations.messages;
 
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
   protected readonly environment = loaded<EnvironmentResponse | null>(
     this.environmentsService.getEnvironment(this.id),
     null,
+  );
+
+  /** The kind and the name, like the heading of every entity view. */
+  protected readonly title = computed(() =>
+    this.translations.format(this.t().environments.view.title, {
+      name: this.environment.value()?.name ?? '',
+    }),
   );
 
   protected readonly tabs = ENVIRONMENT_TABS;

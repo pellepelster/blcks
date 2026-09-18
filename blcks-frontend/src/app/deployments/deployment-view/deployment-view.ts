@@ -33,12 +33,28 @@ import { deploymentTabsFor } from '../deployment-tabs';
   providers: [DeploymentStore],
 })
 export class DeploymentView {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+
+  protected readonly t = this.translations.messages;
 
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly deployment = inject(DeploymentStore).deployment;
+
+  /**
+   * The kind, the service and the environment: a service deployed in two environments has two
+   * deployments, and only the environment tells them apart. The panel names the version.
+   */
+  protected readonly title = computed(() => {
+    const deployment = this.deployment.value();
+    return deployment
+      ? this.translations.format(this.t().deployments.view.title, {
+          service: deployment.service.name,
+          environment: deployment.environment.name,
+        })
+      : '';
+  });
 
   /** What this deployment's type carries; the bar draws these and the routes match them all. */
   protected readonly tabs = computed(() => deploymentTabsFor(this.deployment.value()));

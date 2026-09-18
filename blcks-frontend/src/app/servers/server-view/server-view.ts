@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { Translations } from '../../i18n';
@@ -47,9 +47,18 @@ const SERVER_TABS: readonly TabEntry[] = [
   providers: [ServerStore],
 })
 export class ServerView {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+
+  protected readonly t = this.translations.messages;
 
   protected readonly server = inject(ServerStore).server;
+
+  /** The kind and the name, like the heading of every entity view. */
+  protected readonly title = computed(() =>
+    this.translations.format(this.t().servers.view.title, {
+      name: this.server.value()?.name ?? '',
+    }),
+  );
 
   protected readonly formatMemory = formatMemory;
   protected readonly formatDisk = formatDisk;

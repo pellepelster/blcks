@@ -147,8 +147,8 @@ export const en = {
      * What a service type is called where a reader sees it, keyed by the type, which stays the
      * canonical term in urls, routes and configuration. The navigation uses the same words.
      */
-    /** The heading of a service view; see `serviceTitle`. */
-    serviceTitle: '{type} service {name} version {version}',
+    /** The heading of a service view and of its older versions; see `serviceTitle`. */
+    serviceTitle: '{type} service {name}',
     /** The heading of a type's own list; see `serviceListTitle`. */
     serviceListTitle: '{type} services',
     serviceType: {
@@ -415,6 +415,8 @@ export const en = {
       }),
     },
     view: {
+      /** The heading of the view: the kind and the name, see FRONTEND.md. */
+      title: 'Environment {name}',
       subtitle:
         'An environment, with its own servers, backups, secrets and logs. Below you see what is deployed into it and the servers it runs on.',
       errorText: 'Could not load the environment.',
@@ -466,6 +468,8 @@ export const en = {
       deleted: 'deleted',
     },
     view: {
+      /** The heading of the view: the kind, the service and the environment. */
+      title: 'Deployment of {service} in {environment}',
       subtitle:
         'One version of a service, running in one environment. This page shows how it is doing and which server it runs on.',
       errorText: 'Could not load the deployment.',
@@ -600,6 +604,7 @@ export const en = {
       count: plural({ one: '{count} domain', other: '{count} domains' }),
     },
     view: {
+      title: 'Domain {name}',
       actions: 'Domain actions',
       subtitle:
         'This domain points at one service in one environment. Here you see what it serves and whether the address is set up correctly.',
@@ -682,6 +687,7 @@ export const en = {
       noAddressText: 'No address yet. Make one port public on the configuration tab.',
     },
     version: {
+      subtitle: 'An older version of the service, with its configuration as it was saved.',
       actions: 'Version navigation',
       older: 'Older version',
       newer: 'Newer version',
@@ -869,6 +875,7 @@ export const en = {
       },
     },
     view: {
+      title: 'Server {name}',
       subtitle: 'The server one deployment runs on.',
       errorText: 'Could not load the server.',
       help: help({
@@ -1087,6 +1094,8 @@ export const en = {
       failed: 'Could not delete the service.',
     },
     view: {
+      subtitle:
+        'A service describes what you run. Deploy a version of it into an environment to bring it online.',
       errorText: 'Could not load the service.',
       notFound: 'Service not found.',
       edit: 'Edit',

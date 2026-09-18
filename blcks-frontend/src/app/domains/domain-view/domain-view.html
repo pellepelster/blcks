@@ -6,7 +6,7 @@
   >
     @if (domain.value(); as d) {
       <blcks-page-header
-        [title]="d.name"
+        [title]="title()"
         [subtitle]="t().domains.view.subtitle"
         [help]="t().domains.view.help"
       >

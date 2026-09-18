@@ -114,7 +114,7 @@ export const de: Messages = {
       failed: 'fehlgeschlagen',
       expired: 'abgelaufen',
     },
-    serviceTitle: '{type}-Service {name} Version {version}',
+    serviceTitle: '{type}-Service {name}',
     serviceListTitle: '{type}-Services',
     serviceType: {
       'java-spring': 'Java Spring',
@@ -352,6 +352,7 @@ export const de: Messages = {
       }),
     },
     view: {
+      title: 'Environment {name}',
       subtitle:
         'Ein Environment mit eigenen Servern, Backups, Secrets und Logs. Unten sehen Sie, was darin ausgerollt ist und auf welchen Servern es läuft.',
       errorText: 'Das Environment konnte nicht geladen werden.',
@@ -401,6 +402,7 @@ export const de: Messages = {
       deleted: 'gelöscht',
     },
     view: {
+      title: 'Deployment von {service} in {environment}',
       subtitle: 'Eine Version eines Services, die in einem Environment läuft.',
       errorText: 'Das Deployment konnte nicht geladen werden.',
       help: help({
@@ -534,6 +536,7 @@ export const de: Messages = {
       count: plural({ one: '{count} Domain', other: '{count} Domains' }),
     },
     view: {
+      title: 'Domain {name}',
       actions: 'Domain-Aktionen',
       subtitle:
         'Diese Domain verweist auf einen Service in einem Environment. Hier sehen Sie, ob die Adresse richtig eingerichtet ist.',
@@ -619,6 +622,8 @@ export const de: Messages = {
         'Noch keine Adresse. Machen Sie auf dem Tab Konfiguration einen Port öffentlich.',
     },
     version: {
+      subtitle:
+        'Eine ältere Version des Services, mit ihrer Konfiguration, wie sie gespeichert wurde.',
       actions: 'Versionen',
       older: 'Ältere Version',
       newer: 'Neuere Version',
@@ -789,6 +794,7 @@ export const de: Messages = {
       },
     },
     view: {
+      title: 'Server {name}',
       subtitle: 'Der Server, auf dem ein Deployment läuft.',
       errorText: 'Der Server konnte nicht geladen werden.',
       help: help({
@@ -1101,6 +1107,8 @@ export const de: Messages = {
       failed: 'Der Service konnte nicht gelöscht werden.',
     },
     view: {
+      subtitle:
+        'Ein Service beschreibt, was Sie betreiben. Rollen Sie eine Version davon in ein Environment aus, um ihn online zu bringen.',
       errorText: 'Der Service konnte nicht geladen werden.',
       notFound: 'Service nicht gefunden.',
       edit: 'Bearbeiten',

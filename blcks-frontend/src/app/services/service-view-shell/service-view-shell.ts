@@ -53,9 +53,9 @@ export class ServiceViewShell {
   protected readonly status = this.store.status;
   protected readonly currentVersion = this.store.currentVersion;
 
-  /** What this view is of: the kind of service, its name and the version it currently is. */
+  /** What this view is of: the kind of service and its name. The panel names the version. */
   protected readonly title = computed(() =>
-    serviceTitle(this.translations, this.store.type, this.service()?.name, this.currentVersion()),
+    serviceTitle(this.translations, this.store.type, this.service()?.name),
   );
 
   protected readonly errorText = computed(() => this.store.typeView.errorText(this.t()));
