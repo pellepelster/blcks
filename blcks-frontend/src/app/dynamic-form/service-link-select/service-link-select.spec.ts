@@ -226,6 +226,49 @@ describe('ServiceLinkSelect', () => {
     expect(el.querySelector('[data-testid="link-dialog"] [role="alert"]')).toBeNull();
   });
 
+  function addLink(el: HTMLElement): HTMLButtonElement {
+    return el.querySelector<HTMLButtonElement>('.btn-outline-primary')!;
+  }
+
+  /** A disabled Add link says why (FRONTEND.md), in one of two ways. */
+  it('says every linkable service is linked already when nothing is left to link', () => {
+    const fixture = render([
+      { service: 'db-1', groups: ['connection'] },
+      { service: 'db-2', groups: ['connection'] },
+    ]);
+    flushGroups('db-1');
+    flushGroups('db-2');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(addLink(el).disabled).toBe(true);
+    expect(el.textContent).toContain('Every service that can be linked is linked already.');
+  });
+
+  it('says there is no service to link when none of a linkable type exists', () => {
+    const fixture = TestBed.createComponent(TestHost);
+    fixture.detectChanges();
+    httpTesting
+      .match((req) => req.url.endsWith('/services'))
+      .forEach((req) =>
+        req.flush(pageOf(SERVICES.filter((s) => s.type !== 'postgresql-standalone'))),
+      );
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(addLink(el).disabled).toBe(true);
+    expect(el.textContent).toContain(
+      'There is no PostgreSQL service to link yet. Create one first.',
+    );
+  });
+
+  it('says nothing while there is something to link', () => {
+    const el = render().nativeElement as HTMLElement;
+    expect(addLink(el).disabled).toBe(false);
+    expect(el.textContent).not.toContain('Create one first.');
+    expect(el.textContent).not.toContain('is linked already');
+  });
+
   it('removes a link', () => {
     const fixture = render([{ service: 'db-1', groups: ['connection'] }]);
     flushGroups('db-1');

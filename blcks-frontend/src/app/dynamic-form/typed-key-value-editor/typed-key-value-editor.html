@@ -85,3 +85,7 @@
 >
   {{ t().common.add }}
 </button>
+<!-- a disabled Add says why, as list-option does; a locked form says so itself -->
+@if (allKeysUsed() && !array().disabled) {
+  <p class="text-muted small mt-1 mb-0">{{ t().dynamicForm.typedKeyValue.allKeysUsed }}</p>
+}

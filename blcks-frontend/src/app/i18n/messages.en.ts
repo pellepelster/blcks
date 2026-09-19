@@ -1239,6 +1239,11 @@ export const en = {
       pickEnvironment: 'Select an environment…',
       loadFailed: 'Could not load the entries.',
     },
+    /** The typed key and value editor. */
+    typedKeyValue: {
+      /** Beside a disabled Add: every key the option offers has a row. */
+      allKeysUsed: 'Every key is set already.',
+    },
     serviceLink: {
       empty: 'No links yet.',
       add: 'Add link',
@@ -1251,6 +1256,10 @@ export const en = {
       groupsFailed: 'Could not load the variables of this service.',
       secret: 'secret',
       confirm: 'Link',
+      /** Beside a disabled Add link: no service of a type this option links to exists yet. */
+      noneToLink: 'There is no {types} service to link yet. Create one first.',
+      /** Beside a disabled Add link: every service that can be linked is linked already. */
+      allLinked: 'Every service that can be linked is linked already.',
       /** Shown when Link is selected before the choice is complete. */
       required: 'Select a service and at least one variable group.',
     },

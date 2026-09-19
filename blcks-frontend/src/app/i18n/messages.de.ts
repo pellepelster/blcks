@@ -1237,6 +1237,9 @@ export const de: Messages = {
       pickEnvironment: 'Environment auswählen…',
       loadFailed: 'Die Einträge konnten nicht geladen werden.',
     },
+    typedKeyValue: {
+      allKeysUsed: 'Jeder Schlüssel ist bereits gesetzt.',
+    },
     serviceLink: {
       empty: 'Noch keine Links.',
       add: 'Link hinzufügen',
@@ -1249,6 +1252,8 @@ export const de: Messages = {
       groupsFailed: 'Die Variablen dieses Services konnten nicht geladen werden.',
       secret: 'geheim',
       confirm: 'Verlinken',
+      noneToLink: 'Es gibt noch keinen {types}-Service zum Verlinken. Erstellen Sie zuerst einen.',
+      allLinked: 'Jeder Service, der verlinkt werden kann, ist bereits verlinkt.',
       required: 'Wählen Sie einen Service und mindestens eine Variablengruppe aus.',
     },
   },

@@ -9,7 +9,7 @@ import {
   ServicesControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { Modal, ServiceTypeLabelPipe, WHOLE_LIST_PAGE_SIZE } from '../../shared';
+import { Modal, serviceTypeLabel, ServiceTypeLabelPipe, WHOLE_LIST_PAGE_SIZE } from '../../shared';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 import { optionTitle } from '../wizard-form';
@@ -38,7 +38,8 @@ export interface ServiceLinkValue {
   templateUrl: './service-link-select.html',
 })
 export class ServiceLinkSelect implements OnInit {
-  protected readonly t = inject(Translations).messages;
+  private readonly translations = inject(Translations);
+  protected readonly t = this.translations.messages;
 
   private readonly services = inject(ServicesControllerService);
   private readonly formModel = inject(DynamicFormModel, { optional: true });
@@ -79,6 +80,29 @@ export class ServiceLinkSelect implements OnInit {
   );
 
   /** What the picker offers: the linkable types, minus the edited service and what is linked already. */
+  /**
+   * Why there is nothing to link, once the services are read: no service of a type this option
+   * links to exists, or every one of them is linked already. Null while there is something to link,
+   * while it loads, and after a failed read, which says so itself.
+   */
+  protected readonly noCandidatesText = computed(() => {
+    if (this.loading() || this.loadFailed() || this.candidates().length > 0) {
+      return null;
+    }
+    const linkable = this.all().some(
+      (service) =>
+        this.option().targetTypes.includes(service.type) && service.id !== this.serviceId(),
+    );
+    const texts = this.t().dynamicForm.serviceLink;
+    if (linkable) {
+      return texts.allLinked;
+    }
+    const types = this.option()
+      .targetTypes.map((type) => serviceTypeLabel(this.t(), type))
+      .join(' / ');
+    return this.translations.format(texts.noneToLink, { types });
+  });
+
   protected readonly candidates = computed(() => {
     const linked = new Set(this.links().map((link) => link.service));
     return this.all().filter(

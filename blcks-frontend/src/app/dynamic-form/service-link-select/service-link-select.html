@@ -60,6 +60,10 @@
     >
       + {{ t().dynamicForm.serviceLink.add }}
     </button>
+    <!-- a disabled Add says why, as list-option does -->
+    @if (noCandidatesText(); as reason) {
+      <p class="text-muted small mt-1 mb-0">{{ reason }}</p>
+    }
 
     <!-- an add-item form is the shared dialog (FRONTEND.md, "A dialog is the shared modal") -->
     @if (draft(); as draft) {
