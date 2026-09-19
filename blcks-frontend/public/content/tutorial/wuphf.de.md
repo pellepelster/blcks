@@ -22,7 +22,7 @@ Laden Sie das Anwendungsarchiv herunter: [java-spring-wuphf.zip]({{downloadBaseU
 ## 3. Ausrollen
 
 1. Wählen Sie **Ausrollen…** und das Environment `default`.
-2. Wählen Sie einen Servertyp. Das erste Deployment erzeugt den Server.
+2. Wählen Sie einen Servertyp. Das erste Deployment erstellt den Server.
 3. Wählen Sie **Version … ausrollen**.
 
 ## 4. Auf Deployment und Endpunkt warten

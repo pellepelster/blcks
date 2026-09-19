@@ -175,11 +175,11 @@ export const de: Messages = {
       },
       server: {
         title: 'Server',
-        text: 'Ein virtueller oder physischer Server. Das erste Deployment eines Services in ein Environment erzeugt seinen Server, und das Löschen des Deployments entfernt ihn wieder.',
+        text: 'Ein virtueller oder physischer Server. Das erste Deployment eines Services in ein Environment erstellt seinen Server, und das Löschen des Deployments entfernt ihn wieder.',
       },
       serverType: {
         title: 'Servertyp',
-        text: 'Die Größe eines Servers: CPUs, Arbeitsspeicher und Festplatte. Sie wählen sie aus, wenn ein Deployment einen neuen Server erzeugt.',
+        text: 'Die Größe eines Servers: CPUs, Arbeitsspeicher und Festplatte. Sie wählen sie aus, wenn ein Deployment einen neuen Server erstellt.',
       },
       domain: {
         title: 'Domain',
@@ -361,7 +361,7 @@ export const de: Messages = {
           'Ein Environment ist ein Ort, an dem Ihre Services laufen, mit eigenen Servern, Secrets, Backups und Logs.',
         body: [
           'Ihr Konto beginnt mit einem Standard-Environment. Erstellen Sie weitere, zum Beispiel ein Staging- und ein Produktions-Environment.',
-          'Ein Service gelangt über ein Deployment in ein Environment. Das erste Deployment eines Services in ein Environment erzeugt einen Server, und das Löschen des Deployments entfernt ihn wieder.',
+          'Ein Service gelangt über ein Deployment in ein Environment. Das erste Deployment eines Services in ein Environment erstellt einen Server, und das Löschen des Deployments entfernt ihn wieder.',
         ],
         terms: ['environment', 'deployment', 'server'],
       }),
@@ -384,7 +384,7 @@ export const de: Messages = {
           'Server ohne Service bleibt in der Liste, weil er weiterhin zum Environment gehört.',
         errorText: 'Was im Environment läuft, konnte nicht geladen werden.',
         emptyText:
-          'In diesem Environment läuft noch nichts. Das erste Deployment eines Services hierher erzeugt einen Server.',
+          'In diesem Environment läuft noch nichts. Das erste Deployment eines Services hierher erstellt einen Server.',
         noDeployments: 'Nichts ausgerollt',
         withoutServer: 'Ohne Server',
         withoutServerHint:
@@ -423,7 +423,7 @@ export const de: Messages = {
         publish: help({
           summary: 'Wie Sie Inhalte in diesem Environment veröffentlichen.',
           body: [
-            'Tragen Sie das hier gezeigte Deployment-Ziel in Ihre Hugo-Site-Konfiguration ein und veröffentlichen Sie mit `hugo deploy`, mit den Zugangsdaten dieses Environments. Jeder S3-Client funktioniert auf dieselbe Weise.',
+            'Tragen Sie das hier gezeigte Deployment-Ziel in Ihre Hugo-Site-Konfiguration ein und veröffentlichen Sie mit `hugo deploy`, mit den Anmeldedaten dieses Environments. Jeder S3-Client funktioniert auf dieselbe Weise.',
           ],
           terms: ['deployment', 'domain'],
         }),
@@ -493,7 +493,7 @@ export const de: Messages = {
     list: {
       title: 'Deployments',
       subtitle:
-        'Ein Deployment ist ein Rollout eines Services in ein Environment. Es erzeugt den Server, auf dem es läuft. Rollen Sie eine neuere Version desselben Services aus, um es zu ersetzen.',
+        'Ein Deployment ist ein Rollout eines Services in ein Environment. Es erstellt den Server, auf dem es läuft. Rollen Sie eine neuere Version desselben Services aus, um es zu ersetzen.',
       errorText: 'Die Deployments konnten nicht geladen werden.',
       emptyText: 'Noch keine Deployments. Erstellen Sie Ihr erstes.',
       action: 'Deployment erstellen',
@@ -614,7 +614,7 @@ export const de: Messages = {
   javaSpring: {
     list: {
       subtitle:
-        'Erstellen Sie Java-Spring-Services und rollen Sie sie in ein Environment aus. Solidblocks erzeugt den Server und hält die Anwendung am Laufen.',
+        'Erstellen Sie Java-Spring-Services und rollen Sie sie in ein Environment aus. Solidblocks erstellt den Server und hält die Anwendung am Laufen.',
       errorText: 'Die Java-Spring-Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Java-Spring-Services. Erstellen Sie Ihren ersten.',
       action: 'Service erstellen',
@@ -707,7 +707,7 @@ export const de: Messages = {
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',
-      emptyText: 'Keine Requests im gewählten Zeitraum.',
+      emptyText: 'Keine Requests im gewählten Zeitfenster.',
       chartLabel: 'Requests nach HTTP-Statusklasse',
       kpi: {
         totalRequests: 'Requests gesamt',
@@ -727,14 +727,14 @@ export const de: Messages = {
       sizes: {
         title: 'Antwortgrößen',
         label: 'Ausgelieferte Bytes',
-        chartLabel: 'Ausgelieferte Bytes je Zeitraum',
+        chartLabel: 'Ausgelieferte Bytes je Zeitfenster',
       },
       agents: {
         title: 'Clients',
-        chartLabel: 'Requests nach Client im gewählten Zeitraum',
-        emptyText: 'Keine Client-Informationen für den gewählten Zeitraum.',
+        chartLabel: 'Requests nach Client im gewählten Zeitfenster',
+        emptyText: 'Keine Client-Informationen für das gewählte Zeitfenster.',
         historyTitle: 'Clients im Zeitverlauf',
-        historyChartLabel: 'Requests je Client-Typ und Zeitraum',
+        historyChartLabel: 'Requests je Client-Typ und Zeitfenster',
         family: {
           browser: 'Browser',
           ai: 'KI-Crawler',
@@ -772,7 +772,7 @@ export const de: Messages = {
     publish: {
       targetHint:
         'Veröffentlichen Sie diese Page mit hugo deploy, indem Sie dieses Deployment-Ziel in Ihre Site-Konfiguration aufnehmen:',
-      commandHint: 'und veröffentlichen Sie dann mit den S3-Zugangsdaten der Page:',
+      commandHint: 'und veröffentlichen Sie dann mit den S3-Anmeldedaten der Page:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
       secretKey: 'den Secret Key',
@@ -783,15 +783,15 @@ export const de: Messages = {
   },
   servers: {
     listOverview: {
-      subtitle: 'die Server, die für Ihre Deployments erzeugt wurden',
+      subtitle: 'die Server, die für Ihre Deployments erstellt wurden',
       count: plural({ one: '{count} Server', other: '{count} Server' }),
     },
     list: {
       title: 'Server',
       subtitle:
-        'Das sind die Server, auf denen Ihre Deployments laufen. Das erste Deployment in ein Environment erzeugt seinen Server. Öffnen Sie einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
+        'Das sind die Server, auf denen Ihre Deployments laufen. Das erste Deployment in ein Environment erstellt seinen Server. Öffnen Sie einen Server, um zu sehen, was darauf läuft und wie es ihm geht.',
       errorText: 'Die Server konnten nicht geladen werden.',
-      emptyText: 'Noch keine Server. Das erste Deployment eines Services erzeugt einen.',
+      emptyText: 'Noch keine Server. Das erste Deployment eines Services erstellt einen.',
       column: {
         providerType: 'Anbietertyp',
         cpu: 'CPU',
@@ -805,9 +805,9 @@ export const de: Messages = {
       subtitle: 'Der Server, auf dem ein Deployment läuft.',
       errorText: 'Der Server konnte nicht geladen werden.',
       help: help({
-        summary: 'Ein virtueller Server, erzeugt für ein Deployment.',
+        summary: 'Ein virtueller Server, erstellt für ein Deployment.',
         body: [
-          'Die Übersicht nennt den Anbieter, den Servertyp und die Größe des Servers. Solidblocks erzeugt einen Server mit dem ersten Deployment eines Services in ein Environment und entfernt ihn, wenn dieses Deployment gelöscht wird.',
+          'Die Übersicht nennt den Anbieter, den Servertyp und die Größe des Servers. Solidblocks erstellt einen Server mit dem ersten Deployment eines Services in ein Environment und entfernt ihn, wenn dieses Deployment gelöscht wird.',
           'Ein erneutes Deployment landet auf dem Server, den der Service in diesem Environment schon hat.',
         ],
         terms: ['server', 'serverType', 'deployment', 'provisionerStatus', 'health'],
@@ -826,7 +826,7 @@ export const de: Messages = {
         activityLog: help({
           summary: 'Was Solidblocks mit diesem Server getan hat.',
           body: [
-            'Alle Aktionen, die für einen Server ausgelöst werden, erzeugen hier einen Eintrag.',
+            'Alle Aktionen, die für einen Server ausgelöst werden, erstellen hier einen Eintrag.',
           ],
           terms: ['server', 'provisionerStatus'],
         }),
@@ -999,11 +999,11 @@ export const de: Messages = {
           'databases.users': {
             title: 'Benutzer',
             description:
-              'Die Benutzer, die sich mit dieser Datenbank verbinden dürfen. Für jede Datenbank wird immer automatisch ein eigener Admin-Benutzer erzeugt.',
+              'Die Benutzer, die sich mit dieser Datenbank verbinden dürfen. Für jede Datenbank wird immer automatisch ein eigener Admin-Benutzer erstellt.',
           },
           'databases.users.admin': {
             title: 'Admin',
-            description: 'Darf Tabellen erzeugen und löschen sowie alle lesen und schreiben.',
+            description: 'Darf Tabellen erstellen und löschen sowie alle lesen und schreiben.',
           },
           'databases.users.read': { title: 'Lesen', description: 'Darf alle Tabellen lesen.' },
           'databases.users.write': {
@@ -1025,7 +1025,7 @@ export const de: Messages = {
     exports: {
       action: 'Takeout erstellen',
       description:
-        'Nehmen Sie die Daten als ZIP-Archiv mit. Das Erzeugen dauert eine Weile und das Archiv wird nach einigen Tagen gelöscht.',
+        'Nehmen Sie die Daten als ZIP-Archiv mit. Das Erstellen dauert eine Weile und das Archiv wird nach einigen Tagen gelöscht.',
       fromEnvironment: 'Aus Environment',
       pendingHint: 'Es läuft bereits ein Takeout.',
       errorText: 'Die Takeouts konnten nicht geladen werden.',
@@ -1081,7 +1081,7 @@ export const de: Messages = {
       deleting: 'wird gelöscht',
       serverTypesError: 'Die Servertypen konnten nicht geladen werden.',
       serverTypeHint:
-        'Der Service lief hier noch nie, dieses Deployment erzeugt also seinen Server.',
+        'Der Service lief hier noch nie, dieses Deployment erstellt also seinen Server.',
       chooseServerType: 'Servertyp auswählen',
       submit: 'Version {version} ausrollen',
       submitting: 'Wird ausgerollt…',
@@ -1093,9 +1093,9 @@ export const de: Messages = {
       action: 'Secrets rotieren…',
       inEnvironment: 'In Environment',
       title: 'Secrets von {service} in {environment} rotieren',
-      intro: 'Das erzeugt jedes Secret neu, das der Service in diesem Environment hat.',
+      intro: 'Das erstellt jedes Secret neu, das der Service in diesem Environment hat.',
       warningOnDeploy:
-        'Alles, was sich mit den aktuellen Secrets verbindet, funktioniert weiter, bis Sie die neue Version ausrollen.',
+        'Alles, was sich mit den aktuellen Anmeldedaten verbindet, funktioniert weiter, bis Sie die neue Version ausrollen.',
       warningImmediate:
         'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut veröffentlichen.',
       neverDeployed: 'hier nie ausgerollt',
@@ -1143,7 +1143,7 @@ export const de: Messages = {
         publish: help({
           summary: 'Wie Sie Inhalte für eine statische Website veröffentlichen.',
           body: [
-            'Wählen Sie das Environment aus, tragen Sie das hier gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit `hugo deploy`, mit den Zugangsdaten dieses Environments. Jeder S3-Client funktioniert auf dieselbe Weise.',
+            'Wählen Sie das Environment aus, tragen Sie das hier gezeigte Deployment-Ziel in Ihre Site-Konfiguration ein und veröffentlichen Sie mit `hugo deploy`, mit den Anmeldedaten dieses Environments. Jeder S3-Client funktioniert auf dieselbe Weise.',
           ],
           terms: ['environment', 'domain'],
         }),
@@ -1179,7 +1179,7 @@ export const de: Messages = {
           terms: ['server', 'environment'],
         }),
         backups: help({
-          summary: 'Die Backups, die diese PostgreSQL-Instanz erzeugt hat.',
+          summary: 'Die Backups, die diese PostgreSQL-Instanz erstellt hat.',
           body: [
             'Das erste Backup entsteht am Ende eines Deployments, spätere nach Zeitplan. Ein Backup gehört zu dem Environment, in dem es entstand, deshalb ändert sich die Liste mit dem ausgewählten Environment.',
           ],
