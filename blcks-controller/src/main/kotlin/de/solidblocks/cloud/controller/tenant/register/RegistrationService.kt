@@ -239,7 +239,7 @@ class RegistrationService(
     ): List<ErrorMessage> =
         when {
             password.isBlank() ->
-                listOf(ErrorMessage(ErrorCodes.MISSING_PASSWORD, "password", "password must not be blank"))
+                listOf(ErrorMessage(ErrorCodes.MISSING_PASSWORD, "password", "'password' is required"))
             password.length < MIN_PASSWORD_LENGTH ->
                 listOf(
                     ErrorMessage(

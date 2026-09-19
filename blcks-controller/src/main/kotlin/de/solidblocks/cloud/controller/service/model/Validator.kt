@@ -35,19 +35,26 @@ sealed class Validator {
     @get:JsonIgnore
     open val abortOnError: Boolean = false
 
+    /**
+     * The error [value] of [attribute] has, or null. The error is bound to [attribute], so the
+     * console shows it under its field; the message names [label], the name the reader knows the
+     * field by, such as an option's title.
+     */
     abstract fun validate(
         attribute: String,
         value: Any?,
+        label: String = attribute,
     ): ErrorMessage?
 }
 
 fun List<Validator>.validate(
     attribute: String,
     value: Any?,
+    label: String = attribute,
 ): List<ErrorMessage> {
     val errors = mutableListOf<ErrorMessage>()
     for (validator in this) {
-        val error = validator.validate(attribute, value) ?: continue
+        val error = validator.validate(attribute, value, label) ?: continue
         errors.add(error)
         if (validator.abortOnError) break
     }
@@ -63,6 +70,7 @@ class LengthValidator(
     override fun validate(
         attribute: String,
         value: Any?,
+        label: String,
     ): ErrorMessage? {
         val length = (value as? String)?.length ?: return null
         return when {
@@ -70,14 +78,14 @@ class LengthValidator(
                 ErrorMessage(
                     ErrorCodes.MIN_LENGTH,
                     attribute,
-                    "'$attribute' must be at least $min characters",
+                    "'$label' must be at least $min characters",
                 )
 
             max != null && length > max ->
                 ErrorMessage(
                     ErrorCodes.MAX_LENGTH,
                     attribute,
-                    "'$attribute' must be at most $max characters",
+                    "'$label' must be at most $max characters",
                 )
 
             else -> null
@@ -93,13 +101,14 @@ class RequiredValidator : Validator() {
     override fun validate(
         attribute: String,
         value: Any?,
+        label: String,
     ): ErrorMessage? =
         when {
             value == null || value.toString().isBlank() ->
                 ErrorMessage(
                     ErrorCodes.REQUIRED,
                     attribute,
-                    "'$attribute' must be set",
+                    "'$label' is required",
                 )
 
             else -> null
@@ -119,6 +128,7 @@ class RegexValidator(
     override fun validate(
         attribute: String,
         value: Any?,
+        label: String,
     ): ErrorMessage? {
         val string = value as? String ?: return null
         return if (regex.matches(string)) null else ErrorMessage(ErrorCodes.PATTERN, attribute, message)
@@ -139,6 +149,7 @@ class RangeValidator(
     override fun validate(
         attribute: String,
         value: Any?,
+        label: String,
     ): ErrorMessage? {
         val number =
             when (value) {
@@ -146,18 +157,21 @@ class RangeValidator(
                 is Number -> value.toLong()
                 is String -> {
                     if (value.isBlank()) return null
-                    value.trim().toLongOrNull() ?: return notANumber(attribute)
+                    value.trim().toLongOrNull() ?: return notANumber(attribute, label)
                 }
 
-                else -> return notANumber(attribute)
+                else -> return notANumber(attribute, label)
             }
 
         return when {
-            min != null && number < min -> ErrorMessage(ErrorCodes.MIN, attribute, "'$attribute' must be at least $min")
-            max != null && number > max -> ErrorMessage(ErrorCodes.MAX, attribute, "'$attribute' must be at most $max")
+            min != null && number < min -> ErrorMessage(ErrorCodes.MIN, attribute, "'$label' must be at least $min")
+            max != null && number > max -> ErrorMessage(ErrorCodes.MAX, attribute, "'$label' must be at most $max")
             else -> null
         }
     }
 
-    private fun notANumber(attribute: String) = ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a number")
+    private fun notANumber(
+        attribute: String,
+        label: String,
+    ) = ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' must be a number")
 }

@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.controller.service.model
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import de.solidblocks.base.ErrorCodes
@@ -55,15 +56,19 @@ sealed class ConfigurationOption(
 ) {
     abstract val type: String
 
+    /** What a message calls this option: its title, as the reader sees it, or its attribute. */
+    @get:JsonIgnore
+    val label: String get() = title ?: attribute
+
     fun validate(value: Any?): List<ErrorMessage> =
         buildList {
             if (value.isEmptyConfigValue()) {
-                if (required) add(ErrorMessage(ErrorCodes.REQUIRED, attribute, "'$attribute' is required"))
+                if (required) add(ErrorMessage(ErrorCodes.REQUIRED, attribute, "'$label' is required"))
                 // null is absent, and an absent option is left to `required` alone - only a value
                 // that was sent and is empty is one an option can have more to say about
                 if (value == null || !validatesEmptyValue) return@buildList
             }
-            validators.orEmpty().forEach { it.validate(attribute, value)?.let(::add) }
+            validators.orEmpty().forEach { it.validate(attribute, value, label)?.let(::add) }
             addAll(validateValue(value))
         }
 
@@ -232,7 +237,7 @@ class BooleanConfigurationOption(
         if (value is Boolean) {
             emptyList()
         } else {
-            listOf(ErrorMessage(ErrorCodes.INVALID_BOOLEAN, attribute, "'$attribute' must be a boolean"))
+            listOf(ErrorMessage(ErrorCodes.INVALID_BOOLEAN, attribute, "'$label' must be a boolean"))
         }
 }
 
@@ -265,7 +270,7 @@ class ChoiceConfigurationOption<out T> private constructor(
         val allowed = choices.map { it.name }.toSet()
         val selected = if (value is List<*>) value.map { it.toString() } else listOf(value.toString())
         return selected.filter { it !in allowed }.map {
-            ErrorMessage(ErrorCodes.INVALID_CHOICE, attribute, "'$it' is not a valid choice for '$attribute'")
+            ErrorMessage(ErrorCodes.INVALID_CHOICE, attribute, "'$it' is not a valid choice for '$label'")
         }
     }
 
@@ -327,17 +332,17 @@ class ListConfigurationOption(
 
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is List<*>) {
-            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json array"))
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' must be a json array"))
         }
         return itemCount(value) +
             value.flatMapIndexed { index, item ->
                 if (item !is Map<*, *>) {
-                    listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "item ${index + 1} of '$attribute' must be a json object"))
+                    listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "item ${index + 1} of '$label' must be a json object"))
                 } else {
                     val known = (options + lists).map { it.attribute }.toSet()
                     (options + lists).flatMap { option -> option.validate(item[option.attribute]).map { it.inItem(index) } } +
                         item.keys.map { it.toString() }.filter { it !in known }.map {
-                            ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$it' is not a valid key for '$attribute'")
+                            ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$it' is not a valid key for '$label'")
                         }
                 }
             }
@@ -346,17 +351,16 @@ class ListConfigurationOption(
     private fun itemCount(value: List<*>): List<ErrorMessage> =
         buildList {
             if (minItems != null && value.size < minItems) {
-                add(ErrorMessage(ErrorCodes.MIN, attribute, "'$attribute' must hold at least $minItems ${entries(minItems)}"))
+                add(ErrorMessage(ErrorCodes.MIN, attribute, "'$label' must hold at least $minItems ${entries(minItems)}"))
             }
             if (maxItems != null && value.size > maxItems) {
-                add(ErrorMessage(ErrorCodes.MAX, attribute, "'$attribute' must hold at most $maxItems ${entries(maxItems)}"))
+                add(ErrorMessage(ErrorCodes.MAX, attribute, "'$label' must hold at most $maxItems ${entries(maxItems)}"))
             }
         }
 
     private fun entries(count: Int) = if (count == 1) "entry" else "entries"
 
-    private fun ErrorMessage.inItem(index: Int) =
-        ErrorMessage(code, "$attribute[$index].$field", "item ${index + 1} of '$attribute': $message")
+    private fun ErrorMessage.inItem(index: Int) = ErrorMessage(code, "$attribute[$index].$field", "item ${index + 1} of '$label': $message")
 }
 
 class KeyValueConfigurationOption(
@@ -376,14 +380,14 @@ class KeyValueConfigurationOption(
      */
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is Map<*, *>) {
-            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json object"))
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' must be a json object"))
         }
         return value.entries.mapNotNull { (key, entryValue) ->
             when {
                 key !is String || key.isBlank() ->
-                    ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' has an entry without a key")
+                    ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' has an entry without a key")
                 entryValue !is String ->
-                    ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "the value of '$key' in '$attribute' must be a string")
+                    ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "the value of '$key' in '$label' must be a string")
                 else -> null
             }
         }
@@ -404,12 +408,12 @@ class TypedKeyValueConfigurationOption(
 
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is Map<*, *>) {
-            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json object"))
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' must be a json object"))
         }
         val byAttribute = keys.associateBy { it.attribute }
         return value.entries.flatMap { (key, entryValue) ->
             byAttribute[key.toString()]?.validate(entryValue)
-                ?: listOf(ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$key' is not a valid key for '$attribute'"))
+                ?: listOf(ErrorMessage(ErrorCodes.UNKNOWN_KEY, attribute, "'$key' is not a valid key for '$label'"))
         }
     }
 }
@@ -447,7 +451,7 @@ class EnvironmentEntityListConfigurationOption(
 
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is List<*>) {
-            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json array"))
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' must be a json array"))
         }
 
         val seen = mutableSetOf<String>()
@@ -471,7 +475,7 @@ class EnvironmentEntityListConfigurationOption(
                 }
 
                 item.keys.map { it.toString() }.filter { it != ENTITY && it != ENVIRONMENT }.forEach {
-                    add(ErrorMessage(ErrorCodes.UNKNOWN_KEY, field, "'$it' is not a valid key for '$attribute'"))
+                    add(ErrorMessage(ErrorCodes.UNKNOWN_KEY, field, "'$it' is not a valid key for '$label'"))
                 }
             }
         }
@@ -508,7 +512,7 @@ class ServiceLinkConfigurationOption(
 
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is List<*>) {
-            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$attribute' must be a json array"))
+            return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' must be a json array"))
         }
         return value.flatMapIndexed { index, item ->
             val field = "$attribute[$index]"

@@ -21,6 +21,24 @@ class ConfigurationOptionValidationTest {
             listOf(DropdownChoice("pgaudit", "pgaudit"), DropdownChoice("pg_stat_statements", "pg_stat_statements")),
         )
 
+    /** The reader knows an option by its title; the field stays the attribute, for the console. */
+    @Test
+    fun `a message names the option by its title, and the error stays on its attribute`() {
+        val retention =
+            NumberConfigurationOption(
+                "backupRetentionDays",
+                required = true,
+                title = "Recovery window (days)",
+                validators = listOf(RangeValidator(min = 1)),
+            )
+
+        val tooShort = retention.validate("0").single()
+        tooShort.message shouldBe "'Recovery window (days)' must be at least 1"
+        tooShort.field shouldBe "backupRetentionDays"
+
+        retention.validate(null).single().message shouldBe "'Recovery window (days)' is required"
+    }
+
     @Test
     fun `a valid dropdown choice passes`() {
         version.validate("16").shouldBeEmpty()

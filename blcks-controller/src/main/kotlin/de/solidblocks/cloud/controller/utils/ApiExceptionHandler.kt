@@ -97,7 +97,7 @@ class ApiExceptionHandler {
                 ErrorMessage(
                     ErrorCodes.MISSING_FIELD,
                     field ?: "body",
-                    "${field ?: "request body"} is required",
+                    if (field != null) "'$field' is required" else "the request body is required",
                 ).toResponse(),
             ),
         )

@@ -25,7 +25,8 @@ data class PostgresqlStandaloneServiceConfig(
 ) {
     init {
         require(backupRetentionDays in RETENTION_RANGE) {
-            "backupRetentionDays must be ${RETENTION_RANGE.first}..${RETENTION_RANGE.last}, was $backupRetentionDays"
+            "the recovery window must be between ${RETENTION_RANGE.first} and ${RETENTION_RANGE.last} days, " +
+                "was $backupRetentionDays"
         }
     }
 

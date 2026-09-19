@@ -40,7 +40,14 @@ fun validateEntityName(
     if (EntityName.isValid(name)) {
         emptyList()
     } else {
-        listOf(ErrorMessage(ErrorCodes.PATTERN, field, "'$field' must match ${EntityName.VALID_NAME.pattern}"))
+        listOf(
+            ErrorMessage(
+                ErrorCodes.PATTERN,
+                field,
+                "'$field' must start with a letter or a digit and contain only letters, digits, dots, " +
+                    "underscores and hyphens, at most 255 characters",
+            ),
+        )
     }
 
 /**

@@ -156,7 +156,7 @@ class PostgresqlStandaloneService(
                         NAME,
                         required = true,
                         title = "Name",
-                        validators = listOf(RequiredValidator(), identifierValidator("user")),
+                        validators = listOf(RequiredValidator(), identifierValidator("database user")),
                     ),
                     BooleanConfigurationOption(
                         ADMIN,
@@ -335,7 +335,7 @@ class PostgresqlStandaloneService(
                         ErrorMessage(
                             ErrorCodes.DUPLICATE_VALUE,
                             databasesOption.attribute,
-                            "user '$it' is listed twice for database '${database.name}'",
+                            "database user '$it' is listed twice for database '${database.name}'",
                         )
                     }
             }
@@ -1006,7 +1006,7 @@ class PostgresqlStandaloneService(
 private fun identifierValidator(kind: String) =
     RegexValidator(
         "[a-z][a-z0-9_-]{0,62}",
-        "a $kind name starts with a lowercase letter and continues with lowercase letters, digits, underscores or dashes",
+        "a $kind name starts with a lowercase letter and continues with lowercase letters, digits, underscores or hyphens",
     )
 
 private fun List<String>.duplicates() = groupingBy { it }.eachCount().filterValues { it > 1 }.keys
