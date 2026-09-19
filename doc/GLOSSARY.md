@@ -512,9 +512,9 @@ status says that the rollout is in progress.
 **status** - What the last reconcile of an entity found: `pending` when there is
 work to do, `working` while it is done, `waiting` when the entity above is not
 ready, `error` when it failed, `unknown` before the first reconcile. When there
-is nothing to do a deployment and a server say `idle`; the other entities say
-`ok`. A status says whether work is going on; the health says whether the entity
-answers.
+is nothing to do a deployment, a server and an environment say `idle`; the other
+entities say `ok`. A status says whether work is going on; the health says whether
+the entity answers.
 
 A deployment says `waiting` while its server is not reconciled, or while the
 machine does not answer, because no job of the deployment can start before the

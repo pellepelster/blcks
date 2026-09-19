@@ -56,12 +56,12 @@ class InterruptedRunResetTest
         fun `keeps a status that is not working`(modelTestbed: ModelTestbed) {
             val (tenant, environment) = modelTestbed.tenantFixture()
             entityStatusService.updateStatus(tenant, TenantStatus.error)
-            entityStatusService.updateStatus(environment, EnvironmentStatus.ok)
+            entityStatusService.updateStatus(environment, EnvironmentStatus.idle)
 
             reset.resetInterruptedRuns()
 
             entityStatusService.latest(tenant).shouldNotBeNull().status shouldBe TenantStatus.error
-            entityStatusService.latest(environment).shouldNotBeNull().status shouldBe EnvironmentStatus.ok
+            entityStatusService.latest(environment).shouldNotBeNull().status shouldBe EnvironmentStatus.idle
             resetEntries(tenant).shouldBeEmpty()
             resetEntries(environment).shouldBeEmpty()
         }

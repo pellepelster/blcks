@@ -32,9 +32,9 @@ class EnvironmentDiffJobTest
         @Test
         fun `onDiff applies an environment that is already ok`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
-            entityStatusService.updateStatus(environment, EnvironmentStatus.ok)
+            entityStatusService.updateStatus(environment, EnvironmentStatus.idle)
 
-            job.onDiff(environment, EnvironmentStatus.ok)
+            job.onDiff(environment, EnvironmentStatus.idle)
 
             scheduler.hasJob("EnvironmentApplyJob", environment) shouldBe true
         }

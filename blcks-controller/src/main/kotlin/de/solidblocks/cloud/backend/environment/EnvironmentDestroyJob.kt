@@ -31,7 +31,7 @@ class EnvironmentDestroyJob(
         applicationContext,
         repository,
         EnvironmentDestroyJob::class,
-        EnvironmentStatus.ok,
+        EnvironmentStatus.idle,
         EnvironmentStatus.working,
         EnvironmentStatus.error,
     ) {

@@ -23,7 +23,7 @@ class EnvironmentApplyJob(
         applicationContext,
         repository,
         EnvironmentApplyJob::class,
-        EnvironmentStatus.ok,
+        EnvironmentStatus.idle,
         EnvironmentStatus.working,
         EnvironmentStatus.error,
     ) {

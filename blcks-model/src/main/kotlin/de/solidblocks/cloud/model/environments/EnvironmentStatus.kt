@@ -15,6 +15,12 @@ enum class EnvironmentStatus(
 
     /** An apply is running right now. */
     working(StatusTone.working),
-    ok(StatusTone.ok),
+
+    /**
+     * The diff found nothing to do, or an apply just finished - the word a deployment and a server
+     * use for the same quiet state. Tone `ok`, which is what a job gating on its parent reads as
+     * "reconciled". Stored as `ok` before; the changeset `environment-status-idle` renamed the rows.
+     */
+    idle(StatusTone.ok),
     error(StatusTone.error),
 }

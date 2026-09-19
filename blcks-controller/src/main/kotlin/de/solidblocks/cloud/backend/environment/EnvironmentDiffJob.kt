@@ -25,7 +25,7 @@ class EnvironmentDiffJob(
         applicationContext,
         repository,
         EnvironmentDiffJob::class,
-        EnvironmentStatus.ok,
+        EnvironmentStatus.idle,
         EnvironmentStatus.pending,
         EnvironmentStatus.working,
         EnvironmentStatus.error,

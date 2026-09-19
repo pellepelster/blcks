@@ -250,7 +250,7 @@ class PagesServiceTakeoutTest {
         resourceId = EnvironmentResourceId("environment1"),
         logsProjectId = LogsProjectId(1),
         health = health(),
-        status = detachedStatus(EnvironmentStatus.ok, timestamp = NOW),
+        status = detachedStatus(EnvironmentStatus.idle, timestamp = NOW),
         tenant = tenant.toReference(),
         publicDefault = true,
         created = NOW,

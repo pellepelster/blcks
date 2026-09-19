@@ -84,7 +84,7 @@ class FullIntegrationTest
                 {
                     val status = statusService.latest(tenant.environments.single().id, EnvironmentStatus::class)?.status
                     println("${tenant.environments.single().logText()}: $status")
-                    status == EnvironmentStatus.ok
+                    status == EnvironmentStatus.idle
                 }
 
             val serverType = seedServerType(providerService, serverTypeService, "cx21")

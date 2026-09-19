@@ -2402,3 +2402,15 @@ databaseChangeLog:
               - column:
                   name: entry_point
                   type: varchar(1024)
+
+  # An environment with nothing to do says `idle`, the word a deployment and a server use for the
+  # same quiet state; it said `ok`. The stored rows of environments are renamed, so a job that
+  # gates on an environment reads a known status at once. Tenants, services and domains keep `ok`.
+  - changeSet:
+      id: environment-status-idle
+      author: pelle
+      changes:
+        - sql:
+            sql: >-
+              UPDATE entity_status SET status = 'idle'
+              WHERE status = 'ok' AND entity IN (SELECT id FROM environments)

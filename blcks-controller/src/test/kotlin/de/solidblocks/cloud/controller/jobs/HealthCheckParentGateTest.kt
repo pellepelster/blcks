@@ -53,7 +53,7 @@ class HealthCheckParentGateTest
 
             val serverParent = serverHealthCheckJob.parentEntity(fixture.server).shouldNotBeNull()
             serverParent.reference.id shouldBe fixture.environment.id
-            serverParent.statusOf("ok") shouldBe EnvironmentStatus.ok
+            serverParent.statusOf("idle") shouldBe EnvironmentStatus.idle
 
             serviceHealthCheckJob
                 .parentEntity(fixture.service)

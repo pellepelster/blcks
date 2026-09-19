@@ -70,11 +70,11 @@ class ServerApplyJobTest
             parent.reference.id shouldBe fixture.environment.id
             // the gate reads the raw status timeline, so the binding to the parent's vocabulary matters
             parent.statusOf("working") shouldBe EnvironmentStatus.working
-            parent.statusOf("ok") shouldBe EnvironmentStatus.ok
+            parent.statusOf("idle") shouldBe EnvironmentStatus.idle
 
             EnvironmentStatus.working.isReady shouldBe false
             EnvironmentStatus.pending.isReady shouldBe false
-            EnvironmentStatus.ok.isReady shouldBe true
+            EnvironmentStatus.idle.isReady shouldBe true
         }
 
         /**

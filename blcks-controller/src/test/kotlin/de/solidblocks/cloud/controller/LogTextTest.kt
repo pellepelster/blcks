@@ -882,7 +882,7 @@ class LogTextTest {
                 resourceId = EnvironmentResourceId("environment-rid"),
                 logsProjectId = LogsProjectId(1),
                 health = HEALTH,
-                status = StatusEntity(StatusId(ID), ID, EnvironmentStatus.ok, TIMESTAMP),
+                status = StatusEntity(StatusId(ID), ID, EnvironmentStatus.idle, TIMESTAMP),
                 tenant = TENANT_REFERENCE,
                 publicDefault = true,
                 created = TIMESTAMP,
