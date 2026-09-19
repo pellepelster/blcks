@@ -1,23 +1,6 @@
-<div class="d-flex align-items-center justify-content-between mb-1">
-  <label class="form-label mb-0">{{ optionTitle(option()) }}</label>
-  <button
-    type="button"
-    class="btn btn-sm btn-outline-primary"
-    (click)="openModal()"
-    [disabled]="array().disabled || atMaxItems()"
-  >
-    {{ t().common.add }}
-  </button>
-</div>
+<label class="form-label mb-1">{{ optionTitle(option()) }}</label>
 @if (option().description; as description) {
   <p class="text-muted small mb-2">{{ description }}</p>
-}
-@if (atMaxItems()) {
-  <p class="text-muted small mb-2">{{ atMaxItemsText() }}</p>
-}
-<!-- the server refuses a save from here, so the reason is said before the save is tried -->
-@if (belowMinItems()) {
-  <p class="text-danger small mb-2">{{ belowMinItemsText() }}</p>
 }
 
 @if (itemGroups().length === 0) {
@@ -54,6 +37,23 @@
       </div>
     }
   </div>
+}
+
+<!-- every row editor adds under its rows, on the left, with "+ Add" (FRONTEND.md) -->
+<button
+  type="button"
+  class="btn btn-sm btn-outline-primary"
+  (click)="openModal()"
+  [disabled]="array().disabled || atMaxItems()"
+>
+  + {{ t().common.add }}
+</button>
+@if (atMaxItems()) {
+  <p class="text-muted small mt-1 mb-0">{{ atMaxItemsText() }}</p>
+}
+<!-- the server refuses a save from here, so the reason is said before the save is tried -->
+@if (belowMinItems()) {
+  <p class="text-danger small mt-1 mb-0">{{ belowMinItemsText() }}</p>
 }
 
 @if (modalOpen() && draft(); as draftGroup) {

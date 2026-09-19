@@ -156,7 +156,7 @@ class PagesE2ETest {
         page.waitForURL("**/services/pages/$pageId/edit")
 
         val domains = page.locator("blcks-environment-entity-list-select")
-        domains.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Add").setExact(true)).click()
+        domains.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("+ Add").setExact(true)).click()
 
         // the two selects of the row it added, named after the option's attribute
         page.locator("#domains-entity-0").selectOption(SelectOption().setLabel(domain))

@@ -112,6 +112,9 @@ every screen it appears on.
   among the view's other actions and is painted like them; inside `blcks-modal` the choice is the
   whole screen, so `btn-secondary` cancels and `btn-danger` or `btn-primary` carries it out.
 - **The same action keeps one colour** wherever it is offered; a reader learns it once.
+- **An add-row button stands under its rows, on the left, and reads `+ Add`.** That is where
+  the new row appears; the label above the rows names what is added, and a reason for a disabled
+  Add stands right under it.
 
 ## A tab's controls stand at the top of the tab
 

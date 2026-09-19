@@ -83,7 +83,7 @@
   (click)="add()"
   [disabled]="allKeysUsed() || array().disabled"
 >
-  {{ t().common.add }}
+  + {{ t().common.add }}
 </button>
 <!-- a disabled Add says why, as list-option does; a locked form says so itself -->
 @if (allKeysUsed() && !array().disabled) {

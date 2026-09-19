@@ -43,7 +43,7 @@ describe('KeyValueEditor', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     const add = Array.from(el.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === 'Add',
+      (button) => button.textContent?.trim() === '+ Add',
     ) as HTMLButtonElement;
     add.click();
     fixture.detectChanges();

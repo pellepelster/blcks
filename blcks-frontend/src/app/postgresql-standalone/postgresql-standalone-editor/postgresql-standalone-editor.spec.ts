@@ -268,7 +268,9 @@ describe('PostgresqlStandaloneEditor', () => {
     const fixture = render([{ name: 'orders' }]);
     const el = fixture.nativeElement as HTMLElement;
 
-    (el.querySelectorAll('.btn-outline-primary')[0] as HTMLButtonElement).click();
+    // the databases list's own Add stands under its cards, so it is the last one
+    const adds = el.querySelectorAll<HTMLButtonElement>('.btn-outline-primary');
+    adds[adds.length - 1].click();
     fixture.detectChanges();
     // the dialog asks for the database's own fields only, so there is one input and no
     // second dialog stacked on this one
@@ -321,10 +323,11 @@ describe('PostgresqlStandaloneEditor', () => {
     const fixture = render([{ name: 'orders' }, { name: 'invoices' }]);
     const el = fixture.nativeElement as HTMLElement;
 
-    // Add buttons in document order: the databases list's own, then one per database card
+    // Add buttons in document order: one under the users of each database card, then the
+    // databases list's own under the cards
     const adds = el.querySelectorAll('.btn-outline-primary');
     expect(adds).toHaveLength(3);
-    (adds[1] as HTMLButtonElement).click();
+    (adds[0] as HTMLButtonElement).click();
     fixture.detectChanges();
     const name = el.querySelector('.modal input') as HTMLInputElement;
     name.value = 'reporting';
