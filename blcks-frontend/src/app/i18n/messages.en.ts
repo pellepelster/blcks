@@ -12,7 +12,7 @@ import { plural } from './message-format';
  * renames no key. Reuse a key within a feature, never across features. Generic vocabulary belongs
  * under `common`.
  *
- * Messages hold words only. A decorative glyph (`+`, `×`, `←`, `→`, `✎`) stays in the template.
+ * Messages hold words only. A decorative glyph (`+`, `×`, `←`, `→`) stays in the template.
  *
  * A counted message is wrapped in `plural()` and read with `Translations.plural()`, which picks the
  * CLDR category for the locale; never write `{count} things` as a bare string. A message with a

@@ -180,7 +180,7 @@ describe('java-spring service view', () => {
     const groups = el.querySelectorAll('.page-actions > .btn-group');
     expect(groups).toHaveLength(1);
     const labels = [...groups[0].querySelectorAll('.btn')].map((b) => b.textContent?.trim());
-    expect(labels).toEqual(['←', '✎ Edit', 'Deploy…', 'Delete…']);
+    expect(labels).toEqual(['←', 'Edit', 'Deploy…', 'Delete…']);
     // nothing sits beside the group
     expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(labels.length);
   });

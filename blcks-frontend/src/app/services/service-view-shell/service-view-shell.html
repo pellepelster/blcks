@@ -16,7 +16,7 @@
           >←</a
         >
       }
-      <a routerLink="edit" class="btn btn-primary">✎ {{ t().services.view.edit }}</a>
+      <a routerLink="edit" class="btn btn-primary">{{ t().services.view.edit }}</a>
       @if (service(); as service) {
         @if (currentVersion() !== null) {
           <blcks-service-deploy
