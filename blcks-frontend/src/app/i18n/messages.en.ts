@@ -306,7 +306,7 @@ export const en = {
     list: {
       title: 'Activity log',
       subtitle:
-        'Everything that happened in this account, newest first. Use it to check what a deployment did or when something went wrong.',
+        'Everything that happened in this account. Use it to check what a deployment did or when something went wrong.',
       errorText: 'Could not load the activity log.',
       emptyText: 'No activity yet.',
       column: {
@@ -323,15 +323,15 @@ export const en = {
     },
     /** Head of the tab a service hosts; a rollout's entries are the service's too. */
     service: {
-      subtitle: 'What changed on this service and on each of its deployments, newest first.',
+      subtitle: 'What changed on this service and on each of its deployments.',
       /** The picker's first choice: the whole service, which is where a reader starts. */
       allEnvironments: 'all',
     },
     deployment: {
-      subtitle: 'What changed on this deployment, newest first.',
+      subtitle: 'What changed on this deployment.',
     },
     server: {
-      subtitle: 'What changed on this server, newest first.',
+      subtitle: 'What changed on this server.',
     },
   },
   welcome: {
@@ -536,7 +536,7 @@ export const en = {
           terms: ['deployment'],
         }),
         activityLog: help({
-          summary: 'What Solidblocks did to this deployment, newest first.',
+          summary: 'What Solidblocks did to this deployment.',
           body: [
             'Every reconcile run writes here: what it changed, what it could not change and why.',
           ],
@@ -905,7 +905,7 @@ export const en = {
           terms: ['sbom', 'server'],
         }),
         activityLog: help({
-          summary: 'What Solidblocks did to this server, newest first.',
+          summary: 'What Solidblocks did to this server.',
           body: [
             'Every reconcile run of the server writes here: the creation, each update of its roles, and its removal.',
           ],
@@ -1182,7 +1182,7 @@ export const en = {
           terms: ['environment', 'deployment'],
         }),
         activityLog: help({
-          summary: 'What changed on this service and on each of its deployments, newest first.',
+          summary: 'What changed on this service and on each of its deployments.',
           body: [
             'Every saved version, every deployment and every reconcile run writes here. Select an environment to read the entries of one deployment alone.',
           ],
