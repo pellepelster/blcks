@@ -925,7 +925,7 @@ export const de: Messages = {
           general: { title: 'Allgemein' },
           network: { title: 'Ports' },
           observability: { title: 'Monitoring' },
-          environment: { title: 'Environment' },
+          environment: { title: 'Umgebungsvariablen' },
           links: { title: 'Links' },
         },
         options: {
