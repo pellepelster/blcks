@@ -7,6 +7,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.AriaRole
+import com.microsoft.playwright.options.Cookie
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
 
@@ -94,12 +95,16 @@ class AppFlows(
         screenshots.capture(page, "login-form")
     }
 
-    /** Logs in through Keycloak and asserts the sidebar user chip shows the user. */
+    /**
+     * Logs in through Keycloak and asserts the sidebar user chip shows the user. The welcome
+     * dialog is dismissed before the login, so it does not cover the console the journey drives.
+     */
     fun login(
         page: Page,
         username: String,
         password: String,
     ) {
+        dismissWelcome(page)
         openKeycloakLogin(page)
         submitCredentials(page, username, password)
 
@@ -235,6 +240,17 @@ class AppFlows(
                 e,
             )
         }
+    }
+
+    /**
+     * Sets the cookie that "do not show again" sets, see the frontend's `welcome-state.ts`. The
+     * dialog opens after every new login and blocks every click behind it. The value is above any
+     * `WELCOME_VERSION`, so a new welcome text does not open it here again.
+     */
+    private fun dismissWelcome(page: Page) {
+        page.context().addCookies(
+            listOf(Cookie("blcks_welcome_dismissed", Int.MAX_VALUE.toString()).setUrl(APP_URL)),
+        )
     }
 
     /** Whether [selector] is on the page, waiting briefly for a page that is still arriving. */

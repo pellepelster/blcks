@@ -27,8 +27,8 @@ import java.util.regex.Pattern
  * the backend has to run from the `blcks-controller` directory, whose relative `s3.data-dir` caddy
  * bind-mounts.
  *
- * `*.blcks.local` resolves nowhere, so the browser gets a resolver rule mapping it onto the
- * loopback address caddy is published on (see [launch]).
+ * `*.blcks.local` and `*.blcks-e2e.test` resolve nowhere, so the browser gets resolver rules
+ * mapping them onto the loopback address caddy is published on (see [launch]).
  */
 @Tag("e2e")
 class PagesE2ETest {
@@ -51,8 +51,9 @@ class PagesE2ETest {
         val password = "Sup3r-Secret-$suffix"
         val pageName = "site"
         // domain names are unique across all tenants, and this one has to be covered by
-        // the resolver rule to be reachable
-        val domain = "e2e-$suffix.$ROOT_DOMAIN"
+        // a resolver rule to be reachable; the platform refuses custom domains below its
+        // root domain
+        val domain = "e2e-$suffix.$CUSTOM_DOMAIN_ZONE"
         // carried by the deployed site, so what caddy serves is provably this run's upload
         val marker = "blcks e2e $suffix"
 
@@ -70,12 +71,13 @@ class PagesE2ETest {
             val pageId = openPage(page, pageName)
             connectDomain(page, pageId, domain)
 
-            val pageHost = "$pageName.$tenant.$ROOT_DOMAIN"
-            assertServedAt(page, pageId, listOf("http://$pageHost", "http://$domain"))
-
             // the bucket and the keys that may write to it belong to the service and the
             // environment together, so they exist only once the page is deployed there
             deployToEnvironment(page, pageId, DEFAULT_ENVIRONMENT)
+
+            // the endpoints tab lists the addresses of the environments the page is deployed in
+            val pageHost = "$pageName.$tenant.$ROOT_DOMAIN"
+            assertServedAt(page, pageId, listOf("http://$pageHost", "http://$domain"))
 
             val target = readPublishTarget(page, pageId)
             target.bucket shouldBe "$tenant-$DEFAULT_ENVIRONMENT-$pageName"
@@ -114,7 +116,8 @@ class PagesE2ETest {
         page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName("Create domain")).click()
         page.waitForURL("**/domains/add")
 
-        page.getByLabel("Domain name").fill(domain)
+        // exact: the field's help toggle is labelled "Explain Domain name"
+        page.getByLabel("Domain name", EXACT_LABEL).fill(domain)
         screenshots.capture(page, "domain-form")
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Create domain")).click()
 
@@ -281,6 +284,12 @@ class PagesE2ETest {
 
         private val PAGE_ID = Regex("/services/pages/([0-9a-f-]{36})")
 
+        /** Where the journey registers its custom domain: `.test` is reserved (RFC 2606) and outside the root domain. */
+        private const val CUSTOM_DOMAIN_ZONE = "blcks-e2e.test"
+
+        /** A field by its whole label: a substring would also match the label of the field's help toggle. */
+        private val EXACT_LABEL: Page.GetByLabelOptions = Page.GetByLabelOptions().setExact(true)
+
         /** The deploy dialog's submit button, whose label carries the version it deploys. */
         private val DEPLOY_SUBMIT: Pattern = Pattern.compile("^Deploy version ")
 
@@ -302,7 +311,11 @@ class PagesE2ETest {
         fun launch() {
             playwright = Playwright.create()
             // the served hosts have no dns; caddy answers them on the loopback address
-            browser = launchChromium(playwright, "--host-resolver-rules=MAP *.$ROOT_DOMAIN 127.0.0.1")
+            browser =
+                launchChromium(
+                    playwright,
+                    "--host-resolver-rules=MAP *.$ROOT_DOMAIN 127.0.0.1, MAP *.$CUSTOM_DOMAIN_ZONE 127.0.0.1",
+                )
         }
 
         @AfterAll

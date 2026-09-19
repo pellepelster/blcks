@@ -15,7 +15,9 @@ test.describe('I18n story', () => {
     const story = page.locator('[data-story="subtitles"]');
 
     await expect(story.getByText('Select a service and an environment')).toBeVisible();
-    await expect(story.getByText('This domain points at one service in one environment.')).toBeVisible();
+    await expect(
+      story.getByText('This domain points at one service in one environment.'),
+    ).toBeVisible();
     await expect(story.getByText('Select the service type you want to create.')).toBeVisible();
 
     await story.screenshot({ path: 'e2e/__screenshots__/i18n-subtitles-en.png' });
@@ -27,8 +29,10 @@ test.describe('I18n story', () => {
     await page.locator('[data-locale="de"]').click();
 
     const story = page.locator('[data-story="subtitles"]');
-    await expect(story.getByText('Wählen Sie einen Service und eine Umgebung aus')).toBeVisible();
-    await expect(story.getByText('Diese Domain verweist auf einen Service in einer Umgebung.')).toBeVisible();
+    await expect(story.getByText('Wählen Sie einen Service und ein Environment aus')).toBeVisible();
+    await expect(
+      story.getByText('Diese Domain verweist auf einen Service in einem Environment.'),
+    ).toBeVisible();
     await expect(story.getByText('Wählen Sie den Service-Typ aus')).toBeVisible();
     await expect(page.locator('[data-active-locale]')).toHaveText('de');
 
