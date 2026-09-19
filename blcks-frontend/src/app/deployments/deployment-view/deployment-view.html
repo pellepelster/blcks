@@ -37,6 +37,10 @@
         [health]="d.health"
       >
         <blcks-overview-field
+          [label]="t().common.column.type"
+          [value]="d.service.type | serviceTypeLabel"
+        />
+        <blcks-overview-field
           [label]="t().common.column.environment"
           [value]="d.environment.name"
         />

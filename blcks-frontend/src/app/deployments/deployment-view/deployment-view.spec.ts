@@ -111,6 +111,8 @@ describe('DeploymentView', () => {
     );
     // the version is a detail, so the panel names it
     expect(el.querySelector('blcks-entity-overview-panel')?.textContent).toContain('3');
+    // and so is the type, as a reader knows it
+    expect(el.querySelector('blcks-entity-overview-panel')?.textContent).toContain('Java Spring');
     expect(el.textContent).toContain('default');
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(

@@ -7,6 +7,7 @@ import {
   EntityOverviewPanel,
   OverviewField,
   RequestState,
+  ServiceTypeLabelPipe,
   TabNav,
   usePageTitle,
 } from '../../shared';
@@ -33,6 +34,7 @@ import { DEPLOYMENT_TABS_OF_EVERY_TYPE, deploymentTabsFor } from '../deployment-
     DeploymentDelete,
     RequestState,
     TabNav,
+    ServiceTypeLabelPipe,
   ],
   templateUrl: './deployment-view.html',
   // the tabs render in this component's outlet, so they read the deployment it loaded
