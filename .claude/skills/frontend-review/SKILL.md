@@ -1,8 +1,7 @@
 ---
 name: frontend-review
-description: Review the blcks Angular
+description: Review the blcks Angular console for consistency with FRONTEND.md.
 ---
-Geben
 # frontend-review
 
 A read-only review of `blcks-frontend/src/app`. Report findings. Change code only when the user

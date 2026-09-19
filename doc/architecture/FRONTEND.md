@@ -104,6 +104,7 @@ every screen it appears on.
 | ----------------------- | --------------------------------------------------------------------------------- |
 | `btn-primary`           | the one action a screen is for: a view's edit, a form's submit, a list page's `+ Create` |
 | `btn-outline-secondary` | every other action standing beside it: a tab's own action, an embedded list's `+ Create` |
+| `btn-outline-primary`   | an add-row `+ Add`, and an option tile of a picker                                |
 | `btn-outline-danger`    | an action that destroys something, and the remove button of a form row           |
 | `btn-link`              | an exit: the `× Cancel` of a create page, a back link                            |
 

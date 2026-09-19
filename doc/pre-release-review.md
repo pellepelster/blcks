@@ -268,15 +268,3 @@ The paths are below `blcks-controller/src/main/kotlin/de/solidblocks/cloud`.
 
 No PII was found in a message or in an activity log line.
 
-## Documents that are behind the code
-
-- **`.claude/skills/frontend-review/SKILL.md`** has the stray line "Geben" and a description that is
-  cut short.
-  **Fix:** delete the line; description "Review the blcks Angular console for consistency with
-  FRONTEND.md."
-- **FRONTEND.md does not list `btn-outline-primary`**, which the add-row buttons and the server type
-  picker use.
-  **Fix:** a row in the button table: "`btn-outline-primary` | an add-row `+ Add` and an option tile
-  of a picker".
-- **`domains/domain-list-overview` and `servers/server-list-overview` are used nowhere.**
-  **Fix:** delete both.
