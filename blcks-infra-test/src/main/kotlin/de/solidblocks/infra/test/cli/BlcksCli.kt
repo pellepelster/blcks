@@ -3,6 +3,7 @@ package de.solidblocks.infra.test.cli
 import de.solidblocks.utils.runProcess
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
@@ -31,30 +32,40 @@ object BlcksCli {
     /** The installation every run reaches; see [LOCAL_PORT]. */
     const val ENVIRONMENT = "local"
 
+    // set after the first build in this jvm; later callers reuse that binary
+    private var built: Path? = null
+
     /**
-     * The built binary, building it first when it is not there. An existing build is used as it is
-     * - delete `blcks-cli/build` to force a new one.
+     * The binary built from the current source. The first call in a JVM always runs `go build`,
+     * so a test never drives a binary left from older source; the go build cache keeps this fast
+     * when nothing changed.
      *
      * The generated API client is not in git, so `mise run dev:generate` has to have run once.
      */
     @Synchronized
     fun ensureBuilt(): Path {
+        built?.let { return it }
+
         val cliDir = cliDir()
         val binary = cliDir.resolve("build/blcks-cli")
-
-        if (!Files.exists(binary)) {
-            check(Files.isDirectory(cliDir.resolve("internal/api"))) {
-                "the cli's generated api client is missing, run `mise run dev:generate` first"
-            }
-
-            // go locks nothing of its own here, so two test jvms building at once would race on
-            // the output file; the lock is this object's, which is why the build is synchronized
-            val result = runProcess(listOf("go", "build", "-o", "build/blcks-cli", "."), directory = cliDir.toFile())
-            check(result.exitCode == 0) { "building the cli in $cliDir failed (exit ${result.exitCode})" }
+        check(Files.isDirectory(cliDir.resolve("internal/api"))) {
+            "the cli's generated api client is missing, run `mise run dev:generate` first"
         }
 
-        check(Files.exists(binary)) { "expected the cli at $binary" }
-        return binary
+        // Test JVMs in other forks can run the binary while this one builds, and the lock here is
+        // per JVM only. So build to a file of its own and rename it into place: a running binary
+        // keeps its old inode, and no fork sees a half-written file.
+        Files.createDirectories(binary.parent)
+        val tmp = Files.createTempFile(binary.parent, "blcks-cli-", ".tmp")
+        try {
+            val result = runProcess(listOf("go", "build", "-o", tmp.toString(), "."), directory = cliDir.toFile())
+            check(result.exitCode == 0) { "building the cli in $cliDir failed (exit ${result.exitCode})" }
+            Files.move(tmp, binary, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(tmp)
+        }
+
+        return binary.also { built = it }
     }
 
     // tests run with the module directory as their working directory, so the cli is found by
