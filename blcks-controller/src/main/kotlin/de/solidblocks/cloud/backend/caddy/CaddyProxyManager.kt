@@ -301,7 +301,8 @@ class CaddyProxyManager(
                     path(*KEYCLOAK_ADMIN_PATHS)
                     logField(SCOPE_FIELD, PLATFORM_SCOPE)
                     strictTransportSecurity()
-                    respond(FORBIDDEN)
+                    // an error rather than a response, so the forbidden page below answers it
+                    error(FORBIDDEN)
                     terminal()
                 }
 
@@ -393,12 +394,26 @@ class CaddyProxyManager(
                 }
 
                 // an unreachable upstream surfaces as a proxy error and gets the maintenance
-                // page; other statuses keep caddy's default handling
+                // page; a missing file and a refused path get a themed page of their own. A
+                // response an upstream wrote, such as an api 404, is not an error and passes as it
+                // is; other statuses keep caddy's default handling
                 errors {
                     route {
                         expression("{http.error.status_code} in [502, 503, 504]")
                         rewrite("/maintenance.html")
                         fileServer(root = errorPagesRoot, statusCode = 503)
+                        terminal()
+                    }
+                    route {
+                        expression("{http.error.status_code} == $NOT_FOUND")
+                        rewrite("/not-found.html")
+                        fileServer(root = errorPagesRoot, statusCode = NOT_FOUND)
+                        terminal()
+                    }
+                    route {
+                        expression("{http.error.status_code} == $FORBIDDEN")
+                        rewrite("/forbidden.html")
+                        fileServer(root = errorPagesRoot, statusCode = FORBIDDEN)
                         terminal()
                     }
                 }
@@ -476,6 +491,7 @@ class CaddyProxyManager(
 
         /** Refused rather than 404: the path exists, and this says it is not served here. */
         const val FORBIDDEN = 403
+        const val NOT_FOUND = 404
 
         /**
          * The paths of keycloak's administrative surface, refused on the idp host: the admin

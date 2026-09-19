@@ -4,6 +4,7 @@ import de.solidblocks.caddy.model.CaddyActiveHealthCheck
 import de.solidblocks.caddy.model.CaddyApps
 import de.solidblocks.caddy.model.CaddyAutomaticHttps
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.caddy.model.CaddyError
 import de.solidblocks.caddy.model.CaddyErrorRoutes
 import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyHandler
@@ -251,6 +252,17 @@ class CaddyRouteBuilder {
         body: String? = null,
     ) {
         handlers.add(CaddyStaticResponse(statusCode = statusCode, body = body))
+    }
+
+    /**
+     * Fails the request with [statusCode], so the error routes of the server answer it, for
+     * example with a themed page. A [respond] is written as it is and never reaches them.
+     */
+    fun error(
+        statusCode: Int,
+        message: String? = null,
+    ) {
+        handlers.add(CaddyError(statusCode = statusCode, error = message))
     }
 
     /**

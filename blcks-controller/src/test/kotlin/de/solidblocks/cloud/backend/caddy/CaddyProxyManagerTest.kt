@@ -17,12 +17,14 @@ import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
 import de.solidblocks.caddy.CaddyManager
 import de.solidblocks.caddy.model.CaddyConfig
+import de.solidblocks.caddy.model.CaddyError
 import de.solidblocks.caddy.model.CaddyFileServer
 import de.solidblocks.caddy.model.CaddyHeaders
 import de.solidblocks.caddy.model.CaddyLogAppend
 import de.solidblocks.caddy.model.CaddyReverseProxy
 import de.solidblocks.caddy.model.CaddyRewrite
 import de.solidblocks.caddy.model.CaddyRoute
+import de.solidblocks.caddy.model.CaddyServer
 import de.solidblocks.caddy.model.CaddyStaticResponse
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager.Page
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -198,8 +200,9 @@ class CaddyProxyManagerTest {
         route.match!!.single().path shouldBe
             listOf("/admin", "/admin/*", "/realms/master", "/realms/master/*")
 
-        val response = route.handle.filterIsInstance<CaddyStaticResponse>().single()
-        response.statusCode shouldBe CaddyProxyManager.FORBIDDEN
+        // an error rather than a response, so the themed forbidden page answers it
+        val error = route.handle.filterIsInstance<CaddyError>().single()
+        error.statusCode shouldBe CaddyProxyManager.FORBIDDEN
 
         // nothing may reach the proxy behind it
         route.terminal shouldBe true
@@ -356,19 +359,39 @@ class CaddyProxyManagerTest {
         check.expectStatus shouldBe 200
     }
 
+    private fun errorRoute(
+        server: CaddyServer,
+        expression: String,
+    ) = server.errors
+        .shouldNotBeNull()
+        .routes
+        .single { it.match?.singleOrNull()?.expression == expression }
+
+    /** A missing file and a refused path answer with a themed page, not an empty body. */
+    @Test
+    fun `a 404 and a 403 serve their themed pages with their own status`() {
+        val server = routes(emptyList())
+
+        listOf(
+            Triple("{http.error.status_code} == 404", "/not-found.html", 404),
+            Triple("{http.error.status_code} == 403", "/forbidden.html", 403),
+        ).forEach { (expression, page, status) ->
+            val route = errorRoute(server, expression)
+            route.handle
+                .filterIsInstance<CaddyRewrite>()
+                .single()
+                .uri shouldBe page
+            val fileServer = route.handle.filterIsInstance<CaddyFileServer>().single()
+            fileServer.root shouldBe "/srv/error-pages"
+            fileServer.statusCode shouldBe status
+        }
+    }
+
     @Test
     fun `proxy errors serve the maintenance page with a 503`() {
         val server = routes(emptyList())
 
-        val errorRoute =
-            server.errors
-                .shouldNotBeNull()
-                .routes
-                .single()
-        errorRoute.match
-            .shouldNotBeNull()
-            .single()
-            .expression shouldBe "{http.error.status_code} in [502, 503, 504]"
+        val errorRoute = errorRoute(server, "{http.error.status_code} in [502, 503, 504]")
 
         errorRoute.handle
             .filterIsInstance<CaddyRewrite>()

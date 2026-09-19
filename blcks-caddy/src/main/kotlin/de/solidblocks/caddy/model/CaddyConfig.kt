@@ -110,6 +110,7 @@ data class CaddyMatch(
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "handler")
 @JsonSubTypes(
     JsonSubTypes.Type(CaddyStaticResponse::class, name = "static_response"),
+    JsonSubTypes.Type(CaddyError::class, name = "error"),
     JsonSubTypes.Type(CaddyFileServer::class, name = "file_server"),
     JsonSubTypes.Type(CaddyReverseProxy::class, name = "reverse_proxy"),
     JsonSubTypes.Type(CaddySubroute::class, name = "subroute"),
@@ -162,6 +163,17 @@ data class CaddyStaticResponse(
     val statusCode: Int? = null,
     val body: String? = null,
     val headers: Map<String, List<String>>? = null,
+) : CaddyHandler()
+
+/**
+ * Answers with an error of [statusCode], which the error routes of the server then handle - unlike
+ * a static response, which is written as it is. [error] is the message the error carries.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class CaddyError(
+    @JsonProperty("status_code")
+    val statusCode: Int,
+    val error: String? = null,
 ) : CaddyHandler()
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

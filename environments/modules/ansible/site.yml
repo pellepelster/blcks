@@ -160,17 +160,22 @@
       register: tenants_ownership
       changed_when: tenants_ownership.stdout | length > 0
 
-    # Self-contained page (styles and fonts inlined) from the theme module,
-    # served for everything until the controller pushes real sites.
-    - name: Install the maintenance page
+    # Self-contained pages (styles and fonts inlined) from the theme module: the maintenance
+    # page, served for everything until the controller pushes real sites and for an upstream that
+    # does not answer, and the themed 404 and 403 pages of the error routes.
+    - name: Install the error pages
       become: true
       notify: Restart caddy
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../../blcks-theme/error-pages/maintenance.html"
-        dest: "{{ caddy_dir }}/error-pages/maintenance.html"
+        src: "{{ playbook_dir }}/../../../blcks-theme/error-pages/{{ item }}"
+        dest: "{{ caddy_dir }}/error-pages/{{ item }}"
         owner: root
         group: root
         mode: "0644"
+      loop:
+        - maintenance.html
+        - not-found.html
+        - forbidden.html
 
     - name: Install the caddy configuration
       become: true
