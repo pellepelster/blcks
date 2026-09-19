@@ -134,7 +134,7 @@ describe('ServiceWizard', () => {
     );
     el.querySelector<HTMLButtonElement>('.type-card')?.click();
     fixture.detectChanges();
-    expect(el.querySelector('blcks-wizard-step h3')?.textContent).toBe('Allgemein');
+    expect(el.querySelector('blcks-wizard-step h2')?.textContent).toBe('Allgemein');
   });
 
   // each type is created through its own endpoint, so a type without a registered
