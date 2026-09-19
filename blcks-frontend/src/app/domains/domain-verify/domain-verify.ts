@@ -14,53 +14,51 @@ import { CopyButton, HealthColorPipe, HealthLabelPipe, loaded, RequestState } fr
   selector: 'blcks-domain-verify',
   imports: [CopyButton, HealthColorPipe, HealthLabelPipe, RequestState],
   template: `
-    <div class="page">
+    <div class="page page-full">
       <blcks-request-state
         [loading]="verification.loading()"
         [error]="verification.error()"
         [errorText]="t().domains.verify.errorText"
       >
         @if (verification.value(); as v) {
-          <div class="card">
-            <div class="card-body">
-              <div class="label-mono">{{ t().domains.verify.title }}</div>
-
-              <p class="text-muted small mt-3 mb-2">{{ t().domains.verify.hint }}</p>
-              <table class="table align-middle mb-0">
-                <thead>
+          <div class="label-mono">{{ t().domains.verify.title }}</div>
+          <p class="text-muted small mt-2 mb-3">{{ t().domains.verify.hint }}</p>
+          <!-- the same table as every list: a card around it, headings as labels -->
+          <div class="card overflow-hidden">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col" class="label-mono">{{ t().common.column.type }}</th>
+                  <th scope="col" class="label-mono">{{ t().common.column.value }}</th>
+                  <th scope="col" class="label-mono">{{ t().domains.verify.found }}</th>
+                  <th scope="col" class="label-mono">{{ t().common.column.status }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (entry of v.entries; track entry.type + entry.expectedValue) {
                   <tr>
-                    <th>{{ t().common.column.type }}</th>
-                    <th>{{ t().common.column.value }}</th>
-                    <th>{{ t().domains.verify.found }}</th>
-                    <th>{{ t().common.column.status }}</th>
+                    <td class="font-mono">{{ entry.type }}</td>
+                    <td>
+                      <span class="font-mono fw-semibold" #value>{{ entry.expectedValue }}</span>
+                      <blcks-copy-button
+                        class="ms-2"
+                        [text]="entry.expectedValue"
+                        [selectTarget]="value"
+                        [label]="copyLabel(entry.type)"
+                      />
+                    </td>
+                    <td class="font-mono">
+                      {{ entry.actualValues.length ? entry.actualValues.join(', ') : '-' }}
+                    </td>
+                    <td>
+                      <span class="font-mono fw-semibold" [class]="entry.health | healthColor">{{
+                        entry.health | healthLabel
+                      }}</span>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  @for (entry of v.entries; track entry.type + entry.expectedValue) {
-                    <tr>
-                      <td class="font-mono">{{ entry.type }}</td>
-                      <td>
-                        <span class="font-mono fw-semibold" #value>{{ entry.expectedValue }}</span>
-                        <blcks-copy-button
-                          class="ms-2"
-                          [text]="entry.expectedValue"
-                          [selectTarget]="value"
-                          [label]="copyLabel(entry.type)"
-                        />
-                      </td>
-                      <td class="font-mono">
-                        {{ entry.actualValues.length ? entry.actualValues.join(', ') : '-' }}
-                      </td>
-                      <td>
-                        <span class="font-mono fw-semibold" [class]="entry.health | healthColor">{{
-                          entry.health | healthLabel
-                        }}</span>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+                }
+              </tbody>
+            </table>
           </div>
         }
       </blcks-request-state>

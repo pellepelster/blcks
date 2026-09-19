@@ -217,8 +217,8 @@ describe('ServiceDeploy', () => {
     const select = el.querySelector('select') as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
       'Select a server type',
-      'cx22 · 2 vCPU · 4 GB',
-      'cx32 · 4 vCPU · 8 GB',
+      'cx22 · 2 vCPUs · 4 GB',
+      'cx32 · 4 vCPUs · 8 GB',
       'small · 1 vCPU · 2 GB',
     ]);
 

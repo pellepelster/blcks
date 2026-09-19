@@ -14,26 +14,9 @@
   right: 1.25rem;
 }
 
-/* The logo and the name, as the login page shows them. */
+/* The logo and the name (blcks-brand), with room to the cards below. */
 .landing-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
   padding: 24px 28px 2rem;
-}
-
-/* Pixel art: scaled up without smoothing, as on the maintenance page. */
-.landing-logo {
-  width: 97px;
-  height: auto;
-  image-rendering: pixelated;
-}
-
-.landing-name {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
 }
 
 .landing-cards {

@@ -1,4 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+
+import { Translations } from '../../i18n';
 
 import { FailedImages } from '../failed-images';
 import { formatDisk, formatMemory } from '../format';
@@ -38,7 +40,15 @@ export class ServerTypePicker {
 
   readonly serverTypeSelected = output<ServerTypeOption>();
 
+  private readonly translations = inject(Translations);
+
+  /** The logo stands beside the provider's name, so its alt text is empty rather than a repeat. */
   protected readonly logos = new FailedImages();
+
+  /** "2 vCPUs", counted in the catalog of the reader's language. */
+  protected vcpus(count: number): string {
+    return this.translations.plural(this.translations.messages().common.vcpus, count);
+  }
 
   protected readonly formatMemory = formatMemory;
   protected readonly formatDisk = formatDisk;

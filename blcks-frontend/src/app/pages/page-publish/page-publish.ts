@@ -24,7 +24,7 @@ interface PublishVariant {
   selector: 'blcks-page-publish',
   imports: [PageHugoDeploymentHint, EnvironmentScope],
   template: `
-    <div class="page">
+    <div class="page page-full">
       @if (store.view.loading()) {
         <p class="text-muted">{{ t().common.loading }}</p>
       } @else if (store.view.error()) {

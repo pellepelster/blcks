@@ -16,11 +16,7 @@
               @if (logos.has(config.type)) {
                 <span class="type-monogram font-mono">{{ monogram(config.type) }}</span>
               } @else {
-                <img
-                  [src]="logoUrl(config.type)"
-                  [alt]="(config.type | serviceTypeLabel) + ' logo'"
-                  (error)="logos.add(config.type)"
-                />
+                <img [src]="logoUrl(config.type)" alt="" (error)="logos.add(config.type)" />
               }
             </div>
             <span class="type-text">

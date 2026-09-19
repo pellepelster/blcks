@@ -19,7 +19,7 @@ import { DeploymentStore } from '../deployment-store';
   selector: 'blcks-deployment-publish-tab',
   imports: [PageHugoDeploymentHint, RequestState],
   template: `
-    <div class="page">
+    <div class="page page-full">
       <blcks-request-state
         [loading]="loading()"
         [error]="loadError()"

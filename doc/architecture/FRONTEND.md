@@ -348,6 +348,7 @@ the bundle, because the console carries no inline script. No user data goes to T
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | a row's name is one link          | `<a class="font-mono fw-semibold text-decoration-none">` in a plain `<td>`, in every list and every overview section          |
 | an empty value                    | renders as `-`, everywhere                                                                                                    |
+| a tab is as wide as its view      | every view shell and every tab is `page page-full`; only a standalone page, such as the CLI page, stays `page`               |
 | a create page has one cancel      | `× Cancel` in the page header, the way the wizards and the editor have it; nothing beside the submit button                   |
 | creating lands on the created     | the domain, the environment, the service and the deployment each open the entity they made - the rule the editor's save follows |
 | a chooser is a step to go back to | the service wizard's cancel drops the chosen type and shows the type chooser again; only the chooser's own cancel leaves      |

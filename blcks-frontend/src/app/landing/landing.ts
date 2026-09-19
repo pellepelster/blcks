@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { Auth } from '../auth/auth';
 import { LocaleSwitcher, Translations } from '../i18n';
+import { Brand } from '../shared/brand/brand';
 
 /**
  * Anonymous landing page at `/`: offers registration and login. Authenticated
@@ -10,7 +11,7 @@ import { LocaleSwitcher, Translations } from '../i18n';
  */
 @Component({
   selector: 'blcks-landing',
-  imports: [RouterLink, LocaleSwitcher],
+  imports: [RouterLink, LocaleSwitcher, Brand],
   templateUrl: './landing.html',
   styleUrl: './landing.css',
 })

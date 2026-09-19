@@ -6,7 +6,7 @@
           <img
             class="provider-logo"
             [src]="logoUrl(group.providerType)"
-            [alt]="group.providerType + ' logo'"
+            alt=""
             (error)="logos.add(group.providerType)"
           />
         }
@@ -25,7 +25,7 @@
           >
             <span class="font-mono fw-semibold d-block">{{ serverType.name }}</span>
             <span class="label-mono text-secondary">
-              {{ serverType.cpus }} vCPU · {{ formatMemory(serverType.memory) }} ·
+              {{ vcpus(serverType.cpus) }} · {{ formatMemory(serverType.memory) }} ·
               {{ formatDisk(serverType) }}
             </span>
           </button>

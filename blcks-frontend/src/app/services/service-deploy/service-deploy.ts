@@ -258,6 +258,7 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
   }
 
   protected serverTypeLabel(serverType: ServerTypeResponse): string {
-    return `${serverType.name} · ${serverType.cpus} vCPU · ${formatMemory(serverType.memory)}`;
+    const vcpus = this.translations.plural(this.t().common.vcpus, serverType.cpus);
+    return `${serverType.name} · ${vcpus} · ${formatMemory(serverType.memory)}`;
   }
 }

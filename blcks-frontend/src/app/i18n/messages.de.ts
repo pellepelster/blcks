@@ -114,6 +114,7 @@ export const de: Messages = {
       failed: 'fehlgeschlagen',
       expired: 'abgelaufen',
     },
+    vcpus: plural({ one: '{count} vCPU', other: '{count} vCPUs' }),
     serviceTitle: '{type}-Service {name}',
     serviceListTitle: '{type}-Services',
     serviceType: {

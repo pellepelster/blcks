@@ -13,7 +13,7 @@ import { DomainStore } from '../domain-store';
   selector: 'blcks-domain-configuration',
   imports: [RequestState],
   template: `
-    <div class="page">
+    <div class="page page-full">
       <blcks-request-state
         [loading]="domain.loading()"
         [error]="domain.error()"

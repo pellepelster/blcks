@@ -27,7 +27,7 @@ import { pageEnvironments } from '../page-environments';
   selector: 'blcks-page-endpoints',
   imports: [EnvironmentScope, RequestState],
   template: `
-    <div class="page">
+    <div class="page page-full">
       <blcks-request-state
         [loading]="loading()"
         [error]="loadError()"

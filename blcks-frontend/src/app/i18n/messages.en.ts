@@ -147,6 +147,8 @@ export const en = {
      * What a service type is called where a reader sees it, keyed by the type, which stays the
      * canonical term in urls, routes and configuration. The navigation uses the same words.
      */
+    /** A count of virtual cpus, as a server type offers them. */
+    vcpus: plural({ one: '{count} vCPU', other: '{count} vCPUs' }),
     /** The heading of a service view and of its older versions; see `serviceTitle`. */
     serviceTitle: '{type} service {name}',
     /** The heading of a type's own list; see `serviceListTitle`. */

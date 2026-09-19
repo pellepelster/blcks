@@ -1,4 +1,4 @@
-<div class="page pb-0">
+<div class="page page-full pb-0">
   <blcks-page-header [title]="title()" [subtitle]="t().javaSpring.version.subtitle">
     <div
       class="btn-group btn-group-sm"
@@ -44,11 +44,11 @@
 </div>
 
 @if (loadError()) {
-  <div class="page">
+  <div class="page page-full">
     <div class="alert alert-danger" role="alert">{{ t().javaSpring.version.errorText }}</div>
   </div>
 } @else if (notFound()) {
-  <div class="page">
+  <div class="page page-full">
     <div class="alert alert-danger" role="alert">{{ t().javaSpring.version.notFound }}</div>
   </div>
 } @else if (loadVersion(); as load) {

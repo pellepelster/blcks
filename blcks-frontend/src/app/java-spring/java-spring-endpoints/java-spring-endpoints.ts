@@ -24,7 +24,7 @@ import { RequestState } from '../../shared';
   selector: 'blcks-java-spring-endpoints',
   imports: [EnvironmentScope, RequestState],
   template: `
-    <div class="page">
+    <div class="page page-full">
       <blcks-request-state
         [loading]="loading()"
         [error]="loadError()"
