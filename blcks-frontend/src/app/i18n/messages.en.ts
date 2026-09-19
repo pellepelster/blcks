@@ -588,6 +588,13 @@ export const en = {
       noServerAssigned: 'This deployment runs without a server.',
       submit: 'Create deployment',
       failed: 'Could not create the deployment.',
+      /** What a step still needs, shown when Continue or Create is selected before it is done. */
+      required: {
+        service: 'Select a service to continue.',
+        version: 'Select a version to continue.',
+        environment: 'Select an environment to continue.',
+        serverType: 'Select a server type to continue.',
+      },
     },
   },
   domains: {

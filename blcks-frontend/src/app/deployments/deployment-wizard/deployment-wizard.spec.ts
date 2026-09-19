@@ -247,6 +247,43 @@ describe('DeploymentWizard', () => {
     expect(el.textContent).not.toContain('has no stored');
   });
 
+  /** Continue stays enabled and says what the step still needs (FRONTEND.md). */
+  it('says what is missing when Continue is selected before a service is chosen', () => {
+    const fixture = boot();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(primary(el).disabled).toBe(false);
+    primary(el).click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Select a service to continue.',
+    );
+    expect(el.textContent).toContain('Select a service');
+
+    // the choice clears the line
+    (el.querySelector('.option') as HTMLButtonElement).click();
+    httpTesting
+      .expectOne((req) => req.url.includes('/services/svc1/versions'))
+      .flush(pageOf([{ version: 0, timestamp: '2026-06-01T00:00:00Z' }]));
+    fixture.detectChanges();
+    expect(el.querySelector('p[role="alert"]')).toBeNull();
+  });
+
+  it('says what is missing and sends nothing when Create is selected without a server type', () => {
+    const fixture = boot();
+    const el = walkToServerStep(fixture);
+
+    expect(primary(el).disabled).toBe(false);
+    primary(el).click(); // create, with no server type chosen
+    fixture.detectChanges();
+
+    expect(el.querySelector('p[role="alert"]')?.textContent).toContain(
+      'Select a server type to continue.',
+    );
+    httpTesting.expectNone((req) => req.method === 'POST' && req.url.endsWith('/deployments'));
+  });
+
   it('walks service → version → environment → server and posts the deployment with the chosen server type', () => {
     const fixture = boot();
     const el = walkToServerStep(fixture);

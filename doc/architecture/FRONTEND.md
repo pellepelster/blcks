@@ -298,7 +298,7 @@ scripts are not loaded, so what those two do is what the reader gets.
 | the focus is kept           | the dialog takes the focus when it opens, keeps Tab inside itself, and hands the focus back when it closes                                   |
 | a menu answers to the keys  | the first entry is focused when the menu opens; the arrow keys, Home and End walk the entries, disabled ones skipped                         |
 | a withdrawn entry says why  | the reason stands in the entry as text, never in a `title` alone - a title reaches no touch screen                                           |
-| a step says what is missing | a wizard step that does not pass marks its controls touched on Continue; the button is not disabled without a word                           |
+| a step says what is missing | a wizard step that does not pass marks its controls touched on Continue, and so does an editor on Save; a step of choices names the choice it still needs; the button is not disabled without a word |
 
 ## Markdown pages: the welcome dialog, the tutorial and the imprint
 

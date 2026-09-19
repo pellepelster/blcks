@@ -18,12 +18,14 @@
       [stepIndex]="stepIndex()"
       [isFirst]="isFirst()"
       [isLast]="isLast()"
-      [canContinue]="stepValid()"
       (stepSelected)="goTo($event)"
       (next)="next()"
       (previous)="previous()"
     >
       <blcks-form-errors [errors]="errors()" [includeFieldErrors]="true" />
+      @if (showMissing()) {
+        <p class="invalid-feedback d-block mb-3" role="alert">{{ missingText() }}</p>
+      }
 
       @switch (stepIndex()) {
         @case (0) {
@@ -132,7 +134,7 @@
         submit
         type="button"
         class="btn btn-primary"
-        [disabled]="submitting() || !stepValid()"
+        [disabled]="submitting()"
         (click)="submit()"
       >
         {{ submitting() ? t().common.creating : t().deployments.wizard.submit }}

@@ -187,16 +187,16 @@ export class ServiceEditor implements DynamicFormModel, OnInit {
     return type ? ['/services', type, this.id] : ['/home'];
   });
 
-  /** The whole form has validation errors - guards the save. */
-  protected formInvalid(): boolean {
-    const form = this.form();
-    return !!form && form.invalid;
-  }
-
   protected submit(): void {
     const editor = this.editor();
     const form = this.form();
-    if (!editor || !form) {
+    if (!editor || !form || this.submitting()) {
+      return;
+    }
+    // A form that does not pass says so on its fields rather than greying Save: touched, every
+    // control shows its own message (FRONTEND.md, "a step says what is missing").
+    if (form.invalid) {
+      form.markAllAsTouched();
       return;
     }
 

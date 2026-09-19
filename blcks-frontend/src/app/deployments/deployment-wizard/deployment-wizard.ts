@@ -150,6 +150,32 @@ export class DeploymentWizard {
     }
   });
 
+  /**
+   * The step the reader tried to leave, with Continue or Create, before it was complete. The
+   * buttons stay enabled and say what is missing instead (FRONTEND.md, "a step says what is
+   * missing"); the line goes once the choice is made or another step is open.
+   */
+  private readonly attemptedStep = signal<number | null>(null);
+
+  protected readonly showMissing = computed(
+    () => this.attemptedStep() === this.stepIndex() && !this.stepValid(),
+  );
+
+  /** What the open step still needs, in the words of the step. */
+  protected readonly missingText = computed(() => {
+    const required = this.t().deployments.wizard.required;
+    switch (this.stepIndex()) {
+      case 0:
+        return required.service;
+      case 1:
+        return required.version;
+      case 2:
+        return required.environment;
+      default:
+        return required.serverType;
+    }
+  });
+
   protected readonly isFirst = this.nav.isFirst;
   protected readonly isLast = this.nav.isLast;
 
@@ -207,9 +233,11 @@ export class DeploymentWizard {
   }
 
   protected next(): void {
-    if (this.stepValid()) {
-      this.nav.next();
+    if (!this.stepValid()) {
+      this.attemptedStep.set(this.stepIndex());
+      return;
     }
+    this.nav.next();
   }
 
   protected previous(): void {
@@ -217,6 +245,10 @@ export class DeploymentWizard {
   }
 
   protected submit(): void {
+    if (!this.stepValid()) {
+      this.attemptedStep.set(this.stepIndex());
+      return;
+    }
     const service = this.selectedService();
     const environment = this.selectedEnvironment();
     if (!service || !environment || this.submitting()) {

@@ -520,6 +520,12 @@ export const de: Messages = {
       noServerAssigned: 'Dieses Deployment läuft ohne Server.',
       submit: 'Deployment erstellen',
       failed: 'Das Deployment konnte nicht erstellt werden.',
+      required: {
+        service: 'Wählen Sie einen Service aus, um fortzufahren.',
+        version: 'Wählen Sie eine Version aus, um fortzufahren.',
+        environment: 'Wählen Sie ein Environment aus, um fortzufahren.',
+        serverType: 'Wählen Sie einen Servertyp aus, um fortzufahren.',
+      },
     },
   },
   domains: {

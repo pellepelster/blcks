@@ -125,6 +125,48 @@ describe('ServiceEditor', () => {
     expect(navigate).toHaveBeenCalledWith(['/services', 'pages', '1']);
   });
 
+  /** Save stays enabled; a form that does not pass says so on its fields (FRONTEND.md). */
+  it('marks the fields and saves nothing when Save is selected on an invalid form', () => {
+    configure({ serviceType: 'pages' });
+    const service = { id: '1', name: 'my-site', type: 'pages' };
+    const save = vi.fn(() => of(service));
+    const fixture = TestBed.createComponent(ServiceEditor);
+    fixture.componentRef.setInput('load', () => of(service));
+    fixture.componentRef.setInput('save', save);
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'GET' && req.url.endsWith('/services/wizard/configuration'),
+      )
+      .flush([
+        {
+          ...PAGES_CONFIG,
+          editor: {
+            title: 'Pages',
+            sections: [
+              {
+                id: 'general',
+                type: 'vertical',
+                options: [{ type: 'text', attribute: 'contact', title: 'Contact', required: true }],
+              },
+            ],
+          },
+        },
+      ]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const button = el.querySelector<HTMLButtonElement>('.card-footer .btn-primary')!;
+    expect(button.disabled).toBe(false);
+    expect(el.textContent).not.toContain('This field is required.');
+
+    button.click();
+    fixture.detectChanges();
+
+    expect(save).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('This field is required.');
+  });
+
   it('leaves the editor for the same service when the edit is cancelled', () => {
     configure({ serviceType: 'pages' });
     const fixture = create({ id: '1', name: 'my-site', type: 'pages' });
