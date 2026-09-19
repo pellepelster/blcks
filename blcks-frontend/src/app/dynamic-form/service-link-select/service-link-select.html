@@ -52,9 +52,24 @@
       </ul>
     }
 
+    <button
+      type="button"
+      class="btn btn-outline-primary btn-sm"
+      [disabled]="candidates().length === 0"
+      (click)="openDialog()"
+    >
+      + {{ t().dynamicForm.serviceLink.add }}
+    </button>
+
+    <!-- an add-item form is the shared dialog (FRONTEND.md, "A dialog is the shared modal") -->
     @if (draft(); as draft) {
-      <div class="card mb-2" data-testid="link-dialog">
-        <div class="card-body">
+      <blcks-modal [title]="t().dynamicForm.serviceLink.add" (closed)="cancel()">
+        <div data-testid="link-dialog">
+          @if (linkMissing()) {
+            <p class="invalid-feedback d-block mb-3" role="alert">
+              {{ t().dynamicForm.serviceLink.required }}
+            </p>
+          }
           <label class="form-label" [for]="id">{{ t().common.column.service }}</label>
           <select
             [id]="id"
@@ -115,31 +130,17 @@
               <p class="text-muted mb-2">{{ t().common.loading }}</p>
             }
           }
-
-          <div class="d-flex gap-2">
-            <button
-              type="button"
-              class="btn btn-primary btn-sm"
-              [disabled]="!draft.service || draft.groups.length === 0"
-              (click)="confirm()"
-            >
-              {{ t().dynamicForm.serviceLink.confirm }}
-            </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cancel()">
-              {{ t().common.cancel }}
-            </button>
-          </div>
         </div>
-      </div>
-    } @else {
-      <button
-        type="button"
-        class="btn btn-outline-primary btn-sm"
-        [disabled]="candidates().length === 0"
-        (click)="openDialog()"
-      >
-        + {{ t().dynamicForm.serviceLink.add }}
-      </button>
+        <ng-container ngProjectAs="[footer]">
+          <button type="button" class="btn btn-secondary" (click)="cancel()">
+            {{ t().common.cancel }}
+          </button>
+          <!-- enabled: an incomplete choice says what it still needs (FRONTEND.md) -->
+          <button type="button" class="btn btn-primary" (click)="confirm()">
+            {{ t().dynamicForm.serviceLink.confirm }}
+          </button>
+        </ng-container>
+      </blcks-modal>
     }
   }
 </blcks-field-shell>

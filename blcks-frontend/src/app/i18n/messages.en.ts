@@ -1251,6 +1251,8 @@ export const en = {
       groupsFailed: 'Could not load the variables of this service.',
       secret: 'secret',
       confirm: 'Link',
+      /** Shown when Link is selected before the choice is complete. */
+      required: 'Select a service and at least one variable group.',
     },
   },
 };

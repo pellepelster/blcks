@@ -1249,6 +1249,7 @@ export const de: Messages = {
       groupsFailed: 'Die Variablen dieses Services konnten nicht geladen werden.',
       secret: 'geheim',
       confirm: 'Verlinken',
+      required: 'Wählen Sie einen Service und mindestens eine Variablengruppe aus.',
     },
   },
 };

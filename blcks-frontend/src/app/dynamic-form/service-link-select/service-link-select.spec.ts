@@ -157,9 +157,7 @@ describe('ServiceLinkSelect', () => {
     el.querySelector<HTMLButtonElement>('.btn-outline-primary')!.click();
     fixture.detectChanges();
     expect(options()).toEqual(['', 'db-2']);
-    el.querySelector<HTMLButtonElement>(
-      '[data-testid="link-dialog"] .btn-outline-secondary',
-    )!.click();
+    el.querySelector<HTMLButtonElement>('.modal-footer .btn-secondary')!.click();
     fixture.detectChanges();
 
     el.querySelector<HTMLButtonElement>('.btn-outline-danger')!.click();
@@ -196,6 +194,36 @@ describe('ServiceLinkSelect', () => {
     expect(host.control.value).toEqual([{ service: 'db-1', groups: ['admin'] }]);
     expect(host.control.dirty).toBe(true);
     expect(el.querySelector('[data-testid="link-dialog"]')).toBeNull();
+  });
+
+  /** Link stays enabled and says what the choice still needs (FRONTEND.md). */
+  it('says what is missing and adds nothing when Link is selected before a group is ticked', () => {
+    const fixture = render();
+    const host = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('.btn-outline-primary')!.click();
+    fixture.detectChanges();
+    const link = el.querySelector<HTMLButtonElement>('.modal-footer .btn-primary')!;
+    expect(link.disabled).toBe(false);
+
+    link.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="link-dialog"] [role="alert"]')?.textContent).toContain(
+      'Select a service and at least one variable group.',
+    );
+    expect(host.control.value ?? []).toEqual([]);
+
+    // a complete choice clears the line and links
+    const select = el.querySelector<HTMLSelectElement>('select')!;
+    select.value = 'db-1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    flushGroups('db-1');
+    fixture.detectChanges();
+    el.querySelectorAll<HTMLInputElement>('[data-testid="link-group"] input')[0].click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="link-dialog"] [role="alert"]')).toBeNull();
   });
 
   it('removes a link', () => {

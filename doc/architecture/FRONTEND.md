@@ -92,7 +92,8 @@ summary panel, or in a tab.
 | a tab's own controls                   | are not entity actions and stay in the tab: the metrics window picker, the log refresh button                                     |
 
 A version page follows the same rule. The list pages' `[pageAction]` slot is the list counterpart,
-one `+ Add` button in the same corner, and `[sectionAction]` is the embedded list's.
+one `+ Create` button in the same corner, and `[sectionAction]` is the embedded list's. Several
+embedded lists can share one screen, as on the home page, so a section's `+ Create` is outlined.
 
 ## A button's colour says what it is for
 
@@ -101,8 +102,8 @@ every screen it appears on.
 
 | Class                   | What it is for                                                                  |
 | ----------------------- | --------------------------------------------------------------------------------- |
-| `btn-primary`           | the one action a screen is for: a view's edit, a form's submit, a list's `+ Add` |
-| `btn-outline-secondary` | every other action standing beside it                                            |
+| `btn-primary`           | the one action a screen is for: a view's edit, a form's submit, a list page's `+ Create` |
+| `btn-outline-secondary` | every other action standing beside it: a tab's own action, an embedded list's `+ Create` |
 | `btn-outline-danger`    | an action that destroys something, and the remove button of a form row           |
 | `btn-link`              | an exit: the `× Cancel` of a create page, a back link                            |
 

@@ -223,7 +223,7 @@ describe('DeploymentExports', () => {
     expect(el.querySelector('tbody td:nth-child(2)')?.textContent).toContain('finished');
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
 
-    el.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="takeout-action"]')!.click();
     const create = httpTesting.expectOne((req) => req.method === 'POST');
     expect(create.request.body).toEqual({ deployment: STAGING_DEPLOYMENT });
   });
@@ -276,7 +276,7 @@ describe('DeploymentExports', () => {
     // the archives of a service that has since been undeployed stay downloadable, so
     // only the button goes
     expect(el.querySelector('.dropdown-toggle')).toBeNull();
-    expect(el.querySelector('.btn-primary')).toBeNull();
+    expect(el.querySelector('[data-testid="takeout-action"]')).toBeNull();
   });
 
   it('shows an error state when the exports cannot be loaded', () => {
@@ -332,7 +332,7 @@ describe('DeploymentExports', () => {
     const fixture = render(deploymentSource, () => flushList([]));
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.btn-primary')!
+      .querySelector<HTMLButtonElement>('[data-testid="takeout-action"]')!
       .click();
     httpTesting
       .expectOne((req) => req.method === 'POST')

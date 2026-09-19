@@ -9,7 +9,7 @@ import {
   ServicesControllerService,
 } from '../../api';
 import { Translations } from '../../i18n';
-import { ServiceTypeLabelPipe, WHOLE_LIST_PAGE_SIZE } from '../../shared';
+import { Modal, ServiceTypeLabelPipe, WHOLE_LIST_PAGE_SIZE } from '../../shared';
 import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 import { optionTitle } from '../wizard-form';
@@ -34,7 +34,7 @@ export interface ServiceLinkValue {
  */
 @Component({
   selector: 'blcks-service-link-select',
-  imports: [ReactiveFormsModule, FieldShell, ServiceTypeLabelPipe],
+  imports: [ReactiveFormsModule, FieldShell, Modal, ServiceTypeLabelPipe],
   templateUrl: './service-link-select.html',
 })
 export class ServiceLinkSelect implements OnInit {
@@ -60,6 +60,14 @@ export class ServiceLinkSelect implements OnInit {
 
   /** The add dialog's state, or null while it is closed. */
   protected readonly draft = signal<{ service: string; groups: string[] } | null>(null);
+
+  /** Link was selected before the choice was complete; the dialog then says what it needs. */
+  private readonly linkAttempted = signal(false);
+
+  protected readonly linkMissing = computed(() => {
+    const draft = this.draft();
+    return this.linkAttempted() && !!draft && (!draft.service || draft.groups.length === 0);
+  });
 
   /** Bumped on every write, so the links recompute off the control's non-signal value. */
   private readonly revision = signal(0);
@@ -130,10 +138,12 @@ export class ServiceLinkSelect implements OnInit {
   }
 
   protected openDialog(): void {
+    this.linkAttempted.set(false);
     this.draft.set({ service: '', groups: [] });
   }
 
   protected cancel(): void {
+    this.linkAttempted.set(false);
     this.draft.set(null);
   }
 
@@ -158,13 +168,18 @@ export class ServiceLinkSelect implements OnInit {
 
   protected confirm(): void {
     const draft = this.draft();
-    if (!draft || !draft.service || draft.groups.length === 0) {
+    if (!draft) {
+      return;
+    }
+    if (!draft.service || draft.groups.length === 0) {
+      this.linkAttempted.set(true);
       return;
     }
     // ticked groups in the order the target declares them, so the rows read like the dialog
     const order = (this.offered()[draft.service] ?? []).map((group) => group.id);
     const groups = order.filter((id) => draft.groups.includes(id));
     this.write([...this.links(), { service: draft.service, groups }]);
+    this.linkAttempted.set(false);
     this.draft.set(null);
   }
 

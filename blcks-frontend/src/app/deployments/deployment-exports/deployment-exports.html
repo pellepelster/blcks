@@ -10,7 +10,8 @@
           <div class="dropdown" #exportMenu>
             <button
               type="button"
-              class="btn btn-primary dropdown-toggle"
+              class="btn btn-sm btn-outline-secondary dropdown-toggle"
+              data-testid="takeout-action"
               aria-haspopup="true"
               [disabled]="submitting()"
               [attr.aria-expanded]="menuOpen()"
@@ -51,7 +52,8 @@
         } @else {
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn btn-sm btn-outline-secondary"
+            data-testid="takeout-action"
             [disabled]="submitting() || pending() || !hasTarget()"
             [title]="pending() ? t().services.exports.pendingHint : ''"
             (click)="create()"
