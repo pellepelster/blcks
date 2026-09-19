@@ -8,6 +8,8 @@
       Self-contained maintenance page for Caddy error handling: all styles and the
       IBM Plex Mono woff2 fonts (latin subset, from @fontsource/ibm-plex-mono) are
       inlined, so the page works with no other request while everything is down.
+      The one request it makes is the Tawk.to support chat, the same widget as the
+      console; the page reads the same without it.
 
       Design token values are duplicated verbatim from ../scss/_tokens.scss and the
       terminal/status components from ../scss/components.scss - this page
@@ -187,5 +189,23 @@
         <p class="muted">and will be back shortly<span class="cursor"></span></p>
       </div>
     </main>
+    <!--
+      The support chat, as the console loads it (blcks-frontend/src/app/chat): Tawk's embed
+      script with the ids of blcks-frontend/src/environments. Nothing about the visitor is
+      handed to Tawk. Inline, because an external file would itself be answered with this page
+      while the host is down.
+    -->
+    <script>
+      var Tawk_API = Tawk_API || {},
+        Tawk_LoadStart = new Date();
+      (function () {
+        var script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://embed.tawk.to/69ff194341a2fb1c35e31d43/1jo67lc9p';
+        script.charset = 'UTF-8';
+        script.setAttribute('crossorigin', '*');
+        document.head.appendChild(script);
+      })();
+    </script>
   </body>
 </html>
