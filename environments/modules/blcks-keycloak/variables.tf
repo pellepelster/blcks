@@ -4,6 +4,12 @@ variable "frontend_redirect_uris" {
   default     = ["http://localhost:4200/*"]
 }
 
+variable "console_url" {
+  description = "Address of the console. The login pages link back to it, such as the error page."
+  type        = string
+  default     = "http://localhost:4200"
+}
+
 variable "frontend_web_origins" {
   description = "Allowed web origins of the frontend client."
   type        = list(string)

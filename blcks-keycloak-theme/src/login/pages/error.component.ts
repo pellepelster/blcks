@@ -18,8 +18,8 @@ import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
 /**
  * Bootstrap-styled override of the `error.ftl` page - shown for expired or invalid
- * login-actions links. Mirrors Keycloakify's default component: the error summary with a
- * back-to-application link when the client provides one.
+ * login-actions links: the error summary, and always a way forward - back to the client when
+ * Keycloak knows one with a base URL, or else a link to the login.
  */
 @Component({
     selector: 'kc-error',

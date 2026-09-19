@@ -46,6 +46,7 @@ module "blcks-keycloak" {
 
   frontend_redirect_uris = ["https://console.${local.dns_zone}/*"]
   frontend_web_origins   = ["https://console.${local.dns_zone}"]
+  console_url            = "https://console.${local.dns_zone}"
 
   # realm mail through the environment's scaleway transactional email domain,
   # provisioned by the base stack's blcks-mail module (smtps port, so implicit tls)

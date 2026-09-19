@@ -150,6 +150,11 @@ resource "keycloak_openid_client" "frontend" {
   valid_post_logout_redirect_uris = var.frontend_redirect_uris
 
   web_origins = var.frontend_web_origins
+
+  # Where the login pages send a reader back to, such as the "Back to Solidblocks" button of the
+  # error page. Without it an error in a console login offered no way forward.
+  base_url = var.console_url
+  root_url = var.console_url
 }
 
 # Keycloak creates the public `admin-cli` client in each realm, with the password grant on.
