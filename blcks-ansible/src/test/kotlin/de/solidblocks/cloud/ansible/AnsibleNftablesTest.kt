@@ -224,6 +224,9 @@ class AnsibleNftablesTest {
             vm.sshPrivateKeyFile.absolutePathString(),
             "-o",
             "BatchMode=yes",
+            // Only the key given here, for the reason `ssh` in TestSupport gives.
+            "-o",
+            "IdentitiesOnly=yes",
             "-o",
             "StrictHostKeyChecking=no",
             "-o",
