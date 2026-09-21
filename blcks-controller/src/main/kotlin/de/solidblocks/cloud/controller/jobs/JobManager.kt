@@ -7,6 +7,7 @@ import de.solidblocks.cloud.backend.Constants.JOB_DATA_ENTITY_ID_KEY
 import de.solidblocks.cloud.backend.Constants.jobGroupName
 import de.solidblocks.cloud.backend.Constants.jobName
 import de.solidblocks.cloud.backend.Constants.triggerName
+import de.solidblocks.cloud.controller.utils.afterCommitOrNow
 import de.solidblocks.core.utils.isOpenApiProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
@@ -23,8 +24,6 @@ import org.quartz.TriggerKey
 import org.quartz.impl.matchers.GroupMatcher
 import org.springframework.core.env.Environment
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration
 import java.time.Instant
 import java.util.Date
@@ -38,39 +37,6 @@ class JobManager(
     private val jobsConfiguration: SolidblocksJobsConfiguration,
 ) {
     private val logger = KotlinLogging.logger {}
-
-    /**
-     * Runs [block] once the transaction of the caller commits, or at once when there is none to
-     * wait for.
-     *
-     * Both flags are read, and they are not the same question. A transaction can be active while
-     * its synchronizations are already gone: that is where an `afterCompletion` callback runs,
-     * after spring took the synchronizations away and before it clears the transaction itself.
-     * There is no commit left to wait for there, and registering another synchronization throws
-     * "Transaction synchronization is not active", so the block runs at once instead. That is what
-     * lets a rollback compensation schedule jobs - see `DeploymentService.create`.
-     */
-    private fun afterCommitOrNow(block: () -> Unit) {
-        if (TransactionSynchronizationManager.isActualTransactionActive() &&
-            TransactionSynchronizationManager.isSynchronizationActive()
-        ) {
-            TransactionSynchronizationManager.registerSynchronization(
-                object : TransactionSynchronization {
-                    // Must not throw: the transaction is committed, so an exception here would
-                    // report an operation that succeeded as failed.
-                    override fun afterCommit() {
-                        try {
-                            block()
-                        } catch (e: Exception) {
-                            logger.error(e) { "scheduling job after commit failed" }
-                        }
-                    }
-                },
-            )
-        } else {
-            block()
-        }
-    }
 
     /**
      * Re-creates the recurring jobs of everything that exists, for a service to call from
@@ -120,7 +86,7 @@ class JobManager(
         jobClazz: Class<out BaseEntityJob<T, ID>>,
         interval: Int,
     ) {
-        afterCommitOrNow {
+        afterCommitOrNow("scheduling the ${jobName(jobClazz)} of ${entity.logText()}") {
             val triggerKey = TriggerKey.triggerKey(jobName(jobClazz), jobGroupName(entity))
             if (scheduler.checkExists(triggerKey)) {
                 return@afterCommitOrNow
@@ -369,7 +335,7 @@ class JobManager(
         jobClazz: Class<out Job>,
         jobData: Map<String, String> = emptyMap(),
     ) {
-        afterCommitOrNow {
+        afterCommitOrNow("asking for the ${jobName(jobClazz)} of ${entity.logText()} now") {
             val trigger =
                 TriggerBuilder
                     .newTrigger()

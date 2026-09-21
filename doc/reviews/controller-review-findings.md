@@ -10,6 +10,9 @@ Each finding has a number, which is unique in this file and does not change. A
 finding that has a clear fix has a **Fix**. Remove an item when it is fixed, and
 do not give its number to a different finding.
 
+C15 is fixed: both callers now use `controller/utils/AfterCommit.kt`. Its number is not given to
+a different finding.
+
 The check of 2026-09-21 removed four findings that are fixed:
 `ServiceService.delete` now reads a `ServiceDeleteResult`, `createResourceGroup`
 reads the configuration one time, `TakeoutsController.create` takes a `UUID`,
@@ -113,9 +116,6 @@ Nothing in `src/main` calls these. Delete them, or give them their caller.
 
 ## Duplication
 
-- **C15** - `JobManager.afterCommitOrNow` and `PagesService.afterCommit` do the
-  same thing.
-  **Fix:** make one public helper, and call it from the two places.
 - **C16** - `ServicesController.status` and `TenantsController.status`, and
   their two response types. Four response types repeat the same eight entity
   fields.

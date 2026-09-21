@@ -25,6 +25,7 @@ import de.solidblocks.cloud.controller.services.pages.model.DomainAssignmentConf
 import de.solidblocks.cloud.controller.services.pages.model.PageBucket
 import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig
 import de.solidblocks.cloud.controller.services.pages.model.PagesServiceConfig.Companion.DOMAINS
+import de.solidblocks.cloud.controller.utils.afterCommitOrNow
 import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.resources.ResourcePermissions
@@ -40,8 +41,6 @@ import de.solidblocks.s3.storage.S3StorageBackend
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant
 
 data class PageCredentials(
@@ -241,29 +240,7 @@ class PagesService(
             .forEach { secretService.create(it, serviceEnvironment.id, RandomSecrets.urlSafeToken()) }
     }
 
-    private fun reconcileAfterCommit() = afterCommit("reconciling caddy") { caddyProxyManager.reconcile() }
-
-    /**
-     * Runs [action] once the surrounding transaction is committed, or at once without one. What it
-     * derives from the rows must not be read before they are there for everyone else.
-     */
-    private fun afterCommit(
-        what: String,
-        action: () -> Unit,
-    ) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            action()
-            return
-        }
-
-        TransactionSynchronizationManager.registerSynchronization(
-            object : TransactionSynchronization {
-                override fun afterCommit() {
-                    runCatching(action).onFailure { logger.error(it) { "$what after commit failed" } }
-                }
-            },
-        )
-    }
+    private fun reconcileAfterCommit() = afterCommitOrNow("reconciling caddy") { caddyProxyManager.reconcile() }
 
     override fun afterUpdate(
         service: ServiceEntity,
@@ -285,7 +262,7 @@ class PagesService(
         service: ServiceEntity,
         permissions: ResourcePermissions,
     ) {
-        afterCommit("forgetting the page buckets") { pageBucketResolver.forget() }
+        afterCommitOrNow("forgetting the page buckets") { pageBucketResolver.forget() }
         reconcileAfterCommit()
     }
 
