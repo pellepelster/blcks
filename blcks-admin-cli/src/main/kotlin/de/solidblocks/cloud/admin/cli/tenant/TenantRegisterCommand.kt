@@ -12,7 +12,7 @@ class TenantRegisterCommand :
     CliktCommand(name = "register", help = "Register a tenant and its initial user (skips the activation flow)") {
     private val context by requireObject<CliContext>()
 
-    private val name by option("--name", help = "Tenant / organization name").required()
+    private val name by option("--name", help = "Tenant name").required()
     private val email by option("--email", help = "Login email of the initial user").required()
     private val password by option("--password", help = "Password of the initial user").required()
 

@@ -63,5 +63,9 @@ data class DeploymentEntity(
      */
     override val isActive get() = supersededBy == null && deleted == null
 
-    override fun logText() = "deployment of ${service.name}/${environment.name}"
+    /**
+     * A deployment has no name, so it is named by the pair that holds it, in the same shape as
+     * [de.solidblocks.cloud.model.serviceenvironments.ServiceEnvironmentEntity] names that pair.
+     */
+    override fun logText() = "deployment of service '${service.name.name}' in environment '${environment.name.name}'"
 }

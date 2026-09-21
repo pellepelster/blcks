@@ -513,9 +513,9 @@ export const en = {
           terms: ['deployment', 'server'],
         }),
         metrics: help({
-          summary: 'Readings of this deployment, over a window of time.',
+          summary: 'Metrics of this deployment, over a window of time.',
           body: [
-            'A service on a server of its own shows the readings of that server: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Select the window at the top.',
+            'A service on a server of its own shows the metrics of that server: CPU, memory, disk and, for a Java service, the JVM. A website shows the traffic of the environment instead. Select the window at the top.',
             'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['deployment', 'server'],
@@ -1049,7 +1049,7 @@ export const en = {
         '30d': '30 days',
       },
       errorText: 'Could not load the metrics.',
-      noReadings: 'This server has reported no measurements yet.',
+      noReadings: 'This server has reported no metrics yet.',
       /** The rollouts made inside the window: a line across every chart. */
       markers: {
         /** Caption of the line on the chart. */
@@ -1175,9 +1175,9 @@ export const en = {
           terms: ['server', 'environment'],
         }),
         metrics: help({
-          summary: 'Readings of this service in the selected environment, over a window of time.',
+          summary: 'Metrics of this service in the selected environment, over a window of time.',
           body: [
-            'A service on a server of its own shows the readings of that server: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Select the environment and the window at the top.',
+            'A service on a server of its own shows the metrics of that server: CPU, memory, disk and, for a Java service, the JVM. A website shows its traffic instead. Select the environment and the window at the top.',
             'A dashed line across the charts marks a deployment made in the window. The row above the charts names each one and links to it.',
           ],
           terms: ['server', 'environment'],

@@ -463,8 +463,7 @@ class DeploymentService(
         activityLogService.log(
             deployment,
             ActivityLogSeverity.warning,
-            "delete requested for deployment of service '${deployment.service.name.name}' " +
-                "in ${deployment.environment.logText()}",
+            "delete requested for ${deployment.logText()}",
         )
 
         startDestroy(deployment)
@@ -551,7 +550,7 @@ class DeploymentService(
         activityLogService.log(
             deployment,
             ActivityLogSeverity.info,
-            "deployment of service '${deployment.service.name.name}' deleted from ${deployment.environment.logText()}",
+            "${deployment.logText()} deleted",
         )
 
         completion.servers.forEach { server ->

@@ -248,10 +248,13 @@ class LogTextTest {
         ENVIRONMENT_SERVER shouldBeAndPrint "server 'web-1'"
     }
 
-    /** A deployment has no name: the entity says what it is, the reference addresses it. */
+    /**
+     * A deployment has no name: the entity says what it is, the reference addresses it. It names
+     * the pair in the same shape as the pair names itself, so the two read alike in one log.
+     */
     @Test
     fun `DeploymentEntity names itself by its service and environment`() {
-        DEPLOYMENT shouldBeAndPrint "deployment of website/production"
+        DEPLOYMENT shouldBeAndPrint "deployment of service 'website' in environment 'production'"
     }
 
     /** Named after its two parents, which is the whole of what the pair is. */

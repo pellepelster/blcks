@@ -86,9 +86,10 @@ private fun recoveredHealthLoss(
  * What the platform writes when an entity is not answering its health check, and when it answers.
  *
  * The entity is whatever stands in front of the phrase, because `Entity.logText` is not one shape:
- * a server names itself `server 'web-1'` and a deployment `deployment of db-1/default`. A pattern
- * that asked for the quotes would pair the first and never the second, so a loss of a deployment
- * that was made good again would read as a failure. Anchored, so the capture is the whole name.
+ * a server names itself `server 'web-1'` and a deployment `deployment of service 'db-1' in
+ * environment 'default'`. A pattern anchored on one shape alone would miss the other, so a loss
+ * of a deployment that was made good again would read as a failure. Anchored, so the capture is
+ * the whole name.
  */
 private val HEALTH_LOST = Regex("""^(.+) health changed from \w+ to unhealthy$""")
 private val HEALTH_REGAINED = Regex("""^(.+) health changed from \w+ to healthy$""")

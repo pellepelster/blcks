@@ -603,7 +603,7 @@ class PostgresqlStandaloneService(
             name = "postgresql",
             port = PORT,
             title = "PostgreSQL",
-            description = "The port the instance listens on.    ",
+            description = "The port the instance listens on.",
         ),
     )
 

@@ -16,7 +16,7 @@ class TenantDeleteCommand :
     ) {
     private val context by requireObject<CliContext>()
 
-    private val name by option("--name", help = "Tenant / organization name").required()
+    private val name by option("--name", help = "Tenant name").required()
 
     override fun run() {
         callApi { context.api.admin.adminRequestTenantDeletion(name) }

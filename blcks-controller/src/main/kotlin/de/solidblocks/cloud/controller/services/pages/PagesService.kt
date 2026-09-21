@@ -69,7 +69,7 @@ class PagesService(
             attribute = DOMAINS,
             entity = "domains",
             title = "Domains",
-            description = "Custom domains serving this page, and the environment each is served in.",
+            description = "The domains serving this page, and the environment each is served in.",
         )
 
     override val frontendConfiguration =

@@ -226,11 +226,12 @@ class DeploymentServiceTest
             deleted.isActive shouldBe false
             // the environment is free again: a new deployment is a first one, not a supersede
             deploymentService.listActive(fixture.service, adminPermissions()).shouldBeEmpty()
+            val deletedLine = "${deleted.logText()} deleted"
             activityLogService
                 .logs(adminPermissions(), deployment.id)
                 .items
                 .map { it.line }
-                .count { "deleted from" in it } shouldBe 1
+                .count { it == deletedLine } shouldBe 1
 
             // a second run of the destroy after the first went through moves nothing
             deploymentService.markDeleted(deleted, emptyList())
@@ -239,7 +240,7 @@ class DeploymentServiceTest
                 .logs(adminPermissions(), deployment.id)
                 .items
                 .map { it.line }
-                .count { "deleted from" in it } shouldBe 1
+                .count { it == deletedLine } shouldBe 1
         }
 
         /**
