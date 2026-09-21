@@ -435,6 +435,18 @@ reads it.
 
 ## Parts of the system
 
+**Solidblocks** - The name of the product in the text that a tenant reads. Write
+**Solidblocks** in the console, in the CLI and on the website, and write **blcks**
+in the code, in the command names, in the configuration and in this documentation.
+The thing is the same thing, in the same way as **tenant** and **account**. Write
+the name with a capital S, and do not write *solidblocks* or *SolidBlocks*.
+
+**blcks** - The name of the product in the code. It is the word in the module
+names, the package names, the `blcks-cli` and `blcks-admin-cli` commands, the
+`BLCKS_` environment variables and the `blcks.cloud` collection. Do not show this
+word to a tenant, except as part of a name that a person types, such as
+`blcks-cli`.
+
 **console** - The Angular application that a tenant uses.
 
 **controller** - The Spring Boot application that holds the API, the model and
@@ -462,3 +474,4 @@ files; write **pages** for the service type that serves them.
 | connection       | endpoint    | An address at which a service is reached is an endpoint.|
 | bucket path      | blob path   | A file in the binary storage has a blob path.           |
 | workspace        | account     | A tenant reads "account"; the code writes "tenant".     |
+| solidblocks, SolidBlocks | Solidblocks | The product name a tenant reads is written Solidblocks. |

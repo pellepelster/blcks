@@ -205,7 +205,7 @@ export const en = {
       },
       serviceType: {
         title: 'Service type',
-        text: 'The kind of a service: Pages for static websites, Java Spring for Spring Boot applications, PostgreSQL for database instances. The type decides which features a service has.',
+        text: 'The kind of a service: Pages for static websites, Java Spring for Spring Boot applications, PostgreSQL for database services. The type decides which features a service has.',
       },
       link: {
         title: 'Link',
@@ -720,13 +720,13 @@ export const en = {
   postgresql: {
     list: {
       subtitle:
-        'Your PostgreSQL instances. Create one, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
-      errorText: 'Could not load the PostgreSQL instances.',
-      emptyText: 'No PostgreSQL instances yet. Create your first one.',
+        'Your PostgreSQL services. Create one, then deploy it into an environment. Solidblocks takes care of the server, the backups and the updates.',
+      errorText: 'Could not load the PostgreSQL services.',
+      emptyText: 'No PostgreSQL services yet. Create your first one.',
       action: 'Create service',
     },
     view: {
-      errorText: 'Could not load the PostgreSQL instance.',
+      errorText: 'Could not load the PostgreSQL service.',
     },
     backups: {
       errorText: 'Could not load the backups.',
@@ -762,7 +762,7 @@ export const en = {
       host: 'Host',
       port: 'Port',
       database: 'Database',
-      user: 'User',
+      user: 'Database user',
       password: 'Password',
       jdbc: 'JDBC URL',
       copyPassword: 'the password',
@@ -983,13 +983,13 @@ export const en = {
     list: {
       title: 'Services',
       subtitle:
-        'A service describes what you want to run: an application, a static website or a PostgreSQL instance. It has no server and no address of its own yet. Create a service here, then deploy it into an environment to bring it online.',
+        'A service describes what you want to run: an application, a static website or a PostgreSQL service. It has no server and no address of its own yet. Create a service here, then deploy it into an environment to bring it online.',
       errorText: 'Could not load services.',
       emptyText: 'No services yet. Create your first one.',
       action: 'Create service',
     },
     listOverview: {
-      subtitle: 'what you run: applications, static websites and PostgreSQL instances',
+      subtitle: 'what you run: applications, static websites and PostgreSQL services',
       count: plural({ one: '{count} managed service', other: '{count} managed services' }),
     },
     wizard: {

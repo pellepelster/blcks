@@ -14,7 +14,7 @@ import (
 var domainTable = output.Table[api.DomainResponse]{
 	{Header: "name", Value: func(item api.DomainResponse) string { return item.Name }},
 	{Header: "resource id", Value: func(item api.DomainResponse) string { return item.ResourceId }},
-	{Header: "status", Value: func(item api.DomainResponse) string { return item.Status }},
+	{Header: "provisioner status", Value: func(item api.DomainResponse) string { return item.Status }},
 	{Header: "health", Value: func(item api.DomainResponse) string { return item.Health }},
 	{Header: "created", Value: func(item api.DomainResponse) string { return output.Time(item.Created) }},
 }
@@ -25,7 +25,7 @@ func domainFields(item *api.DomainResponse) []output.Field {
 		{Label: "name", Value: item.Name},
 		{Label: "resource id", Value: item.ResourceId},
 		{Label: "id", Value: item.Id},
-		{Label: "status", Value: item.Status},
+		{Label: "provisioner status", Value: item.Status},
 		{Label: "health", Value: item.Health},
 		{Label: "created", Value: output.Time(item.Created)},
 		{Label: "updated", Value: output.TimeOr(item.Updated)},

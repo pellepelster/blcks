@@ -22,7 +22,7 @@ var deploymentTable = output.Table[api.DeploymentResponse]{
 	{Header: "service", Value: func(item api.DeploymentResponse) string { return item.Service.Name }},
 	{Header: "environment", Value: func(item api.DeploymentResponse) string { return item.Environment.Name }},
 	{Header: "version", Value: func(item api.DeploymentResponse) string { return strconv.Itoa(int(item.Version)) }},
-	{Header: "status", Value: func(item api.DeploymentResponse) string { return item.Status }},
+	{Header: "provisioner status", Value: func(item api.DeploymentResponse) string { return item.Status }},
 	{Header: "health", Value: func(item api.DeploymentResponse) string { return item.Health }},
 	{Header: "server", Value: deploymentServer},
 	{Header: "created", Value: func(item api.DeploymentResponse) string { return output.Time(item.Created) }},
@@ -37,7 +37,7 @@ func deploymentFields(item *api.DeploymentResponse) []output.Field {
 		{Label: "service type", Value: item.Service.Type},
 		{Label: "environment", Value: item.Environment.Name},
 		{Label: "version", Value: strconv.Itoa(int(item.Version))},
-		{Label: "status", Value: item.Status},
+		{Label: "provisioner status", Value: item.Status},
 		{Label: "health", Value: item.Health},
 		{Label: "server", Value: deploymentServer(*item)},
 		{Label: "created", Value: output.Time(item.Created)},
@@ -86,8 +86,8 @@ func newDeploymentsCommand(opts *options) *cobra.Command {
 		Use:   "deployments",
 		Short: "Read the deployments of this account",
 		Long: "Reads the deployments: each is one version of one service in one environment,\n" +
-			"with the status of the server it went onto. `deployments get` is what says\n" +
-			"whether it is running.",
+			"with the provisioner status of the server it went onto. `deployments get` is\n" +
+			"what says whether it is running.",
 		Example: "  blcks-cli deployments list --active\n" +
 			"  blcks-cli deployments get --service-name app --environment default --format json",
 	}
@@ -163,9 +163,9 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 		Long: "Shows one deployment. A deployment has no name, so it is named either by its\n" +
 			"resource id, or by the service and the environment that holds it.\n" +
 			"\n" +
-			"The status and health fields say whether the deployment is running; after a\n" +
-			"`services deploy`, poll this until they do. Exit code 4 when there is no such\n" +
-			"deployment, service, environment or version.",
+			"The provisioner status and health fields say whether the deployment is running;\n" +
+			"after a `services deploy`, poll this until they do. Exit code 4 when there is no\n" +
+			"such deployment, service, environment or version.",
 		Example: "  blcks-cli deployments get --service-name app --environment default\n" +
 			"  blcks-cli deployments get --service-name app --environment default --version 3\n" +
 			"  blcks-cli deployments get --resource-id d4n8r2w6y1jf --format json | jq -r .status",

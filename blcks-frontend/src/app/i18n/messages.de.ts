@@ -157,11 +157,11 @@ export const de: Messages = {
       },
       service: {
         title: 'Service',
-        text: 'Eine Anwendung, eine statische Website, eine PostgreSQL-Instanz oder etwas anderes. Ein Service hat einen Typ und eine versionierte Konfiguration.',
+        text: 'Eine Anwendung, eine statische Website, ein PostgreSQL-Service oder etwas anderes. Ein Service hat einen Typ und eine versionierte Konfiguration.',
       },
       serviceType: {
         title: 'Service-Typ',
-        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbankinstanzen. Der Typ bestimmt, welche Funktionen wie z. B. Metriken und Logs ein Service hat.',
+        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbank-Services. Der Typ bestimmt, welche Funktionen wie z. B. Metriken und Logs ein Service hat.',
       },
       link: {
         title: 'Link',
@@ -649,13 +649,13 @@ export const de: Messages = {
   postgresql: {
     list: {
       subtitle:
-        'Ihre PostgreSQL-Instanzen. Erstellen Sie eine und rollen Sie sie dann in ein Environment aus. Solidblocks kümmert sich um den Server, die Backups und die Updates.',
-      errorText: 'Die PostgreSQL-Instanzen konnten nicht geladen werden.',
-      emptyText: 'Noch keine PostgreSQL-Instanzen. Erstellen Sie Ihre erste.',
+        'Ihre PostgreSQL-Services. Erstellen Sie einen und rollen Sie ihn dann in ein Environment aus. Solidblocks kümmert sich um den Server, die Backups und die Updates.',
+      errorText: 'Die PostgreSQL-Services konnten nicht geladen werden.',
+      emptyText: 'Noch keine PostgreSQL-Services. Erstellen Sie Ihren ersten.',
       action: 'Service erstellen',
     },
     view: {
-      errorText: 'Die PostgreSQL-Instanz konnte nicht geladen werden.',
+      errorText: 'Der PostgreSQL-Service konnte nicht geladen werden.',
     },
     backups: {
       errorText: 'Die Backups konnten nicht geladen werden.',
@@ -684,7 +684,7 @@ export const de: Messages = {
       host: 'Host',
       port: 'Port',
       database: 'Datenbank',
-      user: 'Benutzer',
+      user: 'Datenbankbenutzer',
       password: 'Passwort',
       jdbc: 'JDBC-URL',
       copyPassword: 'das Passwort',
@@ -895,13 +895,13 @@ export const de: Messages = {
     list: {
       title: 'Services',
       subtitle:
-        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder eine PostgreSQL-Instanz. Erstellen Sie hier einen Service und rollen Sie ihn dann in ein Environment aus, um ihn online zu bringen.',
+        'Ein Service beschreibt, was Sie betreiben wollen: eine Anwendung, eine statische Website oder ein PostgreSQL-Service. Erstellen Sie hier einen Service und rollen Sie ihn dann in ein Environment aus, um ihn online zu bringen.',
       errorText: 'Die Services konnten nicht geladen werden.',
       emptyText: 'Noch keine Services. Erstellen Sie Ihren ersten.',
       action: 'Service erstellen',
     },
     listOverview: {
-      subtitle: 'was Sie betreiben: Anwendungen, statische Websites und PostgreSQL-Instanzen',
+      subtitle: 'was Sie betreiben: Anwendungen, statische Websites und PostgreSQL-Services',
       count: plural({ one: '{count} verwalteter Service', other: '{count} verwaltete Services' }),
     },
     wizard: {
@@ -977,7 +977,7 @@ export const de: Messages = {
         },
       },
       'postgresql-standalone': {
-        create: { description: 'Verwaltete PostgreSQL-Instanzen, Backups inklusive' },
+        create: { description: 'Verwaltete PostgreSQL-Services, Backups inklusive' },
         steps: {
           general: { title: 'Allgemein' },
           instance: {
@@ -989,7 +989,7 @@ export const de: Messages = {
           general: { title: 'Allgemein' },
           contents: {
             title: 'Datenbanken',
-            description: 'Datenbanken und Benutzer dieser Instanz.',
+            description: 'Datenbanken und Datenbankbenutzer dieser Instanz.',
           },
           backups: {
             title: 'Backups',
@@ -1005,9 +1005,9 @@ export const de: Messages = {
               'Jede Datenbank gehört einer Rolle mit demselben Namen. Eine hier entfernte Datenbank bleibt auf der Instanz, bis sie manuell gelöscht wird.',
           },
           'databases.users': {
-            title: 'Benutzer',
+            title: 'Datenbankbenutzer',
             description:
-              'Die Benutzer, die sich mit dieser Datenbank verbinden dürfen. Für jede Datenbank wird immer automatisch ein eigener Admin-Benutzer erstellt.',
+              'Die Datenbankbenutzer, die sich mit dieser Datenbank verbinden dürfen. Für jede Datenbank wird außerdem immer automatisch ein Admin-Benutzer erstellt.',
           },
           'databases.users.admin': {
             title: 'Admin',

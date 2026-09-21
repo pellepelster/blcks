@@ -166,9 +166,9 @@ class PostgresqlStandaloneService(
                     BooleanConfigurationOption(READ, title = "Read", description = "May read all tables."),
                     BooleanConfigurationOption(WRITE, title = "Write", description = "May insert, update and delete rows."),
                 ),
-            title = "Users",
+            title = "Database users",
             description =
-                "The users that may reach this database. A per-database user is always automatically created.",
+                "The database users that may reach this database. Each database always gets its admin user as well.",
             summary = "{$NAME}",
         )
 
@@ -214,7 +214,7 @@ class PostgresqlStandaloneService(
                             ),
                     ),
                 ),
-                description = "Managed PostgreSQL instances, backups included",
+                description = "Managed PostgreSQL services, backups included",
             ),
             ServiceFrontendConfigurationEditor(
                 "PostgreSQL",
@@ -233,7 +233,7 @@ class PostgresqlStandaloneService(
                         id = CONTENTS_SECTION,
                         type = ConfigurationOptionContainerType.vertical,
                         title = "Databases",
-                        description = "Databases and users for this instance.",
+                        description = "Databases and database users for this instance.",
                         options = listOf(databasesOption),
                     ),
                     ConfigurationOptionContainer(
