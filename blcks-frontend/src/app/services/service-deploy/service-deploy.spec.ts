@@ -79,7 +79,7 @@ describe('ServiceDeploy', () => {
   /** Opens the button's environment menu and answers the two reads it makes. */
   function open(deployments: unknown[], requiresServer = true): HTMLElement {
     const el = render(requiresServer);
-    button(el, 'Deploy…').click();
+    button(el, 'Deploy...').click();
     fixture.detectChanges();
 
     httpTesting.expectOne((req) => req.url.endsWith('/environments')).flush(ENVIRONMENTS);
@@ -160,7 +160,7 @@ describe('ServiceDeploy', () => {
   // the menu asks for this service's active rollouts and plans against what it is given.
   it('asks for the active rollouts of its own service alone', () => {
     const el = render(true);
-    button(el, 'Deploy…').click();
+    button(el, 'Deploy...').click();
     fixture.detectChanges();
 
     httpTesting.expectOne((req) => req.url.endsWith('/environments')).flush(ENVIRONMENTS);
@@ -217,9 +217,9 @@ describe('ServiceDeploy', () => {
     const select = el.querySelector('select') as HTMLSelectElement;
     expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
       'Select a server type',
-      'cx22 · 2 vCPUs · 4 GB',
-      'cx32 · 4 vCPUs · 8 GB',
-      'small · 1 vCPU · 2 GB',
+      'cx22 · 2 vCPUs · 4 GB · 40 GB SSD',
+      'cx32 · 4 vCPUs · 8 GB · 40 GB SSD',
+      'small · 1 vCPU · 2 GB · 40 GB SSD',
     ]);
 
     select.value = 'type-1';
@@ -319,7 +319,7 @@ describe('ServiceDeploy', () => {
 
   it('says so when the environments cannot be read', () => {
     const el = render();
-    button(el, 'Deploy…').click();
+    button(el, 'Deploy...').click();
     fixture.detectChanges();
 
     // the two are read together, so one refusal cancels its sibling

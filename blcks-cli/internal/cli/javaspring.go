@@ -45,10 +45,9 @@ func artifactFields(item *api.ArtifactResponse) []output.Field {
 func newJavaSpringCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "java-spring",
-		Short: "Act on the java-spring services of this account",
-		Long: "Acts on services of type java-spring: the ones that run a jar or a\n" +
-			"distribution the account uploads. `services list --type java-spring` says\n" +
-			"which those are.",
+		Short: "Edit java-spring services of this account",
+		Long: "Edit java-spring services. `services list --type java-spring` says which those\n" +
+			"are.",
 		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app",
 	}
 	command.AddCommand(newJavaSpringUploadArtifactCommand(opts))
@@ -68,13 +67,12 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 
 	command := &cobra.Command{
 		Use:   "upload-artifact <file>",
-		Short: "Upload the archive a java-spring service runs, and select it",
-		Long: "Uploads a jar or a distribution to the java-spring service that --name or\n" +
-			"--resource-id names, and selects it as the archive the service runs.\n\n" +
-			"The upload keeps the generation that was selected before, so an earlier one can\n" +
-			"be selected again in the console. A deployment already rolled out keeps the\n" +
-			"archive it was made with, because a rollout pins what it runs: `services deploy`\n" +
-			"is what puts the new one on a machine.\n\n" +
+		Short: "Attach a new application archive to a java-spring service",
+		Long: "Uploads a jar or a distribution to the java-spring service.\n" +
+			"\n" +
+			"A deployment already rolled out keeps the current archive until it is deployed\n" +
+			"again with `services deploy`.\n" +
+			"\n" +
 			"Answers the stored artifact: its generation, size and sha256. Notes on what\n" +
 			"happened and the progress bar go to stderr; the bar is drawn only on a\n" +
 			"terminal, and --no-progress turns it off there too. Exit code 1 when the\n" +

@@ -179,7 +179,17 @@ blcks-cli deployments get --service-name app --environment default
 A rollout pins what it runs, so a deployment already on a machine keeps its archive until
 the next `services deploy`.
 
-## Which blcks
+## Which port
+
+A service says which ports it exports. If it exports one, `connect` uses it. If it
+exports more, give `--port` the name of the one you want. `--port` also accepts the port
+number.
+
+## For developers of the CLI
+
+Everything below is about building this CLI, not about using it.
+
+### Which installation
 
 The CLI reaches one of three installations. It is a closed set: a tunnel is opened with
 what the far side says, so where the far side is has to be chosen and not typed.
@@ -199,13 +209,7 @@ the others.
 
 `mise run dev:cli:run -- <arguments>` sets `BLCKS_ENV=local` for you.
 
-### Which port
-
-A service says which ports it exports. If it exports one, `connect` uses it. If it
-exports more, give `--port` the name of the one you want. `--port` also accepts the port
-number.
-
-## Build
+### Build
 
 The API client in `internal/api` is generated from the backend's OpenAPI spec and is not
 in git, so generate it before the first build:
@@ -223,7 +227,7 @@ a `.exe` extension.
 
 `mise run dev:cli:run -- connect --help` runs the CLI against the local stack.
 
-## Layout
+### Layout
 
 | Package           | Holds                                                          |
 | ----------------- | -------------------------------------------------------------- |

@@ -92,7 +92,9 @@ export class ActivityLog {
             this.environment(),
           );
     },
-    { pageSize: PAGE_SIZE, pollMs: REFRESH_INTERVAL_MS },
+    // the read names `entityId`, an input, thus the first one waits for the binding pass: with
+    // a poll that wait is its own first tick
+    { pageSize: PAGE_SIZE, pollMs: REFRESH_INTERVAL_MS, autoRead: false },
   );
 
   /**

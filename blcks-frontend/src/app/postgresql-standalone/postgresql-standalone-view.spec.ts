@@ -237,7 +237,7 @@ describe('postgresql-standalone service view', () => {
     const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
       b.textContent?.trim(),
     );
-    expect(buttons).toEqual(['Deploy…', 'Delete…']);
+    expect(buttons).toEqual(['Deploy...', 'Delete...']);
     // ... in the one group that holds every action of the view
     const groups = el.querySelectorAll('.page-actions > .btn-group');
     expect(groups).toHaveLength(1);
@@ -262,7 +262,7 @@ describe('postgresql-standalone service view', () => {
     const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
       b.textContent?.trim(),
     );
-    expect(buttons).toEqual(['Deploy…', 'Rotate secrets…', 'Delete…']);
+    expect(buttons).toEqual(['Deploy...', 'Rotate secrets...', 'Delete...']);
     // still the one group that holds every action of the view
     expect(el.querySelectorAll('.page-actions > .btn-group')).toHaveLength(1);
   });
@@ -275,7 +275,7 @@ describe('postgresql-standalone service view', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     const deploy = [...el.querySelectorAll('.page-actions button')].find(
-      (b) => b.textContent?.trim() === 'Deploy…',
+      (b) => b.textContent?.trim() === 'Deploy...',
     ) as HTMLButtonElement;
     deploy.click();
     harness.detectChanges();
@@ -360,7 +360,7 @@ describe('postgresql-standalone service view', () => {
     // a driver on the jvm takes the url without the account in it
     expect(el.textContent).toContain('jdbc:postgresql://10.0.0.1:5432/postgres');
     // who this connects as is said, because two of the sub tabs differ only in their values
-    expect(el.textContent).toContain('Connect to database "postgres" as the superuser.');
+    expect(el.textContent).toContain("Connect to database 'postgres' as the superuser.");
     // the instance first, then one sub tab per database it holds
     expect(ways(el)).toEqual(['General', 'orders']);
     expect(
@@ -604,7 +604,7 @@ describe('postgresql-standalone service view', () => {
     (tabs[1] as HTMLButtonElement).click();
     harness.detectChanges();
 
-    expect(el.textContent).toContain('Connect to database "orders" as the admin user.');
+    expect(el.textContent).toContain("Connect to database 'orders' as the admin user.");
     expect(el.textContent).toContain('orders_admin');
     expect(el.textContent).toContain('jdbc:postgresql://10.0.0.1:5432/orders');
     // the admin password is a secret like any other

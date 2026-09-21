@@ -34,6 +34,12 @@ resource "keycloak_realm" "blcks" {
   offline_session_max_lifespan_enabled = true
   offline_session_max_lifespan         = var.cli_session_max_lifespan
 
+  # How long the link of a registration or a password reset works. Keycloak's own default is
+  # five minutes, which is shorter than a person takes to read the email, leave the desk and
+  # come back - and an expired link sends them to the error page with nothing to do but ask
+  # for the email again. The link is single use and names one account, so an hour costs little.
+  action_token_generated_by_user_lifespan = var.action_token_lifespan
+
   # Each refresh gives a new refresh token and ends the token that it used. When a person
   # uses a copy of a spent refresh token, keycloak (26.4) refuses it and also ends the
   # client session, thus the next refresh of the owner fails too. Console tabs are safe:

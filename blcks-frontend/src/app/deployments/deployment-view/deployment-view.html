@@ -15,7 +15,11 @@
       } @else if (d.deletionRequested) {
         <span class="status status-provisioning">{{ t().deployments.delete.deleting }}</span>
       } @else if (!d.supersededBy) {
-        <div class="btn-group btn-group-sm" role="group">
+        <div
+          class="btn-group btn-group-sm"
+          role="group"
+          [attr.aria-label]="t().deployments.view.actions"
+        >
           <blcks-deployment-delete [deployment]="d" (requested)="deployment.value.set($event)" />
         </div>
       }
@@ -28,10 +32,12 @@
     [errorText]="t().deployments.view.errorText"
   >
     @if (deployment.value(); as d) {
+      <!-- a deployment is written once and never updated, thus the panel drops that cell -->
       <blcks-entity-overview-panel
         [name]="d.service.name"
         [version]="d.version"
         [created]="d.created"
+        [showUpdated]="false"
         [status]="d.status"
         [statusTone]="d.statusTone"
         [health]="d.health"

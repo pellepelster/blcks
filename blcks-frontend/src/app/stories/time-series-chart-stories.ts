@@ -18,7 +18,7 @@ const CLIENT_FAMILY_LABELS: Record<ClientFamilyKey, string> = {
   feed: 'Feed readers',
   script: 'Scripts and SDKs',
   scanner: 'Scanners and probes',
-  other: 'Unrecognised',
+  other: 'Unrecognized',
 };
 
 const CLASS_LABELS: Record<StatusClassKey, string> = {

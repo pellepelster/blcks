@@ -222,7 +222,7 @@ export class DeploymentWizard {
     this.selectedEnvironment.set(environment);
   }
 
-  protected selectServerType(serverType: ServerTypeOption): void {
+  protected selectServerType(serverType: ServerTypeOption | null): void {
     this.selectedServerType.set(serverType);
   }
 

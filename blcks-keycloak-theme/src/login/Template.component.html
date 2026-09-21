@@ -87,6 +87,18 @@
                     }
                 </div>
             </div>
+
+            <!-- the same exit the console's landing page has, so a page of the login flow is
+                 never a dead end; the address comes from BLCKS_CONSOLE_URL on the keycloak
+                 container (see package.json, `environmentVariables`) -->
+            <footer class="text-center mt-4">
+                <a
+                    class="link-secondary small"
+                    [href]="kcContext.properties.BLCKS_CONSOLE_URL + '/imprint'"
+                >
+                    {{ i18n.msgStr('imprint') }}
+                </a>
+            </footer>
         </div>
     </div>
 }

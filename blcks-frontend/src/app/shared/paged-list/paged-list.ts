@@ -37,8 +37,8 @@ export interface PagedListOptions {
    * Read the first page as soon as the list is built, which is the default. Set it false for a
    * component whose request reads an `input()`: an input is bound after the constructor runs, so
    * a read that names one would ask before it is set. Such a component calls [PagedList.refresh]
-   * from `ngOnInit`, where the inputs are in. Ignored where [pollMs] is given; a poll's first
-   * tick is a timer emission and already lands after the binding pass.
+   * from `ngOnInit`, where the inputs are in - or, with [pollMs], lets the poll's first tick do
+   * it, because a timer emission already lands after the binding pass.
    */
   readonly autoRead?: boolean;
 }
@@ -98,12 +98,15 @@ export function pagedList<T>(
   // A page change, a refresh and a reset all ask for the read now rather than on the next tick.
   const reload = new Subject<void>();
   // Synchronous where it reads at once, so a page lands in the same task the component was built
-  // in, the way a one-shot `load` does.
+  // in, the way a one-shot `load` does. A list that waits for its inputs reads on the poll's
+  // first tick instead, which is the turn of the event loop the binding pass needs.
   const first =
-    options.pollMs !== undefined
-      ? timer(0, options.pollMs)
-      : options.autoRead === false
-        ? EMPTY
+    options.autoRead === false
+      ? options.pollMs !== undefined
+        ? timer(0, options.pollMs)
+        : EMPTY
+      : options.pollMs !== undefined
+        ? merge(of(undefined), timer(options.pollMs, options.pollMs))
         : of(undefined);
   const trigger = merge(first, reload);
 

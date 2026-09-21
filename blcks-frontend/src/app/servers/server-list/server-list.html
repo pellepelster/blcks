@@ -28,7 +28,7 @@
             {{ server.name }}
           </a>
         </td>
-        <td class="font-mono text-secondary">{{ server.providerType }}</td>
+        <td class="font-mono text-secondary">{{ server.providerType | providerTypeLabel }}</td>
         <td class="font-mono text-secondary">{{ server.serverType }}</td>
         <td class="font-mono text-end">{{ server.cpus }}</td>
         <td class="font-mono text-end">{{ formatMemory(server.memory) }}</td>

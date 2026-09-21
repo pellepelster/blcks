@@ -36,8 +36,8 @@ func newDomainsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "domains",
 		Short: "Read the domains of this account",
-		Long: "Reads the domains the account holds: the names it serves its services under.\n" +
-			"Domains are made and verified in the console; the CLI only reads them.",
+		Long: "Show the configured domains. Domains are created and verified in the console;\n" +
+			"the CLI only reads them.",
 		Example: "  blcks-cli domains list\n" +
 			"  blcks-cli domains get --name example.com --format json",
 	}
@@ -49,8 +49,7 @@ func newDomainListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List the domains of this account",
-		Long: "Lists every domain of the account, one row each. In json it is an array of\n" +
-			"domain objects, empty when there are none.",
+		Long:  "Lists all domains.",
 		Example: "  blcks-cli domains list\n" +
 			"  blcks-cli domains list --format json",
 		Args: cobra.NoArgs,
@@ -76,8 +75,8 @@ func newDomainGetCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "get",
 		Short: "Show one domain",
-		Long: "Shows one domain, named by --name or --resource-id, one of the two.\n" +
-			"Exit code 4 when the account has none by that name, with the names it has.",
+		Long: "Shows one domain, named by --name or --resource-id, one of the two. Exit code\n" +
+			"4 when the account has none by that name.",
 		Example: "  blcks-cli domains get --name example.com\n" +
 			"  blcks-cli domains get --resource-id ph7k2m4x9q1c --format json",
 		Args: cobra.NoArgs,

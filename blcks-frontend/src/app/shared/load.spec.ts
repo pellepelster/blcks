@@ -69,8 +69,7 @@ describe('poll', () => {
     const target = createTarget();
     runPoll(() => of(`value-${calls++}`), target);
 
-    expect(target.loading()).toBe(true);
-    vi.advanceTimersByTime(0);
+    // the first fetch goes out on the call, with no tick in between
     expect(target.loading()).toBe(false);
     expect(target.value()).toBe('value-0');
 

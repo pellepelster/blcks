@@ -51,7 +51,7 @@
         @case (1) {
           <h2 class="h5 mb-3">{{ t().deployments.wizard.selectVersion }}</h2>
           <!-- Spelled out rather than through blcks-request-state: the step names what it is
-               loading, and the wrapper says "Loading…" for every read alike. -->
+               loading, and the wrapper says "Loading..." for every read alike. -->
           @if (versionsLoading()) {
             <p class="text-muted mb-0">{{ t().deployments.wizard.loadingVersions }}</p>
           } @else if (versionsError()) {
@@ -120,9 +120,14 @@
             @if (serverTypes().length === 0) {
               <p class="text-muted mb-0">{{ t().deployments.wizard.noServerTypes }}</p>
             } @else {
+              <label for="deployment-wizard-server-type" class="form-label">{{
+                t().common.column.serverType
+              }}</label>
               <blcks-server-type-picker
+                inputId="deployment-wizard-server-type"
                 [serverTypes]="serverTypes()"
-                [selected]="selectedServerType()"
+                [selectedId]="selectedServerType()?.id ?? null"
+                [placeholder]="t().deployments.wizard.chooseServerType"
                 (serverTypeSelected)="selectServerType($event)"
               />
             }

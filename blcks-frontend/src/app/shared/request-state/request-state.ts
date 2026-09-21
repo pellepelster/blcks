@@ -4,7 +4,7 @@ import { Translations } from '../../i18n';
 
 /**
  * The loading and the error state of one request, around whatever renders its answer: a muted
- * "Loading…" line and a danger alert naming what failed, so they read the same everywhere.
+ * "Loading..." line and a danger alert naming what failed, so they read the same everywhere.
  *
  * The content is projected, and Angular creates projected content whether or not it is shown, so a
  * host still guards its own answer with `@if (x.value(); as v)` inside. This takes the two branches

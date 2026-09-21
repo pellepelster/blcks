@@ -289,7 +289,9 @@ describe('DeploymentWizard', () => {
     const el = walkToServerStep(fixture);
 
     // First deployment of the pair: the server type chooser is offered.
-    (el.querySelector('.server-type-option') as HTMLButtonElement).click();
+    const select = el.querySelector('select') as HTMLSelectElement;
+    select.value = 'st1';
+    select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
     primary(el).click(); // create
@@ -310,7 +312,7 @@ describe('DeploymentWizard', () => {
     const fixture = boot([activeDeployment]);
     const el = walkToServerStep(fixture);
 
-    expect(el.querySelector('.server-type-option')).toBeNull();
+    expect(el.querySelector('select')).toBeNull();
     expect(el.textContent).toContain('tenant1-default-alpha-srvres');
 
     primary(el).click(); // create without a server type

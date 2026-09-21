@@ -202,7 +202,7 @@ describe('PageMetrics', () => {
     const { el } = await open();
 
     const labels = Array.from(el.querySelectorAll('.agent-share-label')).map((e) => e.textContent);
-    expect(labels).toEqual(['Chrome', 'Anthropic', 'Unrecognised']);
+    expect(labels).toEqual(['Chrome', 'Anthropic', 'Unrecognized']);
 
     const values = Array.from(el.querySelectorAll('.agent-share-value')).map((e) => e.textContent);
     expect(values[0]).toContain((900).toLocaleString());

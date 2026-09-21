@@ -22,6 +22,10 @@ services:
       # Expose the health endpoints (on the management port, 9000) the
       # healthcheck below polls.
       KC_HEALTH_ENABLED: "true"
+      # The console address the email footer links its imprint to; the email theme
+      # reads it as `${env.BLCKS_CONSOLE_URL}` in its theme.properties. Locally that
+      # is the frontend dev server.
+      BLCKS_CONSOLE_URL: http://localhost:4200
     ports:
       - "8081:8080"
     networks:

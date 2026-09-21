@@ -9,9 +9,12 @@
   <div class="d-flex flex-column gap-2 mb-2">
     @for (row of rows(); track row; let i = $index) {
       <div class="d-flex align-items-end gap-2" [formGroup]="row">
+        <!-- only the first row is labelled, so every row names its controls for a reader who
+             does not see that label -->
         <blcks-input
           class="flex-fill"
           [label]="i === 0 ? option().keyLabel : ''"
+          [ariaLabel]="option().keyLabel"
           [field]="fieldId(option().attribute) + '-key-' + i"
           formControlName="key"
           [errors]="errors()"
@@ -19,6 +22,7 @@
         <blcks-input
           class="flex-fill"
           [label]="i === 0 ? option().valueLabel : ''"
+          [ariaLabel]="option().valueLabel"
           [field]="fieldId(option().attribute) + '-value-' + i"
           formControlName="value"
           [errors]="errors()"

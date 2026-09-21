@@ -6,62 +6,52 @@ test.describe('Server type picker story', () => {
     await page.goto('/stories/server-type-picker');
   });
 
-  // grouped by provider name, so the two hetzner-cloud providers are two cards, and sorted
+  // grouped by provider name, so the two hetzner-cloud providers are two groups, and sorted
   // by that name
   test('groups the server types by provider', async ({ page }) => {
     const story = page.locator('[data-story="server-type-picker"]');
-    const headers = story.locator('.card-header');
+    const groups = story.locator('optgroup');
 
-    await expect(story.locator('.card')).toHaveCount(3);
-    await expect(headers.nth(0)).toContainText('hetzner-cloud-nbg');
-    await expect(headers.nth(1)).toContainText('hetzner-cloud-shared');
-    await expect(headers.nth(2)).toContainText('libvirt-local');
-    await expect(story.locator('.server-type-option')).toHaveCount(4);
-    await expect(story.locator('.server-type-option').first()).toContainText(
-      '1 vCPU · 2 GB · 20 GB NVME',
+    await expect(groups).toHaveCount(3);
+    await expect(groups.nth(0)).toHaveAttribute('label', 'Hetzner Cloud, Nuremberg');
+    await expect(groups.nth(1)).toHaveAttribute('label', 'Hetzner Cloud, Falkenstein');
+    // the provider with no description is labelled by its name alone
+    await expect(groups.nth(2)).toHaveAttribute('label', 'libvirt-local');
+
+    // the placeholder, and one option per server type
+    await expect(story.locator('option')).toHaveCount(5);
+    await expect(groups.nth(0).locator('option').first()).toHaveText(
+      'small · 1 vCPU · 2 GB · 20 GB NVME',
     );
 
     await story.screenshot({ path: 'e2e/__screenshots__/server-type-picker.png' });
   });
 
-  // the description is optional: a provider that has one shows it next to its name, and one
-  // that has none is labelled by the name alone
-  test('shows the provider description where there is one', async ({ page }) => {
+  // a server type belongs to a provider, so two providers can both offer a "small"; the picker
+  // has to tell them apart by id, or choosing one would be choosing either
+  test('tells two server types sharing a name apart', async ({ page }) => {
     const story = page.locator('[data-story="server-type-picker"]');
-    const headers = story.locator('.card-header');
+    const select = story.locator('select');
 
-    await expect(headers.nth(0)).toContainText('Hetzner Cloud, Nuremberg');
-    await expect(headers.nth(1)).toContainText('Hetzner Cloud, Falkenstein');
-    await expect(headers.nth(2)).toHaveText('libvirt-local');
-  });
+    await expect(story.getByRole('option', { name: /^small · / })).toHaveCount(2);
+    await select.selectOption({ label: 'small · 2 vCPUs · 2 GB · 20 GB SSD' });
 
-  // a server type belongs to a provider, so two providers can both offer a "small"; the
-  // picker has to tell them apart by id, or one click would light up both cards
-  test('marks only the clicked one of two server types sharing a name', async ({ page }) => {
-    const story = page.locator('[data-story="server-type-picker"]');
-
-    await expect(story.locator('.server-type-option', { hasText: 'small' })).toHaveCount(2);
-    await story
-      .locator('.card', { hasText: 'libvirt' })
-      .locator('.server-type-option', { hasText: 'small' })
-      .click();
-
-    await expect(story.locator('.server-type-option.active')).toHaveCount(1);
-    await expect(
-      story.locator('.card', { hasText: 'libvirt' }).locator('.server-type-option.active'),
-    ).toHaveCount(1);
+    await expect(select).toHaveValue('44444444-4444-4444-4444-444444444444');
 
     await story.screenshot({ path: 'e2e/__screenshots__/server-type-picker-same-name.png' });
   });
 
-  test('marks the clicked server type as selected', async ({ page }) => {
+  test('keeps the chosen server type, and clears it again', async ({ page }) => {
     const story = page.locator('[data-story="server-type-picker"]');
+    const select = story.locator('select');
 
-    await story.locator('.server-type-option', { hasText: 'cx33' }).click();
-
-    await expect(story.locator('.server-type-option.active')).toHaveCount(1);
-    await expect(story.locator('.server-type-option.active')).toContainText('cx33');
+    await select.selectOption({ label: 'cx33 · 4 vCPUs · 8 GB · 80 GB NVME' });
+    await expect(select).toHaveValue('22222222-2222-2222-2222-222222222222');
 
     await story.screenshot({ path: 'e2e/__screenshots__/server-type-picker-selected.png' });
+
+    // the placeholder is a choice of its own: it reports no server type
+    await select.selectOption('');
+    await expect(select).toHaveValue('');
   });
 });

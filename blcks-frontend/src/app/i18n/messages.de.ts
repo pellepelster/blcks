@@ -13,7 +13,7 @@ import type { Messages } from './messages.en';
  */
 export const de: Messages = {
   common: {
-    loading: 'Wird geladen…',
+    loading: 'Wird geladen...',
     cancel: 'Abbrechen',
     close: 'Schließen',
     yes: 'Ja',
@@ -21,17 +21,17 @@ export const de: Messages = {
     add: 'Hinzufügen',
     remove: 'Entfernen',
     save: 'Speichern',
-    saving: 'Wird gespeichert…',
-    creating: 'Wird erstellt…',
-    select: 'Auswählen…',
+    saving: 'Wird gespeichert...',
+    creating: 'Wird erstellt...',
+    select: 'Auswählen...',
     back: 'Zurück',
     continue: 'Weiter',
     refresh: 'Aktualisieren',
-    checking: 'Wird geprüft…',
-    deleteAction: 'Löschen…',
+    checking: 'Wird geprüft...',
+    deleteAction: 'Löschen...',
     delete: 'Löschen',
-    deleting: 'Wird gelöscht…',
-    removing: 'Wird entfernt…',
+    deleting: 'Wird gelöscht...',
+    removing: 'Wird entfernt...',
     list: {
       errorText: 'Die Daten konnten nicht geladen werden.',
       emptyText: 'Noch nichts vorhanden.',
@@ -122,13 +122,18 @@ export const de: Messages = {
       'postgresql-standalone': 'PostgreSQL',
       pages: 'Pages',
     },
+    providerType: {
+      'hetzner-cloud': 'Hetzner Cloud',
+      aws: 'AWS',
+      libvirt: 'libvirt',
+    },
     // Phrased as availability, to match the Verfügbarkeit column heading.
     healthValue: {
       healthy: 'verfügbar',
       not_checked: 'nicht geprüft',
       unhealthy: 'nicht verfügbar',
       unknown: 'unbekannt',
-      OK: 'OK',
+      OK: 'ok',
       MISSING: 'fehlt',
       MISMATCH: 'abweichend',
     },
@@ -235,19 +240,19 @@ export const de: Messages = {
     success:
       '{name} ({email}) wurde registriert. Folgen Sie dem Link in der E-Mail, um Ihr Passwort zu setzen.',
     mailPending:
-      '{name} ({email}) wurde registriert, aber die E-Mail mit dem Aktivierungslink konnte nicht gesendet werden. Fordern Sie die E-Mail unten erneut an.',
+      '{name} ({email}) wurde registriert, aber die E-Mail mit dem Link zum Abschließen der Registrierung konnte nicht gesendet werden. Fordern Sie die E-Mail unten erneut an.',
     noMail: 'Keine E-Mail bekommen? Fordern Sie sie erneut an:',
     resend: 'E-Mail erneut senden',
-    resending: 'Wird gesendet…',
-    resent: 'Der Aktivierungslink ist unterwegs.',
+    resending: 'Wird gesendet...',
+    resent: 'Die E-Mail zum Abschließen der Registrierung ist unterwegs.',
     resendFailed: 'Die E-Mail konnte nicht angefordert werden.',
     name: 'Name',
     nameHint:
       'Der Name bestimmt die Adresse aller Services, die keine Ihrer eigenen Domains verwenden:',
     email: 'E-Mail',
     submit: 'Registrieren',
-    submitting: 'Wird gesendet…',
-    back: 'Zurück zur Startseite',
+    submitting: 'Wird registriert...',
+    back: 'Zur Startseite',
     failed: 'Die Registrierung ist fehlgeschlagen.',
   },
   activityLog: {
@@ -339,7 +344,7 @@ export const de: Messages = {
       description:
         'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Der Name kann später nicht geändert werden.',
       submit: 'Environment erstellen',
-      submitting: 'Wird erstellt…',
+      submitting: 'Wird erstellt...',
       invalidFormat:
         'Muss mit einem Buchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.',
       failed: 'Das Environment konnte nicht erstellt werden.',
@@ -405,6 +410,7 @@ export const de: Messages = {
     view: {
       title: 'Deployment von {service} in {environment}',
       subtitle: 'Eine Version eines Services, die in einem Environment läuft.',
+      actions: 'Deployment-Aktionen',
       errorText: 'Das Deployment konnte nicht geladen werden.',
       help: help({
         summary: 'Ein Deployment ist eine Version eines Services, ausgerollt in ein Environment.',
@@ -477,8 +483,8 @@ export const de: Messages = {
       },
       logs: {
         errorText: 'Die Logs konnten nicht geladen werden.',
-        emptyText: 'Keine Logzeilen in den letzten 7 Tagen.',
-        searchPlaceholder: 'Logs durchsuchen…',
+        emptyText: 'Keine Logzeilen in den letzten sieben Tagen.',
+        searchPlaceholder: 'Logs durchsuchen',
         live: 'Live',
         deploymentOnly: 'Nur dieses Deployment',
         column: {
@@ -507,7 +513,7 @@ export const de: Messages = {
       selectService: 'Service auswählen',
       noServices: 'Keine Services vorhanden. Erstellen Sie zuerst einen Service.',
       selectVersion: 'Version auswählen',
-      loadingVersions: 'Versionen werden geladen…',
+      loadingVersions: 'Versionen werden geladen...',
       versionsErrorText: 'Die Versionen dieses Services konnten nicht geladen werden.',
       noVersions:
         'Für diesen Service sind keine Versionen gespeichert - die aktuelle Konfiguration wird ausgerollt.',
@@ -515,6 +521,7 @@ export const de: Messages = {
       noEnvironments: 'Keine Environments vorhanden.',
       defaultEnvironment: 'Standard',
       selectServerType: 'Servertyp für den neuen Server auswählen',
+      chooseServerType: 'Servertyp auswählen',
       noServerTypes: 'Keine Servertypen vorhanden.',
       currentServer:
         'Dieser Service ist in diesem Environment bereits ausgerollt und bleibt auf seinem Server:',
@@ -582,7 +589,7 @@ export const de: Messages = {
       description:
         'Ein vollständig qualifizierter Domainname, z. B. example.com. Er kann später nicht geändert werden.',
       submit: 'Domain erstellen',
-      submitting: 'Wird erstellt…',
+      submitting: 'Wird erstellt...',
       invalidFormat: 'Muss ein Domainname wie „example.com“ sein.',
       failed: 'Die Domain konnte nicht erstellt werden.',
       help: help({
@@ -704,7 +711,7 @@ export const de: Messages = {
         'Hier ist noch nichts ausgerollt, die Adresse antwortet also mit einer Wartungsseite.',
       noAddressText:
         'Noch keine Adresse. Verbinden Sie auf dem Tab Konfiguration eine Domain mit diesem Environment.',
-      emptyText: 'Diese Page hat keine Environments.',
+      emptyText: 'Dieser Pages-Service hat keine Environments.',
     },
     metrics: {
       errorText: 'Die Metriken konnten nicht geladen werden.',
@@ -873,7 +880,7 @@ export const de: Messages = {
         errorText: 'Die Geräte konnten nicht geladen werden.',
         emptyText:
           'Noch keine Geräte. Das erste „blcks-cli connect“ registriert den lokalen Rechner, auf dem es läuft, als Gerät.',
-        remove: 'Entfernen…',
+        remove: 'Entfernen...',
         removeTitle: '{device} entfernen',
         removeIntro:
           'Das entfernt das Gerät aus Ihrem Konto. Es kann sich nicht mehr mit Ihren Services verbinden, sobald jeder Server aktualisiert wurde.',
@@ -1071,7 +1078,7 @@ export const de: Messages = {
       },
     },
     deploy: {
-      action: 'Ausrollen…',
+      action: 'Ausrollen...',
       toEnvironment: 'In Environment',
       title: '{service} in {environment} ausrollen',
       intro: 'Das rollt Version {version} aus; diese Version läuft danach im Environment.',
@@ -1085,14 +1092,15 @@ export const de: Messages = {
         'Der Service lief hier noch nie, dieses Deployment erstellt also seinen Server.',
       chooseServerType: 'Servertyp auswählen',
       submit: 'Version {version} ausrollen',
-      submitting: 'Wird ausgerollt…',
+      submitting: 'Wird ausgerollt...',
       deployed: 'Version {version} ist auf dem Weg in das Environment {environment}.',
       failed: 'Der Service konnte nicht ausgerollt werden.',
       allDeployments: 'Zu den Deployments',
     },
     rotateSecrets: {
-      action: 'Secrets rotieren…',
+      action: 'Secrets rotieren...',
       inEnvironment: 'In Environment',
+      errorText: 'Die Environments konnten nicht geladen werden.',
       title: 'Secrets von {service} in {environment} rotieren',
       intro: 'Das erstellt jedes Secret neu, das der Service in diesem Environment hat.',
       warningOnDeploy:
@@ -1103,7 +1111,7 @@ export const de: Messages = {
       notRunning: 'läuft nicht',
       emptyText: 'Es gibt keine Environments, in denen Secrets rotiert werden können.',
       submit: 'Secrets rotieren',
-      submitting: 'Wird rotiert…',
+      submitting: 'Wird rotiert...',
       rotated: 'Die Secrets von {environment} wurden rotiert.',
       deployHint:
         'Was dort läuft, verwendet weiterhin die Secrets, mit denen es ausgerollt wurde. Rollen Sie die neue Version aus, um die neuen Secrets zu verwenden.',
@@ -1112,7 +1120,7 @@ export const de: Messages = {
     delete: {
       title: '{service} löschen',
       intro:
-        'Das entfernt den Service. Das ist nur möglich, wenn kein Deployment des Services mehr läuft.',
+        'Entfernt den Service aus Ihrem Konto. Sie können einen Service erst löschen, wenn jedes Deployment gelöscht ist und seine Server entfernt sind.',
       failed: 'Der Service konnte nicht gelöscht werden.',
     },
     view: {
@@ -1213,7 +1221,7 @@ export const de: Messages = {
   dynamicForm: {
     addItem: '{title} hinzufügen',
     noEntries: 'Noch keine Einträge.',
-    noCustomControl: 'Für „{type}“ ist kein Control registriert.',
+    noCustomControl: 'Dieses Feld kann nicht angezeigt werden.',
     invalidItem: 'Unvollständig - entfernen Sie den Eintrag oder fügen Sie ihn erneut hinzu.',
     atMaxItems: 'Es können nicht mehr als {count} hinzugefügt werden.',
     belowMinItems: 'Mindestens {count} müssen in der Liste sein, bevor gespeichert werden kann.',
@@ -1223,19 +1231,19 @@ export const de: Messages = {
       empty: 'Noch nichts hochgeladen.',
       loadFailed: 'Die hochgeladenen Dateien konnten nicht geladen werden.',
       upload: 'Datei hochladen',
-      uploading: 'Wird hochgeladen…',
+      uploading: 'Wird hochgeladen...',
       uploadFailed: 'Die Datei konnte nicht hochgeladen werden.',
-      generation: 'Version {generation}',
+      generation: 'Upload {generation}',
       tooLarge: 'Die Datei ist größer als {size}.',
       wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
     },
     entityList: {
-      noSource: 'Für „{entity}“ ist keine Datenquelle registriert.',
+      noSource: 'Diese Liste kann nicht angezeigt werden.',
       loadFailed: '{label} konnten nicht geladen werden.',
     },
     environmentEntityList: {
-      pickEntity: 'Eintrag auswählen…',
-      pickEnvironment: 'Environment auswählen…',
+      pickEntity: 'Eintrag auswählen...',
+      pickEnvironment: 'Environment auswählen...',
       loadFailed: 'Die Einträge konnten nicht geladen werden.',
     },
     typedKeyValue: {
@@ -1245,7 +1253,7 @@ export const de: Messages = {
       empty: 'Noch keine Links.',
       add: 'Link hinzufügen',
       remove: 'Link entfernen',
-      pickService: 'Service auswählen…',
+      pickService: 'Service auswählen...',
       groups: 'Variablen',
       groupsHint: 'Wählen Sie die Variablengruppen aus, die die Anwendung erhält.',
       noGroups: 'Dieser Service bietet keine Variablen an.',

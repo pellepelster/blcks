@@ -15,7 +15,9 @@ import {
   HealthCell,
   pagedList,
   Paginator,
+  ProviderTypeLabelPipe,
   ResourceListPage,
+  STATUS_POLL_MS,
   StatusCell,
   WHOLE_LIST_PAGE_SIZE,
 } from '../../shared';
@@ -28,7 +30,7 @@ type ServerRow = ServerResponse & { deploymentLabel: string };
 
 @Component({
   selector: 'blcks-server-list',
-  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell, Paginator],
+  imports: [RouterLink, ResourceListPage, StatusCell, HealthCell, Paginator, ProviderTypeLabelPipe],
   templateUrl: './server-list.html',
 })
 export class ServerList {
@@ -60,7 +62,7 @@ export class ServerList {
           })),
         })),
       ),
-    { pageSize: PAGE_SIZE },
+    { pageSize: PAGE_SIZE, pollMs: STATUS_POLL_MS },
   );
 
   protected readonly formatMemory = formatMemory;

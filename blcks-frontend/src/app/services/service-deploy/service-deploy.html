@@ -71,21 +71,14 @@
           <label for="service-deploy-server-type" class="form-label">{{
             t().common.column.serverType
           }}</label>
-          <select
-            id="service-deploy-server-type"
-            class="form-select form-select-sm"
-            [value]="serverType() ?? ''"
-            (change)="selectServerType($any($event.target).value)"
-          >
-            <option value="">{{ t().services.deploy.chooseServerType }}</option>
-            @for (group of serverTypeGroups(); track group.provider) {
-              <optgroup [label]="group.label">
-                @for (serverType of group.types; track serverType.id) {
-                  <option [value]="serverType.id">{{ serverTypeLabel(serverType) }}</option>
-                }
-              </optgroup>
-            }
-          </select>
+          <blcks-server-type-picker
+            inputId="service-deploy-server-type"
+            [small]="true"
+            [serverTypes]="serverTypes()"
+            [selectedId]="serverType()"
+            [placeholder]="t().services.deploy.chooseServerType"
+            (serverTypeSelected)="selectServerType($event)"
+          />
           <div class="form-text">{{ t().services.deploy.serverTypeHint }}</div>
         </div>
       }

@@ -14,6 +14,8 @@ import java.util.Base64
 data class DeviceAuthorization(
     val deviceCode: String,
     val userCode: String,
+    /** The address without the code, where keycloak asks for the code first. */
+    val verificationUri: String,
     val verificationUriComplete: String,
 )
 
@@ -69,6 +71,7 @@ class CliLogin(
         return DeviceAuthorization(
             deviceCode = body.path("device_code").asText(),
             userCode = body.path("user_code").asText(),
+            verificationUri = body.path("verification_uri").asText(),
             // the url with the code already in it, which is the one the CLI prints
             verificationUriComplete = body.path("verification_uri_complete").asText(),
         )

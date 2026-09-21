@@ -125,12 +125,12 @@ test.describe('ConfigurationOption controls story', () => {
     await story.screenshot({ path: 'e2e/__screenshots__/config-option-artifact.png' });
   });
 
+  // the reader is told what they can act on; the type nothing was registered for goes to the
+  // console, for whoever can
   test('renders an unregistered custom option as a placeholder', async ({ page }) => {
     const story = page.locator('[data-story="custom"]');
 
-    await expect(story.locator('.text-danger')).toHaveText(
-      'No control registered for "story-custom".',
-    );
+    await expect(story.locator('.text-danger')).toHaveText('This field cannot be shown.');
 
     await story.screenshot({ path: 'e2e/__screenshots__/config-option-custom.png' });
   });

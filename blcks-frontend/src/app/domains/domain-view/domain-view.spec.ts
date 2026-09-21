@@ -81,7 +81,7 @@ describe('DomainView', () => {
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Verify');
     expect(el.textContent).toContain('192.0.2.1');
     expect(el.textContent).toContain('2001:db8::1');
-    expect(el.querySelector('.status-text-failed')?.textContent).toContain('MISSING');
+    expect(el.querySelector('.status-text-failed')?.textContent).toContain('missing');
   });
 
   it('shows an error state when the domain request fails', async () => {

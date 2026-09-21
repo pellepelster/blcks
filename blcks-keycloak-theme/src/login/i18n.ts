@@ -25,8 +25,13 @@ const { getI18n, ofTypeI18n } = i18nBuilder
             username: 'Email',
             usernameOrEmail: 'Email',
             invalidUserMessage: 'Invalid email or password.',
+            /** The one link of the page footer; the console's landing page says the same word. */
+            imprint: 'Imprint',
             emailForgotTitle: 'Reset your password',
             emailInstruction: 'Enter your email address. We send you a link to set a new password.',
+            // `doSubmit` is what every other page of the flow submits with, so the reset page
+            // names what its own button does instead
+            resetPasswordSubmit: 'Send the email',
             backToLogin: 'Back to log in',
             emailSentMessage: 'We sent you an email with a link.',
             updatePasswordTitle: 'Set your password',
@@ -69,9 +74,11 @@ const { getI18n, ofTypeI18n } = i18nBuilder
             username: 'E-Mail',
             usernameOrEmail: 'E-Mail',
             invalidUserMessage: 'E-Mail-Adresse oder Passwort ist falsch.',
+            imprint: 'Impressum',
             emailForgotTitle: 'Passwort zurücksetzen',
             emailInstruction:
                 'Geben Sie Ihre E-Mail-Adresse ein. Wir senden Ihnen einen Link, mit dem Sie ein neues Passwort setzen.',
+            resetPasswordSubmit: 'E-Mail senden',
             backToLogin: 'Zurück zur Anmeldung',
             emailSentMessage: 'Wir haben Ihnen eine E-Mail mit einem Link gesendet.',
             updatePasswordTitle: 'Passwort setzen',

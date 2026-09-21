@@ -4,10 +4,11 @@ import { RouterLink } from '@angular/router';
 import { ServicesControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import {
+  pagedList,
   ResourceListSection,
   ServiceEnvironmentsCell,
   ServiceTypeLabelPipe,
-  pagedList,
+  STATUS_POLL_MS,
 } from '../../shared';
 
 /** How many rows the overview shows before the full list takes over. */
@@ -37,7 +38,7 @@ export class ServiceListOverview {
    */
   protected readonly services = pagedList(
     (page, pageSize) => this.servicesService.listServices(page, pageSize),
-    { pageSize: OVERVIEW_SIZE },
+    { pageSize: OVERVIEW_SIZE, pollMs: STATUS_POLL_MS },
   );
 
   protected readonly subtitle = computed(() => {

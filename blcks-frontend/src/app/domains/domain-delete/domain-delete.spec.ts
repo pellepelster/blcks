@@ -30,7 +30,7 @@ describe('DomainDelete', () => {
     return fixture;
   }
 
-  // the trigger reads 'Delete…' and the modal's confirmation 'Delete', so the match is exact
+  // the trigger reads 'Delete...' and the modal's confirmation 'Delete', so the match is exact
   function click(fixture: ReturnType<typeof render>, label: string): void {
     const button = [...fixture.nativeElement.querySelectorAll('button')].find(
       (candidate: HTMLButtonElement) => candidate.textContent?.trim() === label,
@@ -44,7 +44,7 @@ describe('DomainDelete', () => {
 
     httpTesting.expectNone((req) => req.method === 'DELETE');
 
-    click(fixture, 'Delete…');
+    click(fixture, 'Delete...');
     expect(fixture.nativeElement.textContent).toContain(
       'This removes the domain from your account',
     );
@@ -57,7 +57,7 @@ describe('DomainDelete', () => {
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    click(fixture, 'Delete…');
+    click(fixture, 'Delete...');
     click(fixture, 'Delete');
 
     const request = httpTesting.expectOne(
@@ -71,7 +71,7 @@ describe('DomainDelete', () => {
   it('shows which service blocks the delete', () => {
     const fixture = render();
 
-    click(fixture, 'Delete…');
+    click(fixture, 'Delete...');
     click(fixture, 'Delete');
 
     httpTesting

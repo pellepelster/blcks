@@ -38,7 +38,8 @@ export interface NameAddTexts {
  * the reader lands belong to the feature.
  *
  * The page header carries the title and the cancel action, and the form itself sits in a card with
- * its submit in the card footer - the same shape the wizard shell gives a multi step create.
+ * its submit at the right of the card footer - the same shape the wizard shell and the editor give
+ * a multi step create.
  *
  * It validates the canonical form the backend stores, so input differing only in case or whitespace
  * is not flagged. The message is read when the control is validated, so it follows the locale.
@@ -69,7 +70,7 @@ export interface NameAddTexts {
             />
           </div>
 
-          <div class="card-footer">
+          <div class="card-footer d-flex justify-content-end">
             <button type="submit" class="btn btn-primary" [disabled]="submitting()">
               {{ submitting() ? texts().submitting : texts().submit }}
             </button>

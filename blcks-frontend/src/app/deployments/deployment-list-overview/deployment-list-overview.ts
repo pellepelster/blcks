@@ -3,7 +3,13 @@ import { RouterLink } from '@angular/router';
 
 import { DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
-import { HealthCell, pagedList, ResourceListSection, StatusCell } from '../../shared';
+import {
+  pagedList,
+  HealthCell,
+  ResourceListSection,
+  STATUS_POLL_MS,
+  StatusCell,
+} from '../../shared';
 
 /** How many rows the overview shows before the full list takes over. */
 const OVERVIEW_SIZE = 5;
@@ -35,7 +41,7 @@ export class DeploymentListOverview {
    */
   protected readonly deployments = pagedList(
     (page, pageSize) => this.deploymentsService.listDeployments(page, pageSize, true),
-    { pageSize: OVERVIEW_SIZE },
+    { pageSize: OVERVIEW_SIZE, pollMs: STATUS_POLL_MS },
   );
 
   // Counts every active rollout, not the rows on this page: the endpoint's own total says how

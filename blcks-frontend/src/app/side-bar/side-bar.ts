@@ -30,9 +30,25 @@ export class SideBar {
   protected readonly signedIn = this.auth.authenticated;
   protected readonly username = computed(() => this.whoami.username());
   protected readonly tenant = computed(() => this.whoami.tenant());
-  protected readonly initials = computed(() => (this.username() ?? '?').slice(0, 2).toUpperCase());
+  protected readonly initials = computed(() => initialsOf(this.username()));
 
   protected logout(): void {
     this.auth.logout();
   }
+}
+
+/**
+ * The one or two letters that stand for [username] in the chip. A login name is an email address,
+ * so the part before the `@` is the name, and the separators a name is written with part it:
+ * "anna.meyer@..." is AM, "user1@..." is U.
+ */
+export function initialsOf(username: string | null | undefined): string {
+  const parts = (username ?? '')
+    .split('@')[0]
+    .split(/[._-]+/)
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) {
+    return '?';
+  }
+  return (parts[0][0] + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
 }

@@ -21,9 +21,9 @@ Laden Sie das Anwendungsarchiv herunter: [java-spring-wuphf.zip]({{downloadBaseU
 
 ## 3. Ausrollen
 
-1. Wählen Sie **Ausrollen…** und das Environment `default`.
+1. Wählen Sie **Ausrollen...** und das Environment `default`.
 2. Wählen Sie einen Servertyp. Das erste Deployment erstellt den Server.
-3. Wählen Sie **Version … ausrollen**.
+3. Wählen Sie **Version ... ausrollen**.
 
 ## 4. Auf Deployment und Endpunkt warten
 
@@ -44,7 +44,7 @@ Der Name muss `database1` sein: wuphf liest die Variablen `BLCKS_DATABASE1_*`.
 
 1. Fügen Sie bei **Datenbanken** eine Datenbank mit dem Namen `wuphf` hinzu.
 2. Wählen Sie **Service erstellen**.
-3. Wählen Sie **Ausrollen…**, das Environment `default` und einen Servertyp, dann **Version … ausrollen**.
+3. Wählen Sie **Ausrollen...**, das Environment `default` und einen Servertyp, dann **Version ... ausrollen**.
 4. Warten Sie, bis `database1` den Status `ruhend` und die Verfügbarkeit `verfügbar` zeigt.
 
 ## 7. Datenbank mit service1 verlinken
@@ -56,7 +56,7 @@ Der Name muss `database1` sein: wuphf liest die Variablen `BLCKS_DATABASE1_*`.
 
 ## 8. service1 erneut ausrollen
 
-1. Wählen Sie auf der Seite von `service1` **Ausrollen…** und das Environment `default`.
-2. Wählen Sie **Version … ausrollen**. Das Deployment nutzt den Server, den `service1` schon hat.
+1. Wählen Sie auf der Seite von `service1` **Ausrollen...** und das Environment `default`.
+2. Wählen Sie **Version ... ausrollen**. Das Deployment nutzt den Server, den `service1` schon hat.
 3. Wenn das Deployment `ruhend` ist, öffnen Sie den Endpunkt erneut. wuphf speichert den Zähler jetzt
    in der Datenbank, und der Zähler bleibt nach einem Neustart erhalten.

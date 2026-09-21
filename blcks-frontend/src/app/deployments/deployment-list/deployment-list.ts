@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { DeploymentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import {
+  pagedList,
   HealthCell,
   Paginator,
   ResourceListPage,
   ServiceTypeLabelPipe,
+  STATUS_POLL_MS,
   StatusCell,
-  pagedList,
 } from '../../shared';
 
 /** How many rollouts one page holds. */
@@ -35,6 +36,6 @@ export class DeploymentList {
 
   protected readonly deployments = pagedList(
     (page, pageSize) => this.deploymentsService.listDeployments(page, pageSize, true),
-    { pageSize: PAGE_SIZE },
+    { pageSize: PAGE_SIZE, pollMs: STATUS_POLL_MS },
   );
 }

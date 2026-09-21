@@ -57,15 +57,15 @@ describe('DomainVerify', () => {
     expect(rows).toHaveLength(3);
     expect(rows[0].textContent).toContain('A');
     expect(rows[0].textContent).toContain('192.0.2.1');
-    expect(rows[0].querySelector('.status-text-running')?.textContent).toContain('OK');
+    expect(rows[0].querySelector('.status-text-running')?.textContent).toContain('ok');
     expect(rows[1].textContent).toContain('192.0.2.2');
     expect(rows[1].textContent).toContain('203.0.113.7');
-    expect(rows[1].querySelector('.status-text-failed')?.textContent).toContain('MISMATCH');
+    expect(rows[1].querySelector('.status-text-failed')?.textContent).toContain('mismatch');
     expect(rows[2].textContent).toContain('AAAA');
     expect(rows[2].textContent).toContain('2001:db8::1');
     // a domain that does not resolve has no found values
     expect(rows[2].children[2].textContent?.trim()).toBe('-');
-    expect(rows[2].querySelector('.status-text-failed')?.textContent).toContain('MISSING');
+    expect(rows[2].querySelector('.status-text-failed')?.textContent).toContain('missing');
     expect(el.querySelectorAll('.copy-button')).toHaveLength(3);
   });
 

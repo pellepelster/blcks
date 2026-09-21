@@ -349,7 +349,7 @@ describe('DeploymentExports', () => {
     const fixture = render(deploymentSource, () => flushList([takeout()]));
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.btn-secondary')!
+      .querySelector<HTMLButtonElement>('tbody .btn-outline-secondary')!
       .click();
 
     // the archive expired between the list and the click; the body is a Blob, so only

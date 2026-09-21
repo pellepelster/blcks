@@ -58,10 +58,14 @@ export class EntityListSelect {
   readonly control = input.required<FormControl>();
   readonly errors = input<ErrorMessageResponse[]>([]);
 
-  /** A registration the frontend forgot, named so it can be found - a developer's message. */
-  protected readonly noSource = computed(() =>
-    this.translations.format(this.t().dynamicForm.entityList.noSource, { entity: this.entity() }),
-  );
+  /**
+   * A registration the frontend forgot. The reader is told that the list cannot be shown; which
+   * entity kind it was goes to the console, where a developer finds it.
+   */
+  protected readonly noSource = computed(() => {
+    console.error(`no entity source registered for '${this.entity()}'`);
+    return this.t().dynamicForm.entityList.noSource;
+  });
 
   /** Names the entity kind that could not be read, the way every other error text does. */
   protected readonly loadFailed = computed(() =>

@@ -2,6 +2,15 @@ import { Signal, signal, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, map, merge, Observable, of, switchMap, timer } from 'rxjs';
 
+/**
+ * How often a view or a list that shows a status reads it again. A status is written by the
+ * reconcile loop, not by the reader, thus nothing tells the console that it changed: a new
+ * deployment would say `pending` and a deletion would say "deleting" until the page is reloaded.
+ * Ten seconds is short enough that a reader sees the end of what they started, and long enough
+ * that a list open in a tab costs the backend little.
+ */
+export const STATUS_POLL_MS = 10_000;
+
 export interface LoadTarget<T> {
   readonly loading: WritableSignal<boolean>;
   readonly error: WritableSignal<boolean>;
@@ -39,6 +48,10 @@ export function load<T>(
  * a later tick updates `value` silently. A failed tick sets `error` and polling continues, so the
  * next success clears it. Call it in an injection context; polling stops on destroy.
  *
+ * The first fetch goes out on the call, as {@link load}'s does, and the ticks follow it: a caller
+ * that starts polling in place of a one-shot read keeps sending its first request at the same
+ * moment, and a page under it renders from one pass rather than after a turn of the event loop.
+ *
  * An emission on `refresh` fetches at once, for input the next tick should not make the user wait
  * for. A fetch still in flight is dropped for it.
  */
@@ -48,7 +61,7 @@ export function poll<T>(
   target: LoadTarget<T>,
   refresh: Observable<unknown> = EMPTY,
 ): void {
-  feed(sourceFactory, merge(timer(0, intervalMs), refresh), target);
+  feed(sourceFactory, merge(of(0), timer(intervalMs, intervalMs), refresh), target);
 }
 
 /**
@@ -123,6 +136,26 @@ export function loadOn<K, T>(
       }
       target.loading.set(false);
     });
+}
+
+/**
+ * Like {@link loaded}, but reads again every `intervalMs` - for a value the backend changes on its
+ * own, such as a status. `loading` covers the first read alone, so a tick updates the value under
+ * a rendered page rather than emptying it. Call it in an injection context; polling stops on
+ * destroy.
+ */
+export function polled<T>(
+  sourceFactory: () => Observable<T>,
+  initial: T,
+  intervalMs: number = STATUS_POLL_MS,
+): LoadTarget<T> {
+  const target: LoadTarget<T> = {
+    loading: signal(true),
+    error: signal(false),
+    value: signal(initial),
+  };
+  poll(sourceFactory, intervalMs, target);
+  return target;
 }
 
 /**

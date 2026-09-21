@@ -33,10 +33,16 @@ export class CustomControlHost {
 
   protected readonly component = computed(() => this.registry.resolve(this.option().type));
 
-  /** Names the type nothing was registered for, so the gap says which control is missing. */
-  protected readonly noControl = computed(() =>
-    this.translations.format(this.t().dynamicForm.noCustomControl, { type: this.option().type }),
-  );
+  /**
+   * What the reader is told where nothing is registered: that the field cannot be shown. Which
+   * type is missing is a developer's business, so it goes to the console instead.
+   */
+  protected readonly noControl = computed(() => {
+    if (this.component() === undefined) {
+      console.error(`no custom control registered for the option type '${this.option().type}'`);
+    }
+    return this.t().dynamicForm.noCustomControl;
+  });
 
   protected readonly inputs = computed<Record<string, unknown>>(() => {
     const inputs: CustomControlInputs = {

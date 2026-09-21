@@ -115,7 +115,7 @@
                     @if (isFinished(takeout)) {
                       <button
                         type="button"
-                        class="btn btn-sm btn-secondary"
+                        class="btn btn-sm btn-outline-secondary"
                         [disabled]="downloading() === takeout.id"
                         (click)="download(takeout)"
                       >

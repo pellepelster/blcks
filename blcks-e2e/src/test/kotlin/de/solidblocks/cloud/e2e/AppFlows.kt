@@ -32,11 +32,72 @@ const val GRANT_ACCEPT = "Allow"
 /** What keycloak heads the page with once a device sign-in is approved. */
 const val DEVICE_APPROVED_HEADER = "blcks-cli is logged in"
 
+/** Headings the login theme writes, which is what tells a themed page from the keycloak default. */
+const val ERROR_TITLE = "Something went wrong"
+const val UPDATE_PASSWORD_TITLE = "Set your password"
+const val VERIFY_EMAIL_TITLE = "Confirm your email address"
+const val DEVICE_CODE_TITLE = "Log in to blcks-cli"
+
+/** The link of the verify-email page that sends the confirmation email again. */
+const val VERIFY_EMAIL_RESEND = "Send it again"
+
+/** The provider line of the email footer, the same text in both languages. */
+const val EMAIL_FOOTER_PROVIDER = "Solidblocks, Querkamp 13, 25451 Quickborn"
+
+/** Where the imprint link of the email footer points, from BLCKS_CONSOLE_URL on the keycloak container. */
+const val EMAIL_FOOTER_IMPRINT = "$APP_URL/imprint"
+
 /** The root domain the local backend serves its hosts under (see application.yml). */
 const val ROOT_DOMAIN = "blcks.local"
 
 /** The environment a registered tenant starts with (see ModelConstants.DEFAULT_ENVIRONMENT_NAME). */
 const val DEFAULT_ENVIRONMENT = "default"
+
+/**
+ * What the registration form of the console is called in one of its two languages. The form is
+ * driven by its labels, so a journey that registers in German says so with [GERMAN].
+ */
+data class RegisterLabels(
+    val name: String,
+    val email: String,
+    val submit: String,
+    /** A word of the confirmation the console answers a registration with. */
+    val confirmation: String,
+) {
+    companion object {
+        val ENGLISH = RegisterLabels(name = "Name", email = "Email", submit = "Register", confirmation = "Registered")
+        val GERMAN = RegisterLabels(name = "Name", email = "E-Mail", submit = "Registrieren", confirmation = "registriert")
+    }
+}
+
+/**
+ * What the emails of the theme are called and end with, in one language of the console
+ * (`blcks-keycloak-theme/email-theme/.../messages`).
+ */
+data class EmailTexts(
+    val welcomeSubject: String,
+    val resetSubject: String,
+    val verificationSubject: String,
+    /** The support line of the footer, which every email of the theme ends with. */
+    val footerSupport: String,
+) {
+    companion object {
+        val ENGLISH =
+            EmailTexts(
+                welcomeSubject = "Your Solidblocks account",
+                resetSubject = "Reset your Solidblocks password",
+                verificationSubject = "Confirm your email address",
+                footerSupport = "If you have a question, write to info@solidblocks.de.",
+            )
+        val GERMAN =
+            EmailTexts(
+                welcomeSubject = "Ihr Solidblocks-Konto",
+                resetSubject = "Solidblocks-Passwort zurücksetzen",
+                verificationSubject = "E-Mail-Adresse bestätigen",
+                footerSupport = "Wenn Sie eine Frage haben, schreiben Sie an info@solidblocks.de.",
+            )
+    }
+}
 
 /** A headless chromium, optionally with extra command line [args]. */
 fun launchChromium(
@@ -68,13 +129,7 @@ class AppFlows(
         email: String,
         password: String,
     ) {
-        page.navigate("$APP_URL/registration")
-        page.waitForURL("**/registration")
-
-        page.getByLabel("Name").fill(name)
-        page.getByLabel("Email").fill(email)
-        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Register")).click()
-        page.getByText("Registered").waitFor()
+        register(page, name, email)
 
         val actionLink = mailpit.awaitActionLink(email)
         page.navigate(actionLink)
@@ -83,6 +138,79 @@ class AppFlows(
         screenshots.capture(page, "activation-interstitial")
         page.locator("a:has-text(\"Continue\")").click()
         submitNewPassword(page, password, "activation")
+    }
+
+    /**
+     * Registers [name] under [email] at /registration and leaves it there: the account exists,
+     * with the activation email on its way and both required actions still open.
+     */
+    fun register(
+        page: Page,
+        name: String,
+        email: String,
+        labels: RegisterLabels = RegisterLabels.ENGLISH,
+    ) {
+        page.navigate("$APP_URL/registration")
+        page.waitForURL("**/registration")
+
+        page.getByLabel(labels.name, Page.GetByLabelOptions().setExact(true)).fill(name)
+        page.getByLabel(labels.email).fill(email)
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName(labels.submit)).click()
+
+        try {
+            page.getByText(labels.confirmation).first().waitFor()
+        } catch (e: Throwable) {
+            // whatever the form answered instead is the only evidence left once the browser is gone
+            screenshots.capture(page, "registration-failed")
+            throw e
+        }
+    }
+
+    /**
+     * Switches the console to [locale] with the flag of the landing page, and waits until the page
+     * is in that language ([labels] names it). The console sends its language as `Accept-Language`,
+     * which is what the registration stores on the user and keycloak writes its emails in.
+     */
+    fun switchConsoleLanguage(
+        page: Page,
+        locale: String,
+        labels: RegisterLabels,
+    ) {
+        page.navigate(APP_URL)
+        page.locator("[data-locale='$locale']").click()
+        // the card that leads to the registration is a link, and its text is the word the form
+        // submits with, thus it says which language the page is in now
+        page.getByRole(AriaRole.LINK, Page.GetByRoleOptions().setName(labels.submit)).first().waitFor()
+    }
+
+    /**
+     * Asks for a password reset from the login page: "Forgot your password", then [email]. Leaves
+     * the browser on the page keycloak answers with, and each step is screenshotted.
+     */
+    fun requestPasswordReset(
+        page: Page,
+        email: String,
+    ) {
+        openKeycloakLogin(page)
+        page.locator("a:has-text(\"Forgot your password\")").click()
+        page.locator("#username").fill(email)
+        screenshots.capture(page, "forgot-password-form")
+        page.locator("#kc-reset-password, button[type='submit'], input[type='submit']").first().click()
+        screenshots.capture(page, "forgot-password-requested")
+    }
+
+    /**
+     * Screenshots [message] as a reader gets it: [page] is sent to the html part Mailpit renders
+     * on its own, with none of its web ui around it.
+     */
+    fun captureEmail(
+        page: Page,
+        message: MailpitMessage,
+        name: String,
+    ) {
+        page.navigate(mailpit.htmlUrl(message.id))
+        page.waitForLoadState()
+        screenshots.capture(page, name)
     }
 
     /**
@@ -254,7 +382,7 @@ class AppFlows(
     }
 
     /** Whether [selector] is on the page, waiting briefly for a page that is still arriving. */
-    private fun isPresent(
+    fun isPresent(
         page: Page,
         selector: String,
     ): Boolean =

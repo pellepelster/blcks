@@ -22,6 +22,7 @@ export { HealthLabelPipe, StatusLabelPipe } from './entity-status/status-label.p
 export { statusTone, type EntityStatusTone, type StatusTone } from './entity-status/status-tone';
 export { LocalDateTimePipe } from './local-date-time.pipe';
 export { ServiceTypeLabelPipe, serviceTypeLabel } from './service-type-label.pipe';
+export { ProviderTypeLabelPipe, providerTypeLabel } from './provider-type-label.pipe';
 export { serviceListTitle, serviceTitle } from './service-title';
 export {
   PAGE_TITLE_KEY,
@@ -32,7 +33,7 @@ export {
   usePageTitle,
   type PageTitleFn,
 } from './page-title/page-title';
-export { load, loaded, loadOn, poll, feed, type LoadTarget } from './load';
+export { load, loaded, loadOn, poll, polled, feed, STATUS_POLL_MS, type LoadTarget } from './load';
 export {
   pagedList,
   WHOLE_LIST_PAGE_SIZE,

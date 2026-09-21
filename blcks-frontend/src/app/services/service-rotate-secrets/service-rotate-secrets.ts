@@ -25,7 +25,7 @@ export interface RotateChoice {
 }
 
 /**
- * The "Rotate secrets…" action of a service view, one button of the view's action bar
+ * The "Rotate secrets..." action of a service view, one button of the view's action bar
  * (FRONTEND.md, "A view's actions sit in one button bar").
  *
  * The button asks for the environment itself, because the secrets are per environment and rotating
@@ -133,9 +133,7 @@ export class ServiceRotateSecrets extends EnvironmentActionMenu<RotateChoice> {
       // off is made by the first deployment and outlives every one of them, so a service that
       // was taken down still holds its secrets here. That is why the read does not ask for the
       // active ones alone; see [activeDeploymentsOnly].
-      const own = deployments.filter(
-        (deployment) => deployment.environment.id === environment.id,
-      );
+      const own = deployments.filter((deployment) => deployment.environment.id === environment.id);
       const active = own.find(isActiveDeployment);
       return {
         environmentId: environment.id,

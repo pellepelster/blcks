@@ -29,18 +29,11 @@ Keycloak holds the login, and blcks holds the user row.
 
 **resource group** - A container for services in a tenant. Every tenant has a
 default resource group. The provisioner has a different thing with this name, so
-write **provisioner resource group** when you write about the provisioner.
+write **provisioner resource group** when you write about the provisioner. Do 
+not use **resource group** and **provisioner resource group** in the console or cli 
 
 **environment** - A place in a tenant where services run. Every tenant has a
-default environment. An environment holds servers and its own log project.
-A tenant can add more environments in the console, and it gives each new one only
-a name. The default environment stays the environment that the tenant registered
-with.
-
-How many environments one tenant can have, and how many servers one environment
-can have, are settings of the installation (`solidblocks.limits`). They are the
-same for every tenant of that installation. A create that reaches a limit is
-refused with the code `LIMIT_REACHED`.
+default environment. An environment holds servers and its own logs.
 
 ## Services
 
@@ -48,40 +41,24 @@ refused with the code `LIMIT_REACHED`.
 service has a type and a configuration.
 
 **service type** - The kind of a service. The type is a word such as `pages`,
-`java-spring` or `postgresql-standalone`. One `ServiceManager` in the controller
-owns each type.
+`java-spring` or `postgresql-standalone`.
 
 **pages** - The service type for static websites. A page has one bucket for each
 environment, and it serves the files of that bucket on the domains that are assigned
 to that environment.
 
-**java-spring** - The service type for Spring Boot applications. The service runs
-the jar or the distribution archive that the tenant uploads. The service declares
-one port, which is the port that the application listens on. The tenant can set
-environment variables for the application. Names that start with `BLCKS_` belong
-to links, and `JAVA_TOOL_OPTIONS` belongs to the JVM metrics.
+**java-spring** - The service type for Spring Boot applications.
 
-**postgresql-standalone** - The service type for PostgreSQL databases. The
-service runs one instance on the machine of its deployment.
+**postgresql-standalone** - The service type for PostgreSQL databases.
 
 **link** - A connection from one service to a second service of the same tenant.
 The service that links gets environment variables from the target service. A link
 is part of the configuration of the service that links, so each configuration
 version has its own links.
 
-A link gives the address of the machine of the target service: the **private
-address** of the machine if the provider has a **private network**, and the
-address that the machine reported if not. That address is available only in one
-environment at one provider. Thus blcks refuses a rollout if
-the target service does not run in the same environment, or if the two services run
-on machines of different providers. blcks does this check at the rollout, because a
-service gets an environment only from a deployment.
-
 **link variable group** - A set of environment variables that a service gives to a
 service that links to it, for example the connection, the superuser, or one
-database. The tenant selects the groups in the link dialog. The name of each
-variable starts with `BLCKS_`, then the name of the target service. The group of a
-database gives the database, its admin user and that user's password.
+database.
 
 **instance** - One PostgreSQL cluster that the `postgres_standalone` role
 installs. Do not use this word for a machine.
@@ -111,10 +88,9 @@ one or more of admin, read and write. Admin includes read and write.
 ## Deployments and machines
 
 **service environment** - A service as it exists in one environment. The first
-deployment of the pair makes it. It holds what stays the same across rollouts:
+deployment of the pair creates it. It holds what stays the same across rollouts:
 the placement of the service, and the secrets of that service in that
-environment. The service environment is the only place that says which servers a
-service uses in an environment.
+environment. 
 
 **placement slot** - One machine a service environment runs on, and the part that
 machine plays. A slot has a role and an index, and the name of its machine is made
@@ -141,61 +117,15 @@ replace. It is what the service runs now.
 stays as history, and nothing reconciles it again.
 
 **undeploy** - Remove the active deployment of a service from an environment. The
-console shows this action as "Delete". The request stops the deployment's diff,
-apply and health check jobs and starts its destroy job, which removes the
-resources of the deployment: the provider resources go, and the roles the
-deployment applied to its server are run in their removal mode - a java service
-is stopped and taken off the machine, a PostgreSQL instance is stopped after a
-final backup and keeps its data. The machine goes too: it was made for the
-deployment and is named after it, so the delete of the deployment asks for the
-delete of the machines of the pair, and leaves the slots vacant. A resource that
-no provisioner can destroy stays behind, and the activity log names it. While the
-undeploy runs, the deployment takes no takeout, and no new deployment supersedes
-it. blcks refuses the undeploy while a service that links to this service runs in
-the same environment, because that deployment reads its variables from this one.
-A link in a configuration version that runs nowhere, or only in a different
-environment, does not block the undeploy. Undeploy or unlink the linking service
-first.
+console shows this action as "Delete". 
 
 **deleted deployment** - A deployment whose undeploy is complete. It stays as
 history, like a superseded deployment, and the service can be deployed into the
-environment again. That deployment is a first deployment again: it names a server
-type and brings a machine. It waits for the machine of the deleted deployment to
-be destroyed, because the two would carry the same name.
+environment again. 
 
 **delete request** - A request to remove a deployment, a server, an environment
 or a tenant, recorded on the row itself so it survives a restart. The entity's
-diff, apply and health check jobs stop and its destroy job takes over; the
-destroy job repeats until every resource it can remove is gone and then records
-that the delete is complete. An entity whose delete was requested is still
-active - it holds its resources until the destroy is through. At the start,
-blcks makes a destroy job for each entity whose delete was requested and is not
-yet complete.
-
-A tenant makes the request for a deployment, for a server of its own, or for an
-environment. blcks makes it for the machine that an undeploy leaves without a
-deployment, in the same transaction that records the delete of the deployment.
-An administrator makes it for a tenant.
-
-While a deployment of a service in an environment is deleted, blcks refuses a new
-deployment of that service in that environment. The refusal starts with the delete
-request and ends when the machine is gone.
-
-**delete order** - A deployment goes before the server it runs on, and a server
-before its environment. A server delete is refused while a service is deployed
-on it; an environment delete is refused while it holds a server or a deployed
-service. Each refusal names what has to go first. An undeploy keeps the order by
-itself: it asks for the delete of the machine only after the deployment is
-deleted.
-
-A tenant goes after everything it holds. Its destroy job keeps the order for it:
-it asks one family of entities at a time to start its delete - the deployments,
-then the services, then the servers, then the domains, then the environments -
-and asks the next family only when the one before it is done.
-
-**tenant delete** - The removal of a tenant and everything below it. The delete
-request starts it, the destroy job of the tenant takes the families of entities
-apart in the delete order, and the wipe closes it.
+diff, apply and health check jobs stop and its destroy job takes over.
 
 **kept resource** - A provisioned resource blcks never removes. A destroy leaves it,
 and leaves what it stands on with it; an apply that could only satisfy a change by
@@ -234,28 +164,23 @@ the key pair when it makes the server, and cloud-init installs the private half 
 the first boot of the machine. Each client uses the public half to make sure that
 it speaks to the correct machine. Do not write *host key* for the pair; write
 **ssh host identity** for the pair, and **host public key** or **host private key**
-for one half. See [ADR 0003](adr/0003-pre-generated-ssh-host-identity.md).
+for one half.
 
-**provider** - The place that machines come from. A provider has a **provider
+**provider** - The place that servers come from. A provider has a **provider
 type**, such as `hetzner-cloud`, `libvirt` or `aws`, and a name, which is its
 key and which is unique. An installation can register more than one provider of
 one type.
 
 **provider description** - One line of free text that says what a provider is,
-in the words a tenant understands, for example *Hetzner Cloud, Falkenstein*. An
-operator writes it when it registers the provider, and it is optional. The
-console groups the server types by provider name and shows the description next
-to that name where there is one.
+in the words a tenant understands.
 
 **SBOM** - The list of the software that one machine has installed. The machine
 makes the SBOM with syft after it installs its updates, and it sends the SBOM to
 the controller. Write **SBOM** and not *bill of materials* and not *inventory*.
-The console shows the SBOM of a machine on the **SBOM** tab of the server.
 
 **syft report** - One SBOM document that one machine sent, as the machine wrote
 it. A machine sends one report for each of the two formats, CycloneDX and SPDX,
-for each scan. The controller keeps every report, thus it can compare two scans.
-Only the newest report says what the machine has installed now.
+for each scan.
 
 **package** - One piece of software in an SBOM, such as `openssl`. A package has
 a name, a version and a package URL. Do not write *component* or *dependency* for
@@ -279,8 +204,7 @@ environment's cluster. Do not write **connection** for this; a connection is wha
 client makes to an endpoint, and **connect** is the tunnel feature.
 
 **public port** - The one port of a service that the web server in front of it
-serves to the world. A service has one public port or none, because one domain
-reaches one port. Only an http port can be public. Do not confuse this with an
+serves to the world. Do not confuse this with an
 **exported port**, which is a port that a connect device can reach through a
 tunnel.
 
@@ -288,8 +212,7 @@ tunnel.
 shape `<service>.<environment>.<tenant>.<root domain>`. blcks makes the name when
 it rolls the service out, and the tenant does not own it and does not select it. A
 domain is a name that the tenant owns; a service domain is a name that blcks
-publishes. A rollout publishes a service domain only if the provider holds the dns
-of the root domain, and only for a service that has an http port.
+publishes. 
 
 **root domain** - The domain that holds all the names of one blcks installation,
 for example `blcks.de`. The names of the platform (`api`, `console`, `idp`, `s3`)
@@ -408,25 +331,20 @@ does not download a backup.
 
 **recovery window** - How far back a restore of an instance may reach, in days.
 It is what a tenant chooses, and the pgBackRest retention counts are derived from
-it and from the backup schedule. A repository reaches its window as its backups
-build up, so a new instance answers for less than the window it is given.
+it and from the backup schedule.
 
 **stanza** - The name pgBackRest keeps the backups of one instance under. The
 stanza is the id of the instance on its server.
 
 **pgBackRest repository** - Where the backups of one instance are kept: a path in
 the object storage bucket of the environment the instance runs in. A repository
-holds the backups of one passphrase. A rotated backup encryption key therefore
-gives the instance a repository of its own, because pgBackRest neither reads nor
-re-encrypts a repository that was written under a different passphrase.
+holds the backups of one passphrase.
 
 **secret** - A value that blcks keeps encrypted, such as an SSH key or a
 password. A secret has a type and one owning entity. The owner can be a
 provider, an environment, a server, a service environment or a placement slot.
 A secret of a service environment belongs to that service in that one
-environment only, so two environments of a service do not share it. A secret of
-a placement slot belongs to the slot and not to the machine in it, so a
-replacement machine answers with the same one.
+environment only, so two environments of a service do not share it.
 
 **credentials** - The values that a tenant uses to connect to a service or to
 publish into it, such as the S3 key pair of a page or the host, the user and
@@ -443,8 +361,7 @@ generation is also one upload of an artifact.
 **secret rotation** - The action that makes the next secret generation of a
 service in one environment. A tenant starts it in the console. The rotation
 writes a configuration version that carries the new secrets, and the deployment
-of that version is what puts them in place. The environments of a service each
-hold their own secrets, so a rotation is always of one environment.
+of that version is what puts them in place.
 
 **secret key version** - The number of one key that the controller encrypts
 secrets with. The operator of an installation sets the keys, not a tenant. The
@@ -485,10 +402,7 @@ then installs no exporter.
 moment a deployment was made. The console draws one for each deployment of the
 service into the environment that falls in the window, the deployment the tab is
 about included, because the readings are the machine's and the machine outlives
-a rollout. The moment is when the tenant asked for the deployment; the apply
-that follows is not one instant. A row above the charts names each marker and
-links to its deployment, and the tooltip of the bucket a rollout fell in names
-it too.
+a rollout. 
 
 **exporter** - A program that gives the readings of one thing as prometheus
 text, for a scraper to read. blcks installs an exporter beside a database, and
@@ -509,24 +423,11 @@ answers before what runs on it is installed, thus a reading taken in that time
 tells nothing. Until then the health of the deployment is `unknown`, and the
 status says that the rollout is in progress.
 
-**status** - What the last reconcile of an entity found: `pending` when there is
+**provisioner status** - What the last reconcile of an entity found: `pending` when there is
 work to do, `working` while it is done, `waiting` when the entity above is not
 ready, `error` when it failed, `unknown` before the first reconcile. When there
 is nothing to do a deployment, a server and an environment say `idle`; the other
-entities say `ok`. A status says whether work is going on; the health says whether
-the entity answers.
-
-A deployment says `waiting` while its server is not reconciled, or while the
-machine does not answer, because no job of the deployment can start before the
-machine is ready. Thus the console shows the rollout as blocked, and not as
-`unknown`. The activity log of the deployment names the machine that it waits
-for. A service type that needs no machine, `pages` for example, waits for
-nothing and never says `waiting`. A status is kept across a restart of the
-controller, and it is written again only when it changes, thus the record of an
-entity shows when it reached each status. One exception: a run that the stop
-of the controller interrupted leaves `working`. When the controller starts, it
-sets these entities to `pending`, thus the next reconcile does the work again.
-The activity log of the entity shows this change as a warning.
+entities say `ok`.
 
 **activity log** - The record of what changed for an entity. The console shows
 it for the whole account, and for a service, a deployment and a server. A tenant

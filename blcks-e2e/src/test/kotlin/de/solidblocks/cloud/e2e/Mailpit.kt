@@ -9,6 +9,13 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 
+/** One email in the sink: what it is called, and how to read or render it again. */
+data class MailpitMessage(
+    val id: String,
+    val subject: String,
+    val text: String,
+)
+
 /**
  * Minimal client for the Mailpit REST API (the local SMTP sink, web UI on :8025).
  * Used by the e2e test to read the registration email Keycloak sends.
@@ -21,8 +28,9 @@ class Mailpit(
 
     fun awaitActionLink(
         recipient: String,
+        subject: String? = null,
         timeoutMillis: Long = 30_000,
-    ): String = awaitLink(recipient, subject = null, "an action-token link", timeoutMillis)
+    ): String = awaitLink(recipient, subject, "an action-token link", timeoutMillis)
 
     /**
      * Polls until the forgot-password email for [recipient] is found, then returns its Keycloak
@@ -71,6 +79,38 @@ class Mailpit(
         }
         error("Fewer than $count emails for '$recipient' within ${timeoutMillis}ms")
     }
+
+    /**
+     * Polls until an email for [recipient] is in the sink, [subject] narrowing it when more than
+     * one kind can arrive, and answers the newest one.
+     */
+    fun awaitMessage(
+        recipient: String,
+        subject: String? = null,
+        timeoutMillis: Long = 30_000,
+    ): MailpitMessage {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            val messageId = findLatestMessageId(recipient, subject)
+            if (messageId != null) {
+                val node: JsonNode = mapper.readTree(get("/api/v1/message/$messageId"))
+                return MailpitMessage(
+                    id = messageId,
+                    subject = node.path("Subject").asText(""),
+                    text = node.path("Text").asText(""),
+                )
+            }
+            Thread.sleep(1_000)
+        }
+        error("No email${subject?.let { " '$it'" } ?: ""} for '$recipient' within ${timeoutMillis}ms")
+    }
+
+    /**
+     * Where Mailpit renders the html part of [messageId] on its own, with no surrounding web ui.
+     * A browser opened on it shows the email as a reader gets it, which is what a screenshot of an
+     * email is made from.
+     */
+    fun htmlUrl(messageId: String) = "$baseUrl/view/$messageId.html"
 
     private fun messageCount(recipient: String): Int {
         val query = URLEncoder.encode("to:$recipient", StandardCharsets.UTF_8)

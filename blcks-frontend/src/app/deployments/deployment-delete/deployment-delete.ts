@@ -2,12 +2,12 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { DeploymentResponse, DeploymentsControllerService, ErrorMessageResponse } from '../../api';
-import { toErrorMessages } from '../../form-errors/form-errors';
+import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { Modal } from '../../shared';
 
 /**
- * The "Delete…" action of a deployment view, one button of the view's action bar. The ellipsis is
+ * The "Delete..." action of a deployment view, one button of the view's action bar. The ellipsis is
  * meant: the button opens a confirmation that says what is about to go, and asks for nothing until
  * the reader confirms.
  *
@@ -17,7 +17,7 @@ import { Modal } from '../../shared';
  */
 @Component({
   selector: 'blcks-deployment-delete',
-  imports: [Modal],
+  imports: [Modal, FormErrors],
   templateUrl: './deployment-delete.html',
   // the dialog is `position: fixed` and leaves the action bar's flex box
   host: { class: 'btn-group' },

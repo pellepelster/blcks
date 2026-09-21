@@ -27,10 +27,10 @@ var serverTypeTable = output.Table[api.ServerTypeResponse]{
 func newServerTypesCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "server-types",
-		Short: "Read the server types a deployment can be put on",
-		Long: "Reads the kinds of machine this account may deploy onto. The name is what\n" +
-			"`services deploy --server-type` takes, on the first rollout of a service into\n" +
-			"an environment.",
+		Short: "Read the server types a service can be deployed to",
+		Long: "Reads the kinds of server this account may deploy onto. The name is what\n" +
+			"`services deploy --server-type` takes, on the first deployment of a service\n" +
+			"into an environment.",
 		Example: "  blcks-cli server-types list\n" +
 			"  blcks-cli server-types list --format json",
 	}
@@ -41,11 +41,10 @@ func newServerTypesCommand(opts *options) *cobra.Command {
 func newServerTypeListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "List the server types a deployment can be put on",
-		Long: "Lists what this account may deploy onto, one row per server type, grouped by\n" +
-			"nothing: the provider is a column, because a name is unique across all of them.\n\n" +
-			"The name is what `services deploy --server-type` takes. In json it is an array\n" +
-			"of server type objects.",
+		Short: "List the server types a service can be deployed to",
+		Long: "Lists the server types this account can deploy onto.\n" +
+			"\n" +
+			"The name is what `services deploy --server-type` takes.",
 		Example: "  blcks-cli server-types list\n" +
 			"  blcks-cli server-types list --format json | jq -r '.[].name'",
 		Args: cobra.NoArgs,

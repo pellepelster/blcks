@@ -16,6 +16,12 @@ variable "frontend_web_origins" {
   default     = ["http://localhost:4200"]
 }
 
+variable "action_token_lifespan" {
+  description = "How long the link of a registration or a password reset stays valid."
+  type        = string
+  default     = "1h"
+}
+
 variable "console_session_idle_timeout" {
   description = "How long a console sign-in (the realm SSO session) may go unused before it ends."
   type        = string

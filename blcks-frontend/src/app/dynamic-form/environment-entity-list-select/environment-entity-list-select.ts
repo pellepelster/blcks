@@ -54,12 +54,11 @@ export class EnvironmentEntityListSelect {
 
   protected readonly title = computed(() => optionTitle(this.option()));
 
-  /** A registration the frontend forgot, named the way the entity list names its own. */
-  protected readonly noSource = computed(() =>
-    this.translations.format(this.t().dynamicForm.entityList.noSource, {
-      entity: this.option().entity,
-    }),
-  );
+  /** A registration the frontend forgot, reported the way the entity list reports its own. */
+  protected readonly noSource = computed(() => {
+    console.error(`no entity source registered for '${this.option().entity}'`);
+    return this.t().dynamicForm.entityList.noSource;
+  });
 
   protected readonly fieldErrors = computed(() =>
     this.errors().filter((error) => error.field.startsWith(this.option().attribute)),

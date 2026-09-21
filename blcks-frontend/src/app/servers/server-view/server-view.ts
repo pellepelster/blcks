@@ -8,6 +8,7 @@ import {
   formatDisk,
   formatMemory,
   OverviewField,
+  ProviderTypeLabelPipe,
   RequestState,
   type TabEntry,
   TabNav,
@@ -43,7 +44,15 @@ const SERVER_TABS: readonly TabEntry[] = [
  */
 @Component({
   selector: 'blcks-server-view',
-  imports: [RouterOutlet, PageHeader, EntityOverviewPanel, OverviewField, RequestState, TabNav],
+  imports: [
+    RouterOutlet,
+    PageHeader,
+    EntityOverviewPanel,
+    OverviewField,
+    ProviderTypeLabelPipe,
+    RequestState,
+    TabNav,
+  ],
   templateUrl: './server-view.html',
   providers: [ServerStore],
 })

@@ -85,9 +85,9 @@ func newDeploymentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "deployments",
 		Short: "Read the deployments of this account",
-		Long: "Reads the rollouts: each is one version of one service in one environment,\n" +
-			"with the status of the machine it went onto. `services deploy` makes one;\n" +
-			"`deployments get` is what says whether it is running.",
+		Long: "Reads the deployments: each is one version of one service in one environment,\n" +
+			"with the status of the server it went onto. `deployments get` is what says\n" +
+			"whether it is running.",
 		Example: "  blcks-cli deployments list --active\n" +
 			"  blcks-cli deployments get --service-name app --environment default --format json",
 	}
@@ -101,11 +101,10 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "list",
 		Short: "List the deployments of this account",
-		Long: "Lists every rollout, newest first: the history, superseded rollouts included.\n" +
-			"Pass --active to keep only what each service runs now, and --service-name or\n" +
-			"--environment (or their --*-resource-id forms) to keep one service or one\n" +
-			"environment. In json it is an array of deployment objects, empty when nothing\n" +
-			"matches.",
+		Long: "Lists every deployment, newest first: the history, superseded deployments\n" +
+			"included. Pass --active to show only the currently active deployments, and\n" +
+			"--service-name or --environment (or their --*-resource-id forms) to filter on\n" +
+			"service or on environment.",
 		Example: "  blcks-cli deployments list\n" +
 			"  blcks-cli deployments list --active --service-name app\n" +
 			"  blcks-cli deployments list --environment default --format json | jq -r '.[] | .resourceId'",
@@ -144,13 +143,13 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 		},
 	}
 
-	command.Flags().BoolVar(&listOpts.active, "active", false, "Keep only what each service runs now")
+	command.Flags().BoolVar(&listOpts.active, "active", false, "Show only active deployments")
 	declareSelectorFlags(command, &listOpts.service, "service", "service-name", "service-resource-id",
-		"Keep only the rollouts of the service with this name",
-		"Keep only the rollouts of the service with this resource id")
+		"Show only deployments of the service with this name",
+		"Show only deployments of the service with this resource id")
 	declareSelectorFlags(command, &listOpts.environment, "environment", "environment", "env-resource-id",
-		"Keep only the rollouts into the environment with this name",
-		"Keep only the rollouts into the environment with this resource id")
+		"Show only deployments in the environment with this name",
+		"Show only deployments in the environment with this resource id")
 
 	return command
 }
@@ -161,10 +160,10 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "get",
 		Short: "Show one deployment",
-		Long: "Shows one rollout. A deployment has no name, so it is named either by its resource\n" +
-			"id, or by the service and the environment that hold it. Without --version that is\n" +
-			"the rollout the service runs now.\n\n" +
-			"The status and health fields say whether the rollout is running; after a\n" +
+		Long: "Shows one deployment. A deployment has no name, so it is named either by its\n" +
+			"resource id, or by the service and the environment that holds it.\n" +
+			"\n" +
+			"The status and health fields say whether the deployment is running; after a\n" +
 			"`services deploy`, poll this until they do. Exit code 4 when there is no such\n" +
 			"deployment, service, environment or version.",
 		Example: "  blcks-cli deployments get --service-name app --environment default\n" +
@@ -203,7 +202,7 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 
 	flags := command.Flags()
 	flags.StringVar(&want.resourceID, "resource-id", "", "The resource id of the deployment")
-	flags.Int32Var(&want.version, "version", 0, "Which rollout of that service into that environment (default the one running now)")
+	flags.Int32Var(&want.version, "version", 0, "Which deployment of that service into that environment (default the one running now)")
 	declareSelectorFlags(command, &want.service, "service", "service-name", "service-resource-id")
 	declareSelectorFlags(command, &want.environment, "environment", "environment", "env-resource-id")
 

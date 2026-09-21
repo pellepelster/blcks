@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import { Injectable } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
@@ -55,11 +57,17 @@ describe('EntityListSelect', () => {
     expect(el.textContent).toContain('example.com');
   });
 
-  it('shows a hint when no source is registered for the entity', () => {
+  // as the custom control host does: the reader is told the list cannot be shown, and the
+  // entity kind nothing was registered for goes to the console
+  it('shows a hint when no source is registered, and names the entity in the console', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     const el = render('unregistered');
 
-    expect(el.textContent).toContain('No entity source registered for "unregistered"');
+    expect(el.textContent).toContain('This list cannot be shown.');
+    expect(el.textContent).not.toContain('unregistered');
     expect(el.querySelector('blcks-tag-select')).toBeNull();
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("'unregistered'"));
   });
 
   it('shows an error state when the source fails', () => {

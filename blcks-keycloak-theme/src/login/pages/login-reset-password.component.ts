@@ -10,7 +10,7 @@ import {
 import { KcSanitizeHtmlPipe } from '../kc-sanitize-html.pipe';
 import { USE_DEFAULT_CSS } from '@keycloakify/angular/lib/tokens/use-default-css';
 import { ComponentReference } from '@keycloakify/angular/login/classes/component-reference';
-import type { I18n } from '@keycloakify/angular/login/i18n';
+import type { I18n } from '../i18n';
 import type { KcContext } from '@keycloakify/angular/login/KcContext';
 import { LOGIN_CLASSES } from '@keycloakify/angular/login/tokens/classes';
 import { LOGIN_I18N } from '@keycloakify/angular/login/tokens/i18n';

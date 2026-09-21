@@ -55,7 +55,7 @@ describe('ServiceRotateSecrets', () => {
   /** Opens the environment menu and answers the two reads it makes. */
   function open(deployments: unknown[], serviceType = 'postgresql-standalone'): HTMLElement {
     const el = render(serviceType);
-    button(el, 'Rotate secrets…').click();
+    button(el, 'Rotate secrets...').click();
     fixture.detectChanges();
 
     httpTesting.expectOne((req) => req.url.endsWith('/environments')).flush(ENVIRONMENTS);
@@ -91,7 +91,7 @@ describe('ServiceRotateSecrets', () => {
 
   /**
    * The confirm button of the dialog. Searched inside the modal, because the toggle that opens
-   * the menu carries almost the same words - "Rotate secrets…" - and comes first in the document.
+   * the menu carries almost the same words - "Rotate secrets..." - and comes first in the document.
    */
   function confirm(el: HTMLElement): HTMLButtonElement {
     return el.querySelector<HTMLButtonElement>('.modal-footer .btn-danger')!;

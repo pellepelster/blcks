@@ -72,11 +72,11 @@ describe('ArtifactUpload', () => {
     return fixture;
   }
 
-  it('shows the selected file with its version and size', () => {
+  it('shows the selected file with its upload number and size', () => {
     const el = render([artifact({ id: 'artifact-2', generation: 2 }), artifact()], 'artifact-2')
       .nativeElement as HTMLElement;
 
-    expect(el.textContent).toContain('Version 2');
+    expect(el.textContent).toContain('Upload 2');
     expect(el.textContent).toContain('app.jar');
     expect(el.textContent).toContain('2.0 kB');
   });
@@ -87,15 +87,15 @@ describe('ArtifactUpload', () => {
       .nativeElement as HTMLElement;
 
     expect(el.querySelector('select')).toBeNull();
-    expect(el.textContent).not.toContain('Version 1');
+    expect(el.textContent).not.toContain('Upload 1');
   });
 
   it('shows the saved selection rather than the newest upload', () => {
     const el = render([artifact({ id: 'artifact-2', generation: 2 }), artifact()], 'artifact-1')
       .nativeElement as HTMLElement;
 
-    expect(el.textContent).toContain('Version 1');
-    expect(el.textContent).not.toContain('Version 2');
+    expect(el.textContent).toContain('Upload 1');
+    expect(el.textContent).not.toContain('Upload 2');
   });
 
   it('says nothing is uploaded yet when the service has no files', () => {
@@ -125,7 +125,7 @@ describe('ArtifactUpload', () => {
 
     expect(host.control.value).toBe('artifact-2');
     expect(host.control.dirty).toBe(true);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Version 2');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Upload 2');
   });
 
   it('says what the backend answered when it refused the upload, not our own words', () => {

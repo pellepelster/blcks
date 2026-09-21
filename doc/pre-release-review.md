@@ -14,15 +14,8 @@ first section.
   reach a German reader in English. Decide: translate in the backend (it already receives
   `Accept-Language`), or map the error `code` and a message key to catalog texts in the console. Also
   decide whether this blocks the release.
-- **Email footer.** The emails have no closing, no support address and no company details
-  (`email/html/template.ftl`; the text variant is only the body). Email verification and email change
-  still use the Keycloak text. Decide which support address and which company details to show.
 - **No delete for environments and servers.** The console can delete services, deployments and
   domains, but not environments and servers. Confirm that this is intended.
-- **Server type choice.** The deployment wizard shows server types as cards, the deploy dialog as a
-  `<select>`. Decide on one.
-- **Ellipsis in the CLI.** The CLI writes `...` (`auth.go:82`, `connect.go:147`), the console `…`.
-  Plain ASCII in a terminal and the console's character are both defensible.
 - **Resource ids in the activity log.** "user created (<resource id>)" (`TenantProvisioner.kt:40`)
   names the user by resource id so that no PII is written. A readable text needs a PII-safe choice.
 - **Health of a DNS record.** The API field `health` of a DNS record holds OK, MISSING or MISMATCH,
@@ -34,24 +27,10 @@ first section.
 
 ## Console
 
-- **A status does not refresh.** `services/service-store.ts` and `deployments/deployment-store.ts`
-  read one time with `loaded()`; the lists that show a status do not poll. A new deployment says
-  `pending` until a reload, a delete says "deleting" with no end.
-  **Fix:** `poll()` from `shared/load.ts` (about 10 s) in both stores, and `pollMs` on the lists that
-  show a status.
-- **The deploy dialog does not open what it made.** It links to `/deployments`.
-  **Fix:** keep the `DeploymentResponse` of `createDeployment` in `service-deploy.ts` and link to
-  `/deployments/{id}` with "Open deployment" / "Deployment öffnen".
 - **The service wizard shows the type two times, and Back on step 1.** The backend title
   ("PostgreSQL") is the title and the type is the subtitle; Back is shown and disabled.
   **Fix:** title "Create {type} service" / "{type}-Service erstellen", `create.description` as the
   subtitle; `wizard-shell.html` renders Back only when it is not the first step.
-- **The deployment view shows "Updated -".** The response has no `updated`.
-  **Fix:** `[showUpdated]="false"` on the overview panel in `deployment-view.html`.
-- **"Version" means two things.** The PostgreSQL list heads the PostgreSQL major version with
-  `common.column.version`; the logs tab shows "1" where every other place shows "v1".
-  **Fix:** a key `postgresqlVersion` ("PostgreSQL version" / "PostgreSQL-Version") for the list, and
-  `'v' + line.version` in `deployment-logs.html`.
 - **An explanation is only in a `title`.** The single export button (`pendingHint`), the environment
   chip of a service row (`service-environments-cell.ts`) and the health timestamp of the overview
   panel. FRONTEND.md forbids this.
@@ -69,58 +48,7 @@ first section.
   `shared/local-date-time.pipe.ts`, `shared/format.ts`, `shared/charts/chart-config.ts` and
   `deployments/deployment-metrics/deployment-metrics.ts`.
   **Fix:** pass the locale of `Translations`.
-- **Rows of the key and value editor have no accessible name** after the first row
-  (`key-value-editor.html`).
-  **Fix:** an `ariaLabel` input on `blcks-input`, with the key and value labels for each row.
-- **`providerType` is shown as the raw id** (`server-list.html`, `server-view.html`,
-  `environment-active-deployments-tab.html`).
-  **Fix:** a catalog entry `common.providerType` ("Hetzner Cloud", "AWS", "libvirt") and a pipe, as
-  for the service type.
-- **Smaller items.**
-  - `deployment-view.html`: the action group has no `aria-label`. **Fix:**
-    `[attr.aria-label]="t().deployments.view.actions"`, "Deployment actions" / "Deployment-Aktionen".
-  - `deployment-exports.html`: Download is a filled `btn-secondary`. **Fix:** `btn-outline-secondary`.
-  - `deployment-logs.html`: Live is disabled after the first page with no reason. **Fix:** a hint
-    "Live works on the first page only." / "Live funktioniert nur auf der ersten Seite."
-  - The server view shows no environment. **Fix:** an overview field for `environment`, which
-    `ServerResponse` already has. (Created and deployment need new response fields.)
-  - The side bar shows "US" as the initials of "user1@…". **Fix:** initials from the part before
-    "@", split on `.`, `_` and `-`.
-  - `service-wizard.html`: the Cancel of the type chooser stands below the cards and goes to
-    `/home`. **Fix:** move it into the page header and go back to `/services`.
-  - `shared/name-add-form/name-add-form.ts`: the submit button stands on the left. **Fix:**
-    `card-footer d-flex justify-content-end`, as in the wizard and the editor.
-  - `service-rotate-secrets.html` shows `services.deploy.errorText`. **Fix:** a key
-    `rotateSecrets.errorText`, "Could not load the environments." / "Die Environments konnten nicht
-    geladen werden."
-  - `service-delete.ts` always goes to `/services`. **Fix:** go to the list of the type,
-    `['/services', type]`.
-  - The service, domain and deployment delete dialogs write `alert alert-danger` by hand. **Fix:**
-    `blcks-form-errors`, as the connect tab does.
 
-## Console texts, English
-
-- **`services.delete.intro` can be read two ways.**
-  **Fix:** "This removes the service from your account. You can delete a service only after each
-  deployment of it is deleted and its servers are gone." German: "Das entfernt den Service aus Ihrem
-  Konto. Sie können einen Service erst löschen, wenn jedes Deployment davon gelöscht ist und seine
-  Server entfernt sind."
-- **An upload is called "Version".** `dynamicForm.artifact.generation` is "Version {generation}".
-  **Fix:** "Upload {generation}" in both languages.
-- **Small items.** **Fix** for each:
-  - `healthValue` "OK", "MISSING", "MISMATCH" → "ok", "missing", "mismatch" (German "OK" → "ok").
-  - `logs.emptyText` "the last 7 days" → "the last seven days" / "in den letzten sieben Tagen".
-  - "Search messages…" → "Search messages", so it matches "Search packages".
-  - `register.submitting` "Submitting…" → "Registering…" / "Wird registriert…".
-  - `register.back` "Back to home" → "Go to the start page" / "Zur Startseite".
-  - `postgresql.endpoints.describeGeneral` and `describeDatabase`: `"{database}"` → `'{database}'`,
-    as the backend quotes names.
-  - `pages.endpoints.emptyText` "This page has no environments." → "This Pages service has no
-    environments." / "Dieser Pages-Service hat keine Environments."
-  - British spelling: "Unrecognised" → "Unrecognized", "enrols" → "enrolls".
-  - `dynamicForm.noCustomControl` and `entityList.noSource` are for a developer. → "This field cannot
-    be shown." / "Dieses Feld kann nicht angezeigt werden." and "This list cannot be shown." / "Diese
-    Liste kann nicht angezeigt werden."; the type goes to `console.error`.
 
 ## Console texts, German
 
@@ -174,25 +102,6 @@ The file is `blcks-frontend/src/app/i18n/messages.de.ts`.
   - JVM metrics: the sentences after "Klassen".
   - `steps.instance.description`: "Erste Konfiguration der PostgreSQL-Instanz".
 
-## Login and emails
-
-- **The reset link is valid for 5 minutes**, the Keycloak default.
-  **Fix:** `action_token_generated_by_user_lifespan = "1h"` on the realm in
-  `environments/modules/blcks-keycloak/main.tf`.
-- **The console says "activation link", the email says "finish your registration".**
-  **Fix:** `register.mailPending`: "Registered {name} ({email}), but the email with the link to finish
-  your registration could not be sent. Ask for it again below." / "{name} ({email}) wurde registriert,
-  aber die E-Mail mit dem Link zum Abschließen der Registrierung konnte nicht gesendet werden. Fordern
-  Sie die E-Mail unten erneut an." `register.resent`: "The email to finish your registration is on its
-  way." / "Die E-Mail zum Abschließen der Registrierung ist unterwegs."
-- **The reset page says "Submit".** `doSubmit` is shared with other pages.
-  **Fix:** a key `resetPasswordSubmit`, "Send the email" / "E-Mail senden", in
-  `blcks-keycloak-theme/src/login/i18n.ts`, used by `login-reset-password.component.html`.
-- **The login pages have no footer.**
-  **Fix:** an Imprint link to the console's `/imprint` in `src/login/Template.component.html`.
-- **`KcPage.ts` has no case for `register.ftl`**, but `register.stories.ts` exists. The realm does not
-  allow registration.
-  **Fix:** delete `register.stories.ts`.
 
 ## CLI
 

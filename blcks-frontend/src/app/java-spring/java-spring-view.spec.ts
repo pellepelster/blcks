@@ -152,7 +152,7 @@ describe('java-spring service view', () => {
     const buttons = [...el.querySelectorAll('.page-actions button')].map((b) =>
       b.textContent?.trim(),
     );
-    expect(buttons).toEqual(['Deploy…', 'Delete…']);
+    expect(buttons).toEqual(['Deploy...', 'Delete...']);
   });
 
   it('offers no history button while there is only the version a service is born with', async () => {
@@ -180,7 +180,7 @@ describe('java-spring service view', () => {
     const groups = el.querySelectorAll('.page-actions > .btn-group');
     expect(groups).toHaveLength(1);
     const labels = [...groups[0].querySelectorAll('.btn')].map((b) => b.textContent?.trim());
-    expect(labels).toEqual(['←', 'Edit', 'Deploy…', 'Delete…']);
+    expect(labels).toEqual(['←', 'Edit', 'Deploy...', 'Delete...']);
     // nothing sits beside the group
     expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(labels.length);
   });

@@ -7,9 +7,10 @@
     <!-- the domain stays the customer's: the delete only stops serving it here -->
     <p class="mb-0">{{ t().domains.delete.intro }}</p>
 
-    @for (error of errors(); track $index) {
-      <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error.message }}</div>
-    }
+    <!-- the dialog renders no control, thus a field error belongs in the alert too -->
+    <div class="mt-3">
+      <blcks-form-errors [errors]="errors()" [includeFieldErrors]="true" />
+    </div>
 
     <ng-container ngProjectAs="[footer]">
       <button type="button" class="btn btn-secondary" [disabled]="submitting()" (click)="close()">

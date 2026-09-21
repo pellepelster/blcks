@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { forkJoin, map } from 'rxjs';
 
 import { ServicesControllerService, ServiceStatusResponse, ServiceVersionResponse } from '../api';
-import { loaded, WHOLE_LIST_PAGE_SIZE } from '../shared';
+import { polled, WHOLE_LIST_PAGE_SIZE } from '../shared';
 import { SERVICE_TYPE_VIEW, ServiceTypeView, ViewableService } from './service-type-view';
 import { newestVersion, sortedVersions } from './service-versions';
 
@@ -21,6 +21,10 @@ export interface LoadedService<T extends ViewableService = ViewableService> {
  *
  * The three requests share one state: a tab that rendered the service while the status call failed
  * would show a missing summary rather than a service that could not be read.
+ *
+ * Polled, because the status of each environment is written by the reconcile loop: a service
+ * deployed from this very page would say `pending` until the page is reloaded (see
+ * {@link STATUS_POLL_MS}).
  */
 @Injectable()
 export class ServiceStore<T extends ViewableService = ViewableService> {
@@ -33,17 +37,18 @@ export class ServiceStore<T extends ViewableService = ViewableService> {
   /** The type, known from the route before the service is - a tab gated on it renders at once. */
   readonly type = this.typeView.type;
 
-  readonly view = loaded<LoadedService<T>>(
-    forkJoin({
-      service: this.typeView.load(this.id),
-      status: this.serviceService.getServiceStatus(this.id),
-      // The newest versions: the shell walks previous/next through them and names the current
-      // one. The console has no version list to page, so it reads the largest page rather than a
-      // window of one.
-      versions: this.serviceService
-        .listServiceVersions(this.id, 0, WHOLE_LIST_PAGE_SIZE)
-        .pipe(map((page) => page.items)),
-    }),
+  readonly view = polled<LoadedService<T>>(
+    () =>
+      forkJoin({
+        service: this.typeView.load(this.id),
+        status: this.serviceService.getServiceStatus(this.id),
+        // The newest versions: the shell walks previous/next through them and names the current
+        // one. The console has no version list to page, so it reads the largest page rather than a
+        // window of one.
+        versions: this.serviceService
+          .listServiceVersions(this.id, 0, WHOLE_LIST_PAGE_SIZE)
+          .pipe(map((page) => page.items)),
+      }),
     { service: null, status: null, versions: [] },
   );
 

@@ -193,7 +193,7 @@ class PagesE2ETest {
     ) {
         page.navigate("$APP_URL/services/pages/$pageId")
         // the action's label ends in an ellipsis, since choosing the environment comes next
-        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Deploy\u2026")).click()
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Deploy...")).click()
         // the menu entry names the environment and, beside it, what the deployment would do -
         // so it is matched on the name it carries rather than on the whole label
         page

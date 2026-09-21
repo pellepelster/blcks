@@ -8,7 +8,13 @@
       <blcks-page-header
         [title]="t().services.wizard.title"
         [subtitle]="t().services.wizard.subtitle"
-      />
+      >
+        <!-- an exit stands in the page header, as it does on the step pages below; leaving the
+             chooser goes back to the services, which is where creating one was asked for -->
+        <button type="button" routerLink="/services" class="btn btn-link px-0">
+          × {{ t().common.cancel }}
+        </button>
+      </blcks-page-header>
       <div class="card-grid">
         @for (config of creatable(); track config.type) {
           <button type="button" class="card-tile type-card card" (click)="select(config)">
@@ -28,9 +34,6 @@
           </button>
         }
       </div>
-      <button type="button" routerLink="/home" class="btn btn-link mt-3 px-0">
-        × {{ t().common.cancel }}
-      </button>
     } @else {
       <blcks-page-header [title]="wizard()!.title" [subtitle]="selected()!.type | serviceTypeLabel">
         <!-- back to the type chooser, not out of the page: the reader picked a type here and

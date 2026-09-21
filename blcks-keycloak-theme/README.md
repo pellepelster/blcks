@@ -36,6 +36,32 @@ The login pages and the emails are in English and in German, the two languages o
   language, and a registration stores that language on the user as `locale`, which selects the
   language of the emails.
 
+## The email theme
+
+`email-theme/` is plain FreeMarker, with `parent=base`, and Keycloak fills what it does not
+override from its own base theme.
+
+| Path                            | Purpose                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| `email/html/template.ftl`       | The layout of every html email: logo, card, and the footer.             |
+| `email/text/template.ftl`       | The same footer for the text emails; the base theme has no text layout. |
+| `email/html/executeActions.ftl` | Selects the welcome or the "account exists" body by the actions.        |
+| `email/text/*.ftl`              | One per text email, each importing `text/template.ftl`.                 |
+| `email/theme.properties`        | `parent=base`, and the two addresses the footer shows.                  |
+
+The footer names the support address (`supportEmail`) and links the imprint of the console
+(`consoleUrl`), both from `theme.properties`. Keycloak replaces `${env.<name>}` in a theme
+property, thus the console address of a deployed environment comes from `BLCKS_CONSOLE_URL` on
+the keycloak container (`environments/modules/ansible/site.yml` and, locally,
+`environments/local/docker-compose.core.yml`); the default in `theme.properties` is production.
+
+An html email needs no file of its own: the base template of each one imports `template.ftl`,
+which resolves to this theme's. A text email does, because the base theme has no text layout -
+so a new email that is sent as text too gets a `text/<name>.ftl` that imports the macro.
+
+`RegistrationE2ETest` sends each of these emails through the flow that sends it, asserts the
+footer, and screenshots it to `blcks-e2e/build/screenshots/`.
+
 ## Keycloak messages as HTML
 
 Keycloakify gives `kcContext` values raw. Stock Keycloak templates sanitize messages on the
@@ -64,8 +90,10 @@ npm run storybook         # dev server on http://localhost:6006
 npm run build-storybook   # static build into storybook-static/
 ```
 
-Each page has a story under [`src/login/pages/`](src/login/pages) (`login.ftl`
-and `register.ftl` are included). To add more, run `npx keycloakify add-story`
+Each page this theme overrides has a story under
+[`src/login/pages/`](src/login/pages); a page the realm never shows has none, thus there is no
+story for `register.ftl` (the realm does not allow registration: the console registers through
+the backend). To add more, run `npx keycloakify add-story`
 and pick the pages, or copy an existing `*.stories.ts` and change the `pageId`
 and `title`. Stories drive `KcPageStory`, so any page customization in
 `src/login/KcPage.ts` shows up automatically.

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
@@ -38,9 +40,16 @@ describe('CustomControlHost', () => {
     expect(el.querySelector('.demo')?.textContent).toContain('links|links');
   });
 
-  it('shows a placeholder for an unregistered type', () => {
+  // the reader is told what they can act on; the type nothing was registered for is a
+  // developer's business and goes to the console
+  it('shows a placeholder for an unregistered type, and names the type in the console', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     const el = createHost('unknown');
+
     expect(el.querySelector('.demo')).toBeNull();
-    expect(el.textContent).toContain('No control registered for "unknown"');
+    expect(el.textContent).toContain('This field cannot be shown.');
+    expect(el.textContent).not.toContain('unknown');
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("'unknown'"));
   });
 });

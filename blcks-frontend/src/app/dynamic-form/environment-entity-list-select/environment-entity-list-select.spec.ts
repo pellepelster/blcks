@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import { Injectable } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
@@ -123,11 +125,15 @@ describe('EnvironmentEntityListSelect', () => {
     expect(el.textContent).toContain('No entries yet.');
   });
 
-  it('shows a hint when no source is registered for the entity', () => {
+  it('shows a hint when no source is registered, and names the entity in the console', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     const { el } = render('unregistered');
 
-    expect(el.textContent).toContain('No entity source registered for "unregistered"');
+    expect(el.textContent).toContain('This list cannot be shown.');
+    expect(el.textContent).not.toContain('unregistered');
     expect(el.querySelector('select')).toBeNull();
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("'unregistered'"));
   });
 
   it('shows an error state when a source fails', () => {

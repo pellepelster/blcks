@@ -20,7 +20,7 @@ test.describe('Service link select story', () => {
   test('adds a link by picking a service and ticking its groups', async ({ page }) => {
     const story = page.locator('[data-story="service-link-select-empty"]');
 
-    await story.getByRole('button', { name: /Add link/ }).click();
+    await story.getByRole('button', { name: '+ Add' }).click();
     // only the linkable types, without the edited service: the two instances
     await expect(story.locator('select option')).toHaveCount(3);
     await story.locator('select').selectOption('db-2');

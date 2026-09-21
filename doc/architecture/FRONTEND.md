@@ -113,6 +113,8 @@ every screen it appears on.
   among the view's other actions and is painted like them; inside `blcks-modal` the choice is the
   whole screen, so `btn-secondary` cancels and `btn-danger` or `btn-primary` carries it out.
 - **The same action keeps one colour** wherever it is offered; a reader learns it once.
+- **An action that opens a dialog ends in `...`,** three full stops, never the one character `…`.
+  The CLI writes it that way too, thus the two read alike.
 - **An add-row button stands under its rows, on the left, and reads `+ Add`.** That is where
   the new row appears; the label above the rows names what is added, and a reason for a disabled
   Add stands right under it.
@@ -144,6 +146,10 @@ An environment is always picked with `blcks-environment-picker`, and a metrics w
 | a history is the exception    | the activity log keeps the whole service as its default, because its own entries belong to no environment                   |
 | a row of a form picks its own | `environment-entity-list-select` gives each row a `form-select`, for the "pick one" placeholder the shared picker lacks     |
 | it scopes what is shown       | a picker is for a tab that reads one scope at a time; a scope that belongs to an _action_ goes in that action's menu        |
+
+A server type is picked the same way, with `blcks-server-type-picker`: one `<select>`, its options
+grouped under the provider they come from, wherever a server type is asked for - the deployment
+wizard and the deploy dialog alike. How many types a provider offers is not ours to assume either.
 
 ## An action asks for its environment in its own menu
 

@@ -73,7 +73,7 @@ describe('ServiceConnect', () => {
     fixture.detectChanges();
   }
 
-  /** The row's "Remove…" only opens the dialog; the dialog's "Remove" is what sends the request. */
+  /** The row's "Remove..." only opens the dialog; the dialog's "Remove" is what sends the request. */
   function confirmRemove(fixture: ReturnType<typeof render>): void {
     click(fixture, 'tbody tr td.text-end button');
     click(fixture, '.modal-footer .btn-danger');

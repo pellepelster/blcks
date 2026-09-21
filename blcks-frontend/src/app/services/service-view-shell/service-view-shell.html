@@ -37,7 +37,11 @@
           />
         }
         <!-- last: the one action that cannot be undone -->
-        <blcks-service-delete [serviceId]="service.id" [serviceName]="service.name" />
+        <blcks-service-delete
+          [serviceId]="service.id"
+          [serviceName]="service.name"
+          [serviceType]="service.type"
+        />
       }
     </div>
   </blcks-page-header>

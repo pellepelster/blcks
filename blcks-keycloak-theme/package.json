@@ -19,7 +19,13 @@
     },
     "keycloakify": {
         "accountThemeImplementation": "none",
-        "projectBuildDirPath": "dist"
+        "projectBuildDirPath": "dist",
+        "environmentVariables": [
+            {
+                "name": "BLCKS_CONSOLE_URL",
+                "default": "https://console.blcks.de"
+            }
+        ]
     },
     "dependencies": {
         "@angular/common": "^21.2.23",

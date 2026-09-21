@@ -11,7 +11,7 @@ import {
 } from '../../api';
 import { toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
-import { formatMemory, MenuKeyboard, Modal } from '../../shared';
+import { MenuKeyboard, Modal, ServerTypePicker, type ServerTypeOption } from '../../shared';
 import { EnvironmentActionMenu } from '../environment-action-menu';
 
 /**
@@ -38,7 +38,7 @@ export function isWithdrawn(choice: DeployChoice): boolean {
 }
 
 /**
- * The "Deploy…" action of a service view, one button of the view's action bar (FRONTEND.md, "A
+ * The "Deploy..." action of a service view, one button of the view's action bar (FRONTEND.md, "A
  * view's actions sit in one button bar"). Its menu names the tenant's environments, and choosing
  * one deploys the service's current configuration version there.
  *
@@ -50,7 +50,7 @@ export function isWithdrawn(choice: DeployChoice): boolean {
  */
 @Component({
   selector: 'blcks-service-deploy',
-  imports: [RouterLink, MenuKeyboard, Modal],
+  imports: [RouterLink, MenuKeyboard, Modal, ServerTypePicker],
   templateUrl: './service-deploy.html',
   // A nested `btn-group`: the view puts this element into its action bar, and bootstrap joins
   // the borders of a nested group with its neighbours. The dialog is `position: fixed` and
@@ -120,32 +120,6 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
     }),
   );
 
-  /**
-   * The offered types under the provider they come from. A type's name only says what it is
-   * within its provider - two providers both have a "small" - so the provider is what makes the
-   * list readable once there is more than one. The group is labelled with the provider's
-   * description - the words a tenant knows the provider by - and with its name only where it
-   * has none.
-   */
-  protected readonly serverTypeGroups = computed(() => {
-    const groups = new Map<string, { label: string; types: ServerTypeResponse[] }>();
-    for (const serverType of this.serverTypes()) {
-      const group = groups.get(serverType.providerName);
-      if (group) {
-        group.types.push(serverType);
-      } else {
-        const { providerName, providerDescription } = serverType;
-        groups.set(providerName, {
-          label: providerDescription || providerName,
-          types: [serverType],
-        });
-      }
-    }
-    return [...groups.entries()]
-      .map(([provider, group]) => ({ provider, ...group }))
-      .sort((a, b) => a.provider.localeCompare(b.provider));
-  });
-
   protected readonly isWithdrawn = isWithdrawn;
 
   /**
@@ -186,8 +160,8 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
     }
   }
 
-  protected selectServerType(id: string): void {
-    this.serverType.set(id || null);
+  protected selectServerType(serverType: ServerTypeOption | null): void {
+    this.serverType.set(serverType?.id ?? null);
   }
 
   protected submit(): void {
@@ -255,10 +229,5 @@ export class ServiceDeploy extends EnvironmentActionMenu<DeployChoice> {
       return 'deleting';
     }
     return active.version === this.version() ? 'up-to-date' : 'redeploy';
-  }
-
-  protected serverTypeLabel(serverType: ServerTypeResponse): string {
-    const vcpus = this.translations.plural(this.t().common.vcpus, serverType.cpus);
-    return `${serverType.name} · ${vcpus} · ${formatMemory(serverType.memory)}`;
   }
 }

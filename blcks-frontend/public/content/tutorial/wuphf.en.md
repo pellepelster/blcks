@@ -21,9 +21,9 @@ Download the application archive: [java-spring-wuphf.zip]({{downloadBaseUrl}}/ja
 
 ## 3. Deploy
 
-1. Select **Deploy…** and the environment `default`.
+1. Select **Deploy...** and the environment `default`.
 2. Select a server type. The first deployment creates the server.
-3. Select **Deploy version …**.
+3. Select **Deploy version ...**.
 
 ## 4. Wait for the deployment and the endpoint
 
@@ -44,7 +44,7 @@ The name must be `database1`: wuphf reads the variables `BLCKS_DATABASE1_*`.
 
 1. In **Databases**, add a database with the name `wuphf`.
 2. Select **Create service**.
-3. Select **Deploy…**, the environment `default` and a server type, then **Deploy version …**.
+3. Select **Deploy...**, the environment `default` and a server type, then **Deploy version ...**.
 4. Wait until `database1` shows the status `idle` and the health `healthy`.
 
 ## 7. Link the database to service1
@@ -56,7 +56,7 @@ The name must be `database1`: wuphf reads the variables `BLCKS_DATABASE1_*`.
 
 ## 8. Deploy service1 again
 
-1. On the page of `service1`, select **Deploy…** and the environment `default`.
-2. Select **Deploy version …**. The deployment uses the server that `service1` already has.
+1. On the page of `service1`, select **Deploy...** and the environment `default`.
+2. Select **Deploy version ...**. The deployment uses the server that `service1` already has.
 3. When the deployment is `idle`, open the endpoint again. wuphf now keeps the count in the
    database, and the count stays after a restart.

@@ -659,6 +659,7 @@ terraform -chdir="environments/prod/$stack" "$@"
 [tasks."env:prod:provision"]
 description = "Provision the prod environment end to end"
 run = [
+    "mise env:prod:publish",
     "mise run env:prod:tf:base:init",
     "mise run env:prod:tf:base:apply",
     "mise run env:prod:tf:instance:init",
@@ -666,6 +667,7 @@ run = [
     "mise run env:prod:ansible:run",
     "mise run env:prod:tf:config:init",
     "mise run env:prod:tf:config:apply",
+    "mise env:prod:ansible:run"
 ]
 
 

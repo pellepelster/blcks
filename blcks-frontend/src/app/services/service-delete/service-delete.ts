@@ -3,20 +3,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 
 import { ErrorMessageResponse, ServicesControllerService } from '../../api';
-import { toErrorMessages } from '../../form-errors/form-errors';
+import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { Modal } from '../../shared';
 
 /**
- * The "Delete…" action of the service view. Opens a confirmation first; nothing is sent before.
+ * The "Delete..." action of the service view. Opens a confirmation first; nothing is sent before.
  *
  * The backend refuses while a deployment is active or being undeployed, while a machine of the
  * service is still being destroyed, and while another service links to it. Its message says what
- * to wait for, so it is shown as it arrived. A confirmed delete lands on the service list.
+ * to wait for, so it is shown as it arrived. A confirmed delete lands on the list of the type the
+ * service was, which is the page the reader came from.
  */
 @Component({
   selector: 'blcks-service-delete',
-  imports: [Modal],
+  imports: [Modal, FormErrors],
   templateUrl: './service-delete.html',
   // the dialog is `position: fixed` and leaves the header's flex box
   host: { class: 'btn-group' },
@@ -27,6 +28,8 @@ export class ServiceDelete {
 
   readonly serviceId = input.required<string>();
   readonly serviceName = input.required<string>();
+  /** The type of the service, which names the list the delete lands on. */
+  readonly serviceType = input.required<string>();
 
   private readonly services = inject(ServicesControllerService);
   private readonly router = inject(Router);
@@ -63,7 +66,7 @@ export class ServiceDelete {
       next: () => {
         this.submitting.set(false);
         this.open.set(false);
-        this.router.navigate(['/services']);
+        this.router.navigate(['/services', this.serviceType()]);
       },
       error: (error: HttpErrorResponse) => {
         this.submitting.set(false);

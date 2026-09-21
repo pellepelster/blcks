@@ -58,11 +58,11 @@ type serviceListOptions struct {
 func newServicesCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "services",
-		Short: "Read the services of this account, and roll one out",
-		Long: "Reads the services of the account and rolls one out into an environment. A\n" +
-			"service is made and configured in the console; the CLI reads it, uploads what\n" +
-			"a java-spring service runs (`java-spring upload-artifact`), and rolls it out\n" +
-			"(`deploy`). `connect` reaches it once it runs.",
+		Short: "Read and deploy services",
+		Long: "Reads the services of the account and deploys one into an environment. A\n" +
+			"service is created and configured in the console; the CLI reads it, uploads\n" +
+			"what a java-spring service runs (`java-spring upload-artifact`), and deploys\n" +
+			"it (`deploy`).",
 		Example: "  blcks-cli services list --type java-spring\n" +
 			"  blcks-cli services get --name app --format json\n" +
 			"  blcks-cli services deploy --service-name app --environment default",
@@ -77,9 +77,7 @@ func newServiceListCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "list",
 		Short: "List the services of this account",
-		Long: "Lists every service of the account, one row each: name, resource id, type,\n" +
-			"status and health. --type keeps only one service type. In json it is an array\n" +
-			"of service objects, each with the status per environment it runs in.",
+		Long:  "Lists every service of the account.",
 		Example: "  blcks-cli services list\n" +
 			"  blcks-cli services list --type pages\n" +
 			"  blcks-cli services list --format json | jq -r '.[] | select(.health != \"healthy\") | .name'",
@@ -151,21 +149,19 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 
 	command := &cobra.Command{
 		Use:   "deploy",
-		Short: "Roll a service out into an environment",
-		Long: "Rolls the service out into one environment, with the configuration it holds now,\n" +
-			"and answers the deployment that was created. The service is named by\n" +
-			"--service-name or --service-resource-id, and the environment by --environment or\n" +
-			"--env-resource-id.\n\n" +
-			"The command returns as soon as the rollout is asked for. The machine is made and\n" +
-			"the roles are applied after that, so `deployments get` is what says whether it\n" +
-			"is running.\n\n" +
-			"--server-type is read on the first rollout of a service into an environment,\n" +
-			"which is the one that makes the machine. A later rollout goes onto the machine\n" +
-			"that is already there. `server-types list` prints the names it takes.\n\n" +
-			"Side effects: a new deployment is created, and on the first rollout a machine\n" +
-			"is made at the provider. Every call makes a new rollout, so it is not\n" +
-			"idempotent. Exit code 4 when the service, the environment or the server type\n" +
-			"is not there.",
+		Short: "Deploy a service into one environment",
+		Long: "Deploys the service into one environment.\n" +
+			"\n" +
+			"The command returns as soon as the deployment is created. Run `deployments\n" +
+			"get` to see the current status.\n" +
+			"\n" +
+			"The first deployment needs to provide a --server-type. A later deployment goes\n" +
+			"onto the same server. `server-types list` prints available server types.\n" +
+			"\n" +
+			"Side effects: a new deployment is created, and on the first deployment a\n" +
+			"server is created at the provider. Every call creates a new deployment, so it\n" +
+			"is not idempotent. Exit code 4 when the service, the environment or the server\n" +
+			"type is not there.",
 		Example: "  blcks-cli services deploy --service-name app --environment default\n" +
 			"  blcks-cli services deploy --service-name app --environment default --server-type CX23\n" +
 			"  blcks-cli services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf --format json",
@@ -206,7 +202,7 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 			}
 
 			// The deployment is the answer; that it was asked for is a note.
-			fmt.Fprintf(cmd.ErrOrStderr(), "rolling %s out into %s as version %d\n",
+			fmt.Fprintf(cmd.ErrOrStderr(), "deploying %s into %s as version %d\n",
 				service.Name, deployment.Environment.Name, deployment.Version)
 
 			return output.Entity(cmd.OutOrStdout(), session.format, deployment, deploymentFields(deployment))
@@ -219,7 +215,7 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 	addSelectorFlagsNamed(command, &deployOpts.service, "service", "service-name", "service-resource-id")
 	addSelectorFlagsNamed(command, &deployOpts.environment, "environment", "environment", "env-resource-id")
 	command.Flags().StringVar(&deployOpts.serverType, "server-type", "",
-		"The kind of machine to make, by name (only the first rollout into an environment makes one)")
+		"The kind of server to create, by name (only the first deployment into an environment creates one)")
 
 	return command
 }

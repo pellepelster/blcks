@@ -18,8 +18,10 @@ import org.junit.jupiter.api.TestInfo
  * Full registration journey against the running local stack: the frontend on :4200, Keycloak on
  * :8081 and Mailpit on :8025 all have to be up, with a backend behind the /api proxy.
  *
- * Every flow ends in a login: registration and activation are complete only once the new secrets
- * get the user into the app, and a password reset only when the old password stops working.
+ * An account flow ends in a login: registration and activation are complete only once the new
+ * secrets get the user into the app, and a password reset only when the old password stops working.
+ * The last two journeys cover the look instead: each page the theme overrides, and each email it
+ * sends.
  *
  * The steps live in [AppFlows], which the other journeys register their accounts with. Every step
  * that touches Keycloak is screenshotted to `build/screenshots/<test>/` (see [Screenshots]).
@@ -112,13 +114,7 @@ class RegistrationE2ETest {
 
         browser.newContext().use { context ->
             val page = context.newPage()
-            flows.openKeycloakLogin(page)
-
-            page.locator("a:has-text(\"Forgot your password\")").click()
-            page.locator("#username").fill(email)
-            screenshots.capture(page, "forgot-password-form")
-            page.locator("#kc-reset-password, button[type='submit'], input[type='submit']").first().click()
-            screenshots.capture(page, "forgot-password-requested")
+            flows.requestPasswordReset(page, email)
 
             val resetLink = mailpit.awaitResetPasswordLink(email)
             page.navigate(resetLink)
@@ -173,6 +169,168 @@ class RegistrationE2ETest {
         browser.newContext().use { context ->
             flows.login(context.newPage(), email, password)
         }
+    }
+
+    /**
+     * Every page the theme overrides (`blcks-keycloak-theme/src/login/KcPage.ts`), in one journey,
+     * each screenshotted and each recognized by a text of the theme. Nothing else says what a
+     * person meets on these pages: the other journeys drive them through css selectors alone.
+     *
+     * The account is registered and never activated, which is what keeps VERIFY_EMAIL open through
+     * the password reset and brings up the verify-email page after it.
+     */
+    @Test
+    fun `visit every themed keycloak page and capture it`() {
+        val suffix = System.currentTimeMillis().toString()
+        val name = "e2e-pages-$suffix"
+        val email = "e2e-pages-$suffix@blcks.local"
+        val password = "Sup3r-Secret-$suffix"
+
+        browser.newContext().use { context ->
+            val page = context.newPage()
+
+            flows.register(page, name, email)
+            val activation = mailpit.awaitActionLink(email)
+
+            // error.ftl: the same link with a key that no longer parses, which is how an edited
+            // or long expired activation link reaches a person
+            page.navigate(activation.replaceAfter("key=", "broken"))
+            page.locator("#kc-error-message").waitFor()
+            page.getByText(ERROR_TITLE).first().waitFor()
+            screenshots.capture(page, "error")
+
+            // login.ftl and login-reset-password.ftl, both captured by the flow
+            flows.requestPasswordReset(page, email)
+
+            // login-update-password.ftl, from the link of the reset email
+            page.navigate(mailpit.awaitResetPasswordLink(email))
+            flows.clickProceedIfPresent(page, "reset")
+            page.getByText(UPDATE_PASSWORD_TITLE).first().waitFor()
+            flows.submitNewPassword(page, password, "reset")
+
+            // login-verify-email.ftl: the reset satisfies UPDATE_PASSWORD and leaves VERIFY_EMAIL.
+            // Reaching the page is what sends the confirmation email; the link only asks again,
+            // which keycloak refuses inside its cooldown, thus it is read and not clicked.
+            page.getByText(VERIFY_EMAIL_TITLE).first().waitFor()
+            page.getByText(VERIFY_EMAIL_RESEND).waitFor()
+            screenshots.capture(page, "verify-email")
+
+            // Confirm the address from the email that page sent. Without it the account still has
+            // VERIFY_EMAIL open, and the device sign-in below would meet the verify-email page
+            // again in place of the grant.
+            page.navigate(mailpit.awaitActionLink(email, EmailTexts.ENGLISH.verificationSubject))
+            flows.clickProceedIfPresent(page, "verification")
+
+            // the two pages of a device sign-in, from an authorization the CLI would have started
+            val authorization = CliLogin().authorize()
+
+            // login-oauth2-device-verify-user-code.ftl: the address without the code in it, which
+            // is where a person types the code the CLI printed
+            page.navigate(authorization.verificationUri)
+            page.locator("#device-user-code").waitFor()
+            page.getByText(DEVICE_CODE_TITLE).first().waitFor()
+            screenshots.capture(page, "device-user-code-form")
+            page.locator("#device-user-code").fill(authorization.userCode)
+            page.locator("#kc-login").click()
+
+            // whether the login comes in between depends on the session this context has by now
+            if (flows.isPresent(page, "#username")) {
+                flows.submitCredentials(page, email, password)
+            }
+
+            // login-oauth-grant.ftl
+            page.locator("#kc-oauth-grant-form").waitFor()
+            screenshots.capture(page, "device-grant")
+            page.locator("button[name='accept']").click()
+
+            // info.ftl, as the page the CLI leaves a person on
+            page.locator("#kc-info-message").waitFor()
+            page.getByText(DEVICE_APPROVED_HEADER).first().waitFor()
+            screenshots.capture(page, "device-approved")
+        }
+    }
+
+    /**
+     * Each email the theme sends (`blcks-keycloak-theme/email-theme`): triggered through the flow
+     * that sends it, asserted to carry the footer, and screenshotted as a reader gets it.
+     *
+     * The footer is the part no other journey would notice the loss of, and the German welcome
+     * email is what covers `messages_de.properties`: the language of the console reaches keycloak
+     * as the `locale` of the user, and the emails follow it. The other three German emails are
+     * left out here, because their flows go through login pages this suite drives in English.
+     */
+    @Test
+    fun `send every email of the theme and capture it`() {
+        val suffix = System.currentTimeMillis().toString()
+        val password = "Sup3r-Secret-$suffix"
+
+        browser.newContext().use { context ->
+            val page = context.newPage()
+            val texts = EmailTexts.ENGLISH
+            val name = "e2e-mail-en-$suffix"
+            val email = "$name@blcks.local"
+
+            // 1. the welcome email of a registration
+            flows.register(page, name, email)
+            captureEmail(page, mailpit.awaitMessage(email), texts, "1-welcome")
+
+            // activate it, so that the next registration meets an account that is in use
+            page.navigate(mailpit.awaitActionLink(email))
+            flows.clickProceedIfPresent(page, "activation")
+            flows.submitNewPassword(page, password, "activation")
+
+            // 2. what an address that has an account gets in place of a second welcome. The name
+            // has to be an unrelated one: a name that is taken, or close to a taken one, is
+            // refused before the address is looked at.
+            val welcomes = mailpit.awaitMessageCount(email, 1)
+            flows.register(page, "e2e-twice-$suffix", email)
+            mailpit.awaitMessageCount(email, welcomes + 1)
+            captureEmail(page, mailpit.awaitMessage(email), texts, "2-account-exists")
+
+            // 3. the password reset
+            flows.requestPasswordReset(page, email)
+            captureEmail(page, mailpit.awaitMessage(email, texts.resetSubject), texts, "3-password-reset")
+
+            // 4. the confirmation of an address. It takes a second account: keycloak sends this
+            // one from the verify-email page, which only an account with VERIFY_EMAIL still open
+            // reaches - and the reset above has just closed that of the first one.
+            val pendingName = "e2e-mail-pending-$suffix"
+            val pending = "$pendingName@blcks.local"
+            flows.register(page, pendingName, pending)
+            flows.requestPasswordReset(page, pending)
+            page.navigate(mailpit.awaitResetPasswordLink(pending))
+            flows.clickProceedIfPresent(page, "pending")
+            flows.submitNewPassword(page, password, "pending")
+            page.getByText(VERIFY_EMAIL_TITLE).first().waitFor()
+            captureEmail(page, mailpit.awaitMessage(pending, texts.verificationSubject), texts, "4-email-verification")
+        }
+
+        // the same welcome email, from a console in German
+        browser.newContext().use { context ->
+            val page = context.newPage()
+            val name = "e2e-mail-de-$suffix"
+            val email = "$name@blcks.local"
+
+            flows.switchConsoleLanguage(page, "de", RegisterLabels.GERMAN)
+            flows.register(page, name, email, RegisterLabels.GERMAN)
+
+            val welcome = mailpit.awaitMessage(email)
+            welcome.subject shouldBe EmailTexts.GERMAN.welcomeSubject
+            captureEmail(page, welcome, EmailTexts.GERMAN, "5-welcome-german")
+        }
+    }
+
+    /** Asserts that [message] carries the three lines of the footer, then screenshots it. */
+    private fun captureEmail(
+        page: Page,
+        message: MailpitMessage,
+        texts: EmailTexts,
+        name: String,
+    ) {
+        message.text shouldContain texts.footerSupport
+        message.text shouldContain EMAIL_FOOTER_PROVIDER
+        message.text shouldContain EMAIL_FOOTER_IMPRINT
+        flows.captureEmail(page, message, name)
     }
 
     companion object {

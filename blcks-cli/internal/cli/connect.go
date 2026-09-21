@@ -49,20 +49,19 @@ func newConnectCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "connect <service>",
 		Short: "Forward a local port to a service",
-		Long: "Opens a local port that reaches a service on its own machine, through a\n" +
-			"wireguard tunnel this process runs. <service> is the name of the service, as\n" +
-			"`services list` prints it. The command keeps running with the port open until\n" +
-			"it is ended with ctrl-c, and then exits 0; run it in the background to use the\n" +
-			"port from the same script.\n\n" +
-			"Side effects, on the first run only: a device key is made in the configuration\n" +
-			"directory, and this device is installed as a peer on the service's machine,\n" +
-			"which is an ansible run and takes a minute or so. Later runs open the tunnel\n" +
-			"at once.\n\n" +
-			"Nothing goes to stdout. What it is waiting for, the local address once the\n" +
-			"port is open, and any warning go to stderr. The local port is the service's\n" +
-			"own port number when it is free, else a free one; --local-port pins it.\n" +
-			"--environment is needed only when the service runs in more than one, and\n" +
-			"--port only when the service exports more than one.",
+		Long: "Forwards a local port to a managed service. <service> is the name of the\n" +
+			"service, as `services list` prints it. The command keeps running with the port\n" +
+			"open until it is ended with ctrl-c, and then exits 0; run it in the background\n" +
+			"to use the port from the same script.\n" +
+			"\n" +
+			"Side effects, on the first run only: a device key is created in the\n" +
+			"configuration directory, and this device is added as a peer on the server of\n" +
+			"the service, which takes a few seconds.\n" +
+			"\n" +
+			"When free the service's port number is chosen or a random one if already\n" +
+			"taken, --local-port pins it to a specific port. --environment is needed only\n" +
+			"when the service runs in more than one, and --port only when the service\n" +
+			"exports more than one.",
 		Example: "  blcks-cli connect postgres-1\n" +
 			"  blcks-cli connect postgres-1 --local-port 15432\n" +
 			"  blcks-cli connect app --environment staging --port metrics\n" +
@@ -267,15 +266,15 @@ func serve(
 ) error {
 	clientAddress, err := netip.ParseAddr(access.ClientAddress)
 	if err != nil {
-		return fmt.Errorf("the controller gave an unusable tunnel address %q: %w", access.ClientAddress, err)
+		return fmt.Errorf("got an invalid tunnel address from Solidblocks: %q: %w", access.ClientAddress, err)
 	}
 	peerAddress, err := netip.ParseAddr(access.PeerAddress)
 	if err != nil {
-		return fmt.Errorf("the controller gave an unusable peer address %q: %w", access.PeerAddress, err)
+		return fmt.Errorf("got an invalid peer address from Solidblocks: %q: %w", access.PeerAddress, err)
 	}
 	serverKey, err := wgkey.Parse(access.ServerPublicKey)
 	if err != nil {
-		return fmt.Errorf("the controller gave an unusable server key: %w", err)
+		return fmt.Errorf("got an invalid server key from Solidblocks: %w", err)
 	}
 
 	endpoint := fmt.Sprintf("%s:%d", access.Endpoint.Host, access.Endpoint.Port)
@@ -361,7 +360,7 @@ func diagnose(ctx context.Context, messages io.Writer, wireguardTunnel *tunnel.T
 	stopWaiting()
 
 	if handshakeErr != nil {
-		fmt.Fprintf(messages, "warning: no wireguard handshake with %s yet.\n", endpoint)
+		fmt.Fprintf(messages, "warning: no WireGuard handshake with %s yet.\n", endpoint)
 		fmt.Fprintln(messages, "         the endpoint may be unreachable, or this device may not be installed on the server.")
 		return
 	}

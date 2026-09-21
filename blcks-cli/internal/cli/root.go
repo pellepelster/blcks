@@ -197,28 +197,23 @@ func newRoot() (*cobra.Command, *options) {
 
 	root := &cobra.Command{
 		Use:   "blcks-cli",
-		Short: "Read, roll out and reach the services of a Solidblocks account",
-		Long: "blcks-cli reads what an account has, rolls a service out, and opens a local port that\n" +
-			"reaches a service running on its own machine, through a wireguard tunnel this\n" +
-			"process runs itself. No root, and no network interface on this machine.\n\n" +
-			"Every command but `auth login` and `version` needs a session: run `blcks-cli auth\n" +
+		Short: "Read, deploy and reach the services of a Solidblocks account",
+		Long: "blcks-cli lets you work with Solidblocks managed services.\n\n" +
+			"Every command but `auth login` and `version` needs a valid login: run `blcks-cli auth\n" +
 			"login` once per machine and installation. `auth whoami` says whether there is one.\n" +
 			"Run `blcks-cli <command> --help` for what one command does, its flags and examples.\n\n" +
 			"What a command answers goes to stdout, and everything else - notes, progress,\n" +
 			"warnings, errors - to stderr, so any command can be piped into another. Use\n" +
-			"--format json to have a program read the answer: a list is a json array, one\n" +
-			"entity is a json object in the shape of the API response, and an error is one\n" +
-			"json object on stderr, {\"error\": \"<message>\", \"exit\": <code>}.\n\n" +
+			"--format json to have a program read the answer: a list is a JSON array, one\n" +
+			"entity is a JSON object in the shape of the API response, and an error is one\n" +
+			"JSON object on stderr, {\"error\": \"<message>\", \"exit\": <code>}.\n\n" +
 			"The exit code says what kind of thing went wrong:\n" +
 			"  0  done, or a forward ended with ctrl-c\n" +
 			"  1  failed: the backend refused, the network, a file\n" +
 			"  2  usage: unknown command, flag or argument, or a bad --format or " + EnvironmentVariable + "\n" +
 			"  3  not logged in, or the session expired: run `blcks-cli auth login`\n" +
 			"  4  nothing named what was asked for: no such service, environment, domain,\n" +
-			"     deployment or server type\n\n" +
-			"Set " + EnvironmentVariable + " to reach an installation other than " + environment.Default +
-			": " + strings.Join(environment.Names(), ", ") + ".\n" +
-			"Sessions are kept per installation.",
+			"     deployment or server type",
 		Example: "  blcks-cli auth login\n" +
 			"  blcks-cli services list --format json\n" +
 			"  blcks-cli services deploy --service-name app --environment default\n" +
@@ -231,7 +226,7 @@ func newRoot() (*cobra.Command, *options) {
 	flags.StringVar(&opts.configHome, "config-home", "", "Directory holding the device key and tokens (default ~/.config/blcks)")
 	flags.BoolVar(&opts.verbose, "verbose", false, "Log what the tunnel is doing")
 	flags.StringVar(&opts.format, "format", string(output.Default),
-		"How to render what a command answers: "+strings.Join(output.Names(), " or "))
+		"How to render retrieved data: "+strings.Join(output.Names(), " or "))
 
 	root.AddCommand(
 		newAuthCommand(opts),
@@ -348,9 +343,7 @@ func newVersionCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Print the version of this binary",
-		Long: "Prints the revision this binary was built from: a short commit hash, a release\n" +
-			"version, or `dev` for a plain build. Needs no session. The controller reports\n" +
-			"its own version the same way.",
+		Long:  "Prints the revision this binary was built from.",
 		Example: "  blcks-cli version\n" +
 			"  blcks-cli version --format json",
 		Args: cobra.NoArgs,

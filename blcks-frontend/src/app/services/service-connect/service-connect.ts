@@ -37,7 +37,7 @@ import { ServiceEnvironmentChoice } from '../service-environments';
  * the one environment the deployment runs in, as its log and metrics tabs do.
  *
  * Removing a device is the one write here, and it is not undone by the console: the row's
- * "Remove…" opens a confirmation that names the device, and nothing is sent until the reader
+ * "Remove..." opens a confirmation that names the device, and nothing is sent until the reader
  * confirms.
  */
 @Component({
@@ -194,7 +194,7 @@ export class ServiceConnect {
   }
 
   /**
-   * The enrolled devices. A tenant enrols a device per machine it connects from, so the whole
+   * The enrolled devices. A tenant enrolls a device per machine it connects from, so the whole
    * list is read rather than paged; past the largest page the backend serves, the first page is
    * shown.
    */

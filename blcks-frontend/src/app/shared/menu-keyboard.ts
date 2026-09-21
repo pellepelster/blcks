@@ -32,7 +32,7 @@ export class MenuKeyboard {
       }
       // after the entries rendered, which they have not on the tick the signal flips - and
       // again when they arrive, for a menu that reads its entries on opening and shows a
-      // "Loading…" line until they do
+      // "Loading..." line until they do
       queueMicrotask(() => this.focusFirst());
       this.observer = new MutationObserver(() => this.focusFirst());
       this.observer.observe(this.host.nativeElement, { childList: true, subtree: true });

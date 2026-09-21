@@ -25,7 +25,7 @@ const SERVER_TYPES: ServerTypeOption[] = [
     diskSize: 80,
     diskType: 'nvme',
   },
-  // a second provider of the same type: one card each, which the type alone could not do
+  // a second provider of the same type: one group each, which the type alone could not do
   {
     id: '33333333-3333-3333-3333-333333333333',
     name: 'small',
@@ -38,7 +38,7 @@ const SERVER_TYPES: ServerTypeOption[] = [
     diskType: 'nvme',
   },
   // the same name under another provider: what is picked is the id, never the name. This one
-  // has no description, so its card is labelled by its name alone.
+  // has no description, so its group is labelled by its name alone.
   {
     id: '44444444-4444-4444-4444-444444444444',
     name: 'small',
@@ -59,8 +59,10 @@ const SERVER_TYPES: ServerTypeOption[] = [
     <div class="container py-4" style="max-width: 48rem">
       <section data-story="server-type-picker">
         <blcks-server-type-picker
+          inputId="story-server-type"
+          placeholder="Select a server type"
           [serverTypes]="serverTypes"
-          [selected]="selected()"
+          [selectedId]="selected()?.id ?? null"
           (serverTypeSelected)="selected.set($event)"
         />
       </section>

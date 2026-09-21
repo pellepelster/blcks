@@ -21,10 +21,9 @@ var nowFunc = time.Now
 func newAuthCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "auth",
-		Short: "Log in, log out, and read the stored session",
-		Long: "Acts on the session this machine keeps per installation, in ~/.config/blcks.\n" +
-			"Every other command but `version` needs one; `login` makes it, `whoami` checks\n" +
-			"it, and `logout` ends it.",
+		Short: "Log in, log out, and show current login",
+		Long: "Connect your machine to Solidblocks. Every other command but `version` needs a\n" +
+			"login. `login` creates it, `whoami` checks it, and `logout` ends it.",
 		Example: "  blcks-cli auth login\n" +
 			"  blcks-cli auth whoami --format json\n" +
 			"  blcks-cli auth logout",
@@ -37,10 +36,10 @@ func newLoginCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "login",
 		Short: "Log in to Solidblocks",
-		Long: "Logs in with the device authorization flow: blcks-cli prints a url and a code on\n" +
-			"stderr, you approve it in a browser on any machine, and the session is stored\n" +
-			"for this machine and this installation. Needs a person at a browser: it cannot\n" +
-			"be done from a script alone, and it waits until the login is approved.\n\n" +
+		Long: "Connect the CLI to Solidblocks: blcks-cli prints a URL and a code on stderr,\n" +
+			"you approve it in a browser on any machine, and the session is stored for\n" +
+			"this.\n" +
+			"\n" +
 			"It answers nothing on stdout. Exit code 0 means there is a session now.\n" +
 			"Logging in again replaces the session; the device key is kept.",
 		Example: "  blcks-cli auth login\n" +
@@ -103,10 +102,10 @@ func newLoginCommand(opts *options) *cobra.Command {
 func newLogoutCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "logout",
-		Short: "End the stored session",
-		Long: "Ends the session for this installation at the provider and forgets it on this\n" +
-			"machine. The device key is kept, so connecting again after signing back in does\n" +
-			"not enrol a second device. Sessions for other installations are not touched.\n\n" +
+		Short: "End the current session",
+		Long: "Ends the current session. The device key is kept, so connecting again after\n" +
+			"signing back in does not enroll a second device.\n" +
+			"\n" +
 			"It answers nothing on stdout, and succeeds when there was no session to end.",
 		Example: "  blcks-cli auth logout\n" +
 			"  BLCKS_ENV=test blcks-cli auth logout",
@@ -175,11 +174,9 @@ func (a whoamiAnswer) fields() []output.Field {
 func newWhoamiCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "whoami",
-		Short: "Show who this machine is logged in as",
-		Long: "Answers the installation this session is for, the user and the account the\n" +
-			"backend knows it as, and where the session is kept. It is the check that a\n" +
-			"session exists before other commands are run: without one it fails with exit\n" +
-			"code 3, and `blcks-cli auth login` is what makes one.",
+		Short: "Show current login",
+		Long: "Show information about the current session. It checks that a session exists:\n" +
+			"without one it fails with exit code 3.",
 		Example: "  blcks-cli auth whoami\n" +
 			"  blcks-cli auth whoami --format json\n" +
 			"  BLCKS_ENV=test blcks-cli auth whoami",

@@ -15,7 +15,7 @@ Querkamp 13
 ## Contact
 
 Telefon: +49 176 23 81 7001  
-E-Mail: [pelle@pelle.io](mailto:pelle@pelle.io)
+E-Mail: [info@solidblocks.de](mailto:info@solidblocks.de)
 
 ## Liability for content
 

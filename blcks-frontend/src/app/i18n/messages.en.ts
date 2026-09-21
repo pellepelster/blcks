@@ -23,7 +23,7 @@ import { plural } from './message-format';
  */
 export const en = {
   common: {
-    loading: 'Loading…',
+    loading: 'Loading...',
     cancel: 'Cancel',
     close: 'Close',
     yes: 'Yes',
@@ -31,18 +31,18 @@ export const en = {
     add: 'Add',
     remove: 'Remove',
     save: 'Save',
-    saving: 'Saving…',
-    creating: 'Creating…',
-    select: 'Select…',
+    saving: 'Saving...',
+    creating: 'Creating...',
+    select: 'Select...',
     back: 'Back',
     continue: 'Continue',
     refresh: 'Refresh',
-    checking: 'Checking…',
+    checking: 'Checking...',
     /** A delete dialog: the action that opens it, its submit, and the submit while it runs. */
-    deleteAction: 'Delete…',
+    deleteAction: 'Delete...',
     delete: 'Delete',
-    deleting: 'Deleting…',
-    removing: 'Removing…',
+    deleting: 'Deleting...',
+    removing: 'Removing...',
     list: {
       errorText: 'Could not load data.',
       emptyText: 'Nothing here yet.',
@@ -158,16 +158,23 @@ export const en = {
       'postgresql-standalone': 'PostgreSQL',
       pages: 'Pages',
     },
+    /** The name a reader knows a provider by; the keys are the backend's `PROVIDER_TYPE`. */
+    providerType: {
+      'hetzner-cloud': 'Hetzner Cloud',
+      aws: 'AWS',
+      libvirt: 'libvirt',
+    },
     healthValue: {
       healthy: 'healthy',
       /** The type takes no readings at all; the backend sends this, see `reportedHealth`. */
       not_checked: 'not checked',
       unhealthy: 'unhealthy',
       unknown: 'unknown',
-      // per-DNS-record health on the domain verify tab
-      OK: 'OK',
-      MISSING: 'MISSING',
-      MISMATCH: 'MISMATCH',
+      // per-DNS-record health on the domain verify tab; lowercase like every other value here,
+      // and unlike the keys, which are what the backend sends
+      OK: 'ok',
+      MISSING: 'missing',
+      MISMATCH: 'mismatch',
     },
     /** The help drawer and the toggles that open it; see `help/help-context.ts`. */
     help: {
@@ -286,12 +293,12 @@ export const en = {
     // The account is there; only the email is not. Says what to do about it rather than
     // reading as a failure, because registering again would only find the name taken.
     mailPending:
-      'Registered {name} ({email}), but the email with the activation link could not be sent. Ask for it again below.',
+      'Registered {name} ({email}), but the email with the link to finish your registration could not be sent. Ask for it again below.',
     noMail: 'No email? Ask for it again:',
     resend: 'Send the email again',
-    resending: 'Sending…',
+    resending: 'Sending...',
     // Says nothing about whether the address is known here, which is what the endpoint answers.
-    resent: 'The activation link is on its way.',
+    resent: 'The email to finish your registration is on its way.',
     resendFailed: 'The email could not be requested.',
     name: 'Name',
     // The address itself is rendered next to this in the template, so that the code
@@ -300,8 +307,8 @@ export const en = {
       'The name determines the address of all services that do not use one of your own domains:',
     email: 'Email',
     submit: 'Register',
-    submitting: 'Submitting…',
-    back: 'Back to home',
+    submitting: 'Registering...',
+    back: 'Go to the start page',
     failed: 'Registration failed.',
   },
   activityLog: {
@@ -403,7 +410,7 @@ export const en = {
       description:
         'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
       submit: 'Create environment',
-      submitting: 'Creating…',
+      submitting: 'Creating...',
       invalidFormat:
         'Must start with a letter and contain only lowercase letters, digits and hyphens.',
       failed: 'Could not create the environment.',
@@ -474,6 +481,8 @@ export const en = {
       title: 'Deployment of {service} in {environment}',
       subtitle:
         'One version of a service, running in one environment. This page shows how it is doing and which server it runs on.',
+      /** Names the action bar of the view, which holds buttons alone. */
+      actions: 'Deployment actions',
       errorText: 'Could not load the deployment.',
       help: help({
         summary: 'A deployment is one version of a service, rolled out into one environment.',
@@ -547,8 +556,8 @@ export const en = {
       },
       logs: {
         errorText: 'Could not load the logs.',
-        emptyText: 'No log lines in the last 7 days.',
-        searchPlaceholder: 'Search messages…',
+        emptyText: 'No log lines in the last seven days.',
+        searchPlaceholder: 'Search messages',
         live: 'Live',
         deploymentOnly: 'This deployment only',
         column: {
@@ -576,7 +585,7 @@ export const en = {
       selectService: 'Select a service',
       noServices: 'No services available. Create a service first.',
       selectVersion: 'Select a version',
-      loadingVersions: 'Loading versions…',
+      loadingVersions: 'Loading versions...',
       versionsErrorText: 'Could not load the versions of this service.',
       noVersions:
         'This service has no stored configuration versions - its current configuration will be deployed.',
@@ -584,6 +593,8 @@ export const en = {
       noEnvironments: 'No environments available.',
       defaultEnvironment: 'default',
       selectServerType: 'Select a server type for the new server',
+      /** The first option of the picker, while no server type is chosen. */
+      chooseServerType: 'Select a server type',
       noServerTypes: 'No server types available.',
       currentServer:
         'This service is already deployed in this environment and stays on its server:',
@@ -650,7 +661,7 @@ export const en = {
       label: 'Domain name',
       description: 'A fully qualified domain name, e.g. example.com. It cannot be changed later.',
       submit: 'Create domain',
-      submitting: 'Creating…',
+      submitting: 'Creating...',
       invalidFormat: "Must be a domain name like 'example.com'.",
       failed: 'Could not create the domain.',
       help: help({
@@ -757,8 +768,9 @@ export const en = {
       copyPassword: 'the password',
       copyJdbc: 'the JDBC URL',
       way: { general: 'General' },
-      describeGeneral: 'Connect to database "{database}" as the superuser.',
-      describeDatabase: 'Connect to database "{database}" as the admin user.',
+      // a name is quoted the way the backend quotes one: 'orders', never "orders"
+      describeGeneral: "Connect to database '{database}' as the superuser.",
+      describeDatabase: "Connect to database '{database}' as the admin user.",
       /** Deployed here, but the machine has not reported its address yet. */
       noHost: 'The server in this environment has not reported an address yet.',
     },
@@ -781,7 +793,7 @@ export const en = {
       /** An environment no name routes to: not the tenant's default, and no domain connected. */
       noAddressText:
         'No address yet. Connect a domain to this environment on the configuration tab.',
-      emptyText: 'This page has no environments.',
+      emptyText: 'This Pages service has no environments.',
     },
     metrics: {
       errorText: 'Could not load the metrics.',
@@ -822,7 +834,7 @@ export const en = {
           feed: 'Feed readers',
           script: 'Scripts and SDKs',
           scanner: 'Scanners and probes',
-          other: 'Unrecognised',
+          other: 'Unrecognized',
         },
         // proper nouns stay as they are in both catalogs; only the descriptive
         // buckets are worth translating
@@ -846,7 +858,7 @@ export const en = {
           safari: 'Safari',
           edge: 'Edge',
           'other-browser': 'Other browser',
-          other: 'Unrecognised',
+          other: 'Unrecognized',
         },
       },
     },
@@ -953,9 +965,9 @@ export const en = {
         description: 'The devices that can reach your services.',
         errorText: 'Could not load the devices.',
         emptyText:
-          'No devices yet. The first "blcks-cli connect" enrols the local machine it runs on as a device.',
+          'No devices yet. The first "blcks-cli connect" enrolls the local machine it runs on as a device.',
         /** The row's action. The ellipsis says a confirmation follows. */
-        remove: 'Remove…',
+        remove: 'Remove...',
         removeTitle: 'Remove {device}',
         removeIntro:
           'This removes the device from your account. It can no longer connect to your services once each server has been updated.',
@@ -1056,7 +1068,7 @@ export const en = {
       },
     },
     deploy: {
-      action: 'Deploy…',
+      action: 'Deploy...',
       /** Header of the environment menu the button opens: where the deployment goes. */
       toEnvironment: 'To environment',
       title: 'Deploy {service} to {environment}',
@@ -1071,15 +1083,17 @@ export const en = {
       serverTypeHint: 'The service has never run here, so this deployment brings its server.',
       chooseServerType: 'Select a server type',
       submit: 'Deploy version {version}',
-      submitting: 'Deploying…',
+      submitting: 'Deploying...',
       deployed: 'Version {version} is on its way to environment {environment}.',
       failed: 'Could not deploy the service.',
       allDeployments: 'Go to deployments',
     },
     rotateSecrets: {
-      action: 'Rotate secrets…',
+      action: 'Rotate secrets...',
       /** Header of the environment menu the button opens: where the secrets belong. */
       inEnvironment: 'In environment',
+      /** What the menu says when the environments behind it could not be read. */
+      errorText: 'Could not load the environments.',
       title: 'Rotate the secrets of {service} in {environment}',
       intro: 'This regenerates every secret the service keeps in this environment.',
       /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
@@ -1092,7 +1106,7 @@ export const en = {
       notRunning: 'not running',
       emptyText: 'There are no environments to rotate secrets in.',
       submit: 'Rotate secrets',
-      submitting: 'Rotating…',
+      submitting: 'Rotating...',
       rotated: 'The secrets of {environment} were rotated. Version {version} carries them.',
       deployHint:
         'What runs there still uses the secrets it was deployed with. Deploy the new version to put the new ones in place.',
@@ -1101,7 +1115,7 @@ export const en = {
     delete: {
       title: 'Delete {service}',
       intro:
-        'This removes the service from your account. This is only possible when no deployment of the service runs or is being deleted, and its servers are destroyed.',
+        'This removes the service from your account. You can delete a service only after each deployment of it is deleted and its servers are gone.',
       failed: 'Could not delete the service.',
     },
     view: {
@@ -1148,7 +1162,7 @@ export const en = {
         connect: help({
           summary: 'Reach the server of this service from your local machine with blcks-cli.',
           body: [
-            'The command opens a tunnel to a port the service exports in the selected environment. The first connect enrols your local machine as a device; the devices of your account are listed below the command and can be removed here.',
+            'The command opens a tunnel to a port the service exports in the selected environment. The first connect enrolls your local machine as a device; the devices of your account are listed below the command and can be removed here.',
           ],
           terms: ['server', 'environment'],
         }),
@@ -1209,7 +1223,11 @@ export const en = {
     // German puts the verb after it ("… hinzufügen").
     addItem: 'Add {title}',
     noEntries: 'No entries yet.',
-    noCustomControl: 'No control registered for "{type}".',
+    /**
+     * A control the frontend has no implementation for. The reader can do nothing about it, thus
+     * the text says only that, and the type goes to `console.error` for whoever can.
+     */
+    noCustomControl: 'This field cannot be shown.',
     /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
     invalidItem: 'Incomplete - remove it or add it again.',
     /** Beside a disabled add button: the list holds as many items as the server takes. */
@@ -1226,19 +1244,25 @@ export const en = {
       empty: 'Nothing uploaded yet.',
       loadFailed: 'Could not load the uploaded files.',
       upload: 'Upload a file',
-      uploading: 'Uploading…',
+      uploading: 'Uploading...',
       uploadFailed: 'Could not upload the file.',
-      generation: 'Version {generation}',
+      /**
+       * Names one upload in the list of them. It counts uploads, not the configuration versions
+       * of the service, thus it does not say "version": the two would read alike and mean
+       * different things.
+       */
+      generation: 'Upload {generation}',
       tooLarge: 'The file is larger than {size}.',
       wrongType: 'Only {accept} files can be uploaded.',
     },
     entityList: {
-      noSource: 'No entity source registered for "{entity}".',
+      /** As `noCustomControl`: the entity kind goes to `console.error`, not to the reader. */
+      noSource: 'This list cannot be shown.',
       loadFailed: 'Could not load {label}.',
     },
     environmentEntityList: {
-      pickEntity: 'Select an entry…',
-      pickEnvironment: 'Select an environment…',
+      pickEntity: 'Select an entry...',
+      pickEnvironment: 'Select an environment...',
       loadFailed: 'Could not load the entries.',
     },
     /** The typed key and value editor. */
@@ -1250,7 +1274,7 @@ export const en = {
       empty: 'No links yet.',
       add: 'Add link',
       remove: 'Remove link',
-      pickService: 'Select a service…',
+      pickService: 'Select a service...',
       groups: 'Variables',
       groupsHint: 'Select the variable groups the application gets.',
       noGroups: 'This service offers no variables.',

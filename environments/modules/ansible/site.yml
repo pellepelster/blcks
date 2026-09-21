@@ -410,6 +410,9 @@
               # scoped to the keycloak categories: global debug drowns the log
               # in Hibernate/Infinispan noise
               KC_LOG_LEVEL: "{{ 'info,org.keycloak:debug' if blcks_debug else 'info' }}"
+              # the console address the email footer links its imprint to; the email
+              # theme reads it as `${env.BLCKS_CONSOLE_URL}` in its theme.properties
+              BLCKS_CONSOLE_URL: "https://console.{{ blcks_root_domain }}"
 
           - name: controller
             image: "{{ blcks_controller_image }}"

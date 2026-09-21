@@ -3,12 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 
 import { DomainResponse, DomainsControllerService, ErrorMessageResponse } from '../../api';
-import { toErrorMessages } from '../../form-errors/form-errors';
+import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { Modal } from '../../shared';
 
 /**
- * The "Delete…" action of the domain view. The ellipsis is meant: the button opens a confirmation
+ * The "Delete..." action of the domain view. The ellipsis is meant: the button opens a confirmation
  * that says what is about to go, and asks for nothing until the reader confirms.
  *
  * The delete is immediate and the row does not come back, so there is nothing left to show
@@ -18,7 +18,7 @@ import { Modal } from '../../shared';
  */
 @Component({
   selector: 'blcks-domain-delete',
-  imports: [Modal],
+  imports: [Modal, FormErrors],
   templateUrl: './domain-delete.html',
   // the dialog is `position: fixed` and leaves the header's flex box
   host: { class: 'btn-group' },

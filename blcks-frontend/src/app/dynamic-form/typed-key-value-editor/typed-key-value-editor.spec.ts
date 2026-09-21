@@ -107,7 +107,7 @@ describe('TypedKeyValueEditor', () => {
   it('shows the key title in the dropdown, falling back to the raw key', () => {
     const fixture = createEditor(fb.array([rowGroup()]));
     const labels = Array.from(keySelect(fixture).options).map((entry) => entry.textContent?.trim());
-    expect(labels).toEqual(['Select…', 'Debug output', 'prefix', 'Log level']);
+    expect(labels).toEqual(['Select...', 'Debug output', 'prefix', 'Log level']);
   });
 
   it('switches the value control to match the picked key type', () => {
@@ -143,7 +143,7 @@ describe('TypedKeyValueEditor', () => {
     const labels = Array.from(keySelect(fixture, 1).options).map((entry) =>
       entry.textContent?.trim(),
     );
-    expect(labels).toEqual(['Select…', 'prefix', 'Log level']);
+    expect(labels).toEqual(['Select...', 'prefix', 'Log level']);
   });
 
   it('disables Add when every predefined key is used', () => {
