@@ -222,7 +222,7 @@ export const de: Messages = {
     register: 'Registrieren',
     registerTitle: 'Konto erstellen',
     registerText:
-      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Websites mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Workloads mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Nehmen Sie jederzeit alles mit und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
+      'Managed Services ohne das ganze Drumherum - mit einem Menschen, wenn Sie einen brauchen. Veröffentlichen Sie statische Websites mit einem einzigen hugo deploy, starten Sie verwaltete PostgreSQL-Datenbanken oder bringen Sie eigene Services mit - auf Ihren eigenen Domains mit automatischem HTTPS. Backups, Monitoring und Updates sind immer inklusive, und Ihre Daten gehören Ihnen: Nehmen Sie jederzeit alles mit und gehen Sie, wann immer Sie wollen. Erstellen Sie ein kostenloses Konto und bringen Sie Ihren ersten Service in wenigen Minuten online.',
     login: 'Anmelden',
     loginTitle: 'Willkommen zurück',
     loginText: 'Mit einem bestehenden Konto anmelden.',
@@ -780,13 +780,13 @@ export const de: Messages = {
     publish: {
       targetHint:
         'Veröffentlichen Sie diese Page mit hugo deploy, indem Sie dieses Deployment-Ziel in Ihre Site-Konfiguration aufnehmen:',
-      commandHint: 'und veröffentlichen Sie dann mit den S3-Anmeldedaten der Page:',
+      commandHint: 'und veröffentlichen Sie dann mit den Publish-Anmeldedaten der Page:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
       secretKey: 'den Secret Key',
-      credentialsErrorText: 'Die Publish-Keys konnten nicht geladen werden.',
+      credentialsErrorText: 'Die Publish-Anmeldedaten konnten nicht geladen werden.',
       notDeployed:
-        'Rollen Sie die Page zuerst in dieses Environment aus. Die Publish-Keys werden mit dem ersten Deployment erstellt.',
+        'Rollen Sie die Page zuerst in dieses Environment aus. Die Publish-Anmeldedaten werden mit dem ersten Deployment erstellt.',
     },
   },
   servers: {
@@ -927,7 +927,7 @@ export const de: Messages = {
         },
       },
       'java-spring': {
-        create: { description: 'Ihre JVM-Workloads, zugeschnitten auf Spring-Boot-Anwendungen.' },
+        create: { description: 'Ihre JVM-Services, zugeschnitten auf Spring-Boot-Anwendungen.' },
         steps: { general: { title: 'Allgemein' } },
         containers: {
           general: { title: 'Allgemein' },
@@ -1106,7 +1106,7 @@ export const de: Messages = {
       warningOnDeploy:
         'Alles, was sich mit den aktuellen Anmeldedaten verbindet, funktioniert weiter, bis Sie die neue Version ausrollen.',
       warningImmediate:
-        'Der aktuelle Publish-Key funktioniert sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut veröffentlichen.',
+        'Die aktuellen Publish-Anmeldedaten funktionieren sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut veröffentlichen.',
       neverDeployed: 'hier nie ausgerollt',
       notRunning: 'läuft nicht',
       emptyText: 'Es gibt keine Environments, in denen Secrets rotiert werden können.',
@@ -1133,7 +1133,7 @@ export const de: Messages = {
       actions: 'Service-Aktionen',
       help: help({
         summary:
-          'Ein Service ist der Workload, den Sie betreiben. Seine Konfiguration ist versioniert, und jedes Environment führt eine Version davon aus.',
+          'Ein Service ist das, was Sie betreiben. Seine Konfiguration ist versioniert, und jedes Environment führt eine Version davon aus.',
         body: [
           'Bearbeiten ändert die Konfiguration und speichert sie als neue Version; Änderungen gelten erst, wenn Sie diese Version ausrollen. Ausrollen bringt eine Version in ein Environment.',
           'Die Tabs hängen vom Service-Typ ab: Eine Website zeigt die Zugriffe, eine PostgreSQL-Instanz hat Backups, ein Service auf eigenem Server hat Logs und einen Tunnel.',

@@ -266,7 +266,7 @@ export const en = {
     register: 'Register',
     registerTitle: 'Create your account',
     registerText:
-      'Managed services without the busywork, with a human when you need one. Publish static websites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own workloads - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: take all of it out and leave whenever you want. Create a free account and have your first service online in minutes.',
+      'Managed services without the busywork, with a human when you need one. Publish static websites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own services - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: take all of it out and leave whenever you want. Create a free account and have your first service online in minutes.',
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
@@ -865,15 +865,15 @@ export const en = {
     publish: {
       targetHint:
         'Publish this page with hugo deploy by adding this deployment target to your site configuration:',
-      commandHint: "then publish with the page's S3 credentials:",
+      commandHint: "then publish with the page's publish credentials:",
       copyTarget: 'the deployment target',
       copyCommand: 'the deploy command',
       /** Names the secret key for the show and hide actions of the deploy command. */
       secretKey: 'the secret key',
-      credentialsErrorText: 'Could not load the publish keys.',
-      /** The keys come with the first deployment into the environment, so there is none before. */
+      credentialsErrorText: 'Could not load the publish credentials.',
+      /** The credentials come with the first deployment into the environment, so there are none before. */
       notDeployed:
-        'Deploy the page into this environment first. The publish keys are created with the first deployment.',
+        'Deploy the page into this environment first. The publish credentials are created with the first deployment.',
     },
   },
   servers: {
@@ -1099,9 +1099,9 @@ export const en = {
       /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
       warningOnDeploy:
         'Anything that connects with the current credentials keeps working until you deploy the new version.',
-      /** What a page costs: its keys publish through Solidblocks itself, so the old one stops at once. */
+      /** What a page costs: its credentials publish through Solidblocks itself, so the old ones stop at once. */
       warningImmediate:
-        'The current publish key stops working immediately. Update the deployment target in your site configuration before you publish again.',
+        'The current publish credentials stop working immediately. Update the deployment target in your site configuration before you publish again.',
       neverDeployed: 'never deployed here',
       notRunning: 'not running',
       emptyText: 'There are no environments to rotate secrets in.',
@@ -1128,7 +1128,7 @@ export const en = {
       actions: 'Service actions',
       help: help({
         summary:
-          'A service is the workload you run. Its configuration is versioned, and each environment runs one version of it.',
+          'A service is what you run. Its configuration is versioned, and each environment runs one version of it.',
         body: [
           'Edit changes the configuration and saves it as a new version; changes are not live until you deploy that version. Deploy rolls a version out into one environment.',
           'The tabs depend on the service type: a website is published, a PostgreSQL instance has backups, a service on a server of its own has logs and a tunnel. A tab that reads one environment asks you to select it at the top.',

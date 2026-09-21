@@ -119,7 +119,7 @@ func Authorize(ctx context.Context, cfg Config, endpoints Endpoints) (Authorizat
 		return Authorization{}, err
 	}
 	if authorization.DeviceCode == "" {
-		return Authorization{}, fmt.Errorf("the provider returned no device code")
+		return Authorization{}, fmt.Errorf("the login service returned no device code")
 	}
 	return authorization, nil
 }

@@ -120,15 +120,16 @@ func newLogoutCommand(opts *options) *cobra.Command {
 			}
 
 			// The session on disk is an offline one and does not end with the browser's, so
-			// it is ended at the provider first. A provider that cannot be reached does not
-			// stop the sign-out: the token still goes, and the session idles out on its own.
+			// it is ended at the login service first. A login service that cannot be reached
+			// does not stop the sign-out: the token still goes, and the session idles out on
+			// its own.
 			token, found, err := session.dir.Token(session.apiURL())
 			if err != nil {
 				return err
 			}
 			if found && token.RefreshToken != "" {
 				if err := revoke(ctx, session, token.RefreshToken); err != nil {
-					fmt.Fprintf(messages, "the session could not be ended at the provider and expires on its own: %v\n", err)
+					fmt.Fprintf(messages, "the session could not be ended at the login service and expires on its own: %v\n", err)
 				}
 			}
 
