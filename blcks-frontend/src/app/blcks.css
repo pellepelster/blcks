@@ -1,7 +1,10 @@
 .blcks-shell {
+  /* the top bar of the side bar, which only a narrow screen shows; see side-bar.css */
+  --app-topbar-height: 3rem;
   display: flex;
   align-items: stretch;
-  height: 100vh;
+  /* dvh: on a phone 100vh reaches below the browser's own bar, and hides the logout with it */
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -9,4 +12,11 @@
   flex: 1;
   min-width: 0;
   overflow: auto;
+}
+
+/* below the docking width of the side bar its top bar lies over the content; see side-bar.css */
+@media (max-width: 991.98px) {
+  blcks-side-bar ~ .blcks-main {
+    padding-top: var(--app-topbar-height);
+  }
 }

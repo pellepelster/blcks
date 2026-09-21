@@ -24,7 +24,7 @@ import { CopyButton, HealthColorPipe, HealthLabelPipe, loaded, RequestState } fr
           <div class="label-mono">{{ t().domains.verify.title }}</div>
           <p class="text-muted small mt-2 mb-3">{{ t().domains.verify.hint }}</p>
           <!-- the same table as every list: a card around it, headings as labels -->
-          <div class="card overflow-hidden">
+          <div class="card table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead>
                 <tr>

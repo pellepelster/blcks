@@ -36,7 +36,7 @@ describe('EnvironmentListOverview', () => {
       resourceId: 'abc123',
       name: 'default',
       publicDefault: true,
-      status: 'ok',
+      status: 'idle',
       statusTone: 'ok',
       health: 'healthy',
       created: '2026-08-09T10:00:00Z',

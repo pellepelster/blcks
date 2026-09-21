@@ -172,7 +172,7 @@ describe('PageHugoDeploymentHint', () => {
     );
   });
 
-  it('says so when the publish keys cannot be read', () => {
+  it('says so when the publish credentials cannot be read', () => {
     fixture.componentRef.setInput('environmentId', 'environment-2');
     fixture.detectChanges();
     httpTesting
@@ -180,7 +180,7 @@ describe('PageHugoDeploymentHint', () => {
       .flush('boom', { status: 500, statusText: 'Internal Server Error' });
     fixture.detectChanges();
 
-    expect(element().textContent).toContain('Could not load the publish keys.');
+    expect(element().textContent).toContain('Could not load the publish credentials.');
     expect(element().textContent).not.toContain('AWS_ACCESS_KEY_ID');
   });
 

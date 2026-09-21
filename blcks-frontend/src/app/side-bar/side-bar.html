@@ -1,10 +1,29 @@
-<aside class="sidebar">
+<!-- below the docking width the side bar lies over the content, and this bar holds its toggle -->
+<header class="topbar">
+  <button
+    #toggle
+    type="button"
+    class="btn btn-sm btn-outline-secondary topbar-toggle"
+    [attr.aria-label]="open() ? t().sideBar.closeLabel : t().sideBar.openLabel"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="panelId"
+    (click)="toggleOpen()"
+  >
+    <span class="topbar-toggle-bars" aria-hidden="true"></span>
+  </button>
+  <span class="brand-name">Solidblocks<span class="brand-sep">::</span>console</span>
+</header>
+@if (open()) {
+  <div class="sidebar-backdrop" (click)="close()"></div>
+}
+<aside #panel class="sidebar" [class.open]="open()" [id]="panelId" tabindex="-1">
   <div class="brand">
     <span class="brand-dot"></span>
     <span class="brand-name">Solidblocks<span class="brand-sep">::</span>console</span>
   </div>
 
-  <nav class="nav-section">
+  <!-- a click on a link closes the side bar, also on the link of the page that is open -->
+  <nav class="nav-section" (click)="close()">
     <div class="label-mono nav-section-label">{{ t().sideBar.section }}</div>
     @if (auth.authenticated()) {
       <a

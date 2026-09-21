@@ -79,7 +79,7 @@ describe('PostgresqlStandaloneList', () => {
 
   it('shows the empty state when there are no services', () => {
     const el = render(() => flushList([]));
-    expect(el.textContent).toContain('No PostgreSQL instances yet');
+    expect(el.textContent).toContain('No PostgreSQL services yet');
   });
 
   it('shows an error state when the request fails', () => {
@@ -88,6 +88,6 @@ describe('PostgresqlStandaloneList', () => {
         .match((req) => req.url.endsWith('/services/postgresql-standalone'))
         .forEach((req) => req.flush('nope', { status: 500, statusText: 'Server Error' })),
     );
-    expect(el.textContent).toContain('Could not load the PostgreSQL instances');
+    expect(el.textContent).toContain('Could not load the PostgreSQL services');
   });
 });

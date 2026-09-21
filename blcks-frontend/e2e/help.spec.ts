@@ -17,9 +17,7 @@ test.describe('Help story', () => {
 
     await page.locator('[data-story="header"] [data-help-toggle]').click();
     await expect(drawer).toBeVisible();
-    await expect(
-      drawer.getByText('A service is the workload you run.', { exact: false }),
-    ).toBeVisible();
+    await expect(drawer.getByText('A service is what you run.', { exact: false })).toBeVisible();
     await expect(drawer.getByText('Tab: Logs')).toBeVisible();
     // a glossary term is a definition entry; the same words also appear in a paragraph
     await expect(drawer.locator('dt', { hasText: 'Service type' })).toBeVisible();
@@ -65,7 +63,7 @@ test.describe('Help story', () => {
     await expect(
       texts
         .locator('[data-help-key="services.view.help"]')
-        .getByText('Ein Service ist der Workload, den Sie betreiben.', { exact: false }),
+        .getByText('Ein Service ist das, was Sie betreiben.', { exact: false }),
     ).toBeVisible();
     await expect(page.locator('[data-active-locale]')).toHaveText('de');
 

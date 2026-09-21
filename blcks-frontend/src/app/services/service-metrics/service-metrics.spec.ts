@@ -220,14 +220,14 @@ describe('ServiceMetrics', () => {
 
     // the charts show what the window the user is on answered
     expect(el.textContent).toContain('CPU used');
-    expect(el.textContent).not.toContain('no measurements yet');
+    expect(el.textContent).not.toContain('no metrics yet');
   });
 
   /** A machine that predates the shipper reports nothing, which is a sentence, not four empty charts. */
   it('says so when the machine reported nothing at all', () => {
     const el = render([null, null]).nativeElement as HTMLElement;
 
-    expect(el.textContent).toContain('no measurements yet');
+    expect(el.textContent).toContain('no metrics yet');
     expect(el.querySelector('blcks-time-series-chart')).toBeNull();
   });
 });

@@ -261,6 +261,9 @@ export const en = {
     cli: 'CLI',
     tutorial: 'Tutorial',
     logout: 'Log out',
+    /** The toggle in the top bar, which only a narrow screen shows. */
+    openLabel: 'Open the navigation',
+    closeLabel: 'Close the navigation',
   },
   landing: {
     register: 'Register',

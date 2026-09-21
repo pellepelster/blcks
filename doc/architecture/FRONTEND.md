@@ -343,6 +343,21 @@ it below its cards.
 | a reload does not loop     | a second chunk-load error within 30 seconds goes to the default handler                                    |
 | a clipboard that refuses   | the copy button selects the text, as it does without a clipboard api                                       |
 
+## The console works at a phone width
+
+The reference width is 360 px. At this width each page can be read and each action can be reached.
+
+| Rule                        | Detail                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| docked or over              | from the lg breakpoint up the side bar is a column beside the content; below it, the side bar lies over the content with a backdrop     |
+| a top bar holds the toggle  | below lg only; the toggle has `aria-expanded` and `aria-controls`, and its label says "Open" or "Close the navigation"                  |
+| it closes without a search  | a navigation, a click on a link, the backdrop and Escape close the side bar; the help drawer closes it too, so only one lies over       |
+| a closed side bar is hidden | `visibility: hidden` and not only moved away, so it takes no focus; it takes the focus when it opens and gives it back to the toggle     |
+| the height is `100dvh`      | the shell and the two overlays; `100vh` goes below the bar of a phone browser and hides the logout, which is only in the side bar        |
+| a table scrolls in its card | the card of a table is `card table-responsive`, so a wide table scrolls sideways in the card and the page does not                      |
+
+The metrics charts and the service editor are usable at 360 px, but they have no layout of their own for it.
+
 ## The chat widget is loaded once, from the shell
 
 The Tawk.to chat shows on every page, signed in or not. `ChatWidget` (`src/app/chat/`) adds Tawk's embed script after
@@ -422,6 +437,10 @@ the sentence for no environment, the hidden secret and the editor's return route
 description grew past one line is a field that wants `help`. Look for a help text that repeats the
 subtitle, names a term `common.glossary` does not define, or describes an action the screen does
 not offer.
+
+**Phone width.** Look at each list and each view at 360 px. Look for a page that scrolls sideways,
+a table whose card is not `table-responsive`, an action that is below the screen, and an overlay
+with a height in `vh`.
 
 **Spacings** Compare used spacings across all views and lists for inconsistent usage or widths
 

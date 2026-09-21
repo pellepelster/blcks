@@ -190,7 +190,7 @@ describe('ServiceRotateSecrets', () => {
     const el = open([deployment('prod', 3)], 'pages');
     choose(el, 'prod');
 
-    expect(el.querySelector('.alert-warning')!.textContent).toContain('stops working immediately');
+    expect(el.querySelector('.alert-warning')!.textContent).toContain('stop working immediately');
   });
 
   it('shows what the backend refused', () => {

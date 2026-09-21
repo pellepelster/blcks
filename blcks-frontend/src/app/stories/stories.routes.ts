@@ -24,6 +24,10 @@ export const storyRoutes: Routes = [
     loadComponent: () => import('./publish-stories').then((m) => m.PublishStories),
   },
   {
+    path: 'stories/side-bar',
+    loadComponent: () => import('./side-bar-stories').then((m) => m.SideBarStories),
+  },
+  {
     path: 'stories/paginator',
     loadComponent: () => import('./paginator-stories').then((m) => m.PaginatorStories),
   },

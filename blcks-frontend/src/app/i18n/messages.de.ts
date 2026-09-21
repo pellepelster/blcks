@@ -217,6 +217,8 @@ export const de: Messages = {
     cli: 'CLI',
     tutorial: 'Tutorial',
     logout: 'Abmelden',
+    openLabel: 'Navigation öffnen',
+    closeLabel: 'Navigation schließen',
   },
   landing: {
     register: 'Registrieren',

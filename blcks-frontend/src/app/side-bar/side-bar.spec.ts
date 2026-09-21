@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 
 import { SideBar } from './side-bar';
 import { Auth } from '../auth/auth';
+import { HelpContext } from '../help/help-context';
 import { WhoamiControllerService, WhoamiResponse } from '../api';
 
 describe('SideBar', () => {
@@ -95,6 +96,106 @@ describe('SideBar', () => {
 
     expect(el.textContent).toContain('Domains');
     expect(el.querySelector('.logout')).not.toBeNull();
+  });
+
+  describe('below the docking width', () => {
+    function open(el: HTMLElement) {
+      el.querySelector<HTMLButtonElement>('.topbar-toggle')!.click();
+    }
+
+    function createFixture() {
+      configure(true, { authenticated: true, username: 'dk' });
+      const fixture = TestBed.createComponent(SideBar);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('is closed at first, and says so on its toggle', () => {
+      const el = createFixture().nativeElement as HTMLElement;
+      const toggle = el.querySelector('.topbar-toggle')!;
+
+      expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(false);
+      expect(el.querySelector('.sidebar-backdrop')).toBeNull();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.getAttribute('aria-label')).toBe('Open the navigation');
+      expect(toggle.getAttribute('aria-controls')).toBe(el.querySelector('.sidebar')?.id);
+    });
+
+    it('opens from the toggle and takes the focus', () => {
+      const fixture = createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(el);
+
+      open(el);
+      fixture.detectChanges();
+
+      expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(true);
+      expect(el.querySelector('.sidebar-backdrop')).not.toBeNull();
+      expect(el.querySelector('.topbar-toggle')?.getAttribute('aria-expanded')).toBe('true');
+      expect(el.querySelector('.topbar-toggle')?.getAttribute('aria-label')).toBe(
+        'Close the navigation',
+      );
+      expect(document.activeElement).toBe(el.querySelector('.sidebar'));
+      el.remove();
+    });
+
+    it('closes from the backdrop and gives the focus back to the toggle', () => {
+      const fixture = createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(el);
+      open(el);
+      fixture.detectChanges();
+
+      el.querySelector<HTMLElement>('.sidebar-backdrop')!.click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(false);
+      expect(document.activeElement).toBe(el.querySelector('.topbar-toggle'));
+      el.remove();
+    });
+
+    it('closes on Escape, but not while a dialog is open', () => {
+      const fixture = createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+      open(el);
+      fixture.detectChanges();
+
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      document.body.appendChild(dialog);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(true);
+
+      dialog.remove();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(false);
+    });
+
+    it('closes on a click on a link, also the link of the open page', () => {
+      const fixture = createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+      open(el);
+      fixture.detectChanges();
+
+      el.querySelector<HTMLElement>('a[href="/domains"] .nav-text')!.click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(false);
+    });
+
+    it('closes when the help drawer opens, so only one lies over the content', () => {
+      const fixture = createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+      open(el);
+      fixture.detectChanges();
+
+      TestBed.inject(HelpContext).show();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(false);
+    });
   });
 
   it('shows no log in button or user chip when signed out', () => {
