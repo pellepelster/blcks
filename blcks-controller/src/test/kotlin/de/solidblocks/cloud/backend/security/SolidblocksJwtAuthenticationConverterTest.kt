@@ -1,6 +1,7 @@
 package de.solidblocks.cloud.backend.security
 
 import de.solidblocks.cloud.backend.BackendServiceTestConfiguration
+import de.solidblocks.cloud.backend.user.PrincipalTenantCache
 import de.solidblocks.cloud.controller.tenant.TenantService
 import de.solidblocks.cloud.controller.tenant.register.TenantProvisioner
 import de.solidblocks.cloud.controller.testsupport.TEST_PROFILE
@@ -24,6 +25,7 @@ import java.util.UUID
     classes = [
         BackendServiceTestConfiguration::class,
         SolidblocksJwtAuthenticationConverter::class,
+        PrincipalTenantCache::class,
     ],
 )
 @ExtendWith(ModelTestbedExtension::class)

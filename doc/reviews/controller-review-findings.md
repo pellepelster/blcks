@@ -10,8 +10,9 @@ Each finding has a number, which is unique in this file and does not change. A
 finding that has a clear fix has a **Fix**. Remove an item when it is fixed, and
 do not give its number to a different finding.
 
-C15 is fixed: both callers now use `controller/utils/AfterCommit.kt`. Its number is not given to
-a different finding.
+C4 and C15 are fixed: `backend/user/PrincipalTenantCache.kt` answers the two rows of a token for
+five minutes, and both after-commit callers use `controller/utils/AfterCommit.kt`. Their numbers
+are not given to a different finding.
 
 The check of 2026-09-21 removed four findings that are fixed:
 `ServiceService.delete` now reads a `ServiceDeleteResult`, `createResourceGroup`
@@ -48,12 +49,6 @@ context.
   deliberate ("the caller needs the answer now"), so the fix needs a design
   decision: a shorter timeout for the request path, or an answer before the
   drain is complete.
-- **C4 - Every authenticated request reads two rows.**
-  `SolidblocksJwtAuthenticationConverter` resolves the tenant and the user for
-  each request, and keeps no cache.
-  **Fix:** keep the resolved pair in a cache with a short lifetime, with the
-  subject and the tenant name as the key. Remove the entry when the user or the
-  tenant is deleted.
 
 ## Code and rules do not agree
 

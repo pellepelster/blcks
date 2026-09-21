@@ -1,8 +1,6 @@
 package de.solidblocks.cloud.backend.security
 
-import de.solidblocks.cloud.backend.user.UserService
-import de.solidblocks.cloud.controller.tenant.TenantService
-import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
+import de.solidblocks.cloud.backend.user.PrincipalTenantCache
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken
@@ -14,8 +12,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class SolidblocksJwtAuthenticationConverter(
-    private val tenantService: TenantService,
-    private val userService: UserService,
+    private val principalTenants: PrincipalTenantCache,
 ) : Converter<Jwt, AbstractAuthenticationToken> {
     private val logger = KotlinLogging.logger {}
 
@@ -66,29 +63,17 @@ class SolidblocksJwtAuthenticationConverter(
      * No reason below names the subject of the token or the address on it. A subject identifies a
      * person as much as an address does, and every reason reaches the log through [denied]. What a
      * denial is about is read from the tenant it names, whose users the admin api lists.
+     *
+     * The tenant and the user behind the token are resolved by [PrincipalTenantCache], which
+     * refuses the same way and holds what it resolved for a short time. The claims below are the
+     * token's own and are read for every request.
      */
     private fun buildPrincipal(jwt: Jwt): SolidblocksJwtPrincipal {
         val subject = requireNotNull(jwt.subject) { "the token carries no subject" }
         val email = requireNotNull(jwt.getClaimAsString("email")) { "the token carries no email claim" }
         val groups = jwt.getClaimAsStringList("groups") ?: emptyList()
 
-        val tenantName = SolidblocksJwtPrincipal.tenantNameFromGroups(groups)
-        val tenant =
-            tenantService.getByName(tenantName, adminPermissions())
-                ?: throw IllegalStateException("no tenant '${tenantName.name}' exists here")
-
-        // The tenant the token claims is only half the answer: the group naming it lives in
-        // Keycloak, and every request read under these permissions reads that tenant's data.
-        // Registration writes the user on both sides at once, so the row is what says the
-        // caller really is a member - a token whose group was changed (or minted for a user
-        // this side never saw) is denied here rather than served another tenant's data.
-        val user =
-            userService.getBySub(subject)
-                ?: throw IllegalStateException("no user is registered here for the subject of a token naming '${tenantName.name}'")
-
-        check(user.tenant == tenant.id) {
-            "the user of the token belongs to another tenant than the '${tenantName.name}' it names"
-        }
+        val tenant = principalTenants.resolve(subject, SolidblocksJwtPrincipal.tenantNameFromGroups(groups))
 
         return SolidblocksJwtPrincipal(subject, email, groups, tenant.id, tenant.name)
     }

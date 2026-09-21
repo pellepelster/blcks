@@ -90,7 +90,6 @@ abstract class BaseEntityStatusJob<T, ID, S>(
         entity: T,
         jobData: JobDataMap,
     ): Boolean {
-
         val latestBefore = entityStatusService.latest(entity)
         val current = latestBefore?.status
         val abandoned = latestBefore != null && isAbandoned(latestBefore)

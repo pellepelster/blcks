@@ -9,6 +9,7 @@ import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.resourcegroup.ResourceGroupService
+import de.solidblocks.cloud.backend.user.PrincipalTenantCache
 import de.solidblocks.cloud.controller.jobs.JobManager
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.controller.utils.validateName
@@ -39,6 +40,7 @@ class TenantService(
     private val resourceGroupService: ResourceGroupService,
     private val environmentService: EnvironmentService,
     private val purgeRepository: TenantPurgeRepository,
+    private val principalTenants: PrincipalTenantCache,
     // every step of the tenant delete: the families of entities below a tenant, then the systems
     // that store tenant data outside the database. Lazy, because the families are the entity
     // services and one of them reaches back into this one.
@@ -141,6 +143,9 @@ class TenantService(
         logger.info { "purged ${tenant.logText()}: ${purge.entityIds.size} entities" }
 
         purge.entityIds.forEach { jobManager.deleteAllJobsFor(it) }
+
+        // the rows a token is resolved from are gone, so nothing kept for one may answer again
+        principalTenants.forget()
 
         // the tenant's page sites disappear from the proxy
         caddyProxyManager.reconcile()

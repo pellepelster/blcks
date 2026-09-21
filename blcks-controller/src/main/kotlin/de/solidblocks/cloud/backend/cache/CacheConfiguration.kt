@@ -50,6 +50,12 @@ class CacheConfiguration {
                     // of a tenant, whose keys are gone by then. There is one entry per page and
                     // environment it was published to.
                     cache(PAGE_BUCKETS, Duration.ofMinutes(5), maximumSize = 10_000),
+                    // The tenant a token acts in, resolved from two rows for every authenticated
+                    // request. Five minutes bounds how long an answer outlives the rows it was
+                    // read from; the wipe of a tenant, which is the only thing that removes them,
+                    // drops the entries itself (see `PrincipalTenantCache`). There is one entry
+                    // per signed-in user, and only a resolution that holds is kept.
+                    cache(PRINCIPAL_TENANTS, Duration.ofMinutes(5), maximumSize = 10_000),
                 ),
             )
         }
@@ -79,5 +85,8 @@ class CacheConfiguration {
 
         /** The page and environment a bucket name stands for, keyed by the bucket name. */
         const val PAGE_BUCKETS = "page-buckets"
+
+        /** The tenant a token acts in, keyed by its subject and the tenant its groups name. */
+        const val PRINCIPAL_TENANTS = "principal-tenants"
     }
 }
