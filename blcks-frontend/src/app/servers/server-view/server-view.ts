@@ -37,7 +37,7 @@ const SERVER_TABS: readonly TabEntry[] = [
  *
  * The {@link EntityOverviewPanel} carries what the server is doing: what the diff and apply jobs
  * last recorded, and its last health check. It shows no dates, because a server sends none. The
- * shape of the machine - provider, type, cpu, memory and disk - is projected into the same panel.
+ * shape of the machine - provider, type, vcpus, memory and disk - is projected into the same panel.
  *
  * {@link ServerStore}, which this component provides, reads the server once, so the tabs render
  * from what the shell loaded.

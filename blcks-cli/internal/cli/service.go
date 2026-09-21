@@ -17,7 +17,7 @@ var serviceTable = output.Table[api.ServiceResponse]{
 	{Header: "resource id", Value: func(item api.ServiceResponse) string { return item.ResourceId }},
 	{Header: "type", Value: func(item api.ServiceResponse) string { return item.Type }},
 	{Header: "provisioner status", Value: func(item api.ServiceResponse) string { return item.Status }},
-	{Header: "health", Value: func(item api.ServiceResponse) string { return item.Health }},
+	{Header: "health", Value: func(item api.ServiceResponse) string { return output.Health(item.Health) }},
 	{Header: "created", Value: func(item api.ServiceResponse) string { return output.Time(item.Created) }},
 }
 
@@ -33,7 +33,7 @@ func serviceFields(item *api.ServiceResponse) []output.Field {
 		{Label: "id", Value: item.Id},
 		{Label: "type", Value: item.Type},
 		{Label: "provisioner status", Value: item.Status},
-		{Label: "health", Value: item.Health},
+		{Label: "health", Value: output.Health(item.Health)},
 		{Label: "created", Value: output.Time(item.Created)},
 		{Label: "updated", Value: output.TimeOr(item.Updated)},
 	}

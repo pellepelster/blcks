@@ -145,8 +145,9 @@ so a tenant never loses the rows that find what it provisioned.
 service runs on, one for each placement slot, and a server belongs to one service
 environment. An environment can also own servers of its own.
 
-**server type** - The size of a machine: the cpus, the memory and the disk.
-Server types are global, and not part of a tenant.
+**server type** - The size of a machine: the vcpus, the memory and the disk.
+Server types are global, and not part of a tenant. Write **vcpu** and not *cpu*:
+the number is what a provider sells, and the machine of a tenant is virtual.
 
 **private network** - The network that the machines of one environment share at
 their provider. blcks makes one network and one subnet for each environment, and
@@ -475,3 +476,4 @@ files; write **pages** for the service type that serves them.
 | bucket path      | blob path   | A file in the binary storage has a blob path.           |
 | workspace        | account     | A tenant reads "account"; the code writes "tenant".     |
 | solidblocks, SolidBlocks | Solidblocks | The product name a tenant reads is written Solidblocks. |
+| cpu              | vcpu        | The machine of a tenant is virtual, and so is its cpu.  |

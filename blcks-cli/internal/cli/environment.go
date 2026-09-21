@@ -15,7 +15,7 @@ var environmentTable = output.Table[api.EnvironmentResponse]{
 	{Header: "name", Value: func(item api.EnvironmentResponse) string { return item.Name }},
 	{Header: "resource id", Value: func(item api.EnvironmentResponse) string { return item.ResourceId }},
 	{Header: "provisioner status", Value: func(item api.EnvironmentResponse) string { return item.Status }},
-	{Header: "health", Value: func(item api.EnvironmentResponse) string { return item.Health }},
+	{Header: "health", Value: func(item api.EnvironmentResponse) string { return output.Health(item.Health) }},
 	{Header: "default", Value: func(item api.EnvironmentResponse) string { return output.Bool(item.PublicDefault) }},
 	{Header: "created", Value: func(item api.EnvironmentResponse) string { return output.Time(item.Created) }},
 }
@@ -27,7 +27,7 @@ func environmentFields(item *api.EnvironmentResponse) []output.Field {
 		{Label: "resource id", Value: item.ResourceId},
 		{Label: "id", Value: item.Id},
 		{Label: "provisioner status", Value: item.Status},
-		{Label: "health", Value: item.Health},
+		{Label: "health", Value: output.Health(item.Health)},
 		{Label: "default", Value: output.Bool(item.PublicDefault)},
 		{Label: "created", Value: output.Time(item.Created)},
 		{Label: "deletion requested", Value: output.TimeOr(item.DeletionRequested)},

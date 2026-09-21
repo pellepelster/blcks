@@ -149,3 +149,17 @@ func TestValuesRenderTheWayTheConsoleDoes(t *testing.T) {
 		t.Errorf("Time = %q, want 2026-09-15T08:30:00Z", got)
 	}
 }
+
+func TestHealthReadsAsAWordAndNotAsAWireValue(t *testing.T) {
+	// the one value that carries an underscore; the console writes "not checked" too
+	if got := Health("not_checked"); got != "not checked" {
+		t.Errorf("Health(\"not_checked\") = %q, want \"not checked\"", got)
+	}
+
+	// every other value is already a word, and an unknown one is printed as it arrived
+	for _, value := range []string{"healthy", "unhealthy", "unknown", "something-new"} {
+		if got := Health(value); got != value {
+			t.Errorf("Health(%q) = %q, want it unchanged", value, got)
+		}
+	}
+}

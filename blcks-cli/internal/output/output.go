@@ -172,3 +172,17 @@ func Bool(value bool) string {
 	}
 	return "no"
 }
+
+// Health renders a health value the way the console does.
+//
+// The console maps every value it is sent through a catalog, where `not_checked` reads "not
+// checked" (a service type that takes no readings at all). The wire value carries an underscore
+// that belongs to a json field and not to a column a person reads, so only that one is rewritten;
+// every other value is already an English word. [JSON] is untouched, because a program reads the
+// wire value there.
+func Health(value string) string {
+	if value == "not_checked" {
+		return "not checked"
+	}
+	return value
+}

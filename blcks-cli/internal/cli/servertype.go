@@ -19,7 +19,7 @@ var serverTypeTable = output.Table[api.ServerTypeResponse]{
 	{Header: "name", Value: func(item api.ServerTypeResponse) string { return item.Name }},
 	{Header: "provider", Value: func(item api.ServerTypeResponse) string { return item.ProviderName }},
 	{Header: "provider type", Value: func(item api.ServerTypeResponse) string { return item.ProviderType }},
-	{Header: "cpus", Value: func(item api.ServerTypeResponse) string { return strconv.FormatInt(int64(item.Cpus), 10) }},
+	{Header: "vcpus", Value: func(item api.ServerTypeResponse) string { return strconv.FormatInt(int64(item.Cpus), 10) }},
 	{Header: "memory", Value: func(item api.ServerTypeResponse) string { return memory(item.Memory) }},
 	{Header: "disk", Value: func(item api.ServerTypeResponse) string { return disk(item) }},
 }

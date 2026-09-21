@@ -58,6 +58,8 @@ export const en = {
       provisionerStatus: 'Provisioner status',
       health: 'Health',
       type: 'Type',
+      /** The type of the service a deployment rolls out; see the CLI's `service type`. */
+      serviceType: 'Service type',
       value: 'Value',
       created: 'Created',
       updated: 'Updated',
@@ -892,7 +894,7 @@ export const en = {
       emptyText: 'No servers yet. The first deployment of a service creates one.',
       column: {
         providerType: 'Provider type',
-        cpu: 'CPU',
+        vcpus: 'vCPUs',
         memory: 'Memory',
         disk: 'Disk',
         deployment: 'Deployment',

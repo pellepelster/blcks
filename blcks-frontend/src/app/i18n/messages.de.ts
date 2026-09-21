@@ -42,6 +42,7 @@ export const de: Messages = {
       provisionerStatus: 'Provisioner Status',
       health: 'Verfügbarkeit',
       type: 'Typ',
+      serviceType: 'Service-Typ',
       value: 'Wert',
       created: 'Erstellt',
       updated: 'Aktualisiert',
@@ -804,7 +805,7 @@ export const de: Messages = {
       emptyText: 'Noch keine Server. Das erste Deployment eines Services erstellt einen.',
       column: {
         providerType: 'Anbietertyp',
-        cpu: 'CPU',
+        vcpus: 'vCPUs',
         memory: 'Arbeitsspeicher',
         disk: 'Festplatte',
         deployment: 'Deployment',

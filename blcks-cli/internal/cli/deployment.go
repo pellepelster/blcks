@@ -23,7 +23,7 @@ var deploymentTable = output.Table[api.DeploymentResponse]{
 	{Header: "environment", Value: func(item api.DeploymentResponse) string { return item.Environment.Name }},
 	{Header: "version", Value: func(item api.DeploymentResponse) string { return strconv.Itoa(int(item.Version)) }},
 	{Header: "provisioner status", Value: func(item api.DeploymentResponse) string { return item.Status }},
-	{Header: "health", Value: func(item api.DeploymentResponse) string { return item.Health }},
+	{Header: "health", Value: func(item api.DeploymentResponse) string { return output.Health(item.Health) }},
 	{Header: "server", Value: deploymentServer},
 	{Header: "created", Value: func(item api.DeploymentResponse) string { return output.Time(item.Created) }},
 }
@@ -38,7 +38,7 @@ func deploymentFields(item *api.DeploymentResponse) []output.Field {
 		{Label: "environment", Value: item.Environment.Name},
 		{Label: "version", Value: strconv.Itoa(int(item.Version))},
 		{Label: "provisioner status", Value: item.Status},
-		{Label: "health", Value: item.Health},
+		{Label: "health", Value: output.Health(item.Health)},
 		{Label: "server", Value: deploymentServer(*item)},
 		{Label: "created", Value: output.Time(item.Created)},
 		{Label: "superseded by", Value: output.TextOr(item.SupersededBy)},

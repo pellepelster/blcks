@@ -36,7 +36,7 @@ func artifactFields(item *api.ArtifactResponse) []output.Field {
 		{Label: "filename", Value: item.Filename},
 		{Label: "content type", Value: output.TextOr(item.ContentType)},
 		{Label: "size", Value: strconv.FormatInt(item.SizeBytes, 10)},
-		{Label: "sha256", Value: item.Sha256},
+		{Label: "sha-256", Value: item.Sha256},
 		{Label: "created", Value: output.Time(item.Created)},
 		{Label: "referenced", Value: output.Bool(item.Referenced)},
 	}
