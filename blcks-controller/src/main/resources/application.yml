@@ -93,10 +93,10 @@ solidblocks:
       ttl: 5m
       maximum-size: 1000
     sbom-snapshots:
-      ttl: 5m
+      ttl: 10m
       maximum-size: 64
     deployment-instances:
-      ttl: 5m
+      ttl: 10m
       maximum-size: 10000
     page-buckets:
       ttl: 5m

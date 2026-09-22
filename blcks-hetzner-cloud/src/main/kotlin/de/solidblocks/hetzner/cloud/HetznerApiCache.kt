@@ -13,6 +13,7 @@ import kotlinx.coroutines.future.future
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.CoroutineContext
 
 /**
  * A read cache in front of the Hetzner Cloud API, split by resource family and keyed by the
@@ -43,12 +44,21 @@ import java.util.concurrent.ConcurrentHashMap
  *   (see [HetznerApiCaches]).
  *
  * A [ttl] of zero disables the cache: every read goes to the api. [ticker] is the clock of the
- * entries; tests pass one they control.
+ * entries; tests pass one they control. [loadContext] is where loads run: [Dispatchers.IO], or
+ * for a test with a controlled [ticker] its own event loop. Caffeine stamps an entry's write time
+ * when its future completes; on the test thread that happens before the reader resumes and
+ * moves the clock.
  */
-class HetznerApiCache(
-    val ttl: Duration = DEFAULT_TTL,
-    private val ticker: Ticker = Ticker.systemTicker(),
+class HetznerApiCache internal constructor(
+    val ttl: Duration,
+    private val ticker: Ticker,
+    loadContext: CoroutineContext,
 ) {
+    constructor(
+        ttl: Duration = DEFAULT_TTL,
+        ticker: Ticker = Ticker.systemTicker(),
+    ) : this(ttl, ticker, Dispatchers.IO)
+
     /** Caffeine keeps no nulls, so a 404 is kept as this and unwrapped on the way out. */
     private object NotFound
 
@@ -58,7 +68,7 @@ class HetznerApiCache(
      * Loads run here, not in the reader's coroutine: a load is shared by every reader of its
      * path, and the cancellation of one of them must not fail it for the others.
      */
-    private val loads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val loads = CoroutineScope(SupervisorJob() + loadContext)
 
     /**
      * Requests answered from a fresh entry, and requests that had to load, summed over the

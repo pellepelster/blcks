@@ -9,11 +9,15 @@ import { HelpContext } from '../help/help-context';
 import { WhoamiControllerService, WhoamiResponse } from '../api';
 
 describe('SideBar', () => {
+  // a click on a nav link navigates; with no route to match, the navigation fails after the test
+  // ended and reaches a destroyed injector
+  const routes = [{ path: '**', children: [] }];
+
   function configure(authenticated: boolean, whoami: WhoamiResponse) {
     TestBed.configureTestingModule({
       imports: [SideBar],
       providers: [
-        provideRouter([]),
+        provideRouter(routes),
         {
           provide: Auth,
           useValue: { authenticated: signal(authenticated), login: () => {}, logout: () => {} },
@@ -80,7 +84,7 @@ describe('SideBar', () => {
     TestBed.configureTestingModule({
       imports: [SideBar],
       providers: [
-        provideRouter([]),
+        provideRouter(routes),
         {
           provide: Auth,
           useValue: { authenticated: signal(true), login: () => {}, logout: () => {} },
@@ -173,13 +177,15 @@ describe('SideBar', () => {
       expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(false);
     });
 
-    it('closes on a click on a link, also the link of the open page', () => {
+    it('closes on a click on a link, also the link of the open page', async () => {
       const fixture = createFixture();
       const el = fixture.nativeElement as HTMLElement;
       open(el);
       fixture.detectChanges();
 
       el.querySelector<HTMLElement>('a[href="/domains"] .nav-text')!.click();
+      // let the navigation the click starts end inside the test
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(el.querySelector('.sidebar')?.classList.contains('open')).toBe(false);
