@@ -108,6 +108,8 @@ export const de: Messages = {
       waiting: 'wartet auf Server',
       error: 'Fehler',
       unknown: 'unbekannt',
+      missing: 'fehlt',
+      mismatch: 'abweichend',
       // Takeout-Status
       created: 'eingereiht',
       running: 'läuft',

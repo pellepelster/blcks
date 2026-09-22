@@ -138,6 +138,10 @@ export const en = {
       waiting: 'waiting for server',
       error: 'error',
       unknown: 'unknown',
+      // A domain that is not verified yet, by what its verification record says. The same two
+      // words as `healthValue`, which says the same thing about one dns record of the verify tab.
+      missing: 'missing',
+      mismatch: 'mismatch',
       // takeout statuses
       created: 'queued',
       running: 'running',
