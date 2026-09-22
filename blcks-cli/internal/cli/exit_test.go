@@ -47,6 +47,12 @@ func TestEveryCommandExplainsItselfWithAnExample(t *testing.T) {
 	walk(newRootCommand())
 }
 
+// The root help is where a reader learns what an exit code means, because a code is what a script
+// reads and there is nowhere else to look it up.
+//
+// The help no longer shows the shape of a json error. That shape is a promise all the same, and
+// [TestAnErrorInJSONIsOneObjectOnStderr] holds it against what the CLI writes rather than against
+// what the help says about it.
 func TestTheRootHelpStatesTheExitCodes(t *testing.T) {
 	long := newRootCommand().Long
 
@@ -55,8 +61,12 @@ func TestTheRootHelpStatesTheExitCodes(t *testing.T) {
 			t.Errorf("the root help should say %q, got:\n%s", want, long)
 		}
 	}
-	if !strings.Contains(long, `{"error": "<message>", "exit": <code>}`) {
-		t.Errorf("the root help should show the shape of a json error, got:\n%s", long)
+
+	// what a command writes where, which is what makes the codes worth reading
+	for _, want := range []string{"stdout", "stderr"} {
+		if !strings.Contains(long, want) {
+			t.Errorf("the root help should say %q, got:\n%s", want, long)
+		}
 	}
 }
 
