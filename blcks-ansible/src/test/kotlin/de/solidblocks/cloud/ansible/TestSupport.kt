@@ -21,6 +21,10 @@ fun ssh(
                 vm.sshPrivateKeyFile.absolutePathString(),
                 "-o",
                 "BatchMode=yes",
+                // Only the key given here. An ssh agent on the developer machine offers its own
+                // keys first, and the vm stops the login on MaxAuthTries before this key is sent.
+                "-o",
+                "IdentitiesOnly=yes",
                 "-o",
                 "StrictHostKeyChecking=no",
                 "-o",
