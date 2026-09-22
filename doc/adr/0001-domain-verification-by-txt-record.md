@@ -33,8 +33,6 @@ another tenant registers it, and then both pass that check.
 
 ## Consequences
 
-- `NAME_TAKEN` names only verified domains, which are public through the page served on them.
 - A tenant publishes the TXT record for the proof and the address records for the traffic. The
   address records feed the health of the domain, not the proof.
-- TXT records are read through dnsjava, because `InetAddress` answers address records only.
 - Every domain from before this decision is not served until it is verified again.
