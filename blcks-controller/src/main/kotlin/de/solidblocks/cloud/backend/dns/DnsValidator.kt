@@ -69,12 +69,30 @@ class DnsValidator(
     /**
      * Checks that [name] publishes [expectedValue] as one of its TXT strings. Compared whole, so a
      * record that merely contains the value does not pass.
+     *
+     * A lookup that could not be answered reads as [DnsCheckStatus.MISSING], because the reader is
+     * a tenant asking whether the record is there yet. A caller that acts on the answer over and
+     * over wants [checkTxtOrNull] instead.
      */
     fun checkTxt(
         name: String,
         expectedValue: String,
-    ): DnsRecordCheck {
-        val actual = resolveTxt(name)
+    ): DnsRecordCheck =
+        checkTxtOrNull(name, expectedValue)
+            ?: DnsRecordCheck(DnsRecordType.TXT, name, expectedValue, DnsCheckStatus.MISSING, emptyList())
+
+    /**
+     * [checkTxt], with a lookup that could not be answered told apart from a name that publishes
+     * nothing: null when the resolver failed or asked to try again.
+     *
+     * A recurring check needs the difference. Reading a failed lookup as a missing record would
+     * report a domain that is set up correctly as broken, every time the resolver hiccups.
+     */
+    fun checkTxtOrNull(
+        name: String,
+        expectedValue: String,
+    ): DnsRecordCheck? {
+        val actual = resolveTxt(name) ?: return null
         val status =
             when {
                 actual.isEmpty() -> DnsCheckStatus.MISSING
@@ -117,13 +135,13 @@ class DnsValidator(
             emptyList()
         }
 
-    /** A lookup that fails is read as no record: the tenant tries again once the resolver answers. */
-    private fun resolveTxt(name: String): List<String> =
+    /** The TXT strings of [name], or null when the lookup could not be answered at all. */
+    private fun resolveTxt(name: String): List<String>? =
         try {
             txtResolver(name).cleaned()
         } catch (e: DnsLookupException) {
             logger.info { "txt records of '$name' could not be read: ${e.message}" }
-            emptyList()
+            null
         }
 
     private fun checks(

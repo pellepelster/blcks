@@ -4,6 +4,7 @@ import de.solidblocks.base.SolidblocksAddressesConfiguration
 import de.solidblocks.base.SolidblocksDomainsConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.backend.dns.DnsCheckStatus
 import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.domains.DomainEntity
@@ -15,7 +16,23 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/** A domain is healthy when its DNS points to this controller's ip addresses. */
+/**
+ * A domain is healthy when its DNS points to this controller's ip addresses, and, once it is
+ * verified, while its verification TXT record is still published.
+ *
+ * The record is what proves the tenant controls the name (see [DomainVerification]), so a verified
+ * domain that no longer publishes it no longer proves anything. A record that carries another value
+ * is no better than none: it proves control no more than an absent one does.
+ *
+ * Only a verified domain is held to the record. A pending one has not published it yet by
+ * definition, and failing it for that would make every new domain unhealthy from the moment it is
+ * created until the tenant gets round to the record.
+ *
+ * Nothing here writes: `verified` is set once and never cleared (see `DomainService.verify` and the
+ * `VERIFIED IS NULL` guard in `DomainsRepository.verify`), so a domain that loses its record goes
+ * unhealthy and stays verified. Re-publishing the record makes it healthy again without a second
+ * verification.
+ */
 @Component
 class DomainHealthCheckJob(
     applicationContext: ApplicationContext,
@@ -32,17 +49,33 @@ class DomainHealthCheckJob(
     override fun healthCheck(
         entity: DomainEntity,
         jobData: JobDataMap,
-    ): HealthStatus =
-        if (dnsValidator.pointsTo(
+    ): HealthStatus {
+        // first, and on its own: a name that does not point here serves nothing, whatever it
+        // publishes, and the txt lookup it saves is one the resolver is not asked for
+        if (!dnsValidator.pointsTo(
                 entity.name.name,
                 addressesConfiguration.effectiveIpAddressesV4,
                 addressesConfiguration.effectiveIpAddressesV6,
             )
         ) {
-            HealthStatus.healthy
-        } else {
-            HealthStatus.unhealthy
+            return HealthStatus.unhealthy
         }
+
+        if (!entity.isVerified) {
+            return HealthStatus.healthy
+        }
+
+        // A lookup the resolver could not answer says nothing about the record, so it is neither a
+        // pass nor a failure: one hiccup must not report a domain that is set up correctly as
+        // broken, nor keep a domain that lost its record healthy.
+        val record =
+            dnsValidator.checkTxtOrNull(
+                DomainVerification.recordName(entity),
+                DomainVerification.recordValue(entity),
+            ) ?: return HealthStatus.unknown
+
+        return if (record.status == DnsCheckStatus.OK) HealthStatus.healthy else HealthStatus.unhealthy
+    }
 
     override fun parentEntity(entity: DomainEntity): ParentStatusReference<*> = entity.tenant.asStatusParent()
 

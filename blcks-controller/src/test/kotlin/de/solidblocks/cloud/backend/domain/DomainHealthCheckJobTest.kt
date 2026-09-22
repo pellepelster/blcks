@@ -1,7 +1,11 @@
 package de.solidblocks.cloud.backend.domain
 
 import de.solidblocks.base.SolidblocksDomainsConfiguration
+import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.Constants.jobGroupName
+import de.solidblocks.cloud.backend.dns.DnsCheckStatus
+import de.solidblocks.cloud.backend.dns.DnsRecordCheck
+import de.solidblocks.cloud.backend.dns.DnsRecordType
 import de.solidblocks.cloud.backend.dns.DnsValidator
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.controller.jobs.DisableJobs
@@ -15,6 +19,8 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.anyList
 import org.mockito.Mockito.anyString
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.quartz.JobDataMap
 import org.quartz.Scheduler
@@ -48,6 +54,108 @@ class DomainHealthCheckJobTest
         ) {
             `when`(dnsValidator.pointsTo(anyString(), anyList(), anyList())).thenReturn(pointsTo)
             job.executeForEntity(domain, JobDataMap())
+        }
+
+        /** The health the check leaves on [domain], which is what a reader of the console sees. */
+        private fun healthOf(domain: DomainEntity) = domainService.get(domain.id, adminPermissions())!!.health.status
+
+        /** A domain that is verified, the way one is once its record was found. */
+        private fun verified(
+            modelTestbed: ModelTestbed,
+            name: String,
+        ): DomainEntity {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val domain = domainService.create(tenant.id, name, adminPermissions())
+            return domainService.verifyAsAdmin(domain.id, adminPermissions())!!
+        }
+
+        /** What the resolver says about the verification record of [domain]; null is a failed lookup. */
+        private fun recordSays(
+            domain: DomainEntity,
+            status: DnsCheckStatus?,
+        ) {
+            val name = DomainVerification.recordName(domain)
+            val value = DomainVerification.recordValue(domain)
+            `when`(dnsValidator.checkTxtOrNull(name, value))
+                .thenReturn(status?.let { DnsRecordCheck(DnsRecordType.TXT, name, value, it, emptyList()) })
+        }
+
+        @Test
+        fun `a verified domain that still publishes its record is healthy`(modelTestbed: ModelTestbed) {
+            val domain = verified(modelTestbed, "kept.example.com")
+            recordSays(domain, DnsCheckStatus.OK)
+
+            runCheck(domain, pointsTo = true)
+
+            healthOf(domain) shouldBe HealthStatus.healthy
+        }
+
+        /**
+         * The record is what proves the tenant controls the name, so a verified domain that stopped
+         * publishing it proves nothing any more - even while it still points here.
+         */
+        @Test
+        fun `a verified domain that lost its record is unhealthy`(modelTestbed: ModelTestbed) {
+            val domain = verified(modelTestbed, "lost.example.com")
+            recordSays(domain, DnsCheckStatus.MISSING)
+
+            runCheck(domain, pointsTo = true)
+
+            healthOf(domain) shouldBe HealthStatus.unhealthy
+        }
+
+        /** A record carrying another value proves control no more than an absent one does. */
+        @Test
+        fun `a verified domain whose record carries another value is unhealthy`(modelTestbed: ModelTestbed) {
+            val domain = verified(modelTestbed, "other.example.com")
+            recordSays(domain, DnsCheckStatus.MISMATCH)
+
+            runCheck(domain, pointsTo = true)
+
+            healthOf(domain) shouldBe HealthStatus.unhealthy
+        }
+
+        /**
+         * A lookup the resolver could not answer says nothing about the record. Reading it as a
+         * missing one would report a domain that is set up correctly as broken.
+         */
+        @Test
+        fun `a verification lookup that could not be answered is unknown, not unhealthy`(modelTestbed: ModelTestbed) {
+            val domain = verified(modelTestbed, "resolverdown.example.com")
+            recordSays(domain, null)
+
+            runCheck(domain, pointsTo = true)
+
+            healthOf(domain) shouldBe HealthStatus.unknown
+        }
+
+        /**
+         * A pending domain has not published the record yet by definition, so it is not held to
+         * one; otherwise every domain would be unhealthy from the moment it is created.
+         */
+        @Test
+        fun `a domain that is not verified yet is not held to its record`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val domain = domainService.create(tenant.id, "pending.example.com", adminPermissions())
+
+            runCheck(domain, pointsTo = true)
+
+            healthOf(domain) shouldBe HealthStatus.healthy
+            verify(dnsValidator, never()).checkTxtOrNull(anyString(), anyString())
+        }
+
+        /** A domain is verified once. Losing the record costs it its health, never its verification. */
+        @Test
+        fun `a lost record leaves the domain verified`(modelTestbed: ModelTestbed) {
+            val domain = verified(modelTestbed, "stays.example.com")
+            recordSays(domain, DnsCheckStatus.MISSING)
+
+            runCheck(domain, pointsTo = true)
+
+            val after = domainService.get(domain.id, adminPermissions())!!
+            after.health.status shouldBe HealthStatus.unhealthy
+            after.verified shouldBe domain.verified
+            after.isVerified shouldBe true
         }
 
         @Test
