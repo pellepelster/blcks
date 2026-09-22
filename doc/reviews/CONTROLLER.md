@@ -1,24 +1,6 @@
 # Controller findings
 
-Open findings from the controller review of 2026-09-01, checked again against
-the code on 2026-09-21. Five bugs of that review are fixed: the orphaned entity
-jobs (PR #51), the service and server name validation (PR #52), the PostgreSQL
-version fallback (PR #53), the range validator (PR #54), and the lock a long
-apply lost, which `solidblocks.jobs.lock-duration` now sets.
-
-Each finding has a number, which is unique in this file and does not change. A
-finding that has a clear fix has a **Fix**. Remove an item when it is fixed, and
-do not give its number to a different finding.
-
-C4 and C15 are fixed: `backend/user/PrincipalTenantCache.kt` answers the two rows of a token for
-five minutes, and both after-commit callers use `controller/utils/AfterCommit.kt`. Their numbers
-are not given to a different finding.
-
-The check of 2026-09-21 removed four findings that are fixed:
-`ServiceService.delete` now reads a `ServiceDeleteResult`, `createResourceGroup`
-reads the configuration one time, `TakeoutsController.create` takes a `UUID`,
-and only `BaseEntityJob` takes `EntityStatusService` from the application
-context.
+Open findings for the controller review
 
 ## Bugs
 

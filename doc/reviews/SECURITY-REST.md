@@ -1,9 +1,6 @@
 # API security findings
 
-Open findings for the security review of the REST API. The review was a static read of
-`blcks-controller` on 2026-09-22: the security layer, all 22 controllers, each `blcks-model`
-repository they call, and the deployed network layout. Nothing was run, and the Keycloak realm was
-not part of the review.
+Open findings for the security review of the REST API
 
 ## Result
 

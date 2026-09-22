@@ -1,34 +1,6 @@
 # Glossary conformance findings
 
-Open findings from two reviews of the text that a user reads. The first, of
-2026-09-21, compared it against [GLOSSARY.md](../architecture/GLOSSARY.md), on three
-surfaces: the console catalogs, the texts that the controller sends or writes,
-and the help and the output of the two CLI tools. The second, of 2026-09-22,
-compared the entity lists and views of the CLI with those of the console. Its
-findings are in [The CLI and the console show different fields](#the-cli-and-the-console-show-different-fields).
-
-Each finding has a number, which is unique in this file and does not change. A
-finding that has a clear fix has a **Fix**. Remove an item when it is fixed, and
-do not give its number to a different finding.
-
-Nine of the thirteen findings of the first review are fixed: the word "instance"
-for a service, the word "user" for a database user, the label of the provisioner
-status in the CLI, the word "provider" for the identity provider, the three
-names of the publish credentials, the word "workload" for a service, the three
-names of the metrics, the words "Custom domains", and three small items
-(trailing spaces, the `logText` of a deployment, and the words "Tenant /
-organization name").
-
-Four findings of the second review are fixed, and have no number here: the three
-words for a vcpu, the value `not_checked` the CLI printed as it arrived, the
-words "Type" and "service type" for the type of the service a deployment rolls
-out, and the word "sha256".
-
-A second check on the same day corrected G1 and G2. The first text of these
-findings named `Provisioner.kt:119`, `:160` and `:167`. The diff job and the
-apply job call the provisioner with `ActivityLogContext.loggerOnly()`, so these
-three lines go to the application log only, and a tenant does not read them.
-What a tenant reads comes from `recordDiff` and from the destroy job.
+Open findings for glossary conformance for user readable texts
 
 ## The activity log
 
