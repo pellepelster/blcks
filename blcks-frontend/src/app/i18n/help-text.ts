@@ -30,6 +30,7 @@ export const GLOSSARY_TERMS = [
   'server',
   'serverType',
   'domain',
+  'domainVerification',
   'sbom',
   'provisionerStatus',
   'health',

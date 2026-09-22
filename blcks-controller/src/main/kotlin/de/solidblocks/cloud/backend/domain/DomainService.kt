@@ -26,6 +26,7 @@ import de.solidblocks.core.tenant.TenantDeletionStep
 import de.solidblocks.core.tenant.TenantDeletionTarget
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.annotation.PostConstruct
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -42,11 +43,15 @@ class DomainService(
     fun validate(name: String) = validateDomainName(name)
 
     /**
-     * Creates the domain for [tenant]. A name below the platform's root domain is refused with
-     * [ErrorCodes.NAME_RESERVED]: the zone's wildcard record points every such name at the
-     * platform, and the proxy routes an assigned domain without asking who the name belongs to,
-     * so a tenant could serve its page under another tenant's page or service host. See
-     * [SolidblocksBaseConfiguration.isPlatformDomain].
+     * Creates the domain for [tenant], pending: it is routed and it bars other tenants only once
+     * [verify] has proven the tenant's control of the name. A name another tenant already holds
+     * verified is refused with [ErrorCodes.NAME_TAKEN]; a name that is merely pending elsewhere
+     * is not, because whoever proves it first gets it.
+     *
+     * A name below the platform's root domain is refused with [ErrorCodes.NAME_RESERVED]: the
+     * zone's wildcard record points every such name at the platform, and the proxy routes an
+     * assigned domain without asking who the name belongs to, so a tenant could serve its page
+     * under another tenant's page or service host. See [SolidblocksBaseConfiguration.isPlatformDomain].
      */
     @Transactional
     fun create(
@@ -63,14 +68,14 @@ class DomainService(
             nameReserved()
         }
 
-        // Uniqueness is global across all tenants, only meaningful once the input is well-formed.
-        // Read first for the message, but the index behind the create is what decides: between this
-        // read and the insert another tenant can claim the name, and the repository answers null.
-        if (repository.existsAnywhere(DomainName(canonicalName))) {
+        // Only meaningful once the input is well-formed. A read, not a lock: the partial index
+        // decides on verify, so a claim that lands between here and the insert refuses the proof
+        // rather than the registration.
+        if (repository.isVerifiedElsewhere(DomainName(canonicalName), tenant)) {
             nameTaken()
         }
 
-        return (repository.create(tenant, canonicalName, permissions) ?: nameTaken())
+        return (repository.create(tenant, canonicalName, permissions) ?: nameRegistered())
             .also {
                 activityLogService.log(
                     it,
@@ -81,13 +86,83 @@ class DomainService(
     }
 
     /**
-     * The one answer for a name another tenant holds, whether the read above found it or the
-     * create lost the race. Nothing of the domain is made on this path: the throw leaves the
+     * Marks the domain verified once its verification record is found - see [DomainVerification].
+     * [hasRecord] answers whether the record of that name carries that value; it is handed in
+     * because the resolver is the caller's, and a test's.
+     *
+     * Answers the domain as it is afterwards: still pending when the record is not there, or null
+     * when [id] is not visible. A domain that is verified already is answered as it is, without a
+     * lookup. Refuses with [ErrorCodes.NAME_TAKEN] when another tenant holds the name verified,
+     * whether that was read first or the write lost the race on `idx_domains_name_verified`.
+     *
+     * Not transactional on purpose: the repository's write is its own transaction, so the
+     * rejection of a lost race has completed by the time it is caught here.
+     */
+    fun verify(
+        id: DomainId,
+        permissions: ResourcePermissions,
+        hasRecord: (name: String, value: String) -> Boolean,
+    ): DomainEntity? {
+        val domain = repository.get(id, permissions) ?: return null
+        if (domain.isVerified) return domain
+
+        if (!hasRecord(DomainVerification.recordName(domain), DomainVerification.recordValue(domain))) {
+            logger.info { "${domain.logText()} has no verification record yet" }
+            return domain
+        }
+
+        return markVerified(domain, permissions, "verified")
+    }
+
+    /**
+     * Marks the domain verified on the platform admin's word alone, without a record: for a domain
+     * the admin knows the tenant controls, such as one registered before verification existed.
+     * The refusal for a name another tenant holds verified is the same as in [verify].
+     */
+    fun verifyAsAdmin(
+        id: DomainId,
+        permissions: ResourcePermissions,
+    ): DomainEntity? {
+        val domain = repository.get(id, permissions) ?: return null
+        if (domain.isVerified) return domain
+
+        return markVerified(domain, permissions, "verified by the platform admin")
+    }
+
+    private fun markVerified(
+        domain: DomainEntity,
+        permissions: ResourcePermissions,
+        what: String,
+    ): DomainEntity {
+        if (repository.isVerifiedElsewhere(domain.name, domain.tenant.id)) {
+            nameTaken()
+        }
+
+        val verified =
+            try {
+                repository.verify(domain.id, permissions)
+            } catch (e: DuplicateKeyException) {
+                nameTaken()
+            } ?: return domain
+
+        activityLogService.log(verified, ActivityLogSeverity.info, "${verified.logText()} $what")
+        return verified
+    }
+
+    /**
+     * The one answer for a name another tenant holds verified, whether a read found it or the
+     * write lost the race. Nothing of the domain is made on this path: the throw leaves the
      * caller's transaction to roll back, so no activity log and no jobs.
      */
     private fun nameTaken(): Nothing =
         throw ValidationErrorsException(
-            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is already registered")),
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is verified for another account")),
+        )
+
+    /** The answer for a name the tenant itself registered already; nothing is made, as in [nameTaken]. */
+    private fun nameRegistered(): Nothing =
+        throw ValidationErrorsException(
+            listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "this domain is already registered for this account")),
         )
 
     /** The answer for a name below the root domain; nothing of the domain is made, as in [nameTaken]. */
@@ -142,14 +217,17 @@ class DomainService(
         permissions: ResourcePermissions,
     ): List<DomainEntity> = repository.list(service, permissions)
 
-    /** Every assigned domain across all tenants, in one read; see [DomainsRepository.listAssigned]. */
+    /**
+     * Every assigned domain across all tenants, in one read; see [DomainsRepository.listAssigned].
+     * Pending ones included: a caller that routes has to leave those out, see [DomainEntity.isVerified].
+     */
     fun listAssigned(permissions: ResourcePermissions): List<DomainEntity> = repository.listAssigned(permissions)
 
     /**
      * Serves the domain on [service] in [environment], replacing the assignment it has. Callers own
-     * the cross-entity validation; this guards the single-assignment invariant, which the primary
-     * key on the domain enforces. The environment need not be deployed, because a domain is
-     * assigned before the first deployment.
+     * the cross-entity validation, including that the domain is verified; this guards the
+     * single-assignment invariant, which the primary key on the domain enforces. The environment
+     * need not be deployed, because a domain is assigned before the first deployment.
      */
     @Transactional
     fun assign(

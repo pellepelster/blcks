@@ -188,13 +188,28 @@ a name, a version and a package URL. Do not write *component* or *dependency* fo
 this; those are the words of the two SBOM formats, and **package** is the word
 that blcks uses for both.
 
-**domain** - A DNS name that a tenant owns. A domain is assigned to one service in
-one environment.
+**domain** - A DNS name that a tenant owns. A domain is **pending** from its
+creation until the tenant proves control of the name, and **verified** from then on.
+Only a verified domain is assigned to one service in one environment, and only a
+verified domain is served.
+
+**domain verification** - The proof that a tenant controls a domain. The tenant
+publishes the **verification record** of the domain at its DNS provider, then asks
+blcks to verify the domain. blcks reads the record and marks the domain verified. A
+name is verified for one tenant at most; a pending domain does not block another
+tenant from registering the same name. The platform admin can mark a domain verified
+without the record.
+
+**verification record** - The TXT record that proves a domain: the name
+`_blcks-verification.<domain>` with the value `blcks-verification=<token>`. The
+**verification token** is a secret that blcks makes once for each domain and shows
+only to the tenant that owns the domain.
 
 **domain assignment** - The record that a domain serves one service in one
 environment. A domain has one assignment or none. The environment does not have to
 have a deployment: you assign a domain before the first rollout, and the domain shows
-the maintenance page until the environment has a deployment.
+the maintenance page until the environment has a deployment. Only a verified domain
+can be assigned.
 
 **endpoint** - One address at which a service is reached, in one environment. A
 service that runs in more than one environment has one endpoint for each. The

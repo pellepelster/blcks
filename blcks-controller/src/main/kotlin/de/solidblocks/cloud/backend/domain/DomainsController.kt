@@ -12,6 +12,7 @@ import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.model.domains.DomainEntity
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
@@ -117,9 +118,13 @@ class DomainsController(
         }
     }
 
+    /**
+     * The records the domain needs and where each stands, read live. Informational: nothing is
+     * changed by this read, and the domain stays pending until [verify] finds the TXT record.
+     */
     @Operation(operationId = "getDomainVerification")
     @GetMapping(value = ["/domains/{id}/verify"])
-    fun verify(
+    fun verification(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
     ): DomainVerifyResponse {
@@ -127,13 +132,47 @@ class DomainsController(
             domainService.get(DomainId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        val checks =
+        return verification(domain)
+    }
+
+    /**
+     * Looks the verification TXT record up and, when it carries the domain's token, marks the
+     * domain verified. Answers the same records as the read, with the state after the attempt.
+     */
+    @Operation(operationId = "verifyDomain")
+    @PostMapping(value = ["/domains/{id}/verify"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The records of the domain, and whether it is verified now"),
+        ApiResponse(
+            responseCode = "400",
+            description = "Another account holds the domain verified",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+    )
+    fun verify(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): DomainVerifyResponse {
+        val domain =
+            domainService.verify(DomainId(id), principal.permissions(), dnsValidator::hasTxt)
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return verification(domain)
+    }
+
+    /** The TXT record first, because it is the one the tenant has to set before anything is served. */
+    private fun verification(domain: DomainEntity): DomainVerifyResponse {
+        val txt = dnsValidator.checkTxt(DomainVerification.recordName(domain), DomainVerification.recordValue(domain))
+        val addresses =
             dnsValidator.check(
                 domain.name.name,
                 addressesConfiguration.effectiveIpAddressesV4,
                 addressesConfiguration.effectiveIpAddressesV6,
             )
 
-        return DomainVerifyResponse(entries = checks.map { it.toResponse() })
+        return DomainVerifyResponse(
+            verified = domain.verified,
+            entries = (listOf(txt) + addresses).map { it.toResponse() },
+        )
     }
 }

@@ -4,6 +4,7 @@ import de.solidblocks.base.entities.LogsAccountId
 import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.base.entities.TenantResourceId
+import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.provider.ProviderService
 import de.solidblocks.cloud.backend.security.SolidblocksAdminPrincipal
@@ -38,6 +39,7 @@ class AdminControllerTest {
             mock(ServerTypeService::class.java),
             tenantService,
             mock(ServerService::class.java),
+            mock(DomainService::class.java),
         )
 
     private fun tenant(id: UUID = UUID.randomUUID()) =

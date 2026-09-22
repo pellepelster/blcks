@@ -14,6 +14,11 @@ data class DomainResponse(
     /** The color the console paints [status] in - see [StatusTone]. */
     val statusTone: StatusTone,
     val health: String,
+    /**
+     * When the account proved control of the name; null while the domain is pending. Only a
+     * verified domain can be connected to a page, and only a verified one is served.
+     */
+    val verified: Instant?,
     val created: Instant,
     val updated: Instant?,
 )
@@ -26,6 +31,7 @@ fun DomainEntity.toResponse() =
         status = status.status,
         statusTone = status.status.tone,
         health = health.status.name,
+        verified = verified,
         created = created,
         updated = updated,
     )

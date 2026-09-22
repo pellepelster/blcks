@@ -64,9 +64,59 @@ class DnsValidatorTest {
 
         checks shouldContainExactly
             listOf(
-                DnsRecordCheck(DnsRecordType.A, "192.0.2.1", DnsCheckStatus.OK, listOf("192.0.2.1")),
-                DnsRecordCheck(DnsRecordType.AAAA, "2001:db8::1", DnsCheckStatus.OK, listOf("2001:db8:0:0:0:0:0:1")),
+                DnsRecordCheck(DnsRecordType.A, "example.com", "192.0.2.1", DnsCheckStatus.OK, listOf("192.0.2.1")),
+                DnsRecordCheck(
+                    DnsRecordType.AAAA,
+                    "example.com",
+                    "2001:db8::1",
+                    DnsCheckStatus.OK,
+                    listOf("2001:db8:0:0:0:0:0:1"),
+                ),
             )
+    }
+
+    private fun publishing(vararg strings: String) = DnsValidator({ emptyList() }, { strings.toList() })
+
+    @Test
+    fun `checkTxt is OK when one of the strings is the expected value`() {
+        val validator = publishing("v=spf1 -all", " blcks-verification=abc ")
+
+        validator.checkTxt("_blcks-verification.example.com", "blcks-verification=abc") shouldBe
+            DnsRecordCheck(
+                DnsRecordType.TXT,
+                "_blcks-verification.example.com",
+                "blcks-verification=abc",
+                DnsCheckStatus.OK,
+                listOf("v=spf1 -all", "blcks-verification=abc"),
+            )
+        validator.hasTxt("_blcks-verification.example.com", "blcks-verification=abc") shouldBe true
+    }
+
+    @Test
+    fun `checkTxt is a mismatch for a string that only contains the value`() {
+        val validator = publishing("blcks-verification=abcd", "xblcks-verification=abc")
+
+        validator.checkTxt("_blcks-verification.example.com", "blcks-verification=abc").status shouldBe
+            DnsCheckStatus.MISMATCH
+        validator.hasTxt("_blcks-verification.example.com", "blcks-verification=abc") shouldBe false
+    }
+
+    @Test
+    fun `checkTxt is missing when the name has no strings, or cannot be read`() {
+        publishing().checkTxt("_blcks-verification.example.com", "blcks-verification=abc").status shouldBe
+            DnsCheckStatus.MISSING
+
+        val failing = DnsValidator({ emptyList() }, { throw javax.naming.NamingException("no resolver") })
+        failing.checkTxt("_blcks-verification.example.com", "blcks-verification=abc").status shouldBe
+            DnsCheckStatus.MISSING
+    }
+
+    @Test
+    fun `a rendered TXT record is unquoted and its strings are joined`() {
+        unquoteTxt("bare") shouldBe "bare"
+        unquoteTxt("\"blcks-verification=abc\"") shouldBe "blcks-verification=abc"
+        unquoteTxt("\"v=spf1 include:\" \"example.com -all\"") shouldBe "v=spf1 include:example.com -all"
+        unquoteTxt("\"say \\\"hi\\\"\"") shouldBe "say \"hi\""
     }
 
     @Test
@@ -93,7 +143,7 @@ class DnsValidatorTest {
         val checks = validator.check("example.com", v4, v6)
 
         checks.first() shouldBe
-            DnsRecordCheck(DnsRecordType.A, "192.0.2.1", DnsCheckStatus.MISMATCH, listOf("198.51.100.1"))
+            DnsRecordCheck(DnsRecordType.A, "example.com", "192.0.2.1", DnsCheckStatus.MISMATCH, listOf("198.51.100.1"))
         // the AAAA record is untouched by the wrong A record
         checks.last().status shouldBe DnsCheckStatus.OK
     }

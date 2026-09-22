@@ -619,10 +619,13 @@ class CaddyProxyManager(
                 .mapValues { (_, deployments) -> deployments.associateBy { it.environment.id } }
         val environments = environmentService.listActive(permissions).groupBy { it.tenant.id }
         val services = serviceService.listByType(PagesService.TYPE, permissions).groupBy { it.resourceGroup.tenant.id }
-        // the names of the assigned domains, by service and then by environment
+        // the names of the assigned domains, by service and then by environment. A pending domain
+        // is never routed: nothing proves its tenant controls the name. PagesService refuses the
+        // assignment; this holds for a row assigned before verification existed.
         val domains =
             domainService
                 .listAssigned(permissions)
+                .filter { it.isVerified }
                 .mapNotNull { domain -> domain.assignment?.let { Triple(it.service.id, it.environment.id, domain.name.name) } }
                 .groupBy({ it.first }, { it.second to it.third })
                 .mapValues { (_, assigned) -> assigned.groupBy({ it.first }, { it.second }) }

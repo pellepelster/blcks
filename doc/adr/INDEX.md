@@ -5,3 +5,4 @@ is accepted; a later record supersedes it.
 
 | Record | Status | Subject |
 | ------ | ------ | ------- |
+| [0001](0001-domain-verification-by-txt-record.md) | accepted | A domain is verified by a TXT record before it is claimed, assigned or routed |

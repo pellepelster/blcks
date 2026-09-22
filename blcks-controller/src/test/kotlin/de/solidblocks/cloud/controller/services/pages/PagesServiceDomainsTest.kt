@@ -4,6 +4,7 @@ import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.SolidblocksBaseConfiguration
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.EnvironmentId
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.domain.DomainService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
@@ -53,6 +54,8 @@ class PagesServiceDomainsTest
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
             val domain = domainsRepository.create(tenant.id, "blog.acme.${baseConfiguration.rootDomain}", adminPermissions())!!
+            // verified, so the refusal below is for the name alone
+            domainsRepository.verify(domain.id, adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             val exception =
@@ -71,6 +74,28 @@ class PagesServiceDomainsTest
         }
 
         private fun defaultEnvironment(tenant: TenantEntity) = environmentService.getDefault(tenant.id, adminPermissions())!!
+
+        /** A domain the tenant has proven, which is the only kind a page can serve. */
+        private fun verifiedDomain(
+            tenant: TenantId,
+            name: String,
+        ) = domainService.verifyAsAdmin(domainService.create(tenant, name, adminPermissions()).id, adminPermissions())!!
+
+        @Test
+        fun `a pending domain is rejected when assigned`() {
+            val tenant = provisionTenant()
+            val environment = defaultEnvironment(tenant)
+            val domain = domainService.create(tenant.id, "pending.example.com", adminPermissions())
+            val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
+
+            val exception =
+                shouldThrow<ValidationErrorsException> {
+                    serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
+                }
+            exception.errors.single().code shouldBe ErrorCodes.DOMAIN_NOT_VERIFIED
+
+            domainService.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
+        }
 
         /** The configuration value the editor sends: one `{entity, environment}` per domain. */
         private fun domains(vararg assignments: Pair<DomainId, EnvironmentId>) =
@@ -94,7 +119,7 @@ class PagesServiceDomainsTest
         fun `updating a page with selected domains assigns them and deselection unassigns`() {
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
-            val domain = domainService.create(tenant.id, "connected.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "connected.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
@@ -121,7 +146,7 @@ class PagesServiceDomainsTest
         fun `deleting a page unassigns its domains`() {
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
-            val domain = domainService.create(tenant.id, "leaving.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "leaving.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
             serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
             assignedIn(domain.id, environment)
@@ -136,7 +161,7 @@ class PagesServiceDomainsTest
         fun `a domain is assigned to an environment that has no deployment`() {
             val tenant = provisionTenant()
             val staging = environmentService.create(tenant.id, "staging", false, adminPermissions())
-            val domain = domainService.create(tenant.id, "staging.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "staging.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             serviceService.update(page.id, domains(domain.id to staging.id), tenant.permissions)
@@ -149,7 +174,7 @@ class PagesServiceDomainsTest
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
             val staging = environmentService.create(tenant.id, "staging", false, adminPermissions())
-            val domain = domainService.create(tenant.id, "moving.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "moving.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
@@ -162,7 +187,7 @@ class PagesServiceDomainsTest
         fun `a configuration without the domains attribute leaves assignments untouched`() {
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
-            val domain = domainService.create(tenant.id, "untouched.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "untouched.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
             serviceService.update(page.id, domains(domain.id to environment.id), tenant.permissions)
 
@@ -179,8 +204,8 @@ class PagesServiceDomainsTest
         fun `assigned and unassigned domains are logged below the update entry`() {
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
-            val first = domainService.create(tenant.id, "first.example.com", adminPermissions())
-            val second = domainService.create(tenant.id, "second.example.com", adminPermissions())
+            val first = verifiedDomain(tenant.id, "first.example.com")
+            val second = verifiedDomain(tenant.id, "second.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             serviceService.update(page.id, domains(first.id to environment.id), tenant.permissions)
@@ -207,7 +232,7 @@ class PagesServiceDomainsTest
         fun `a domain assigned to another service is rejected`() {
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
-            val domain = domainService.create(tenant.id, "taken.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "taken.example.com")
             val first = serviceService.create(tenant.id, "pages", "first", emptyMap(), tenant.permissions)
             val second = serviceService.create(tenant.id, "pages", "second", emptyMap(), tenant.permissions)
             serviceService.update(first.id, domains(domain.id to environment.id), tenant.permissions)
@@ -235,7 +260,7 @@ class PagesServiceDomainsTest
         @Test
         fun `an unknown environment id is rejected`() {
             val tenant = provisionTenant()
-            val domain = domainService.create(tenant.id, "nowhere.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "nowhere.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             val exception =
@@ -250,7 +275,7 @@ class PagesServiceDomainsTest
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
             val staging = environmentService.create(tenant.id, "staging", false, adminPermissions())
-            val domain = domainService.create(tenant.id, "twice.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "twice.example.com")
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
             val exception =
@@ -284,7 +309,7 @@ class PagesServiceDomainsTest
         fun `another tenant's domain is rejected`() {
             val tenantA = provisionTenant()
             val tenantB = provisionTenant()
-            val foreignDomain = domainService.create(tenantB.id, "foreign.example.com", adminPermissions())
+            val foreignDomain = verifiedDomain(tenantB.id, "foreign.example.com")
             val page = serviceService.create(tenantA.id, "pages", "site", emptyMap(), tenantA.permissions)
 
             val exception =

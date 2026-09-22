@@ -67,6 +67,9 @@ enum class ErrorCodes {
     UNKNOWN_DOMAIN,
     DOMAIN_IN_USE,
 
+    /** The domain is still pending: the tenant has not proven control of the name, so it cannot serve a service. */
+    DOMAIN_NOT_VERIFIED,
+
     /** The named environment is not one of the tenant's. */
     UNKNOWN_ENVIRONMENT,
 

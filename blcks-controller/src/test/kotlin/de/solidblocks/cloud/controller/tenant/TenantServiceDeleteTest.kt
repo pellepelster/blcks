@@ -82,7 +82,7 @@ class TenantServiceDeleteTest
 
             // a page service with an assigned domain, deployed into the default environment
             val page = serviceService.create(tenant.id, PagesService.TYPE, "site", emptyMap(), permissions)
-            val domain = domainService.create(tenant.id, "wipe.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "wipe.example.com")
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             serviceService.update(
                 page.id,
@@ -161,6 +161,12 @@ class TenantServiceDeleteTest
 
         /** The tenant as a delete step is given it, for stubbing and verifying the steps. */
         private fun target(tenant: TenantEntity) = TenantDeletionTarget(tenant.id, tenant.resourceId, tenant.name)
+
+        /** A domain the tenant has proven, which is the only kind a page can serve. */
+        private fun verifiedDomain(
+            tenant: TenantId,
+            name: String,
+        ) = domainService.verifyAsAdmin(domainService.create(tenant, name, adminPermissions()).id, adminPermissions())!!
 
         /**
          * Runs [TenantDestroyJob] until the tenant's row is gone, standing in for the entity

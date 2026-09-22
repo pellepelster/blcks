@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.model.domains
 
+import de.solidblocks.base.RandomSecrets
 import de.solidblocks.base.entities.DomainId
 import de.solidblocks.base.entities.DomainName
 import de.solidblocks.base.entities.DomainResourceId
@@ -30,8 +31,10 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * A domain is owned by a tenant, but its name is unique across all tenants (idx_domains_name), so a
- * name is claimed once. Names are immutable and there is no update path.
+ * A domain is owned by a tenant. A tenant registers a name once (`idx_domains_name_tenant`), and a
+ * name is verified for one tenant at most (`idx_domains_name_verified`, partial over the verified
+ * rows), so a name is claimed once, but only by proof: pending rows of several tenants coexist.
+ * Names are immutable and there is no update path.
  *
  * The assignment - the service and environment it is served on - lives in `service_domains`, whose
  * primary key is the domain alone. That table is the domain's own row, so it is read and written
@@ -45,12 +48,14 @@ class DomainsRepository(
     private val services: ServicesRepository,
 ) : BaseNamedRepository<DomainEntity, DomainId, DomainName>(dsl) {
     /**
-     * Claims [name] for [tenant], or answers null when another tenant already holds it.
+     * Registers [name] for [tenant] as a pending domain, or answers null when the tenant already
+     * holds it. Another tenant's row is no bar here: whether that tenant has verified the name is
+     * the caller's question, and the partial index decides it on [verify].
      *
-     * Null is the race the caller's own check cannot close: `idx_domains_name` is what makes a name
-     * claimed once, and it is only consulted on the insert. The conflict is taken on that index
-     * alone, so a `resource_id` collision still raises - a repeated resource id is a broken
-     * generator, not a name a tenant may be told about.
+     * Null is the race the caller's own check cannot close: `idx_domains_name_tenant` is only
+     * consulted on the insert. The conflict is taken on that index alone, so a `resource_id`
+     * collision still raises - a repeated resource id is a broken generator, not a name a tenant
+     * may be told about.
      *
      * Doing nothing rather than catching the rejection keeps this usable inside a caller's
      * transaction: a rejected insert would leave that transaction rollback-only, so the caller
@@ -62,6 +67,7 @@ class DomainsRepository(
         name: String,
         permissions: ResourcePermissions,
         resourceId: DomainResourceId = DomainResourceId(newResourceId()),
+        verificationToken: String = newVerificationToken(),
     ): DomainEntity? {
         DomainName.requireValidDomain(name)
 
@@ -75,9 +81,10 @@ class DomainsRepository(
                     DOMAINS.NAME,
                     DOMAINS.RESOURCE_ID,
                     DOMAINS.TENANT,
+                    DOMAINS.VERIFICATION_TOKEN,
                     DOMAINS.CREATED,
-                ).values(id.uuid, name, resourceId.id, tenant.uuid, modelNow())
-                .onConflict(DOMAINS.NAME)
+                ).values(id.uuid, name, resourceId.id, tenant.uuid, verificationToken, modelNow())
+                .onConflict(DOMAINS.NAME, DOMAINS.TENANT)
                 .doNothing()
                 .execute()
 
@@ -251,7 +258,32 @@ class DomainsRepository(
     }
 
     /**
-     * Deletes the domain outright, which is what gives its name back: `idx_domains_name` claims a
+     * Marks the domain verified, now. The write is guarded by `idx_domains_name_verified`: when
+     * another tenant verified the same name first, the update is rejected with a
+     * [org.springframework.dao.DuplicateKeyException], and this transaction is done for - so a
+     * caller catches it outside its own transaction. Answers the domain as it is afterwards, or
+     * null when [id] is not visible. A domain that is already verified is left as it is.
+     */
+    @Transactional
+    fun verify(
+        id: DomainId,
+        permissions: ResourcePermissions,
+    ): DomainEntity? {
+        get(id, permissions) ?: return null
+
+        val now = modelNow()
+        dsl
+            .update(DOMAINS)
+            .set(DOMAINS.VERIFIED, now)
+            .set(DOMAINS.UPDATED, now)
+            .where(DOMAINS.ID.eq(id.uuid).and(DOMAINS.VERIFIED.isNull))
+            .execute()
+
+        return get(id, permissions)
+    }
+
+    /**
+     * Deletes the domain outright, which is what gives its name back: a verified domain claims a
      * name once, so a soft delete would keep a mistyped domain claimed for every tenant forever. A
      * domain owns no provisioned infrastructure, so nothing has to be destroyed before the row
      * goes.
@@ -295,12 +327,18 @@ class DomainsRepository(
         }
     }
 
-    // Domain names are globally unique (idx_domains_name), so singleOrNull never
-    // sees ambiguity.
+    /**
+     * The domain of that name, preferring the verified one: a name is verified for one tenant at
+     * most, but pending for any number, so with permissions over several tenants the verified row
+     * is the one the name means. Null when the name is pending in more than one visible tenant.
+     */
     override fun get(
         name: DomainName,
         permissions: ResourcePermissions,
-    ) = list(permissions, DOMAINS.NAME.eq(name.name)).singleOrNull()
+    ): DomainEntity? {
+        val domains = list(permissions, DOMAINS.NAME.eq(name.name))
+        return domains.firstOrNull { it.isVerified } ?: domains.singleOrNull()
+    }
 
     override fun get(
         id: DomainId,
@@ -308,16 +346,33 @@ class DomainsRepository(
     ) = list(permissions, DOMAINS.ID.eq(id.uuid)).singleOrNull()
 
     /**
-     * Whether any tenant already claimed [name]. Ignores permissions, because uniqueness is global
-     * and a caller has to learn a name is taken even when the owning tenant is not visible.
+     * Whether a tenant other than [tenant] holds [name] verified. Ignores permissions, because
+     * that claim is global and a caller has to learn of it even when the owning tenant is not
+     * visible. A pending row elsewhere is not a claim and is not reported.
      */
-    fun existsAnywhere(name: DomainName): Boolean = dsl.fetchExists(DOMAINS, DOMAINS.NAME.eq(name.name))
+    fun isVerifiedElsewhere(
+        name: DomainName,
+        tenant: TenantId,
+    ): Boolean =
+        dsl.fetchExists(
+            DOMAINS,
+            DOMAINS.NAME
+                .eq(name.name)
+                .and(DOMAINS.VERIFIED.isNotNull)
+                .and(DOMAINS.TENANT.ne(tenant.uuid)),
+        )
 
     companion object {
         /**
-         * A total order over the domains, by name. A domain name is unique across the
-         * installation, so ordering by it alone is already total.
+         * A total order over the domains: by name, then by tenant, because a pending name is
+         * held by any number of tenants, and each holds it once.
          */
-        private val ORDER = listOf(DOMAINS.NAME.asc())
+        private val ORDER = listOf(DOMAINS.NAME.asc(), DOMAINS.TENANT.asc())
+
+        /**
+         * 32 hex characters from a strong source: what a tenant publishes in the verification
+         * TXT record, and what a guess must not reach.
+         */
+        fun newVerificationToken(): String = RandomSecrets.hexKey(16)
     }
 }

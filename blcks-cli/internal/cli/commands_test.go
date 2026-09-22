@@ -434,6 +434,39 @@ func TestDeploymentGetHasNoNameFlag(t *testing.T) {
 	}
 }
 
+func TestDomainVerifyPrintsTheRecordsAndTheState(t *testing.T) {
+	verified := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	backend := newBackend(map[string]route{
+		"/api/v1/domains": static(api.PagedResponseDomainResponse{
+			Items: []api.DomainResponse{aDomain("example.com", "aaaabbbbcccc")},
+			Total: 1,
+		}),
+		"/api/v1/domains/id-of-example.com/verify": static(api.DomainVerifyResponse{
+			Verified: &verified,
+			Entries: []api.DnsEntryResponse{
+				{
+					Type:          "TXT",
+					Name:          "_blcks-verification.example.com",
+					ExpectedValue: "blcks-verification=0123",
+					Health:        "OK",
+					ActualValues:  []string{"blcks-verification=0123"},
+				},
+				{Type: "A", Name: "example.com", ExpectedValue: "192.0.2.1", Health: "MISSING", ActualValues: []string{}},
+			},
+		}),
+	})
+
+	stdout, _, err := run(t, backend, "domains", "verify", "--name", "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"2026-01-02T03:04:05Z", "TXT record", "_blcks-verification.example.com", "blcks-verification=0123", "A record", "192.0.2.1"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("answer %q lacks %q", stdout, want)
+		}
+	}
+}
+
 func TestDomainGetUsesTheDNSNameAsTheName(t *testing.T) {
 	backend := newBackend(map[string]route{
 		"/api/v1/domains": static(api.PagedResponseDomainResponse{

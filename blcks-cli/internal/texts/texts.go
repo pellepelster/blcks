@@ -33,6 +33,7 @@ type Common struct {
 	Type              string
 	ProvisionerStatus string
 	Health            string
+	Verified          string
 	Created           string
 	Updated           string
 	Environment       string
@@ -95,8 +96,11 @@ type Deployments struct {
 
 type Domains struct {
 	Command
-	List Command
-	Get  Command
+	List   Command
+	Get    Command
+	Verify Command
+	// The label of one record `verify` prints, which takes the record type.
+	Record string
 }
 
 type Environments struct {
@@ -163,6 +167,7 @@ var EN = Texts{
 		Type:              "type",
 		ProvisionerStatus: "provisioner status",
 		Health:            "health",
+		Verified:          "verified",
 		Created:           "created",
 		Updated:           "updated",
 		Environment:       "environment",
@@ -322,6 +327,16 @@ var EN = Texts{
 			Example: "  blcks-cli domains get --name example.com\n" +
 				"  blcks-cli domains get --resource-id ph7k2m4x9q1c --format json",
 		},
+		Verify: Command{
+			Short: "Verify one domain",
+			Long: "Looks the verification record of one domain up, named by --name or --resource-id.\n" +
+				"The domain is verified once the TXT record carries its token; until then it is\n" +
+				"pending and cannot be connected to a page. Prints the records the domain needs\n" +
+				"and where each stands.",
+			Example: "  blcks-cli domains verify --name example.com\n" +
+				"  blcks-cli domains verify --resource-id ph7k2m4x9q1c --format json",
+		},
+		Record: "%s record",
 	},
 	Environments: Environments{
 		Command: Command{

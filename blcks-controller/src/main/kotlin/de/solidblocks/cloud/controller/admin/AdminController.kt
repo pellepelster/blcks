@@ -5,6 +5,9 @@ import de.solidblocks.base.entities.ProviderName
 import de.solidblocks.base.entities.ServerName
 import de.solidblocks.base.entities.ServerTypeName
 import de.solidblocks.base.entities.TenantName
+import de.solidblocks.cloud.backend.domain.DomainService
+import de.solidblocks.cloud.backend.domain.model.DomainResponse
+import de.solidblocks.cloud.backend.domain.model.toResponse
 import de.solidblocks.cloud.backend.model.PagedResponse
 import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
@@ -59,7 +62,47 @@ class AdminController(
     private val serverTypeService: ServerTypeService,
     private val tenantService: TenantService,
     private val serverService: ServerService,
+    private val domainService: DomainService,
 ) {
+    /**
+     * Marks a tenant's domain verified on the admin's word, without the TXT record: for a domain
+     * the admin knows the tenant controls, such as one registered before verification existed.
+     * Named by tenant and domain, because a pending name may be registered in several tenants.
+     */
+    @Operation(operationId = "adminVerifyDomain")
+    @PostMapping(value = ["/admin/tenants/{tenant}/domains/{domain}/verify"], produces = [MediaType.APPLICATION_JSON_VALUE])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The domain, verified"),
+        ApiResponse(
+            responseCode = "400",
+            description = "Another tenant holds the domain verified",
+            content = [
+                Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = Schema(implementation = ValidationErrorResponse::class),
+                ),
+            ],
+        ),
+    )
+    fun verifyDomain(
+        @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
+        @PathVariable tenant: String,
+        @PathVariable domain: String,
+    ): DomainResponse {
+        val tenantEntity =
+            tenantService.getByName(named(tenant, ::TenantName), adminPermissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        // domain names are stored lowercase, and a name nothing is stored under is a 404
+        val domainEntity =
+            domainService.list(tenantEntity.id, adminPermissions()).firstOrNull { it.name.name == domain.trim().lowercase() }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return (
+            domainService.verifyAsAdmin(domainEntity.id, adminPermissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        ).toResponse()
+    }
+
     @Operation(operationId = "adminWhoami")
     @GetMapping(value = ["/admin/whoami"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun whoami(

@@ -11,6 +11,7 @@
   <thead>
     <tr>
       <th scope="col" class="label-mono">{{ t().common.column.name }}</th>
+      <th scope="col" class="label-mono">{{ t().domains.verification.column }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.provisionerStatus }}</th>
       <th scope="col" class="label-mono">{{ t().common.column.health }}</th>
     </tr>
@@ -25,6 +26,14 @@
           >
             {{ domain.name }}
           </a>
+        </td>
+        <!-- pending until the account proves the name; only a verified domain serves a page -->
+        <td class="font-mono fw-semibold verification-cell">
+          @if (domain.verified) {
+            <span class="status-text-running">{{ t().domains.verification.verified }}</span>
+          } @else {
+            <span class="status-text-failed">{{ t().domains.verification.pending }}</span>
+          }
         </td>
         <td blcksStatusCell [status]="domain.status" [tone]="domain.statusTone"></td>
         <td blcksHealthCell [health]="domain.health"></td>

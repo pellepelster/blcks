@@ -13,11 +13,12 @@ import de.solidblocks.cloud.model.services.ServiceDeleteResult
 import de.solidblocks.cloud.model.status.EntityStatusRepository
 import de.solidblocks.cloud.model.tenants.TenantStatus
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldHaveLength
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -71,18 +72,98 @@ class DomainsRepositoryTest
         }
 
         @Test
-        fun `create rejects a name already claimed by another tenant`(modelTestbed: ModelTestbed) {
+        fun `create registers a pending domain with a token of its own`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            val created = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+
+            created.verified.shouldBeNull()
+            created.isVerified shouldBe false
+            created.verificationToken shouldHaveLength 32
+            // one token per domain, whatever the name
+            repository.create(tenant.id, "other.example.com", adminPermissions())!!.verificationToken shouldNotBe
+                created.verificationToken
+        }
+
+        @Test
+        fun `create lets another tenant register a name that is only pending`(modelTestbed: ModelTestbed) {
             val tenant1 = modelTestbed.tenantFixture().tenant
             val tenant2 = modelTestbed.tenantFixture().tenant
 
             repository.create(tenant1.id, "example.com", adminPermissions()).shouldNotBeNull()
 
-            // idx_domains_name is what decides, and it is only consulted on the insert, so this is
-            // the same answer a request gets that read the name as free a moment earlier
-            repository.create(tenant2.id, "example.com", adminPermissions()).shouldBeNull()
+            // a pending row is no claim: whoever proves the name first gets it
+            repository.create(tenant2.id, "example.com", adminPermissions()).shouldNotBeNull()
+            repository.list(adminPermissions()) shouldHaveSize 2
+        }
+
+        @Test
+        fun `create rejects a name the tenant already holds`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+
+            repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+
+            // idx_domains_name_tenant is what decides, and it is only consulted on the insert, so
+            // this is the same answer a request gets that read the name as free a moment earlier
+            repository.create(tenant.id, "example.com", adminPermissions()).shouldBeNull()
 
             // and nothing of the losing create is left behind
-            repository.list(tenant2.id, adminPermissions()).shouldBeEmpty()
+            repository.list(tenant.id, adminPermissions()) shouldHaveSize 1
+        }
+
+        @Test
+        fun `verify sets the time once and leaves a verified domain as it is`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+
+            val verified = repository.verify(domain.id, adminPermissions()).shouldNotBeNull()
+            verified.isVerified shouldBe true
+            verified.updated shouldBe verified.verified
+
+            repository.verify(domain.id, adminPermissions())!!.verified shouldBe verified.verified
+        }
+
+        @Test
+        fun `verify answers null for a domain outside the permissions`(modelTestbed: ModelTestbed) {
+            val tenant = modelTestbed.tenantFixture().tenant
+            val other = modelTestbed.tenantFixture().tenant
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+
+            repository.verify(domain.id, tenantPermissions(other.name)).shouldBeNull()
+
+            repository.get(domain.id, adminPermissions())!!.isVerified shouldBe false
+        }
+
+        @Test
+        fun `verify is refused for a name another tenant verified first`(modelTestbed: ModelTestbed) {
+            val tenant1 = modelTestbed.tenantFixture().tenant
+            val tenant2 = modelTestbed.tenantFixture().tenant
+            val first = repository.create(tenant1.id, "example.com", adminPermissions()).shouldNotBeNull()
+            val second = repository.create(tenant2.id, "example.com", adminPermissions()).shouldNotBeNull()
+            repository.verify(first.id, adminPermissions())
+
+            // idx_domains_name_verified is the arbiter, so the second proof loses whatever it read
+            shouldThrow<DuplicateKeyException> {
+                repository.verify(second.id, adminPermissions())
+            }
+
+            repository.get(second.id, adminPermissions())!!.isVerified shouldBe false
+        }
+
+        @Test
+        fun `get by name prefers the verified row over pending ones`(modelTestbed: ModelTestbed) {
+            val tenant1 = modelTestbed.tenantFixture().tenant
+            val tenant2 = modelTestbed.tenantFixture().tenant
+            val pending = repository.create(tenant1.id, "example.com", adminPermissions()).shouldNotBeNull()
+            val verified = repository.create(tenant2.id, "example.com", adminPermissions()).shouldNotBeNull()
+
+            // two pending rows are ambiguous across tenants, and one within a tenant
+            repository.get(DomainName("example.com"), adminPermissions()).shouldBeNull()
+            repository.get(DomainName("example.com"), tenantPermissions(tenant1.name))?.id shouldBe pending.id
+
+            repository.verify(verified.id, adminPermissions())
+
+            repository.get(DomainName("example.com"), adminPermissions())?.id shouldBe verified.id
         }
 
         @Test
@@ -115,12 +196,21 @@ class DomainsRepositoryTest
         }
 
         @Test
-        fun `existsAnywhere sees names of all tenants regardless of permissions`(modelTestbed: ModelTestbed) {
+        fun `isVerifiedElsewhere sees only verified names of other tenants`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
+            val other = modelTestbed.tenantFixture().tenant
+            val name = DomainName("example.com")
 
-            repository.existsAnywhere(DomainName("example.com")) shouldBe false
-            repository.create(tenant.id, "example.com", adminPermissions())
-            repository.existsAnywhere(DomainName("example.com")) shouldBe true
+            repository.isVerifiedElsewhere(name, other.id) shouldBe false
+            val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+            // pending is not a claim
+            repository.isVerifiedElsewhere(name, other.id) shouldBe false
+
+            repository.verify(domain.id, adminPermissions())
+
+            repository.isVerifiedElsewhere(name, other.id) shouldBe true
+            // the tenant's own claim is not "elsewhere"
+            repository.isVerifiedElsewhere(name, tenant.id) shouldBe false
         }
 
         @Test
@@ -152,13 +242,15 @@ class DomainsRepositoryTest
             val tenant = modelTestbed.tenantFixture().tenant
             val other = modelTestbed.tenantFixture().tenant
             val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
+            repository.verify(domain.id, adminPermissions())
 
             repository.delete(domain.id, adminPermissions()) shouldBe DomainDeleteResult.Deleted
 
             repository.get(domain.id, adminPermissions()).shouldBeNull()
-            repository.existsAnywhere(DomainName("example.com")) shouldBe false
+            repository.isVerifiedElsewhere(DomainName("example.com"), other.id) shouldBe false
             // the point of the hard delete: the name is claimable again, by anyone
-            repository.create(other.id, "example.com", adminPermissions()).shouldNotBeNull()
+            val reclaimed = repository.create(other.id, "example.com", adminPermissions()).shouldNotBeNull()
+            repository.verify(reclaimed.id, adminPermissions())!!.isVerified shouldBe true
         }
 
         @Test

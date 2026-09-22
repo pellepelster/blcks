@@ -124,8 +124,10 @@ class PagesService(
      * The environment need not have a deployment: a domain is assigned before the first one, and
      * answers with the maintenance page until then.
      *
-     * A domain below the root domain is refused here as well as on its create: a row that
-     * predates that refusal must not reach the proxy through an assignment.
+     * A pending domain is refused: nothing proves the tenant controls the name, so it must not be
+     * served, and the proxy leaves it out even when a row is assigned by another path. A domain
+     * below the root domain is refused here as well as on its create: a row that predates that
+     * refusal must not reach the proxy through an assignment.
      */
     override fun validateOnUpdate(
         existing: ServiceEntity,
@@ -155,6 +157,15 @@ class PagesService(
                         )
 
                 buildList {
+                    if (!domain.isVerified) {
+                        add(
+                            ErrorMessage(
+                                ErrorCodes.DOMAIN_NOT_VERIFIED,
+                                domainsOption.attribute,
+                                "'${domain.name.name}' is not verified yet and cannot serve a page",
+                            ),
+                        )
+                    }
                     if (baseConfiguration.isPlatformDomain(domain.name.name)) {
                         add(
                             ErrorMessage(

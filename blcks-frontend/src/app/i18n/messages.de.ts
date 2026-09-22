@@ -192,6 +192,10 @@ export const de: Messages = {
         title: 'Domain',
         text: 'Eine Ihrer eigenen Adressen. Eine Domain verweist auf einen Service in einem Environment.',
       },
+      domainVerification: {
+        title: 'Domainprüfung',
+        text: 'Der Nachweis, dass eine Domain Ihnen gehört: ein TXT-Eintrag mit einem Token, das Solidblocks Ihnen gibt. Eine Domain ist ausstehend, bis sie geprüft ist, und nur eine geprüfte Domain kann mit einer Page verbunden werden.',
+      },
       sbom: {
         title: 'SBOM',
         text: 'Die Liste der Software, die ein Server installiert hat. Der Server scannt sich selbst.',
@@ -581,8 +585,9 @@ export const de: Messages = {
           summary: 'Die DNS-Einträge, die die Domain braucht, und ob Ihr DNS-Anbieter sie hat.',
           body: [
             'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist `OK`, wenn er übereinstimmt, `fehlt`, wenn es keinen gibt, und `abweichend`, wenn er woandershin zeigt.',
+            'Der TXT-Eintrag beweist, dass die Domain Ihnen gehört. Legen Sie ihn an und prüfen Sie dann die Domain. Bis dahin ist die Domain ausstehend und kann nicht mit einer Page verbunden werden.',
           ],
-          terms: ['domain', 'health'],
+          terms: ['domain', 'domainVerification', 'health'],
         }),
       },
     },
@@ -614,12 +619,23 @@ export const de: Messages = {
     configuration: {
       immutable: 'Der Domainname kann später nicht geändert werden.',
     },
+    verification: {
+      column: 'Geprüft',
+      verified: 'Geprüft',
+      pending: 'Ausstehend',
+    },
     verify: {
       errorText: 'Der Status konnte nicht geladen werden.',
       title: 'Status',
-      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Solidblocks prüft sie regelmäßig erneut.',
+      hint: 'Legen Sie diese DNS-Einträge für die Domain an. Der TXT-Eintrag beweist, dass die Domain Ihnen gehört. Die Adresseinträge prüft Solidblocks regelmäßig erneut.',
+      record: 'Eintrag',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
+      action: 'Jetzt prüfen',
+      verifying: 'Wird geprüft...',
+      verifiedAt: 'Geprüft am',
+      pendingHint: 'Legen Sie den TXT-Eintrag an und prüfen Sie dann die Domain.',
+      failed: 'Die Domain konnte nicht geprüft werden.',
     },
   },
   javaSpring: {
