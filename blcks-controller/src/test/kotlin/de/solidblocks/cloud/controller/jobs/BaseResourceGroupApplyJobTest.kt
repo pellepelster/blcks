@@ -50,7 +50,7 @@ class BaseResourceGroupApplyJobTest
                 applicationContext,
                 tenantsRepository,
                 TestApplyJob::class,
-                TenantStatus.ok,
+                TenantStatus.idle,
                 TenantStatus.working,
                 TenantStatus.error,
             ) {
@@ -72,7 +72,7 @@ class BaseResourceGroupApplyJobTest
 
             val status = TestApplyJob(listOf(changed)).entityStatus(tenant, null, JobDataMap())
 
-            status shouldBe TenantStatus.ok
+            status shouldBe TenantStatus.idle
             mockProvisioner.isDestroyed(name) shouldBe true
             mockProvisioner.applyCount(name) shouldBe 1
         }
@@ -93,7 +93,7 @@ class BaseResourceGroupApplyJobTest
                     ),
                 ).entityStatus(tenant, null, JobDataMap())
 
-            status shouldBe TenantStatus.ok
+            status shouldBe TenantStatus.idle
             mockProvisioner.isApplied(missing) shouldBe true
             // already up to date, so applying it again would only re-run its provisioner for nothing
             mockProvisioner.applyCount(settled) shouldBe 0

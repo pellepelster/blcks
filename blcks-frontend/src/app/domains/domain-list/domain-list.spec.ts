@@ -38,7 +38,7 @@ describe('DomainList', () => {
           id: '1',
           resourceId: '1aaaaaaaaaaa',
           name: 'example.com',
-          status: 'ok',
+          status: 'idle',
           statusTone: 'ok',
           health: 'healthy',
           verified: '2026-08-09T12:00:00Z',
@@ -65,7 +65,7 @@ describe('DomainList', () => {
     expect(el.querySelector('.page-subtitle')?.textContent).toContain(
       'Here you connect your own domains',
     );
-    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(el.textContent).toContain('healthy');
   });
 

@@ -40,7 +40,7 @@ describe('EntityOverviewPanel', () => {
       name: 'example.com',
       created: '2026-08-09T10:00:00Z',
       updated: '2026-08-09T11:00:00Z',
-      status: 'ok',
+      status: 'idle',
       statusTone: 'ok',
       health: 'healthy',
     });
@@ -49,7 +49,7 @@ describe('EntityOverviewPanel', () => {
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
     // a status with nothing to do is quiet; the health beside it is the green one
-    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('healthy');
     // name/status/health on the first line, created/updated on the second
     const lines = el.querySelectorAll('.card-body > div');
@@ -65,8 +65,8 @@ describe('EntityOverviewPanel', () => {
   });
 
   it('falls back to the stopped color when no tone was sent alongside the status', () => {
-    const el = render({ name: 'example.com', status: 'ok' });
-    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
+    const el = render({ name: 'example.com', status: 'idle' });
+    expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
   });
 
   it('shows a dash for a never-updated entity', () => {
@@ -181,7 +181,7 @@ describe('EntityOverviewPanel', () => {
     });
 
     it('leaves the block out for an entity whose own status is the answer', () => {
-      const el = render({ name: 'web-1', status: 'ok', statusTone: 'ok', health: 'healthy' });
+      const el = render({ name: 'web-1', status: 'idle', statusTone: 'ok', health: 'healthy' });
 
       expect(el.querySelector('.deployment-rollup')).toBeNull();
       expect(el.textContent).not.toContain('Deployed in');

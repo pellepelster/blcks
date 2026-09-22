@@ -27,7 +27,7 @@ function service(overrides: Partial<ServiceResponse>): ServiceResponse {
     id: 'svc-x',
     name: 'service',
     type: 'postgresql-standalone',
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'ok',
     created: '2026-08-20T10:00:00Z',

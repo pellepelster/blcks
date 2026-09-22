@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Status job for tenants, reporting [TenantStatus.ok] unconditionally.
+ * Status job for tenants, reporting [TenantStatus.idle] unconditionally.
  *
  * A tenant owns no provisioned infrastructure of its own, so there is nothing to diff. Without a
  * status job it would stay `unknown`, which the console reads as broken. Replace [entityStatus]
@@ -34,7 +34,7 @@ class TenantDiffJob(
         entity: TenantEntity,
         currentStatus: TenantStatus?,
         jobData: JobDataMap,
-    ) = TenantStatus.ok
+    ) = TenantStatus.idle
 
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 

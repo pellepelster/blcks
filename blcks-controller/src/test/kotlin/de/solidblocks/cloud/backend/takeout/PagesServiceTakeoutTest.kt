@@ -236,7 +236,7 @@ class PagesServiceTakeoutTest {
             resourceId = TenantResourceId("tenant-$name"),
             logsAccountId = LogsAccountId(1),
             health = health(),
-            status = detachedStatus(TenantStatus.ok, timestamp = NOW),
+            status = detachedStatus(TenantStatus.idle, timestamp = NOW),
             resourceGroups = emptyList(),
             environments = emptyList(),
         )
@@ -270,7 +270,7 @@ class PagesServiceTakeoutTest {
                 name = ServiceName(name),
                 resourceId = ServiceResourceId("service-${id.uuid}"),
                 health = health(),
-                status = detachedStatus(ServiceStatus.ok, timestamp = NOW),
+                status = detachedStatus(ServiceStatus.idle, timestamp = NOW),
                 type = PagesService.TYPE,
                 version = 0,
                 created = NOW,

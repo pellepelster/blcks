@@ -2461,3 +2461,19 @@ databaseChangeLog:
             sql: >-
               CREATE UNIQUE INDEX idx_domains_name_verified
               ON domains (name) WHERE verified IS NOT NULL
+
+  # Tenants, services and domains with nothing to do say `idle`, the word the other entities use
+  # for the same quiet state; they said `ok`. The stored rows are renamed, so a job that gates on
+  # one of them reads a known status at once.
+  - changeSet:
+      id: status-ok-to-idle
+      author: pelle
+      changes:
+        - sql:
+            sql: >-
+              UPDATE entity_status SET status = 'idle'
+              WHERE status = 'ok' AND (
+                entity IN (SELECT id FROM tenants)
+                OR entity IN (SELECT id FROM services)
+                OR entity IN (SELECT id FROM domains)
+              )

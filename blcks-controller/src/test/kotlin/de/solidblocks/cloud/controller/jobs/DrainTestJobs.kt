@@ -134,7 +134,7 @@ class InterruptibleStatusTestJob(
         }
 
         DrainTestJobState.completedNormally.set(true)
-        return TenantStatus.ok
+        return TenantStatus.idle
     }
 
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null

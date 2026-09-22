@@ -24,7 +24,7 @@ import java.util.UUID
  * proof was there for anyone to read. The button stays, because it answers at once; this is what
  * makes it unnecessary.
  *
- * A verified domain is answered [DomainStatus.ok] without a lookup. Verification is a latch - see
+ * A verified domain is answered [DomainStatus.idle] without a lookup. Verification is a latch - see
  * `DomainService.verify` and the `VERIFIED IS NULL` guard in `DomainsRepository.verify` - so there
  * is nothing left to reconcile, and a name that is already proved should not cost a dns query every
  * few seconds. Nothing here clears `verified`; whether a verified domain still publishes its record
@@ -52,7 +52,7 @@ class DomainDiffJob(
         jobData: JobDataMap,
     ): DomainStatus {
         if (entity.isVerified) {
-            return DomainStatus.ok
+            return DomainStatus.idle
         }
 
         val record =
@@ -81,7 +81,7 @@ class DomainDiffJob(
     private fun verify(entity: DomainEntity): DomainStatus =
         try {
             val verified = domainService.verify(entity.id, adminPermissions()) { _, _ -> true }
-            if (verified?.isVerified == true) DomainStatus.ok else DomainStatus.missing
+            if (verified?.isVerified == true) DomainStatus.idle else DomainStatus.missing
         } catch (e: ValidationErrorsException) {
             logger.info { "${entity.logText()} could not be verified: ${e.errors.joinToString { it.message }}" }
             DomainStatus.error

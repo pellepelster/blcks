@@ -359,7 +359,7 @@ class PageMetricsServiceTest {
             name = ServiceName("blog"),
             resourceId = serviceResourceId,
             health = detachedHealth(timestamp = NOW),
-            status = detachedStatus(ServiceStatus.ok, timestamp = NOW),
+            status = detachedStatus(ServiceStatus.idle, timestamp = NOW),
             type = "pages",
             version = 0,
             created = NOW,

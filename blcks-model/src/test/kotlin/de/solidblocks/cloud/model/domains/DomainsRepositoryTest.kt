@@ -220,9 +220,9 @@ class DomainsRepositoryTest
 
             repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.unknown
 
-            entityStatusRepository.updateStatus(domain.id, DomainStatus.ok)
+            entityStatusRepository.updateStatus(domain.id, DomainStatus.idle)
 
-            repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.ok
+            repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.idle
         }
 
         @Test
@@ -257,7 +257,7 @@ class DomainsRepositoryTest
         fun `delete takes the status and health rows with it`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
             val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
-            entityStatusRepository.updateStatus(domain.id, DomainStatus.ok)
+            entityStatusRepository.updateStatus(domain.id, DomainStatus.idle)
 
             repository.delete(domain.id, adminPermissions()) shouldBe DomainDeleteResult.Deleted
 

@@ -49,7 +49,7 @@ class AdminControllerTest {
             resourceId = TenantResourceId("abcdefghijkl"),
             logsAccountId = LogsAccountId(1),
             health = detachedHealth(id),
-            status = detachedStatus(TenantStatus.ok, id),
+            status = detachedStatus(TenantStatus.idle, id),
             resourceGroups = emptyList(),
             environments = emptyList(),
         )
@@ -104,7 +104,7 @@ class AdminControllerTest {
         val response = controller.listTenants(SolidblocksAdminPrincipal).items.single()
         response.name shouldBe "tenant1"
         response.resourceId shouldBe "abcdefghijkl"
-        response.status shouldBe TenantStatus.ok
+        response.status shouldBe TenantStatus.idle
         response.statusTone shouldBe StatusTone.ok
         response.health shouldBe "healthy"
     }

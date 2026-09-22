@@ -41,7 +41,7 @@ describe('JavaSpringList', () => {
           statusTimestamp: '2026-08-09T11:00:00Z',
         },
       ],
-      status: 'ok',
+      status: 'idle',
       statusTone: 'ok',
       health: 'healthy',
       created: '2026-08-09T10:00:00Z',

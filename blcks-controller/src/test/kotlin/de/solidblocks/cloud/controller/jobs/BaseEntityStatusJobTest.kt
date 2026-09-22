@@ -90,11 +90,11 @@ class BaseEntityStatusJobTest
             val tenant = modelTestbed.tenantFixture().tenant
             entityStatusService.updateStatus(tenant, TenantStatus.pending)
 
-            val job = TestStatusJob(TenantStatus.ok, runningStatus = TenantStatus.working)
+            val job = TestStatusJob(TenantStatus.idle, runningStatus = TenantStatus.working)
             job.executeForEntity(tenant, JobDataMap()) shouldBe true
 
             job.statusDuringRun shouldBe TenantStatus.working
-            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.ok
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.idle
         }
 
         @Test
@@ -102,7 +102,7 @@ class BaseEntityStatusJobTest
             val tenant = modelTestbed.tenantFixture().tenant
             entityStatusService.updateStatus(tenant, TenantStatus.pending)
 
-            val job = TestStatusJob(TenantStatus.ok, runningStatus = TenantStatus.working)
+            val job = TestStatusJob(TenantStatus.idle, runningStatus = TenantStatus.working)
             job.executeForEntity(tenant, JobDataMap())
 
             job.handedCurrentStatus shouldBe TenantStatus.pending
@@ -113,18 +113,18 @@ class BaseEntityStatusJobTest
             val tenant = modelTestbed.tenantFixture().tenant
             entityStatusService.updateStatus(tenant, TenantStatus.pending)
 
-            val job = TestStatusJob(TenantStatus.ok)
+            val job = TestStatusJob(TenantStatus.idle)
             job.executeForEntity(tenant, JobDataMap())
 
             job.statusDuringRun shouldBe TenantStatus.pending
-            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.ok
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.idle
         }
 
         @Test
         fun `an entity with no status row yet is handed no status to start from`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            val job = TestStatusJob(TenantStatus.ok, runningStatus = TenantStatus.working)
+            val job = TestStatusJob(TenantStatus.idle, runningStatus = TenantStatus.working)
             job.executeForEntity(tenant, JobDataMap())
 
             job.handedCurrentStatus.shouldBeNull()
@@ -136,7 +136,7 @@ class BaseEntityStatusJobTest
             val tenant = modelTestbed.tenantFixture().tenant
             entityStatusService.updateStatus(tenant, TenantStatus.working)
 
-            val job = TestStatusJob(TenantStatus.ok, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working)
+            val job = TestStatusJob(TenantStatus.idle, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working)
             job.executeForEntity(tenant, JobDataMap()) shouldBe true
 
             job.ran shouldBe false
@@ -150,7 +150,7 @@ class BaseEntityStatusJobTest
 
             val job =
                 TestStatusJob(
-                    TenantStatus.ok,
+                    TenantStatus.idle,
                     runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working,
                     duringRun = { entityStatusService.updateStatus(tenant, TenantStatus.working) },
                 )
@@ -166,14 +166,14 @@ class BaseEntityStatusJobTest
             entityStatusService.updateStatus(tenant, TenantStatus.working)
             abandon(tenant)
 
-            val job = TestStatusJob(TenantStatus.ok, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working)
+            val job = TestStatusJob(TenantStatus.idle, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.working)
             job.executeForEntity(tenant, JobDataMap()) shouldBe true
 
             job.ran shouldBe true
             job.handedCurrentStatus shouldBe TenantStatus.working
             // The abandoned row is still the newest one while a job with no running status of its
             // own works, thus the run must not discard its own result over it.
-            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.ok
+            entityStatusService.latest(tenant)?.status shouldBe TenantStatus.idle
         }
 
         @Test
@@ -182,7 +182,7 @@ class BaseEntityStatusJobTest
             entityStatusService.updateStatus(tenant, TenantStatus.pending)
             abandon(tenant)
 
-            val job = TestStatusJob(TenantStatus.ok, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.pending)
+            val job = TestStatusJob(TenantStatus.idle, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.pending)
             job.executeForEntity(tenant, JobDataMap()) shouldBe true
 
             // Only a working status says a run was in flight; the age of any other one says nothing.
@@ -195,7 +195,7 @@ class BaseEntityStatusJobTest
             val exception =
                 shouldThrow<IllegalArgumentException> {
                     TestStatusJob(
-                        TenantStatus.ok,
+                        TenantStatus.idle,
                         runningStatus = TenantStatus.working,
                         runOnStatuses = setOf(TenantStatus.pending),
                     )

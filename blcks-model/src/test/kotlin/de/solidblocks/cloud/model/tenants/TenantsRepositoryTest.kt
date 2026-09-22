@@ -208,11 +208,11 @@ class TenantsRepositoryTest
             val acme = repository.create(randomName("tenant"), adminPermissions())
             val globex = repository.create(randomName("tenant"), adminPermissions())
             entityStatusRepository.updateStatus(acme.id, TenantStatus.pending)
-            entityStatusRepository.updateStatus(acme.id, TenantStatus.ok)
+            entityStatusRepository.updateStatus(acme.id, TenantStatus.idle)
             entityStatusRepository.updateStatus(globex.id, TenantStatus.error)
 
             val loaded = repository.list(adminPermissions())
-            loaded.single { it.id == acme.id }.status.status shouldBe TenantStatus.ok
+            loaded.single { it.id == acme.id }.status.status shouldBe TenantStatus.idle
             loaded.single { it.id == globex.id }.status.status shouldBe TenantStatus.error
         }
 
@@ -232,9 +232,9 @@ class TenantsRepositoryTest
 
             // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
             entityStatusRepository.updateStatus(tenant.id, TenantStatus.pending)
-            entityStatusRepository.updateStatus(tenant.id, TenantStatus.ok)
+            entityStatusRepository.updateStatus(tenant.id, TenantStatus.idle)
 
-            repository.get(tenant.id, adminPermissions())!!.status.status shouldBe TenantStatus.ok
+            repository.get(tenant.id, adminPermissions())!!.status.status shouldBe TenantStatus.idle
         }
 
         @Test
@@ -242,7 +242,7 @@ class TenantsRepositoryTest
             val healthOnly = repository.create(randomName("tenant"), adminPermissions())
             val statusOnly = repository.create(randomName("tenant"), adminPermissions())
             entityHealthRepository.updateStatus(healthOnly.id, HealthStatus.healthy)
-            entityStatusRepository.updateStatus(statusOnly.id, TenantStatus.ok)
+            entityStatusRepository.updateStatus(statusOnly.id, TenantStatus.idle)
 
             repository.get(healthOnly.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.healthy
@@ -250,7 +250,7 @@ class TenantsRepositoryTest
             }
             repository.get(statusOnly.id, adminPermissions())!!.let {
                 it.health.status shouldBe HealthStatus.unknown
-                it.status.status shouldBe TenantStatus.ok
+                it.status.status shouldBe TenantStatus.idle
             }
         }
 

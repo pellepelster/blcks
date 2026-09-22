@@ -36,7 +36,7 @@
         <ng-container [ngTemplateOutlet]="metadata" />
       }
     </div>
-    <!-- A service is `ok` and `healthy` as an entity whatever runs; what a reader means is what
+    <!-- A service is `idle` and `healthy` as an entity whatever runs; what a reader means is what
          the rollouts report, so those are shown instead - one row per environment, each naming
          the deployment it is about. -->
     @if (deployments(); as rows) {

@@ -23,7 +23,7 @@ import { EntityOverviewPanel } from '../shared';
           name="example.com"
           created="2026-08-07T12:04:31Z"
           updated="2026-08-08T09:15:00Z"
-          status="ok"
+          status="idle"
           statusTone="ok"
           health="healthy"
         />

@@ -63,7 +63,7 @@ class BaseResourceGroupDiffJobTest
                 applicationContext,
                 tenantsRepository,
                 TestDiffJob::class,
-                TenantStatus.ok,
+                TenantStatus.idle,
                 TenantStatus.pending,
                 workingStatus,
                 TenantStatus.error,
@@ -176,7 +176,7 @@ class BaseResourceGroupDiffJobTest
                             .entityStatus(tenant, null, JobDataMap())
                 }
 
-            status shouldBe TenantStatus.ok
+            status shouldBe TenantStatus.idle
             entries.shouldBeEmpty()
         }
 

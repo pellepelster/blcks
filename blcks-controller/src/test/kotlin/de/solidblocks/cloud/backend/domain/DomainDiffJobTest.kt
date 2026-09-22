@@ -60,14 +60,14 @@ class DomainDiffJobTest
         private fun reread(domain: DomainEntity) = domainService.get(domain.id, adminPermissions()).shouldNotBeNull()
 
         @Test
-        fun `a domain whose record is published is verified and ok`(modelTestbed: ModelTestbed) {
+        fun `a domain whose record is published is verified and idle`(modelTestbed: ModelTestbed) {
             val domain = domain(modelTestbed)
             recordSays(domain, DnsCheckStatus.OK)
             entityStatusService.latest(domain) shouldBe null
 
             job.executeForEntity(domain, JobDataMap())
 
-            statusOf(domain) shouldBe DomainStatus.ok
+            statusOf(domain) shouldBe DomainStatus.idle
             reread(domain).isVerified shouldBe true
         }
 
@@ -129,12 +129,12 @@ class DomainDiffJobTest
          * already should not cost a dns query every time the job fires.
          */
         @Test
-        fun `a verified domain is ok without a lookup`(modelTestbed: ModelTestbed) {
+        fun `a verified domain is idle without a lookup`(modelTestbed: ModelTestbed) {
             val domain = domainService.verifyAsAdmin(domain(modelTestbed).id, adminPermissions()).shouldNotBeNull()
 
             job.executeForEntity(domain, JobDataMap())
 
-            statusOf(domain) shouldBe DomainStatus.ok
+            statusOf(domain) shouldBe DomainStatus.idle
             verify(dnsValidator, never()).checkTxtOrNull(anyString(), anyString())
         }
 
@@ -164,7 +164,7 @@ class DomainDiffJobTest
 
             job.executeForEntity(domain, JobDataMap())
 
-            statusOf(domain) shouldBe DomainStatus.ok
+            statusOf(domain) shouldBe DomainStatus.idle
         }
 
         // activity_log has no domain column, so the entry has to hang off the tenant -
@@ -183,7 +183,7 @@ class DomainDiffJobTest
                     .items
                     .first { it.line.contains("status changed") }
 
-            entry.line shouldBe "provisioner for ${domain.logText()} status changed from error to ok"
+            entry.line shouldBe "provisioner for ${domain.logText()} status changed from error to idle"
             entry.tenant?.id shouldBe domain.tenant.id
         }
     }

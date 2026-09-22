@@ -68,7 +68,7 @@ describe('PageList', () => {
         {
           id: '1',
           name: 'blog',
-          status: 'ok',
+          status: 'idle',
           statusTone: 'ok',
           health: 'healthy',
           ...row(),
