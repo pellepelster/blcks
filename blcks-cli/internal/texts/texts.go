@@ -177,16 +177,10 @@ var EN = Texts{
 	},
 	Root: Root{
 		Command: Command{
-			Short: "Read, deploy and reach the services of a Solidblocks account",
+			Short: "Show, deploy and connect to the services of a Solidblocks account",
 			Long: "blcks-cli lets you work with Solidblocks managed services.\n\n" +
-				"Every command but `auth login` and `version` needs a valid login: run `blcks-cli auth\n" +
-				"login` once per machine and installation. `auth whoami` says whether there is one.\n" +
 				"Run `blcks-cli <command> --help` for what one command does, its flags and examples.\n\n" +
-				"What a command answers goes to stdout, and everything else - notes, progress,\n" +
-				"warnings, errors - to stderr, so any command can be piped into another. Use\n" +
-				"--format json to have a program read the answer: a list is a JSON array, one\n" +
-				"entity is a JSON object in the shape of the API response, and an error is one\n" +
-				"JSON object on stderr, {\"error\": \"<message>\", \"exit\": <code>}.\n\n" +
+				"What a command answers goes to stdout, and everything else to stderr, so any command can be piped into another.\n" +
 				"The exit code says what kind of thing went wrong:\n" +
 				"  0  done, or a forward ended with ctrl-c\n" +
 				"  1  failed: the backend refused, the network, a file\n" +
@@ -200,48 +194,43 @@ var EN = Texts{
 				"  blcks-cli connect postgres-1",
 		},
 		Version: Command{
-			Short: "Print the version of this binary",
-			Long:  "Prints the revision this binary was built from.",
+			Short: "Print the blcks-cli version",
+			Long:  "Print the blcks-cli version",
 			Example: "  blcks-cli version\n" +
 				"  blcks-cli version --format json",
 		},
-		FlagConfigHome: "Directory holding the device key and tokens (default ~/.config/blcks)",
-		FlagVerbose:    "Log what the tunnel is doing",
+		FlagConfigHome: "Directory holding the authentication and connect credentials (default ~/.config/blcks)",
+		FlagVerbose:    "Enable verbose logging",
 		FlagFormat:     "How to render retrieved data: %s",
 	},
 	Auth: Auth{
 		Command: Command{
-			Short: "Log in, log out, and show current login",
-			Long: "Connect your machine to Solidblocks. Every other command but `version` needs a\n" +
-				"login. `login` creates it, `whoami` checks it, and `logout` ends it.",
+			Short: "Authenticate blcks-cli to a Solidblocks instance.",
+			Long: "Authenticate blcks-cli to a Solidblocks instance.",
 			Example: "  blcks-cli auth login\n" +
 				"  blcks-cli auth whoami --format json\n" +
 				"  blcks-cli auth logout",
 		},
 		Login: Command{
 			Short: "Log in to Solidblocks",
-			Long: "Connect the CLI to Solidblocks: blcks-cli prints a URL and a code on stderr,\n" +
-				"you approve it in a browser on any machine, and the session is stored for\n" +
-				"this.\n" +
-				"\n" +
+			Long: "Authenticate blcks-cli to a Solidblocks instance.\n" +
 				"It answers nothing on stdout. Exit code 0 means there is a session now.\n" +
-				"Logging in again replaces the session; the device key is kept.",
+				"Logging in again replaces the session; the connect credentials are kept.",
 			Example: "  blcks-cli auth login\n" +
 				"  BLCKS_ENV=test blcks-cli auth login",
 		},
 		Logout: Command{
 			Short: "End the current session",
-			Long: "Ends the current session. The device key is kept, so connecting again after\n" +
-				"signing back in does not enroll a second device.\n" +
+			Long: "Ends the current session. The connect credentials are kept, so connecting again after\n" +
+				"logging back in does not enroll a second device.\n" +
 				"\n" +
 				"It answers nothing on stdout, and succeeds when there was no session to end.",
 			Example: "  blcks-cli auth logout\n" +
 				"  BLCKS_ENV=test blcks-cli auth logout",
 		},
 		Whoami: Command{
-			Short: "Show current login",
-			Long: "Show information about the current session. It checks that a session exists:\n" +
-				"without one it fails with exit code 3.",
+			Short: "Show current login information",
+			Long: "Show current login information. If no session exists it fails with exit code 3.",
 			Example: "  blcks-cli auth whoami\n" +
 				"  blcks-cli auth whoami --format json\n" +
 				"  BLCKS_ENV=test blcks-cli auth whoami",
@@ -253,18 +242,15 @@ var EN = Texts{
 	},
 	Connect: Connect{
 		Command: Command{
-			Short: "Forward a local port to a service",
+			Short: "Forward a local port to a service port",
 			Long: "Forwards a local port to a managed service. <service> is the name of the\n" +
-				"service, as `services list` prints it. The command keeps running with the port\n" +
-				"open until it is ended with ctrl-c, and then exits 0; run it in the background\n" +
-				"to use the port from the same script.\n" +
-				"\n" +
-				"Side effects, on the first run only: a device key is created in the\n" +
-				"configuration directory, and this device is added as a peer on the server of\n" +
-				"the service, which takes a few seconds.\n" +
+				"service, as `services list` prints it. Tunnel can be canceled with ctrl-c, and then exits 0\n" +
+				"On the first run connection credentials are created in the\n" +
+				"configuration directory, and deployed to the server of\n" +
+				"the service.\n" +
 				"\n" +
 				"When free the service's port number is chosen or a random one if already\n" +
-				"taken, --local-port pins it to a specific port. --environment is needed only\n" +
+				"taken, the parameter --local-port sets it to a specific port. --environment is needed only\n" +
 				"when the service runs in more than one, and --port only when the service\n" +
 				"exports more than one.",
 			Example: "  blcks-cli connect postgres-1\n" +
@@ -276,21 +262,18 @@ var EN = Texts{
 		FlagPort:        "Which exported port to forward, by name (only needed when the service exports more than one)",
 		FlagLocalPort:   "Local port to listen on (default the service's own port, else a free one)",
 		FlagLocalHost:   "Local address to listen on",
-		FlagDeviceName:  "How this machine is named in the device list (default user-hostname)",
+		FlagDeviceName:  "How this machine is named in the device list (default <user>-<hostname>)",
 	},
 	Deployments: Deployments{
 		Command: Command{
-			Short: "Read the deployments of this account",
-			Long: "Reads the deployments: each is one version of one service in one environment,\n" +
-				"with the provisioner status of the server it went onto. `deployments get` is\n" +
-				"what says whether it is running.",
+			Short: "Shows the deployments of this account",
+			Long: "Shows the deployments of this account.",
 			Example: "  blcks-cli deployments list --active\n" +
 				"  blcks-cli deployments get --service-name app --environment default --format json",
 		},
 		List: Command{
 			Short: "List the deployments of this account",
-			Long: "Lists every deployment, newest first: the history, superseded deployments\n" +
-				"included. Pass --active to show only the currently active deployments, and\n" +
+			Long: "Lists every deployment. Pass --active to show only the currently active deployments, and\n" +
 				"--service-name or --environment (or their --*-resource-id forms) to filter on\n" +
 				"service or on environment.",
 			Example: "  blcks-cli deployments list\n" +
@@ -299,12 +282,8 @@ var EN = Texts{
 		},
 		Get: Command{
 			Short: "Show one deployment",
-			Long: "Shows one deployment. A deployment has no name, so it is named either by its\n" +
-				"resource id, or by the service and the environment that holds it.\n" +
-				"\n" +
-				"The provisioner status and health fields say whether the deployment is running;\n" +
-				"after a `services deploy`, poll this until they do. Exit code 4 when there is no\n" +
-				"such deployment, service, environment or version.",
+			Long: "Show one deployment. A deployment has no name, so it is referenced either by its\n" +
+				"resource id, or by the service and the environment that holds it.\n"
 			Example: "  blcks-cli deployments get --service-name app --environment default\n" +
 				"  blcks-cli deployments get --service-name app --environment default --version 3\n" +
 				"  blcks-cli deployments get --resource-id d4n8r2w6y1jf --format json | jq -r .status",
@@ -317,13 +296,12 @@ var EN = Texts{
 		FlagEnvironmentName:   "Show only deployments in the environment with this name",
 		FlagEnvResourceID:     "Show only deployments in the environment with this resource id",
 		FlagResourceID:        "The resource id of the deployment",
-		FlagVersion:           "Which deployment of that service into that environment (default the one running now)",
+		FlagVersion:           "Filter by deployed version, defaults to latest if not provided",
 	},
 	Domains: Domains{
 		Command: Command{
-			Short: "Read the domains of this account",
-			Long: "Show the configured domains. Domains are created and verified in the console;\n" +
-				"the CLI only reads them.",
+			Short: "List the domains for this account",
+			Long: "List the configured domains.\n" +
 			Example: "  blcks-cli domains list\n" +
 				"  blcks-cli domains get --name example.com --format json",
 		},
@@ -343,10 +321,8 @@ var EN = Texts{
 	},
 	Environments: Environments{
 		Command: Command{
-			Short: "Read the environments of this account",
-			Long: "Shows environments a service can be rolled out into. An environment is\n" +
-				"provided to other commands by its name (--environment) or its resource id\n" +
-				"(--env-resource-id).",
+			Short: "List the environments of this account",
+			Long: "List the environments of this account\n",
 			Example: "  blcks-cli environments list\n" +
 				"  blcks-cli environments get --name default --format json",
 		},
@@ -366,21 +342,19 @@ var EN = Texts{
 	},
 	JavaSpring: JavaSpring{
 		Command: Command{
-			Short: "Edit java-spring services of this account",
-			Long: "Edit java-spring services. `services list --type java-spring` says which those\n" +
+			Short: "Manage java-spring services of this account",
+			Long: "Manage java-spring services. `services list --type java-spring` says which those\n" +
 				"are.",
 			Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app",
 		},
 		UploadArtifact: Command{
-			Short: "Attach a new application archive to a java-spring service",
+			Short: "Upload a new application archive to a java-spring service",
 			Long: "Uploads a jar or a distribution to the java-spring service.\n" +
 				"\n" +
 				"A deployment already rolled out keeps the current archive until it is deployed\n" +
 				"again with `services deploy`.\n" +
 				"\n" +
-				"Answers the stored artifact: its generation, size and sha256. Notes on what\n" +
-				"happened and the progress bar go to stderr; the bar is drawn only on a\n" +
-				"terminal, and --no-progress turns it off there too. Exit code 1 when the\n" +
+				"Exit code 1 when the\n" +
 				"service is not of type java-spring or the file cannot be read, 4 when the\n" +
 				"account has no service by that name.",
 			Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app\n" +
@@ -398,8 +372,8 @@ var EN = Texts{
 	},
 	ServerTypes: ServerTypes{
 		Command: Command{
-			Short: "Read the server types a service can be deployed to",
-			Long: "Reads the kinds of server this account may deploy onto. The name is what\n" +
+			Short: "List the server types a service can be deployed to",
+			Long: "List the server types this account may deploy onto. The name is what\n" +
 				"`services deploy --server-type` takes, on the first deployment of a service\n" +
 				"into an environment.",
 			Example: "  blcks-cli server-types list\n" +
@@ -421,27 +395,22 @@ var EN = Texts{
 	},
 	Services: Services{
 		Command: Command{
-			Short: "Read and deploy services",
-			Long: "Reads the services of the account and deploys one into an environment. A\n" +
-				"service is created and configured in the console; the CLI reads it, uploads\n" +
-				"what a java-spring service runs (`java-spring upload-artifact`), and deploys\n" +
-				"it (`deploy`).",
+			Short: "List and deploy services",
+			Long: "List the services of the account and deploys one into an environment.",
 			Example: "  blcks-cli services list --type java-spring\n" +
 				"  blcks-cli services get --name app --format json\n" +
 				"  blcks-cli services deploy --service-name app --environment default",
 		},
 		List: Command{
-			Short: "List the services of this account",
-			Long:  "Lists every service of the account.",
+			Short: "Lists the services of this account",
+			Long:  "Lists the services of this account",
 			Example: "  blcks-cli services list\n" +
 				"  blcks-cli services list --type pages\n" +
 				"  blcks-cli services list --format json | jq -r '.[] | select(.health != \"healthy\") | .name'",
 		},
 		Get: Command{
-			Short: "Show one service",
-			Long: "Shows one service, named by --name or --resource-id, one of the two, with one\n" +
-				"line per environment it runs in. Exit code 4 when the account has none by that\n" +
-				"name, with the names it has.",
+			Short: "Shows one service",
+			Long: "Shows one service, named by --name or --resource-id, one of the two. Exit code 4 when the account has none by that\n"
 			Example: "  blcks-cli services get --name app\n" +
 				"  blcks-cli services get --resource-id ph7k2m4x9q1c --format json",
 		},
@@ -455,9 +424,7 @@ var EN = Texts{
 				"The first deployment needs to provide a --server-type. A later deployment goes\n" +
 				"onto the same server. `server-types list` prints available server types.\n" +
 				"\n" +
-				"Side effects: a new deployment is created, and on the first deployment a\n" +
-				"server is created at the provider. Every call creates a new deployment, so it\n" +
-				"is not idempotent. Exit code 4 when the service, the environment or the server\n" +
+				"Exit code 4 when the service, the environment or the server\n" +
 				"type is not there.",
 			Example: "  blcks-cli services deploy --service-name app --environment default\n" +
 				"  blcks-cli services deploy --service-name app --environment default --server-type CX23\n" +
@@ -465,7 +432,7 @@ var EN = Texts{
 		},
 		Environments:      "environments",
 		EnvironmentPrefix: "environment ",
-		FlagType:          "Keep only the services of one type, such as pages or java-spring",
-		FlagServerType:    "The kind of server to create, by name (only the first deployment into an environment creates one)",
+		FlagType:          "Show only the services of one type.",
+		FlagServerType:    "The type of server to create, by name (only the first deployment into an environment creates one)",
 	},
 }
