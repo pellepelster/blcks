@@ -69,7 +69,7 @@ class BaseResourceGroupDestroyJobTest
                 applicationContext,
                 tenantsRepository,
                 TestDestroyJob::class,
-                TenantStatus.ok,
+                TenantStatus.idle,
                 TenantStatus.working,
                 TenantStatus.error,
             ) {
@@ -109,7 +109,7 @@ class BaseResourceGroupDestroyJobTest
             val job = TestDestroyJob(listOf(parent, child))
             val status = job.entityStatus(tenant, null, JobDataMap())
 
-            status shouldBe TenantStatus.ok
+            status shouldBe TenantStatus.idle
             // the reverse of the apply order: a child stands on its parent, so it goes first
             destroyable.destroyedResources.filter { it == parent.name || it == child.name } shouldContainInOrder
                 listOf(child.name, parent.name)
@@ -125,7 +125,7 @@ class BaseResourceGroupDestroyJobTest
             val job = TestDestroyJob(listOf(gone))
             val status = job.entityStatus(tenant, null, JobDataMap())
 
-            status shouldBe TenantStatus.ok
+            status shouldBe TenantStatus.idle
             destroyable.isDestroyed(gone.name) shouldBe false
             job.destroyedEntity?.id shouldBe tenant.id
         }
@@ -155,7 +155,7 @@ class BaseResourceGroupDestroyJobTest
             val job = TestDestroyJob(listOf(undestroyable, destroyableResource))
             val status = job.entityStatus(tenant, null, JobDataMap())
 
-            status shouldBe TenantStatus.ok
+            status shouldBe TenantStatus.idle
             destroyable.isDestroyed(destroyableResource.name) shouldBe true
             job.skipped?.map { it.name } shouldBe listOf(undestroyable.name)
             logLines(tenant).joinToString("\n") shouldContain "${undestroyable.logText()} cannot be deleted"
@@ -171,7 +171,7 @@ class BaseResourceGroupDestroyJobTest
             val job = TestDestroyJob(listOf(carrier, carried))
             val status = job.entityStatus(tenant, null, JobDataMap())
 
-            status shouldBe TenantStatus.ok
+            status shouldBe TenantStatus.idle
             destroyable.isDestroyed(carrier.name) shouldBe true
             job.skipped.shouldBeEmptyList()
             logLines(tenant).joinToString("\n") shouldContain "${carried.logText()} goes with ${carrier.logText()}"

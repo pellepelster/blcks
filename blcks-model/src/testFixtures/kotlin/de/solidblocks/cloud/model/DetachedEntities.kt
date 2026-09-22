@@ -42,7 +42,7 @@ fun detachedTenant(
     resourceId = TenantResourceId("tenant-$name"),
     logsAccountId = LogsAccountId(1),
     health = detachedHealth(id.uuid, timestamp = timestamp),
-    status = detachedStatus(TenantStatus.ok, id.uuid, timestamp),
+    status = detachedStatus(TenantStatus.idle, id.uuid, timestamp),
     resourceGroups = emptyList(),
     environments = emptyList(),
 )

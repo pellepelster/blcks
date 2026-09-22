@@ -427,8 +427,8 @@ status says that the rollout is in progress.
 **provisioner status** - What the last reconcile of an entity found: `pending` when there is
 work to do, `working` while it is done, `waiting` when the entity above is not
 ready, `error` when it failed, `unknown` before the first reconcile. When there
-is nothing to do a deployment, a server and an environment say `idle`; the other
-entities say `ok`.
+is nothing to do, every reconciled entity says `idle`. A domain also says `missing` or
+`mismatch` when its verification record is not correct.
 
 **activity log** - The record of what changed for an entity. The console shows
 it for the whole account, and for a service, a deployment and a server. A tenant

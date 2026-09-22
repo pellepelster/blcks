@@ -101,7 +101,7 @@ class PagesControllerTest
             val tenant = provisionTenant()
             val page = serviceService.create(tenant.id, "pages", "with-status", emptyMap(), tenant.permissions)
             serviceService.create(tenant.id, "pages", "without-status", emptyMap(), tenant.permissions)
-            seedOkStatus(entityStatusService, entityHealthService, page, ServiceStatus.ok)
+            seedOkStatus(entityStatusService, entityHealthService, page, ServiceStatus.idle)
             // the keys come with the deployment, so the page has to run somewhere to have any
             val serviceEnvironment =
                 deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
@@ -110,7 +110,7 @@ class PagesControllerTest
             val pages = response.associateBy { it.name }
 
             pages.keys shouldBe setOf("with-status", "without-status")
-            pages["with-status"]!!.status shouldBe ServiceStatus.ok
+            pages["with-status"]!!.status shouldBe ServiceStatus.idle
             pages["with-status"]!!.health shouldBe "healthy"
             pages["with-status"]!!.environmentStatus.map { it.environment.name } shouldBe
                 listOf(ModelConstants.DEFAULT_ENVIRONMENT_NAME)

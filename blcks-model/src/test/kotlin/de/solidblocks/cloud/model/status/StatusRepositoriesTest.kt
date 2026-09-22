@@ -82,10 +82,10 @@ class StatusRepositoriesTest
             statusRepository.latest(id.uuid).shouldBeNull()
 
             statusRepository.updateStatus(id, ServiceStatus.error)
-            statusRepository.updateStatus(id, ServiceStatus.ok)
+            statusRepository.updateStatus(id, ServiceStatus.idle)
 
             statusRepository.latest(id.uuid).let {
-                it?.status shouldBe ServiceStatus.ok.name
+                it?.status shouldBe ServiceStatus.idle.name
                 it?.entity shouldBe id.uuid
             }
         }
@@ -95,10 +95,10 @@ class StatusRepositoriesTest
             val service = AnyEntityId(UUID.randomUUID())
             val tenant = AnyEntityId(UUID.randomUUID())
 
-            statusRepository.updateStatus(service, ServiceStatus.ok)
+            statusRepository.updateStatus(service, ServiceStatus.idle)
             statusRepository.updateStatus(tenant, TenantStatus.pending)
 
-            statusRepository.latest(service.uuid)?.status shouldBe "ok"
+            statusRepository.latest(service.uuid)?.status shouldBe "idle"
             statusRepository.latest(tenant.uuid)?.status shouldBe "pending"
         }
 
@@ -106,7 +106,7 @@ class StatusRepositoriesTest
         fun `latest status honours the condition filter`() {
             val id = AnyEntityId(UUID.randomUUID())
             statusRepository.updateStatus(id, ServiceStatus.error)
-            statusRepository.updateStatus(id, ServiceStatus.ok)
+            statusRepository.updateStatus(id, ServiceStatus.idle)
 
             statusRepository.latest(id.uuid, ENTITY_STATUS.STATUS.eq(ServiceStatus.error.name))?.status shouldBe
                 ServiceStatus.error.name
@@ -117,17 +117,17 @@ class StatusRepositoriesTest
         fun `wasEver stays true once an entity recorded a status, whatever came after`() {
             val id = AnyEntityId(UUID.randomUUID())
 
-            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe false
+            statusRepository.wasEver(id, ServiceStatus.idle) shouldBe false
 
             statusRepository.updateStatus(id, ServiceStatus.error)
-            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe false
+            statusRepository.wasEver(id, ServiceStatus.idle) shouldBe false
 
-            statusRepository.updateStatus(id, ServiceStatus.ok)
-            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe true
+            statusRepository.updateStatus(id, ServiceStatus.idle)
+            statusRepository.wasEver(id, ServiceStatus.idle) shouldBe true
 
             // the gate is the timeline, not the status now: a value that came and went stays true
             statusRepository.updateStatus(id, ServiceStatus.error)
-            statusRepository.wasEver(id, ServiceStatus.ok) shouldBe true
+            statusRepository.wasEver(id, ServiceStatus.idle) shouldBe true
         }
 
         @Test
@@ -135,9 +135,9 @@ class StatusRepositoriesTest
             val id = AnyEntityId(UUID.randomUUID())
             val other = AnyEntityId(UUID.randomUUID())
 
-            statusRepository.updateStatus(id, ServiceStatus.ok)
+            statusRepository.updateStatus(id, ServiceStatus.idle)
 
-            statusRepository.wasEver(other, ServiceStatus.ok) shouldBe false
+            statusRepository.wasEver(other, ServiceStatus.idle) shouldBe false
         }
 
         @Test
@@ -176,12 +176,12 @@ class StatusRepositoriesTest
             val tenant = AnyEntityId(UUID.randomUUID())
 
             statusRepository.updateStatus(service, ServiceStatus.error)
-            statusRepository.updateStatus(service, ServiceStatus.ok)
+            statusRepository.updateStatus(service, ServiceStatus.idle)
             statusRepository.updateStatus(tenant, TenantStatus.pending)
 
             val latest = statusRepository.latest(listOf(service.uuid, tenant.uuid, UUID.randomUUID()))
 
-            latest.mapValues { it.value.status } shouldBe mapOf(service.uuid to "ok", tenant.uuid to "pending")
+            latest.mapValues { it.value.status } shouldBe mapOf(service.uuid to "idle", tenant.uuid to "pending")
             latest[service.uuid] shouldBe statusRepository.latest(service.uuid)
         }
     }

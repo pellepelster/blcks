@@ -12,7 +12,7 @@ function service(overrides: Partial<ServiceResponse>): ServiceResponse {
     id: '1',
     name: 'site',
     type: 'pages',
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',

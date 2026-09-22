@@ -128,7 +128,7 @@ object TestEntities {
     val ID = UUID.fromString(ENTITY_UUID)
     val TIMESTAMP = Instant.parse("2026-01-01T00:00:00Z")
 
-    val STATUS = StatusEntity(StatusId(ID), ID, TenantStatus.ok, TIMESTAMP)
+    val STATUS = StatusEntity(StatusId(ID), ID, TenantStatus.idle, TIMESTAMP)
 
     val RAW_STATUS = StatusEntityRaw(StatusId(ID), ID, "ok", TIMESTAMP)
 
@@ -250,7 +250,7 @@ object TestEntities {
             resourceId = TenantResourceId("tenant-rid"),
             logsAccountId = LogsAccountId(1),
             health = HEALTH,
-            status = StatusEntity(StatusId(ID), ID, TenantStatus.ok, TIMESTAMP),
+            status = StatusEntity(StatusId(ID), ID, TenantStatus.idle, TIMESTAMP),
             resourceGroups = emptyList(),
             environments = emptyList(),
         )
@@ -282,7 +282,7 @@ object TestEntities {
             name = ServiceName("website"),
             resourceId = ServiceResourceId("service-rid"),
             health = HEALTH,
-            status = StatusEntity(StatusId(ID), ID, ServiceStatus.ok, TIMESTAMP),
+            status = StatusEntity(StatusId(ID), ID, ServiceStatus.idle, TIMESTAMP),
             type = "pages",
             version = 1,
             created = TIMESTAMP,
@@ -331,7 +331,7 @@ object TestEntities {
             tenant = TENANT_REFERENCE,
             assignment = null,
             health = HEALTH,
-            status = StatusEntity(StatusId(ID), ID, DomainStatus.ok, TIMESTAMP),
+            status = StatusEntity(StatusId(ID), ID, DomainStatus.idle, TIMESTAMP),
             verified = TIMESTAMP,
             verificationToken = "0123456789abcdef0123456789abcdef",
             created = TIMESTAMP,

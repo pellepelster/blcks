@@ -266,8 +266,8 @@ whether the thing answers. The two sit side by side everywhere, so they must not
 different reasons: a status with nothing to do is painted grey like `unknown`, and green is
 health's alone. `TONE_COLORS` in `status-tone.ts` is the one place that decides this.
 
-A deployment, a server and an environment call that quiet state `idle`, not `ok` - a word that promises a judgment
-the colour withdraws.
+Every reconciled entity calls that quiet state `idle`, not `ok` - a word that promises a judgment the colour
+withdraws.
 
 ## An entity is named the way a reader knows it
 

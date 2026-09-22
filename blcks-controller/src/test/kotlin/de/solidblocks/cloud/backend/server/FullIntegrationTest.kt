@@ -72,13 +72,13 @@ class FullIntegrationTest
         }
 
         @Test
-        fun `a created tenant, its environment and a server in it all reach ok`(modelTestbed: ModelTestbed) {
+        fun `a created tenant, its environment and a server in it all reach idle`(modelTestbed: ModelTestbed) {
             val tenant = tenantService.create(randomName("tenant"), adminPermissions())
 
             await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until {
                 val status = statusService.latest(tenant)?.status
                 println("${tenant.logText()}: $status")
-                status == TenantStatus.ok
+                status == TenantStatus.idle
             }
             await withPollInterval (ofSeconds(1)) atMost (20.seconds.toJavaDuration()) until
                 {

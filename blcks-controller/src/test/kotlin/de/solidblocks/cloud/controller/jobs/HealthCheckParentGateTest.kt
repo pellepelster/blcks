@@ -49,7 +49,7 @@ class HealthCheckParentGateTest
             val environmentParent = environmentHealthCheckJob.parentEntity(fixture.environment).shouldNotBeNull()
             environmentParent.reference.id shouldBe fixture.tenant.id
             // the gate reads the raw status timeline, so the binding to the parent's vocabulary matters
-            environmentParent.statusOf("ok") shouldBe TenantStatus.ok
+            environmentParent.statusOf("idle") shouldBe TenantStatus.idle
 
             val serverParent = serverHealthCheckJob.parentEntity(fixture.server).shouldNotBeNull()
             serverParent.reference.id shouldBe fixture.environment.id

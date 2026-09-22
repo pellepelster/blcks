@@ -20,13 +20,13 @@ class ServiceDiffJobTest
         private val entityStatusService: EntityStatusService,
     ) {
         @Test
-        fun `takes a service from unknown to ok`(modelTestbed: ModelTestbed) {
+        fun `takes a service from unknown to idle`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service
             entityStatusService.latest(service) shouldBe null
 
             job.executeForEntity(service, JobDataMap())
 
-            entityStatusService.latest(service).shouldNotBeNull().status shouldBe ServiceStatus.ok
+            entityStatusService.latest(service).shouldNotBeNull().status shouldBe ServiceStatus.idle
         }
 
         @Test
@@ -36,6 +36,6 @@ class ServiceDiffJobTest
 
             job.executeForEntity(service, JobDataMap())
 
-            entityStatusService.latest(service).shouldNotBeNull().status shouldBe ServiceStatus.ok
+            entityStatusService.latest(service).shouldNotBeNull().status shouldBe ServiceStatus.idle
         }
     }

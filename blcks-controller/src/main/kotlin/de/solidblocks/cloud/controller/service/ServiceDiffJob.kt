@@ -25,7 +25,7 @@ class ServiceDiffJob(
         entity: ServiceEntity,
         currentStatus: ServiceStatus?,
         jobData: JobDataMap,
-    ) = ServiceStatus.ok
+    ) = ServiceStatus.idle
 
     override fun parentEntity(entity: ServiceEntity): ParentStatusReference<*>? = null
 

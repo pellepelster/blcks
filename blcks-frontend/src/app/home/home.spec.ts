@@ -28,7 +28,7 @@ describe('Home', () => {
             id: '1',
             name: 'my-site',
             type: 'pages',
-            status: 'ok',
+            status: 'idle',
             statusTone: 'ok',
             health: 'healthy',
             // the list draws what its rollouts report; this one runs nowhere
@@ -71,7 +71,7 @@ describe('Home', () => {
           resourceId: 'env123',
           name: 'live',
           publicDefault: true,
-          status: 'ok',
+          status: 'idle',
           statusTone: 'ok',
           health: 'healthy',
           created: '2026-08-09T10:00:00Z',

@@ -9,7 +9,7 @@ function service(endpoints: JavaSpringEndpointResponse[]): JavaSpringResponse {
     id: '1',
     name: 'checkout',
     type: 'java-spring',
-    status: 'ok',
+    status: 'idle',
     statusTone: 'ok',
     health: 'healthy',
     created: '2026-08-09T10:00:00Z',
