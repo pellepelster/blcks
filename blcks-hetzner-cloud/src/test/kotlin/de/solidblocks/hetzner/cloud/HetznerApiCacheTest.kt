@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.UUID
+import kotlin.coroutines.ContinuationInterceptor
 
 class HetznerApiCacheTest {
     @Serializable
@@ -287,7 +288,9 @@ class HetznerApiCacheTest {
         runBlocking {
             var now = 0L
             val engine = engine()
-            val api = api(engine, HetznerApiCache(Duration.ofSeconds(60), Ticker { now }))
+            // loads on this event loop: on IO, caffeine may stamp the write time after the clock moved
+            val loadContext = coroutineContext[ContinuationInterceptor]!!
+            val api = api(engine, HetznerApiCache(Duration.ofSeconds(60), Ticker { now }, loadContext))
 
             api.get<Thing>("v1/things/1")
             now = Duration.ofSeconds(59).toNanos()
