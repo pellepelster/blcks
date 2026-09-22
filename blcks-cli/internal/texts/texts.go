@@ -287,8 +287,7 @@ var EN = Texts{
 		Get: Command{
 			Short: "Show one deployment",
 			Long: "Show one deployment. A deployment has no name, so it is referenced either by\n" +
-				"its resource id, or by the service and the environment that holds it.\n" +
-				"",
+				"its resource id, or by the service and the environment that holds it.",
 			Example: "  blcks-cli deployments get --service-name app --environment default\n" +
 				"  blcks-cli deployments get --service-name app --environment default --version 3\n" +
 				"  blcks-cli deployments get --resource-id d4n8r2w6y1jf --format json | jq -r .status",
@@ -327,8 +326,7 @@ var EN = Texts{
 	Environments: Environments{
 		Command: Command{
 			Short: "List the environments of this account",
-			Long: "List the environments of this account\n" +
-				"",
+			Long:  "List the environments of this account",
 			Example: "  blcks-cli environments list\n" +
 				"  blcks-cli environments get --name default --format json",
 		},
@@ -415,9 +413,8 @@ var EN = Texts{
 		},
 		Get: Command{
 			Short: "Shows one service",
-			Long: "Shows one service, named by --name or --resource-id, one of the two. Exit code\n" +
-				"4 when the account has none by that\n" +
-				"",
+			Long: "Shows one service, named by --name or --resource-id, one of the two. Exit\n" +
+				"code 4 when the account has none by that name.",
 			Example: "  blcks-cli services get --name app\n" +
 				"  blcks-cli services get --resource-id ph7k2m4x9q1c --format json",
 		},
