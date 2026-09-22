@@ -1,19 +1,6 @@
 # Data model findings
 
-Open findings from the data model reviews of 2026-08-25 and 2026-09-02, checked
-again on 2026-09-10 with a second pass over the schema from the database side,
-and checked against the code on 2026-09-21. The schema integrity findings of the
-first two reviews are done: the tenant columns and their composite keys, the
-unique resource ids, the deployment to service environment key, and the undeploy
-guards. The permission scope rule is #223 and the cross-environment machine is
-#224.
-
-Each finding has a number, which is unique in this file and does not change. A
-finding that has a clear fix has a **Fix**. Remove an item when it is fixed, and
-do not give its number to a different finding.
-
-The check of 2026-09-21 found all the findings still open. It changed the text
-of M8, because the name of a deployment changed.
+Open findings from the data model reviews
 
 ## Bugs
 

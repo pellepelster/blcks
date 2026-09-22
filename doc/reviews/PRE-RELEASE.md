@@ -1,20 +1,6 @@
 # Pre-release review
 
-Rechecked against the code on 2026-09-19 and on 2026-09-21. Fixed findings are removed. A finding
-that a developer can fix without a product decision has a **Fix**. The findings that need a
-decision are in the first section.
-
-Each finding has a number, which is unique in this file and does not change. Remove an item when it
-is fixed, and do not give its number to a different finding.
-
-P1, the phone width, is fixed: the side bar lies over the content below the lg breakpoint, the
-shell is `100dvh`, and a table scrolls in its card. FRONTEND.md holds the rule and 360 px as the
-reference width. Its number is not given to another finding.
-
-The check of 2026-09-21 removed these fixed parts: the words "Read, roll out and reach" and the
-deploy help of the CLI, the texts "got an invalid ... from Solidblocks", the developer section of the
-CLI README, the words "Database users" and the trailing spaces in `PostgresqlStandaloneService.kt`,
-and the group title of the server type picker.
+Open findings for the pre-release review.
 
 ## Needs a decision
 
