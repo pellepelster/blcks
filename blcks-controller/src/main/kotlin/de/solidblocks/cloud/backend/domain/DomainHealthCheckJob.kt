@@ -28,6 +28,10 @@ import java.util.UUID
  * definition, and failing it for that would make every new domain unhealthy from the moment it is
  * created until the tenant gets round to the record.
  *
+ * A lookup that could not be answered at all is [HealthStatus.unknown] rather than a failure,
+ * on the addresses as on the record: one resolver hiccup must not report a domain that is set up
+ * correctly as broken. A name that does not exist is an answer, not a failure, and is unhealthy.
+ *
  * Nothing here writes: `verified` is set once and never cleared (see `DomainService.verify` and the
  * `VERIFIED IS NULL` guard in `DomainsRepository.verify`), so a domain that loses its record goes
  * unhealthy and stays verified. Re-publishing the record makes it healthy again without a second
@@ -52,12 +56,14 @@ class DomainHealthCheckJob(
     ): HealthStatus {
         // first, and on its own: a name that does not point here serves nothing, whatever it
         // publishes, and the txt lookup it saves is one the resolver is not asked for
-        if (!dnsValidator.pointsTo(
+        val pointsHere =
+            dnsValidator.pointsToOrNull(
                 entity.name.name,
                 addressesConfiguration.effectiveIpAddressesV4,
                 addressesConfiguration.effectiveIpAddressesV6,
-            )
-        ) {
+            ) ?: return HealthStatus.unknown
+
+        if (!pointsHere) {
             return HealthStatus.unhealthy
         }
 

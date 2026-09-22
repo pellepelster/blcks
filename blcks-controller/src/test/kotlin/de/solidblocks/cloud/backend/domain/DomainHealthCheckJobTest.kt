@@ -50,9 +50,9 @@ class DomainHealthCheckJobTest
 
         private fun runCheck(
             domain: DomainEntity,
-            pointsTo: Boolean,
+            pointsTo: Boolean?,
         ) {
-            `when`(dnsValidator.pointsTo(anyString(), anyList(), anyList())).thenReturn(pointsTo)
+            `when`(dnsValidator.pointsToOrNull(anyString(), anyList(), anyList())).thenReturn(pointsTo)
             job.executeForEntity(domain, JobDataMap())
         }
 
@@ -127,6 +127,21 @@ class DomainHealthCheckJobTest
             runCheck(domain, pointsTo = true)
 
             healthOf(domain) shouldBe HealthStatus.unknown
+        }
+
+        /**
+         * A name that does not exist points nowhere, which is unhealthy. A resolver that could not
+         * answer says nothing, and must not report a domain that is set up correctly as broken.
+         */
+        @Test
+        fun `an address lookup that could not be answered is unknown, not unhealthy`(modelTestbed: ModelTestbed) {
+            val domain = verified(modelTestbed, "addressresolverdown.example.com")
+
+            runCheck(domain, pointsTo = null)
+
+            healthOf(domain) shouldBe HealthStatus.unknown
+            // the record is not even asked for: the name has to be reachable first
+            verify(dnsValidator, never()).checkTxtOrNull(anyString(), anyString())
         }
 
         /**

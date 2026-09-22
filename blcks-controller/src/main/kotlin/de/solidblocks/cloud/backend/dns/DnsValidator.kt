@@ -2,6 +2,8 @@ package de.solidblocks.cloud.backend.dns
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
+import org.xbill.DNS.AAAARecord
+import org.xbill.DNS.ARecord
 import org.xbill.DNS.Lookup
 import org.xbill.DNS.TXTRecord
 import org.xbill.DNS.TextParseException
@@ -47,7 +49,7 @@ class DnsLookupException(
  */
 @Component
 class DnsValidator(
-    private val resolver: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
+    private val resolver: (String) -> List<InetAddress> = ::addressRecords,
     private val txtResolver: (String) -> List<String> = ::txtRecords,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -117,19 +119,43 @@ class DnsValidator(
         domain: String,
         ipAddressesV4: List<String>,
         ipAddressesV6: List<String>,
-    ): Boolean {
+    ): Boolean = pointsToOrNull(domain, ipAddressesV4, ipAddressesV6) ?: false
+
+    /**
+     * [pointsTo], with a lookup that could not be answered told apart from a name that points
+     * nowhere: null when the resolver failed or asked to try again.
+     *
+     * A recurring check needs the difference, for the reason [checkTxtOrNull] gives.
+     */
+    fun pointsToOrNull(
+        domain: String,
+        ipAddressesV4: List<String>,
+        ipAddressesV6: List<String>,
+    ): Boolean? {
         val expected = (ipAddressesV4 + ipAddressesV6).cleaned().mapNotNull(::parseLiteral).toSet()
         if (expected.isEmpty()) {
             return false
         }
 
-        val resolved = resolve(domain)
+        val resolved = resolveOrNull(domain) ?: return null
         return resolved.isNotEmpty() && resolved.all { it in expected }
     }
 
-    private fun resolve(domain: String): List<InetAddress> =
+    /** The addresses of [domain], with a lookup that could not be answered read as none. */
+    private fun resolve(domain: String): List<InetAddress> = resolveOrNull(domain) ?: emptyList()
+
+    /**
+     * The addresses of [domain], or null when the lookup could not be answered at all.
+     *
+     * A name that does not exist is not a failure: it resolves to nothing, which is an answer. Only
+     * a resolver that failed or asked to try again gives null.
+     */
+    private fun resolveOrNull(domain: String): List<InetAddress>? =
         try {
             resolver(domain)
+        } catch (e: DnsLookupException) {
+            logger.info { "addresses of '$domain' could not be read: ${e.message}" }
+            null
         } catch (e: UnknownHostException) {
             logger.info { "domain '$domain' does not resolve" }
             emptyList()
@@ -178,6 +204,45 @@ private fun parseLiteral(value: String): InetAddress? {
         return null
     }
     return runCatching { InetAddress.getByName(value) }.getOrNull()
+}
+
+/**
+ * The address records of [name] through dnsjava and the system resolver, A and AAAA together.
+ *
+ * Not [InetAddress.getAllByName], which reports a name that does not exist and a resolver that
+ * could not answer as the same [UnknownHostException]: a health check that runs every few minutes
+ * has to tell a domain that was taken down from a resolver that hiccuped. CNAME and DNAME chains
+ * are followed, as they are by the platform address itself.
+ *
+ * A name that does not exist, or that has no record of a type, answers nothing for that type; a
+ * resolver that fails or asks to try again raises [DnsLookupException].
+ */
+internal fun addressRecords(name: String): List<InetAddress> = listOf(Type.A, Type.AAAA).flatMap { type -> addressRecords(name, type) }
+
+private fun addressRecords(
+    name: String,
+    type: Int,
+): List<InetAddress> {
+    val lookup =
+        try {
+            Lookup(name, type)
+        } catch (e: TextParseException) {
+            return emptyList()
+        }
+    lookup.run()
+
+    return when (lookup.result) {
+        Lookup.SUCCESSFUL ->
+            lookup.answers.orEmpty().mapNotNull { record ->
+                when (record) {
+                    is ARecord -> record.address
+                    is AAAARecord -> record.address
+                    else -> null
+                }
+            }
+        Lookup.HOST_NOT_FOUND, Lookup.TYPE_NOT_FOUND -> emptyList()
+        else -> throw DnsLookupException(lookup.errorString)
+    }
 }
 
 /**
