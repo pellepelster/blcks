@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-09-22
-- Related: [GLOSSARY.md](../architecture/GLOSSARY.md) (domain, domain verification, verification
-  record), [SECURITY.md](../reviews/SECURITY.md) (S1)
+- Related: [SECURITY.md](../reviews/SECURITY.md) (S1), [GLOSSARY.md](../architecture/GLOSSARY.md)
+  (domain)
 
 ## Context
 
@@ -45,6 +45,6 @@ before another tenant registers it, and then each of them passes that check.
 - A tenant has to publish two kinds of records: the TXT record for the proof, and the address
   records so that the domain is reachable. The address records feed the health of the domain and
   are not part of the proof.
-- The backend reads TXT records through the JDK's DNS provider, because `InetAddress` answers
-  address records only.
+- The backend reads TXT records through dnsjava, because `InetAddress` answers address records
+  only.
 - Every domain that existed before this decision is not served until it is verified again.

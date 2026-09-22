@@ -2,13 +2,13 @@ package de.solidblocks.cloud.backend.dns
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
+import org.xbill.DNS.Lookup
+import org.xbill.DNS.TXTRecord
+import org.xbill.DNS.TextParseException
+import org.xbill.DNS.Type
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
-import java.util.Hashtable
-import javax.naming.NameNotFoundException
-import javax.naming.NamingException
-import javax.naming.directory.InitialDirContext
 
 enum class DnsRecordType { A, AAAA, TXT }
 
@@ -35,6 +35,11 @@ data class DnsRecordCheck(
     val actualValues: List<String>,
 )
 
+/** A TXT lookup that could not be answered: the resolver failed, or asked to try again. */
+class DnsLookupException(
+    message: String,
+) : RuntimeException(message)
+
 /**
  * Verifies where a domain points, and what it publishes, via the system resolver. Both lookups
  * are injectable so tests can stub them without real DNS: [resolver] answers the address records
@@ -43,7 +48,7 @@ data class DnsRecordCheck(
 @Component
 class DnsValidator(
     private val resolver: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
-    private val txtResolver: (String) -> List<String> = ::jndiTxtRecords,
+    private val txtResolver: (String) -> List<String> = ::txtRecords,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -69,7 +74,7 @@ class DnsValidator(
         name: String,
         expectedValue: String,
     ): DnsRecordCheck {
-        val actual = txtRecords(name)
+        val actual = resolveTxt(name)
         val status =
             when {
                 actual.isEmpty() -> DnsCheckStatus.MISSING
@@ -112,10 +117,11 @@ class DnsValidator(
             emptyList()
         }
 
-    private fun txtRecords(name: String): List<String> =
+    /** A lookup that fails is read as no record: the tenant tries again once the resolver answers. */
+    private fun resolveTxt(name: String): List<String> =
         try {
-            txtResolver(name).map { it.trim() }.filter { it.isNotEmpty() }
-        } catch (e: NamingException) {
+            txtResolver(name).cleaned()
+        } catch (e: DnsLookupException) {
             logger.info { "txt records of '$name' could not be read: ${e.message}" }
             emptyList()
         }
@@ -157,34 +163,27 @@ private fun parseLiteral(value: String): InetAddress? {
 }
 
 /**
- * The TXT strings of [name] through the JDK's own DNS provider, which asks the system resolver.
- * [InetAddress] answers address records only. A name without records answers an empty list; any
- * other resolver failure raises, and the caller reads that as no record too.
+ * The TXT records of [name] through dnsjava and the system resolver, one string per record: a
+ * record's character strings are joined, the way RFC 7208 reads them. [InetAddress] answers
+ * address records only, which is why this does not go through it. A name without such records
+ * answers an empty list; a resolver that fails or asks to try again raises [DnsLookupException].
  */
-internal fun jndiTxtRecords(name: String): List<String> {
-    val environment = Hashtable<String, String>()
-    environment["java.naming.factory.initial"] = "com.sun.jndi.dns.DnsContextFactory"
+internal fun txtRecords(name: String): List<String> {
+    val lookup =
+        try {
+            Lookup(name, Type.TXT)
+        } catch (e: TextParseException) {
+            return emptyList()
+        }
+    lookup.run()
 
-    val context = InitialDirContext(environment)
-    try {
-        val attribute = context.getAttributes(name, arrayOf("TXT")).get("TXT") ?: return emptyList()
-        return attribute.all.toList().map { unquoteTxt(it.toString()) }
-    } catch (e: NameNotFoundException) {
-        return emptyList()
-    } finally {
-        context.close()
+    return when (lookup.result) {
+        Lookup.SUCCESSFUL ->
+            lookup.answers
+                .orEmpty()
+                .filterIsInstance<TXTRecord>()
+                .map { record -> record.strings.joinToString("") }
+        Lookup.HOST_NOT_FOUND, Lookup.TYPE_NOT_FOUND -> emptyList()
+        else -> throw DnsLookupException(lookup.errorString)
     }
-}
-
-/**
- * A TXT record as the provider renders it: one or more quoted strings, separated by a space, or a
- * bare string when there is one without spaces. The strings are joined, as RFC 7208 reads them.
- */
-internal fun unquoteTxt(rendered: String): String {
-    val value = rendered.trim()
-    if (!value.startsWith('"')) return value
-
-    return Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
-        .findAll(value)
-        .joinToString("") { it.groupValues[1].replace("\\\"", "\"").replace("\\\\", "\\") }
 }

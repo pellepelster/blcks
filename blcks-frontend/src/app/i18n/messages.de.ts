@@ -192,10 +192,6 @@ export const de: Messages = {
         title: 'Domain',
         text: 'Eine Ihrer eigenen Adressen. Eine Domain verweist auf einen Service in einem Environment.',
       },
-      domainVerification: {
-        title: 'Domainprüfung',
-        text: 'Der Nachweis, dass eine Domain Ihnen gehört: ein TXT-Eintrag mit einem Token, das Solidblocks Ihnen gibt. Eine Domain ist ausstehend, bis sie geprüft ist, und nur eine geprüfte Domain kann mit einer Page verbunden werden.',
-      },
       sbom: {
         title: 'SBOM',
         text: 'Die Liste der Software, die ein Server installiert hat. Der Server scannt sich selbst.',
@@ -587,7 +583,7 @@ export const de: Messages = {
             'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist `OK`, wenn er übereinstimmt, `fehlt`, wenn es keinen gibt, und `abweichend`, wenn er woandershin zeigt.',
             'Der TXT-Eintrag beweist, dass die Domain Ihnen gehört. Legen Sie ihn an und prüfen Sie dann die Domain. Bis dahin ist die Domain ausstehend und kann nicht mit einer Page verbunden werden.',
           ],
-          terms: ['domain', 'domainVerification', 'health'],
+          terms: ['domain', 'health'],
         }),
       },
     },

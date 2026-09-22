@@ -6,12 +6,15 @@ bucket4j = "8.19.0"
 # The local caches of the controller and the read cache of the hetzner client. The same version
 # Spring Boot 3.5 manages, so the two modules agree.
 caffeine = "3.2.2"
+# The TXT lookups behind domain verification; `InetAddress` answers address records only.
+dnsjava = "3.6.3"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
 bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bucket4j" }
 bucket4j-caffeine = { module = "com.bucket4j:bucket4j_jdk17-caffeine", version.ref = "bucket4j" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
+dnsjava = { module = "dnsjava:dnsjava", version.ref = "dnsjava" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

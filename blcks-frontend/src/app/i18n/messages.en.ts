@@ -237,10 +237,6 @@ export const en = {
         title: 'Domain',
         text: 'One of your own addresses. A domain points at one service in one environment.',
       },
-      domainVerification: {
-        title: 'Domain verification',
-        text: 'The proof that a domain is yours: a TXT record with a token Solidblocks gives you. A domain is pending until it is verified, and only a verified domain can be connected to a page.',
-      },
       sbom: {
         title: 'SBOM',
         text: 'The list of the software a server has installed. The server scans itself after it installs updates.',
@@ -662,7 +658,7 @@ export const en = {
             'Create each record exactly as shown. A record is OK when it matches, MISSING when there is none, and MISMATCH when it points elsewhere.',
             'The TXT record proves that the domain is yours. Create it, then verify the domain. A domain is pending until then and cannot be connected to a page.',
           ],
-          terms: ['domain', 'domainVerification', 'health'],
+          terms: ['domain', 'health'],
         }),
       },
     },

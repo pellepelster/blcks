@@ -106,17 +106,9 @@ class DnsValidatorTest {
         publishing().checkTxt("_blcks-verification.example.com", "blcks-verification=abc").status shouldBe
             DnsCheckStatus.MISSING
 
-        val failing = DnsValidator({ emptyList() }, { throw javax.naming.NamingException("no resolver") })
+        val failing = DnsValidator({ emptyList() }, { throw DnsLookupException("no resolver") })
         failing.checkTxt("_blcks-verification.example.com", "blcks-verification=abc").status shouldBe
             DnsCheckStatus.MISSING
-    }
-
-    @Test
-    fun `a rendered TXT record is unquoted and its strings are joined`() {
-        unquoteTxt("bare") shouldBe "bare"
-        unquoteTxt("\"blcks-verification=abc\"") shouldBe "blcks-verification=abc"
-        unquoteTxt("\"v=spf1 include:\" \"example.com -all\"") shouldBe "v=spf1 include:example.com -all"
-        unquoteTxt("\"say \\\"hi\\\"\"") shouldBe "say \"hi\""
     }
 
     @Test

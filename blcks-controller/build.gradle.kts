@@ -36,6 +36,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-cache")
     // the local cache everything in this application caches with; see CacheConfiguration
     implementation(libs.caffeine)
+    implementation(libs.dnsjava)
     // the token bucket behind every rate limit, and the backend that holds the buckets in
     // memory; see backend/ratelimit/RateLimitBuckets for what a durable backend would take
     implementation(libs.bucket4j.core)
