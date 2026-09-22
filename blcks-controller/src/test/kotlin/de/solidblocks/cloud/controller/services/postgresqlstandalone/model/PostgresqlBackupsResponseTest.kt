@@ -1,6 +1,5 @@
 package de.solidblocks.cloud.controller.services.postgresqlstandalone.model
 
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -27,21 +26,23 @@ class PostgresqlBackupsResponseTest {
         backups: List<PgbackrestBackup> = emptyList(),
     ) = PgbackrestReadResult.Repository(PgbackrestStanza(stanza, PgbackrestStatus(code, message, false), backups))
 
-    private fun backup(label: String) =
-        PgbackrestBackup(
-            label = label,
-            type = "full",
-            prior = null,
-            started = Instant.ofEpochSecond(1787968800),
-            stopped = Instant.ofEpochSecond(1787968812),
-            error = false,
-            databaseSizeBytes = 26234880,
-            databaseDeltaBytes = 26234880,
-            repositorySizeBytes = 3010887,
-            repositoryDeltaBytes = 3010887,
-            walStart = null,
-            walStop = null,
-        )
+    private fun backup(
+        label: String,
+        started: Instant = Instant.ofEpochSecond(1787968800),
+    ) = PgbackrestBackup(
+        label = label,
+        type = "full",
+        prior = null,
+        started = started,
+        stopped = Instant.ofEpochSecond(1787968812),
+        error = false,
+        databaseSizeBytes = 26234880,
+        databaseDeltaBytes = 26234880,
+        repositorySizeBytes = 3010887,
+        repositoryDeltaBytes = 3010887,
+        walStart = null,
+        walStop = null,
+    )
 
     @Test
     fun `an instance with no machine to ask reads as an empty repository`() {
@@ -50,7 +51,7 @@ class PostgresqlBackupsResponseTest {
 
             response.error shouldBe false
             response.status shouldBe null
-            response.backups.shouldBeEmpty()
+            response.backupCount shouldBe 0
             response.stanza shouldBe stanza
         }
     }
@@ -62,7 +63,7 @@ class PostgresqlBackupsResponseTest {
 
         response.error shouldBe false
         response.status shouldBe null
-        response.backups.shouldBeEmpty()
+        response.backupCount shouldBe 0
     }
 
     @Test
@@ -82,7 +83,7 @@ class PostgresqlBackupsResponseTest {
                 .response(firstRolloutComplete = true)
 
         response.stanza shouldBe stanza
-        response.backups.shouldBeEmpty()
+        response.backupCount shouldBe 0
         response.status shouldBe null
     }
 
@@ -115,7 +116,7 @@ class PostgresqlBackupsResponseTest {
         response.status!!.code shouldBe 99
     }
 
-    /** A redeploy reads the repository of the service it replaces, so its backups are shown. */
+    /** A redeploy reads the repository of the service it replaces, so its backups are counted. */
     @Test
     fun `backups are shown while the first rollout is still running`() {
         val response =
@@ -123,7 +124,28 @@ class PostgresqlBackupsResponseTest {
                 .response(firstRolloutComplete = false)
 
         response.error shouldBe false
-        response.backups.map { it.label } shouldBe listOf("20260901-020000F")
+        response.backupCount shouldBe 1
+    }
+
+    /**
+     * The backups themselves are their own page, because a repository holds one per hour of the
+     * window. Newest first, which is the order a reader of a list of backups looks in.
+     */
+    @Test
+    fun `the page of backups is newest first`() {
+        val stanza =
+            PgbackrestStanza(
+                stanza,
+                PgbackrestStatus(0, "ok", false),
+                listOf(
+                    backup("20260901-020000F", Instant.ofEpochSecond(1787968800)),
+                    backup("20260903-020000F", Instant.ofEpochSecond(1788141600)),
+                    backup("20260902-020000F", Instant.ofEpochSecond(1788055200)),
+                ),
+            )
+
+        stanza.backupsNewestFirst().map { it.label } shouldBe
+            listOf("20260903-020000F", "20260902-020000F", "20260901-020000F")
     }
 
     /**

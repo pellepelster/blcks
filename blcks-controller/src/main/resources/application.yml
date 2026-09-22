@@ -88,6 +88,22 @@ solidblocks:
     # file_server root needs no remapping
     data-dir: ${BLCKS_S3_ROOT:/storage/volume/data}
     data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/volume/data}
+  caches:
+    postgresql-backups:
+      ttl: 5m
+      maximum-size: 1000
+    sbom-snapshots:
+      ttl: 5m
+      maximum-size: 64
+    deployment-instances:
+      ttl: 5m
+      maximum-size: 10000
+    page-buckets:
+      ttl: 5m
+      maximum-size: 10000
+    principal-tenants:
+      ttl: 5m
+      maximum-size: 10000
 
 # Deployed, this application is a container that only caddy can reach, so the peer of every
 # request is the proxy and not the caller. `native` makes tomcat replace the peer with the

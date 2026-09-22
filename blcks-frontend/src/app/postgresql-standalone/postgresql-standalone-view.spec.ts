@@ -393,14 +393,13 @@ describe('postgresql-standalone service view', () => {
       ],
     });
     harness.detectChanges();
-    flushBackups([
-      entry('env-prod', [backup('20260902-080000F', 'full')]),
-      entry('env-dev', [backup('20260902-090000F', 'full')]),
-    ]);
+    flushBackups([entry('env-prod'), entry('env-dev')]);
+    harness.detectChanges();
+    // the first environment that answered, until the reader picks another
+    flushEnvironmentBackups('env-prod', [backup('20260902-080000F', 'full')]);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    // the first environment that answered, until the reader picks another
     expect(el.textContent).toContain('20260902-080000F');
     expect(el.textContent).toContain('full');
     // 26 MB held, 3 MB written: what the repository stores is the compressed size
@@ -412,8 +411,11 @@ describe('postgresql-standalone service view', () => {
     select.dispatchEvent(new Event('change'));
     harness.detectChanges();
 
-    // the other environment is another machine with a repository of its own, and the one answer
-    // already holds both: picking does not ask again
+    // another machine with a repository of its own, and a page of its own: the summary carries
+    // only how many backups each holds, so picking asks for that environment's page
+    flushEnvironmentBackups('env-dev', [backup('20260902-090000F', 'full')]);
+    harness.detectChanges();
+
     expect(el.textContent).toContain('20260902-090000F');
     expect(el.textContent).not.toContain('20260902-080000F');
   });
@@ -444,7 +446,7 @@ describe('postgresql-standalone service view', () => {
     harness.detectChanges();
     flushBackups([
       {
-        ...entry('env-default', []),
+        ...entry('env-default', 0),
         status: {
           code: 99,
           message: '[FileMissingError] unable to load info file',
@@ -469,7 +471,7 @@ describe('postgresql-standalone service view', () => {
 
     flushCommon();
     harness.detectChanges();
-    flushBackups([{ ...entry('env-default', []), status: null, error: true }]);
+    flushBackups([{ ...entry('env-default', 0), status: null, error: true }]);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -485,7 +487,7 @@ describe('postgresql-standalone service view', () => {
 
     flushCommon();
     harness.detectChanges();
-    flushBackups([{ ...entry('env-default', []), status: null, error: true }]);
+    flushBackups([{ ...entry('env-default', 0), status: null, error: true }]);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -501,7 +503,7 @@ describe('postgresql-standalone service view', () => {
 
     flushCommon();
     harness.detectChanges();
-    flushBackups([{ ...entry('env-default', []), status: null }]);
+    flushBackups([{ ...entry('env-default', 0), status: null }]);
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
@@ -521,7 +523,7 @@ describe('postgresql-standalone service view', () => {
     harness.detectChanges();
     flushBackups([
       {
-        ...entry('env-default', []),
+        ...entry('env-default', 0),
         status: { code: 1, message: 'missing stanza path', backupRunning: false },
       },
     ]);
@@ -547,25 +549,35 @@ describe('postgresql-standalone service view', () => {
     };
   }
 
-  /** One environment's answer: the repository of the machine the instance runs on there. */
-  function entry(environment: string, backups: Record<string, unknown>[]) {
+  /** One environment's summary: the repository of the machine the instance runs on there. */
+  function entry(environment: string, backupCount = 1) {
     return {
       environmentId: environment,
       environmentName: environment,
       deployment: `dep-${environment}`,
       stanza: 'tenant1_default_orders',
       status: { code: 0, message: 'ok', backupRunning: false },
-      backups,
+      backupCount,
       recoveryWindowDays: 14,
       error: false,
     };
   }
 
-  /** The one request the tab makes: every environment the instance runs in, in one answer. */
+  /** The summary the tab reads: one entry per environment, without the backups themselves. */
   function flushBackups(entries: Record<string, unknown>[]): void {
     httpTesting
-      .expectOne((req) => req.method === 'GET' && req.url.includes('/backups'))
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith('/backups'))
       .flush(pageOf(entries));
+  }
+
+  /**
+   * The backups of one environment, which are their own page: a repository holds one per hour of
+   * the recovery window, so the summary above carries only how many there are.
+   */
+  function flushEnvironmentBackups(environment: string, backups: Record<string, unknown>[]): void {
+    httpTesting
+      .expectOne((req) => req.method === 'GET' && req.url.endsWith(`/backups/${environment}`))
+      .flush(pageOf(backups));
   }
 
   /** A password on screen is read by whoever is behind the reader; see the shared secret value. */

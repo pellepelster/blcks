@@ -14,6 +14,8 @@ import de.solidblocks.cloud.controller.service.ServiceManagerRegistry
 import de.solidblocks.cloud.controller.service.ServiceService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlStandaloneService
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.CreatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PgbackrestReadResult
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlBackupResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlBackupsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseConfiguration
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlDatabaseCredentialsResponse
@@ -27,10 +29,12 @@ import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.Postg
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.PostgresqlStandaloneServiceConfig
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.UpdatePostgresqlStandaloneRequest
+import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.backupsNewestFirst
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toBackupsResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toListResponse
 import de.solidblocks.cloud.controller.services.postgresqlstandalone.model.toResponse
 import de.solidblocks.cloud.model.Page
+import de.solidblocks.cloud.model.deployments.DeploymentEntity
 import de.solidblocks.cloud.model.deployments.DeploymentStatus
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.services.ServiceEntity
@@ -259,6 +263,103 @@ class PostgresqlStandaloneController(
                     firstRolloutComplete = entityStatusService.wasEver(deployment, DeploymentStatus.idle),
                 )
             }
+    }
+
+    /**
+     * The backups of one environment's repository, newest first.
+     *
+     * Their own page, because the summary above answers one entry per environment and a repository
+     * holds hundreds of backups in a recovery window: a daily full backup with hourly incrementals
+     * leaves one per hour of the window.
+     *
+     * The whole repository is read at once and kept (see [PgbackrestInfo.read]), so the page is cut
+     * from what was read rather than asked of the server: every page after the first is free, and
+     * the ssh session a page costs is the one the first page paid for.
+     */
+    @Operation(operationId = "listPostgresqlStandaloneEnvironmentBackups")
+    @GetMapping(value = ["/services/postgresql-standalone/{id}/backups/{environmentId}"])
+    fun environmentBackups(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @PathVariable environmentId: UUID,
+        @Parameter(
+            description = "The 0-based page to read; the first page when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"),
+        )
+        @RequestParam(required = false) page: Int? = null,
+        @Parameter(
+            description = "How many entries the page holds; at most 200, and 50 when left out.",
+            schema = Schema(type = "integer", format = "int32", minimum = "1", maximum = "200", defaultValue = "50"),
+        )
+        @RequestParam(required = false) pageSize: Int? = null,
+    ): PagedResponse<PostgresqlBackupResponse> {
+        val deployment = backupsDeployment(principal, id, environmentId)
+        val read = pgbackrestInfo.read(deployment)
+
+        // Anything but a repository that answered holds no backups: which of them is a fault, and
+        // which is an instance still being deployed, is what the summary above says.
+        val backups =
+            (read as? PgbackrestReadResult.Repository)?.stanza?.backupsNewestFirst().orEmpty()
+
+        return Page.of(backups, Paging.page(page), Paging.pageSize(pageSize)).toPagedResponse { it }
+    }
+
+    /**
+     * Reads the repository of one environment again, rather than answering from what was kept.
+     *
+     * A backup that was taken a moment ago would otherwise show up only once the entry expires, and
+     * a reader who just took one has no other way to hurry it. Answers the summary entry as it
+     * stands afterwards.
+     */
+    @Operation(operationId = "refreshPostgresqlStandaloneEnvironmentBackups")
+    @PostMapping(value = ["/services/postgresql-standalone/{id}/backups/{environmentId}/refresh"])
+    fun refreshEnvironmentBackups(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+        @PathVariable environmentId: UUID,
+    ): PostgresqlBackupsResponse {
+        val permissions = principal.permissions()
+        val deployment = backupsDeployment(principal, id, environmentId)
+
+        pgbackrestInfo.forget(deployment)
+
+        val recoveryWindowDays =
+            PostgresqlStandaloneServiceConfig
+                .from(serviceService.getConfiguration(ServiceId(id), permissions).orEmpty())
+                .backupRetentionDays
+
+        return pgbackrestInfo.read(deployment).toBackupsResponse(
+            environmentId =
+                deployment.environment.id.uuid
+                    .toString(),
+            environmentName = deployment.environment.name.name,
+            deployment = deployment.id.uuid.toString(),
+            stanza = PgbackrestInfo.stanza(deployment),
+            recoveryWindowDays = recoveryWindowDays,
+            firstRolloutComplete = entityStatusService.wasEver(deployment, DeploymentStatus.idle),
+        )
+    }
+
+    /**
+     * The active deployment of [id] in [environmentId], or a 404.
+     *
+     * A 404 for an environment the service does not run in as much as for a service that is not a
+     * postgresql-standalone one: neither is a repository this tenant can read.
+     */
+    private fun backupsDeployment(
+        principal: SolidblocksJwtPrincipal,
+        id: UUID,
+        environmentId: UUID,
+    ): DeploymentEntity {
+        val permissions = principal.permissions()
+        val service =
+            serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return deploymentService
+            .listActiveByEnvironmentName(service.id, permissions)
+            .firstOrNull { it.environment.id.uuid == environmentId }
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
     }
 
     @Operation(operationId = "createPostgresqlStandaloneService")

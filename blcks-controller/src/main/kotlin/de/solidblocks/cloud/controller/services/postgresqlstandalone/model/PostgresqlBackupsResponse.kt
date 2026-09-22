@@ -8,7 +8,7 @@ import java.time.Instant
  *
  * The repository is read on the server when the request is made, so an instance that cannot be
  * reached does not fail the other environments: [error] says it could not be asked, and [status]
- * and [backups] are then empty.
+ * is then null and [backupCount] zero.
  */
 data class PostgresqlBackupsResponse(
     val environmentId: String,
@@ -20,8 +20,8 @@ data class PostgresqlBackupsResponse(
      * How far back a restore may reach, in days, as the service is configured.
      *
      * What the instance is asked to keep, never what it already holds: a repository reaches its
-     * window one weekly backup at a time, so a young instance answers a smaller span of [backups]
-     * than this. A reader that shows both has to say which is which.
+     * window one full backup at a time, so a young instance holds a smaller span than this. A
+     * reader that shows both has to say which is which.
      */
     val recoveryWindowDays: Int,
     /**
@@ -31,8 +31,12 @@ data class PostgresqlBackupsResponse(
      * empty repository reads.
      */
     val status: PostgresqlBackupStatusResponse?,
-    /** The backups the repository holds, newest first. */
-    val backups: List<PostgresqlBackupResponse>,
+    /**
+     * How many backups the repository holds. The backups themselves are their own page, because a
+     * daily full backup with hourly incrementals leaves hundreds of them in a recovery window;
+     * `listPostgresqlStandaloneEnvironmentBackups` answers them.
+     */
+    val backupCount: Int,
     /**
      * True when the instance could not be asked at all. A flag and not a message: what went wrong
      * is an ssh failure or pgBackRest's own words, neither of which a tenant can act on. The
@@ -122,7 +126,7 @@ fun PgbackrestReadResult.toBackupsResponse(
             }
     }
 
-/** The backups newest first, which is the order a reader of a list of backups looks in. */
+/** The entry of one environment, without the backups themselves; [backupsNewestFirst] answers those. */
 fun PgbackrestStanza.toBackupsResponse(
     environmentId: String,
     environmentName: String,
@@ -135,27 +139,30 @@ fun PgbackrestStanza.toBackupsResponse(
     stanza = name,
     recoveryWindowDays = recoveryWindowDays,
     status = PostgresqlBackupStatusResponse(status.code, status.message, status.backupRunning),
-    backups =
-        backups
-            .sortedByDescending { it.started }
-            .map {
-                PostgresqlBackupResponse(
-                    label = it.label,
-                    type = it.type,
-                    prior = it.prior,
-                    started = it.started,
-                    stopped = it.stopped,
-                    error = it.error,
-                    databaseSizeBytes = it.databaseSizeBytes,
-                    databaseDeltaBytes = it.databaseDeltaBytes,
-                    repositorySizeBytes = it.repositorySizeBytes,
-                    repositoryDeltaBytes = it.repositoryDeltaBytes,
-                    walStart = it.walStart,
-                    walStop = it.walStop,
-                )
-            },
+    backupCount = backups.size,
     error = false,
 )
+
+/** The backups newest first, which is the order a reader of a list of backups looks in. */
+fun PgbackrestStanza.backupsNewestFirst(): List<PostgresqlBackupResponse> =
+    backups
+        .sortedByDescending { it.started }
+        .map {
+            PostgresqlBackupResponse(
+                label = it.label,
+                type = it.type,
+                prior = it.prior,
+                started = it.started,
+                stopped = it.stopped,
+                error = it.error,
+                databaseSizeBytes = it.databaseSizeBytes,
+                databaseDeltaBytes = it.databaseDeltaBytes,
+                repositorySizeBytes = it.repositorySizeBytes,
+                repositoryDeltaBytes = it.repositoryDeltaBytes,
+                walStart = it.walStart,
+                walStop = it.walStop,
+            )
+        }
 
 /** An instance that could not be asked, so the reader is told which environment is missing. */
 fun unreachableBackups(
@@ -171,7 +178,7 @@ fun unreachableBackups(
     stanza = stanza,
     recoveryWindowDays = recoveryWindowDays,
     status = null,
-    backups = emptyList(),
+    backupCount = 0,
     error = true,
 )
 
@@ -192,6 +199,6 @@ fun pendingBackups(
     stanza = stanza,
     recoveryWindowDays = recoveryWindowDays,
     status = null,
-    backups = emptyList(),
+    backupCount = 0,
     error = false,
 )

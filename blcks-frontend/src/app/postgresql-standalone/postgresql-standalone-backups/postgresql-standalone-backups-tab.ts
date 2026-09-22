@@ -20,6 +20,7 @@ import { PostgresqlStandaloneBackups } from './postgresql-standalone-backups';
     [loading]="loading()"
     [loadError]="loadError()"
     [choice]="choice"
+    [serviceId]="serviceId()"
   />`,
 })
 export class PostgresqlStandaloneBackupsTab {
@@ -30,7 +31,7 @@ export class PostgresqlStandaloneBackupsTab {
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
 
-  private readonly serviceId = computed(() => this.store.service()?.id ?? null);
+  protected readonly serviceId = computed(() => this.store.service()?.id ?? null);
 
   /** The environments that answered are the ones to pick between; the endpoint gives one each. */
   protected readonly choice = new ServiceEnvironmentChoice();

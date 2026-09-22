@@ -15,6 +15,7 @@ import de.solidblocks.ssh.HostVerification
 import de.solidblocks.ssh.SSHClient
 import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Component
 import java.time.Instant
@@ -48,12 +49,24 @@ class PgbackrestInfo(
      * console reports as a fault is the caller's decision, because only it knows whether the first
      * rollout of the deployment is complete; see `PgbackrestReadResult.toBackupsResponse`.
      *
-     * Cached for a minute per deployment, because the repository belongs to one instance in one
-     * environment. Otherwise a service running in several environments would cost one ssh session
-     * per environment per render; see [CacheConfiguration.POSTGRESQL_BACKUPS].
+     * Cached per deployment, because the repository belongs to one instance in one environment.
+     * Otherwise a service running in several environments would cost one ssh session per
+     * environment per render, and every page of the list one more; see
+     * [CacheConfiguration.POSTGRESQL_BACKUPS].
      */
     @Cacheable(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
     fun read(deployment: DeploymentEntity): PgbackrestReadResult = readNow(deployment)
+
+    /**
+     * Drops what was kept for [deployment], so the next [read] asks the server again.
+     *
+     * What the refresh of the console's backups tab calls. The entry outlives a backup by up to
+     * its lifetime, and a reader who just took one has no other way to hurry it.
+     */
+    @CacheEvict(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
+    fun forget(deployment: DeploymentEntity) {
+        // the annotation does the work
+    }
 
     /**
      * [read] without the cache: the answer as the server gives it now. For a decision that must

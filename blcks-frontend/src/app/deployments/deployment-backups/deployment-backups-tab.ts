@@ -22,6 +22,7 @@ import { DeploymentStore } from '../deployment-store';
     [loading]="loading()"
     [loadError]="loadError()"
     [choice]="choice"
+    [serviceId]="serviceId()"
   />`,
 })
 export class DeploymentBackupsTab {
@@ -32,7 +33,7 @@ export class DeploymentBackupsTab {
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
 
-  private readonly serviceId = computed(() => this.store.deployment.value()?.service.id ?? null);
+  protected readonly serviceId = computed(() => this.store.deployment.value()?.service.id ?? null);
 
   private readonly environmentId = computed(
     () => this.store.deployment.value()?.environment.id ?? null,
