@@ -45,9 +45,9 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * The storage layout as one overview - see doc/architecture/STORAGE.md. Every path the system writes to is
- * built by the functions exercised here, so a layout change that was not meant shows up as a
- * failure rather than as bytes appearing somewhere new.
+ * The storage layout as one overview. Every path the system writes to is built by the functions
+ * exercised here, thus a layout change that was not meant shows up as a failure rather than as
+ * bytes appearing somewhere new.
  */
 class StoragePathTest {
     @Test

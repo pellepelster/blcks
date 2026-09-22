@@ -28,7 +28,7 @@ enum class VectorFileFormat {
  * for example. They arrive as finished absolute patterns.
  *
  * [dataDir] is where the shipper keeps how far it got. It arrives finished, from `ModelConstants`:
- * the role must not join ids into a path of its own - see doc/architecture/STORAGE.md.
+ * the role must not join ids into a path of its own.
  */
 data class VectorServiceRole(
     val units: List<String>,

@@ -10,12 +10,12 @@ import java.time.Duration
 
 /**
  * The controller's local caches, built with Caffeine: one process holds them, a restart loses them,
- * and nothing outside the jvm reads them (see doc/architecture/CODE.md).
+ * and nothing outside the jvm reads them.
  *
- * Every cache is declared here rather than at the call site, with what a reader of
- * `@Cacheable("...")` cannot see there: how long an entry is worth answering with, and how many are
- * kept. A name not declared here is a typo rather than a cache with unstated behaviour, which is
- * why [SimpleCacheManager] is used and not `CaffeineCacheManager`.
+ * Every cache is declared here, not at the call site, with what `@Cacheable("...")` does not show:
+ * how long an entry is worth answering with, and how many are kept. A name not declared here is a
+ * typo rather than a cache with unstated behaviour, thus [SimpleCacheManager] and not
+ * `CaffeineCacheManager`.
  */
 @Configuration
 @EnableCaching

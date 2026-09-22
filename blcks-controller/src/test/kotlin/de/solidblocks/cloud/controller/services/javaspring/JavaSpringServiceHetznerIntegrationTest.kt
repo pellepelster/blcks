@@ -223,9 +223,9 @@ class JavaSpringServiceHetznerIntegrationTest
          * all three named the same.
          *
          * The volume is the reason this is not just a server delete: it outlives the machine by
-         * design (see doc/architecture/STORAGE.md), it is made with delete protection on, and a
-         * volume nothing removes is one the account keeps paying for. The protection comes off
-         * first, because a protected volume refuses the delete.
+         * design, it is made with delete protection on, and a volume nothing removes is one the
+         * account keeps paying for. The protection comes off first, because a protected volume
+         * refuses the delete.
          */
         override fun destroyMachine(name: String) {
             runBlocking {

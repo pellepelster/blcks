@@ -70,8 +70,8 @@ class CaddyProxyManager(
     private val accessLogFile: String,
     /**
      * Directory the platform's own static files are served from, as seen *inside Caddy*. The
-     * `blcks_static` ansible role fills it and mounts it at the same path, so the default is what
-     * a deployed environment serves (see doc/architecture/STORAGE.md).
+     * `blcks_static` ansible role fills it and mounts it at the same path, thus the default is
+     * what a deployed environment serves.
      */
     @Value("\${solidblocks.static-dir:/storage/volume/data/static}")
     private val staticDir: String,

@@ -161,9 +161,8 @@ object ModelConstants {
 
     // --- storage paths ---
     //
-    // The only place a storage path is assembled, so two halves cannot drift onto different data.
+    // The only place a storage path is assembled, thus two halves cannot drift onto different data.
     // Directory names come from StorageConstants, which the blob store renders addresses with.
-    // See doc/architecture/STORAGE.md.
 
     /**
      * Mount point of a storage type: `/storage/<type>`. Rendered in `StorageConstants`, which the
