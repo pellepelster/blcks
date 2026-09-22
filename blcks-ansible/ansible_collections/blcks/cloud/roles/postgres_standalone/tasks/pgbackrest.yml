@@ -131,13 +131,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: &postgres_standalone_pgbackrest_backups
-    - type: full
-      on_calendar: "{{ postgres_standalone_pgbackrest_full_on_calendar }}"
-    - type: diff
-      on_calendar: "{{ postgres_standalone_pgbackrest_diff_on_calendar }}"
-    - type: incr
-      on_calendar: "{{ postgres_standalone_pgbackrest_incr_on_calendar }}"
+  loop: "{{ postgres_standalone_pgbackrest_timers }}"
 
 - name: Install the pgBackRest backup timers for {{ postgres_standalone_instance_id }}
   ansible.builtin.template:
@@ -146,7 +140,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: *postgres_standalone_pgbackrest_backups
+  loop: "{{ postgres_standalone_pgbackrest_timers }}"
 
 - name: Enable and start the pgBackRest backup timers for {{ postgres_standalone_instance_id }}
   ansible.builtin.systemd:
@@ -154,11 +148,52 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: *postgres_standalone_pgbackrest_backups
+  loop: "{{ postgres_standalone_pgbackrest_timers }}"
+
+# A backup type that was installed before and is not wanted now keeps firing until
+# its timer is stopped, so switching one off has to reach the machine rather than
+# only the list above. Looked for on disk rather than stopped blindly, because an
+# instance that never took a type has no unit for systemd to stop.
+- name: Find the pgBackRest units {{ postgres_standalone_instance_id }} no longer takes
+  ansible.builtin.find:
+    paths: /etc/systemd/system
+    patterns: >-
+      {{ postgres_standalone_pgbackrest_unwanted_backups
+         | product(['timer', 'service'])
+         | map('join', '.')
+         | map('regex_replace', '^', 'pgbackrest-' ~ postgres_standalone_instance_id ~ '-')
+         | list }}
+    file_type: file
+  register: postgres_standalone_pgbackrest_unwanted_units
+
+# Stopping the timer leaves a backup that is already running alone; it holds the
+# repository lock and finishes.
+- name: Stop the pgBackRest backup timers {{ postgres_standalone_instance_id }} no longer takes
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: >-
+    {{ postgres_standalone_pgbackrest_unwanted_units.files
+       | map(attribute='path') | map('basename') | select('search', '[.]timer$') | list }}
+
+- name: Remove the pgBackRest units {{ postgres_standalone_instance_id }} no longer takes
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ postgres_standalone_pgbackrest_unwanted_units.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: postgres_standalone_pgbackrest_removed_units
+
+- name: Let systemd forget the pgBackRest units {{ postgres_standalone_instance_id }} no longer takes
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: postgres_standalone_pgbackrest_removed_units is changed
 
 # pgBackRest applies retention with "expire", and runs it only at the end of a
 # successful backup. A lowered retention would therefore not take effect until the
-# next timer fires, which is a week away for a weekly full backup. Run it here so
+# next timer fires, which is a day away for a daily full backup. Run it here so
 # the retention this run configured is the retention the repository holds.
 #
 # Only when the stanza configuration actually changed, so a converged instance

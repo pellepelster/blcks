@@ -2,6 +2,7 @@ package de.solidblocks.cloud.ansible.roles
 
 import de.solidblocks.base.schedule.Schedule
 import io.kotest.matchers.maps.shouldContain
+import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
@@ -37,13 +38,36 @@ class ScheduledRoleVarsTest {
     }
 
     @Test
-    fun `pgbackrest backs up fully by week, differentially by day and incrementally by hour`() {
+    fun `pgbackrest backs up fully by day and incrementally by hour`() {
         val vars = PostgresStandaloneRole(id = "db", baseDataDir = "/data", password = "pw", pgbackrest = pgbackrest()).vars
 
-        vars shouldContain ("postgres_standalone_pgbackrest_full_on_calendar" to "Sun *-*-* 02:00:00 UTC")
-        // the three are offset from one another: they share the lock of the repository
-        vars shouldContain ("postgres_standalone_pgbackrest_diff_on_calendar" to "*-*-* 04:00:00 UTC")
+        vars shouldContain ("postgres_standalone_pgbackrest_full_on_calendar" to "*-*-* 02:00:00 UTC")
+        // the two are offset from one another: they share the lock of the repository
         vars shouldContain ("postgres_standalone_pgbackrest_incr_on_calendar" to "*-*-* *:30:00 UTC")
+    }
+
+    /**
+     * A differential shortens the chain between two full backups, and a daily full backup leaves
+     * at most a day of incrementals to replay. The role is told so rather than being left to read
+     * a schedule that means nothing.
+     */
+    @Test
+    fun `pgbackrest takes no differential backup unless it is asked for one`() {
+        val vars = PostgresStandaloneRole(id = "db", baseDataDir = "/data", password = "pw", pgbackrest = pgbackrest()).vars
+
+        vars shouldContain ("postgres_standalone_pgbackrest_diff_enabled" to "false")
+        vars shouldNotContainKey "postgres_standalone_pgbackrest_diff_on_calendar"
+        // the count is given either way, so what the role renders does not depend on the flag
+        vars shouldContainKey "postgres_standalone_pgbackrest_retention_diff"
+    }
+
+    @Test
+    fun `pgbackrest takes a differential backup when it is given a schedule`() {
+        val backups = pgbackrest().copy(diffSchedule = Schedule.Daily(LocalTime.of(4, 0)))
+        val vars = PostgresStandaloneRole(id = "db", baseDataDir = "/data", password = "pw", pgbackrest = backups).vars
+
+        vars shouldContain ("postgres_standalone_pgbackrest_diff_enabled" to "true")
+        vars shouldContain ("postgres_standalone_pgbackrest_diff_on_calendar" to "*-*-* 04:00:00 UTC")
     }
 
     @Test

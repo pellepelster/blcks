@@ -2,7 +2,6 @@ package de.solidblocks.cloud.ansible.roles
 
 import de.solidblocks.base.schedule.Schedule
 import de.solidblocks.pki.CertificateWithKey
-import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlin.math.ceil
 import kotlin.math.min
@@ -53,7 +52,7 @@ data class PgbackrestRetention(
     fun archiveCount(fullSchedule: Schedule): Int = fullCount(fullSchedule)
 
     /**
-     * Differential backups to keep.
+     * Differential backups to keep, for an instance that takes them at all.
      *
      * Differentials do not set the window, they shorten a restore inside it: a point the retained
      * differentials no longer cover is still reachable from an older full backup plus WAL, which
@@ -61,6 +60,9 @@ data class PgbackrestRetention(
      * taken late in a full backup's interval approaches the size of a full one, and paying for a
      * month of those to save replay time on the oldest day of the window is not a trade worth
      * making.
+     *
+     * Given to the role whether or not it takes differentials, so the rendered configuration does
+     * not depend on a count pgBackRest never reads when there is no differential to expire.
      */
     fun diffCount(): Int = min(recoveryWindowDays + 1, MAX_DIFF_COUNT)
 
@@ -105,16 +107,22 @@ data class PgbackrestS3Config(
     /** How far back a restore may reach. The counts the role is given are derived from it. */
     val retention: PgbackrestRetention = PgbackrestRetention(),
     /**
-     * When the full backup runs. Weekly, because [retention] is measured in retained full backups
-     * and a month of daily ones is a month of whole copies of the cluster. The early morning of a
-     * quiet day keeps it away from the busy hours.
+     * When the full backup runs. Daily, so that what a restore replays on top of a full backup is
+     * at most a day of incrementals. The early morning keeps it away from the busy hours.
+     *
+     * [retention] is measured in retained full backups, so a daily one makes a window of N days
+     * cost N+1 whole copies of the cluster. That is the price of the short replay.
      */
-    val fullSchedule: Schedule = Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(2, 0)),
+    val fullSchedule: Schedule = Schedule.Daily(LocalTime.of(2, 0)),
     /**
-     * When the differential backup runs. Offset from the full backup, because the two share the
-     * repository lock.
+     * When the differential backup runs, or null to take none.
+     *
+     * Null by default: a differential shortens the chain between two full backups, and with a
+     * daily [fullSchedule] that chain is at most a day of incrementals, which a differential in
+     * the middle of the day barely shortens. Set a schedule to take them, offset from the full
+     * backup, because the two share the repository lock.
      */
-    val diffSchedule: Schedule = Schedule.Daily(LocalTime.of(4, 0)),
+    val diffSchedule: Schedule? = null,
     /**
      * When the incremental backup runs. Offset from the other two, because all three share the
      * repository lock.
@@ -225,7 +233,8 @@ data class PostgresStandaloneRole(
                 put("postgres_standalone_pgbackrest_retention_archive", "${it.retention.archiveCount(it.fullSchedule)}")
                 put("postgres_standalone_pgbackrest_retention_diff", "${it.retention.diffCount()}")
                 put("postgres_standalone_pgbackrest_full_on_calendar", it.fullSchedule.onCalendar())
-                put("postgres_standalone_pgbackrest_diff_on_calendar", it.diffSchedule.onCalendar())
+                put("postgres_standalone_pgbackrest_diff_enabled", "${it.diffSchedule != null}")
+                it.diffSchedule?.let { schedule -> put("postgres_standalone_pgbackrest_diff_on_calendar", schedule.onCalendar()) }
                 put("postgres_standalone_pgbackrest_incr_on_calendar", it.incrSchedule.onCalendar())
             }
         }

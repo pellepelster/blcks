@@ -236,24 +236,36 @@ argument_specs:
         type: int
         default: 8
         description: >-
-          Number of differential backups to retain. Differentials only shorten a
-          restore: a point they no longer cover is still reachable from an older
-          full backup plus WAL, which simply replays more. Kept low because a
-          differential taken late in a full backup's interval approaches the size
-          of a full one.
+          Number of differential backups to retain, when they are taken at all.
+          Differentials only shorten a restore: a point they no longer cover is
+          still reachable from an older full backup plus WAL, which simply
+          replays more. Kept low because a differential taken late in a full
+          backup's interval approaches the size of a full one.
+      postgres_standalone_pgbackrest_diff_enabled:
+        type: bool
+        default: false
+        description: >-
+          Whether a differential backup is taken. Off by default, because a
+          differential shortens the chain between two full backups and the full
+          backup is daily: a restore replays at most a day of incrementals, which
+          a differential in the middle of that day barely shortens. True installs
+          the timer; false stops and removes it, so an instance that took
+          differentials before stops taking them at the next rollout.
       postgres_standalone_pgbackrest_full_on_calendar:
         type: str
-        default: "Sun *-*-* 02:00:00 UTC"
+        default: "*-*-* 02:00:00 UTC"
         description: >-
-          systemd OnCalendar expression for the full backup timer. Weekly by
-          default: a recovery window is measured in retained full backups, and a
-          month of daily full backups is a month of whole copies of the cluster.
-          Name the zone, or the timer follows the local time of the machine.
+          systemd OnCalendar expression for the full backup timer. Daily by
+          default, which is what makes a differential unnecessary. A recovery
+          window is measured in retained full backups, so a window of N days
+          keeps N+1 whole copies of the cluster. Name the zone, or the timer
+          follows the local time of the machine.
       postgres_standalone_pgbackrest_diff_on_calendar:
         type: str
         default: "*-*-* 04:00:00 UTC"
         description: >-
-          systemd OnCalendar expression for the differential backup timer. Kept
+          systemd OnCalendar expression for the differential backup timer, used
+          only when postgres_standalone_pgbackrest_diff_enabled is true. Kept
           away from the full backup's moment, because the two share the
           repository lock. Name the zone, or the timer follows the local time of
           the machine.

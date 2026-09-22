@@ -17,3 +17,17 @@
 # repository holds one digest per passphrase it was ever encrypted with - a few dozen at most.
 postgres_standalone_pgbackrest_repo_key_id: >-
   {{ ((postgres_standalone_instance_id ~ ':' ~ postgres_standalone_pgbackrest_cipher_pass) | hash('sha256'))[:12] }}
+
+# The backup types this instance takes, as the timer tasks loop over them. A differential is taken
+# only when it is asked for; see postgres_standalone_pgbackrest_diff_enabled.
+postgres_standalone_pgbackrest_timers: >-
+  {{ [{'type': 'full', 'on_calendar': postgres_standalone_pgbackrest_full_on_calendar}]
+     + ([{'type': 'diff', 'on_calendar': postgres_standalone_pgbackrest_diff_on_calendar}]
+        if postgres_standalone_pgbackrest_diff_enabled | bool else [])
+     + [{'type': 'incr', 'on_calendar': postgres_standalone_pgbackrest_incr_on_calendar}] }}
+
+# The backup types this instance does not take. A run that switched one off finds its timer here
+# and removes it, so the machine stops taking a backup the configuration no longer asks for.
+postgres_standalone_pgbackrest_unwanted_backups: >-
+  {{ ['full', 'diff', 'incr']
+     | difference(postgres_standalone_pgbackrest_timers | map(attribute='type') | list) }}

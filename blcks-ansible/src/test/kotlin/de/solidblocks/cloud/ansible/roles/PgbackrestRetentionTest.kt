@@ -7,6 +7,8 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
 import java.time.LocalTime
+import kotlin.time.DurationUnit
+import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual as shouldBeAtLeastDays
 
 /**
  * That a recovery window becomes the pgBackRest counts that deliver it.
@@ -43,6 +45,27 @@ class PgbackrestRetentionTest {
     @Test
     fun `a month of window is six weekly full backups`() {
         PgbackrestRetention(30).fullCount(weekly) shouldBe 6
+    }
+
+    /**
+     * The window is what a tenant chooses, and the counts are derived from it and from the full
+     * backup schedule, so the schedule an instance gets by default has to hold the promise on its
+     * own. This is what a change of that default is checked against.
+     */
+    @Test
+    fun `the default schedule reaches back over the whole window`() {
+        val defaultFull =
+            PgbackrestS3Config(bucket = "b", key = "k", keySecret = "s", cipherPass = "p").fullSchedule
+
+        (PgbackrestRetention.MIN_RECOVERY_WINDOW_DAYS..PgbackrestRetention.MAX_RECOVERY_WINDOW_DAYS).forEach { window ->
+            val retention = PgbackrestRetention(window)
+            val intervalDays = defaultFull.interval.toDouble(DurationUnit.DAYS)
+            val oldestFullAgeDays = (retention.fullCount(defaultFull) - 1) * intervalDays
+
+            oldestFullAgeDays shouldBeAtLeastDays window.toDouble()
+            // and the WAL that makes the span between them reachable is kept for every one of them
+            retention.archiveCount(defaultFull) shouldBe retention.fullCount(defaultFull)
+        }
     }
 
     /** Same window, shorter interval, so more full backups are needed to reach back that far. */
