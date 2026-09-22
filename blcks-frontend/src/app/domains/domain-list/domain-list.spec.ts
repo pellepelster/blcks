@@ -41,6 +41,7 @@ describe('DomainList', () => {
           status: 'ok',
           statusTone: 'ok',
           health: 'healthy',
+          verified: '2026-08-09T12:00:00Z',
           created: '2026-08-09T10:00:00Z',
         },
         {
@@ -56,8 +57,14 @@ describe('DomainList', () => {
     );
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('other.example.org');
+    // a domain is pending until the account proves the name
+    const verification = el.querySelectorAll('.verification-cell');
+    expect(verification[0].textContent).toContain('Verified');
+    expect(verification[1].textContent).toContain('Pending');
     // The subtitle explains what domains are for; it does not count the rows.
-    expect(el.querySelector('.page-subtitle')?.textContent).toContain('Here you connect your own domains');
+    expect(el.querySelector('.page-subtitle')?.textContent).toContain(
+      'Here you connect your own domains',
+    );
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('ok');
     expect(el.textContent).toContain('healthy');
   });

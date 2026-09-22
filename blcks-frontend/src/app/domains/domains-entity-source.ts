@@ -12,8 +12,9 @@ import { WHOLE_LIST_PAGE_SIZE } from '../shared/paged-list/paged-list';
 
 /**
  * Entity source backing `entitylist` options with `entity: "domains"` (e.g. the
- * pages editor's domain picker): the tenant's domains, ids as values and names
- * as labels. Registered in blcks.config.ts via `provideEntitySource`.
+ * pages editor's domain picker): the tenant's verified domains, ids as values and
+ * names as labels. A pending domain is left out, because the backend refuses to
+ * connect one. Registered in blcks.config.ts via `provideEntitySource`.
  */
 @Injectable({ providedIn: 'root' })
 export class DomainsEntitySource implements EntitySource {
@@ -23,7 +24,9 @@ export class DomainsEntitySource implements EntitySource {
     // A picker over the whole list rather than a paged one, so it asks for the largest page the
     // backend serves. A tenant past that many domains picks out of the first page.
     return entityChoices(
-      this.domainsService.listDomains(0, WHOLE_LIST_PAGE_SIZE).pipe(map((page) => page.items)),
+      this.domainsService
+        .listDomains(0, WHOLE_LIST_PAGE_SIZE)
+        .pipe(map((page) => page.items.filter((domain) => !!domain.verified))),
     );
   }
 }

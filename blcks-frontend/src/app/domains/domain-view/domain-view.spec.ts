@@ -69,8 +69,27 @@ describe('DomainView', () => {
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/domains/1/verify'))
       .flush({
         entries: [
-          { type: 'A', expectedValue: '192.0.2.1', health: 'MISSING', actualValues: [] },
-          { type: 'AAAA', expectedValue: '2001:db8::1', health: 'MISSING', actualValues: [] },
+          {
+            type: 'TXT',
+            name: '_blcks-verification.example.com',
+            expectedValue: 'blcks-verification=0123',
+            health: 'MISSING',
+            actualValues: [],
+          },
+          {
+            type: 'A',
+            name: 'example.com',
+            expectedValue: '192.0.2.1',
+            health: 'MISSING',
+            actualValues: [],
+          },
+          {
+            type: 'AAAA',
+            name: 'example.com',
+            expectedValue: '2001:db8::1',
+            health: 'MISSING',
+            actualValues: [],
+          },
         ],
       });
     harness.detectChanges();
@@ -79,9 +98,12 @@ describe('DomainView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('Verify');
+    expect(el.textContent).toContain('blcks-verification=0123');
     expect(el.textContent).toContain('192.0.2.1');
     expect(el.textContent).toContain('2001:db8::1');
-    expect(el.querySelector('.status-text-failed')?.textContent).toContain('missing');
+    // the domain is pending, and its records are missing
+    expect(el.querySelector('.verification-state')?.textContent).toContain('Pending');
+    expect(el.querySelector('tbody .status-text-failed')?.textContent).toContain('missing');
   });
 
   it('shows an error state when the domain request fails', async () => {

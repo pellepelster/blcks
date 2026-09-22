@@ -2414,3 +2414,50 @@ databaseChangeLog:
             sql: >-
               UPDATE entity_status SET status = 'idle'
               WHERE status = 'ok' AND entity IN (SELECT id FROM environments)
+
+  # A domain is claimed for a tenant only once the tenant has proven control of its zone: it
+  # publishes `verification_token` in a TXT record, and `verified` is set when blcks reads it back.
+  # Until then the row is pending: not routed, not assignable, and no bar to another tenant
+  # registering the same name. Two rules follow, and two indexes hold them: a tenant registers a
+  # name once (idx_domains_name_tenant), and one tenant at most holds a name verified
+  # (idx_domains_name_verified, partial). The global idx_domains_name goes, because a pending row
+  # must not block the owner of the name.
+  #
+  # Every row from before this changeset is left pending, with a fresh token: nothing here can tell
+  # which of them the tenant controls. Each has to be verified once more before it is routed again.
+  - changeSet:
+      id: domains-verification
+      author: pelle
+      changes:
+        - addColumn:
+            tableName: domains
+            columns:
+              - column:
+                  name: verified
+                  type: timestamptz
+              - column:
+                  name: verification_token
+                  type: varchar(64)
+                  # volatile, so postgres evaluates it once per existing row
+                  defaultValueComputed: replace(gen_random_uuid()::text, '-', '')
+                  constraints:
+                    nullable: false
+        - dropDefaultValue:
+            tableName: domains
+            columnName: verification_token
+        - dropIndex:
+            indexName: idx_domains_name
+            tableName: domains
+        - createIndex:
+            columns:
+              - column:
+                  name: name
+              - column:
+                  name: tenant
+            indexName: idx_domains_name_tenant
+            tableName: domains
+            unique: true
+        - sql:
+            sql: >-
+              CREATE UNIQUE INDEX idx_domains_name_verified
+              ON domains (name) WHERE verified IS NOT NULL

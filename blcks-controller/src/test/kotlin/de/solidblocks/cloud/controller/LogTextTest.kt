@@ -970,6 +970,8 @@ class LogTextTest {
                 assignment = null,
                 health = HEALTH,
                 status = StatusEntity(StatusId(ID), ID, DomainStatus.ok, TIMESTAMP),
+                verified = TIMESTAMP,
+                verificationToken = "0123456789abcdef0123456789abcdef",
                 created = TIMESTAMP,
                 updated = null,
             )

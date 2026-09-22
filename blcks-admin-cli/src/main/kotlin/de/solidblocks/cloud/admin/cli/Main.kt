@@ -9,6 +9,8 @@ import de.solidblocks.cloud.admin.cli.admin.AdminCommand
 import de.solidblocks.cloud.admin.cli.admin.AdminWhoamiCommand
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ClientException
 import de.solidblocks.cloud.admin.cli.api.infrastructure.ServerException
+import de.solidblocks.cloud.admin.cli.domain.DomainCommand
+import de.solidblocks.cloud.admin.cli.domain.DomainVerifyCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateAwsCommand
 import de.solidblocks.cloud.admin.cli.provider.ProviderCreateCommand
@@ -79,6 +81,7 @@ fun main(args: Array<String>) =
             LogoutCommand(),
             AdminCommand().subcommands(AdminWhoamiCommand()),
             TenantCommand().subcommands(TenantRegisterCommand(), TenantListCommand(), TenantDeleteCommand()),
+            DomainCommand().subcommands(DomainVerifyCommand()),
             ProviderCommand().subcommands(
                 ProviderCreateCommand(),
                 ProviderCreateAwsCommand(),

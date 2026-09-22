@@ -1061,4 +1061,34 @@ class CaddyProxyManagerTest {
         verify(domainService, times(1)).listAssigned(anyArg())
         verify(deploymentService, times(1)).listActive(anyArg())
     }
+
+    /**
+     * PagesService refuses to assign a pending domain; this is the backstop for a row assigned
+     * before verification existed. Nothing proves its tenant controls the name, so it gets no
+     * route and no certificate, and the environment it alone would have reached is not listed.
+     */
+    @Test
+    fun `pages leaves a pending domain out`() {
+        val acme = TestEntities.TENANT
+        val production = environment(acme, "production", "environment-acme-production-rid", default = true)
+        val staging = environment(acme, "staging", "environment-acme-staging-rid", default = false)
+        val website = pageService(acme, "website", "service-website-rid")
+
+        `when`(tenantService.list(anyArg())).thenReturn(listOf(acme))
+        `when`(environmentService.listActive(anyArg())).thenReturn(listOf(production, staging))
+        `when`(serviceService.listByType(anyArg(), anyArg())).thenReturn(listOf(website))
+        `when`(domainService.listAssigned(anyArg())).thenReturn(
+            listOf(
+                domain(website, production, "www.example.org"),
+                domain(website, production, "pending.example.org").copy(verified = null),
+                domain(website, staging, "staging.example.org").copy(verified = null),
+            ),
+        )
+        `when`(deploymentService.listActive(anyArg())).thenReturn(emptyList())
+
+        val pages = manager.pages()
+
+        pages.map { it.environmentName } shouldBe listOf("production")
+        pages.single().domains shouldBe listOf("www.example.org")
+    }
 }

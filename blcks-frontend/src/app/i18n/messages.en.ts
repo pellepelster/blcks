@@ -656,6 +656,7 @@ export const en = {
           summary: 'The DNS records the domain needs, and whether your DNS provider has them.',
           body: [
             'Create each record exactly as shown. A record is OK when it matches, MISSING when there is none, and MISMATCH when it points elsewhere.',
+            'The TXT record proves that the domain is yours. Create it, then verify the domain. A domain is pending until then and cannot be connected to a page.',
           ],
           terms: ['domain', 'health'],
         }),
@@ -687,12 +688,23 @@ export const en = {
     configuration: {
       immutable: 'The domain name cannot be changed later.',
     },
+    verification: {
+      column: 'Verified',
+      verified: 'Verified',
+      pending: 'Pending',
+    },
     verify: {
       errorText: 'Could not load the verification state.',
       title: 'Verification',
-      hint: 'Create these DNS records for the domain. Solidblocks checks them again regularly.',
+      hint: 'Create these DNS records for the domain. The TXT record proves that the domain is yours. Solidblocks checks the address records again regularly.',
+      record: 'Record',
       found: 'Found',
       copyLabel: 'the {type} record value',
+      action: 'Verify now',
+      verifying: 'Verifying...',
+      verifiedAt: 'Verified on',
+      pendingHint: 'Create the TXT record, then verify the domain.',
+      failed: 'Could not verify the domain.',
     },
   },
   javaSpring: {

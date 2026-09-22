@@ -67,6 +67,8 @@ class PagesE2ETest {
 
             createPage(page, pageName)
             createDomain(page, domain)
+            // only a verified domain can be connected, and a journey cannot set the TXT record
+            AdminApi().verifyDomain(tenant, domain)
 
             val pageId = openPage(page, pageName)
             connectDomain(page, pageId, domain)

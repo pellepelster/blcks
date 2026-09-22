@@ -3,6 +3,7 @@ package de.solidblocks.cloud.controller.services.pages
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.solidblocks.base.ErrorCodes
 import de.solidblocks.base.SolidblocksBaseConfiguration
+import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.backend.caddy.CaddyProxyManager
 import de.solidblocks.cloud.backend.deployment.DeploymentService
@@ -82,6 +83,12 @@ class PagesControllerTest
                 ),
                 environmentStatusService,
             )
+
+        /** A domain the tenant has proven, which is the only kind a page can serve. */
+        private fun verifiedDomain(
+            tenant: TenantId,
+            name: String,
+        ) = domainService.verifyAsAdmin(domainService.create(tenant, name, adminPermissions()).id, adminPermissions())!!
 
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
@@ -267,7 +274,7 @@ class PagesControllerTest
         fun `update assigns the posted domains and answers with them`() {
             val tenant = provisionTenant()
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
-            val domain = domainService.create(tenant.id, "posted.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "posted.example.com")
             val page = serviceService.create(tenant.id, "pages", "connect", emptyMap(), tenant.permissions)
 
             val response =
@@ -293,7 +300,7 @@ class PagesControllerTest
         fun `update with an empty domain list unassigns the page's domains`() {
             val tenant = provisionTenant()
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
-            val domain = domainService.create(tenant.id, "dropped.example.com", adminPermissions())
+            val domain = verifiedDomain(tenant.id, "dropped.example.com")
             val page = serviceService.create(tenant.id, "pages", "disconnect", emptyMap(), tenant.permissions)
             controller.update(
                 tenantPrincipal(tenant),

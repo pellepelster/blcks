@@ -38,18 +38,28 @@ No path was found that lets a tenant read or write the data of another tenant.
 
 ## Needs a fix
 
-- **S1 - A domain is registered and routed without proof of ownership.** `POST /domains` accepts
-  each FQDN that is not below the root domain and makes it unique across all tenants
-  (`DomainService.create`, `backend/domain/DomainService.kt:52-81`). `PagesService.validateOnUpdate`
-  (`controller/services/pages/PagesService.kt:130-195`) checks that the domain belongs to the
-  tenant, but not that its DNS points here. `DnsValidator` serves only the informational
-  `GET /domains/{id}/verify`. Effects: a tenant can register a domain that another tenant owns, and
-  the owner gets `NAME_TAKEN` until the first tenant deletes it. If the owner already points the DNS
-  at the platform, the page of the first tenant is served on that host, and caddy gets a certificate
-  for it. `NAME_TAKEN` also tells a caller which domains exist on the platform.
-  **Fix:** give a domain a `pending` and a `verified` state. Let the check that `/verify` already
-  makes move it to `verified`. Route a domain, and let it block other tenants, only when it is
-  `verified`.
+No open finding.
+
+## Fixed
+
+- **S1 - A domain is registered and routed without proof of ownership.** `POST /domains` accepted
+  each FQDN that is not below the root domain and made it unique across all tenants.
+  `PagesService.validateOnUpdate` checked that the domain belongs to the tenant, but not that the
+  tenant controls the name. `DnsValidator` served only the informational `GET /domains/{id}/verify`.
+  Effects: a tenant could register a domain that another tenant owns, and the owner got
+  `NAME_TAKEN` until the first tenant deleted it. If the owner already pointed the DNS at the
+  platform, the page of the first tenant was served on that host, and caddy got a certificate for
+  it. `NAME_TAKEN` also told a caller which domains exist on the platform.
+  **Fix:** a domain is `pending` from its create and `verified` once `POST /domains/{id}/verify`
+  finds the domain's verification record, a TXT record on `_blcks-verification.<domain>` that
+  carries a token blcks drew for that domain (`DomainVerification`). The address records were
+  not used as the proof, because the owner may point the name here before another tenant
+  registers it; only the zone's owner can publish the TXT record. A name is verified for one
+  tenant at most (`idx_domains_name_verified`), a pending row blocks nobody, `PagesService`
+  refuses a pending domain with `DOMAIN_NOT_VERIFIED`, and `CaddyProxyManager` routes verified
+  domains only. `NAME_TAKEN` now names only verified domains, which are public through the
+  page served on them. The platform admin marks a domain verified without the record through
+  `POST /admin/tenants/{tenant}/domains/{domain}/verify`, for the rows from before the fix.
 
 ## Accepted
 

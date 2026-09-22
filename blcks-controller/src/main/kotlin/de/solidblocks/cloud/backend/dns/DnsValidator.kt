@@ -2,37 +2,53 @@ package de.solidblocks.cloud.backend.dns
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
+import org.xbill.DNS.Lookup
+import org.xbill.DNS.TXTRecord
+import org.xbill.DNS.TextParseException
+import org.xbill.DNS.Type
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
 
-enum class DnsRecordType { A, AAAA }
+enum class DnsRecordType { A, AAAA, TXT }
 
 enum class DnsCheckStatus {
-    /** A record of this type exists and carries the expected address. */
+    /** A record of this type exists and carries the expected value. */
     OK,
 
-    /** The domain has no record of this type at all. */
+    /** The name has no record of this type at all. */
     MISSING,
 
-    /** Records of this type exist, but none of them carries the expected address. */
+    /** Records of this type exist, but none of them carries the expected value. */
     MISMATCH,
 }
 
+/**
+ * One expected record and what the name holds instead. [name] is the record's own name: the
+ * domain for an address record, and a label below it for the verification TXT record.
+ */
 data class DnsRecordCheck(
     val type: DnsRecordType,
+    val name: String,
     val expectedValue: String,
     val status: DnsCheckStatus,
     val actualValues: List<String>,
 )
 
+/** A TXT lookup that could not be answered: the resolver failed, or asked to try again. */
+class DnsLookupException(
+    message: String,
+) : RuntimeException(message)
+
 /**
- * Verifies where a domain points via the system resolver. The resolver is
- * injectable so tests can stub lookups without real DNS.
+ * Verifies where a domain points, and what it publishes, via the system resolver. Both lookups
+ * are injectable so tests can stub them without real DNS: [resolver] answers the address records
+ * of a name, [txtResolver] the strings of its TXT records.
  */
 @Component
 class DnsValidator(
     private val resolver: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
+    private val txtResolver: (String) -> List<String> = ::txtRecords,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -46,9 +62,33 @@ class DnsValidator(
         ipAddressesV6: List<String>,
     ): List<DnsRecordCheck> {
         val resolved = resolve(domain)
-        return checks(DnsRecordType.A, ipAddressesV4, resolved) +
-            checks(DnsRecordType.AAAA, ipAddressesV6, resolved)
+        return checks(domain, DnsRecordType.A, ipAddressesV4, resolved) +
+            checks(domain, DnsRecordType.AAAA, ipAddressesV6, resolved)
     }
+
+    /**
+     * Checks that [name] publishes [expectedValue] as one of its TXT strings. Compared whole, so a
+     * record that merely contains the value does not pass.
+     */
+    fun checkTxt(
+        name: String,
+        expectedValue: String,
+    ): DnsRecordCheck {
+        val actual = resolveTxt(name)
+        val status =
+            when {
+                actual.isEmpty() -> DnsCheckStatus.MISSING
+                expectedValue in actual -> DnsCheckStatus.OK
+                else -> DnsCheckStatus.MISMATCH
+            }
+        return DnsRecordCheck(DnsRecordType.TXT, name, expectedValue, status, actual)
+    }
+
+    /** Whether [name] publishes [expectedValue] as one of its TXT strings; see [checkTxt]. */
+    fun hasTxt(
+        name: String,
+        expectedValue: String,
+    ): Boolean = checkTxt(name, expectedValue).status == DnsCheckStatus.OK
 
     /**
      * Whether [domain] points at the expected addresses only: it has to resolve to at least one,
@@ -77,7 +117,17 @@ class DnsValidator(
             emptyList()
         }
 
+    /** A lookup that fails is read as no record: the tenant tries again once the resolver answers. */
+    private fun resolveTxt(name: String): List<String> =
+        try {
+            txtResolver(name).cleaned()
+        } catch (e: DnsLookupException) {
+            logger.info { "txt records of '$name' could not be read: ${e.message}" }
+            emptyList()
+        }
+
     private fun checks(
+        domain: String,
         type: DnsRecordType,
         expected: List<String>,
         resolved: List<InetAddress>,
@@ -92,7 +142,7 @@ class DnsValidator(
                     parsed != null && actual.any { it == parsed } -> DnsCheckStatus.OK
                     else -> DnsCheckStatus.MISMATCH
                 }
-            DnsRecordCheck(type, value, status, actual.map { it.hostAddress })
+            DnsRecordCheck(type, domain, value, status, actual.map { it.hostAddress })
         }
     }
 }
@@ -110,4 +160,30 @@ private fun parseLiteral(value: String): InetAddress? {
         return null
     }
     return runCatching { InetAddress.getByName(value) }.getOrNull()
+}
+
+/**
+ * The TXT records of [name] through dnsjava and the system resolver, one string per record: a
+ * record's character strings are joined, the way RFC 7208 reads them. [InetAddress] answers
+ * address records only, which is why this does not go through it. A name without such records
+ * answers an empty list; a resolver that fails or asks to try again raises [DnsLookupException].
+ */
+internal fun txtRecords(name: String): List<String> {
+    val lookup =
+        try {
+            Lookup(name, Type.TXT)
+        } catch (e: TextParseException) {
+            return emptyList()
+        }
+    lookup.run()
+
+    return when (lookup.result) {
+        Lookup.SUCCESSFUL ->
+            lookup.answers
+                .orEmpty()
+                .filterIsInstance<TXTRecord>()
+                .map { record -> record.strings.joinToString("") }
+        Lookup.HOST_NOT_FOUND, Lookup.TYPE_NOT_FOUND -> emptyList()
+        else -> throw DnsLookupException(lookup.errorString)
+    }
 }
