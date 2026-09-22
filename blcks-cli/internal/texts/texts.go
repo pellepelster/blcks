@@ -178,10 +178,14 @@ var EN = Texts{
 	Root: Root{
 		Command: Command{
 			Short: "Show, deploy and connect to the services of a Solidblocks account",
-			Long: "blcks-cli lets you work with Solidblocks managed services.\n\n" +
-				"Run `blcks-cli <command> --help` for what one command does, its flags and examples.\n\n" +
-				"What a command answers goes to stdout, and everything else to stderr, so any command can be piped into another.\n" +
-				"The exit code says what kind of thing went wrong:\n" +
+			Long: "blcks-cli lets you work with Solidblocks managed services.\n" +
+				"\n" +
+				"Run `blcks-cli <command> --help` for what one command does, its flags and\n" +
+				"examples.\n" +
+				"\n" +
+				"What a command answers goes to stdout, and everything else to stderr, so any\n" +
+				"command can be piped into another. The exit code says what kind of thing went\n" +
+				"wrong:\n" +
 				"  0  done, or a forward ended with ctrl-c\n" +
 				"  1  failed: the backend refused, the network, a file\n" +
 				"  2  usage: unknown command, flag or argument, or a bad --format or " + environment.Variable + "\n" +
@@ -206,23 +210,23 @@ var EN = Texts{
 	Auth: Auth{
 		Command: Command{
 			Short: "Authenticate blcks-cli to a Solidblocks instance.",
-			Long: "Authenticate blcks-cli to a Solidblocks instance.",
+			Long:  "Authenticate blcks-cli to a Solidblocks instance.",
 			Example: "  blcks-cli auth login\n" +
 				"  blcks-cli auth whoami --format json\n" +
 				"  blcks-cli auth logout",
 		},
 		Login: Command{
 			Short: "Log in to Solidblocks",
-			Long: "Authenticate blcks-cli to a Solidblocks instance.\n" +
-				"It answers nothing on stdout. Exit code 0 means there is a session now.\n" +
-				"Logging in again replaces the session; the connect credentials are kept.",
+			Long: "Authenticate blcks-cli to a Solidblocks instance. It answers nothing on\n" +
+				"stdout. Exit code 0 means there is a session now. Logging in again replaces\n" +
+				"the session; the connect credentials are kept.",
 			Example: "  blcks-cli auth login\n" +
 				"  BLCKS_ENV=test blcks-cli auth login",
 		},
 		Logout: Command{
 			Short: "End the current session",
-			Long: "Ends the current session. The connect credentials are kept, so connecting again after\n" +
-				"logging back in does not enroll a second device.\n" +
+			Long: "Ends the current session. The connect credentials are kept, so connecting\n" +
+				"again after logging back in does not enroll a second device.\n" +
 				"\n" +
 				"It answers nothing on stdout, and succeeds when there was no session to end.",
 			Example: "  blcks-cli auth logout\n" +
@@ -230,7 +234,8 @@ var EN = Texts{
 		},
 		Whoami: Command{
 			Short: "Show current login information",
-			Long: "Show current login information. If no session exists it fails with exit code 3.",
+			Long: "Show current login information. If no session exists it fails with exit code\n" +
+				"3.",
 			Example: "  blcks-cli auth whoami\n" +
 				"  blcks-cli auth whoami --format json\n" +
 				"  BLCKS_ENV=test blcks-cli auth whoami",
@@ -244,15 +249,14 @@ var EN = Texts{
 		Command: Command{
 			Short: "Forward a local port to a service port",
 			Long: "Forwards a local port to a managed service. <service> is the name of the\n" +
-				"service, as `services list` prints it. Tunnel can be canceled with ctrl-c, and then exits 0\n" +
-				"On the first run connection credentials are created in the\n" +
-				"configuration directory, and deployed to the server of\n" +
-				"the service.\n" +
+				"service, as `services list` prints it. Tunnel can be canceled with ctrl-c, and\n" +
+				"then exits 0 On the first run connection credentials are created in the\n" +
+				"configuration directory, and deployed to the server of the service.\n" +
 				"\n" +
 				"When free the service's port number is chosen or a random one if already\n" +
-				"taken, the parameter --local-port sets it to a specific port. --environment is needed only\n" +
-				"when the service runs in more than one, and --port only when the service\n" +
-				"exports more than one.",
+				"taken, the parameter --local-port sets it to a specific port. --environment is\n" +
+				"needed only when the service runs in more than one, and --port only when the\n" +
+				"service exports more than one.",
 			Example: "  blcks-cli connect postgres-1\n" +
 				"  blcks-cli connect postgres-1 --local-port 15432\n" +
 				"  blcks-cli connect app --environment staging --port metrics\n" +
@@ -267,23 +271,24 @@ var EN = Texts{
 	Deployments: Deployments{
 		Command: Command{
 			Short: "Shows the deployments of this account",
-			Long: "Shows the deployments of this account.",
+			Long:  "Shows the deployments of this account.",
 			Example: "  blcks-cli deployments list --active\n" +
 				"  blcks-cli deployments get --service-name app --environment default --format json",
 		},
 		List: Command{
 			Short: "List the deployments of this account",
-			Long: "Lists every deployment. Pass --active to show only the currently active deployments, and\n" +
-				"--service-name or --environment (or their --*-resource-id forms) to filter on\n" +
-				"service or on environment.",
+			Long: "Lists every deployment. Pass --active to show only the currently active\n" +
+				"deployments, and --service-name or --environment (or their --*-resource-id\n" +
+				"forms) to filter on service or on environment.",
 			Example: "  blcks-cli deployments list\n" +
 				"  blcks-cli deployments list --active --service-name app\n" +
 				"  blcks-cli deployments list --environment default --format json | jq -r '.[] | .resourceId'",
 		},
 		Get: Command{
 			Short: "Show one deployment",
-			Long: "Show one deployment. A deployment has no name, so it is referenced either by its\n" +
-				"resource id, or by the service and the environment that holds it.\n"
+			Long: "Show one deployment. A deployment has no name, so it is referenced either by\n" +
+				"its resource id, or by the service and the environment that holds it.\n" +
+				"",
 			Example: "  blcks-cli deployments get --service-name app --environment default\n" +
 				"  blcks-cli deployments get --service-name app --environment default --version 3\n" +
 				"  blcks-cli deployments get --resource-id d4n8r2w6y1jf --format json | jq -r .status",
@@ -301,7 +306,7 @@ var EN = Texts{
 	Domains: Domains{
 		Command: Command{
 			Short: "List the domains for this account",
-			Long: "List the configured domains.\n" +
+			Long:  "List the configured domains.",
 			Example: "  blcks-cli domains list\n" +
 				"  blcks-cli domains get --name example.com --format json",
 		},
@@ -322,7 +327,8 @@ var EN = Texts{
 	Environments: Environments{
 		Command: Command{
 			Short: "List the environments of this account",
-			Long: "List the environments of this account\n",
+			Long: "List the environments of this account\n" +
+				"",
 			Example: "  blcks-cli environments list\n" +
 				"  blcks-cli environments get --name default --format json",
 		},
@@ -343,8 +349,8 @@ var EN = Texts{
 	JavaSpring: JavaSpring{
 		Command: Command{
 			Short: "Manage java-spring services of this account",
-			Long: "Manage java-spring services. `services list --type java-spring` says which those\n" +
-				"are.",
+			Long: "Manage java-spring services. `services list --type java-spring` says which\n" +
+				"those are.",
 			Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app",
 		},
 		UploadArtifact: Command{
@@ -354,9 +360,8 @@ var EN = Texts{
 				"A deployment already rolled out keeps the current archive until it is deployed\n" +
 				"again with `services deploy`.\n" +
 				"\n" +
-				"Exit code 1 when the\n" +
-				"service is not of type java-spring or the file cannot be read, 4 when the\n" +
-				"account has no service by that name.",
+				"Exit code 1 when the service is not of type java-spring or the file cannot be\n" +
+				"read, 4 when the account has no service by that name.",
 			Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app\n" +
 				"  blcks-cli java-spring upload-artifact app.jar --name app --format json | jq -r .generation\n" +
 				"  blcks-cli java-spring upload-artifact app.jar --name app && blcks-cli services deploy --service-name app --environment default",
@@ -373,9 +378,9 @@ var EN = Texts{
 	ServerTypes: ServerTypes{
 		Command: Command{
 			Short: "List the server types a service can be deployed to",
-			Long: "List the server types this account may deploy onto. The name is what\n" +
-				"`services deploy --server-type` takes, on the first deployment of a service\n" +
-				"into an environment.",
+			Long: "List the server types this account may deploy onto. The name is what `services\n" +
+				"deploy --server-type` takes, on the first deployment of a service into an\n" +
+				"environment.",
 			Example: "  blcks-cli server-types list\n" +
 				"  blcks-cli server-types list --format json",
 		},
@@ -396,7 +401,7 @@ var EN = Texts{
 	Services: Services{
 		Command: Command{
 			Short: "List and deploy services",
-			Long: "List the services of the account and deploys one into an environment.",
+			Long:  "List the services of the account and deploys one into an environment.",
 			Example: "  blcks-cli services list --type java-spring\n" +
 				"  blcks-cli services get --name app --format json\n" +
 				"  blcks-cli services deploy --service-name app --environment default",
@@ -410,7 +415,9 @@ var EN = Texts{
 		},
 		Get: Command{
 			Short: "Shows one service",
-			Long: "Shows one service, named by --name or --resource-id, one of the two. Exit code 4 when the account has none by that\n"
+			Long: "Shows one service, named by --name or --resource-id, one of the two. Exit code\n" +
+				"4 when the account has none by that\n" +
+				"",
 			Example: "  blcks-cli services get --name app\n" +
 				"  blcks-cli services get --resource-id ph7k2m4x9q1c --format json",
 		},
@@ -424,8 +431,7 @@ var EN = Texts{
 				"The first deployment needs to provide a --server-type. A later deployment goes\n" +
 				"onto the same server. `server-types list` prints available server types.\n" +
 				"\n" +
-				"Exit code 4 when the service, the environment or the server\n" +
-				"type is not there.",
+				"Exit code 4 when the service, the environment or the server type is not there.",
 			Example: "  blcks-cli services deploy --service-name app --environment default\n" +
 				"  blcks-cli services deploy --service-name app --environment default --server-type CX23\n" +
 				"  blcks-cli services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf --format json",
