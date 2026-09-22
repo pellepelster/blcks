@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-09-22
-- Related: [SECURITY.md](../reviews/SECURITY.md) (S1), [GLOSSARY.md](../architecture/GLOSSARY.md)
-  (domain)
+- Related: [SECURITY-REST.md](../reviews/SECURITY-REST.md) (S1),
+  [GLOSSARY.md](../architecture/GLOSSARY.md) (domain)
 
 ## Context
 
