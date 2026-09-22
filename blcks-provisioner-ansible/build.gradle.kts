@@ -4,12 +4,10 @@ plugins {
 }
 
 dependencies {
-    // api: LibvirtVm and TypedRole appear in AnsibleRoles' public constructor
     api(project(":blcks-provisioner-libvirt"))
     api(project(":blcks-ansible"))
     implementation(project(":blcks-api"))
     implementation(project(":blcks-ssh"))
-    // api: SecretLookup appears in AnsibleHttpNotify's public constructor
     api(project(":blcks-core"))
     implementation("org.springframework:spring-context:6.2.11")
 

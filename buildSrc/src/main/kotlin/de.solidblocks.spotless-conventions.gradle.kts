@@ -3,14 +3,10 @@ plugins {
 	id("com.diffplug.spotless")
 }
 
-// Spotless resolves the ktlint CLI from a repository; the Node/root projects that
-// apply this convention don't otherwise declare one.
 repositories {
 	mavenCentral()
 }
 
-// Subprojects have no `.editorconfig` of their own, so ktlint is pointed at the
-// root one explicitly instead of relying on discovery.
 val rootEditorConfig = rootProject.file(".editorconfig").absolutePath
 
 spotless {
