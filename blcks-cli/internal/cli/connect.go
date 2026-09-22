@@ -47,37 +47,22 @@ func newConnectCommand(opts *options) *cobra.Command {
 	connectOpts := &connectOptions{}
 
 	command := &cobra.Command{
-		Use:   "connect <service>",
-		Short: "Forward a local port to a service",
-		Long: "Forwards a local port to a managed service. <service> is the name of the\n" +
-			"service, as `services list` prints it. The command keeps running with the port\n" +
-			"open until it is ended with ctrl-c, and then exits 0; run it in the background\n" +
-			"to use the port from the same script.\n" +
-			"\n" +
-			"Side effects, on the first run only: a device key is created in the\n" +
-			"configuration directory, and this device is added as a peer on the server of\n" +
-			"the service, which takes a few seconds.\n" +
-			"\n" +
-			"When free the service's port number is chosen or a random one if already\n" +
-			"taken, --local-port pins it to a specific port. --environment is needed only\n" +
-			"when the service runs in more than one, and --port only when the service\n" +
-			"exports more than one.",
-		Example: "  blcks-cli connect postgres-1\n" +
-			"  blcks-cli connect postgres-1 --local-port 15432\n" +
-			"  blcks-cli connect app --environment staging --port metrics\n" +
-			"  blcks-cli connect postgres-1 &  # then psql -h 127.0.0.1 -p 5432",
-		Args: cobra.ExactArgs(1),
+		Use:     "connect <service>",
+		Short:   t.Connect.Short,
+		Long:    t.Connect.Long,
+		Example: t.Connect.Example,
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runConnect(cmd, opts, connectOpts, args[0])
 		},
 	}
 
 	flags := command.Flags()
-	flags.StringVarP(&connectOpts.environment, "environment", "e", "", "Environment the service runs in (only needed when it runs in more than one)")
-	flags.StringVar(&connectOpts.port, "port", "", "Which exported port to forward, by name (only needed when the service exports more than one)")
-	flags.IntVar(&connectOpts.localPort, "local-port", 0, "Local port to listen on (default the service's own port, else a free one)")
-	flags.StringVar(&connectOpts.localHost, "local-host", "127.0.0.1", "Local address to listen on")
-	flags.StringVar(&connectOpts.deviceName, "device-name", "", "How this machine is named in the device list (default user-hostname)")
+	flags.StringVarP(&connectOpts.environment, "environment", "e", "", t.Connect.FlagEnvironment)
+	flags.StringVar(&connectOpts.port, "port", "", t.Connect.FlagPort)
+	flags.IntVar(&connectOpts.localPort, "local-port", 0, t.Connect.FlagLocalPort)
+	flags.StringVar(&connectOpts.localHost, "local-host", "127.0.0.1", t.Connect.FlagLocalHost)
+	flags.StringVar(&connectOpts.deviceName, "device-name", "", t.Connect.FlagDeviceName)
 
 	return command
 }

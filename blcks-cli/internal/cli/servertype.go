@@ -16,23 +16,20 @@ import (
 // serverTypeTable is how `server-types list` prints one server type. The memory and the disk are
 // rendered as the console renders them, so the name a person reads there is the one they type.
 var serverTypeTable = output.Table[api.ServerTypeResponse]{
-	{Header: "name", Value: func(item api.ServerTypeResponse) string { return item.Name }},
-	{Header: "provider", Value: func(item api.ServerTypeResponse) string { return item.ProviderName }},
-	{Header: "provider type", Value: func(item api.ServerTypeResponse) string { return item.ProviderType }},
-	{Header: "vcpus", Value: func(item api.ServerTypeResponse) string { return strconv.FormatInt(int64(item.Cpus), 10) }},
-	{Header: "memory", Value: func(item api.ServerTypeResponse) string { return memory(item.Memory) }},
-	{Header: "disk", Value: func(item api.ServerTypeResponse) string { return disk(item) }},
+	{Header: t.Common.Name, Value: func(item api.ServerTypeResponse) string { return item.Name }},
+	{Header: t.ServerTypes.Provider, Value: func(item api.ServerTypeResponse) string { return item.ProviderName }},
+	{Header: t.ServerTypes.ProviderType, Value: func(item api.ServerTypeResponse) string { return item.ProviderType }},
+	{Header: t.ServerTypes.VCPUs, Value: func(item api.ServerTypeResponse) string { return strconv.FormatInt(int64(item.Cpus), 10) }},
+	{Header: t.ServerTypes.Memory, Value: func(item api.ServerTypeResponse) string { return memory(item.Memory) }},
+	{Header: t.ServerTypes.Disk, Value: func(item api.ServerTypeResponse) string { return disk(item) }},
 }
 
 func newServerTypesCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "server-types",
-		Short: "Read the server types a service can be deployed to",
-		Long: "Reads the kinds of server this account may deploy onto. The name is what\n" +
-			"`services deploy --server-type` takes, on the first deployment of a service\n" +
-			"into an environment.",
-		Example: "  blcks-cli server-types list\n" +
-			"  blcks-cli server-types list --format json",
+		Use:     "server-types",
+		Short:   t.ServerTypes.Short,
+		Long:    t.ServerTypes.Long,
+		Example: t.ServerTypes.Example,
 	}
 	command.AddCommand(newServerTypeListCommand(opts))
 	return command
@@ -40,14 +37,11 @@ func newServerTypesCommand(opts *options) *cobra.Command {
 
 func newServerTypeListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "list",
-		Short: "List the server types a service can be deployed to",
-		Long: "Lists the server types this account can deploy onto.\n" +
-			"\n" +
-			"The name is what `services deploy --server-type` takes.",
-		Example: "  blcks-cli server-types list\n" +
-			"  blcks-cli server-types list --format json | jq -r '.[].name'",
-		Args: cobra.NoArgs,
+		Use:     "list",
+		Short:   t.ServerTypes.List.Short,
+		Long:    t.ServerTypes.List.Long,
+		Example: t.ServerTypes.List.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			session, err := newSession(opts)
 			if err != nil {

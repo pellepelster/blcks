@@ -18,32 +18,32 @@ import (
 // it to a person is that triple, and what names it to a machine is its resource id. Both are
 // columns, and the resource id comes first because it is what the other commands take.
 var deploymentTable = output.Table[api.DeploymentResponse]{
-	{Header: "resource id", Value: func(item api.DeploymentResponse) string { return item.ResourceId }},
-	{Header: "service", Value: func(item api.DeploymentResponse) string { return item.Service.Name }},
-	{Header: "environment", Value: func(item api.DeploymentResponse) string { return item.Environment.Name }},
-	{Header: "version", Value: func(item api.DeploymentResponse) string { return strconv.Itoa(int(item.Version)) }},
-	{Header: "provisioner status", Value: func(item api.DeploymentResponse) string { return item.Status }},
-	{Header: "health", Value: func(item api.DeploymentResponse) string { return output.Health(item.Health) }},
-	{Header: "server", Value: deploymentServer},
-	{Header: "created", Value: func(item api.DeploymentResponse) string { return output.Time(item.Created) }},
+	{Header: t.Common.ResourceID, Value: func(item api.DeploymentResponse) string { return item.ResourceId }},
+	{Header: t.Common.Service, Value: func(item api.DeploymentResponse) string { return item.Service.Name }},
+	{Header: t.Common.Environment, Value: func(item api.DeploymentResponse) string { return item.Environment.Name }},
+	{Header: t.Common.Version, Value: func(item api.DeploymentResponse) string { return strconv.Itoa(int(item.Version)) }},
+	{Header: t.Common.ProvisionerStatus, Value: func(item api.DeploymentResponse) string { return item.Status }},
+	{Header: t.Common.Health, Value: func(item api.DeploymentResponse) string { return output.Health(item.Health) }},
+	{Header: t.Common.Server, Value: deploymentServer},
+	{Header: t.Common.Created, Value: func(item api.DeploymentResponse) string { return output.Time(item.Created) }},
 }
 
 // deploymentFields is how `deployments get` prints one deployment in text format.
 func deploymentFields(item *api.DeploymentResponse) []output.Field {
 	return []output.Field{
-		{Label: "resource id", Value: item.ResourceId},
-		{Label: "id", Value: item.Id},
-		{Label: "service", Value: item.Service.Name},
-		{Label: "service type", Value: item.Service.Type},
-		{Label: "environment", Value: item.Environment.Name},
-		{Label: "version", Value: strconv.Itoa(int(item.Version))},
-		{Label: "provisioner status", Value: item.Status},
-		{Label: "health", Value: output.Health(item.Health)},
-		{Label: "server", Value: deploymentServer(*item)},
-		{Label: "created", Value: output.Time(item.Created)},
-		{Label: "superseded by", Value: output.TextOr(item.SupersededBy)},
-		{Label: "deletion requested", Value: output.TimeOr(item.DeletionRequested)},
-		{Label: "deleted", Value: output.TimeOr(item.Deleted)},
+		{Label: t.Common.ResourceID, Value: item.ResourceId},
+		{Label: t.Common.ID, Value: item.Id},
+		{Label: t.Common.Service, Value: item.Service.Name},
+		{Label: t.Deployments.ServiceType, Value: item.Service.Type},
+		{Label: t.Common.Environment, Value: item.Environment.Name},
+		{Label: t.Common.Version, Value: strconv.Itoa(int(item.Version))},
+		{Label: t.Common.ProvisionerStatus, Value: item.Status},
+		{Label: t.Common.Health, Value: output.Health(item.Health)},
+		{Label: t.Common.Server, Value: deploymentServer(*item)},
+		{Label: t.Common.Created, Value: output.Time(item.Created)},
+		{Label: t.Deployments.SupersededBy, Value: output.TextOr(item.SupersededBy)},
+		{Label: t.Common.DeletionRequested, Value: output.TimeOr(item.DeletionRequested)},
+		{Label: t.Common.Deleted, Value: output.TimeOr(item.Deleted)},
 	}
 }
 
@@ -83,13 +83,10 @@ type deploymentSelector struct {
 
 func newDeploymentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "deployments",
-		Short: "Read the deployments of this account",
-		Long: "Reads the deployments: each is one version of one service in one environment,\n" +
-			"with the provisioner status of the server it went onto. `deployments get` is\n" +
-			"what says whether it is running.",
-		Example: "  blcks-cli deployments list --active\n" +
-			"  blcks-cli deployments get --service-name app --environment default --format json",
+		Use:     "deployments",
+		Short:   t.Deployments.Short,
+		Long:    t.Deployments.Long,
+		Example: t.Deployments.Example,
 	}
 	command.AddCommand(newDeploymentListCommand(opts), newDeploymentGetCommand(opts))
 	return command
@@ -99,16 +96,11 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 	listOpts := &deploymentListOptions{}
 
 	command := &cobra.Command{
-		Use:   "list",
-		Short: "List the deployments of this account",
-		Long: "Lists every deployment, newest first: the history, superseded deployments\n" +
-			"included. Pass --active to show only the currently active deployments, and\n" +
-			"--service-name or --environment (or their --*-resource-id forms) to filter on\n" +
-			"service or on environment.",
-		Example: "  blcks-cli deployments list\n" +
-			"  blcks-cli deployments list --active --service-name app\n" +
-			"  blcks-cli deployments list --environment default --format json | jq -r '.[] | .resourceId'",
-		Args: cobra.NoArgs,
+		Use:     "list",
+		Short:   t.Deployments.List.Short,
+		Long:    t.Deployments.List.Long,
+		Example: t.Deployments.List.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 
@@ -143,13 +135,13 @@ func newDeploymentListCommand(opts *options) *cobra.Command {
 		},
 	}
 
-	command.Flags().BoolVar(&listOpts.active, "active", false, "Show only active deployments")
+	command.Flags().BoolVar(&listOpts.active, "active", false, t.Deployments.FlagActive)
 	declareSelectorFlags(command, &listOpts.service, "service", "service-name", "service-resource-id",
-		"Show only deployments of the service with this name",
-		"Show only deployments of the service with this resource id")
+		t.Deployments.FlagServiceName,
+		t.Deployments.FlagServiceResourceID)
 	declareSelectorFlags(command, &listOpts.environment, "environment", "environment", "env-resource-id",
-		"Show only deployments in the environment with this name",
-		"Show only deployments in the environment with this resource id")
+		t.Deployments.FlagEnvironmentName,
+		t.Deployments.FlagEnvResourceID)
 
 	return command
 }
@@ -158,18 +150,11 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 	want := &deploymentSelector{}
 
 	command := &cobra.Command{
-		Use:   "get",
-		Short: "Show one deployment",
-		Long: "Shows one deployment. A deployment has no name, so it is named either by its\n" +
-			"resource id, or by the service and the environment that holds it.\n" +
-			"\n" +
-			"The provisioner status and health fields say whether the deployment is running;\n" +
-			"after a `services deploy`, poll this until they do. Exit code 4 when there is no\n" +
-			"such deployment, service, environment or version.",
-		Example: "  blcks-cli deployments get --service-name app --environment default\n" +
-			"  blcks-cli deployments get --service-name app --environment default --version 3\n" +
-			"  blcks-cli deployments get --resource-id d4n8r2w6y1jf --format json | jq -r .status",
-		Args: cobra.NoArgs,
+		Use:     "get",
+		Short:   t.Deployments.Get.Short,
+		Long:    t.Deployments.Get.Long,
+		Example: t.Deployments.Get.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 
@@ -201,8 +186,8 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 	}
 
 	flags := command.Flags()
-	flags.StringVar(&want.resourceID, "resource-id", "", "The resource id of the deployment")
-	flags.Int32Var(&want.version, "version", 0, "Which deployment of that service into that environment (default the one running now)")
+	flags.StringVar(&want.resourceID, "resource-id", "", t.Deployments.FlagResourceID)
+	flags.Int32Var(&want.version, "version", 0, t.Deployments.FlagVersion)
 	declareSelectorFlags(command, &want.service, "service", "service-name", "service-resource-id")
 	declareSelectorFlags(command, &want.environment, "environment", "environment", "env-resource-id")
 

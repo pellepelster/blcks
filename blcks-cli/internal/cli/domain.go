@@ -12,34 +12,32 @@ import (
 
 // domainTable is how `domains list` prints one domain.
 var domainTable = output.Table[api.DomainResponse]{
-	{Header: "name", Value: func(item api.DomainResponse) string { return item.Name }},
-	{Header: "resource id", Value: func(item api.DomainResponse) string { return item.ResourceId }},
-	{Header: "provisioner status", Value: func(item api.DomainResponse) string { return item.Status }},
-	{Header: "health", Value: func(item api.DomainResponse) string { return output.Health(item.Health) }},
-	{Header: "created", Value: func(item api.DomainResponse) string { return output.Time(item.Created) }},
+	{Header: t.Common.Name, Value: func(item api.DomainResponse) string { return item.Name }},
+	{Header: t.Common.ResourceID, Value: func(item api.DomainResponse) string { return item.ResourceId }},
+	{Header: t.Common.ProvisionerStatus, Value: func(item api.DomainResponse) string { return item.Status }},
+	{Header: t.Common.Health, Value: func(item api.DomainResponse) string { return output.Health(item.Health) }},
+	{Header: t.Common.Created, Value: func(item api.DomainResponse) string { return output.Time(item.Created) }},
 }
 
 // domainFields is how `domains get` prints one domain in text format.
 func domainFields(item *api.DomainResponse) []output.Field {
 	return []output.Field{
-		{Label: "name", Value: item.Name},
-		{Label: "resource id", Value: item.ResourceId},
-		{Label: "id", Value: item.Id},
-		{Label: "provisioner status", Value: item.Status},
-		{Label: "health", Value: output.Health(item.Health)},
-		{Label: "created", Value: output.Time(item.Created)},
-		{Label: "updated", Value: output.TimeOr(item.Updated)},
+		{Label: t.Common.Name, Value: item.Name},
+		{Label: t.Common.ResourceID, Value: item.ResourceId},
+		{Label: t.Common.ID, Value: item.Id},
+		{Label: t.Common.ProvisionerStatus, Value: item.Status},
+		{Label: t.Common.Health, Value: output.Health(item.Health)},
+		{Label: t.Common.Created, Value: output.Time(item.Created)},
+		{Label: t.Common.Updated, Value: output.TimeOr(item.Updated)},
 	}
 }
 
 func newDomainsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "domains",
-		Short: "Read the domains of this account",
-		Long: "Show the configured domains. Domains are created and verified in the console;\n" +
-			"the CLI only reads them.",
-		Example: "  blcks-cli domains list\n" +
-			"  blcks-cli domains get --name example.com --format json",
+		Use:     "domains",
+		Short:   t.Domains.Short,
+		Long:    t.Domains.Long,
+		Example: t.Domains.Example,
 	}
 	command.AddCommand(newDomainListCommand(opts), newDomainGetCommand(opts))
 	return command
@@ -47,12 +45,11 @@ func newDomainsCommand(opts *options) *cobra.Command {
 
 func newDomainListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "list",
-		Short: "List the domains of this account",
-		Long:  "Lists all domains.",
-		Example: "  blcks-cli domains list\n" +
-			"  blcks-cli domains list --format json",
-		Args: cobra.NoArgs,
+		Use:     "list",
+		Short:   t.Domains.List.Short,
+		Long:    t.Domains.List.Long,
+		Example: t.Domains.List.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			session, err := newSession(opts)
 			if err != nil {
@@ -73,13 +70,11 @@ func newDomainGetCommand(opts *options) *cobra.Command {
 	want := &selector{}
 
 	command := &cobra.Command{
-		Use:   "get",
-		Short: "Show one domain",
-		Long: "Shows one domain, named by --name or --resource-id, one of the two. Exit code\n" +
-			"4 when the account has none by that name.",
-		Example: "  blcks-cli domains get --name example.com\n" +
-			"  blcks-cli domains get --resource-id ph7k2m4x9q1c --format json",
-		Args: cobra.NoArgs,
+		Use:     "get",
+		Short:   t.Domains.Get.Short,
+		Long:    t.Domains.Get.Long,
+		Example: t.Domains.Get.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 

@@ -13,12 +13,12 @@ import (
 
 // serviceTable is how `services list` prints one service.
 var serviceTable = output.Table[api.ServiceResponse]{
-	{Header: "name", Value: func(item api.ServiceResponse) string { return item.Name }},
-	{Header: "resource id", Value: func(item api.ServiceResponse) string { return item.ResourceId }},
-	{Header: "type", Value: func(item api.ServiceResponse) string { return item.Type }},
-	{Header: "provisioner status", Value: func(item api.ServiceResponse) string { return item.Status }},
-	{Header: "health", Value: func(item api.ServiceResponse) string { return output.Health(item.Health) }},
-	{Header: "created", Value: func(item api.ServiceResponse) string { return output.Time(item.Created) }},
+	{Header: t.Common.Name, Value: func(item api.ServiceResponse) string { return item.Name }},
+	{Header: t.Common.ResourceID, Value: func(item api.ServiceResponse) string { return item.ResourceId }},
+	{Header: t.Common.Type, Value: func(item api.ServiceResponse) string { return item.Type }},
+	{Header: t.Common.ProvisionerStatus, Value: func(item api.ServiceResponse) string { return item.Status }},
+	{Header: t.Common.Health, Value: func(item api.ServiceResponse) string { return output.Health(item.Health) }},
+	{Header: t.Common.Created, Value: func(item api.ServiceResponse) string { return output.Time(item.Created) }},
 }
 
 // serviceFields is how `services get` prints one service in text format.
@@ -28,23 +28,23 @@ var serviceTable = output.Table[api.ServiceResponse]{
 // it; a service that runs nowhere gets a dash.
 func serviceFields(item *api.ServiceResponse) []output.Field {
 	fields := []output.Field{
-		{Label: "name", Value: item.Name},
-		{Label: "resource id", Value: item.ResourceId},
-		{Label: "id", Value: item.Id},
-		{Label: "type", Value: item.Type},
-		{Label: "provisioner status", Value: item.Status},
-		{Label: "health", Value: output.Health(item.Health)},
-		{Label: "created", Value: output.Time(item.Created)},
-		{Label: "updated", Value: output.TimeOr(item.Updated)},
+		{Label: t.Common.Name, Value: item.Name},
+		{Label: t.Common.ResourceID, Value: item.ResourceId},
+		{Label: t.Common.ID, Value: item.Id},
+		{Label: t.Common.Type, Value: item.Type},
+		{Label: t.Common.ProvisionerStatus, Value: item.Status},
+		{Label: t.Common.Health, Value: output.Health(item.Health)},
+		{Label: t.Common.Created, Value: output.Time(item.Created)},
+		{Label: t.Common.Updated, Value: output.TimeOr(item.Updated)},
 	}
 
 	if len(item.EnvironmentStatus) == 0 {
-		return append(fields, output.Field{Label: "environments", Value: "-"})
+		return append(fields, output.Field{Label: t.Services.Environments, Value: "-"})
 	}
 
 	for _, environment := range item.EnvironmentStatus {
 		fields = append(fields, output.Field{
-			Label: "environment " + output.TextOr(environment.Environment.Name),
+			Label: t.Services.EnvironmentPrefix + output.TextOr(environment.Environment.Name),
 			Value: fmt.Sprintf("version %d, %s, %s", environment.Version, environment.Status, environment.Health),
 		})
 	}
@@ -57,15 +57,10 @@ type serviceListOptions struct {
 
 func newServicesCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "services",
-		Short: "Read and deploy services",
-		Long: "Reads the services of the account and deploys one into an environment. A\n" +
-			"service is created and configured in the console; the CLI reads it, uploads\n" +
-			"what a java-spring service runs (`java-spring upload-artifact`), and deploys\n" +
-			"it (`deploy`).",
-		Example: "  blcks-cli services list --type java-spring\n" +
-			"  blcks-cli services get --name app --format json\n" +
-			"  blcks-cli services deploy --service-name app --environment default",
+		Use:     "services",
+		Short:   t.Services.Short,
+		Long:    t.Services.Long,
+		Example: t.Services.Example,
 	}
 	command.AddCommand(newServiceListCommand(opts), newServiceGetCommand(opts), newServiceDeployCommand(opts))
 	return command
@@ -75,13 +70,11 @@ func newServiceListCommand(opts *options) *cobra.Command {
 	listOpts := &serviceListOptions{}
 
 	command := &cobra.Command{
-		Use:   "list",
-		Short: "List the services of this account",
-		Long:  "Lists every service of the account.",
-		Example: "  blcks-cli services list\n" +
-			"  blcks-cli services list --type pages\n" +
-			"  blcks-cli services list --format json | jq -r '.[] | select(.health != \"healthy\") | .name'",
-		Args: cobra.NoArgs,
+		Use:     "list",
+		Short:   t.Services.List.Short,
+		Long:    t.Services.List.Long,
+		Example: t.Services.List.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			session, err := newSession(opts)
 			if err != nil {
@@ -97,7 +90,7 @@ func newServiceListCommand(opts *options) *cobra.Command {
 		},
 	}
 
-	command.Flags().StringVar(&listOpts.serviceType, "type", "", "Keep only the services of one type, such as pages or java-spring")
+	command.Flags().StringVar(&listOpts.serviceType, "type", "", t.Services.FlagType)
 	return command
 }
 
@@ -105,14 +98,11 @@ func newServiceGetCommand(opts *options) *cobra.Command {
 	want := &selector{}
 
 	command := &cobra.Command{
-		Use:   "get",
-		Short: "Show one service",
-		Long: "Shows one service, named by --name or --resource-id, one of the two, with one\n" +
-			"line per environment it runs in. Exit code 4 when the account has none by that\n" +
-			"name, with the names it has.",
-		Example: "  blcks-cli services get --name app\n" +
-			"  blcks-cli services get --resource-id ph7k2m4x9q1c --format json",
-		Args: cobra.NoArgs,
+		Use:     "get",
+		Short:   t.Services.Get.Short,
+		Long:    t.Services.Get.Long,
+		Example: t.Services.Get.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 
@@ -148,24 +138,11 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 	deployOpts := &deployOptions{}
 
 	command := &cobra.Command{
-		Use:   "deploy",
-		Short: "Deploy a service into one environment",
-		Long: "Deploys the service into one environment.\n" +
-			"\n" +
-			"The command returns as soon as the deployment is created. Run `deployments\n" +
-			"get` to see the current status.\n" +
-			"\n" +
-			"The first deployment needs to provide a --server-type. A later deployment goes\n" +
-			"onto the same server. `server-types list` prints available server types.\n" +
-			"\n" +
-			"Side effects: a new deployment is created, and on the first deployment a\n" +
-			"server is created at the provider. Every call creates a new deployment, so it\n" +
-			"is not idempotent. Exit code 4 when the service, the environment or the server\n" +
-			"type is not there.",
-		Example: "  blcks-cli services deploy --service-name app --environment default\n" +
-			"  blcks-cli services deploy --service-name app --environment default --server-type CX23\n" +
-			"  blcks-cli services deploy --service-resource-id ph7k2m4x9q1c --env-resource-id d4n8r2w6y1jf --format json",
-		Args: cobra.NoArgs,
+		Use:     "deploy",
+		Short:   t.Services.Deploy.Short,
+		Long:    t.Services.Deploy.Long,
+		Example: t.Services.Deploy.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 
@@ -214,8 +191,7 @@ func newServiceDeployCommand(opts *options) *cobra.Command {
 	// from the order or the command.
 	addSelectorFlagsNamed(command, &deployOpts.service, "service", "service-name", "service-resource-id")
 	addSelectorFlagsNamed(command, &deployOpts.environment, "environment", "environment", "env-resource-id")
-	command.Flags().StringVar(&deployOpts.serverType, "server-type", "",
-		"The kind of server to create, by name (only the first deployment into an environment creates one)")
+	command.Flags().StringVar(&deployOpts.serverType, "server-type", "", t.Services.FlagServerType)
 
 	return command
 }

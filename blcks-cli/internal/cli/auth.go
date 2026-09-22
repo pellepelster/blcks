@@ -20,13 +20,10 @@ var nowFunc = time.Now
 // signing out and reading who a machine is signed in as are found in one place.
 func newAuthCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "auth",
-		Short: "Log in, log out, and show current login",
-		Long: "Connect your machine to Solidblocks. Every other command but `version` needs a\n" +
-			"login. `login` creates it, `whoami` checks it, and `logout` ends it.",
-		Example: "  blcks-cli auth login\n" +
-			"  blcks-cli auth whoami --format json\n" +
-			"  blcks-cli auth logout",
+		Use:     "auth",
+		Short:   t.Auth.Short,
+		Long:    t.Auth.Long,
+		Example: t.Auth.Example,
 	}
 	command.AddCommand(newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts))
 	return command
@@ -34,17 +31,11 @@ func newAuthCommand(opts *options) *cobra.Command {
 
 func newLoginCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "login",
-		Short: "Log in to Solidblocks",
-		Long: "Connect the CLI to Solidblocks: blcks-cli prints a URL and a code on stderr,\n" +
-			"you approve it in a browser on any machine, and the session is stored for\n" +
-			"this.\n" +
-			"\n" +
-			"It answers nothing on stdout. Exit code 0 means there is a session now.\n" +
-			"Logging in again replaces the session; the device key is kept.",
-		Example: "  blcks-cli auth login\n" +
-			"  BLCKS_ENV=test blcks-cli auth login",
-		Args: cobra.NoArgs,
+		Use:     "login",
+		Short:   t.Auth.Login.Short,
+		Long:    t.Auth.Login.Long,
+		Example: t.Auth.Login.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 
@@ -101,15 +92,11 @@ func newLoginCommand(opts *options) *cobra.Command {
 
 func newLogoutCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "logout",
-		Short: "End the current session",
-		Long: "Ends the current session. The device key is kept, so connecting again after\n" +
-			"signing back in does not enroll a second device.\n" +
-			"\n" +
-			"It answers nothing on stdout, and succeeds when there was no session to end.",
-		Example: "  blcks-cli auth logout\n" +
-			"  BLCKS_ENV=test blcks-cli auth logout",
-		Args: cobra.NoArgs,
+		Use:     "logout",
+		Short:   t.Auth.Logout.Short,
+		Long:    t.Auth.Logout.Long,
+		Example: t.Auth.Logout.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			messages := cmd.ErrOrStderr()
@@ -164,24 +151,21 @@ type whoamiAnswer struct {
 
 func (a whoamiAnswer) fields() []output.Field {
 	return []output.Field{
-		{Label: "environment", Value: a.Environment},
-		{Label: "api", Value: a.API},
-		{Label: "user", Value: output.TextOr(a.User)},
-		{Label: "account", Value: output.TextOr(a.Tenant)},
-		{Label: "config", Value: a.Config},
+		{Label: t.Common.Environment, Value: a.Environment},
+		{Label: t.Auth.API, Value: a.API},
+		{Label: t.Auth.User, Value: output.TextOr(a.User)},
+		{Label: t.Auth.Account, Value: output.TextOr(a.Tenant)},
+		{Label: t.Auth.Config, Value: a.Config},
 	}
 }
 
 func newWhoamiCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "whoami",
-		Short: "Show current login",
-		Long: "Show information about the current session. It checks that a session exists:\n" +
-			"without one it fails with exit code 3.",
-		Example: "  blcks-cli auth whoami\n" +
-			"  blcks-cli auth whoami --format json\n" +
-			"  BLCKS_ENV=test blcks-cli auth whoami",
-		Args: cobra.NoArgs,
+		Use:     "whoami",
+		Short:   t.Auth.Whoami.Short,
+		Long:    t.Auth.Whoami.Long,
+		Example: t.Auth.Whoami.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 

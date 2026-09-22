@@ -136,7 +136,8 @@ func addSelectorFlagsNamed(command *cobra.Command, want *selector, kind, nameFla
 // and `deployments get` names a rollout either by its own resource id or by the pair that holds
 // it, so the pair is not always there. [selector.empty] is how such a caller tells.
 func declareSelectorFlags(command *cobra.Command, want *selector, kind, nameFlag, resourceIDFlag string, usage ...string) {
-	name, resourceID := "The name of the "+kind, "The resource id of the "+kind
+	name := fmt.Sprintf(t.Common.NameOf, kind)
+	resourceID := fmt.Sprintf(t.Common.ResourceIDOf, kind)
 	if len(usage) == 2 {
 		name, resourceID = usage[0], usage[1]
 	}

@@ -29,26 +29,25 @@ const javaSpringJarArtifact = "application-jar"
 // artifactFields is how `java-spring upload-artifact` prints the stored generation in text format.
 func artifactFields(item *api.ArtifactResponse) []output.Field {
 	return []output.Field{
-		{Label: "artifact", Value: item.Name},
-		{Label: "resource id", Value: item.ResourceId},
-		{Label: "id", Value: item.Id},
-		{Label: "generation", Value: strconv.FormatInt(int64(item.Generation), 10)},
-		{Label: "filename", Value: item.Filename},
-		{Label: "content type", Value: output.TextOr(item.ContentType)},
-		{Label: "size", Value: strconv.FormatInt(item.SizeBytes, 10)},
-		{Label: "sha-256", Value: item.Sha256},
-		{Label: "created", Value: output.Time(item.Created)},
-		{Label: "referenced", Value: output.Bool(item.Referenced)},
+		{Label: t.JavaSpring.Artifact, Value: item.Name},
+		{Label: t.Common.ResourceID, Value: item.ResourceId},
+		{Label: t.Common.ID, Value: item.Id},
+		{Label: t.JavaSpring.Generation, Value: strconv.FormatInt(int64(item.Generation), 10)},
+		{Label: t.JavaSpring.Filename, Value: item.Filename},
+		{Label: t.JavaSpring.ContentType, Value: output.TextOr(item.ContentType)},
+		{Label: t.JavaSpring.Size, Value: strconv.FormatInt(item.SizeBytes, 10)},
+		{Label: t.JavaSpring.SHA256, Value: item.Sha256},
+		{Label: t.Common.Created, Value: output.Time(item.Created)},
+		{Label: t.JavaSpring.Referenced, Value: output.Bool(item.Referenced)},
 	}
 }
 
 func newJavaSpringCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "java-spring",
-		Short: "Edit java-spring services of this account",
-		Long: "Edit java-spring services. `services list --type java-spring` says which those\n" +
-			"are.",
-		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app",
+		Use:     "java-spring",
+		Short:   t.JavaSpring.Short,
+		Long:    t.JavaSpring.Long,
+		Example: t.JavaSpring.Example,
 	}
 	command.AddCommand(newJavaSpringUploadArtifactCommand(opts))
 	return command
@@ -66,22 +65,11 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 	uploadOpts := &uploadOptions{}
 
 	command := &cobra.Command{
-		Use:   "upload-artifact <file>",
-		Short: "Attach a new application archive to a java-spring service",
-		Long: "Uploads a jar or a distribution to the java-spring service.\n" +
-			"\n" +
-			"A deployment already rolled out keeps the current archive until it is deployed\n" +
-			"again with `services deploy`.\n" +
-			"\n" +
-			"Answers the stored artifact: its generation, size and sha256. Notes on what\n" +
-			"happened and the progress bar go to stderr; the bar is drawn only on a\n" +
-			"terminal, and --no-progress turns it off there too. Exit code 1 when the\n" +
-			"service is not of type java-spring or the file cannot be read, 4 when the\n" +
-			"account has no service by that name.",
-		Example: "  blcks-cli java-spring upload-artifact build/libs/app.jar --name app\n" +
-			"  blcks-cli java-spring upload-artifact app.jar --name app --format json | jq -r .generation\n" +
-			"  blcks-cli java-spring upload-artifact app.jar --name app && blcks-cli services deploy --service-name app --environment default",
-		Args: cobra.ExactArgs(1),
+		Use:     "upload-artifact <file>",
+		Short:   t.JavaSpring.UploadArtifact.Short,
+		Long:    t.JavaSpring.UploadArtifact.Long,
+		Example: t.JavaSpring.UploadArtifact.Example,
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 
@@ -145,7 +133,7 @@ func newJavaSpringUploadArtifactCommand(opts *options) *cobra.Command {
 	}
 
 	addSelectorFlags(command, want, "service")
-	command.Flags().BoolVar(&uploadOpts.noProgress, "no-progress", false, "Do not draw the progress bar")
+	command.Flags().BoolVar(&uploadOpts.noProgress, "no-progress", false, t.JavaSpring.FlagNoProgress)
 
 	return command
 }

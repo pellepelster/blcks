@@ -12,38 +12,35 @@ import (
 
 // environmentTable is how `environments list` prints one environment.
 var environmentTable = output.Table[api.EnvironmentResponse]{
-	{Header: "name", Value: func(item api.EnvironmentResponse) string { return item.Name }},
-	{Header: "resource id", Value: func(item api.EnvironmentResponse) string { return item.ResourceId }},
-	{Header: "provisioner status", Value: func(item api.EnvironmentResponse) string { return item.Status }},
-	{Header: "health", Value: func(item api.EnvironmentResponse) string { return output.Health(item.Health) }},
-	{Header: "default", Value: func(item api.EnvironmentResponse) string { return output.Bool(item.PublicDefault) }},
-	{Header: "created", Value: func(item api.EnvironmentResponse) string { return output.Time(item.Created) }},
+	{Header: t.Common.Name, Value: func(item api.EnvironmentResponse) string { return item.Name }},
+	{Header: t.Common.ResourceID, Value: func(item api.EnvironmentResponse) string { return item.ResourceId }},
+	{Header: t.Common.ProvisionerStatus, Value: func(item api.EnvironmentResponse) string { return item.Status }},
+	{Header: t.Common.Health, Value: func(item api.EnvironmentResponse) string { return output.Health(item.Health) }},
+	{Header: t.Common.Default, Value: func(item api.EnvironmentResponse) string { return output.Bool(item.PublicDefault) }},
+	{Header: t.Common.Created, Value: func(item api.EnvironmentResponse) string { return output.Time(item.Created) }},
 }
 
 // environmentFields is how `environments get` prints one environment in text format.
 func environmentFields(item *api.EnvironmentResponse) []output.Field {
 	return []output.Field{
-		{Label: "name", Value: item.Name},
-		{Label: "resource id", Value: item.ResourceId},
-		{Label: "id", Value: item.Id},
-		{Label: "provisioner status", Value: item.Status},
-		{Label: "health", Value: output.Health(item.Health)},
-		{Label: "default", Value: output.Bool(item.PublicDefault)},
-		{Label: "created", Value: output.Time(item.Created)},
-		{Label: "deletion requested", Value: output.TimeOr(item.DeletionRequested)},
-		{Label: "deleted", Value: output.TimeOr(item.Deleted)},
+		{Label: t.Common.Name, Value: item.Name},
+		{Label: t.Common.ResourceID, Value: item.ResourceId},
+		{Label: t.Common.ID, Value: item.Id},
+		{Label: t.Common.ProvisionerStatus, Value: item.Status},
+		{Label: t.Common.Health, Value: output.Health(item.Health)},
+		{Label: t.Common.Default, Value: output.Bool(item.PublicDefault)},
+		{Label: t.Common.Created, Value: output.Time(item.Created)},
+		{Label: t.Common.DeletionRequested, Value: output.TimeOr(item.DeletionRequested)},
+		{Label: t.Common.Deleted, Value: output.TimeOr(item.Deleted)},
 	}
 }
 
 func newEnvironmentsCommand(opts *options) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "environments",
-		Short: "Read the environments of this account",
-		Long: "Shows environments a service can be rolled out into. An environment is\n" +
-			"provided to other commands by its name (--environment) or its resource id\n" +
-			"(--env-resource-id).",
-		Example: "  blcks-cli environments list\n" +
-			"  blcks-cli environments get --name default --format json",
+		Use:     "environments",
+		Short:   t.Environments.Short,
+		Long:    t.Environments.Long,
+		Example: t.Environments.Example,
 	}
 	command.AddCommand(newEnvironmentListCommand(opts), newEnvironmentGetCommand(opts))
 	return command
@@ -51,12 +48,11 @@ func newEnvironmentsCommand(opts *options) *cobra.Command {
 
 func newEnvironmentListCommand(opts *options) *cobra.Command {
 	return &cobra.Command{
-		Use:   "list",
-		Short: "List the environments of this account",
-		Long:  "Lists every environment of the account.",
-		Example: "  blcks-cli environments list\n" +
-			"  blcks-cli environments list --format json | jq -r '.[].name'",
-		Args: cobra.NoArgs,
+		Use:     "list",
+		Short:   t.Environments.List.Short,
+		Long:    t.Environments.List.Long,
+		Example: t.Environments.List.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			session, err := newSession(opts)
 			if err != nil {
@@ -77,13 +73,11 @@ func newEnvironmentGetCommand(opts *options) *cobra.Command {
 	want := &selector{}
 
 	command := &cobra.Command{
-		Use:   "get",
-		Short: "Show one environment",
-		Long: "Shows one environment, named by --name or --resource-id. Exit code 4 when the\n" +
-			"account has none by that name.",
-		Example: "  blcks-cli environments get --name default\n" +
-			"  blcks-cli environments get --resource-id d4n8r2w6y1jf --format json",
-		Args: cobra.NoArgs,
+		Use:     "get",
+		Short:   t.Environments.Get.Short,
+		Long:    t.Environments.Get.Long,
+		Example: t.Environments.Get.Example,
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 

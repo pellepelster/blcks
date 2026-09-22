@@ -12,6 +12,10 @@ import (
 	"strings"
 )
 
+// Variable names the installation to reach: prod, test or local. It is the only way to choose one,
+// so it sits beside the installations themselves rather than beside the command that reads it.
+const Variable = "BLCKS_ENV"
+
 // Environment is one installation: where its API answers and who signs its tokens.
 type Environment struct {
 	Name string
