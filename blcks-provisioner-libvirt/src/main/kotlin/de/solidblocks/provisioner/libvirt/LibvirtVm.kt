@@ -23,8 +23,7 @@ class LibvirtVm(
     val disk: Int,
     /**
      * Size in GiB of the second disk the machine's volume storage is mounted from. Every machine
-     * has one: the data that has to survive the machine cannot live on a disk that goes with it
-     * (see doc/architecture/STORAGE.md).
+     * has one: the data that has to survive the machine cannot live on a disk that goes with it.
      */
     val dataDisk: Int = DEFAULT_DATA_DISK_GIB,
     val image: String = DEFAULT_IMAGE,

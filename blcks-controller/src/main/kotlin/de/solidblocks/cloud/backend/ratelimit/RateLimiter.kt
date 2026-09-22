@@ -16,19 +16,17 @@ import java.time.Duration
  * limit in, and the one place that decides where the buckets are kept.
  *
  * The buckets are held in one process and lost on a restart, like every other cache of this
- * application (see doc/architecture/CODE.md). The controller runs as a single node, so one process
- * is every request; a second node would give each its own buckets. Bucket4j keeps the backend
- * behind [ProxyManager], so counting in PostgreSQL instead would replace the one assignment below
- * and nothing else (see doc/rate-limiting-backend.md).
+ * application. The controller runs as a single node, thus one process is every request; a second
+ * node would give each its own buckets. Bucket4j keeps the backend behind [ProxyManager], thus
+ * counting in PostgreSQL instead would replace the one assignment below and nothing else.
  *
  * Buckets are bounded twice, because the keys come from the outside: [maximumKeys] caps how many
- * are kept at once, and a bucket is dropped as soon as it has refilled to full, at which point it
- * is indistinguishable from one that was never used. Eviction under the size cap forgets what a
- * key spent, so the cap is far above the number of clients an endpoint sees in a window.
+ * are kept at once, and a bucket is dropped as soon as it has refilled to full, when it is
+ * indistinguishable from one that was never used. Eviction under the size cap forgets what a key
+ * spent, thus the cap is far above the number of clients an endpoint sees in a window.
  *
- * Keys are opaque: the caller hashes what it limits on (see [RateLimitKeys]), so no address
- * reaches this map. That also keeps PII out of whatever holds the buckets, which matters more if
- * they ever move to a table.
+ * Keys are opaque: the caller hashes what it limits on (see [RateLimitKeys]), thus no address
+ * reaches this map and no PII reaches whatever holds the buckets.
  */
 class RateLimiter(
     limit: RateLimit,

@@ -5,9 +5,9 @@ it. It is deliberately not a history or rationale document.
 
 - Cross-cutting decisions and their consequences live in the
   [Architecture Decision Records](../adr/INDEX.md).
-- Canonical terminology lives in the [glossary](../GLOSSARY.md).
+- Canonical terminology lives in the [glossary](GLOSSARY.md).
 - The names blcks gives to what it makes outside its database live in
-  [naming.md](../naming.md).
+  [NAMING.md](NAMING.md).
 
 ## Inventories
 

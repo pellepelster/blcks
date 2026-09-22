@@ -26,8 +26,8 @@ data class TenantDeletionTarget(
  * A family of entities records the delete request on the entities of the tenant that have none and
  * hands each of them to its own destroy job, the way a tenant asking for one entity does. It waits
  * for nothing itself: the entity destroy jobs do the work, and the stage order keeps the delete
- * order (see "delete order" in doc/GLOSSARY.md). A system outside the database removes its data in
- * the run and answers [isDeleted] once nothing of the tenant is left in it.
+ * order. A system outside the database removes its data in the run and answers [isDeleted] once
+ * nothing of the tenant is left in it.
  *
  * Every method is called with admin permissions by the destroy job, and both are idempotent: a run
  * that finds nothing left to ask for writes nothing, and the job repeats until the step is done.

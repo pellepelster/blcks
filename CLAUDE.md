@@ -8,7 +8,7 @@ Read this file first. It contains rules for the complete repository.
   or changed documentation in this repository. This scope includes the docs and website.
 * Keep comments terse and condensed
 * Use canonical product, API, user-interface, and configuration terms as technical terms. For blcks terms, use the
-  canonical vocabulary in [doc/GLOSSARY.md](doc/GLOSSARY.md). Do not change code, commands, literal names, or
+  canonical vocabulary in [doc/architecture/GLOSSARY.md](doc/architecture/GLOSSARY.md). Do not change code, commands, literal names, or
   quotations.
 * The nearest applicable AGENTS.md controls path-specific guidance. Root rules still apply when nested guidance is more
   specific.
@@ -25,7 +25,6 @@ Read this file first. It contains rules for the complete repository.
 * Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building.
   Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean`, not `docker compose`.
 * Deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook.
-  Prerequisites and follow-up: [environments/README.md](environments/README.md).
 * Generative tasks like code generation or docker image builds must not be part of the `compileKotlin`, `assemble`,
   `build` or `check` chain to avoid slow build. Those tasks are always explicitly from `mise`.
 
@@ -34,7 +33,7 @@ Read this file first. It contains rules for the complete repository.
 * .claude/skills/** - discoverable workflow skills.
 * doc/adr/INDEX.md - blcks and explicitly repository-wide architecture decisions.
 * doc/architecture/INDEX.md - current blcks runtime inventory, split by components
-* doc/GLOSSARY.md - canonical blcks terminology.
+* doc/architecture/GLOSSARY.md - canonical blcks terminology.
 
 ## Issues, Commits, And PRs
 

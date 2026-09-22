@@ -45,11 +45,11 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * What blcks calls the things it makes outside its own database - see doc/naming.md.
+ * What blcks calls the things it makes outside its own database.
  *
  * Two families, and the suffix of the function says which. A name at a provider is made of resource
  * ids and carries no chosen name; what a person reads travels beside it as a label. A rule that
- * changes here renames live resources, so it is pinned here rather than at the call sites.
+ * changes here renames live resources, thus it is pinned here and not at the call sites.
  */
 class ResourceNameTest {
     @Test

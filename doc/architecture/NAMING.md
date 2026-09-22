@@ -4,7 +4,7 @@ This file records the name that blcks gives to each thing it makes outside its o
 database. A machine at a provider, a bucket, a domain name, a linux account, a
 systemd unit and a terraform resource all get their name from a rule in this file.
 
-Read [STORAGE.md](architecture/STORAGE.md) for the paths on a machine, and
+Read [STORAGE.md](STORAGE.md) for the paths on a machine, and
 [GLOSSARY.md](GLOSSARY.md) for the words.
 
 ## The example
@@ -232,7 +232,7 @@ neither its name nor a label.
 
 ## Paths
 
-[STORAGE.md](architecture/STORAGE.md) gives the full layout. These are the paths
+[STORAGE.md](STORAGE.md) gives the full layout. These are the paths
 that hold a name:
 
 ```

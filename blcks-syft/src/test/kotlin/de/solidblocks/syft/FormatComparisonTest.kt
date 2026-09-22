@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test
  * What the two formats hold about the same package.
  *
  * The two fixtures are one Syft scan written twice, thus every difference between them is a
- * difference between the formats and not between two scans. The table in `README.md` gives the
- * whole comparison, and these tests hold the numbers in it.
+ * difference between the formats and not between two scans. These tests hold the numbers of the
+ * comparison.
  */
 class FormatComparisonTest {
     private val spdx = Fixtures.spdx

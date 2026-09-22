@@ -42,7 +42,7 @@ class HetznerServerResourcesFactory(
         val subnet = request.privateNetwork?.subnet as HetznerSubnetLookup?
 
         // Every machine gets one, because every machine has a volume storage root: the data that
-        // has to survive the machine cannot live on a disk that goes with it (see doc/architecture/STORAGE.md).
+        // has to survive the machine cannot live on a disk that goes with it.
         val volume =
             HetznerVolume(
                 request.name,

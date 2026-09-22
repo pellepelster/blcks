@@ -1,7 +1,7 @@
 # Glossary conformance findings
 
 Open findings from two reviews of the text that a user reads. The first, of
-2026-09-21, compared it against [doc/GLOSSARY.md](../GLOSSARY.md), on three
+2026-09-21, compared it against [GLOSSARY.md](../architecture/GLOSSARY.md), on three
 surfaces: the console catalogs, the texts that the controller sends or writes,
 and the help and the output of the two CLI tools. The second, of 2026-09-22,
 compared the entity lists and views of the CLI with those of the console. Its
@@ -133,7 +133,7 @@ the console in sentence case, which is consistent inside each surface.
 ## The glossary itself
 
 - **G6 - The glossary does not agree with itself about "rollout".** The section
-  [Words we do not use](../GLOSSARY.md#words-we-do-not-use) says to write
+  [Words we do not use](../architecture/GLOSSARY.md#words-we-do-not-use) says to write
   **deployment** and not *rollout*. But the definitions of **deployment**,
   **placement slot**, **deployment instance** and **vacant slot** all use the
   word "rollout" for the act to deploy something. The console follows the
