@@ -2,7 +2,7 @@
 
 The conventions the Angular app in `blcks-frontend` holds to across features. What one component
 does is in that component; this document holds what must agree between all of them, and why. The
-class-level rules are in [CODE.md](CODE.md#frontend-patterns).
+class-level rules are in [CODE.md](CODE.md#naming).
 
 ## A request has three states
 
@@ -451,6 +451,6 @@ behind it, the document is what changes.
 
 ## Related
 
-- [CODE.md](CODE.md#frontend-patterns) - why the frontend sends ids, never names
-- [GLOSSARY.md](../GLOSSARY.md) - the words for the entities a page shows
+- [CODE.md](CODE.md#architecture) - why the frontend sends ids, never names
+- [GLOSSARY.md](GLOSSARY.md) - the words for the entities a page shows
 - `.claude/skills/frontend-review` - the skill that reviews the console against this document

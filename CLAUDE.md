@@ -8,7 +8,7 @@ Read this file first. It contains rules for the complete repository.
   or changed documentation in this repository. This scope includes the docs and website.
 * Keep comments terse and condensed
 * Use canonical product, API, user-interface, and configuration terms as technical terms. For blcks terms, use the
-  canonical vocabulary in [doc/GLOSSARY.md](doc/GLOSSARY.md). Do not change code, commands, literal names, or
+  canonical vocabulary in [doc/architecture/GLOSSARY.md](doc/architecture/GLOSSARY.md). Do not change code, commands, literal names, or
   quotations.
 * The nearest applicable AGENTS.md controls path-specific guidance. Root rules still apply when nested guidance is more
   specific.
@@ -34,7 +34,7 @@ Read this file first. It contains rules for the complete repository.
 * .claude/skills/** - discoverable workflow skills.
 * doc/adr/INDEX.md - blcks and explicitly repository-wide architecture decisions.
 * doc/architecture/INDEX.md - current blcks runtime inventory, split by components
-* doc/GLOSSARY.md - canonical blcks terminology.
+* doc/architecture/GLOSSARY.md - canonical blcks terminology.
 
 ## Issues, Commits, And PRs
 

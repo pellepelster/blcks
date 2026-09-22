@@ -3,7 +3,7 @@
 ## Naming
 
 The words for the things blcks holds - tenant, service, deployment - are in
-[doc/GLOSSARY.md](../GLOSSARY.md). This section is about the names of classes.
+[GLOSSARY.md](GLOSSARY.md). This section is about the names of classes.
 
 **Everything is `blcks`** - module dirs, npm/Angular `name` fields, artifacts, and
 runtime identifiers: Keycloak realm, client ids, images, database, compose project
