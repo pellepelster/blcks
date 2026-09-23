@@ -100,6 +100,11 @@ class AnsibleSyftReportTest {
         // and CycloneDX says what kind of thing it is, which is the format the package list reads
         component.type shouldBe CycloneDxComponentType.LIBRARY
 
+        // kernel modules are not cataloged: most have no version, and syft stubs it as UNKNOWN
+        bom.bom.allComponents.filter { component ->
+            component.properties.any { it.name == "syft:package:type" && it.value == "linux-kernel-module" }
+        } shouldBe emptyList()
+
         val spdxPackage = document.document.packages.first { it.name == "bash" }
         spdxPackage.purl.shouldNotBeNull().value shouldStartWith "pkg:deb/debian/bash@"
 

@@ -37,9 +37,12 @@ spdx="$work/sbom-spdx.json"
 # which is ten times the document for packages that are already named by the
 # catalogers that read them.
 #
+# Kernel modules are off: most in-tree modules have no version of their own, so syft
+# stubs it as UNKNOWN, and each module repeats the kernel that dpkg already names.
+#
 # The pseudo filesystems hold no packages and /proc alone is bigger than the rest of
 # the machine, so they are left out rather than walked.
-syft scan "$scan_target" \
+SYFT_LINUX_KERNEL_CATALOG_MODULES=false syft scan "$scan_target" \
   --quiet \
   --select-catalogers "-file" \
   --output "cyclonedx-json=$cyclonedx" \
