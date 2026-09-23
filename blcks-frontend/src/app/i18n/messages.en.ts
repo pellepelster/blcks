@@ -162,6 +162,8 @@ export const en = {
     serviceType: {
       'java-spring': 'Java Spring',
       'postgresql-standalone': 'PostgreSQL',
+      'php-fpm': 'PHP',
+      'keycloak-standalone': 'Keycloak',
       pages: 'Pages',
     },
     /** The name a reader knows a provider by; the keys are the backend's `PROVIDER_TYPE`. */

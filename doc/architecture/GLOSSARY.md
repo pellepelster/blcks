@@ -51,6 +51,15 @@ to that environment.
 
 **postgresql-standalone** - The service type for PostgreSQL databases.
 
+**php-fpm** - The service type for PHP applications that PHP-FPM runs. You select the
+PHP version (8.3, 8.4 or 8.5) when you create the service. You cannot change it
+after. The controller does not create services of this type at this time. It
+refuses a create with `SERVICE_TYPE_NOT_AVAILABLE`.
+
+**keycloak-standalone** - The service type for Keycloak instances. The controller
+does not create services of this type at this time. It refuses a create with
+`SERVICE_TYPE_NOT_AVAILABLE`.
+
 **link** - A connection from one service to a second service of the same tenant.
 The service that links gets environment variables from the target service. A link
 is part of the configuration of the service that links, so each configuration
