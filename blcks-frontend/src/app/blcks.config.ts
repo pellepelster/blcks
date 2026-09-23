@@ -27,7 +27,9 @@ import { provideEntitySource } from './dynamic-form/entity-source/entity-source'
 import { EnvironmentsEntitySource } from './environments/environments-entity-source';
 import { Translations } from './i18n';
 import { JavaSpringCreator } from './java-spring/java-spring-creator';
+import { KeycloakStandaloneCreator } from './keycloak-standalone/keycloak-standalone-creator';
 import { PagesCreator } from './pages/pages-creator';
+import { PhpFpmCreator } from './php-fpm/php-fpm-creator';
 import { PostgresqlStandaloneCreator } from './postgresql-standalone/postgresql-standalone-creator';
 import { provideServiceCreator } from './services/service-creator';
 import { ChunkLoadErrorHandler } from './shared/chunk-load/chunk-load-error-handler';
@@ -72,5 +74,7 @@ export const appConfig: ApplicationConfig = {
     provideServiceCreator('pages', PagesCreator),
     provideServiceCreator('java-spring', JavaSpringCreator),
     provideServiceCreator('postgresql-standalone', PostgresqlStandaloneCreator),
+    provideServiceCreator('php-fpm', PhpFpmCreator),
+    provideServiceCreator('keycloak-standalone', KeycloakStandaloneCreator),
   ],
 };

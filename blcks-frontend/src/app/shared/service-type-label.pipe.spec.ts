@@ -25,6 +25,8 @@ describe('ServiceTypeLabelPipe', () => {
     expect(pipe().transform('java-spring')).toBe('Java Spring');
     expect(pipe().transform('postgresql-standalone')).toBe('PostgreSQL');
     expect(pipe().transform('pages')).toBe('Pages');
+    expect(pipe().transform('php-fpm')).toBe('PHP');
+    expect(pipe().transform('keycloak-standalone')).toBe('Keycloak');
   });
 
   /** A type the catalog has not learned yet shows its id rather than nothing at all. */

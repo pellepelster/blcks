@@ -123,6 +123,8 @@ export const de: Messages = {
     serviceType: {
       'java-spring': 'Java Spring',
       'postgresql-standalone': 'PostgreSQL',
+      'php-fpm': 'PHP',
+      'keycloak-standalone': 'Keycloak',
       pages: 'Pages',
     },
     providerType: {
@@ -1040,6 +1042,22 @@ export const de: Messages = {
             description: 'Wie weit die Backups dieser Instanz zurückreichen, in Tagen.',
           },
         },
+      },
+      'php-fpm': {
+        create: { description: 'PHP-Anwendungen, bereitgestellt mit PHP-FPM' },
+        steps: {
+          general: { title: 'Allgemein' },
+          runtime: { title: 'Laufzeit', description: 'Die PHP-Version des Services' },
+        },
+        containers: { general: { title: 'Allgemein' } },
+        options: {
+          version: { title: 'Version', description: 'Die PHP-Version.' },
+        },
+      },
+      'keycloak-standalone': {
+        create: { description: 'Verwaltetes Keycloak für Identitäts- und Zugriffsmanagement' },
+        steps: { general: { title: 'Allgemein' } },
+        containers: { general: { title: 'Allgemein' } },
       },
     },
     editor: {

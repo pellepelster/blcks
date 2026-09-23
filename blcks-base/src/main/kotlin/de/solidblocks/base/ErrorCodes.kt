@@ -62,6 +62,9 @@ enum class ErrorCodes {
     /** The named type has no implementation behind it. */
     UNKNOWN_TYPE,
 
+    /** The service type is known, but new services of it cannot be created. */
+    SERVICE_TYPE_NOT_AVAILABLE,
+
     /** The domain is not a domain, is not known, or is already serving another service. */
     INVALID_DOMAIN,
     UNKNOWN_DOMAIN,
