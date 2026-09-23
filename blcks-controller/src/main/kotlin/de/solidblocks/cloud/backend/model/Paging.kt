@@ -17,7 +17,7 @@ object Paging {
     const val DEFAULT_PAGE = 0
 
     /** How many entries a page holds where the request names no size. */
-    const val DEFAULT_PAGE_SIZE = 50
+    const val DEFAULT_PAGE_SIZE = 25
 
     /**
      * The largest page an endpoint serves unless it has a reason of its own, such as an entry that

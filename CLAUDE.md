@@ -24,7 +24,6 @@ Read this file first. It contains rules for the complete repository.
 
 * Tooling (JDK, Node, …) comes from [mise](https://mise.jdx.dev/); run `eval "$(mise activate zsh)"` before building.
   Start/stop the local stack with `mise env:local:clean-start` / `mise env:local:clean`, not `docker compose`.
-* Deployed environments are `mise env:dev:create` / `mise env:prod:create` - terraform, then the ansible playbook.
 * Generative tasks like code generation or docker image builds must not be part of the `compileKotlin`, `assemble`,
   `build` or `check` chain to avoid slow build. Those tasks are always explicitly from `mise`.
 

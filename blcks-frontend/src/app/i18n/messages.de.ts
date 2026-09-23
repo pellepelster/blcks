@@ -57,7 +57,7 @@ export const de: Messages = {
     },
     tab: {
       configuration: 'Konfiguration',
-      publish: 'Veröffentlichen',
+      publish: 'Deployment',
       endpoints: 'Endpunkte',
       connect: 'Verbinden',
       logs: 'Logs',
@@ -101,7 +101,7 @@ export const de: Messages = {
     },
     statusValue: {
       ok: 'ok',
-      idle: 'ruhend',
+      idle: 'idle',
       working: 'in Arbeit',
       pending: 'ausstehend',
       // Nur ein Deployment kennt `waiting`, und es wartet immer auf seinen Server.
@@ -319,7 +319,7 @@ export const de: Messages = {
     platformLabel: 'Betriebssystem',
     downloadHint: 'Laden Sie die Datei für Ihr Betriebssystem herunter:',
     downloadLabel: '{file} herunterladen',
-    installHint: 'Installieren Sie sie dann:',
+    installHint: 'Installieren Sie  dann:',
     copyInstall: 'die Installationsbefehle',
     windowsPathHint:
       'Nehmen Sie dieses Verzeichnis in Ihren PATH auf und öffnen Sie ein neues Terminal.',
@@ -571,7 +571,7 @@ export const de: Messages = {
         terms: ['domain', 'service', 'environment', 'health'],
       }),
       tab: {
-        verify: 'Prüfen',
+        verify: 'Verifizierung',
       },
       tabHelp: {
         configuration: help({
@@ -585,7 +585,7 @@ export const de: Messages = {
           summary: 'Die DNS-Einträge, die die Domain braucht, und ob Ihr DNS-Anbieter sie hat.',
           body: [
             'Legen Sie jeden Eintrag genau wie gezeigt an. Ein Eintrag ist `OK`, wenn er übereinstimmt, `fehlt`, wenn es keinen gibt, und `abweichend`, wenn er woandershin zeigt.',
-            'Der TXT-Eintrag beweist, dass die Domain Ihnen gehört. Legen Sie ihn an und prüfen Sie dann die Domain. Bis dahin ist die Domain ausstehend und kann nicht mit einer Page verbunden werden.',
+            'Der TXT-Eintrag beweist, dass die Domain Ihnen gehört. Legen Sie ihn an und verifizieren Sie dann die Domain. Bis dahin ist die Domain ausstehend und kann nicht mit einer Page verbunden werden.',
           ],
           terms: ['domain', 'health'],
         }),
@@ -605,7 +605,7 @@ export const de: Messages = {
           'Der vollständige Name der Domain, die Ihnen gehört, so wie Sie ihn in einen Browser eingeben würden.',
         body: [
           'Schreiben Sie den Namen ohne Protokoll und ohne Pfad: example.com oder www.example.com. Eine Subdomain ist hier eine eigene Domain.',
-          'Solidblocks registriert keine Domains. Die Domain muss bei Ihrem DNS-Anbieter existieren, bevor ihre Einträge geprüft werden können.',
+          'Solidblocks registriert keine Domains. Die Domain muss bei Ihrem DNS-Anbieter existieren, bevor ihre Einträge verifiziert werden können.',
         ],
         terms: ['domain'],
       }),
@@ -620,8 +620,8 @@ export const de: Messages = {
       immutable: 'Der Domainname kann später nicht geändert werden.',
     },
     verification: {
-      column: 'Geprüft',
-      verified: 'Geprüft',
+      column: 'Verifiziert',
+      verified: 'Verifiziert',
       pending: 'Ausstehend',
     },
     verify: {
@@ -631,11 +631,11 @@ export const de: Messages = {
       record: 'Eintrag',
       found: 'Gefunden',
       copyLabel: 'den Wert des {type}-Eintrags',
-      action: 'Jetzt prüfen',
-      verifying: 'Wird geprüft...',
-      verifiedAt: 'Geprüft am',
-      pendingHint: 'Legen Sie den TXT-Eintrag an und prüfen Sie dann die Domain.',
-      failed: 'Die Domain konnte nicht geprüft werden.',
+      action: 'Jetzt verifizieren',
+      verifying: 'Wird verifiziert...',
+      verifiedAt: 'Verifiziert am',
+      pendingHint: 'Legen Sie den TXT-Eintrag an und verifizieren Sie dann die Domain.',
+      failed: 'Die Domain konnte nicht verifiziert werden.',
     },
   },
   javaSpring: {
@@ -798,14 +798,14 @@ export const de: Messages = {
     },
     publish: {
       targetHint:
-        'Veröffentlichen Sie diese Page mit hugo deploy, indem Sie dieses Deployment-Ziel in Ihre Site-Konfiguration aufnehmen:',
-      commandHint: 'und veröffentlichen Sie dann mit den Publish-Anmeldedaten der Page:',
+        'Tragen Sie dieses Deployment-Ziel in Ihre Site-Konfiguration ein, um die Page mit hugo deploy zu deployen:',
+      commandHint: 'und deployen Sie dann mit den Deployment-Anmeldedaten der Page:',
       copyTarget: 'das Deployment-Ziel',
       copyCommand: 'den Deploy-Befehl',
       secretKey: 'den Secret Key',
-      credentialsErrorText: 'Die Publish-Anmeldedaten konnten nicht geladen werden.',
+      credentialsErrorText: 'Die Deployment-Anmeldedaten konnten nicht geladen werden.',
       notDeployed:
-        'Rollen Sie die Page zuerst in dieses Environment aus. Die Publish-Anmeldedaten werden mit dem ersten Deployment erstellt.',
+        'Rollen Sie die Page zuerst in dieses Environment aus. Die Deployment-Anmeldedaten werden beim ersten Ausrollen erstellt.',
     },
   },
   servers: {
@@ -1017,7 +1017,7 @@ export const de: Messages = {
           },
         },
         options: {
-          version: { title: 'Version', description: 'Die PostgreSQL-Hauptversion.' },
+          version: { title: 'Version', description: 'Die PostgreSQL-Version.' },
           databases: {
             title: 'Datenbanken',
             description:
@@ -1141,7 +1141,7 @@ export const de: Messages = {
       warningOnDeploy:
         'Alles, was sich mit den aktuellen Anmeldedaten verbindet, funktioniert weiter, bis Sie die neue Version ausrollen.',
       warningImmediate:
-        'Die aktuellen Publish-Anmeldedaten funktionieren sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut veröffentlichen.',
+        'Die aktuellen Deployment-Anmeldedaten funktionieren sofort nicht mehr. Aktualisieren Sie das Deployment-Ziel in Ihrer Site-Konfiguration, bevor Sie erneut deployen.',
       neverDeployed: 'hier nie ausgerollt',
       notRunning: 'läuft nicht',
       emptyText: 'Es gibt keine Environments, in denen Secrets rotiert werden können.',
