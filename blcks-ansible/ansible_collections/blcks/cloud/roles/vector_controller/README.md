@@ -40,7 +40,8 @@ _stream:{scope="platform",component="controller"} level:ERROR
 - **It runs as caddy's account.** Caddy writes its access log `0600`. A systemd
   drop-in (`vector.service.d/account.conf`) sets the unit to
   `vector_controller_uid` and adds the `systemd-journal` group, which gives
-  access to the journal.
+  access to the journal. Caddy's account exists only in its container, so the
+  role creates it on the host as `vector_controller_account`.
 - **A json log is read as json.** The controller writes ECS json to stdout. The
   human text becomes `message`, an `error.stack_trace` is added to it, and
   `log.level` and `log.logger` become the plain fields `level` and `logger`. A

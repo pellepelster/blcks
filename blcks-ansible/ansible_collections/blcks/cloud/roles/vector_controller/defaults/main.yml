@@ -16,6 +16,9 @@ vector_controller_config_dir: /etc/vector
 # shipper on any other account cannot read the files it exists to follow.
 vector_controller_uid: "10000"
 vector_controller_gid: "10000"
+# Host name of that account and its group. The role creates both with the ids
+# above, because systemd cannot start a unit as an unknown numeric user.
+vector_controller_account: blcks-shipper
 # User of the VictoriaLogs account the logs are shipped with. Needs access to the
 # /insert/ endpoints and nothing else.
 vector_controller_victorialogs_user: ingestion

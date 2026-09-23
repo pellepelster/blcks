@@ -96,6 +96,26 @@
 - name: Prepare the Vector directories and configuration
   become: true
   block:
+    # Caddy's account exists only in its container. systemd cannot start a unit
+    # as a numeric user that the host does not know (status 217/USER).
+    - name: Ensure the shipper group exists on the host
+      ansible.builtin.group:
+        name: "{{ vector_controller_account }}"
+        gid: "{{ vector_controller_gid }}"
+        system: true
+
+    - name: Ensure the shipper account exists on the host
+      ansible.builtin.user:
+        name: "{{ vector_controller_account }}"
+        uid: "{{ vector_controller_uid }}"
+        group: "{{ vector_controller_account }}"
+        groups: systemd-journal
+        append: true
+        system: true
+        create_home: false
+        home: /nonexistent
+        shell: /usr/sbin/nologin
+
     - name: Ensure the checkpoint directory exists
       ansible.builtin.file:
         path: "{{ vector_controller_data_dir }}"

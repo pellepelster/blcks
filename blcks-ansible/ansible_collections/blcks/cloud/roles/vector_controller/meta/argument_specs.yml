@@ -106,6 +106,13 @@ argument_specs:
         description: >-
           Group of vector_controller_uid, and the group the generated
           configuration is readable by.
+      vector_controller_account:
+        type: str
+        default: blcks-shipper
+        description: >-
+          Host name of the account and group with vector_controller_uid and
+          vector_controller_gid. The role creates both, because systemd cannot
+          start a unit as a numeric user that the host does not know.
       vector_controller_stream_fields:
         type: list
         elements: str
