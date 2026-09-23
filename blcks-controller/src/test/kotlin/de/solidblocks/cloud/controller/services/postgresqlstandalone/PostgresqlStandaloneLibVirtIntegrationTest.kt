@@ -438,8 +438,8 @@ class PostgresqlStandaloneLibVirtIntegrationTest
 
             // a backup of the data, taken the way the server's own timer does
             takeBackup(deployed)
-            // the restore below comes back from this one. Waited for, because the endpoint
-            // answers with what the server said up to a minute ago.
+            // the restore below comes back from this one. Waited for, because the backup runs
+            // on the server and shows only once pgBackRest has written it.
             await
                 .atMost(ofMinutes(3))
                 .pollInterval(ofSeconds(15))
@@ -855,7 +855,12 @@ class PostgresqlStandaloneLibVirtIntegrationTest
                 .json()
                 .single()
 
-        /** What the api says is in the instance's repository, for the environment it runs in. */
+        /**
+         * What the api says is in the instance's repository, for the environment it runs in.
+         *
+         * Reads through the refresh, because the endpoint keeps a reading for five minutes and a
+         * backup taken now would not show before that.
+         */
         private fun backups(
             api: ApiClient,
             service: JsonNode,
@@ -864,26 +869,30 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val environment =
                 deployed.deployment.environment.id.uuid
                     .toString()
-            // one entry per environment, so the deployed one is picked out of the page the
-            // shared envelope of every paginated endpoint names "items"
-            val entry =
+            val path = "/api/v1/services/postgresql-standalone/${service["id"].asText()}/backups/$environment"
+
+            // the summary entry of the environment, read again from the server
+            val entry = api.post("$path/refresh", emptyMap<String, Any>()).successful().json()
+
+            // the backups are their own page; the summary only counts them
+            val backups =
                 api
-                    .get("/api/v1/services/postgresql-standalone/${service["id"].asText()}/backups")
+                    .get("$path?pageSize=200")
                     .successful()
                     .json()["items"]
-                    .firstOrNull { it["environmentId"].asText() == environment }
+                    .toList()
 
             return BackupsView(
                 // the value of the flag, not its presence: `error` is non-null on the response
-                reachable = entry != null && !entry["error"].asBoolean(),
+                reachable = !entry["error"].asBoolean(),
                 // code 0 is a repository in order; see PostgresqlBackupStatusResponse
                 ok =
                     entry
-                        ?.get("status")
+                        .get("status")
                         ?.takeIf { !it.isNull }
                         ?.get("code")
                         ?.asInt() == 0,
-                backups = entry?.get("backups")?.toList() ?: emptyList(),
+                backups = backups,
             )
         }
 
@@ -896,10 +905,7 @@ class PostgresqlStandaloneLibVirtIntegrationTest
             val backups: List<JsonNode>,
         )
 
-        /**
-         * Waits until the repository holds a backup. The endpoint caches what the server said for
-         * a minute, and the wait covers the first backup, which the deployment takes.
-         */
+        /** Waits until the repository holds a backup: the first one, which the deployment takes. */
         private fun awaitFirstBackup(
             api: ApiClient,
             service: JsonNode,
