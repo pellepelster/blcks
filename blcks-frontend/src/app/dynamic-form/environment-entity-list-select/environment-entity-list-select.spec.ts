@@ -108,7 +108,11 @@ describe('EnvironmentEntityListSelect', () => {
 
     expect(el.textContent).toContain('No entries yet.');
 
-    el.querySelector<HTMLButtonElement>('.btn-outline-primary')!.click();
+    // found by its label: every add-row button reads "+ Add" (FRONTEND.md)
+    const add = Array.from(el.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === '+ Add',
+    ) as HTMLButtonElement;
+    add.click();
     fixture.detectChanges();
 
     expect(control.value).toEqual([{ entity: '', environment: '' }]);
