@@ -7,10 +7,9 @@
       the vector_controller role only supports Debian-family systems
       (found {{ ansible_facts['os_family'] | default('unknown') }})
 
-# Both directories are bind mounted into the container, and podman creates a
-# missing source itself: a relative path would put the checkpoints on the root
-# disk, and a mistyped log directory would tail an empty one forever.
-- name: Ensure the mounted directories are absolute paths
+# A relative data directory would put the checkpoints wherever the unit starts,
+# and a relative log directory would match nothing forever.
+- name: Ensure the directories are absolute paths
   ansible.builtin.assert:
     that:
       - vector_controller_data_dir is match('^/')
@@ -18,6 +17,17 @@
     fail_msg: >-
       vector_controller_data_dir and vector_controller_caddy_access_log_dir must be absolute paths
       (found "{{ vector_controller_data_dir }}" and "{{ vector_controller_caddy_access_log_dir }}")
+
+# A unit name that is not one lands in the journal match unquoted, and the
+# component a record is filed under is the name without its suffix.
+- name: Ensure the journal units are systemd service units
+  ansible.builtin.assert:
+    that:
+      - vector_controller_journal_units | select('match', '^[a-zA-Z0-9@:._-]+\.service\Z') | list | length
+        == vector_controller_journal_units | length
+    fail_msg: >-
+      vector_controller_journal_units must name full units, each ending in .service
+      (found {{ vector_controller_journal_units }})
 
 - name: Ensure the access log directory already exists
   ansible.builtin.stat:
@@ -36,6 +46,53 @@
       "{{ vector_controller_caddy_access_log_dir }}" is not a directory on this host; caddy's
       access log directory has to exist before the shipper is deployed
 
+- name: Install Vector
+  become: true
+  block:
+    - name: Ensure the apt keyring directory exists
+      ansible.builtin.file:
+        path: "{{ vector_controller_apt_keyring | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the Vector apt signing key
+      ansible.builtin.get_url:
+        url: "{{ vector_controller_apt_key_url }}"
+        dest: "{{ vector_controller_apt_keyring }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Written directly rather than through apt_repository, which shells out to gpg
+    # or apt-key, for the reason the vector_service role gives.
+    - name: Add the Vector apt repository
+      ansible.builtin.copy:
+        content: "deb [signed-by={{ vector_controller_apt_keyring }}] {{ vector_controller_apt_repository }} stable vector-0\n"
+        dest: /etc/apt/sources.list.d/vector.list
+        owner: root
+        group: root
+        mode: "0644"
+      register: vector_controller_repository
+
+    # The install below reuses a package list up to an hour old, which would not
+    # know the repository that was just added.
+    - name: Refresh the package lists for the new repository
+      ansible.builtin.apt:
+        update_cache: true
+      when: vector_controller_repository is changed
+
+    # Native rather than a container: the journald source runs the host's
+    # journalctl, which a container would have to bind mount together with the
+    # libraries it links.
+    - name: Install the pinned Vector release
+      ansible.builtin.apt:
+        name: "vector={{ vector_controller_version }}"
+        update_cache: true
+        cache_valid_time: 3600
+        allow_downgrade: true
+
 - name: Prepare the Vector directories and configuration
   become: true
   block:
@@ -43,76 +100,93 @@
       ansible.builtin.file:
         path: "{{ vector_controller_data_dir }}"
         state: directory
-        owner: "{{ vector_controller_container_uid }}"
-        group: "{{ vector_controller_container_gid }}"
+        owner: "{{ vector_controller_uid }}"
+        group: "{{ vector_controller_gid }}"
         mode: "0750"
 
-    # Checkpoints written while the container still ran as root. Losing them would
-    # re-read every access log caddy still keeps, so they are handed over rather
-    # than discarded. --from makes this unchanged on every run after the first.
-    - name: Hand the checkpoints written as root to the container account
-      ansible.builtin.command:
-        argv:
-          - chown
-          - --recursive
-          - --changes
-          - --no-dereference
-          - --from=0:0
-          - "{{ vector_controller_container_uid }}:{{ vector_controller_container_gid }}"
-          - "{{ vector_controller_data_dir }}"
-      register: vector_controller_data_ownership
-      changed_when: vector_controller_data_ownership.stdout | length > 0
-
-    # Group readable by the container account, which has to traverse the directory
-    # to read the configuration mounted out of it.
+    # Group readable by the shipper account, which has to traverse the directory
+    # to read the configuration.
     - name: Ensure the configuration directory exists
       ansible.builtin.file:
         path: "{{ vector_controller_config_dir }}"
         state: directory
         owner: root
-        group: "{{ vector_controller_container_gid }}"
+        group: "{{ vector_controller_gid }}"
         mode: "0750"
 
-    # Mounted read only into a container that no longer runs as root: the group is
-    # the container account, so 0640 still keeps the ingestion password to itself.
+    # 0640 with the shipper account as the group keeps the ingestion password to
+    # that account.
     - name: Install the Vector configuration
       ansible.builtin.template:
         src: vector.yaml.j2
         dest: "{{ vector_controller_config_dir }}/vector.yaml"
         owner: root
-        group: "{{ vector_controller_container_gid }}"
+        group: "{{ vector_controller_gid }}"
         mode: "0640"
       # the rendered file carries the ingestion password
       no_log: true
       register: vector_controller_config
 
-# Deployed through the quadlet role for the same reason everything else here is:
-# the podman installation, the image pulls and the systemd handling are shared.
-- name: Deploy the Vector container
-  ansible.builtin.import_role:
-    name: blcks.cloud.docker_quadlet
-  vars:
-    # no shared network: Vector reads files and pushes to the log server over the
-    # host's routing, and talks to no other container
-    docker_quadlet_network: ""
-    # The account caddy runs as, so the shipper can read caddy's 0600 access logs.
-    docker_quadlet_user: "{{ vector_controller_container_uid }}:{{ vector_controller_container_gid }}"
-    docker_quadlet_containers:
-      - name: "{{ vector_controller_container_name }}"
-        image: "{{ vector_controller_image }}"
-        # the checkpoints are a bind mount, and everything else it needs it reads
-        read_only: true
-        volumes:
-          - "{{ vector_controller_config_dir }}/vector.yaml:/etc/vector/vector.yaml:ro"
-          # read-only: caddy owns these files, the shipper only follows them
-          - "{{ vector_controller_caddy_access_log_dir }}:/var/log/caddy:ro"
-          - "{{ vector_controller_data_dir }}:/var/lib/vector"
+    # The package runs Vector as its own vector user. Here it runs as caddy's
+    # account instead, because caddy writes its access log 0600; the journal group
+    # is what lets that account read the journal.
+    - name: Ensure the Vector unit drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/vector.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
-# The quadlet unit does not change when a file mounted into it does, so a changed
-# configuration would otherwise only take effect on the next unrelated restart.
-- name: Restart Vector to apply configuration changes
-  become: true
-  ansible.builtin.systemd:
-    name: "{{ vector_controller_container_name }}.service"
-    state: restarted
-  when: vector_controller_config is changed
+    - name: Run Vector as the account caddy runs as
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/vector.service.d/account.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # {{ ansible_managed }}
+          [Service]
+          User={{ vector_controller_uid }}
+          Group={{ vector_controller_gid }}
+          SupplementaryGroups=systemd-journal
+      register: vector_controller_dropin
+
+    # What the unit runs before starting, run here first: a failure then reports
+    # what is wrong instead of systemd's "control process exited". As root, for the
+    # reason the vector_service role gives; the unit's own ExecStartPre validates as
+    # the shipper account when it starts below.
+    - name: Validate the Vector configuration
+      ansible.builtin.command:
+        argv:
+          - vector
+          - validate
+          - "{{ vector_controller_config_dir }}/vector.yaml"
+      register: vector_controller_validation
+      changed_when: false
+      failed_when: false
+      # the output may quote the configuration, ingestion password included
+      no_log: true
+
+    - name: Report an invalid Vector configuration
+      ansible.builtin.fail:
+        msg: >-
+          the Vector configuration is invalid:
+          {{ (vector_controller_validation.stdout ~ '\n' ~ vector_controller_validation.stderr)
+             | replace(vector_controller_victorialogs_password, '***') }}
+      when: vector_controller_validation.rc != 0
+
+    - name: Enable and start Vector
+      ansible.builtin.systemd:
+        name: vector.service
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    # A changed configuration or account only applies to a fresh process.
+    - name: Restart Vector to apply configuration changes
+      ansible.builtin.systemd:
+        name: vector.service
+        state: restarted
+        daemon_reload: true
+      when: vector_controller_config is changed or vector_controller_dropin is changed

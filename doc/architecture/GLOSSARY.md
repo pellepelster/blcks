@@ -415,7 +415,11 @@ that installs the exporter states the address, and the shipper reads it as often
 as it samples the machine.
 
 **logs tenant** - The account and project pair that the log store files records
-under. The root pair is `0/0`, and only the platform writes to it.
+under. The root pair is `0/0`, and only the platform writes to it. In the root
+pair, the stream field `scope` is `platform`. The caddy access logs also have the
+tenant, environment and service ids as stream fields. The journal of a platform
+unit, for example the controller, has the stream field `component` (the unit
+name without `.service`) and no ids.
 
 **health** - Whether an entity answers now. The values are `healthy`, `unhealthy`
 and `unknown`; `not_checked` for a service type that takes no readings. A

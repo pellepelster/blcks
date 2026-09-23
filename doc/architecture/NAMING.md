@@ -296,7 +296,11 @@ repository path        <bucket>/restic/<name>/<sha256(password)[:16]>
 
 **`docker_quadlet`** writes `/etc/containers/systemd/<container>.container` and
 `/etc/containers/systemd/<network>.network`. A deployed environment uses the
-network `blcks` and the containers `keycloak`, `controller`, `caddy` and `vector`.
+network `blcks` and the containers `keycloak`, `controller` and `caddy`.
+
+**`vector_controller`** installs Vector from its package on the controller host.
+The unit is `vector.service`, with the drop-in
+`/etc/systemd/system/vector.service.d/account.conf`.
 
 ## PostgreSQL databases and roles
 
