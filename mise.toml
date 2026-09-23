@@ -52,8 +52,8 @@ env = {
 run = """
 ./gradlew -q :blcks-admin-cli:run --args="provider create-aws --name aws-shared --description 'AWS, eu-central-1'"
 ./gradlew -q :blcks-admin-cli:run --args="provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner'"
-./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme"
-./gradlew -q :blcks-admin-cli:run --args="server-type create --name CX33 --provider hetzner-cloud-shared --cpus 4 --memory 8192 --disk-size 80 --disk-type nvme"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name CPX12 --provider hetzner-cloud-shared --cpus 1 --memory 2048 --disk-size 40 --disk-type nvme"
+./gradlew -q :blcks-admin-cli:run --args="server-type create --name CPX22 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 80 --disk-type nvme"
 ./gradlew -q :blcks-admin-cli:run --args="provider create-libvirt --name libvirt-local --description 'Local libvirt host'"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name small --provider libvirt-local --cpus 2 --memory 2048 --disk-size 8 --disk-type ssd"
 ./gradlew -q :blcks-admin-cli:run --args="server-type create --name large --provider libvirt-local --cpus 4 --memory 4096 --disk-size 16 --disk-type ssd"
@@ -879,8 +879,8 @@ if missing hetzner-cloud-shared "$providers"; then
     mise run admin-cli -- provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner'
 fi
 
-if missing CX23 "$server_types"; then
-    mise run admin-cli -- server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme
+if missing CPX12 "$server_types"; then
+    mise run admin-cli -- server-type create --name CPX12 --provider hetzner-cloud-shared --cpus 1 --memory 2048 --disk-size 40 --disk-type nvme
 fi
 '''
 
@@ -907,8 +907,8 @@ if missing hetzner-cloud-shared "$providers"; then
     mise run admin-cli -- provider create-hetzner-cloud --name hetzner-cloud-shared --description 'Hetzner'
 fi
 
-if missing CX23 "$server_types"; then
-    mise run admin-cli -- server-type create --name CX23 --provider hetzner-cloud-shared --cpus 2 --memory 4096 --disk-size 40 --disk-type nvme
+if missing CPX12 "$server_types"; then
+    mise run admin-cli -- server-type create --name CPX12 --provider hetzner-cloud-shared --cpus 1 --memory 2048 --disk-size 40 --disk-type nvme
 fi
 '''
 
