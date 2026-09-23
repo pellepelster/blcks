@@ -82,10 +82,6 @@
     # which takes the first free one: the packet filter below names it, and the
     # containers reach the database on the host through its gateway address.
     blcks_network_subnet: 10.89.0.0/24
-    # Podman's own default network, which the log shipper is on. Its range is
-    # podman's, not ours to choose; the containers there ask the name server on
-    # that bridge like the others.
-    blcks_podman_default_subnet: 10.88.0.0/16
 
   tasks:
     # data, config and logs are written by caddy, so they belong to the account it
@@ -299,7 +295,6 @@
         nftables_public_udp_ports: [443]
         nftables_container_networks:
           - "{{ blcks_network_subnet }}"
-          - "{{ blcks_podman_default_subnet }}"
         nftables_allow_from:
           # postgres runs on the host rather than in a container, and the
           # containers reach it through host.containers.internal, which resolves
@@ -420,6 +415,11 @@
             # over the shared network
             environment:
               SPRING_PROFILES_ACTIVE: "{{ blcks_environment }}"
+              # ECS json on stdout, which the journal keeps and the log shipper
+              # reads: a stack trace stays one record instead of a journal entry
+              # per line, and the level is a field. Set here rather than in
+              # application.yml, so a local run keeps writing plain text.
+              LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
               # postgres runs on the host, not as a container, so it stays
               # reachable through podman's host alias
               BLCKS_DB_URL: "jdbc:postgresql://host.containers.internal:5432/blcks"
@@ -518,9 +518,9 @@
               # path the controller pushes as the file_server root
               - "{{ storage_volume_data_dir }}/static:{{ storage_volume_data_dir }}/static:ro"
 
-    # Ships caddy's access logs to the environment's logs server, over the
-    # private network. Deployed after the container stack, because caddy's log
-    # directory has to exist before the shipper mounts it.
+    # Ships caddy's access logs and the controller's journal to the environment's
+    # logs server, over the private network. Deployed after the container stack,
+    # because caddy's log directory has to exist before the shipper reads it.
     - name: Deploy the log shipper
       ansible.builtin.import_role:
         name: blcks.cloud.vector_controller
@@ -529,3 +529,6 @@
         vector_controller_data_dir: "{{ storage_volume_data_dir }}/vector"
         vector_controller_victorialogs_url: "{{ blcks_victorialogs_url }}"
         vector_controller_victorialogs_password: "{{ blcks_victorialogs_ingest_password }}"
+        # the controller only: keycloak can write login names into its log
+        vector_controller_journal_units:
+          - controller.service

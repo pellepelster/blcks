@@ -1,54 +1,78 @@
 # `vector_controller` role
 
-Deploys [Vector](https://vector.dev/) as a podman quadlet container that follows
-caddy's rolling json access logs and ships them to
-[VictoriaLogs](https://docs.victoriametrics.com/victorialogs/) (see the
-[`victorialogs`](../victorialogs/README.md) role).
+Installs [Vector](https://vector.dev/) natively on the controller host. Vector
+ships two things to [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/)
+(see the [`victorialogs`](../victorialogs/README.md) role):
 
-Key behaviours:
+- caddy's rolling json access logs;
+- the journal of the listed units of the host (`controller.service` by default).
 
+Both go into the root tenant, through the `ingestion` account.
+
+## Streams
+
+The root tenant is the platform's. These rules keep its streams apart:
+
+| Records | Stream fields |
+|---|---|
+| caddy access logs | `tenant_resource_id`, `environment_resource_id`, `service_resource_id`, `scope=platform` |
+| journal of a unit | `scope=platform`, `component=<unit name without .service>` |
+
+A journal record has no tenant, environment or service id. Thus a query for the
+streams of a service, for example the page metrics, cannot match it. A service's
+machine writes into the tenant of the service (see the
+[`vector_service`](../vector_service/README.md) role). It cannot write into the
+root tenant.
+
+Query the controller's log in the vmui:
+
+```text
+_stream:{scope="platform",component="controller"} level:ERROR
+```
+
+## Key behaviours
+
+- **Native, not a container.** The `journald` source runs the host's
+  `journalctl`. A container would have to bind mount the binary and the
+  libraries it links, and that breaks on the next host upgrade. The package
+  comes from Vector's apt repository, pinned to the release that the
+  `vector_service` role installs.
+- **It runs as caddy's account.** Caddy writes its access log `0600`. A systemd
+  drop-in (`vector.service.d/account.conf`) sets the unit to
+  `vector_controller_uid` and adds the `systemd-journal` group, which gives
+  access to the journal.
+- **A json log is read as json.** The controller writes ECS json to stdout. The
+  human text becomes `message`, an `error.stack_trace` is added to it, and
+  `log.level` and `log.logger` become the plain fields `level` and `logger`. A
+  line that is not json, for example the output of the jvm before logging
+  starts, is shipped as it is.
+- **Two sinks, one account.** The stream key is a query parameter of the sink,
+  so the journal has a sink of its own with `_stream_fields=scope,component`.
 - **VictoriaLogs has no Vector sink of its own.** It accepts the elasticsearch
-  bulk protocol instead, so the sink is `elasticsearch` pointed at
+  bulk protocol, so the sinks are `elasticsearch` sinks that point at
   `<url>/insert/elasticsearch/`, with `_msg_field`, `_time_field` and
-  `_stream_fields` passed as query parameters.
+  `_stream_fields` as query parameters.
 - **Rolled files are followed too.** The glob matches every `*.log` in the
-  directory, because caddy renames the active file when it rolls and a glob
-  matching only the active name would lose whatever had not been read yet. Vector
-  identifies a file by its contents, so a renamed file keeps its checkpoint and is
-  not shipped twice.
-- **Checkpoints must outlive the container.** `vector_controller_data_dir` belongs on the
-  data volume; without it a restarted shipper re-reads every access log caddy
-  still keeps. `vector_controller_ignore_older_secs` bounds the damage if a checkpoint is
-  lost anyway.
-- **Back pressure instead of loss.** When the log server is unreachable Vector's
-  buffer fills and it stops reading rather than dropping records; caddy's rolled
-  files (100 MiB × 10, kept a week) hold them until it recovers. No disk buffer is
-  configured because the log files already are one.
-- **The user agent is lifted out as the plain field `user_agent`.** The header
-  lookup is case-insensitive (clients and proxies vary the casing), and a request
-  without the header carries no field. Underscored, so LogsQL needs no quoting
-  around the field name. It stays a plain field on purpose: user agents are
-  unbounded, and VictoriaLogs degrades when high cardinality values reach the
-  stream fields.
-- **Records are cleaned before they leave the host.** The remaining request and
-  response headers are dropped - they carry cookies and authorization - for the
-  same reason client addresses are masked and signing query parameters redacted
-  where the log is written. Caddy's `msg` is the constant `handled request`, so a readable
-  `<method> <host><uri> <status>` message is built in its place; everything else,
-  including the fields caddy appends per route (`tenant_resource_id`,
-  `service_resource_id`, …), is shipped unchanged and stays queryable.
-- A line that is not caddy's json is dropped rather than shipped as noise.
-- The account it ships with should only be able to reach the `/insert/` endpoints;
-  the `victorialogs` role's user list is where that is enforced.
-- Composes the [`docker_quadlet`](../docker_quadlet/README.md) role, inheriting its
-  podman 4.4 requirement (Debian 13 or newer).
-
-Only the access logs are shipped. The containers' own stdout goes to the host's
-journal, and Vector's `journald` source needs the host's `journalctl` binary bind
-mounted into the container to read it - brittle enough that it is deliberately
-left out. A service's machine ships its journal through the
-[`vector_service`](../vector_service/README.md) role instead, which installs
-Vector natively for that reason.
+  directory. Caddy renames the active file when it rolls, and a glob that
+  matches only the active name loses the lines that Vector did not read yet.
+- **The checkpoints must stay.** `vector_controller_data_dir` holds the file
+  checkpoints and the journal cursor, so put it on the data volume.
+  `vector_controller_ignore_older_secs` limits the damage if a checkpoint is lost.
+- **Back pressure, not loss.** When the log server is unreachable, Vector stops
+  reading. Caddy's rolled files (100 MiB × 10, kept a week) and the journal keep
+  the records until the server is available again.
+- **Access log records are cleaned on the host.** The request and response
+  headers are removed, because they carry cookies and authorization. Caddy's
+  `msg` is always `handled request`, so Vector writes
+  `<method> <host><uri> <status>` as the message. All other fields, which
+  include the fields that caddy adds for each route (`tenant_resource_id`,
+  `service_resource_id`, …), are shipped as they are.
+- **No PII.** The journal records stay 35 days in the store, and the store is
+  backed up. Thus a unit that ships its journal must not log PII (see the
+  root `CLAUDE.md`). For this reason, `keycloak.service` is not in the default
+  list: keycloak can write login names into its log.
+- The account that ships the logs must only get access to the `/insert/`
+  endpoints. The user list of the `victorialogs` role enforces this.
 
 See `meta/argument_specs.yml` for all variables.
 
@@ -65,4 +89,6 @@ See `meta/argument_specs.yml` for all variables.
         vector_controller_data_dir: /storage/volume/data/vector
         vector_controller_victorialogs_url: http://logs.internal.example.com:9428
         vector_controller_victorialogs_password: "{{ victorialogs_ingest_password }}"
+        vector_controller_journal_units:
+          - controller.service
 ```

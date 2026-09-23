@@ -2,7 +2,7 @@
 galaxy_info:
   role_name: vector_controller
   author: Solidblocks
-  description: Ship caddy's json access logs to VictoriaLogs with Vector.
+  description: Ship the controller host's journal and caddy's access logs to VictoriaLogs with Vector.
   license: MIT
   min_ansible_version: "2.15"
   platforms:
@@ -13,5 +13,4 @@ galaxy_info:
     - debian
     - logs
     - observability
-    - podman
 dependencies: []

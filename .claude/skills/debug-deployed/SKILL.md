@@ -11,7 +11,7 @@ Two hosts per environment, each with its own SSH task:
 
 | Host | dev task | prod task | Runs |
 | --- | --- | --- | --- |
-| controller | `env:dev:controller:ssh` | `env:prod:controller:ssh` | caddy, controller, keycloak, vector, postgres (on the host, not a container) |
+| controller | `env:dev:controller:ssh` | `env:prod:controller:ssh` | caddy, controller, keycloak; vector and postgres run on the host, not in a container |
 | logs | `env:dev:logs:ssh` | `env:prod:logs:ssh` | VictoriaLogs behind vmauth |
 
 `dev` serves `blcks-test.de`. Needs mise on the path:
@@ -50,8 +50,16 @@ Containers are rootful podman under systemd quadlets, so `podman` needs no `sudo
 ```bash
 podman ps -a --format "{{.Names}}\t{{.Status}}\t{{.Image}}"   # who is up, and since when
 systemctl --no-pager --failed                                  # units that gave up
-podman logs --tail 200 controller                              # spring boot startup and jobs
+podman logs --tail 200 controller                              # spring boot startup and jobs (ECS json)
 journalctl -u controller.service --no-pager -n 100             # why a unit will not start at all
+journalctl -u vector.service --no-pager -n 50                  # the log shipper, a native unit
+```
+
+The controller writes ECS json. Make it readable with `jq`; a line that is not json (the jvm before
+logging starts) is printed as it is:
+
+```bash
+podman logs --tail 200 controller 2>&1 | jq -rR '(fromjson? | "\(.["@timestamp"]) \(.log.level) \(.message)\(.error.stack_trace // "" | if . == "" then "" else "\n" + . end)") // .'
 ```
 
 `Up 3 minutes` on a host provisioned hours ago means it is restart-looping - read the logs from the
@@ -105,11 +113,18 @@ environment every value comes from `application.yml` or a variable.
 
 ## Logs across the whole environment
 
-Caddy access logs and the service shippers land in VictoriaLogs on the logs host. Tunnel the UI and
-open `http://localhost:9429` (a long-running foreground command - background it):
+Caddy access logs, the controller's journal and the service shippers land in VictoriaLogs on the
+logs host. Tunnel the UI and open `http://localhost:9429` (a long-running foreground command -
+background it):
 
 ```bash
 mise run env:dev:logs:ui
+```
+
+The controller's log is in the root tenant (`0:0`), in its own stream:
+
+```text
+_stream:{scope="platform",component="controller"} level:ERROR
 ```
 
 ## Postgres

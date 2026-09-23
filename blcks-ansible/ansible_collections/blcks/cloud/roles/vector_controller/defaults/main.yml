@@ -1,39 +1,50 @@
 ---
-# Container image, pinned to an exact release: Vector's configuration format and
-# its VRL dialect change between minor versions, so a moved tag could stop the
-# shipper on a config it no longer understands.
-vector_controller_image: docker.io/timberio/vector:0.57.0-debian
-# Name of the container and of the systemd unit generated from it.
-vector_controller_container_name: vector
-# Directory holding the generated Vector configuration. On the root disk rather
-# than the data volume: it is rendered from the inventory on every run.
+# Vector release installed from apt.vector.dev, pinned to an exact version: the
+# configuration format and the VRL dialect change between minor versions, so a
+# moved package could stop the shipper on a config it no longer understands.
+# The same release the vector_service role installs, so both dialects agree.
+vector_controller_version: 0.57.0-1
+# The apt repository the package comes from, and the key it is signed with.
+vector_controller_apt_repository: https://apt.vector.dev/
+vector_controller_apt_key_url: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
+vector_controller_apt_keyring: /etc/apt/keyrings/vector.asc
+# Where the package expects its configuration. On the root disk rather than the
+# data volume: it is rendered from the inventory on every run and holds no state.
 vector_controller_config_dir: /etc/vector
-# The account the container runs as, and the owner of the checkpoint directory.
-# Keep in step with docker_quadlet_user, which puts the container on this uid.
-#
-# It has to be the account caddy runs as too: caddy creates its access log 0600,
-# so a shipper on any other account cannot read the files it exists to follow.
-vector_controller_container_uid: "10000"
-vector_controller_container_gid: "10000"
+# The account Vector runs as, and the owner of the checkpoint directory. It has
+# to be the account caddy runs as: caddy creates its access log 0600, so a
+# shipper on any other account cannot read the files it exists to follow.
+vector_controller_uid: "10000"
+vector_controller_gid: "10000"
 # User of the VictoriaLogs account the logs are shipped with. Needs access to the
 # /insert/ endpoints and nothing else.
 vector_controller_victorialogs_user: ingestion
-# Fields whose combination identifies a log stream in VictoriaLogs. Keep the set
-# low cardinality: it is bounded by the number of deployed services here, which
-# is what makes it a usable stream key.
+# Fields whose combination identifies a caddy access log stream in VictoriaLogs.
+# Keep the set low cardinality: it is bounded by the number of deployed services
+# here, which is what makes it a usable stream key.
 vector_controller_stream_fields:
   - tenant_resource_id
   - environment_resource_id
   - service_resource_id
   - scope
+# Systemd units of this host whose journal is shipped, each a full unit name. A
+# record is filed under the stream scope=platform, component=<unit without
+# .service>, so the platform's own logs never share a stream with caddy's
+# access logs or with a service. Empty ships the access logs alone.
+vector_controller_journal_units:
+  - controller.service
+# Fields whose combination identifies a journal stream: one stream per unit.
+vector_controller_journal_stream_fields:
+  - scope
+  - component
 # Ignore access log files that have not been written to for this long. Caddy
 # keeps rolled files around for a week, and re-reading one of them after a
 # checkpoint was lost would duplicate a week of logs.
 vector_controller_ignore_older_secs: 604800
 # Required, no default (see meta/argument_specs.yml):
-#   vector_controller_data_dir                 where Vector keeps its file checkpoints; must
-#                                   survive container restarts, so put it on the
-#                                   data volume
+#   vector_controller_data_dir                 where Vector keeps its file checkpoints and
+#                                              journal cursor; must survive restarts, so put
+#                                              it on the data volume
 #   vector_controller_caddy_access_log_dir     host directory holding caddy's json access logs
 #   vector_controller_victorialogs_url         base url of the VictoriaLogs instance
 #   vector_controller_victorialogs_password    password of vector_controller_victorialogs_user

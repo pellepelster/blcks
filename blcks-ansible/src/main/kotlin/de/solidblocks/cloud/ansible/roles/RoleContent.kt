@@ -146,7 +146,6 @@ class RoleContent(
          */
         private val IMPORTS =
             mapOf(
-                "blcks.cloud.vector_controller" to setOf("blcks.cloud.docker_quadlet"),
                 "blcks.cloud.victorialogs" to setOf("blcks.cloud.docker_quadlet"),
             )
 

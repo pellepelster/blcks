@@ -129,8 +129,7 @@
 
     # Installed natively rather than as a container: the journald source runs the
     # host's journalctl, which a container would have to bind mount together with
-    # the libraries it links - the vector_controller role's reason for shipping
-    # files only.
+    # the libraries it links. The vector_controller role installs it natively too.
     - name: Install the pinned Vector release
       ansible.builtin.apt:
         name: "vector={{ vector_service_version }}"
