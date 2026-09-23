@@ -138,18 +138,14 @@
         group: root
         mode: "0755"
 
+    # A template rather than inline content: `ansible_managed` is only defined for one.
     - name: Run Vector as the account caddy runs as
-      ansible.builtin.copy:
+      ansible.builtin.template:
+        src: vector-account.conf.j2
         dest: /etc/systemd/system/vector.service.d/account.conf
         owner: root
         group: root
         mode: "0644"
-        content: |
-          # {{ ansible_managed }}
-          [Service]
-          User={{ vector_controller_uid }}
-          Group={{ vector_controller_gid }}
-          SupplementaryGroups=systemd-journal
       register: vector_controller_dropin
 
     # What the unit runs before starting, run here first: a failure then reports
