@@ -59,6 +59,10 @@ built from is in `/etc/os-release` and the license of a package is in
 nothing else. The pseudo filesystems and the file catalogers are left out, which
 keeps the scan at seconds and the document at what the packages need.
 
+Kernel modules are also left out. Most in-tree modules have no version, and syft
+then writes `UNKNOWN` as the version. The dpkg package of the kernel already
+names the kernel that the modules come from.
+
 Each POST carries `Authorization: Server <common_syft_api_token>`, the api token
 of the server in the form `<resourceId>:<secret>`. The controller finds the server
 from the resource id and compares the secret, so the report body does not have to
