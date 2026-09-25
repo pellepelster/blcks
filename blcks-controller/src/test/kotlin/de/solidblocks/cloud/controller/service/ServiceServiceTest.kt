@@ -41,6 +41,8 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.services.ServiceLinksRepository
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -396,6 +398,42 @@ class ServiceServiceTest
             createPage(serviceService, tenant, "service-b")
 
             serviceService.list(tenant.id, tenant.permissions) shouldHaveSize 2
+        }
+
+        @Test
+        fun `page by name keeps the services whose name contains it, ignoring case`() {
+            val tenant = provisionTenant()
+            createPage(serviceService, tenant, "shop-frontend")
+            createPage(serviceService, tenant, "shop-backend")
+            createPage(serviceService, tenant, "blog")
+            // another tenant's match stays out
+            createPage(serviceService, provisionTenant(), "shop-other")
+
+            val page = serviceService.page(tenant.id, tenant.permissions, 0, 50, name = "SHOP")
+
+            page.items.map { it.name.name } shouldContainExactlyInAnyOrder listOf("shop-frontend", "shop-backend")
+            page.total shouldBe 2L
+        }
+
+        @Test
+        fun `page by name takes wildcards literally`() {
+            val tenant = provisionTenant()
+            createPage(serviceService, tenant, "service-a")
+
+            serviceService.page(tenant.id, tenant.permissions, 0, 50, name = "%").items.shouldBeEmpty()
+            serviceService.page(tenant.id, tenant.permissions, 0, 50, name = "_").items.shouldBeEmpty()
+        }
+
+        @Test
+        fun `page by name and type keeps only what matches both`() {
+            val tenant = provisionTenant()
+            createPage(serviceService, tenant, "shop")
+            serviceService.create(tenant.id, "validating", "shop-validating", mapOf("image" to "nginx"), tenant.permissions)
+
+            serviceService
+                .page(tenant.id, tenant.permissions, 0, 50, type = "pages", name = "shop")
+                .items
+                .map { it.name.name } shouldBe listOf("shop")
         }
 
         @Test

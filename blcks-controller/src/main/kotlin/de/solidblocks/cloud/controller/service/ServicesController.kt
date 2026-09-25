@@ -66,7 +66,8 @@ class ServicesController(
 
     /**
      * The tenant's services, by name. [type] narrows the page to one service type, which is what a
-     * caller that only handles one asks for.
+     * caller that only handles one asks for. [name] narrows it to the services whose name contains
+     * it, ignoring case and surrounding whitespace.
      */
     @Operation(operationId = "listServices")
     @GetMapping(value = ["/services"])
@@ -87,6 +88,10 @@ class ServicesController(
         )
         @RequestParam(required = false) pageSize: Int? = null,
         @RequestParam(required = false) type: String? = null,
+        @Parameter(
+            description = "Keeps the services whose name contains it, ignoring case; blank or absent keeps every service.",
+        )
+        @RequestParam(required = false) name: String? = null,
     ): PagedResponse<ServiceResponse> {
         val permissions = principal.permissions()
         // one read for the whole list rather than a lookup per row
@@ -99,6 +104,7 @@ class ServicesController(
                 page = Paging.page(page),
                 pageSize = Paging.pageSize(pageSize),
                 type = type,
+                name = name?.trim()?.takeIf { it.isNotEmpty() },
             ).toPagedResponse {
                 it.toResponse(
                     serviceManagerRegistry.capabilities(it.type).toResponse(),

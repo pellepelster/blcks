@@ -136,7 +136,8 @@ class ServiceService(
     /**
      * One page of the tenant's services, by name. [type] narrows the page to one service type, and
      * narrows it in the query rather than after it, so a page is full whenever there is more to
-     * show.
+     * show. [name] narrows it to the services whose name contains it, ignoring case; `%` and `_`
+     * in it match only themselves.
      */
     fun page(
         tenant: TenantId,
@@ -144,13 +145,15 @@ class ServiceService(
         page: Int,
         pageSize: Int,
         type: String? = null,
+        name: String? = null,
     ): Page<ServiceEntity> =
         servicesRepository.page(
             permissions = permissions,
             filter =
                 SERVICES.TENANT
                     .eq(tenant.uuid)
-                    .and(type?.let { SERVICES.TYPE.eq(it) } ?: DSL.noCondition()),
+                    .and(type?.let { SERVICES.TYPE.eq(it) } ?: DSL.noCondition())
+                    .and(name?.let { SERVICES.NAME.containsIgnoreCase(it) } ?: DSL.noCondition()),
             page = page,
             pageSize = pageSize,
         )

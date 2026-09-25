@@ -26,6 +26,7 @@ import de.solidblocks.cloud.model.status.StatusTone
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -107,6 +108,16 @@ class ServicesControllerStatusTest
             answered.health shouldBe HEALTH_NOT_CHECKED
             // a service that runs nowhere says so with an empty list rather than a green word
             listed.getValue("nowhere").environmentStatus.shouldBeEmpty()
+        }
+
+        @Test
+        fun `the service list keeps the services whose name contains the name filter`() {
+            val tenant = provisionTenant()
+            createPage(serviceService, tenant, "shop")
+            createPage(serviceService, tenant, "blog")
+
+            controller.list(tenantPrincipal(tenant), name = " SHO ").items.map { it.name } shouldBe listOf("shop")
+            controller.list(tenantPrincipal(tenant), name = " ").items shouldHaveSize 2
         }
 
         /** A service that runs nowhere has nothing to report, and says so with an empty list. */
