@@ -39,6 +39,14 @@ export {
 } from './environment-entity-list-select/environment-entity-list-select';
 export { ArtifactUpload } from './artifact-upload/artifact-upload';
 export { ServiceLinkSelect } from './service-link-select/service-link-select';
+export { TimeWindowSelect } from './time-window-select/time-window-select';
+export {
+  timeWindowValidator,
+  type TimeWindowLimits,
+  type TimeWindowValue,
+} from './time-window-select/time-window';
+export { RecurrenceSelect } from './recurrence-select/recurrence-select';
+export { recurrenceValidator, type RecurrenceValue } from './recurrence-select/recurrence';
 // Only the helpers the form hosts (wizard/editor) drive; the rest of wizard-form
 // is internal to this folder and imported by its components via relative path.
 export {

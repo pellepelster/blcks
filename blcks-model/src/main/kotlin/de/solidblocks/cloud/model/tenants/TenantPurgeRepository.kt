@@ -12,6 +12,7 @@ import de.solidblocks.cloud.model.db.tables.references.DOMAINS
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_HEALTH
 import de.solidblocks.cloud.model.db.tables.references.ENTITY_STATUS
 import de.solidblocks.cloud.model.db.tables.references.ENVIRONMENTS
+import de.solidblocks.cloud.model.db.tables.references.MAINTENANCE_WINDOWS
 import de.solidblocks.cloud.model.db.tables.references.PROVIDERS
 import de.solidblocks.cloud.model.db.tables.references.RESOURCE_GROUPS
 import de.solidblocks.cloud.model.db.tables.references.SECRETS
@@ -149,6 +150,8 @@ class TenantPurgeRepository(
                 // reports hang off
                 SERVER_SYFT_REPORTS to SERVER_SYFT_REPORTS.SERVER.`in`(servers),
                 SERVERS to SERVERS.ID.`in`(servers),
+                // the window of an environment names it, so it goes before the environment
+                MAINTENANCE_WINDOWS to MAINTENANCE_WINDOWS.ENVIRONMENT.`in`(environments),
                 ENVIRONMENTS to ENVIRONMENTS.ID.`in`(environments),
                 RESOURCE_GROUPS to RESOURCE_GROUPS.ID.`in`(resourceGroups),
                 USERS to USERS.ID.`in`(users),
@@ -194,6 +197,7 @@ class TenantPurgeRepository(
                 CONNECT_DEVICES,
                 SERVER_SYFT_REPORTS,
                 SERVERS,
+                MAINTENANCE_WINDOWS,
                 ENVIRONMENTS,
                 RESOURCE_GROUPS,
                 USERS,

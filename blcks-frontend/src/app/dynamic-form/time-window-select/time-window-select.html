@@ -1,0 +1,69 @@
+<blcks-field-shell
+  [for]="id"
+  [label]="label()"
+  [description]="description() || limitsText()"
+  [help]="help()"
+  [required]="required()"
+  [fieldErrors]="windowErrors()"
+  [controlMessages]="controlMessages()"
+  [blockFeedback]="true"
+>
+  <div class="d-flex flex-wrap gap-3">
+    <div>
+      <label class="form-text mt-0 d-block" [for]="id">{{ t().common.timeWindow.start }}</label>
+      <input
+        [id]="id"
+        type="time"
+        class="form-control font-mono"
+        [class.is-invalid]="invalid()"
+        [step]="stepSeconds()"
+        [value]="value().start"
+        [disabled]="disabled()"
+        [attr.aria-describedby]="describedBy()"
+        (change)="onStart($event)"
+        (blur)="onTouched()"
+        data-time-window-start
+      />
+    </div>
+    <div>
+      <label class="form-text mt-0 d-block" [for]="endId">{{ t().common.timeWindow.end }}</label>
+      <input
+        [id]="endId"
+        type="time"
+        class="form-control font-mono"
+        [class.is-invalid]="invalid()"
+        [step]="stepSeconds()"
+        [value]="value().end"
+        [disabled]="disabled()"
+        [attr.aria-describedby]="describedBy()"
+        (change)="onEnd($event)"
+        (blur)="onTouched()"
+        data-time-window-end
+      />
+    </div>
+  </div>
+
+  <!-- the bar repeats the summary line for the eye; a screen reader reads the line -->
+  <div class="mt-2" aria-hidden="true">
+    <div class="position-relative rounded bg-body-secondary border" style="height: 0.75rem">
+      @for (segment of segments(); track $index) {
+        <div
+          class="position-absolute top-0 h-100 rounded bg-primary"
+          [style.left.%]="segment.left"
+          [style.width.%]="segment.width"
+          data-time-window-segment
+        ></div>
+      }
+    </div>
+    <div class="d-flex justify-content-between small text-secondary font-mono">
+      <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+    </div>
+  </div>
+
+  @if (summary()) {
+    <div class="small mt-1" data-time-window-summary>{{ summary() }}</div>
+  }
+  @if (local()) {
+    <div class="small text-secondary" data-time-window-local>{{ local() }}</div>
+  }
+</blcks-field-shell>

@@ -108,6 +108,42 @@ export const en = {
       tooLong: 'Must be at most {max} characters.',
       tooSmall: 'Must be at least {min}.',
       tooLarge: 'Must be at most {max}.',
+      /** The maintenance window rules, see timeWindowValidator and recurrenceValidator. */
+      windowIncomplete: 'Enter a start and an end time.',
+      windowEmpty: 'The end must differ from the start.',
+      windowStep: 'Start and end must be multiples of {step} minutes.',
+      windowTooShort: 'The window must be at least {min} long.',
+      windowTooLong: 'The window must be at most {max} long.',
+      weekdaysRequired: 'Select at least one day.',
+      monthDayRequired: 'Select the week and the day.',
+    },
+    /** The time window control (blcks-time-window-select). All times are UTC. */
+    timeWindow: {
+      start: 'Start (UTC)',
+      end: 'End (UTC)',
+      /** {duration} is written as `4 h 30 min`. */
+      summary: '{start} – {end} UTC · {duration}',
+      nextDay: 'ends the next day',
+      local: 'In your time zone: {start} – {end}',
+      limits: 'Between {min} and {max}, in steps of {step} minutes.',
+    },
+    /** The recurrence control (blcks-recurrence-select). */
+    recurrence: {
+      kind: {
+        daily: 'Daily',
+        weekly: 'Weekly',
+        monthly: 'Monthly',
+      },
+      days: 'Days',
+      week: 'Week of the month',
+      day: 'Day',
+      weeks: {
+        FIRST: 'First',
+        SECOND: 'Second',
+        THIRD: 'Third',
+        FOURTH: 'Fourth',
+        LAST: 'Last',
+      },
     },
     /** The copy action beside a value; {label} names the value ("the password"). */
     copyButton: {
@@ -233,7 +269,7 @@ export const en = {
       },
       server: {
         title: 'Server',
-        text: 'A virtual or physical server at a provider. The first deployment of a service into an environment creates its server, and the delete of the deployment removes it again.',
+        text: 'A virtual or physical server at a provider. The first deployment of a service into an environment creates its server, and deleting the deployment removes it again.',
       },
       serverType: {
         title: 'Server type',
@@ -253,7 +289,7 @@ export const en = {
       },
       health: {
         title: 'Health',
-        text: 'Whether a server, a deployment or anything else answers.',
+        text: 'Whether a server, a deployment or anything else responds.',
       },
     } satisfies Glossary,
   },
@@ -277,7 +313,7 @@ export const en = {
     register: 'Register',
     registerTitle: 'Create your account',
     registerText:
-      'Managed services without the busywork, with a human when you need one. Publish static websites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own services - on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: take all of it out and leave whenever you want. Create a free account and have your first service online in minutes.',
+      'Managed services without the busywork, with a human when you need one. Publish static websites with a single hugo deploy, spin up managed PostgreSQL databases, or bring your own services – on your own domains with automatic HTTPS. Backups, monitoring and updates are always included, and your data stays yours: take all of it out and leave whenever you want. Create a free account and have your first service online in minutes.',
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
@@ -377,7 +413,7 @@ export const en = {
   },
   cli: {
     title: 'CLI',
-    subtitle: 'The command line tool for Solidblocks',
+    subtitle: 'The command line tool for Solidblocks.',
     /** What the tool is for, before the reader decides to download it. */
     intro:
       'blcks-cli lets you work with Solidblocks on the command line. Download the binary for your local machine, install it, and log in with it.',
@@ -445,12 +481,13 @@ export const en = {
           'An environment is a place where your services run, with servers, secrets, backups and logs of its own.',
         body: [
           'Your account starts with a default environment. Create more to keep things apart, for example a staging and a production environment. The name is all you set; the keys, the certificate authorities and the backup bucket come with it.',
-          'A service reaches an environment through a deployment. The first deployment of a service into an environment brings a server, and the delete of the deployment removes it again.',
+          'A service reaches an environment through a deployment. The first deployment of a service into an environment brings a server, and deleting the deployment removes it again.',
         ],
         terms: ['environment', 'deployment', 'server'],
       }),
       tab: {
         activeDeployments: 'Active deployments',
+        maintenanceWindow: 'Maintenance window',
       },
       tabHelp: {
         activeDeployments: help({
@@ -459,6 +496,15 @@ export const en = {
             'A server that carries no service stays in the list, because it is still part of the environment. A service that runs on no server of its own, such as a static website, is listed below the servers.',
           ],
           terms: ['activeDeployment', 'server'],
+        }),
+        maintenanceWindow: help({
+          summary:
+            'When Solidblocks may disrupt the servers of this environment, for example to restart them into a new kernel.',
+          body: [
+            'An environment has one maintenance window or none. It repeats every day, on some days of the week, or on one day of the month, and its times are UTC. A window whose end is before its start ends on the next day.',
+            'Without a window, Solidblocks does not restart the servers of the environment on its own.',
+          ],
+          terms: ['environment', 'server'],
         }),
       },
       activeDeployments: {
@@ -474,6 +520,37 @@ export const en = {
         withoutServer: 'Without a server',
         withoutServerHint:
           'These services are served through Solidblocks and run on no server of their own.',
+      },
+      /** The maintenance window tab; see EnvironmentMaintenanceWindowTab. */
+      maintenanceWindow: {
+        description:
+          'When Solidblocks may disrupt the servers of this environment, for example to restart them into a new kernel. All times are UTC.',
+        errorText: 'Could not load the maintenance window.',
+        none: 'This environment has no maintenance window. Solidblocks does not restart its servers on its own.',
+        set: 'Set window',
+        edit: 'Edit',
+        failed: 'Could not save the maintenance window.',
+        removeFailed: 'Could not remove the maintenance window.',
+        recurrenceLabel: 'Repeats',
+        timeLabel: 'Time',
+        endsNextDay: 'The window ends on the day after it starts.',
+        next: 'Next window',
+        yourTime: 'your time',
+        /** The window as one sentence; {time} is the `time` entry filled in. */
+        schedule: {
+          time: '{start} – {end} UTC',
+          daily: 'Every day, {time}',
+          weekly: 'Every {days}, {time}',
+          monthly: 'On the {week} {day} of every month, {time}',
+          /** The ordinal inside the monthly sentence. */
+          weeks: {
+            FIRST: 'first',
+            SECOND: 'second',
+            THIRD: 'third',
+            FOURTH: 'fourth',
+            LAST: 'last',
+          },
+        },
       },
     },
   },
@@ -534,7 +611,7 @@ export const en = {
         endpoints: help({
           summary: 'How this deployment can be reached.',
           body: [
-            'A PostgreSQL instance answers with a host, a port and an account. An application and a website answer with the addresses they are served on.',
+            'A PostgreSQL instance is reached at a host and a port, with an account. An application and a website are reached at the addresses they are served on.',
           ],
           terms: ['deployment', 'domain'],
         }),
@@ -599,7 +676,7 @@ export const en = {
       loadingVersions: 'Loading versions...',
       versionsErrorText: 'Could not load the versions of this service.',
       noVersions:
-        'This service has no stored configuration versions - its current configuration will be deployed.',
+        'This service has no stored configuration versions – its current configuration will be deployed.',
       selectEnvironment: 'Select an environment',
       noEnvironments: 'No environments available.',
       defaultEnvironment: 'default',
@@ -643,7 +720,7 @@ export const en = {
       help: help({
         summary: 'A domain is one of your own addresses, served by one service in one environment.',
         body: [
-          'Create the domain here, then create the DNS records the Verify tab names at your DNS provider. Solidblocks checks the records regularly, and the health of the domain shows whether they are correct.',
+          'Create the domain here, then create the DNS records named on the Verify tab at your DNS provider. Solidblocks checks the records regularly, and the health of the domain shows whether they are correct.',
         ],
         terms: ['domain', 'service', 'environment', 'health'],
       }),
@@ -661,7 +738,7 @@ export const en = {
         verify: help({
           summary: 'The DNS records the domain needs, and whether your DNS provider has them.',
           body: [
-            'Create each record exactly as shown. A record is OK when it matches, MISSING when there is none, and MISMATCH when it points elsewhere.',
+            'Create each record exactly as shown. A record is ok when it matches, missing when there is none, and mismatch when it points elsewhere.',
             'The TXT record proves that the domain is yours. Create it, then verify the domain. A domain is pending until then and cannot be connected to a page.',
           ],
           terms: ['domain', 'health'],
@@ -688,7 +765,7 @@ export const en = {
     delete: {
       title: 'Delete {domain}',
       intro:
-        'This removes the domain from your account. Services are not changed, but nothing is served on this address any more.',
+        'This removes the domain from your account. Services are not changed, but nothing is served on this address anymore.',
       failed: 'Could not delete the domain.',
     },
     configuration: {
@@ -755,7 +832,7 @@ export const en = {
       errorText: 'Could not load the backups.',
       /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there are no backups yet.',
-      emptyText: 'No backup yet. The first one is taken shortly after the instance is deployed.',
+      emptyText: 'No backups yet. The first one is taken shortly after the instance is deployed.',
       /** The rollout is still running, so there is nothing on the machine to ask yet. */
       deploying:
         'This instance is still being deployed. Its first backup is taken at the end of the rollout.',
@@ -888,7 +965,7 @@ export const en = {
     publish: {
       targetHint:
         'Publish this page with hugo deploy by adding this deployment target to your site configuration:',
-      commandHint: "then publish with the page's publish credentials:",
+      commandHint: "Then publish with the page's publish credentials:",
       copyTarget: 'the deployment target',
       copyCommand: 'the deploy command',
       /** Names the secret key for the show and hide actions of the deploy command. */
@@ -961,6 +1038,20 @@ export const en = {
         column: {
           name: 'Package',
         },
+      },
+      maintenance: {
+        description: 'Pedning maintenance actions for this server.',
+        errorText: 'Could not load the maintenance state.',
+        notChecked:
+          'The server was not checked yet. Solidblocks checks it after the start and every 12 hours.',
+        notInstalled:
+          'The server cannot be checked, because needrestart is not installed. Solidblocks installs it the next time it updates the server.',
+        failed: 'The last check of the server failed. Solidblocks tries again with the next check.',
+        rebootRequired:
+          'Reboot required. The server runs an older kernel than the one it has installed.',
+        currentKernel: 'Current kernel',
+        expectedKernel: 'Expected kernel',
+        checked: 'Checked',
       },
     },
   },
@@ -1178,7 +1269,7 @@ export const en = {
         endpoints: help({
           summary: 'Where this service is reached in the selected environment.',
           body: [
-            'A PostgreSQL instance answers with a host, a port and an account. An application and a website answer with the addresses they are served on. A service that runs nowhere yet has no endpoints.',
+            'A PostgreSQL instance is reached at a host and a port, with an account. An application and a website are reached at the addresses they are served on. A service that runs nowhere yet has no endpoints.',
           ],
           terms: ['environment', 'domain'],
         }),
@@ -1193,7 +1284,7 @@ export const en = {
           summary:
             'The log lines the server of this service wrote in the selected environment, newest last.',
           body: [
-            'The tab reads the last seven days and follows new lines while it is open. Use the refresh button to read again after a failed read.',
+            'The tab reads the last seven days and follows new lines while it is open. If loading fails, use the refresh button to try again.',
           ],
           terms: ['server', 'environment'],
         }),
@@ -1252,7 +1343,7 @@ export const en = {
      */
     noCustomControl: 'This field cannot be shown.',
     /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
-    invalidItem: 'Incomplete - remove it or add it again.',
+    invalidItem: 'Incomplete – remove it or add it again.',
     /** Beside a disabled add button: the list holds as many items as the server takes. */
     atMaxItems: 'No more than {count} can be added.',
     /**
@@ -1276,12 +1367,12 @@ export const en = {
        */
       generation: 'Upload {generation}',
       tooLarge: 'The file is larger than {size}.',
-      wrongType: 'Only {accept} files can be uploaded.',
+      wrongType: 'Only these file types can be uploaded: {accept}.',
     },
     entityList: {
       /** As `noCustomControl`: the entity kind goes to `console.error`, not to the reader. */
       noSource: 'This list cannot be shown.',
-      loadFailed: 'Could not load {label}.',
+      loadFailed: 'Could not load the entries for {label}.',
     },
     environmentEntityList: {
       pickEntity: 'Select an entry...',

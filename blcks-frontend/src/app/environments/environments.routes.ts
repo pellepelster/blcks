@@ -41,6 +41,13 @@ export const environmentsRoutes: Routes = [
             (m) => m.EnvironmentActiveDeploymentsTab,
           ),
       },
+      {
+        path: 'maintenance-window',
+        loadComponent: () =>
+          import('./environment-maintenance-window/environment-maintenance-window-tab').then(
+            (m) => m.EnvironmentMaintenanceWindowTab,
+          ),
+      },
     ],
   },
 ];

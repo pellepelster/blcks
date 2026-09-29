@@ -129,6 +129,6 @@ describe('EnvironmentView', () => {
       Array.from(chrome.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
         tab.textContent?.trim(),
       ),
-    ).toEqual(['Active deployments']);
+    ).toEqual(['Active deployments', 'Maintenance window']);
   });
 });

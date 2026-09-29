@@ -531,7 +531,7 @@ describe('postgresql-standalone service view', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.alert-danger')).toBeNull();
-    expect(el.textContent).toContain('No backup yet');
+    expect(el.textContent).toContain('No backups yet');
   });
 
   function backup(label: string, type: string) {
