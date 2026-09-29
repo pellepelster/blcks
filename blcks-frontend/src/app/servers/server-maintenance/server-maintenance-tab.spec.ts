@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { signal } from '@angular/core';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { ServerMaintenanceTab } from './server-maintenance-tab';
 import { ServerMaintenanceResponse } from '../../api';
+import { ServerStore } from '../server-store';
 
 /** The kernels of a checked server, and what each state without them says. */
 describe('ServerMaintenanceTab', () => {
@@ -14,7 +16,13 @@ describe('ServerMaintenanceTab', () => {
     await TestBed.configureTestingModule({
       imports: [ServerMaintenanceTab],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
+        // the view's store, of which the tab reads the environment of the server
+        {
+          provide: ServerStore,
+          useValue: { server: { value: signal({ environmentId: 'env1' }) } },
+        },
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
@@ -74,7 +82,9 @@ describe('ServerMaintenanceTab', () => {
       ),
     );
 
-    expect(el.querySelector('.alert-warning')?.textContent).toContain('Reboot required');
+    expect(el.querySelector('.alert-warning')?.textContent).toContain(
+      'pending updates that require a reboot',
+    );
     const values = Array.from(el.querySelectorAll('dd.font-mono')).map((dd) =>
       dd.textContent?.trim(),
     );
@@ -183,7 +193,7 @@ describe('ServerMaintenanceTab', () => {
     const fixture = create({ ...rebootRequired(), nextWindow });
 
     const alert = fixture.nativeElement.querySelector('.alert-warning') as HTMLElement;
-    expect(alert.textContent).toContain('Reboot required');
+    expect(alert.textContent).toContain('pending updates that require a reboot');
     expect(alert.querySelector('[data-maintenance-next-window]')?.textContent).toContain(
       'next maintenance window',
     );
@@ -201,5 +211,16 @@ describe('ServerMaintenanceTab', () => {
     const fixture = create(checked({ restarting: true }));
 
     expect(fixture.nativeElement.querySelector('[data-maintenance-restarting]')).not.toBeNull();
+  });
+  it('links to the maintenance window of the environment when it has none', () => {
+    const fixture = create(rebootRequired());
+
+    const link = fixture.nativeElement.querySelector(
+      '[data-maintenance-window-link]',
+    ) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/environments/env1/maintenance-window');
+    expect(fixture.nativeElement.querySelector('.alert-warning')?.textContent).toContain(
+      'trigger the reboot manually',
+    );
   });
 });

@@ -447,7 +447,7 @@ export const de: Messages = {
       },
       maintenanceWindow: {
         description:
-          'Wann Solidblocks die Server dieses Environments stören darf, zum Beispiel für einen Neustart mit einem neuen Kernel. Alle Zeiten sind UTC.',
+          'Wann ausstehende Wartungsaktionen ausgeführt werden, zum Beispiel ein Neustart mit einem neuen Kernel. Alle Zeiten sind UTC.',
         errorText: 'Das Wartungsfenster konnte nicht geladen werden.',
         none: 'Dieses Environment hat kein Wartungsfenster. Solidblocks startet seine Server nicht von sich aus neu.',
         set: 'Fenster festlegen',
@@ -958,8 +958,7 @@ export const de: Messages = {
           'Der Server kann nicht geprüft werden, weil needrestart nicht installiert ist. Solidblocks installiert es, wenn es den Server das nächste Mal aktualisiert.',
         failed:
           'Die letzte Prüfung des Servers ist fehlgeschlagen. Solidblocks versucht es bei der nächsten Prüfung erneut.',
-        rebootRequired:
-          'Neustart erforderlich. Der Server führt einen älteren Kernel aus als den, den er installiert hat.',
+        rebootRequired: 'Auf dem Server stehen Updates aus, die einen Neustart erfordern.',
         currentKernel: 'Aktueller Kernel',
         expectedKernel: 'Erwarteter Kernel',
         trigger: 'Wartung auslösen',
@@ -968,7 +967,10 @@ export const de: Messages = {
           'Neustart angefordert. Solidblocks prüft den Server erneut und startet ihn dann neu.',
         triggerFailed: 'Der Neustart konnte nicht angefordert werden.',
         restarting: 'Der Server wird neu gestartet.',
-        rebootInWindow: 'Solidblocks startet ihn im nächsten Wartungsfenster neu:',
+        rebootInWindow: 'Er wird im nächsten Wartungsfenster neu gestartet:',
+        noWindowBefore: 'Es ist kein Wartungsfenster festgelegt. Lege eines im',
+        noWindowLink: 'Wartungsfenster des Environments',
+        noWindowAfter: 'fest oder löse den Neustart manuell aus.',
         yourTime: 'deine Zeit',
       },
     },

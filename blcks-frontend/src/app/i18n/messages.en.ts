@@ -524,7 +524,7 @@ export const en = {
       /** The maintenance window tab; see EnvironmentMaintenanceWindowTab. */
       maintenanceWindow: {
         description:
-          'When Solidblocks may disrupt the servers of this environment, for example to restart them into a new kernel. All times are UTC.',
+          'When pending maintenance actions are executed, for example to reboot into a new kernel. All times are UTC.',
         errorText: 'Could not load the maintenance window.',
         none: 'This environment has no maintenance window. Solidblocks does not restart its servers on its own.',
         set: 'Set window',
@@ -1055,8 +1055,7 @@ export const en = {
         notInstalled:
           'The server cannot be checked, because needrestart is not installed. Solidblocks installs it the next time it updates the server.',
         failed: 'The last check of the server failed. Solidblocks tries again with the next check.',
-        rebootRequired:
-          'Reboot required. The server runs an older kernel than the one it has installed.',
+        rebootRequired: 'The server has pending updates that require a reboot.',
         currentKernel: 'Current kernel',
         expectedKernel: 'Expected kernel',
         /** The trigger shows for a server that needs a restart in an environment without a window. */
@@ -1066,7 +1065,11 @@ export const en = {
         triggerFailed: 'Could not request the restart.',
         restarting: 'The server is being restarted.',
         /** Follows the reboot message, then the next window of the environment. */
-        rebootInWindow: 'Solidblocks restarts it in the next maintenance window:',
+        rebootInWindow: 'It will be rebooted in the next maintenance window:',
+        /** Follows the reboot message without a window; the link opens the environment's window tab. */
+        noWindowBefore: 'No maintenance window is defined, define one at',
+        noWindowLink: "the environment's maintenance window",
+        noWindowAfter: 'or trigger the reboot manually.',
         yourTime: 'your time',
       },
     },

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   ErrorMessageResponse,
@@ -10,6 +10,7 @@ import {
 import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { loaded, LocalDateTimePipe, RequestState } from '../../shared';
+import { ServerStore } from '../server-store';
 
 /**
  * The "Maintenance" tab of a server's view: the kernel the server runs and the kernel it has
@@ -24,11 +25,13 @@ import { loaded, LocalDateTimePipe, RequestState } from '../../shared';
  */
 @Component({
   selector: 'blcks-server-maintenance-tab',
-  imports: [RequestState, LocalDateTimePipe, FormErrors],
+  imports: [RequestState, LocalDateTimePipe, FormErrors, RouterLink],
   templateUrl: './server-maintenance-tab.html',
 })
 export class ServerMaintenanceTab {
   private readonly serversService = inject(ServersControllerService);
+  /** The server the view read; see FRONTEND.md, "A view shares its entity with its tabs". */
+  private readonly store = inject(ServerStore);
   protected readonly t = inject(Translations).messages;
 
   private readonly serverId = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
@@ -39,6 +42,12 @@ export class ServerMaintenanceTab {
   );
 
   protected readonly Status = ServerMaintenanceResponse.StatusEnum;
+
+  /**
+   * The environment of the server, whose maintenance window tab the reboot message links to;
+   * undefined for a server of no environment, or until the view read the server.
+   */
+  protected readonly environmentId = computed(() => this.store.server.value()?.environmentId);
 
   protected readonly triggering = signal(false);
   /** Set once a restart was requested, until the tab is left. */

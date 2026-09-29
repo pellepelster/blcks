@@ -49,13 +49,24 @@
           <div class="alert alert-warning" role="alert">
             {{ t().servers.view.maintenance.rebootRequired }}
             @if (m.nextWindow; as next) {
-              <div class="mt-1" data-maintenance-next-window>
+              <span data-maintenance-next-window>
                 {{ t().servers.view.maintenance.rebootInWindow }}
                 {{ next.start | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
                 –
                 {{ next.end | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
-                ({{ t().servers.view.maintenance.yourTime }})
-              </div>
+                ({{ t().servers.view.maintenance.yourTime }}).
+              </span>
+            } @else if (environmentId(); as environment) {
+              <span data-maintenance-no-window>
+                {{ t().servers.view.maintenance.noWindowBefore }}
+                <a
+                  class="alert-link"
+                  [routerLink]="['/environments', environment, 'maintenance-window']"
+                  data-maintenance-window-link
+                  >{{ t().servers.view.maintenance.noWindowLink }}</a
+                >
+                {{ t().servers.view.maintenance.noWindowAfter }}
+              </span>
             }
           </div>
         }
