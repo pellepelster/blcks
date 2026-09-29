@@ -26,7 +26,7 @@ import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.log.ActivityLogService
-import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceJob
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceCheckJob
 import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
@@ -425,13 +425,14 @@ class ServerService(
         // controller would otherwise show no state for up to the whole interval.
         jobManager.createAndScheduleJobNow(
             entity,
-            ServerMaintenanceJob::class.java,
+            ServerMaintenanceCheckJob::class.java,
             serversConfiguration.maintenanceCheckInterval,
         )
     }
 
     /** Checks the server for a pending restart now, e.g. after an apply that upgraded its packages. */
-    fun scheduleMaintenanceCheck(server: EnvironmentServerEntity) = jobManager.scheduleOneShot(server, ServerMaintenanceJob::class.java)
+    fun scheduleMaintenanceCheck(server: EnvironmentServerEntity) =
+        jobManager.scheduleOneShot(server, ServerMaintenanceCheckJob::class.java)
 
     /**
      * Records the request to destroy the server and answers the row as it is now. Null when

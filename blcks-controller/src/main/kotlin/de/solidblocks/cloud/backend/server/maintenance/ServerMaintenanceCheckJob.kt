@@ -19,7 +19,7 @@ import java.util.UUID
  * `solidblocks.servers.maintenance-check-interval`, and once more after each successful apply.
  */
 @Component
-class ServerMaintenanceJob(
+class ServerMaintenanceCheckJob(
     applicationContext: ApplicationContext,
     repository: EnvironmentServersRepository,
     private val serverService: ServerService,
@@ -29,7 +29,7 @@ class ServerMaintenanceJob(
 ) : BaseEntityJob<EnvironmentServerEntity, ServerId>(
         applicationContext,
         repository,
-        ServerMaintenanceJob::class,
+        ServerMaintenanceCheckJob::class,
     ) {
     /** The check only reads the server, so it must not block the diff and apply jobs. */
     override fun lockName(entity: EnvironmentServerEntity) = "maintenance-${entity.id}"

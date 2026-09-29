@@ -26,10 +26,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 @BackendServiceTest
 // the test runs the job itself, and asserts what it kept
 @DisableJobs
-class ServerMaintenanceJobTest
+class ServerMaintenanceCheckJobTest
     @Autowired
     constructor(
-        private val job: ServerMaintenanceJob,
+        private val job: ServerMaintenanceCheckJob,
         private val serverService: ServerService,
         private val secretService: SecretService,
         private val entityHealthService: EntityHealthService,

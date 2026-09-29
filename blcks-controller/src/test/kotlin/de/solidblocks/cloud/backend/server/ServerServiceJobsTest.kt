@@ -43,7 +43,7 @@ class ServerServiceJobsTest
 
             scheduler.hasJob("ServerDiffJob", server) shouldBe true
             scheduler.hasJob("ServerHealthCheckJob", server) shouldBe true
-            scheduler.hasJob("ServerMaintenanceJob", server) shouldBe true
+            scheduler.hasJob("ServerMaintenanceCheckJob", server) shouldBe true
             scheduler.hasJob("ServerDestroyJob", server) shouldBe false
         }
 
@@ -55,7 +55,7 @@ class ServerServiceJobsTest
 
             serverService.createJobs()
 
-            val triggers = scheduler.getTriggersOfJob(JobKey.jobKey("ServerMaintenanceJob", jobGroupName(server)))
+            val triggers = scheduler.getTriggersOfJob(JobKey.jobKey("ServerMaintenanceCheckJob", jobGroupName(server)))
             triggers.filterIsInstance<SimpleTrigger>().map { it.repeatInterval }.toSet() shouldBe
                 setOf(43_200_000L, 0L)
         }
@@ -68,7 +68,7 @@ class ServerServiceJobsTest
             serverService.requestDeletion(server.id, adminPermissions()).shouldNotBeNull()
 
             maintenanceStateStore.get(server.id).shouldBeNull()
-            scheduler.hasJob("ServerMaintenanceJob", server) shouldBe false
+            scheduler.hasJob("ServerMaintenanceCheckJob", server) shouldBe false
         }
 
         /** From the request on, the destroy is what reconciles the machine; nothing else may. */

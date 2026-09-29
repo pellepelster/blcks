@@ -14,7 +14,7 @@ data class ServerMaintenanceState(
 /**
  * The newest [ServerMaintenanceState] of each server, in memory only.
  *
- * A restart of the controller empties it, and [ServerMaintenanceJob] fills it again on the first
+ * A restart of the controller empties it, and [ServerMaintenanceCheckJob] fills it again on the first
  * run after the start. No cache with expiry or size limit: the runs are 12 hours apart, and an
  * entry that expired before the next run would read as "not checked". One entry per server keeps
  * the map small.
