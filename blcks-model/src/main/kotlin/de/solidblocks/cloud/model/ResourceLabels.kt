@@ -50,6 +50,19 @@ object ResourceLabels {
         )
 
     /**
+     * The labels that pick the servers of one service in one environment, for a resource that
+     * attaches by label selector, such as a firewall. Resource ids only: a name can be cut to fit a
+     * label value, and a selector must not match the servers of a second service.
+     */
+    fun serviceSelector(
+        environment: EnvironmentEntityReference,
+        service: ServiceEntityReference,
+    ) = mapOf(
+        ResourceLabelKeys.ENVIRONMENT_RESOURCE_ID to labelValue(environment.resourceId.id),
+        ResourceLabelKeys.SERVICE_RESOURCE_ID to labelValue(service.resourceId.id),
+    )
+
+    /**
      * The labels of a resource one deployment makes, such as the dns record of a service. Only such
      * a resource carries the deployment: a server outlives the deployment that placed it, so a
      * deployment label on it would report a change on every redeploy.

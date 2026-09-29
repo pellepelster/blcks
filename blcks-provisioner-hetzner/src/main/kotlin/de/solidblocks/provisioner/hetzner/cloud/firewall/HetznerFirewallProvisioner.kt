@@ -21,6 +21,7 @@ import de.solidblocks.hetzner.cloud.model.HetznerApiException
 import de.solidblocks.hetzner.cloud.resources.FirewallApplyToResourcesRequest
 import de.solidblocks.hetzner.cloud.resources.FirewallCreateRequest
 import de.solidblocks.hetzner.cloud.resources.FirewallLabelSelector
+import de.solidblocks.hetzner.cloud.resources.FirewallRemoveFromResourcesRequest
 import de.solidblocks.hetzner.cloud.resources.FirewallResource
 import de.solidblocks.hetzner.cloud.resources.FirewallResourceType
 import de.solidblocks.hetzner.cloud.resources.FirewallSetRulesRequest
@@ -139,21 +140,22 @@ class HetznerFirewallProvisioner(
 
         val fw = lookup(resource.asLookup(), context) ?: return Error("error applying ${resource.logText()}")
 
+        // apply_to_resources adds a selector and keeps the old one, so a changed selector is
+        // removed first: otherwise the firewall keeps filtering the machines it no longer targets
+        if (fw.appliedToLabels.isNotEmpty() && fw.appliedToLabels != resource.appliedToLabels) {
+            val actions =
+                api.firewalls.removeFromResources(
+                    fw.id,
+                    FirewallRemoveFromResourcesRequest(listOf(labelSelectorResource(fw.appliedToLabels))),
+                )
+            api.firewalls.waitForAction(actions)
+        }
+
         if (resource.appliedToLabels.isNotEmpty()) {
             try {
                 api.firewalls.applyToResources(
                     fw.id,
-                    FirewallApplyToResourcesRequest(
-                        listOf(
-                            FirewallResource(
-                                FirewallResourceType.LABEL_SELECTOR,
-                                labelSelector =
-                                    FirewallLabelSelector(
-                                        resource.appliedToLabels.map { "${it.key}=${it.value}" }.joinToString(","),
-                                    ),
-                            ),
-                        ),
-                    ),
+                    FirewallApplyToResourcesRequest(listOf(labelSelectorResource(resource.appliedToLabels))),
                 )
             } catch (e: HetznerApiException) {
                 if (e.error.code != HetznerApiErrorType.FIREWALL_ALREADY_APPLIED) {
@@ -162,8 +164,14 @@ class HetznerFirewallProvisioner(
             }
         }
 
-        return Success(fw)
+        return Success(lookup(resource.asLookup(), context) ?: fw)
     }
+
+    private fun labelSelectorResource(labels: Map<String, String>) =
+        FirewallResource(
+            FirewallResourceType.LABEL_SELECTOR,
+            labelSelector = FirewallLabelSelector(labels.map { "${it.key}=${it.value}" }.joinToString(",")),
+        )
 
     override suspend fun destroy(
         lookup: HetznerFirewallLookup,

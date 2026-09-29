@@ -75,4 +75,19 @@ interface ServerResourcesFactory {
         serverName: String,
         labels: Map<String, String>,
     ): List<BaseInfrastructureResource<*>>
+
+    /**
+     * A firewall named [name] that lets [tcpPorts] in from anywhere, on every machine that carries
+     * all of [appliedTo]. Empty when the provider has no firewall in front of its machines.
+     *
+     * It only adds to what the platform lets in: port 22 and icmp come from a firewall the
+     * platform's own terraform applies to every tenant server, and the provider joins the rules of
+     * all firewalls on a machine.
+     */
+    fun firewallResources(
+        name: String,
+        tcpPorts: Set<Int>,
+        appliedTo: Map<String, String>,
+        labels: Map<String, String>,
+    ): List<BaseInfrastructureResource<*>>
 }

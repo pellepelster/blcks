@@ -7,8 +7,12 @@ import de.solidblocks.cloud.controller.providers.ServerResourcesFactory
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
 import de.solidblocks.hetzner.cloud.model.HetznerLocation
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.hetzner.cloud.resources.FirewallRuleDirection
+import de.solidblocks.hetzner.cloud.resources.FirewallRuleProtocol
+import de.solidblocks.hetzner.cloud.resources.HetznerFirewallRule
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
 import de.solidblocks.provisioner.hetzner.cloud.dnszone.HetznerDnsZoneLookup
+import de.solidblocks.provisioner.hetzner.cloud.firewall.HetznerFirewall
 import de.solidblocks.provisioner.hetzner.cloud.network.HetznerSubnetLookup
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerLookup
@@ -107,7 +111,35 @@ class HetznerServerResourcesFactory(
         ),
     )
 
+    /**
+     * A hetzner firewall, attached by label selector, so a machine rebuilt under the same labels
+     * gets it back. Hetzner does not filter the private network, so links between services stay
+     * open whatever this lets in.
+     */
+    override fun firewallResources(
+        name: String,
+        tcpPorts: Set<Int>,
+        appliedTo: Map<String, String>,
+        labels: Map<String, String>,
+    ) = listOf(
+        HetznerFirewall(
+            name,
+            tcpPorts.sorted().map {
+                HetznerFirewallRule(
+                    direction = FirewallRuleDirection.IN,
+                    sourceIps = ANYWHERE,
+                    protocol = FirewallRuleProtocol.TCP,
+                    port = "$it",
+                )
+            },
+            labels = labels,
+            appliedToLabels = appliedTo,
+        ),
+    )
+
     companion object {
+        private val ANYWHERE = listOf("0.0.0.0/0", "::/0")
+
         val DEFAULT_LOCATION = HetznerLocation.nbg1
 
         const val DEFAULT_VOLUME_SIZE_GB = 10

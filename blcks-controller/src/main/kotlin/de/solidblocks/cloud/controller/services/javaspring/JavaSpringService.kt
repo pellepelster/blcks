@@ -405,14 +405,29 @@ class JavaSpringService(
             }
         val servedDomain = domain.takeIf { dnsRecords.isNotEmpty() }
 
+        // What the world may reach beside ssh: caddy's 80 and 443 when it serves the domain, the
+        // port itself when the service is reached by address (see [endpointUrl]), nothing without
+        // a public port. Named and labeled after the service, not the deployment, so a redeploy
+        // takes the firewall over instead of making a second one.
+        val firewall =
+            httpPort?.let {
+                factory.firewallResources(
+                    ModelConstants.serviceResourceName(deployment),
+                    if (servedDomain != null) setOf(HTTP_PORT, HTTPS_PORT) else setOf(it),
+                    ResourceLabels.serviceSelector(deployment.environment, deployment.service),
+                    ResourceLabels.service(deployment.environment, deployment.service),
+                )
+            } ?: emptyList()
+
         val roles =
             AnsibleRoles(
                 machine,
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 AnsibleRoles.DEPLOYMENT_SCOPE,
-                // the record has to be there before caddy asks for a certificate
-                dependsOn = dnsRecords.toSet(),
+                // the record has to be there before caddy asks for a certificate, and port 80
+                // open for the challenge
+                dependsOn = (dnsRecords + firewall).toSet(),
             ) {
                 val structuredLogging = config?.structuredLogging ?: false
                 val javaService = javaServiceRole(deployment, config, structuredLogging, servedDomain, httpPort)
@@ -430,7 +445,7 @@ class JavaSpringService(
                 )
             }
 
-        return ResourceGroup(groupName, dnsRecords + roles)
+        return ResourceGroup(groupName, dnsRecords + firewall + roles)
     }
 
     private fun vectorServiceRole(
@@ -875,6 +890,12 @@ class JavaSpringService(
         const val MAX_PORT = 65535
 
         const val DEFAULT_PORT = 8080
+
+        /** Where caddy answers in front of a public port: the acme challenge and the redirect. */
+        const val HTTP_PORT = 80
+
+        /** Where caddy serves a public port with tls. */
+        const val HTTPS_PORT = 443
 
         const val DEFAULT_PROTOCOL = "http"
 

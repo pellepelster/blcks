@@ -154,6 +154,15 @@ so a tenant never loses the rows that find what it provisioned.
 service runs on, one for each placement slot, and a server belongs to one service
 environment. An environment can also own servers of its own.
 
+**firewall** - What a provider lets in to the public address of a machine. Each
+tenant server at hetzner gets two layers. The platform's terraform applies the
+firewall `blcks-<environment>-tenant-servers` to all servers that have a tenant
+label. This firewall lets in ssh (port 22) and icmp only. A `java-spring` service
+with a public port adds its own firewall: ports 80 and 443 for caddy, or the public
+port when the service has no domain. Hetzner joins the rules of all firewalls on a
+machine. A firewall does not filter the private network. A provider that has no
+firewall, libvirt for example, makes none.
+
 **server type** - The size of a machine: the vcpus, the memory and the disk.
 Server types are global, and not part of a tenant. Write **vcpu** and not *cpu*:
 the number is what a provider sells, and the machine of a tenant is virtual.

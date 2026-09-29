@@ -63,6 +63,14 @@ class LibvirtServerResourcesFactory(
         labels: Map<String, String>,
     ) = emptyList<BaseInfrastructureResource<*>>()
 
+    /** A domain sits on the host's network, and nothing stands between that network and it. */
+    override fun firewallResources(
+        name: String,
+        tcpPorts: Set<Int>,
+        appliedTo: Map<String, String>,
+        labels: Map<String, String>,
+    ) = emptyList<BaseInfrastructureResource<*>>()
+
     companion object {
         private const val MIB_PER_GIB = 1024
     }

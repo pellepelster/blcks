@@ -148,12 +148,19 @@ hetzner ssh key   the same name
 hetzner volume    the same name
 hetzner network   k3m9qz1a7fv2-p8x4tw6c2nd5   (environmentResourceName)
 hetzner subnet    10.0.1.0/24                 (PrivateNetwork.SUBNET)
+hetzner firewall  p8x4tw6c2nd5-r7yb1ks9mte4   (serviceResourceName)
 
 libvirt domain    k3m9qz1a7fv2-p8x4tw6c2nd5-s5f1hd8pzq7r
 ```
 
 The ssh key and the volume of a machine take the name of the machine. Hetzner
 installs a key only at the creation of a server, and each machine has one volume.
+
+A `java-spring` service with a public port gets one firewall in each environment.
+The firewall has the name of the service in that environment, not the name of the
+deployment. Thus a redeploy uses the same firewall. The firewall attaches by the
+label selector `ResourceLabels.serviceSelector`: the environment resource id and
+the service resource id.
 
 The subnet has no name of its own. Hetzner addresses a subnet by its range, thus
 the range is the name. One network and one subnet belong to one environment, and
@@ -208,6 +215,7 @@ The keys that a resource carries follow the thing that makes it:
 | hetzner subnet                  | `HetznerNetworkResourcesFactory`     | none - a subnet takes no labels |
 | hetzner server, ssh key, volume | `ServerService`                      | tenant, environment, service|
 | hetzner DNS record              | `JavaSpringService`                  | tenant, environment, service, deployment |
+| hetzner firewall of a service   | `JavaSpringService`                  | tenant, environment, service|
 
 A machine gets no deployment key. A placement slot lives longer than a rollout.
 Thus a deployment id on a machine becomes old, and each rollout would report a
@@ -346,7 +354,8 @@ hcloud  network        blcks-dev
         volumes        blcks-dev-controller-data, blcks-dev-logs-data
         primary IPs    blcks-dev-controller-ipv4, blcks-dev-controller-ipv6
                        blcks-dev-logs-ipv4, blcks-dev-logs-ipv6
-        firewalls      blcks-dev-controller, blcks-dev-logs
+        firewalls      blcks-dev-controller, blcks-dev-logs,
+                       blcks-dev-tenant-servers
 
 aws     bucket         blcks-dev-backup
         IAM users      blcks-dev-backup, blcks-dev-server

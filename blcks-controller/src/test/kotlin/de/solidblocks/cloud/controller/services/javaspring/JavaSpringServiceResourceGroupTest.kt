@@ -12,6 +12,7 @@ import de.solidblocks.cloud.ansible.roles.StorageRole
 import de.solidblocks.cloud.ansible.roles.TypedRole
 import de.solidblocks.cloud.ansible.roles.VectorServiceRole
 import de.solidblocks.cloud.api.TestRuntimeContext
+import de.solidblocks.cloud.api.resources.ResourceLabelKeys
 import de.solidblocks.cloud.api.resources.ServerResourceRuntime
 import de.solidblocks.cloud.controller.jobs.DisableJobs
 import de.solidblocks.cloud.controller.service.executableJarBytes
@@ -37,6 +38,7 @@ import de.solidblocks.core.artifact.ArtifactService
 import de.solidblocks.core.secret.SecretService
 import de.solidblocks.provisioner.ansible.AnsibleRoles
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
+import de.solidblocks.provisioner.hetzner.cloud.firewall.HetznerFirewall
 import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import de.solidblocks.storage.BinaryStorage
 import de.solidblocks.storage.BlobPath
@@ -45,6 +47,8 @@ import de.solidblocks.victorialogs.VictoriaLogsProperties
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
@@ -496,8 +500,20 @@ class JavaSpringServiceResourceGroupTest
                 "${fixture.service.name.name}.${fixture.environment.name.name}.${fixture.tenant.name.name}"
             record.zone.name shouldBe baseConfiguration.rootDomain
 
+            // caddy answers the acme challenge on 80 and serves on 443; the application's own
+            // port stays closed, caddy reaches it on the machine
+            val firewall = group.resources.filterIsInstance<HetznerFirewall>().single()
+            firewall.name shouldBe ModelConstants.serviceResourceName(deployment)
+            firewall.rules.map { it.port } shouldContainExactly listOf("80", "443")
+            firewall.appliedToLabels shouldBe
+                mapOf(
+                    ResourceLabelKeys.ENVIRONMENT_RESOURCE_ID to fixture.environment.resourceId.id,
+                    ResourceLabelKeys.SERVICE_RESOURCE_ID to fixture.service.resourceId.id,
+                )
+
             val roles = group.resources.filterIsInstance<AnsibleRoles>().single()
             roles.dependsOn shouldContain record
+            roles.dependsOn shouldContain firewall
 
             val java =
                 roles
@@ -543,6 +559,7 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
+            // nothing public, so nothing beside the platform's ssh is let in
             group.resources.filterIsInstance<HetznerDnsRecord>().shouldBeEmpty()
             group.resources
                 .single()
@@ -670,8 +687,15 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
+            // no name, so no caddy in front: the service is reached at the machine's address and
+            // its own port, and that port is what the firewall lets in
             group.resources.filterIsInstance<HetznerDnsRecord>().shouldBeEmpty()
-            group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
+            group.resources
+                .filterIsInstance<HetznerFirewall>()
+                .single()
+                .rules
+                .map { it.port } shouldContainExactly listOf("8080")
+            group.resources.filterIsInstance<AnsibleRoles>().shouldHaveSize(1)
         }
 
         /**

@@ -16,14 +16,19 @@ import de.solidblocks.cloud.model.servertypes.DiskType
 import de.solidblocks.cloud.model.servertypes.ServerTypeEntity
 import de.solidblocks.core.lookup.SecretLookup
 import de.solidblocks.hetzner.cloud.model.HetznerServerType
+import de.solidblocks.hetzner.cloud.resources.FirewallRuleDirection
+import de.solidblocks.hetzner.cloud.resources.FirewallRuleProtocol
 import de.solidblocks.provisioner.hetzner.cloud.dnsrecord.HetznerDnsRecord
+import de.solidblocks.provisioner.hetzner.cloud.firewall.HetznerFirewall
 import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServer
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKey
 import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolume
 import de.solidblocks.provisioner.libvirt.LibvirtVm
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -220,6 +225,31 @@ class ServerResourcesFactoryTest {
     @Test
     fun `libvirt publishes no name for a machine that has no public address`() {
         LibvirtServerResourcesFactory(mock()).dnsRecordResources("blcks.de", "app.default.acme", "machine", LABELS).shouldBeEmpty()
+    }
+
+    @Test
+    fun `hetzner lets the given ports in from anywhere on the machines the selector picks`() {
+        val firewall =
+            HetznerServerResourcesFactory(mock())
+                .firewallResources("service", setOf(443, 80), mapOf("selector" to "value"), LABELS)
+                .filterIsInstance<HetznerFirewall>()
+                .single()
+
+        firewall.name shouldBe "service"
+        // sorted, so the rules compare equal however the set was built
+        firewall.rules.map { it.port } shouldContainExactly listOf("80", "443")
+        firewall.rules.forAll {
+            it.direction shouldBe FirewallRuleDirection.IN
+            it.protocol shouldBe FirewallRuleProtocol.TCP
+            it.sourceIps shouldContainExactly listOf("0.0.0.0/0", "::/0")
+        }
+        firewall.appliedToLabels shouldBe mapOf("selector" to "value")
+        firewall.labels shouldBe LABELS
+    }
+
+    @Test
+    fun `libvirt has no firewall in front of a machine`() {
+        LibvirtServerResourcesFactory(mock()).firewallResources("service", setOf(80), emptyMap(), LABELS).shouldBeEmpty()
     }
 
     @Test
