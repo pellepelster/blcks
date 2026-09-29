@@ -50,6 +50,12 @@ data class CommonRole(
      * reports only when asked by hand.
      */
     val sbomReport: SbomReportConfig? = null,
+    /**
+     * Whether the server gets needrestart, which the controller asks over ssh whether the server
+     * runs the kernel it has installed. The role sets it to list only, so it never restarts a
+     * service after an update.
+     */
+    val needrestart: Boolean = true,
 ) : TypedRole {
     override val name = "blcks.cloud.common"
     override val vars: Map<String, String> =
@@ -58,6 +64,7 @@ data class CommonRole(
             autoUpdate?.let {
                 put("common_unattended_upgrades_on_calendar", it.onCalendar())
             }
+            put("common_needrestart_enabled", "$needrestart")
             put("common_syft_enabled", "${sbomReport != null}")
             sbomReport?.let {
                 put("common_syft_cyclonedx_report_endpoint_url", it.cycloneDxUrl)

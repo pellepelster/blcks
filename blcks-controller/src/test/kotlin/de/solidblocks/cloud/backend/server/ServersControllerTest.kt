@@ -11,6 +11,10 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceResult
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
+import de.solidblocks.cloud.backend.server.model.ServerMaintenanceResponse
+import de.solidblocks.cloud.backend.server.model.ServerMaintenanceStatus
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.syft.SbomPackageEntry
 import de.solidblocks.cloud.backend.syft.ServerSbomService
@@ -41,7 +45,8 @@ class ServersControllerTest {
     private val serverService = mock(ServerService::class.java)
     private val serverTypeService = mock(ServerTypeService::class.java)
     private val serverSbomService = mock(ServerSbomService::class.java)
-    private val controller = ServersController(serverService, serverTypeService, serverSbomService)
+    private val maintenanceStateStore = ServerMaintenanceStateStore()
+    private val controller = ServersController(serverService, serverTypeService, serverSbomService, maintenanceStateStore)
 
     private val principal =
         SolidblocksJwtPrincipal(
@@ -100,6 +105,33 @@ class ServersControllerTest {
         response.id shouldBe web.id.uuid.toString()
         response.name shouldBe "web-1"
         response.serverType shouldBe "cx22"
+    }
+
+    @Test
+    fun `a server that was not checked since the start answers checked false`() {
+        `when`(serverService.get(web.id, permissions)).thenReturn(view(web))
+
+        controller.maintenance(principal, web.id.uuid) shouldBe ServerMaintenanceResponse.NOT_CHECKED
+    }
+
+    @Test
+    fun `the maintenance of a server is its last check`() {
+        `when`(serverService.get(web.id, permissions)).thenReturn(view(web))
+        maintenanceStateStore.record(web.id, ServerMaintenanceResult.NotInstalled)
+
+        controller.maintenance(principal, web.id.uuid).status shouldBe ServerMaintenanceStatus.NOT_INSTALLED
+    }
+
+    /** The state of a server the caller cannot see is not handed out. */
+    @Test
+    fun `the maintenance of a server the caller cannot see is not found`() {
+        val unknown = UUID.randomUUID()
+        `when`(serverService.get(ServerId(unknown), permissions)).thenReturn(null)
+        maintenanceStateStore.record(ServerId(unknown), ServerMaintenanceResult.NotInstalled)
+
+        shouldThrow<ResponseStatusException> {
+            controller.maintenance(principal, unknown)
+        }.statusCode shouldBe HttpStatus.NOT_FOUND
     }
 
     private fun view(server: ServerEntity) =

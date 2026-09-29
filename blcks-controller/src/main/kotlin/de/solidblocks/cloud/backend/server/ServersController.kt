@@ -7,7 +7,9 @@ import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
+import de.solidblocks.cloud.backend.server.model.ServerMaintenanceResponse
 import de.solidblocks.cloud.backend.server.model.ServerResponse
 import de.solidblocks.cloud.backend.server.model.ServerTypeResponse
 import de.solidblocks.cloud.backend.server.model.toResponse
@@ -42,6 +44,7 @@ class ServersController(
     private val serverService: ServerService,
     private val serverTypeService: ServerTypeService,
     private val serverSbomService: ServerSbomService,
+    private val maintenanceStateStore: ServerMaintenanceStateStore,
 ) {
     @Operation(operationId = "listServers")
     @GetMapping(value = ["/servers"])
@@ -111,6 +114,28 @@ class ServersController(
                 page = Paging.page(page),
                 pageSize = Paging.pageSize(pageSize, max = ServerSbomService.MAX_PAGE_SIZE, default = ServerSbomService.MAX_PAGE_SIZE),
             ).toPagedResponse { it.toResponse() }
+    }
+
+    /**
+     * What the last maintenance check found on the server: the running and the installed kernel,
+     * and whether a reboot is required. The state is in memory only, so a server not checked since
+     * the start of the controller answers `checked: false`.
+     */
+    @Operation(operationId = "getServerMaintenance")
+    @GetMapping(value = ["/servers/{id}/maintenance"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "The last maintenance check of the server"),
+        ApiResponse(responseCode = "404", description = "No such server"),
+    )
+    fun maintenance(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ServerMaintenanceResponse {
+        val view =
+            serverService.get(ServerId(id), principal.permissions())
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+        return maintenanceStateStore.get(view.server.id).toResponse()
     }
 
     @Operation(operationId = "getServer")

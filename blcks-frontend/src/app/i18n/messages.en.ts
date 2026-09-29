@@ -1009,8 +1009,16 @@ export const en = {
       }),
       tab: {
         sbom: 'SBOM',
+        maintenance: 'Maintenance',
       },
       tabHelp: {
+        maintenance: help({
+          summary: 'Whether this server runs the kernel it has installed.',
+          body: [
+            'Solidblocks asks the server every 12 hours, and after each update, which kernel it runs and which kernel it has installed. An update that installs a new kernel takes effect only after a reboot. The server never reboots itself.',
+          ],
+          terms: ['server'],
+        }),
         sbom: help({
           summary: 'The software this server has installed, as its newest scan reports it.',
           body: [

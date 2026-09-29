@@ -26,6 +26,8 @@ import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceJob
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.BaseEntityJob
@@ -117,6 +119,8 @@ class ServerService(
     private val serviceEnvironmentServersRepository: ServiceEnvironmentServersRepository,
     private val secretService: SecretService,
     private val jobManager: JobManager,
+    // what the maintenance job last found on each server, forgotten when the server is destroyed
+    private val maintenanceStateStore: ServerMaintenanceStateStore,
     private val serversConfiguration: SolidblocksServersConfiguration,
     private val limits: SolidblocksLimitsConfiguration,
     // where a server posts the sbom of what it has installed
@@ -417,7 +421,17 @@ class ServerService(
             ServerHealthCheckJob::class.java,
             serversConfiguration.healthCheckInterval,
         )
+        // Now as well as on the interval: the state is kept in memory only, so a start of the
+        // controller would otherwise show no state for up to the whole interval.
+        jobManager.createAndScheduleJobNow(
+            entity,
+            ServerMaintenanceJob::class.java,
+            serversConfiguration.maintenanceCheckInterval,
+        )
     }
+
+    /** Checks the server for a pending restart now, e.g. after an apply that upgraded its packages. */
+    fun scheduleMaintenanceCheck(server: EnvironmentServerEntity) = jobManager.scheduleOneShot(server, ServerMaintenanceJob::class.java)
 
     /**
      * Records the request to destroy the server and answers the row as it is now. Null when
@@ -472,6 +486,7 @@ class ServerService(
         if (!jobManager.stopAndDeleteAllJobsForEntity(server)) {
             logger.warn { "a job of ${server.logText()} outlived the stop, it removes itself on its next run" }
         }
+        maintenanceStateStore.remove(server.id)
         jobManager.createAndScheduleJobNow(server, ServerDestroyJob::class.java, serversConfiguration.diffCheckInterval)
     }
 

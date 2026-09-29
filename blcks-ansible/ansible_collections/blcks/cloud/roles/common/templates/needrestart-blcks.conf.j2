@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+
+# list the services to restart, never restart them
+$nrconf{restart} = 'l';
+
+# no notice about a pending kernel on the terminal after an upgrade; the controller reads the
+# kernel state with `needrestart -b` instead
+$nrconf{kernelhints} = 0;

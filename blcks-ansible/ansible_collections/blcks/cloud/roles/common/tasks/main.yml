@@ -30,6 +30,10 @@
     - name: Configure unattended-upgrades
       ansible.builtin.include_tasks: unattended_upgrades.yml
 
+    - name: Configure needrestart
+      ansible.builtin.include_tasks: needrestart.yml
+      when: common_needrestart_enabled | bool
+
     # Installed after the upgrade above, so the first report says what the machine
     # has now and not what it had before the play.
     - name: Configure the SBOM report

@@ -55,6 +55,19 @@ class JobConfigurationTest {
     }
 
     @Test
+    fun `a server is checked for maintenance every 12 hours unless configured otherwise`() {
+        SolidblocksServersConfiguration().maintenanceCheckInterval shouldBe 43_200
+        SolidblocksServersConfiguration(maintenanceCheckInterval = 60).maintenanceCheckInterval shouldBe 60
+    }
+
+    @Test
+    fun `the maintenance check interval must be positive`() {
+        shouldThrow<IllegalArgumentException> {
+            SolidblocksServersConfiguration(maintenanceCheckInterval = 0)
+        }.message shouldContain "solidblocks.servers.maintenance-check-interval"
+    }
+
+    @Test
     fun `a rejection names the entity type's own configuration key`() {
         shouldThrow<IllegalArgumentException> {
             SolidblocksTenantsConfiguration(diffCheckInterval = 0)

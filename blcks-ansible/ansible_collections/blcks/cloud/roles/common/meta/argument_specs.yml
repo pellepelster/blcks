@@ -39,6 +39,12 @@ argument_specs:
           RandomizedDelaySec of the unattended-upgrades timer. It spreads the runs
           of the machines, which would otherwise all reach the mirrors in the same
           second.
+      common_needrestart_enabled:
+        type: bool
+        default: true
+        description: >-
+          Whether the machine gets needrestart, configured to list the services and
+          the kernel that need a restart and to never restart them itself.
       common_syft_enabled:
         type: bool
         default: false
