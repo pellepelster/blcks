@@ -5,8 +5,6 @@ import { FieldControl } from '../field-control';
 import { FieldShell } from '../field-shell/field-shell';
 import {
   barSegments,
-  crossesMidnight,
-  durationMinutes,
   formatDuration,
   localTimes,
   moveStart,
@@ -18,9 +16,8 @@ const EMPTY: TimeWindowValue = { start: '', end: '' };
 
 /**
  * Picks a span of the day in UTC, such as a maintenance window: a start and an end time, a bar
- * from 00:00 to 24:00 that draws the span, and a line that says how long it is. An end before the
- * start crosses midnight; the bar then draws two stretches and the line says the window ends on
- * the next day.
+ * from 00:00 to 24:00 that draws the span, and the span in the reader's own time zone. An end
+ * before the start crosses midnight; the bar then draws two stretches.
  *
  * Moving the start moves the end with it, so the length stays inside the [limits] it was in. The
  * end is not corrected, only checked, so a typed time is never rewritten under the reader.
@@ -59,22 +56,6 @@ export class TimeWindowSelect extends FieldControl<TimeWindowValue | null> {
   protected readonly invalid = computed(
     () => this.windowErrors().length > 0 || this.controlError(),
   );
-
-  /** `22:00 – 02:00 UTC · 4 h · ends the next day`; empty until both times are set. */
-  protected readonly summary = computed(() => {
-    const value = this.value();
-    const duration = durationMinutes(value);
-    if (duration === 0) {
-      return '';
-    }
-    const words = this.t().common.timeWindow;
-    const text = this.translations.format(words.summary, {
-      start: value.start,
-      end: value.end,
-      duration: formatDuration(duration),
-    });
-    return crossesMidnight(value) ? `${text} · ${words.nextDay}` : text;
-  });
 
   /** The window in the reader's own time zone; empty for a reader in UTC. */
   protected readonly local = computed(() => {

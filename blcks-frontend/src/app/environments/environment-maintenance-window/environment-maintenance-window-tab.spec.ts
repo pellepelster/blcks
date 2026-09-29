@@ -139,9 +139,6 @@ describe('EnvironmentMaintenanceWindowTab', () => {
     expect(element(fixture).querySelector<HTMLInputElement>('[data-time-window-end]')!.value).toBe(
       '03:00',
     );
-    expect(element(fixture).querySelector('[data-time-window-summary]')!.textContent).toContain(
-      '23:00 – 03:00 UTC · 4 h · ends the next day',
-    );
   });
 
   it('does not send a window without a day', () => {

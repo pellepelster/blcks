@@ -96,8 +96,6 @@ export const de: Messages = {
     timeWindow: {
       start: 'Start (UTC)',
       end: 'Ende (UTC)',
-      summary: '{start} – {end} UTC · {duration}',
-      nextDay: 'endet am nächsten Tag',
       local: 'In deiner Zeitzone: {start} – {end}',
       limits: 'Zwischen {min} und {max}, in Schritten von {step} Minuten.',
     },

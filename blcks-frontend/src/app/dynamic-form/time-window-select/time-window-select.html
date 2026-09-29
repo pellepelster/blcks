@@ -43,7 +43,7 @@
     </div>
   </div>
 
-  <!-- the bar repeats the summary line for the eye; a screen reader reads the line -->
+  <!-- the bar draws the two times for the eye; a screen reader reads the time inputs -->
   <div class="mt-2" aria-hidden="true">
     <div class="position-relative rounded bg-body-secondary border" style="height: 0.75rem">
       @for (segment of segments(); track $index) {
@@ -57,10 +57,7 @@
     </div>
   </div>
 
-  @if (summary()) {
-    <div class="small mt-1" data-time-window-summary>{{ summary() }}</div>
-  }
   @if (local()) {
-    <div class="small text-secondary" data-time-window-local>{{ local() }}</div>
+    <div class="small text-secondary mt-1" data-time-window-local>{{ local() }}</div>
   }
 </blcks-field-shell>

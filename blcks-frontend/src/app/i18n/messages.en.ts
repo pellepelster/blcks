@@ -121,9 +121,6 @@ export const en = {
     timeWindow: {
       start: 'Start (UTC)',
       end: 'End (UTC)',
-      /** {duration} is written as `4 h 30 min`. */
-      summary: '{start} – {end} UTC · {duration}',
-      nextDay: 'ends the next day',
       local: 'In your time zone: {start} – {end}',
       limits: 'Between {min} and {max}, in steps of {step} minutes.',
     },
