@@ -41,8 +41,8 @@ class EnvironmentMaintenanceWindowTest
 
             response.window.shouldBeNull()
             response.next.shouldBeNull()
-            response.limits.minMinutes shouldBe 60
-            response.limits.maxMinutes shouldBe 480
+            response.limits.minMinutes shouldBe 120
+            response.limits.maxMinutes shouldBe 240
             response.limits.stepMinutes shouldBe 15
         }
 
@@ -133,7 +133,7 @@ class EnvironmentMaintenanceWindowTest
                 controller.set(
                     principal,
                     id,
-                    MaintenanceWindowRequest(MaintenanceRecurrence.daily, start = "22:00", end = "07:00"),
+                    MaintenanceWindowRequest(MaintenanceRecurrence.daily, start = "22:00", end = "02:15"),
                 )
             }.errors.single().code shouldBe ErrorCodes.MAX
 
@@ -141,7 +141,7 @@ class EnvironmentMaintenanceWindowTest
                 controller.set(
                     principal,
                     id,
-                    MaintenanceWindowRequest(MaintenanceRecurrence.daily, start = "02:00", end = "02:30"),
+                    MaintenanceWindowRequest(MaintenanceRecurrence.daily, start = "02:00", end = "03:45"),
                 )
             }.errors.single().code shouldBe ErrorCodes.MIN
 
@@ -149,7 +149,7 @@ class EnvironmentMaintenanceWindowTest
                 controller.set(
                     principal,
                     id,
-                    MaintenanceWindowRequest(MaintenanceRecurrence.daily, start = "02:10", end = "04:00"),
+                    MaintenanceWindowRequest(MaintenanceRecurrence.daily, start = "02:10", end = "04:30"),
                 )
             }.errors.single().field shouldBe "start"
         }

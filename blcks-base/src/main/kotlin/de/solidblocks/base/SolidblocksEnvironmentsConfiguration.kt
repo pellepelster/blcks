@@ -32,9 +32,11 @@ class SolidblocksEnvironmentsConfiguration(
         }
 
     companion object {
-        const val DEFAULT_MAINTENANCE_WINDOW_MIN_MINUTES = 60
+        /** 2 hours: room for a restart and for a server that comes back slowly. */
+        const val DEFAULT_MAINTENANCE_WINDOW_MIN_MINUTES = 2 * 60
 
-        const val DEFAULT_MAINTENANCE_WINDOW_MAX_MINUTES = 8 * 60
+        /** 4 hours, so a window stays a short, planned disruption. */
+        const val DEFAULT_MAINTENANCE_WINDOW_MAX_MINUTES = 4 * 60
 
         const val DEFAULT_MAINTENANCE_WINDOW_STEP_MINUTES = 15
     }
