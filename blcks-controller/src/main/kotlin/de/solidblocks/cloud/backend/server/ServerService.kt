@@ -24,10 +24,15 @@ import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.ResourceGroup
 import de.solidblocks.cloud.backend.connect.ConnectService
 import de.solidblocks.cloud.backend.environment.EnvironmentService
+import de.solidblocks.cloud.backend.environment.model.toResponse
 import de.solidblocks.cloud.backend.health.EntityHealthService
 import de.solidblocks.cloud.backend.log.ActivityLogService
 import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceCheckJob
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceJob
 import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
+import de.solidblocks.cloud.backend.server.model.ServerMaintenanceResponse
+import de.solidblocks.cloud.backend.server.model.ServerMaintenanceStatus
+import de.solidblocks.cloud.backend.server.model.toResponse
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.controller.jobs.BaseEntityJob
@@ -47,6 +52,7 @@ import de.solidblocks.cloud.model.ResourceLabels
 import de.solidblocks.cloud.model.connect.ConnectNetwork
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
 import de.solidblocks.cloud.model.log.ActivityLogSeverity
+import de.solidblocks.cloud.model.maintenance.MaintenanceWindowsRepository
 import de.solidblocks.cloud.model.network.PrivateNetwork
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminPermissions
@@ -121,6 +127,8 @@ class ServerService(
     private val jobManager: JobManager,
     // what the maintenance job last found on each server, forgotten when the server is destroyed
     private val maintenanceStateStore: ServerMaintenanceStateStore,
+    // whether an environment has a maintenance window, which decides if [ServerMaintenanceJob] runs
+    private val maintenanceWindowsRepository: MaintenanceWindowsRepository,
     private val serversConfiguration: SolidblocksServersConfiguration,
     private val limits: SolidblocksLimitsConfiguration,
     // where a server posts the sbom of what it has installed
@@ -428,7 +436,96 @@ class ServerService(
             ServerMaintenanceCheckJob::class.java,
             serversConfiguration.maintenanceCheckInterval,
         )
+        if (maintenanceWindowsRepository.get(entity.environment.id, adminPermissions()) != null) {
+            scheduleMaintenance(entity)
+        }
     }
+
+    private fun scheduleMaintenance(server: EnvironmentServerEntity) =
+        jobManager.createAndScheduleJob(server, ServerMaintenanceJob::class.java, serversConfiguration.maintenanceInterval)
+
+    /**
+     * Schedules [ServerMaintenanceJob] for every active server of [environment] when it has a
+     * maintenance window, and deletes it when it has none. Called after the window is set or
+     * removed; a server made later gets the job from [createJobs].
+     */
+    fun updateMaintenanceJobs(environment: EnvironmentId) {
+        val hasWindow = maintenanceWindowsRepository.get(environment, adminPermissions()) != null
+        environmentServersRepository
+            .list(environment, adminPermissions())
+            .filter { it.isActive && it.deletionRequested == null }
+            .forEach { server ->
+                if (hasWindow) {
+                    scheduleMaintenance(server)
+                } else {
+                    jobManager.deleteJob(server, ServerMaintenanceJob::class.java)
+                }
+            }
+    }
+
+    /**
+     * What the maintenance tab of the server shows: the last check, the next window of its
+     * environment, and whether a restart can be asked for by hand. Null when [permissions] cannot
+     * see the server.
+     */
+    fun maintenance(
+        id: ServerId,
+        permissions: ResourcePermissions,
+        now: Instant = Instant.now(),
+    ): ServerMaintenanceResponse? {
+        get(id, permissions) ?: return null
+        val checked = maintenanceStateStore.get(id).toResponse()
+        // only a server of an environment has a window, and only such a server is restarted
+        val server = environmentServersRepository.get(id, adminPermissions())
+        val window = server?.let { maintenanceWindowsRepository.get(it.environment.id, adminPermissions()) }
+        val restarting = maintenanceStateStore.isRestarting(id, now)
+
+        return checked.copy(
+            nextWindow = window?.occurrenceAfter(now)?.toResponse(),
+            restarting = restarting,
+            canTrigger = triggerRefusal(server != null, window != null, checked, restarting) == null,
+        )
+    }
+
+    /**
+     * Asks for a restart of the server now, for a server whose environment has no maintenance
+     * window. The restart itself is a run of [ServerMaintenanceJob], which checks the server again
+     * first. Null when [permissions] cannot see the server.
+     */
+    fun triggerMaintenance(
+        id: ServerId,
+        permissions: ResourcePermissions,
+    ): ServerMaintenanceResponse? {
+        val current = maintenance(id, permissions) ?: return null
+        val server = environmentServersRepository.get(id, adminPermissions())
+        triggerRefusal(server != null, current.nextWindow != null, current, current.restarting)?.let {
+            throw ValidationErrorsException(listOf(ErrorMessage(ErrorCodes.REJECTED, "", it)))
+        }
+
+        jobManager.scheduleOneShot(
+            server!!,
+            ServerMaintenanceJob::class.java,
+            mapOf(ServerMaintenanceJob.JOB_DATA_MANUAL to "true"),
+        )
+        activityLogService.log(server, ActivityLogSeverity.info, "a restart of ${server.logText()} was requested")
+        return current
+    }
+
+    /** Why a restart cannot be asked for by hand; null when it can. */
+    private fun triggerRefusal(
+        inEnvironment: Boolean,
+        hasWindow: Boolean,
+        checked: ServerMaintenanceResponse,
+        restarting: Boolean,
+    ): String? =
+        when {
+            !inEnvironment -> "only a server of an environment is restarted by blcks"
+            hasWindow -> "the server is restarted in the maintenance window of its environment"
+            !serversConfiguration.maintenanceRebootEnabled -> "restarts are switched off"
+            restarting -> "the server is being restarted"
+            checked.status != ServerMaintenanceStatus.REBOOT_REQUIRED -> "the server needs no restart"
+            else -> null
+        }
 
     /** Checks the server for a pending restart now, e.g. after an apply that upgraded its packages. */
     fun scheduleMaintenanceCheck(server: EnvironmentServerEntity) =

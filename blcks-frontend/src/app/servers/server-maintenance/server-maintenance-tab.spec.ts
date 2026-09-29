@@ -34,6 +34,8 @@ describe('ServerMaintenanceTab', () => {
       status: ServerMaintenanceResponse.StatusEnum.Checked,
       kernel: { current: '6.1.0-18-amd64', expected: '6.1.0-18-amd64', state: 'CURRENT' },
       services: [],
+      restarting: false,
+      canTrigger: false,
       ...overrides,
     };
   }
@@ -116,5 +118,78 @@ describe('ServerMaintenanceTab', () => {
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
       'Could not load the maintenance state',
     );
+  });
+  function create(answer: ServerMaintenanceResponse) {
+    const fixture = TestBed.createComponent(ServerMaintenanceTab);
+    fixture.detectChanges();
+    httpTesting.expectOne((req) => req.url.endsWith('/servers/srv1/maintenance')).flush(answer);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const rebootRequired = () =>
+    checked({
+      status: ServerMaintenanceResponse.StatusEnum.RebootRequired,
+      kernel: { current: '6.1.0-18-amd64', expected: '6.1.0-20-amd64', state: 'VERSION_UPGRADE' },
+    });
+
+  // only the backend knows whether a window restarts the server on its own
+  it('offers the trigger only when the backend says it can be triggered', () => {
+    const without = create(rebootRequired());
+    expect(without.nativeElement.querySelector('[data-maintenance-trigger]')).toBeNull();
+
+    const withTrigger = create({ ...rebootRequired(), canTrigger: true });
+    expect(withTrigger.nativeElement.querySelector('[data-maintenance-trigger]')).not.toBeNull();
+  });
+
+  it('requests the restart and says so', () => {
+    const fixture = create({ ...rebootRequired(), canTrigger: true });
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('[data-maintenance-trigger]')!.click();
+    httpTesting
+      .expectOne(
+        (req) => req.method === 'POST' && req.url.endsWith('/servers/srv1/maintenance/trigger'),
+      )
+      .flush({ ...rebootRequired(), canTrigger: true });
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-maintenance-trigger]')).toBeNull();
+    expect(el.querySelector('[data-maintenance-triggered]')?.textContent).toContain(
+      'Restart requested',
+    );
+  });
+
+  it('shows why a restart was refused', () => {
+    const fixture = create({ ...rebootRequired(), canTrigger: true });
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('[data-maintenance-trigger]')!.click();
+    httpTesting
+      .expectOne((req) => req.method === 'POST')
+      .flush(
+        { errors: [{ code: 'REJECTED', field: '', message: 'the server needs no restart' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('the server needs no restart');
+    expect(el.querySelector('[data-maintenance-trigger]')).not.toBeNull();
+  });
+
+  it('shows the next maintenance window of the environment', () => {
+    const fixture = create(
+      checked({ nextWindow: { start: '2026-10-04T02:00:00Z', end: '2026-10-04T04:00:00Z' } }),
+    );
+
+    expect(
+      fixture.nativeElement.querySelector('[data-maintenance-next-window]')?.textContent,
+    ).toContain('Next maintenance window');
+  });
+
+  it('says a server is being restarted', () => {
+    const fixture = create(checked({ restarting: true }));
+
+    expect(fixture.nativeElement.querySelector('[data-maintenance-restarting]')).not.toBeNull();
   });
 });

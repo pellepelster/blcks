@@ -23,6 +23,12 @@ data class ServerMaintenanceState(
 class ServerMaintenanceStateStore {
     private val states = ConcurrentHashMap<ServerId, ServerMaintenanceState>()
 
+    /** When [ServerMaintenanceJob] last restarted a server; see [ServerMaintenanceInput.lastReboot]. */
+    private val reboots = ConcurrentHashMap<ServerId, Instant>()
+
+    /** Until when a server is being restarted, see [isRestarting]. */
+    private val restarting = ConcurrentHashMap<ServerId, Instant>()
+
     /** The newest check of [server], or null where the server was not checked since the start. */
     fun get(server: ServerId): ServerMaintenanceState? = states[server]
 
@@ -35,8 +41,43 @@ class ServerMaintenanceStateStore {
         states[server] = ServerMaintenanceState(result, checkedAt)
     }
 
+    /** When [ServerMaintenanceJob] last restarted [server]; null when it did not since the start. */
+    fun lastReboot(server: ServerId): Instant? = reboots[server]
+
+    /** Records that [server] is restarted at [at]. */
+    fun recordReboot(
+        server: ServerId,
+        at: Instant = Instant.now(),
+    ) {
+        reboots[server] = at
+    }
+
+    /**
+     * Marks [server] as being restarted until [until], so the health check does not report a
+     * planned restart as an outage. The marker ends by itself at [until], so a restart that never
+     * clears it does not hide the server from the health check for good.
+     */
+    fun markRestarting(
+        server: ServerId,
+        until: Instant,
+    ) {
+        restarting[server] = until
+    }
+
+    fun clearRestarting(server: ServerId) {
+        restarting.remove(server)
+    }
+
+    /** Whether [server] is being restarted at [now]; see [markRestarting]. */
+    fun isRestarting(
+        server: ServerId,
+        now: Instant = Instant.now(),
+    ): Boolean = restarting[server]?.isAfter(now) == true
+
     /** Forgets [server], for a server that is destroyed. */
     fun remove(server: ServerId) {
         states.remove(server)
+        reboots.remove(server)
+        restarting.remove(server)
     }
 }

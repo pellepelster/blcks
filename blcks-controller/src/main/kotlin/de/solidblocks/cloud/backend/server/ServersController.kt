@@ -7,7 +7,6 @@ import de.solidblocks.cloud.backend.model.Paging
 import de.solidblocks.cloud.backend.model.ValidationErrorResponse
 import de.solidblocks.cloud.backend.model.toPagedResponse
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.backend.server.model.CreateServerRequest
 import de.solidblocks.cloud.backend.server.model.ServerMaintenanceResponse
 import de.solidblocks.cloud.backend.server.model.ServerResponse
@@ -44,7 +43,6 @@ class ServersController(
     private val serverService: ServerService,
     private val serverTypeService: ServerTypeService,
     private val serverSbomService: ServerSbomService,
-    private val maintenanceStateStore: ServerMaintenanceStateStore,
 ) {
     @Operation(operationId = "listServers")
     @GetMapping(value = ["/servers"])
@@ -130,13 +128,33 @@ class ServersController(
     fun maintenance(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @PathVariable id: UUID,
-    ): ServerMaintenanceResponse {
-        val view =
-            serverService.get(ServerId(id), principal.permissions())
-                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+    ): ServerMaintenanceResponse =
+        serverService.maintenance(ServerId(id), principal.permissions())
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        return maintenanceStateStore.get(view.server.id).toResponse()
-    }
+    /**
+     * Asks for a restart of the server now. Only for a server that needs one and whose environment
+     * has no maintenance window, which would restart it on its own; see
+     * [ServerMaintenanceResponse.canTrigger]. The restart runs in the background, after a fresh
+     * check of the server.
+     */
+    @Operation(operationId = "triggerServerMaintenance")
+    @PostMapping(value = ["/servers/{id}/maintenance/trigger"])
+    @ApiResponses(
+        ApiResponse(responseCode = "200", description = "Restart requested"),
+        ApiResponse(
+            responseCode = "400",
+            description = "The server needs no restart, is restarted in its maintenance window, or restarts are switched off",
+            content = [Content(schema = Schema(implementation = ValidationErrorResponse::class))],
+        ),
+        ApiResponse(responseCode = "404", description = "No such server"),
+    )
+    fun triggerMaintenance(
+        @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
+        @PathVariable id: UUID,
+    ): ServerMaintenanceResponse =
+        serverService.triggerMaintenance(ServerId(id), principal.permissions())
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     @Operation(operationId = "getServer")
     @GetMapping(value = ["/servers/{id}"])

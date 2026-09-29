@@ -1,5 +1,6 @@
 package de.solidblocks.cloud.backend.server.model
 
+import de.solidblocks.cloud.backend.environment.model.MaintenanceWindowOccurrenceResponse
 import de.solidblocks.cloud.backend.server.maintenance.KernelState
 import de.solidblocks.cloud.backend.server.maintenance.MicrocodeState
 import de.solidblocks.cloud.backend.server.maintenance.NeedrestartKernel
@@ -51,6 +52,18 @@ data class ServerMaintenanceResponse(
     val microcode: ServerMaintenanceMicrocodeResponse?,
     /** The systemd units that still run code an update replaced. */
     val services: List<String>,
+    /**
+     * The window of the server's environment that is open now, or else the next one; null when the
+     * environment has none. A server that needs it is restarted then, on its own.
+     */
+    val nextWindow: MaintenanceWindowOccurrenceResponse? = null,
+    /** True while the server is being restarted. */
+    val restarting: Boolean = false,
+    /**
+     * Whether a restart can be asked for by hand: the server needs one, and its environment has no
+     * window that would restart it on its own. See `triggerServerMaintenance`.
+     */
+    val canTrigger: Boolean = false,
 ) {
     companion object {
         val NOT_CHECKED = ServerMaintenanceResponse(false, null, null, null, null, emptyList())

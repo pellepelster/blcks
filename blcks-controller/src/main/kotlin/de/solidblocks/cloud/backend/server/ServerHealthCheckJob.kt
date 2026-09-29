@@ -3,6 +3,8 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.api.health.HealthStatus
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceJob
+import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
 import de.solidblocks.cloud.model.servers.EnvironmentServersRepository
@@ -22,12 +24,17 @@ class ServerHealthCheckJob(
     repository: EnvironmentServersRepository,
     val serverService: ServerService,
     jobConfiguration: SolidblocksServersConfiguration,
+    private val maintenanceStateStore: ServerMaintenanceStateStore,
 ) : BaseHealthCheckJob<EnvironmentServerEntity, ServerId>(
         applicationContext,
         repository,
         ServerHealthCheckJob::class,
         jobConfiguration,
     ) {
+    /** A planned restart is not an outage; see [ServerMaintenanceJob]. */
+    override fun skipReason(entity: EnvironmentServerEntity): String? =
+        if (maintenanceStateStore.isRestarting(entity.id)) "the server is restarted in its maintenance window" else null
+
     override fun healthCheck(
         entity: EnvironmentServerEntity,
         jobData: JobDataMap,

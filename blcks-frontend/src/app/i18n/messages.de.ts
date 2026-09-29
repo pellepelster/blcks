@@ -950,8 +950,7 @@ export const de: Messages = {
         },
       },
       maintenance: {
-        description:
-          'Aussgtehende Wartungsaufgaben für diesen Server.',
+        description: 'Aussgtehende Wartungsaufgaben für diesen Server.',
         errorText: 'Der Wartungszustand konnte nicht geladen werden.',
         notChecked:
           'Der Server wurde noch nicht geprüft. Solidblocks prüft ihn nach dem Start und alle 12 Stunden.',
@@ -964,6 +963,14 @@ export const de: Messages = {
         currentKernel: 'Aktueller Kernel',
         expectedKernel: 'Erwarteter Kernel',
         checked: 'Geprüft',
+        trigger: 'Wartung auslösen',
+        triggering: 'Wird angefordert...',
+        triggered:
+          'Neustart angefordert. Solidblocks prüft den Server erneut und startet ihn dann neu.',
+        triggerFailed: 'Der Neustart konnte nicht angefordert werden.',
+        restarting: 'Der Server wird neu gestartet.',
+        nextWindow: 'Nächstes Wartungsfenster',
+        yourTime: 'deine Zeit',
       },
     },
   },

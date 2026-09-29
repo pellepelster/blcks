@@ -16,6 +16,7 @@ import org.quartz.Job
 import org.quartz.JobBuilder
 import org.quartz.JobDataMap
 import org.quartz.JobDetail
+import org.quartz.JobKey
 import org.quartz.Scheduler
 import org.quartz.SimpleScheduleBuilder.simpleSchedule
 import org.quartz.SimpleTrigger
@@ -179,6 +180,19 @@ class JobManager(
                 ).withSchedule(repeatingSchedule(interval))
                 .build(),
         )
+    }
+
+    /**
+     * Deletes the job [jobClazz] of [entity] with its triggers, for a job that no longer applies
+     * while the entity stays. A no-op when there is no such job; a run in progress finishes.
+     */
+    fun <T : Entity<ID>, ID : EntityId> deleteJob(
+        entity: T,
+        jobClazz: Class<out BaseEntityJob<T, ID>>,
+    ) {
+        afterCommitOrNow("deleting the ${jobName(jobClazz)} of ${entity.logText()}") {
+            scheduler.deleteJob(JobKey.jobKey(jobName(jobClazz), jobGroupName(entity)))
+        }
     }
 
     fun <T : Entity<ID>, ID : EntityId> deleteAllJobsForEntity(entity: T) {

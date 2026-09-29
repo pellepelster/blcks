@@ -1,7 +1,13 @@
-import { Component, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { ServerMaintenanceResponse, ServersControllerService } from '../../api';
+import {
+  ErrorMessageResponse,
+  ServerMaintenanceResponse,
+  ServersControllerService,
+} from '../../api';
+import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { loaded, LocalDateTimePipe, RequestState } from '../../shared';
 
@@ -11,10 +17,14 @@ import { loaded, LocalDateTimePipe, RequestState } from '../../shared';
  *
  * The controller asks the server with needrestart and keeps the answer in memory only, so a server
  * that was not checked since the start of the controller says so rather than showing a kernel.
+ *
+ * A server whose environment has a maintenance window is restarted in it on its own, so the tab
+ * shows when the next window opens. Without a window, a restart the server needs is asked for
+ * here, with the trigger button; the backend says when that is possible (`canTrigger`).
  */
 @Component({
   selector: 'blcks-server-maintenance-tab',
-  imports: [RequestState, LocalDateTimePipe],
+  imports: [RequestState, LocalDateTimePipe, FormErrors],
   templateUrl: './server-maintenance-tab.html',
 })
 export class ServerMaintenanceTab {
@@ -29,4 +39,27 @@ export class ServerMaintenanceTab {
   );
 
   protected readonly Status = ServerMaintenanceResponse.StatusEnum;
+
+  protected readonly triggering = signal(false);
+  /** Set once a restart was requested, until the tab is left. */
+  protected readonly triggered = signal(false);
+  protected readonly errors = signal<ErrorMessageResponse[]>([]);
+
+  protected trigger(): void {
+    this.triggering.set(true);
+    this.errors.set([]);
+
+    this.serversService.triggerServerMaintenance(this.serverId).subscribe({
+      next: (answer) => {
+        // the restart runs in the background; the button goes, the tab says it was requested
+        this.maintenance.value.set({ ...answer, canTrigger: false });
+        this.triggered.set(true);
+        this.triggering.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.errors.set(toErrorMessages(error, this.t().servers.view.maintenance.triggerFailed));
+        this.triggering.set(false);
+      },
+    });
+  }
 }

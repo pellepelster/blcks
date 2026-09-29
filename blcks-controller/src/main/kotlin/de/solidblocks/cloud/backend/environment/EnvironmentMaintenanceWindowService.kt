@@ -13,6 +13,7 @@ import de.solidblocks.cloud.backend.environment.model.MaintenanceWindowRequest
 import de.solidblocks.cloud.backend.environment.model.toApiTime
 import de.solidblocks.cloud.backend.environment.model.toResponse
 import de.solidblocks.cloud.backend.log.ActivityLogService
+import de.solidblocks.cloud.backend.server.ServerService
 import de.solidblocks.cloud.controller.utils.ValidationErrorsException
 import de.solidblocks.cloud.controller.utils.throwIfInvalid
 import de.solidblocks.cloud.model.environments.EnvironmentEntity
@@ -20,6 +21,7 @@ import de.solidblocks.cloud.model.log.ActivityLogSeverity
 import de.solidblocks.cloud.model.maintenance.MaintenanceWindowWriteResult
 import de.solidblocks.cloud.model.maintenance.MaintenanceWindowsRepository
 import de.solidblocks.cloud.model.resources.ResourcePermissions
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import java.time.Instant
 import java.time.LocalTime
@@ -36,6 +38,8 @@ class EnvironmentMaintenanceWindowService(
     private val repository: MaintenanceWindowsRepository,
     private val activityLogService: ActivityLogService,
     private val configuration: SolidblocksEnvironmentsConfiguration,
+    // lazy like in EnvironmentService: servers are created into environments
+    @Lazy private val serverService: ServerService,
 ) {
     private val limits get() = configuration.maintenanceWindowLimits
 
@@ -66,6 +70,8 @@ class EnvironmentMaintenanceWindowService(
             ActivityLogSeverity.info,
             "maintenance window of ${environment.logText()} set to ${window.describe()}",
         )
+        // a first window brings the maintenance job to the servers of the environment
+        serverService.updateMaintenanceJobs(id)
         return response(window, now)
     }
 
@@ -81,6 +87,8 @@ class EnvironmentMaintenanceWindowService(
         if (had) {
             activityLogService.log(environment, ActivityLogSeverity.info, "maintenance window of ${environment.logText()} removed")
         }
+        // without a window there is nothing for the maintenance job to do
+        serverService.updateMaintenanceJobs(id)
         return true
     }
 

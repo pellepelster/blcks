@@ -1,5 +1,24 @@
 <div class="page page-full">
-  <p class="text-muted">{{ t().servers.view.maintenance.description }}</p>
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <p class="text-muted mb-0 flex-grow-1">{{ t().servers.view.maintenance.description }}</p>
+    @if (maintenance.value()?.canTrigger) {
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        [disabled]="triggering()"
+        (click)="trigger()"
+        data-maintenance-trigger
+      >
+        {{
+          triggering()
+            ? t().servers.view.maintenance.triggering
+            : t().servers.view.maintenance.trigger
+        }}
+      </button>
+    }
+  </div>
+
+  <blcks-form-errors [errors]="errors()" [includeFieldErrors]="true" />
 
   <blcks-request-state
     [loading]="maintenance.loading()"
@@ -7,6 +26,16 @@
     [errorText]="t().servers.view.maintenance.errorText"
   >
     @if (maintenance.value(); as m) {
+      @if (m.restarting) {
+        <div class="alert alert-info" role="status" data-maintenance-restarting>
+          {{ t().servers.view.maintenance.restarting }}
+        </div>
+      } @else if (triggered()) {
+        <div class="alert alert-info" role="status" data-maintenance-triggered>
+          {{ t().servers.view.maintenance.triggered }}
+        </div>
+      }
+
       @if (!m.checked) {
         <p class="text-muted">{{ t().servers.view.maintenance.notChecked }}</p>
       } @else if (m.status === Status.NotInstalled) {
@@ -16,7 +45,7 @@
           {{ t().servers.view.maintenance.failed }}
         </div>
       } @else {
-        @if (m.status === Status.RebootRequired) {
+        @if (m.status === Status.RebootRequired && !triggered()) {
           <div class="alert alert-warning" role="alert">
             {{ t().servers.view.maintenance.rebootRequired }}
           </div>
@@ -33,6 +62,16 @@
             </dl>
           </div>
         </div>
+      }
+
+      @if (m.nextWindow; as next) {
+        <p class="mt-3 mb-0" data-maintenance-next-window>
+          <span class="label-mono">{{ t().servers.view.maintenance.nextWindow }}</span>
+          {{ next.start | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
+          –
+          {{ next.end | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
+          <span class="small text-secondary">({{ t().servers.view.maintenance.yourTime }})</span>
+        </p>
       }
 
       @if (m.checkedAt; as checkedAt) {

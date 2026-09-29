@@ -1,6 +1,9 @@
 package de.solidblocks.cloud.backend.server
 
 import de.solidblocks.cloud.backend.Constants.jobGroupName
+import de.solidblocks.cloud.backend.environment.EnvironmentMaintenanceWindowService
+import de.solidblocks.cloud.backend.environment.model.MaintenanceRecurrence
+import de.solidblocks.cloud.backend.environment.model.MaintenanceWindowRequest
 import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceResult
 import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.controller.jobs.DisableJobs
@@ -31,6 +34,7 @@ class ServerServiceJobsTest
         private val serverService: ServerService,
         private val scheduler: Scheduler,
         private val maintenanceStateStore: ServerMaintenanceStateStore,
+        private val maintenanceWindowService: EnvironmentMaintenanceWindowService,
     ) {
         private fun server(modelTestbed: ModelTestbed): EnvironmentServerEntity = modelTestbed.serviceFixture().server
 
@@ -45,6 +49,37 @@ class ServerServiceJobsTest
             scheduler.hasJob("ServerHealthCheckJob", server) shouldBe true
             scheduler.hasJob("ServerMaintenanceCheckJob", server) shouldBe true
             scheduler.hasJob("ServerDestroyJob", server) shouldBe false
+            // the environment of the fixture has no maintenance window
+            scheduler.hasJob("ServerMaintenanceJob", server) shouldBe false
+        }
+
+        private val nightly = MaintenanceWindowRequest(MaintenanceRecurrence.daily, start = "02:00", end = "04:00")
+
+        @Test
+        fun `createJobs gives a machine the maintenance job when its environment has a window`(modelTestbed: ModelTestbed) {
+            val server = server(modelTestbed)
+            maintenanceWindowService.set(server.environment.id, nightly, adminPermissions()).shouldNotBeNull()
+            scheduler.clear()
+
+            serverService.createJobs()
+
+            scheduler.hasJob("ServerMaintenanceJob", server) shouldBe true
+        }
+
+        /** The machines that exist when a window is set or removed follow it at once, not at the next start. */
+        @Test
+        fun `setting a window schedules the maintenance job and removing it deletes the job`(modelTestbed: ModelTestbed) {
+            val server = server(modelTestbed)
+            serverService.createJobs()
+            scheduler.hasJob("ServerMaintenanceJob", server) shouldBe false
+
+            maintenanceWindowService.set(server.environment.id, nightly, adminPermissions()).shouldNotBeNull()
+            scheduler.hasJob("ServerMaintenanceJob", server) shouldBe true
+
+            maintenanceWindowService.remove(server.environment.id, adminPermissions()) shouldBe true
+            scheduler.hasJob("ServerMaintenanceJob", server) shouldBe false
+            // the other jobs of the machine stay
+            scheduler.hasJob("ServerDiffJob", server) shouldBe true
         }
 
         /** The state of the check is in memory only, so a start checks at once and then every 12 hours. */

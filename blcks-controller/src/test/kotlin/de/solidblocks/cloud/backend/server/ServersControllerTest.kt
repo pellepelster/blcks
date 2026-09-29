@@ -11,13 +11,12 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.api.health.HealthStatus
 import de.solidblocks.cloud.backend.security.SolidblocksJwtPrincipal
-import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceResult
-import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.backend.server.model.ServerMaintenanceResponse
-import de.solidblocks.cloud.backend.server.model.ServerMaintenanceStatus
 import de.solidblocks.cloud.backend.servertype.ServerTypeService
 import de.solidblocks.cloud.backend.syft.SbomPackageEntry
 import de.solidblocks.cloud.backend.syft.ServerSbomService
+import de.solidblocks.cloud.controller.testsupport.anyArg
+import de.solidblocks.cloud.controller.testsupport.eqArg
 import de.solidblocks.cloud.model.Page
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import de.solidblocks.cloud.model.references.ServerTypeEntityReference
@@ -45,8 +44,7 @@ class ServersControllerTest {
     private val serverService = mock(ServerService::class.java)
     private val serverTypeService = mock(ServerTypeService::class.java)
     private val serverSbomService = mock(ServerSbomService::class.java)
-    private val maintenanceStateStore = ServerMaintenanceStateStore()
-    private val controller = ServersController(serverService, serverTypeService, serverSbomService, maintenanceStateStore)
+    private val controller = ServersController(serverService, serverTypeService, serverSbomService)
 
     private val principal =
         SolidblocksJwtPrincipal(
@@ -107,30 +105,24 @@ class ServersControllerTest {
         response.serverType shouldBe "cx22"
     }
 
+    /** What the tab shows is put together by the service; see ServerMaintenanceServiceTest. */
     @Test
-    fun `a server that was not checked since the start answers checked false`() {
-        `when`(serverService.get(web.id, permissions)).thenReturn(view(web))
+    fun `the maintenance of a server is what the service answers`() {
+        `when`(serverService.maintenance(eqArg(web.id), eqArg(permissions), anyArg())).thenReturn(ServerMaintenanceResponse.NOT_CHECKED)
 
         controller.maintenance(principal, web.id.uuid) shouldBe ServerMaintenanceResponse.NOT_CHECKED
-    }
-
-    @Test
-    fun `the maintenance of a server is its last check`() {
-        `when`(serverService.get(web.id, permissions)).thenReturn(view(web))
-        maintenanceStateStore.record(web.id, ServerMaintenanceResult.NotInstalled)
-
-        controller.maintenance(principal, web.id.uuid).status shouldBe ServerMaintenanceStatus.NOT_INSTALLED
     }
 
     /** The state of a server the caller cannot see is not handed out. */
     @Test
     fun `the maintenance of a server the caller cannot see is not found`() {
         val unknown = UUID.randomUUID()
-        `when`(serverService.get(ServerId(unknown), permissions)).thenReturn(null)
-        maintenanceStateStore.record(ServerId(unknown), ServerMaintenanceResult.NotInstalled)
 
         shouldThrow<ResponseStatusException> {
             controller.maintenance(principal, unknown)
+        }.statusCode shouldBe HttpStatus.NOT_FOUND
+        shouldThrow<ResponseStatusException> {
+            controller.triggerMaintenance(principal, unknown)
         }.statusCode shouldBe HttpStatus.NOT_FOUND
     }
 
