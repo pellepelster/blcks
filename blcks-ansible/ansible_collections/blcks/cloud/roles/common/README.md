@@ -21,6 +21,12 @@ not the moment of the run.
 The host never restarts itself for an update. An update that needs a restart waits
 for the next run of the playbook.
 
+With `common_needrestart_enabled` (the default) the role installs `needrestart` and
+sets it to list only (`/etc/needrestart/conf.d/blcks.conf`). Its apt hook would
+otherwise restart the services an upgrade touched, unattended upgrades included.
+The controller runs `needrestart -b` over ssh to learn whether the running kernel
+is the one installed, which is how a pending restart becomes visible.
+
 The role only supports Debian-family systems and fails fast on anything else.
 
 See `meta/argument_specs.yml` for all variables.

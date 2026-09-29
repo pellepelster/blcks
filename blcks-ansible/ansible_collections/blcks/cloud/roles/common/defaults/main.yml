@@ -13,6 +13,9 @@ common_unattended_upgrades_on_calendar: "*-*-* 06:00:00 UTC"
 # window the run is randomly delayed into, so that the machines do not all reach
 # the mirrors in the same second.
 common_unattended_upgrades_randomized_delay: 60m
+# Whether the machine gets needrestart, which the controller asks over ssh whether the machine
+# runs the kernel it has installed. needrestart only lists; it never restarts anything.
+common_needrestart_enabled: true
 # Whether the machine reports the SBOM of what it has installed, after each of its
 # own updates. Off by default: a machine that reports needs somewhere to report to.
 common_syft_enabled: false

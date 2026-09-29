@@ -71,7 +71,7 @@ describe('ServerView', () => {
     expect(el.textContent).toContain('web-1');
     expect(el.textContent).toContain('hetzner');
     expect(el.textContent).toContain('cx22');
-    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(2);
+    expect(el.querySelectorAll('.tab-nav .nav-link')).toHaveLength(3);
     expect(el.querySelector('.tab-nav .nav-link.active')?.textContent).toContain('SBOM');
   });
 
@@ -96,7 +96,7 @@ describe('ServerView', () => {
       Array.from(chrome.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
         tab.textContent?.trim(),
       ),
-    ).toEqual(['SBOM', 'Activity log']);
+    ).toEqual(['SBOM', 'Maintenance', 'Activity log']);
   });
 
   it('renders the activity log on its own tab', async () => {

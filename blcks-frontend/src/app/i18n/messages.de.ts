@@ -841,8 +841,16 @@ export const de: Messages = {
       }),
       tab: {
         sbom: 'SBOM',
+        maintenance: 'Wartung',
       },
       tabHelp: {
+        maintenance: help({
+          summary: 'Ob dieser Server den Kernel ausführt, den er installiert hat.',
+          body: [
+            'Solidblocks fragt den Server alle 12 Stunden und nach jedem Update, welchen Kernel er ausführt und welchen Kernel er installiert hat. Ein Update, das einen neuen Kernel installiert, wirkt erst nach einem Neustart. Der Server startet nie von selbst neu.',
+          ],
+          terms: ['server'],
+        }),
         sbom: help({
           summary: 'Die Software, die dieser Server installiert hat.',
           body: [
@@ -870,6 +878,22 @@ export const de: Messages = {
         column: {
           name: 'Paket',
         },
+      },
+      maintenance: {
+        description:
+          'Der Kernel, den dieser Server ausführt, und der Kernel, den er nach dem nächsten Neustart ausführt.',
+        errorText: 'Der Wartungszustand konnte nicht geladen werden.',
+        notChecked:
+          'Der Server wurde noch nicht geprüft. Solidblocks prüft ihn nach dem Start und alle 12 Stunden.',
+        notInstalled:
+          'Der Server kann nicht geprüft werden, weil needrestart nicht installiert ist. Solidblocks installiert es, wenn es den Server das nächste Mal aktualisiert.',
+        failed:
+          'Die letzte Prüfung des Servers ist fehlgeschlagen. Solidblocks versucht es bei der nächsten Prüfung erneut.',
+        rebootRequired:
+          'Neustart erforderlich. Der Server führt einen älteren Kernel aus als den, den er installiert hat.',
+        currentKernel: 'Aktueller Kernel',
+        expectedKernel: 'Erwarteter Kernel',
+        checked: 'Geprüft',
       },
     },
   },

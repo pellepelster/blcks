@@ -1,0 +1,26 @@
+---
+# needrestart says whether the machine runs the kernel it has installed, and which services still
+# run code an update replaced. The controller asks for that over ssh with `needrestart -b`; the
+# role only installs it.
+- name: Install needrestart
+  ansible.builtin.apt:
+    name: needrestart
+    state: present
+
+- name: Create the drop-in directory of needrestart
+  ansible.builtin.file:
+    path: /etc/needrestart/conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# needrestart hooks into apt and restarts the services an upgrade touched, unattended upgrades
+# included. The machine never restarts anything for an update, so it only lists.
+- name: Make needrestart list rather than restart
+  ansible.builtin.template:
+    src: needrestart-blcks.conf.j2
+    dest: /etc/needrestart/conf.d/blcks.conf
+    owner: root
+    group: root
+    mode: "0644"

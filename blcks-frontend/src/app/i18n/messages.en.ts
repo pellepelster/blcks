@@ -932,8 +932,16 @@ export const en = {
       }),
       tab: {
         sbom: 'SBOM',
+        maintenance: 'Maintenance',
       },
       tabHelp: {
+        maintenance: help({
+          summary: 'Whether this server runs the kernel it has installed.',
+          body: [
+            'Solidblocks asks the server every 12 hours, and after each update, which kernel it runs and which kernel it has installed. An update that installs a new kernel takes effect only after a reboot. The server never reboots itself.',
+          ],
+          terms: ['server'],
+        }),
         sbom: help({
           summary: 'The software this server has installed, as its newest scan reports it.',
           body: [
@@ -961,6 +969,20 @@ export const en = {
         column: {
           name: 'Package',
         },
+      },
+      maintenance: {
+        description: 'The kernel this server runs, and the kernel it runs after its next reboot.',
+        errorText: 'Could not load the maintenance state.',
+        notChecked:
+          'The server was not checked yet. Solidblocks checks it after the start and every 12 hours.',
+        notInstalled:
+          'The server cannot be checked, because needrestart is not installed. Solidblocks installs it the next time it updates the server.',
+        failed: 'The last check of the server failed. Solidblocks tries again with the next check.',
+        rebootRequired:
+          'Reboot required. The server runs an older kernel than the one it has installed.',
+        currentKernel: 'Current kernel',
+        expectedKernel: 'Expected kernel',
+        checked: 'Checked',
       },
     },
   },

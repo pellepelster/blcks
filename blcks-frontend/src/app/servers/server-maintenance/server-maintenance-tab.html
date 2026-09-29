@@ -1,0 +1,45 @@
+<div class="page page-full">
+  <p class="text-muted">{{ t().servers.view.maintenance.description }}</p>
+
+  <blcks-request-state
+    [loading]="maintenance.loading()"
+    [error]="maintenance.error()"
+    [errorText]="t().servers.view.maintenance.errorText"
+  >
+    @if (maintenance.value(); as m) {
+      @if (!m.checked) {
+        <p class="text-muted">{{ t().servers.view.maintenance.notChecked }}</p>
+      } @else if (m.status === Status.NotInstalled) {
+        <p class="text-muted">{{ t().servers.view.maintenance.notInstalled }}</p>
+      } @else if (m.status === Status.Failed) {
+        <div class="alert alert-danger" role="alert">
+          {{ t().servers.view.maintenance.failed }}
+        </div>
+      } @else {
+        @if (m.status === Status.RebootRequired) {
+          <div class="alert alert-warning" role="alert">
+            {{ t().servers.view.maintenance.rebootRequired }}
+          </div>
+        }
+
+        <div class="card">
+          <div class="card-body">
+            <dl class="detail-list">
+              <dt class="label-mono">{{ t().servers.view.maintenance.currentKernel }}</dt>
+              <dd class="font-mono">{{ m.kernel?.current ?? '-' }}</dd>
+
+              <dt class="label-mono">{{ t().servers.view.maintenance.expectedKernel }}</dt>
+              <dd class="font-mono">{{ m.kernel?.expected ?? '-' }}</dd>
+            </dl>
+          </div>
+        </div>
+      }
+
+      @if (m.checkedAt; as checkedAt) {
+        <p class="text-muted mt-3">
+          {{ t().servers.view.maintenance.checked }} {{ checkedAt | localDateTime }}
+        </p>
+      }
+    }
+  </blcks-request-state>
+</div>

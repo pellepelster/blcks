@@ -86,6 +86,8 @@ class ServerApplyJob(
 
         afterUnlock {
             applicationContext.getBean(DeploymentService::class.java).scheduleApplies(entity.id)
+            // the playbook upgrades the packages, which can install a kernel that needs a reboot
+            service.scheduleMaintenanceCheck(entity)
         }
     }
 }

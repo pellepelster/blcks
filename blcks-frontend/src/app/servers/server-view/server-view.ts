@@ -24,6 +24,11 @@ const SERVER_TABS: readonly TabEntry[] = [
     help: (messages) => messages.servers.view.tabHelp.sbom,
   },
   {
+    path: 'maintenance',
+    label: (messages) => messages.servers.view.tab.maintenance,
+    help: (messages) => messages.servers.view.tabHelp.maintenance,
+  },
+  {
     path: 'activity-log',
     label: (messages) => messages.common.tab.activityLog,
     help: (messages) => messages.servers.view.tabHelp.activityLog,
@@ -33,7 +38,8 @@ const SERVER_TABS: readonly TabEntry[] = [
 /**
  * A read-only shell for one server, like the domain view: title, what the server is, then a
  * secondary navigation whose tabs are child routes - `sbom` is what it has installed,
- * `activity-log` what blcks did to it (see servers.routes.ts).
+ * `maintenance` the kernel it runs and the one it has installed, `activity-log` what blcks did to
+ * it (see servers.routes.ts).
  *
  * The {@link EntityOverviewPanel} carries what the server is doing: what the diff and apply jobs
  * last recorded, and its last health check. It shows no dates, because a server sends none. The
