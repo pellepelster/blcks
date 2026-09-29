@@ -2477,3 +2477,113 @@ databaseChangeLog:
                 OR entity IN (SELECT id FROM services)
                 OR entity IN (SELECT id FROM domains)
               )
+
+  # When blcks may disrupt the machines of an environment, for example to reboot into a new kernel.
+  # One row is one window, see `MaintenanceWindow`: a recurrence and a time of day in UTC. An
+  # `end_time` before `start_time` crosses midnight, and the window ends on the day after it
+  # started. An environment without a row has no window.
+  #
+  # One table for every scope, like `secrets`: a service will later override the time of its
+  # environment's window with a row of its own. That adds a `service` column, makes `environment`
+  # nullable, a single-scope check over both, and puts `service` into the unique index.
+  - changeSet:
+      id: maintenance-windows
+      author: pelle
+      changes:
+        - createTable:
+            tableName: maintenance_windows
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: environment
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_maintenance_windows_environment
+                    references: environments(id)
+              # `daily`, `weekly` or `monthly`; which of the three columns below are set follows
+              # from it, see check_maintenance_windows_recurrence.
+              - column:
+                  name: recurrence
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              # weekly: the days as a bitmask, bit 0 is Monday and bit 6 is Sunday (ISO order)
+              - column:
+                  name: weekdays
+                  type: smallint
+                  constraints:
+                    nullable: true
+              # monthly: `first`, `second`, `third`, `fourth` or `last`
+              - column:
+                  name: month_week
+                  type: varchar(8)
+                  constraints:
+                    nullable: true
+              # monthly: the ISO day of the week, 1 is Monday
+              - column:
+                  name: month_weekday
+                  type: smallint
+                  constraints:
+                    nullable: true
+              - column:
+                  name: start_time
+                  type: time
+                  constraints:
+                    nullable: false
+              - column:
+                  name: end_time
+                  type: time
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated
+                  type: timestamptz
+                  constraints:
+                    nullable: true
+        # At most one window per environment. The repository writes it with an upsert on this.
+        - createIndex:
+            columns:
+              - column:
+                  name: environment
+            indexName: idx_maintenance_windows_environment
+            tableName: maintenance_windows
+            unique: true
+        # The IS NOT NULLs are needed: a check that evaluates to NULL passes, and a NULL `weekdays`
+        # makes `weekdays BETWEEN 1 AND 127` NULL rather than false.
+        - sql:
+            sql: >-
+              ALTER TABLE maintenance_windows
+              ADD CONSTRAINT check_maintenance_windows_recurrence
+              CHECK (
+                (recurrence = 'daily'
+                  AND weekdays IS NULL AND month_week IS NULL AND month_weekday IS NULL)
+                OR (recurrence = 'weekly'
+                  AND weekdays IS NOT NULL AND weekdays BETWEEN 1 AND 127
+                  AND month_week IS NULL AND month_weekday IS NULL)
+                OR (recurrence = 'monthly'
+                  AND weekdays IS NULL
+                  AND month_week IS NOT NULL
+                  AND month_week IN ('first', 'second', 'third', 'fourth', 'last')
+                  AND month_weekday IS NOT NULL AND month_weekday BETWEEN 1 AND 7)
+              )
+        # Equal times could mean an empty window or a full day, so neither is stored.
+        - sql:
+            sql: >-
+              ALTER TABLE maintenance_windows
+              ADD CONSTRAINT check_maintenance_windows_times
+              CHECK (
+                start_time <> end_time
+                AND date_trunc('minute', start_time) = start_time
+                AND date_trunc('minute', end_time) = end_time
+              )

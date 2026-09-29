@@ -39,7 +39,7 @@ export const de: Messages = {
     column: {
       name: 'Name',
       status: 'Status',
-      provisionerStatus: 'Provisioner Status',
+      provisionerStatus: 'Provisioner-Status',
       health: 'Verfügbarkeit',
       type: 'Typ',
       serviceType: 'Service-Typ',
@@ -57,7 +57,7 @@ export const de: Messages = {
     },
     tab: {
       configuration: 'Konfiguration',
-      publish: 'Deployment',
+      publish: 'Veröffentlichen',
       endpoints: 'Endpunkte',
       connect: 'Verbinden',
       logs: 'Logs',
@@ -85,6 +85,38 @@ export const de: Messages = {
       tooLong: 'Höchstens {max} Zeichen.',
       tooSmall: 'Mindestens {min}.',
       tooLarge: 'Höchstens {max}.',
+      windowIncomplete: 'Gib eine Start- und eine Endzeit ein.',
+      windowEmpty: 'Das Ende muss sich vom Start unterscheiden.',
+      windowStep: 'Start und Ende müssen Vielfache von {step} Minuten sein.',
+      windowTooShort: 'Das Fenster muss mindestens {min} lang sein.',
+      windowTooLong: 'Das Fenster darf höchstens {max} lang sein.',
+      weekdaysRequired: 'Wähle mindestens einen Tag.',
+      monthDayRequired: 'Wähle die Woche und den Tag.',
+    },
+    timeWindow: {
+      start: 'Start (UTC)',
+      end: 'Ende (UTC)',
+      summary: '{start} – {end} UTC · {duration}',
+      nextDay: 'endet am nächsten Tag',
+      local: 'In deiner Zeitzone: {start} – {end}',
+      limits: 'Zwischen {min} und {max}, in Schritten von {step} Minuten.',
+    },
+    recurrence: {
+      kind: {
+        daily: 'Täglich',
+        weekly: 'Wöchentlich',
+        monthly: 'Monatlich',
+      },
+      days: 'Tage',
+      week: 'Woche im Monat',
+      day: 'Tag',
+      weeks: {
+        FIRST: 'Erste',
+        SECOND: 'Zweite',
+        THIRD: 'Dritte',
+        FOURTH: 'Vierte',
+        LAST: 'Letzte',
+      },
     },
     copyButton: {
       copy: 'Kopieren',
@@ -166,7 +198,7 @@ export const de: Messages = {
       },
       serviceType: {
         title: 'Service-Typ',
-        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbank-Services. Der Typ bestimmt, welche Funktionen wie z. B. Metriken und Logs ein Service hat.',
+        text: 'Die Art des Services: Pages für statische Websites, Java Spring für Spring-Boot-Anwendungen, PostgreSQL für Datenbank-Services. Der Typ bestimmt, welche Funktionen, wie z. B. Metriken und Logs, ein Service hat.',
       },
       link: {
         title: 'Link',
@@ -201,7 +233,7 @@ export const de: Messages = {
         text: 'Die Liste der Software, die ein Server installiert hat. Der Server scannt sich selbst.',
       },
       provisionerStatus: {
-        title: 'Provisioner Status',
+        title: 'Provisioner-Status',
         text: 'Was Solidblocks gerade tut: idle, wenn nichts zu tun ist, pending oder working, während es etwas ändert, error, wenn eine Änderung fehlgeschlagen ist.',
       },
       health: {
@@ -319,7 +351,7 @@ export const de: Messages = {
     platformLabel: 'Betriebssystem',
     downloadHint: 'Laden Sie die Datei für Ihr Betriebssystem herunter:',
     downloadLabel: '{file} herunterladen',
-    installHint: 'Installieren Sie  dann:',
+    installHint: 'Installieren Sie sie dann:',
     copyInstall: 'die Installationsbefehle',
     windowsPathHint:
       'Nehmen Sie dieses Verzeichnis in Ihren PATH auf und öffnen Sie ein neues Terminal.',
@@ -380,6 +412,7 @@ export const de: Messages = {
       }),
       tab: {
         activeDeployments: 'Aktive Deployments',
+        maintenanceWindow: 'Wartungsfenster',
       },
       tabHelp: {
         activeDeployments: help({
@@ -389,6 +422,15 @@ export const de: Messages = {
             'Ein Server ohne Service bleibt in der Liste, weil er weiterhin zum Environment gehört. Ein Service ohne eigenen Server, etwa eine statische Website, steht unter den Servern.',
           ],
           terms: ['activeDeployment', 'server'],
+        }),
+        maintenanceWindow: help({
+          summary:
+            'Wann Solidblocks die Server dieses Environments stören darf, zum Beispiel für einen Neustart mit einem neuen Kernel.',
+          body: [
+            'Ein Environment hat ein Wartungsfenster oder keines. Es wiederholt sich täglich, an bestimmten Wochentagen oder an einem Tag im Monat, und seine Zeiten sind UTC. Ein Fenster, dessen Ende vor dem Start liegt, endet am nächsten Tag.',
+            'Ohne Fenster startet Solidblocks die Server des Environments nicht von sich aus neu.',
+          ],
+          terms: ['environment', 'server'],
         }),
       },
       activeDeployments: {
@@ -402,6 +444,34 @@ export const de: Messages = {
         withoutServer: 'Ohne Server',
         withoutServerHint:
           'Diese Services werden über Solidblocks betrieben und laufen auf keinem eigenen Server.',
+      },
+      maintenanceWindow: {
+        description:
+          'Wann Solidblocks die Server dieses Environments stören darf, zum Beispiel für einen Neustart mit einem neuen Kernel. Alle Zeiten sind UTC.',
+        errorText: 'Das Wartungsfenster konnte nicht geladen werden.',
+        none: 'Dieses Environment hat kein Wartungsfenster. Solidblocks startet seine Server nicht von sich aus neu.',
+        set: 'Fenster festlegen',
+        edit: 'Bearbeiten',
+        failed: 'Das Wartungsfenster konnte nicht gespeichert werden.',
+        removeFailed: 'Das Wartungsfenster konnte nicht entfernt werden.',
+        recurrenceLabel: 'Wiederholung',
+        timeLabel: 'Zeit',
+        endsNextDay: 'Das Fenster endet am Tag nach seinem Start.',
+        next: 'Nächstes Fenster',
+        yourTime: 'deine Zeit',
+        schedule: {
+          time: '{start} – {end} UTC',
+          daily: 'Jeden Tag, {time}',
+          weekly: 'Jeden {days}, {time}',
+          monthly: 'Am {week} {day} jedes Monats, {time}',
+          weeks: {
+            FIRST: 'ersten',
+            SECOND: 'zweiten',
+            THIRD: 'dritten',
+            FOURTH: 'vierten',
+            LAST: 'letzten',
+          },
+        },
       },
     },
   },
@@ -881,7 +951,7 @@ export const de: Messages = {
       },
       maintenance: {
         description:
-          'Der Kernel, den dieser Server ausführt, und der Kernel, den er nach dem nächsten Neustart ausführt.',
+          'Aussgtehende Wartungsaufgaben für diesen Server.',
         errorText: 'Der Wartungszustand konnte nicht geladen werden.',
         notChecked:
           'Der Server wurde noch nicht geprüft. Solidblocks prüft ihn nach dem Start und alle 12 Stunden.',
@@ -998,7 +1068,7 @@ export const de: Messages = {
           structuredLogging: {
             title: 'Strukturiertes Logging aktivieren',
             description:
-              'Das Anwendungslog als ECS-JSON statt als Text schreiben, damit jeder Eintrag Log Level, Logger und Stacktrace als eigene Felder erhält.',
+              'Das Anwendungslog als ECS-JSON statt als Text schreiben, damit jeder Eintrag Log-Level, Logger und Stacktrace als eigene Felder erhält.',
           },
           metrics: {
             title: 'JVM-Metriken',
@@ -1294,7 +1364,7 @@ export const de: Messages = {
       uploadFailed: 'Die Datei konnte nicht hochgeladen werden.',
       generation: 'Upload {generation}',
       tooLarge: 'Die Datei ist größer als {size}.',
-      wrongType: 'Es können nur {accept}-Dateien hochgeladen werden.',
+      wrongType: 'Nur diese Dateitypen können hochgeladen werden: {accept}.',
     },
     entityList: {
       noSource: 'Diese Liste kann nicht angezeigt werden.',

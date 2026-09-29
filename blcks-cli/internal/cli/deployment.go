@@ -166,7 +166,7 @@ func newDeploymentGetCommand(opts *options) *cobra.Command {
 			// A rollout is one service in one environment, so half the pair selects nothing.
 			// Cobra can require two flags together but not two pairs, so this is said here.
 			if want.resourceID == "" && want.environment.empty() {
-				return fmt.Errorf("naming the service needs the environment too, by --environment or --env-resource-id")
+				return fmt.Errorf("--service-name or --service-resource-id also needs --environment or --env-resource-id")
 			}
 
 			id, err := resolveDeploymentID(ctx, session, *want)

@@ -346,10 +346,10 @@ func diagnose(ctx context.Context, messages io.Writer, wireguardTunnel *tunnel.T
 
 	if handshakeErr != nil {
 		fmt.Fprintf(messages, "warning: no WireGuard handshake with %s yet.\n", endpoint)
-		fmt.Fprintln(messages, "         the endpoint may be unreachable, or this device may not be installed on the server.")
+		fmt.Fprintln(messages, "         The endpoint may be unreachable, or this device may not be installed on the server.")
 		return
 	}
 
 	fmt.Fprintf(messages, "warning: the tunnel is up but nothing answers on %s.\n", remote)
-	fmt.Fprintln(messages, "         the service may still be starting; the forward stays open.")
+	fmt.Fprintln(messages, "         The service may still be starting; the forward stays open.")
 }

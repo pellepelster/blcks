@@ -20,13 +20,18 @@ const ENVIRONMENT_TABS: readonly TabEntry[] = [
     label: (messages) => messages.environments.view.tab.activeDeployments,
     help: (messages) => messages.environments.view.tabHelp.activeDeployments,
   },
+  {
+    path: 'maintenance-window',
+    label: (messages) => messages.environments.view.tab.maintenanceWindow,
+    help: (messages) => messages.environments.view.tabHelp.maintenanceWindow,
+  },
 ];
 
 /**
  * A read-only shell for one environment, like the server view: the title, the shared
  * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are child
- * routes. `active-deployments` is the environment's machines and what runs on each of them; see
- * environments.routes.ts.
+ * routes. `active-deployments` is the environment's machines and what runs on each of them,
+ * `maintenance-window` when blcks may disrupt them; see environments.routes.ts.
  *
  * No store: the tab reads the environment's own endpoint, so nothing below the shell needs the
  * environment this component loaded.

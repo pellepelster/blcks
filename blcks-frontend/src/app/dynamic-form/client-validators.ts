@@ -15,7 +15,18 @@ import {
  * whatever language this file happens to be written in.
  */
 export interface ValidationMessage {
-  key?: 'tooShort' | 'tooLong' | 'tooSmall' | 'tooLarge';
+  key?:
+    | 'tooShort'
+    | 'tooLong'
+    | 'tooSmall'
+    | 'tooLarge'
+    | 'windowIncomplete'
+    | 'windowEmpty'
+    | 'windowStep'
+    | 'windowTooShort'
+    | 'windowTooLong'
+    | 'weekdaysRequired'
+    | 'monthDayRequired';
   params?: Record<string, string | number>;
   message?: string;
 }

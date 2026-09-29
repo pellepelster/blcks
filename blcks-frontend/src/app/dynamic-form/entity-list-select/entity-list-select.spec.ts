@@ -73,6 +73,6 @@ describe('EntityListSelect', () => {
   it('shows an error state when the source fails', () => {
     const el = render('failing');
 
-    expect(el.textContent).toContain('Could not load Domains');
+    expect(el.textContent).toContain('Could not load the entries for Domains');
   });
 });

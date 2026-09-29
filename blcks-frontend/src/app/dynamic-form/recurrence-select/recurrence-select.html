@@ -1,0 +1,100 @@
+<blcks-field-shell
+  [for]="id"
+  [label]="label()"
+  [description]="description()"
+  [help]="help()"
+  [required]="required()"
+  [fieldErrors]="recurrenceErrors()"
+  [controlMessages]="controlMessages()"
+  [blockFeedback]="true"
+>
+  <div class="btn-group" role="radiogroup" [attr.aria-describedby]="describedBy()">
+    @for (kind of kinds; track kind; let first = $first) {
+      <input
+        type="radio"
+        class="btn-check"
+        [id]="first ? id : id + '-' + kind"
+        [name]="id"
+        [checked]="value().recurrence === kind"
+        [disabled]="disabled()"
+        (change)="setKind(kind)"
+        [attr.data-recurrence-kind]="kind"
+      />
+      <label class="btn btn-outline-primary" [for]="first ? id : id + '-' + kind">
+        {{ t().common.recurrence.kind[kind] }}
+      </label>
+    }
+  </div>
+
+  @if (value().recurrence === 'weekly') {
+    <div class="mt-2">
+      <div class="form-text mt-0 mb-1" [id]="id + '-days'">{{ t().common.recurrence.days }}</div>
+      <div class="d-flex flex-wrap gap-1" role="group" [attr.aria-labelledby]="id + '-days'">
+        @for (weekday of weekdays(); track weekday.day) {
+          <input
+            type="checkbox"
+            class="btn-check"
+            [id]="id + '-day-' + weekday.day"
+            [checked]="value().days.includes(weekday.day)"
+            [disabled]="disabled()"
+            (change)="toggleDay(weekday.day)"
+            [attr.data-recurrence-day]="weekday.day"
+          />
+          <label
+            class="btn btn-sm btn-outline-primary"
+            [for]="id + '-day-' + weekday.day"
+            [attr.aria-label]="weekday.long"
+            >{{ weekday.short }}</label
+          >
+        }
+      </div>
+    </div>
+  }
+
+  @if (value().recurrence === 'monthly') {
+    <div class="d-flex flex-wrap gap-3 mt-2">
+      <div>
+        <label class="form-text mt-0 d-block" [for]="id + '-week'">
+          {{ t().common.recurrence.week }}
+        </label>
+        <select
+          class="form-select"
+          [id]="id + '-week'"
+          [disabled]="disabled()"
+          (change)="setWeek($event)"
+          data-recurrence-week
+        >
+          <option value="" disabled hidden [selected]="!value().week">
+            {{ t().common.select }}
+          </option>
+          @for (week of weeks; track week) {
+            <option [value]="week" [selected]="value().week === week">
+              {{ t().common.recurrence.weeks[week] }}
+            </option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="form-text mt-0 d-block" [for]="id + '-day'">
+          {{ t().common.recurrence.day }}
+        </label>
+        <select
+          class="form-select"
+          [id]="id + '-day'"
+          [disabled]="disabled()"
+          (change)="setDay($event)"
+          data-recurrence-month-day
+        >
+          <option value="" disabled hidden [selected]="!value().day">
+            {{ t().common.select }}
+          </option>
+          @for (weekday of weekdays(); track weekday.day) {
+            <option [value]="weekday.day" [selected]="value().day === weekday.day">
+              {{ weekday.long }}
+            </option>
+          }
+        </select>
+      </div>
+    </div>
+  }
+</blcks-field-shell>

@@ -1,0 +1,108 @@
+<div class="page page-full">
+  <blcks-request-state
+    [loading]="state.loading()"
+    [error]="state.error()"
+    [errorText]="t().environments.view.maintenanceWindow.errorText"
+  >
+    @if (state.value(); as answer) {
+      @if (editing()) {
+        <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <div class="card-body d-flex flex-column gap-3">
+            <blcks-recurrence-select
+              formControlName="recurrence"
+              field="recurrence"
+              [label]="t().environments.view.maintenanceWindow.recurrenceLabel"
+              [errors]="errors()"
+              [required]="true"
+            />
+            <blcks-time-window-select
+              formControlName="time"
+              field="time"
+              [label]="t().environments.view.maintenanceWindow.timeLabel"
+              [limits]="answer.limits"
+              [errors]="errors()"
+              [required]="true"
+            />
+
+            <blcks-form-errors [errors]="errors()" [inlineFields]="inlineFields" />
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+                {{ submitting() ? t().common.saving : t().common.save }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-link"
+                [disabled]="submitting()"
+                (click)="cancel()"
+              >
+                {{ t().common.cancel }}
+              </button>
+            </div>
+          </div>
+        </form>
+      } @else {
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+          <p class="text-muted mb-0 flex-grow-1">
+            {{ t().environments.view.maintenanceWindow.description }}
+          </p>
+          <div class="d-flex gap-2">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              (click)="edit()"
+              data-maintenance-window-edit
+            >
+              {{
+                answer.window
+                  ? t().environments.view.maintenanceWindow.edit
+                  : t().environments.view.maintenanceWindow.set
+              }}
+            </button>
+            @if (answer.window) {
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                [disabled]="removing()"
+                (click)="remove()"
+                data-maintenance-window-remove
+              >
+                {{ removing() ? t().common.removing : t().common.remove }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <blcks-form-errors [errors]="errors()" [includeFieldErrors]="true" />
+
+        <div class="card">
+          <div class="card-body">
+            @if (answer.window) {
+              <p class="fs-5 mb-1" data-maintenance-window-schedule>{{ schedule() }}</p>
+              @if (endsNextDay()) {
+                <p class="small text-secondary mb-1">
+                  {{ t().environments.view.maintenanceWindow.endsNextDay }}
+                </p>
+              }
+              @if (answer.next; as next) {
+                <p class="mb-0" data-maintenance-window-next>
+                  <span class="label-mono">{{ t().environments.view.maintenanceWindow.next }}</span>
+                  {{ next.start | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
+                  –
+                  {{ next.end | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
+                  <span class="small text-secondary">
+                    ({{ t().environments.view.maintenanceWindow.yourTime }})
+                  </span>
+                </p>
+              }
+            } @else {
+              <p class="mb-0 text-secondary" data-maintenance-window-none>
+                {{ t().environments.view.maintenanceWindow.none }}
+              </p>
+            }
+          </div>
+        </div>
+      }
+    }
+  </blcks-request-state>
+</div>
