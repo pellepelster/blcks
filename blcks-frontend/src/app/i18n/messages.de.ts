@@ -447,7 +447,7 @@ export const de: Messages = {
         description:
           'Wann ausstehende Wartungsaktionen ausgeführt werden, zum Beispiel ein Neustart mit einem neuen Kernel. Alle Zeiten sind UTC.',
         errorText: 'Das Wartungsfenster konnte nicht geladen werden.',
-        none: 'Dieses Environment hat kein Wartungsfenster. Solidblocks startet seine Server nicht von sich aus neu.',
+        none: 'Dieses Environment hat kein Wartungsfenster, ausstehende Wartungsaktionen werden nicht automatisch angewendet.',
         set: 'Fenster festlegen',
         edit: 'Bearbeiten',
         failed: 'Das Wartungsfenster konnte nicht gespeichert werden.',

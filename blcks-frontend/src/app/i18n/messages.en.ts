@@ -523,7 +523,7 @@ export const en = {
         description:
           'When pending maintenance actions are executed, for example to reboot into a new kernel. All times are UTC.',
         errorText: 'Could not load the maintenance window.',
-        none: 'This environment has no maintenance window. Solidblocks does not restart its servers on its own.',
+        none: 'This environment has no maintenance window, pending maintenance actions will not be applied automatically.',
         set: 'Set window',
         edit: 'Edit',
         failed: 'Could not save the maintenance window.',
