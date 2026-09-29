@@ -151,7 +151,9 @@ class HetznerFirewallProvisioner(
             api.firewalls.waitForAction(actions)
         }
 
-        if (resource.appliedToLabels.isNotEmpty()) {
+        // skipped when already in place: hetzner answers FIREWALL_ALREADY_APPLIED, which the api
+        // client logs as an error on every apply
+        if (resource.appliedToLabels.isNotEmpty() && fw.appliedToLabels != resource.appliedToLabels) {
             try {
                 api.firewalls.applyToResources(
                     fw.id,
@@ -176,7 +178,24 @@ class HetznerFirewallProvisioner(
     override suspend fun destroy(
         lookup: HetznerFirewallLookup,
         context: ProvisionerDestroyContext,
-    ) = lookupInternal(lookup)?.let { api.firewalls.delete(it.id) } ?: false
+    ): Boolean {
+        val firewall = api.firewalls.get(lookup.name) ?: return false
+
+        // hetzner refuses to delete a firewall that is still applied (RESOURCE_IN_USE), so it is
+        // taken off every server and label selector first
+        if (firewall.appliedTo.isNotEmpty()) {
+            val actions =
+                api.firewalls.removeFromResources(
+                    firewall.id,
+                    FirewallRemoveFromResourcesRequest(
+                        firewall.appliedTo.map { FirewallResource(it.type, it.server, it.labelSelector) },
+                    ),
+                )
+            api.firewalls.waitForAction(actions)
+        }
+
+        return api.firewalls.delete(firewall.id)
+    }
 
     override val supportedLookupType: KClass<*> = HetznerFirewallLookup::class
 
