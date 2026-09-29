@@ -49,13 +49,14 @@ describe('ServerMaintenanceTab', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows the current and the expected kernel and when the server was checked', () => {
+  it('shows the current and the expected kernel', () => {
     const el = render((request) => request.flush(checked()));
 
     expect(el.textContent).toContain('Current kernel');
     expect(el.textContent).toContain('Expected kernel');
     expect(el.querySelectorAll('dd.font-mono')[0].textContent).toContain('6.1.0-18-amd64');
-    expect(el.textContent).toContain('Checked');
+    // when the server was checked is not shown
+    expect(el.textContent).not.toContain('Checked');
     expect(el.querySelector('.alert-warning')).toBeNull();
   });
 
@@ -177,14 +178,23 @@ describe('ServerMaintenanceTab', () => {
     expect(el.querySelector('[data-maintenance-trigger]')).not.toBeNull();
   });
 
-  it('shows the next maintenance window of the environment', () => {
-    const fixture = create(
-      checked({ nextWindow: { start: '2026-10-04T02:00:00Z', end: '2026-10-04T04:00:00Z' } }),
-    );
+  it('says in the reboot message when the next maintenance window restarts the server', () => {
+    const nextWindow = { start: '2026-10-04T02:00:00Z', end: '2026-10-04T04:00:00Z' };
+    const fixture = create({ ...rebootRequired(), nextWindow });
 
-    expect(
-      fixture.nativeElement.querySelector('[data-maintenance-next-window]')?.textContent,
-    ).toContain('Next maintenance window');
+    const alert = fixture.nativeElement.querySelector('.alert-warning') as HTMLElement;
+    expect(alert.textContent).toContain('Reboot required');
+    expect(alert.querySelector('[data-maintenance-next-window]')?.textContent).toContain(
+      'next maintenance window',
+    );
+  });
+
+  // without a pending reboot there is nothing for the window to do, so it is not shown
+  it('does not show the next window of a server that needs no reboot', () => {
+    const nextWindow = { start: '2026-10-04T02:00:00Z', end: '2026-10-04T04:00:00Z' };
+    const fixture = create(checked({ nextWindow }));
+
+    expect(fixture.nativeElement.querySelector('[data-maintenance-next-window]')).toBeNull();
   });
 
   it('says a server is being restarted', () => {

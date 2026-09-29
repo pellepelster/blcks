@@ -48,6 +48,15 @@
         @if (m.status === Status.RebootRequired && !triggered()) {
           <div class="alert alert-warning" role="alert">
             {{ t().servers.view.maintenance.rebootRequired }}
+            @if (m.nextWindow; as next) {
+              <div class="mt-1" data-maintenance-next-window>
+                {{ t().servers.view.maintenance.rebootInWindow }}
+                {{ next.start | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
+                –
+                {{ next.end | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
+                ({{ t().servers.view.maintenance.yourTime }})
+              </div>
+            }
           </div>
         }
 
@@ -62,22 +71,6 @@
             </dl>
           </div>
         </div>
-      }
-
-      @if (m.nextWindow; as next) {
-        <p class="mt-3 mb-0" data-maintenance-next-window>
-          <span class="label-mono">{{ t().servers.view.maintenance.nextWindow }}</span>
-          {{ next.start | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
-          –
-          {{ next.end | localDateTime: { dateStyle: 'medium', timeStyle: 'short' } }}
-          <span class="small text-secondary">({{ t().servers.view.maintenance.yourTime }})</span>
-        </p>
-      }
-
-      @if (m.checkedAt; as checkedAt) {
-        <p class="text-muted mt-3">
-          {{ t().servers.view.maintenance.checked }} {{ checkedAt | localDateTime }}
-        </p>
       }
     }
   </blcks-request-state>

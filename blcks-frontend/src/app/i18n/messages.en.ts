@@ -1059,14 +1059,14 @@ export const en = {
           'Reboot required. The server runs an older kernel than the one it has installed.',
         currentKernel: 'Current kernel',
         expectedKernel: 'Expected kernel',
-        checked: 'Checked',
         /** The trigger shows for a server that needs a restart in an environment without a window. */
         trigger: 'Trigger maintenance',
         triggering: 'Requesting...',
         triggered: 'Restart requested. Solidblocks checks the server again and then restarts it.',
         triggerFailed: 'Could not request the restart.',
         restarting: 'The server is being restarted.',
-        nextWindow: 'Next maintenance window',
+        /** Follows the reboot message, then the next window of the environment. */
+        rebootInWindow: 'Solidblocks restarts it in the next maintenance window:',
         yourTime: 'your time',
       },
     },
