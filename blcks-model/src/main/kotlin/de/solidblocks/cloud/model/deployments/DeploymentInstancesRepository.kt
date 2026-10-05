@@ -21,23 +21,10 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * One row for each server a deployment reached.
- *
- * [DeploymentsRepository.create] writes an instance from the placement slots of the pair and never
- * moves it, so a superseded deployment keeps the record of where it ran.
- *
- * The repository takes no permissions: an instance is read through its deployment, which
- * [DeploymentsRepository] permission-checks.
- */
 @Repository
 class DeploymentInstancesRepository(
     private val dsl: DSLContext,
 ) {
-    /**
-     * Records that [deployment] reached [server] as the slot [role]/[index]. The resource id minted
-     * here identifies the ansible runs on that server, so each server has its own run history.
-     */
     @Transactional
     fun create(
         deployment: DeploymentId,
@@ -70,10 +57,8 @@ class DeploymentInstancesRepository(
         return id
     }
 
-    /** The instances of the deployment, in the order its machines are counted. */
     fun list(deployment: DeploymentId): List<DeploymentInstanceEntity> = list(DEPLOYMENT_INSTANCES.DEPLOYMENT.eq(deployment.uuid))
 
-    /** The instances of every deployment in [deployments], for filling a page of them in one query. */
     fun list(deployments: Collection<DeploymentId>): List<DeploymentInstanceEntity> {
         if (deployments.isEmpty()) {
             return emptyList()
@@ -82,10 +67,6 @@ class DeploymentInstancesRepository(
         return list(DEPLOYMENT_INSTANCES.DEPLOYMENT.`in`(deployments.map { it.uuid }))
     }
 
-    /**
-     * Every instance on the machine, the rollouts before the current one included. A machine has at
-     * most one instance of an active deployment; the rest are the record of what ran there before.
-     */
     fun listByServer(server: ServerId): List<DeploymentInstanceEntity> = list(DEPLOYMENT_INSTANCES.SERVER.eq(server.uuid))
 
     private fun list(filter: Condition): List<DeploymentInstanceEntity> =

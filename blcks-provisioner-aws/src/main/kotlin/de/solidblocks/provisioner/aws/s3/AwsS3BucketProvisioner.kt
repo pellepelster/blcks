@@ -44,11 +44,6 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * A bucket exists or it does not, and its tags are the one part the diff compares. The public
- * access block is applied on every run rather than compared, and the name is the identity in AWS
- * and cannot change.
- */
 class AwsS3BucketProvisioner(
     private val accessKeyId: String,
     private val secretAccessKey: String,
@@ -60,14 +55,6 @@ class AwsS3BucketProvisioner(
     DestroyableResourceProvisioner<AwsS3BucketLookup> {
     private val logger = KotlinLogging.logger {}
 
-    /**
-     * Answers on the first hit, and reports nothing only after a run of misses.
-     *
-     * A bucket the account has just made can still answer 404, so a single miss reported an
-     * environment's backup bucket lost moments after its own apply created it - see
-     * [de.solidblocks.cloud.backend.environment.EnvironmentHealthCheckJob]. [apply] and [destroy]
-     * count answers the same way. Only a miss pays the wait.
-     */
     override suspend fun lookup(
         lookup: AwsS3BucketLookup,
         context: ProvisionerLookupContext,
@@ -84,18 +71,12 @@ class AwsS3BucketProvisioner(
             AwsS3BucketRuntime(lookup.name, region, client.bucketTags(lookup.name))
         }
 
-    /**
-     * A bucket exists or it does not, and its tags are the one thing that can drift: the name is
-     * the identity, and the public access block is applied on every run rather than compared.
-     */
     override suspend fun diff(
         resource: AwsS3Bucket,
         context: ProvisionerDiffContext,
     ): Result<ResourceDiff> {
         val runtime = lookup(resource.asLookup(), context) ?: return Success(ResourceDiff(resource, missing))
 
-        // A resource that declares no tags manages none, so the tags the bucket carries are
-        // somebody else's and are not drift. The apply leaves them alone for the same reason.
         val changes = if (resource.labels.isEmpty()) emptyList() else createLabelDiff(resource, runtime)
 
         return Success(
@@ -119,8 +100,6 @@ class AwsS3BucketProvisioner(
                     client.createBucket(
                         CreateBucketRequest {
                             bucket = resource.name
-                            // us-east-1 is the API's own default and is the one region it rejects
-                            // as an explicit location constraint
                             if (region != US_EAST_1) {
                                 createBucketConfiguration =
                                     CreateBucketConfiguration {
@@ -130,9 +109,6 @@ class AwsS3BucketProvisioner(
                         },
                     )
                 } catch (e: BucketAlreadyOwnedByYou) {
-                    // The head above said the bucket was not there, but a single miss is no proof:
-                    // S3 takes an answer back moments after giving it. The bucket is this account's
-                    // own and already exists, which is what this apply is after anyway.
                     logger.info { "${resource.logText()} already exists" }
                 }
 
@@ -144,9 +120,6 @@ class AwsS3BucketProvisioner(
                 }
             }
 
-            // Applied on every run, so a tag removed by hand comes back. The call replaces the
-            // whole tag set, so a resource declaring tags declares all of them; one declaring none
-            // leaves the bucket's tags alone.
             if (resource.labels.isNotEmpty()) {
                 client.putBucketTagging(
                     PutBucketTaggingRequest {
@@ -165,9 +138,6 @@ class AwsS3BucketProvisioner(
                 )
             }
 
-            // Nothing this platform puts in a bucket is meant to be world readable, and a bucket
-            // is created without the block, so it is applied on every run rather than only on the
-            // run that created the bucket.
             client.putPublicAccessBlock(
                 PutPublicAccessBlockRequest {
                     bucket = resource.name
@@ -181,8 +151,6 @@ class AwsS3BucketProvisioner(
                 },
             )
 
-            // Waited for like the create above: S3 takes an answer back moments after giving it,
-            // so one empty lookup would fail the apply of a bucket that is there.
             waitConfig
                 .waitForConsecutive(
                     CONSECUTIVE_ANSWERS,
@@ -193,17 +161,11 @@ class AwsS3BucketProvisioner(
                 ?: Error("error applying ${resource.logText()}")
         }
 
-    /**
-     * Empties the bucket before deleting it: AWS refuses to delete one holding anything, including
-     * the delete markers and old versions a versioned bucket keeps out of sight.
-     */
     override suspend fun destroy(
         lookup: AwsS3BucketLookup,
         context: ProvisionerDestroyContext,
     ): Boolean {
         s3Client().use { client ->
-            // No head first: a single miss is no proof, and skipping the destroy on one would
-            // leave a bucket behind. A bucket that is gone answers the listing with NoSuchBucket.
             try {
                 var truncated = true
                 while (truncated) {
@@ -238,8 +200,6 @@ class AwsS3BucketProvisioner(
             } catch (e: NoSuchBucket) {
                 return false
             } catch (e: S3Exception) {
-                // the bucket went away between the check and here; only some operations model
-                // that as NoSuchBucket, the others report it as a plain error code
                 if (e.sdkErrorMetadata.errorCode != NO_SUCH_BUCKET) {
                     throw e
                 }
@@ -251,16 +211,10 @@ class AwsS3BucketProvisioner(
             CONSECUTIVE_ANSWERS,
             { logger.info { "waiting for deletion of ${lookup.logText()}" } },
         ) {
-            // a lookup that failed says nothing about the bucket, so it counts as the bucket
-            // still being there - an error passing for an absence would end the wait early
             runCatching { lookupInternal(lookup) }.getOrElse { AwsS3BucketRuntime(lookup.name, region) }
         }
     }
 
-    /**
-     * The bucket's tags, or an empty map when it carries none. A bucket without a tag set answers
-     * `NoSuchTagSet` rather than an empty list.
-     */
     private suspend fun S3Client.bucketTags(name: String) =
         try {
             getBucketTagging(GetBucketTaggingRequest { bucket = name })
@@ -301,22 +255,12 @@ class AwsS3BucketProvisioner(
     companion object {
         private const val US_EAST_1 = "us-east-1"
 
-        /** The error code S3 reports for a bucket that is not there. */
         private const val NO_SUCH_BUCKET = "NoSuchBucket"
 
-        /** The error code S3 reports for a bucket that carries no tags at all. */
         private const val NO_SUCH_TAG_SET = "NoSuchTagSet"
 
-        /**
-         * S3 answers inconsistently for a bucket it has just created or deleted, so neither a
-         * single hit nor a single miss is proof.
-         */
         private const val CONSECUTIVE_ANSWERS = 5
 
-        /**
-         * What a lookup spends before it reports a bucket missing. Shorter than [DEFAULT_WAIT],
-         * because a diff of a new environment waits this out on every run until the apply makes it.
-         */
         private val LOOKUP_WAIT = WaitConfig(5, 2.seconds)
     }
 }

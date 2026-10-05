@@ -2,17 +2,6 @@ import { Component, computed, inject, input, output } from '@angular/core';
 
 import { Translations } from '../../i18n';
 
-/**
- * The shell of a multi step wizard: the step rail on the left, and a card with the current step's
- * body and the Back and Continue footer on the right. Projected content fills what differs:
- *
- * - default - the current step's body, inside the card
- * - `[submit]` - the final step's submit button; the shell renders the continue label for the
- *   earlier steps
- *
- * The hosting wizard owns the step state and the validation; the shell renders it and reports
- * navigation through [stepSelected], [next] and [previous].
- */
 @Component({
   selector: 'blcks-wizard-shell',
   templateUrl: './wizard-shell.html',
@@ -21,16 +10,12 @@ import { Translations } from '../../i18n';
 export class WizardShell {
   protected readonly t = inject(Translations).messages;
 
-  /** Step titles, in order. */
   readonly steps = input.required<string[]>();
   readonly stepIndex = input.required<number>();
   readonly isFirst = input(false);
   readonly isLast = input(false);
-  /** Blocks navigation while the current step is invalid or being validated. */
   readonly canContinue = input(true);
-  /** Disables step selection while a step is being validated. */
   readonly busy = input(false);
-  /** Overrides the continue button label, e.g. while a step validates. */
   readonly continueLabel = input<string>();
   protected readonly continueText = computed(
     () => this.continueLabel() ?? `${this.t().common.continue} →`,

@@ -1,7 +1,5 @@
 <div class="page page-full">
   <blcks-request-state [loading]="loading()" [error]="failed()" [errorText]="failureText()">
-    <!-- The projected content is created whether or not it is shown, so the read's own answer is
-         guarded here rather than left to the wrapper. -->
     @if (selected(); as config) {
       <blcks-page-header [title]="serviceName()" [subtitle]="config.type | serviceTypeLabel">
         <button type="button" [routerLink]="serviceRoute()" class="btn btn-link px-0">
@@ -44,8 +42,6 @@
     }
   </blcks-request-state>
 
-  <!-- Beside the alert rather than inside it: a failed read leaves no editor to cancel out of,
-       so the way back to the service is the only thing the page can still offer. -->
   @if (failed()) {
     <a [routerLink]="serviceRoute()" class="btn btn-link px-0">{{ t().services.editor.back }}</a>
   }

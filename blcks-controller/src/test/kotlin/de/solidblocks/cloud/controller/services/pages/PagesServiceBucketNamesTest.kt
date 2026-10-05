@@ -24,11 +24,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
-/**
- * A page's files live in a `<tenant name>-<environment name>-<page name>` bucket, and that name has
- * to lead back to one page, so a name whose bucket is claimed is refused on create. Two pages can
- * reach for one bucket name within a tenant or across two, and both are covered here.
- */
 @BackendServiceTest
 @DisableJobs
 class PagesServiceBucketNamesTest
@@ -48,11 +43,6 @@ class PagesServiceBucketNamesTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        /**
-         * A tenant whose name TenantService.create refuses today, written straight to the model.
-         * The rule binds names taken after it, so this pair can still exist and the create check
-         * has to catch it. [environmentName] is the second half of the bucket name.
-         */
         private fun provisionLegacyTenantNamed(
             name: String,
             environmentName: String,
@@ -80,8 +70,6 @@ class PagesServiceBucketNamesTest
 
         @Test
         fun `a second tenant cannot take a page name that would share a bucket with the first`() {
-            // 'x-default-mine-site' is tenant 'x' + environment 'default' + page 'mine-site'
-            // just as much as tenant 'x-default' + environment 'mine' + page 'site'
             val tenant = provisionTenant()
             val environment = defaultEnvironmentName(tenant)
             val other = provisionLegacyTenantNamed("${tenant.name.name}-$environment", "mine")
@@ -91,7 +79,6 @@ class PagesServiceBucketNamesTest
             errors.single().code shouldBe ErrorCodes.NAME_TAKEN
 
             shouldThrow<ValidationErrorsException> { createPage(serviceService, other, "site") }
-            // the first page still owns the bucket, rather than the two sharing it
             pagesService
                 .pageForBucket(PagesService.bucket(tenant.name.name, environment, "mine-site"))!!
                 .service.resourceGroup.tenant.id shouldBe tenant.id
@@ -99,7 +86,6 @@ class PagesServiceBucketNamesTest
 
         @Test
         fun `the page created first keeps the bucket regardless of which tenant is which`() {
-            // the same pair the other way round: the longer tenant name gets there first
             val tenant = provisionTenant()
             val environment = defaultEnvironmentName(tenant)
             val other = provisionLegacyTenantNamed("${tenant.name.name}-$environment", "mine")
@@ -111,11 +97,6 @@ class PagesServiceBucketNamesTest
                 .service.resourceGroup.tenant.id shouldBe other.id
         }
 
-        /**
-         * The answer is kept in memory after the first resolve (see [PageBucketResolver]), and a
-         * kept answer must not outlive the page: the S3 API would place a publish below a deleted
-         * page rather than answer NoSuchBucket.
-         */
         @Test
         fun `the bucket of a deleted page stops resolving`() {
             val tenant = provisionTenant()

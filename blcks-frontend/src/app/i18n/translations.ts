@@ -11,11 +11,6 @@ import {
 import { formatPlural, interpolate, type MessageParams, type PluralForms } from './message-format';
 import type { Messages } from './messages.en';
 
-/**
- * The catalogs are fetched on demand rather than imported: every locale would
- * otherwise sit in the initial bundle, and only the one the visitor starts in is
- * ever needed there. Loaded catalogs are kept so a switch back is instant.
- */
 const LOADERS: Record<Locale, () => Promise<Messages>> = {
   en: () => import('./messages.en').then((module) => module.en),
   de: () => import('./messages.de').then((module) => module.de),
@@ -23,22 +18,10 @@ const LOADERS: Record<Locale, () => Promise<Messages>> = {
 
 const CATALOGS: Partial<Record<Locale, Messages>> = {};
 
-/**
- * Fetches a catalog into the cache. {@link Translations.setLocale} does this itself;
- * exported so a caller can warm a locale ahead of the switch that needs it.
- */
 export async function loadCatalog(locale: Locale): Promise<void> {
   CATALOGS[locale] ??= await LOADERS[locale]();
 }
 
-/**
- * Holds the active locale and its catalog. A component exposes the catalog as
- * `protected readonly t = inject(Translations).messages;` and reads it in the template
- * (`{{ t().domains.view.subtitle }}`), which is a signal read, so a locale switch re-renders.
- *
- * Do not wrap this in a pure pipe: a pure pipe memoizes on its argument, so a static key would
- * keep returning the previous locale's text.
- */
 @Injectable({ providedIn: 'root' })
 export class Translations {
   private readonly document = inject(DOCUMENT);
@@ -46,16 +29,8 @@ export class Translations {
 
   readonly locale = this.current.asReadonly();
 
-  /**
-   * Only read after {@link setLocale} resolved for the active locale, which the app
-   * initializer awaits before the first render.
-   */
   readonly messages = computed<Messages>(() => CATALOGS[this.current()]!);
 
-  /**
-   * Resolves the startup locale before the first render (see the app initializer in
-   * blcks.config.ts).
-   */
   async initialize(localeClaim: string | undefined): Promise<void> {
     await this.setLocale(
       resolveLocale(
@@ -67,28 +42,21 @@ export class Translations {
     );
   }
 
-  /** Applies a locale. Does not persist - see {@link choose} for a user's pick. */
   async setLocale(locale: Locale): Promise<void> {
     CATALOGS[locale] ??= await LOADERS[locale]();
     this.current.set(locale);
     this.document.documentElement.lang = locale;
   }
 
-  /**
-   * Applies a locale the user picked and remembers it, so the choice survives a
-   * reload and outranks the Keycloak account language on the next visit.
-   */
   async choose(locale: Locale): Promise<void> {
     await this.setLocale(locale);
     storeLocale(locale);
   }
 
-  /** Picks the plural form for `count` in the active locale and fills `{count}`. */
   plural(forms: PluralForms, count: number): string {
     return formatPlural(this.current(), forms, count);
   }
 
-  /** Fills `{name}` placeholders in a message. */
   format(message: string, params: MessageParams): string {
     return interpolate(message, params);
   }

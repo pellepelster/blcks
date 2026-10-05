@@ -8,7 +8,6 @@ class UserAgentClassifierTest {
 
     @Test
     fun `every agent of a vendor lands in one group, whatever its product or version`() {
-        // the case this exists for: two claude-code releases are one bucket
         classify("Claude-User (claude-code/2.1.227; +https://support.anthropic.com/)") shouldBe UserAgentGroup.ANTHROPIC
         classify("Claude-User (claude-code/2.1.228; +https://support.anthropic.com/)") shouldBe UserAgentGroup.ANTHROPIC
         classify(
@@ -22,8 +21,6 @@ class UserAgentClassifierTest {
 
     @Test
     fun `a crawler wearing a browser string is counted as the crawler`() {
-        // every one of these carries a full Chrome or Safari string; matching browsers
-        // first would file them all under the browser they imitate
         classify(
             "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/151.0.7922.71 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
@@ -52,7 +49,6 @@ class UserAgentClassifierTest {
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/145.0.0.0 Safari/537.36",
         ) shouldBe UserAgentGroup.CHROME
-        // carries Chrome/ too, so it only reads as Edge because Edge is matched first
         classify(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/147.0.0.0 Safari/537.36 Edg/147.0.0.0",

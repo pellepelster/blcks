@@ -30,10 +30,6 @@ class PostgresqlStandaloneServiceConfigTest {
         config.toConfiguration()[PostgresqlStandaloneServiceConfig.VERSION] shouldBe "17"
     }
 
-    /**
-     * Not the newest supported one: that default moves with every release, and a cluster read
-     * under it would be pointed at another major version on its next apply.
-     */
     @Test
     fun `a document without a version is refused rather than read as the newest`() {
         shouldThrow<IllegalStateException> { PostgresqlStandaloneServiceConfig.from(emptyMap()) }
@@ -89,11 +85,6 @@ class PostgresqlStandaloneServiceConfigTest {
         shared.roleNames() shouldBe listOf("a", "a_admin", "u", "b", "b_admin")
     }
 
-    /**
-     * Unlike the version, an absent window is read as the default rather than refused. Every
-     * document written before the setting existed has no such key, and the default is the window
-     * those instances were already given.
-     */
     @Test
     fun `a document without a recovery window is read as the default`() {
         val stored = config.toConfiguration() - PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS
@@ -102,11 +93,6 @@ class PostgresqlStandaloneServiceConfigTest {
             PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS
     }
 
-    /**
-     * Clamped and not refused. The bounds are a product decision and may move, and a document
-     * written under wider bounds must not make its service unreadable: an out of range value costs
-     * the service the window it asked for, never the service itself.
-     */
     @Test
     fun `a recovery window outside the bounds is clamped rather than refused`() {
         fun windowOf(value: String) =
@@ -119,25 +105,18 @@ class PostgresqlStandaloneServiceConfigTest {
         windowOf("14") shouldBe 14
     }
 
-    /** The editor posts numbers as strings, and the document keeps them that way. */
     @Test
     fun `the document keeps the recovery window as the editor writes it`() {
         PostgresqlStandaloneServiceConfig(version = 17, databases = emptyList(), backupRetentionDays = 21)
             .toConfiguration()[PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS] shouldBe "21"
     }
 
-    /**
-     * The editor populates its form from the response object by attribute name, so the key the
-     * document keeps has to be the name the response carries. Stated literally rather than through
-     * the constant, which is what the editor's own option is named with too.
-     */
     @Test
     fun `the recovery window is stored under the name the response carries`() {
         PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS shouldBe "backupRetentionDays"
         config.toConfiguration() shouldContainKey "backupRetentionDays"
     }
 
-    /** No caller can build a config that asks pgBackRest for a window nobody agreed to. */
     @Test
     fun `a recovery window outside the bounds cannot be constructed`() {
         shouldThrow<IllegalArgumentException> {

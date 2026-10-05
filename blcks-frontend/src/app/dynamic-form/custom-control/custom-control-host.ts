@@ -8,12 +8,6 @@ import { DynamicFormModel } from '../dynamic-form-model';
 import { CustomControlInputs } from './custom-control';
 import { CustomControlRegistry } from './custom-control-registry';
 
-/**
- * Renders the custom control registered for an option's free-form `type`. The
- * resolved component is given {@link CustomControlInputs}; the `model` input
- * carries the full configuration json assembled so far (live, via
- * {@link DynamicFormModel}). When nothing is registered, a placeholder is shown.
- */
 @Component({
   selector: 'blcks-custom-control-host',
   imports: [NgComponentOutlet],
@@ -33,10 +27,6 @@ export class CustomControlHost {
 
   protected readonly component = computed(() => this.registry.resolve(this.option().type));
 
-  /**
-   * What the reader is told where nothing is registered: that the field cannot be shown. Which
-   * type is missing is a developer's business, so it goes to the console instead.
-   */
   protected readonly noControl = computed(() => {
     if (this.component() === undefined) {
       console.error(`no custom control registered for the option type '${this.option().type}'`);

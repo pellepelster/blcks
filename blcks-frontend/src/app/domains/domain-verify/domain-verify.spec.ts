@@ -82,7 +82,6 @@ describe('DomainVerify', () => {
 
     const rows = el.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(4);
-    // the proof comes first
     expect(rows[0].textContent).toContain('TXT');
     expect(rows[0].textContent).toContain('_blcks-verification.example.com');
     expect(rows[0].textContent).toContain('blcks-verification=0123');
@@ -94,7 +93,6 @@ describe('DomainVerify', () => {
     expect(rows[2].querySelector('.status-text-failed')?.textContent).toContain('mismatch');
     expect(rows[3].textContent).toContain('AAAA');
     expect(rows[3].textContent).toContain('2001:db8::1');
-    // a domain that does not resolve has no found values
     expect(rows[3].children[3].textContent?.trim()).toBe('-');
     expect(rows[3].querySelector('.status-text-failed')?.textContent).toContain('missing');
     expect(el.querySelectorAll('.copy-button')).toHaveLength(4);

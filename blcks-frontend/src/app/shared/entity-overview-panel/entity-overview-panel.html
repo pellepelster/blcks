@@ -5,7 +5,6 @@
         <div class="label-mono">{{ t().common.column.name }}</div>
         <div class="font-mono fw-semibold">{{ name() }}</div>
       </div>
-      <!-- version 0 is a real version and a falsy number, so the guard is explicit -->
       @if (version() !== null && version() !== undefined) {
         <div>
           <div class="label-mono">{{ t().common.column.version }}</div>
@@ -26,19 +25,12 @@
           <div class="font-mono fw-semibold" [class]="h | healthColor">{{ h | healthLabel }}</div>
         </div>
       }
-      <!-- The facts only one entity has, projected by its view as `blcks-overview-field`. -->
       <ng-content />
 
-      <!-- A panel that lists the environments below keeps its metadata up here: what the entity
-           is and when it was last touched read as one line, and the block underneath is then
-           about the rollouts alone. -->
       @if (deployments()) {
         <ng-container [ngTemplateOutlet]="metadata" />
       }
     </div>
-    <!-- A service is `idle` and `healthy` as an entity whatever runs; what a reader means is what
-         the rollouts report, so those are shown instead - one row per environment, each naming
-         the deployment it is about. -->
     @if (deployments(); as rows) {
       <hr class="section-divider" />
       <div class="label-mono mb-2">{{ t().common.deployedIn }}</div>
@@ -56,8 +48,6 @@
             <div class="font-mono" [class]="row.statusTone | statusColor">
               {{ row.status | statusLabel }}
             </div>
-            <!-- `not_checked` is one of the values the backend reports, for a type that takes no
-                 readings at all; see `reportedHealth` -->
             <div
               class="font-mono"
               [class]="row.health | healthColor"
@@ -76,8 +66,6 @@
   </div>
 </div>
 
-<!-- One definition for both places it can stand: the first line of a service panel, the second
-     line of every other one. -->
 <ng-template #metadata>
   @if (created(); as c) {
     <div

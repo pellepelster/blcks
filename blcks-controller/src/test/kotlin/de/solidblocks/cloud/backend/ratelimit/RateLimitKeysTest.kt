@@ -36,7 +36,6 @@ class RateLimitKeysTest {
         keys.forAddress("2001:db8:1:1::1") shouldBe keys.forAddress("2001:db8:1:1:ffff:ffff:ffff:ffff")
         keys.forAddress("2001:db8:1:1::1") shouldNotBe keys.forAddress("2001:db8:1:2::1")
 
-        // the same address as the container reports it: in brackets, with a zone
         keys.forAddress("[2001:db8:1:1::1]") shouldBe keys.forAddress("2001:db8:1:1::1%eth0")
     }
 

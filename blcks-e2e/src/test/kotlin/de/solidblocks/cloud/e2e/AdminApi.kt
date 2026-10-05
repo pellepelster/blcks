@@ -7,21 +7,12 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
-/**
- * The platform admin's side of a journey, against the local backend's admin API. The token is the
- * one `application-local.yml` fixes for the local stack.
- */
 class AdminApi(
     private val baseUrl: String = API_URL,
     private val token: String = LOCAL_ADMIN_TOKEN,
 ) {
     private val http = HttpClient.newHttpClient()
 
-    /**
-     * Marks the tenant's domain verified on the admin's word. A journey cannot publish the TXT
-     * record a tenant would: the custom domain zone resolves nowhere, and the browser's resolver
-     * rules do not reach the backend's resolver.
-     */
     fun verifyDomain(
         tenant: String,
         domain: String,

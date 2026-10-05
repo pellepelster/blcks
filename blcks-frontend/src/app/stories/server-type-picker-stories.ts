@@ -25,7 +25,6 @@ const SERVER_TYPES: ServerTypeOption[] = [
     diskSize: 80,
     diskType: 'nvme',
   },
-  // a second provider of the same type: one group each, which the type alone could not do
   {
     id: '33333333-3333-3333-3333-333333333333',
     name: 'small',
@@ -37,8 +36,6 @@ const SERVER_TYPES: ServerTypeOption[] = [
     diskSize: 20,
     diskType: 'nvme',
   },
-  // the same name under another provider: what is picked is the id, never the name. This one
-  // has no description, so its group is labelled by its name alone.
   {
     id: '44444444-4444-4444-4444-444444444444',
     name: 'small',
@@ -51,7 +48,6 @@ const SERVER_TYPES: ServerTypeOption[] = [
   },
 ];
 
-/** Visual story for the shared server type picker, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-server-type-picker-stories',
   imports: [ServerTypePicker],

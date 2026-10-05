@@ -108,8 +108,6 @@ class ServerServiceTest
             serverService.sshPrivateKey(view.server.id, adminPermissions()) shouldBe privateKeyDecrypted
             serverService.sshPublicKey(view.server.id, adminPermissions()) shouldBe publicKeyDecrypted
 
-            // The machine's own identity, minted with it: it is installed on the first boot, so
-            // there is no moment where a machine answers with a key nobody knows.
             val hostPrivateKey = modelTestbed.secretsRepository.get(SecretType.ServerSshHostPrivateKey, view.server.id)!!
             val hostPrivateKeyDecrypted = hostPrivateKey.secret.decrypt("the-rotated-key")
             hostPrivateKeyDecrypted shouldContain "BEGIN OPENSSH PRIVATE KEY"
@@ -119,7 +117,6 @@ class ServerServiceTest
             hostPublicKeyDecrypted shouldStartWith "ssh-ed25519 AAAA"
             serverService.sshHostPublicKey(view.server.id, adminPermissions()) shouldBe hostPublicKeyDecrypted
 
-            // and it is a key of its own, not the one that opens the machine
             hostPrivateKeyDecrypted shouldNotBe privateKeyDecrypted
             hostPublicKeyDecrypted shouldNotBe publicKeyDecrypted
 
@@ -138,7 +135,6 @@ class ServerServiceTest
             serverService.create(fixture.tenant.id, "web-1", serverType.id, fixture.tenant.permissions)
 
             val scheduled = ArgumentCaptor.forClass(EnvironmentEntity::class.java)
-            // the elvises only satisfy kotlin's null checks; mockito records the matchers either way
             verify(jobManager).scheduleOneShot(
                 scheduled.capture() ?: fixture.environment,
                 eq(EnvironmentDiffJob::class.java) ?: EnvironmentDiffJob::class.java,
@@ -158,10 +154,8 @@ class ServerServiceTest
 
             access.shouldNotBeNull()
             access.host shouldBe "192.0.2.10"
-            // the seeded server type sits on the libvirt provider, whose images log in as debian
             access.user shouldBe "debian"
             access.privateKey shouldBe serverService.sshPrivateKey(server.id, adminPermissions())
-            // and the identity the machine has to answer with, so the session can pin it
             access.hostPublicKey shouldBe serverService.sshHostPublicKey(server.id, adminPermissions())
         }
 
@@ -198,7 +192,6 @@ class ServerServiceTest
             serverService.resolveApiToken(tokenA)!!.id shouldBe serverA.id
             serverService.resolveApiToken(tokenB)!!.id shouldBe serverB.id
 
-            // the secret of one server under the resource id of another
             serverService.resolveApiToken("${serverA.resourceId.id}:$secretB") shouldBe null
             serverService.resolveApiToken("${serverA.resourceId.id}:wrong") shouldBe null
             serverService.resolveApiToken("unknown00000:$secretB") shouldBe null
@@ -216,12 +209,6 @@ class ServerServiceTest
             }
         }
 
-        /**
-         * The server type arrives on the request, so a value the tenant cannot resolve is invalid
-         * input and not a broken invariant: it is a validation error on the field it came in on,
-         * which `ApiExceptionHandler` answers as 400. An `IllegalArgumentException` would be a 500,
-         * although `ServersController.create` documents a 400 for this.
-         */
         @Test
         fun `create rejects an unknown server type as a validation error on its field`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -274,7 +261,6 @@ class ServerServiceTest
                         permissions = adminPermissions(),
                     ).created()
 
-            // the pair the machine is created for; its wireguard identity is scoped to it
             val serviceEnvironment =
                 modelTestbed.serviceEnvironmentsRepository.create(service.id, otherEnvironment.id, adminPermissions())
 
@@ -294,27 +280,18 @@ class ServerServiceTest
                 "${fixture.tenant.name.name}-${otherEnvironment.name.name}-${service.name.name}-default-0"
             modelTestbed.secretsRepository.get(SecretType.ServerSshPrivateKey, server.id).shouldNotBeNull()
             modelTestbed.secretsRepository.get(SecretType.ServerApiSecret, server.id).shouldNotBeNull()
-            // the identity a replacement machine has to come up with again, so it hangs off the
-            // placement slot rather than off this machine
             val slot = modelTestbed.serviceEnvironmentServersRepository.getByServer(server.id).shouldNotBeNull()
             modelTestbed.secretsRepository
                 .get(SecretType.ServerWireguardPrivateKey, slot.id)
                 .shouldNotBeNull()
         }
 
-        /**
-         * The console paints both, so the read model has to carry them. They are recorded against
-         * the server's id by the jobs rather than held on the entity, which is why the view looks
-         * them up instead of reading them off it - see [ServerView.status].
-         */
         @Test
         fun `the view carries what the jobs recorded for the server`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
             val serverType = seedServerType(providerService, serverTypeService, "cx21")
             val created = serverService.create(fixture.tenant.id, "web-a", serverType.id, fixture.tenant.permissions)
 
-            // the status is bound to the entity that declares it, so it is written through the
-            // environment server rather than through the id
             entityStatusService.updateStatus(
                 created.server.shouldBeInstanceOf<EnvironmentServerEntity>(),
                 ServerStatus.error,
@@ -326,7 +303,6 @@ class ServerServiceTest
             view.health shouldBe HealthStatus.unhealthy
         }
 
-        /** Nothing has run against a server that was just created, so it reads as unknown. */
         @Test
         fun `the view of a server nothing has run against reads as unknown`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -338,10 +314,6 @@ class ServerServiceTest
             view.health shouldBe HealthStatus.unknown
         }
 
-        /**
-         * A listing reads the statuses and the healths of all its servers once and indexes them,
-         * so each server has to get its own back out of that index, not its neighbour's.
-         */
         @Test
         fun `a listing carries the status and health of each of its servers`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -367,12 +339,6 @@ class ServerServiceTest
             views.values.map { it.environment?.id }.toSet() shouldBe setOf(failing.environment.shouldNotBeNull().id)
         }
 
-        /**
-         * The console pages the servers, and a page of two hundred must not cost eight hundred
-         * reads: what a view carries beside its server is read once for the page. Pinned by
-         * comparing a small page with a larger one rather than by a number, so a read added to
-         * the page as a whole does not fail it.
-         */
         @Test
         fun `a page costs the same reads however many servers it holds`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -407,10 +373,6 @@ class ServerServiceTest
                 .serverType.provider.type shouldBe "libvirt"
         }
 
-        /**
-         * A destroyed machine has no status, no health and nothing left to report, so the console
-         * does not list it. One that is only being destroyed is still there and stays listed.
-         */
         @Test
         fun `list leaves out a destroyed machine and keeps one that is being destroyed`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -425,7 +387,6 @@ class ServerServiceTest
             serverService.list(fixture.tenant.id, fixture.tenant.permissions).map { it.server.id } shouldBe
                 listOf(going.server.id)
 
-            // the row of the destroyed machine stays: its slot and its activity log point back to it
             serverService.get(gone.server.id, adminPermissions()).shouldNotBeNull()
         }
     }

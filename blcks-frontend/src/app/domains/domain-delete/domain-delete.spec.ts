@@ -30,7 +30,6 @@ describe('DomainDelete', () => {
     return fixture;
   }
 
-  // the trigger reads 'Delete...' and the modal's confirmation 'Delete', so the match is exact
   function click(fixture: ReturnType<typeof render>, label: string): void {
     const button = [...fixture.nativeElement.querySelectorAll('button')].find(
       (candidate: HTMLButtonElement) => candidate.textContent?.trim() === label,
@@ -48,7 +47,6 @@ describe('DomainDelete', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'This removes the domain from your account',
     );
-    // the domain stays the customer's, so the dialog says nothing about the name becoming free
     expect(fixture.nativeElement.textContent).not.toContain('becomes free');
     httpTesting.expectNone((req) => req.method === 'DELETE');
   });

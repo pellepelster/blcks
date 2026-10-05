@@ -11,12 +11,6 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 
-/**
- * Reads and writes an [Instant] as an ISO-8601 timestamp.
- *
- * SPDX asks for UTC (`2026-09-04T18:03:33Z`). A timestamp with a different offset is also read, and
- * is moved to UTC, because tools write one.
- */
 object InstantSerializer : KSerializer<Instant> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("java.time.Instant", PrimitiveKind.STRING)
 
@@ -39,12 +33,6 @@ object InstantSerializer : KSerializer<Instant> {
     }
 }
 
-/**
- * Reads and writes an [OffsetDateTime] as an ISO-8601 timestamp.
- *
- * CycloneDX keeps the offset that the producer wrote (`2026-09-04T20:03:12+02:00`), thus the offset
- * is kept here too.
- */
 object OffsetDateTimeSerializer : KSerializer<OffsetDateTime> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("java.time.OffsetDateTime", PrimitiveKind.STRING)
@@ -64,13 +52,6 @@ object OffsetDateTimeSerializer : KSerializer<OffsetDateTime> {
     }
 }
 
-/**
- * Reads and writes an enum whose wire values changed their spelling between specification versions.
- *
- * The comparison ignores letter case and makes no difference between `-` and `_`, thus
- * `PACKAGE-MANAGER` and `PACKAGE_MANAGER` both give the same constant. An unknown value is an error,
- * because the specification gives a closed list for these fields.
- */
 internal abstract class TolerantEnumSerializer<E : Enum<E>>(
     serialName: String,
     private val entries: List<E>,

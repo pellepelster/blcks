@@ -88,7 +88,6 @@ describe('ServiceListOverview', () => {
     expect(el.textContent).toContain('alpha');
     expect(el.textContent).toContain('beta');
 
-    // the chips name the environments; the service entity's own pair is a constant and is gone
     const chips = [...el.querySelectorAll('.env-chips .status')];
     expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
     expect(el.textContent).toContain('Not deployed anywhere yet');

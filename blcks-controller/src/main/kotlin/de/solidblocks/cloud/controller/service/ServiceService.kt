@@ -49,7 +49,6 @@ class ServiceService(
     private val activityLogService: ActivityLogService,
     private val environmentService: EnvironmentService,
     private val secretService: SecretService,
-    // lazy: the deployment service owns the service/environment pair and depends on this one
     @param:Lazy private val deploymentService: DeploymentService,
     private val servicesConfiguration: SolidblocksServicesConfiguration,
 ) : TenantDeletionStep {
@@ -65,16 +64,12 @@ class ServiceService(
     ): ServiceEntity {
         val manager = requireManager(type)
 
-        // The api's name rules, not only the model's: a service name ends up in a page host and
-        // a bucket name, and the wizard's own name step is validated in the console alone.
         validateName(name).throwIfInvalid()
 
         val resourceGroup =
             resourceGroupService.getDefault(tenant, permissions)
                 ?: throw IllegalStateException("tenant ${tenant.uuid} has no default resource group")
 
-        // The partial unique index refuses a duplicate too, but as a constraint violation the
-        // console can only show as a failed create; answered here, it lands on the name field.
         if (servicesRepository.list(resourceGroup.id, permissions).any { it.name.name == name }) {
             throw ValidationErrorsException(listOf(nameTaken()))
         }
@@ -96,7 +91,6 @@ class ServiceService(
             .also { createJobs(it) }
     }
 
-    /** The one wording for a name the resource group already uses, among the services not deleted. */
     private fun nameTaken() = ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "a service with this name already exists")
 
     @PostConstruct
@@ -127,18 +121,11 @@ class ServiceService(
         permissions: ResourcePermissions,
     ): List<ServiceEntity> = servicesRepository.list(tenant, type, permissions)
 
-    /** The services of one type across every tenant the permissions reach, in one read. */
     fun listByType(
         type: String,
         permissions: ResourcePermissions,
     ): List<ServiceEntity> = servicesRepository.list(type, permissions)
 
-    /**
-     * One page of the tenant's services, by name. [type] narrows the page to one service type, and
-     * narrows it in the query rather than after it, so a page is full whenever there is more to
-     * show. [name] narrows it to the services whose name contains it, ignoring case; `%` and `_`
-     * in it match only themselves.
-     */
     fun page(
         tenant: TenantId,
         permissions: ResourcePermissions,
@@ -179,7 +166,6 @@ class ServiceService(
         permissions: ResourcePermissions,
     ): List<VersionedConfigurationsRepository.Version>? = servicesRepository.listConfigurationVersions(id, permissions)
 
-    /** One page of the configuration versions, newest first, or null when [id] is not visible. */
     fun pageConfigurationVersions(
         id: ServiceId,
         permissions: ResourcePermissions,
@@ -216,21 +202,6 @@ class ServiceService(
         return service
     }
 
-    /**
-     * Mints the next generation of every secret the type keeps for the service in [environment],
-     * and writes a configuration version that carries them.
-     *
-     * The version bump is what makes the rotation reachable. A deployment pins the generations it
-     * was made with, so the running one keeps answering with the secrets its server was given. The
-     * deployment of the version written here rolls the new ones out, and a redeploy of the running
-     * version is refused, so without its own version a rotation would never reach the server.
-     *
-     * The document is the current one written again: nothing about the configuration changed, and
-     * a version is what a deployment pins. Its references are recorded like any other version's.
-     *
-     * Rotating an environment the service never ran in is refused. Null when [permissions] cannot
-     * see the service.
-     */
     @Transactional
     fun rotateSecrets(
         id: ServiceId,
@@ -263,9 +234,6 @@ class ServiceService(
         val secrets = manager.secrets(serviceEnvironment, configuration)
 
         secrets.forEach {
-            // A secret the pair never got - a role added to the configuration after the last
-            // deployment - is created rather than rotated: there is no generation to retire, and
-            // refusing the whole rotation over one of them helps nobody.
             if (secretService.get(it, serviceEnvironment.id) == null) {
                 secretService.create(it, serviceEnvironment.id, RandomSecrets.urlSafeToken())
             } else {
@@ -282,9 +250,6 @@ class ServiceService(
 
         linkReferences(updated.service, version, manager, configuration)
 
-        // A rotation retires what the clients of the service hold, so it is a warning and not
-        // information. The secret names stay out of the line: the count says what happened, and a
-        // name of a parameterised password would put a role name into the log for nothing.
         activityLogService.log(
             updated.service,
             ActivityLogSeverity.warning,
@@ -295,17 +260,11 @@ class ServiceService(
         return SecretRotation(version, secrets.size)
     }
 
-    /** What a rotation did: the version that carries the new secrets, and how many it made. */
     data class SecretRotation(
         val version: Int,
         val secrets: Int,
     )
 
-    /**
-     * The repository settles what a soft delete implies - an active deployment, an undeploy that is
-     * not complete, a machine still being destroyed or a link refuses it, the domains it served are unassigned - and answers which, and each answer is its own
-     * error here. The type's manager then updates what it derived from those assignments.
-     */
     fun delete(
         id: ServiceId,
         permissions: ResourcePermissions,
@@ -341,8 +300,6 @@ class ServiceService(
             ServiceDeleteResult.Deleted -> {}
         }
 
-        // The delete is a soft one, so the row the entry hangs off stays and the entry stays
-        // readable. A deletion starts a loss, so it is a warning and not information.
         activityLogService.log(service, ActivityLogSeverity.warning, "${service.logText()} deleted")
 
         jobManager.deleteAllJobsForEntity(service)
@@ -355,12 +312,6 @@ class ServiceService(
 
     override val stage = TenantDeletionStages.SERVICES
 
-    /**
-     * Deletes every service the tenant still has, for the tenant delete. The links of the tenant
-     * are ignored, because the service that configured them goes as well (see
-     * [ServicesRepository.markDeleted]). A service that still has an active deployment, or a machine
-     * that is being destroyed, is left for the next run of the tenant's destroy job; the deployments go before the services.
-     */
     override fun requestDeletion(tenant: TenantDeletionTarget): Int =
         servicesRepository.list(tenant.id, adminPermissions()).count { service ->
             runCatching { delete(service.id, adminPermissions(), ignoreLinks = true) }
@@ -368,7 +319,6 @@ class ServiceService(
                 .getOrDefault(false)
         }
 
-    /** Done once every service of the tenant is soft-deleted; the rows stay until the purge. */
     override fun isDeleted(tenant: TenantDeletionTarget) = servicesRepository.list(tenant.id, adminPermissions()).isEmpty()
 
     private fun refuse(

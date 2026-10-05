@@ -61,12 +61,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.io.ByteArrayInputStream
 
-/**
- * What a deployment of a java-spring service provisions: the roles, applied over a lookup of the
- * machine. The machine is the server's own resource group, covered by
- * [ServerServiceResourceGroupTest][de.solidblocks.cloud.backend.server.ServerServiceResourceGroupTest].
- * The fixture's server type sits on libvirt, so that is the lookup that comes out.
- */
 @BackendServiceTest
 @DisableJobs
 class JavaSpringServiceResourceGroupTest
@@ -80,7 +74,6 @@ class JavaSpringServiceResourceGroupTest
         private val baseConfiguration: SolidblocksBaseConfiguration,
         private val binaryStorage: BinaryStorage,
     ) {
-        /** Stores an executable jar the way the upload endpoint does: read on the way in. */
         private fun storeInspected(fixture: ServiceFixture) =
             artifactService.store(
                 ArtifactType.JavaSpringJar,
@@ -91,7 +84,6 @@ class JavaSpringServiceResourceGroupTest
                 inspect = { javaSpringService.inspectArtifact(ArtifactType.JavaSpringJar, "app.jar", it) },
             ) { ByteArrayInputStream(executableJarBytes()) }
 
-        /** Stores the same jar the way an upload from before inspections did: the row says nothing about it. */
         private fun storeUninspected(fixture: ServiceFixture) =
             artifactService.store(
                 ArtifactType.JavaSpringJar,
@@ -122,7 +114,6 @@ class JavaSpringServiceResourceGroupTest
             )
         }
 
-        /** The blob's address, as `ArtifactService` derives it; spelled out here so the test can take it away. */
         private fun blobPath(
             fixture: ServiceFixture,
             artifact: ArtifactEntity,
@@ -147,11 +138,6 @@ class JavaSpringServiceResourceGroupTest
                 .filterIsInstance<JavaServiceRole>()
                 .single()
 
-        /**
-         * The group is built on every diff and apply tick, so what the archive is has to come off
-         * the row, not out of the blob store. The blob is taken away before the build, which then
-         * cannot have read it; the bytes themselves are only opened when the role is applied.
-         */
         @Test
         fun `the group is built without opening the archive`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -167,10 +153,6 @@ class JavaSpringServiceResourceGroupTest
             java.zip.shouldBeNull()
         }
 
-        /**
-         * A generation stored before uploads were inspected: the first build reads the bytes once
-         * and records what they are, and every build after that comes off the row.
-         */
         @Test
         fun `an uninspected generation is read once and then comes off the row`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -186,7 +168,6 @@ class JavaSpringServiceResourceGroupTest
             javaRole(deployment).jar.shouldNotBeNull()
         }
 
-        /** What the block sees when it resolves the machine it applies to. */
         private fun machineRuntime(device: String?) =
             object : ServerResourceRuntime {
                 override val ipAddress = "10.0.0.1"
@@ -217,33 +198,21 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
-            // the machine belongs to the server's own group; the deployment only references it
             val roles = group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
             val applied = roles.roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
-            // base packages belong to the server's group: a deployment does not upgrade the server
             applied.filterIsInstance<CommonRole>().shouldBeEmpty()
-            // the roots are prepared before the roles that write below them; the device comes off
-            // the machine the block resolves
             val storage = applied.filterIsInstance<StorageRole>().single()
             storage.volumeDevice shouldBe "/dev/vdb"
-            // every path below is derived under these roots, so storage cannot be rooted elsewhere
             storage.volumeDir shouldBe ModelConstants.storageRoot(StorageType.VOLUME)
             storage.localDir shouldBe ModelConstants.storageRoot(StorageType.LOCAL)
             applied.indexOf(storage) shouldBeLessThan applied.indexOfFirst { it is VectorServiceRole }
-            // looked up by the name the provider knows it under, which is made of resource ids
             roles.server
                 .shouldBeInstanceOf<LibvirtVmLookup>()
                 .name shouldBe ModelConstants.serverResourceName(fixture.server)
-            // resolved when the roles run, not read while the group is built
             roles.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
             roles.sshPrivateKey.scope shouldBe fixture.server.id
         }
 
-        /**
-         * What the diff compares: the markers an apply wrote against the ones the roles would come
-         * to now. The group is built afresh for each, so anything new on every build - a logs
-         * token minted per call - would apply the roles again on every diff.
-         */
         @Test
         fun `the roles fingerprint the same however often the group is built`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -322,12 +291,9 @@ class JavaSpringServiceResourceGroupTest
                     .filterIsInstance<VectorServiceRole>()
                     .single()
 
-            // told whether or not an application was selected: the shipper is applied either way,
-            // and one reading json as text is worse than one reading text
             vector.structuredLogging shouldBe true
         }
 
-        /** The variables the tenant declared reach the unit's environment file, as they were stored. */
         @Test
         fun `the declared environment variables reach the application`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -373,10 +339,6 @@ class JavaSpringServiceResourceGroupTest
             java.environment shouldBe mapOf("SPRING_PROFILES_ACTIVE" to "prod", "JAVA_OPTS" to "-Xmx512m")
         }
 
-        /**
-         * One switch, two roles: the application installs the exporter, and the shipper is told
-         * where to read it. Neither is any use without the other.
-         */
         @Test
         fun `the metrics switch installs the exporter and points the shipper at it`(modelTestbed: ModelTestbed) {
             val roles = rolesFor(modelTestbed, JavaSpringServiceConfig.JMX_EXPORTER)
@@ -385,11 +347,9 @@ class JavaSpringServiceResourceGroupTest
             java.metricsPort shouldBe JavaServiceRole.DEFAULT_METRICS_PORT
 
             val vector = roles.filterIsInstance<VectorServiceRole>().single()
-            // the loopback: the shipper reads it from the machine it runs on
             vector.scrapeEndpoints shouldBe listOf("http://localhost:${JavaServiceRole.DEFAULT_METRICS_PORT}/metrics")
         }
 
-        /** Nothing selected does nothing: no agent on the machine, and the shipper scrapes none. */
         @Test
         fun `nothing selected installs no exporter and scrapes nothing`(modelTestbed: ModelTestbed) {
             val roles = rolesFor(modelTestbed, "")
@@ -402,13 +362,8 @@ class JavaSpringServiceResourceGroupTest
             roles.filterIsInstance<VectorServiceRole>().single().scrapeEndpoints shouldBe emptyList()
         }
 
-        /**
-         * The charts of the java virtual machine, and who gets them. They are only worth showing
-         * where something fills them, so they follow the exporter rather than the type.
-         */
         @Test
         fun `the machine charts appear only for a deployment that exports them`() {
-            // asked about no deployment at all, and asked about one that exports nothing
             javaSpringService.metricCharts(null).shouldBeEmpty()
             javaSpringService.metricCharts(mapOf(JavaSpringServiceConfig.METRICS to "")).shouldBeEmpty()
 
@@ -423,27 +378,21 @@ class JavaSpringServiceResourceGroupTest
                     JavaSpringService.THREADS_CHART,
                     JavaSpringService.CLASSES_CHART,
                 )
-            // a reading of the machine is a level over time, so each is a line
             charts.map { it.style }.toSet() shouldBe setOf(MetricChartStyle.line)
 
             val context = MetricsQueryContext(ServerResourceId("srv000000001"), "{}", "120s")
             charts.flatMap { it.lines(context) }.map { it.query }.forEach { query ->
                 query shouldContain """server_resource_id="srv000000001""""
-                // a server holds one reading per deployment it has run, so every query averages
-                // the duplicates away rather than adding them up
                 query shouldContain "avg"
                 query shouldNotContain "deployment_resource_id"
             }
         }
 
-        /** A service set to the exporter, deployed, and resolved into the roles it produces. */
         private fun rolesFor(
             modelTestbed: ModelTestbed,
             metrics: String,
         ): List<TypedRole> {
             val fixture = modelTestbed.serviceFixture()
-            // the application role is only built for a service that has an application to run,
-            // and it is the role that installs the exporter
             val artifact =
                 artifactService.store(
                     ArtifactType.JavaSpringJar,
@@ -482,11 +431,6 @@ class JavaSpringServiceResourceGroupTest
                 .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
         }
 
-        /**
-         * The name a service answers under, and what publishes it. Hetzner serves the dns of the
-         * root domain's zone, so a deployment there publishes a record beside its roles. The roles
-         * wait for it, because a certificate is issued against that name.
-         */
         @Test
         fun `a deployment at a provider with dns is published under its own name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
@@ -495,13 +439,10 @@ class JavaSpringServiceResourceGroupTest
             val group = javaSpringService.createResourceGroup(deployment)
 
             val record = group.resources.filterIsInstance<HetznerDnsRecord>().single()
-            // relative to the zone that holds it, from names: a person reads and types this
             record.name shouldBe
                 "${fixture.service.name.name}.${fixture.environment.name.name}.${fixture.tenant.name.name}"
             record.zone.name shouldBe baseConfiguration.rootDomain
 
-            // caddy answers the acme challenge on 80 and serves on 443; the application's own
-            // port stays closed, caddy reaches it on the machine
             val firewall = group.resources.filterIsInstance<HetznerFirewall>().single()
             firewall.name shouldBe ModelConstants.serviceResourceName(deployment)
             firewall.rules.map { it.port } shouldContainExactly listOf("80", "443")
@@ -520,7 +461,6 @@ class JavaSpringServiceResourceGroupTest
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<JavaServiceRole>()
                     .single()
-            // the name as a client dials it, and the port the tenant made public
             java.domain shouldBe
                 "${fixture.service.name.name}.${fixture.environment.name.name}." +
                 "${fixture.tenant.name.name}.${baseConfiguration.rootDomain}"
@@ -536,7 +476,6 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
-            // a libvirt domain has no public address, so there is nothing a name could point at
             group.resources.single().shouldBeInstanceOf<AnsibleRoles>()
             group.resources
                 .single()
@@ -548,10 +487,6 @@ class JavaSpringServiceResourceGroupTest
                 .shouldBeNull()
         }
 
-        /**
-         * Only an http port can be served by a web server, so an application that declares none is
-         * left as it is: no record, and no site on the server.
-         */
         @Test
         fun `an application with no http port is published under no name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
@@ -559,7 +494,6 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
-            // nothing public, so nothing beside the platform's ssh is let in
             group.resources.filterIsInstance<HetznerDnsRecord>().shouldBeEmpty()
             group.resources
                 .single()
@@ -571,10 +505,6 @@ class JavaSpringServiceResourceGroupTest
                 .shouldBeNull()
         }
 
-        /**
-         * The tenant says which port is served, not the row order: the web server gets the public
-         * one even when another http port is listed first.
-         */
         @Test
         fun `the public port is what is served, whatever order the ports are in`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
@@ -626,10 +556,6 @@ class JavaSpringServiceResourceGroupTest
                 .port shouldBe 9090
         }
 
-        /**
-         * A service nobody made public is served by nothing: no record is published, and the role
-         * is given no domain, which also removes a site the server still carries.
-         */
         @Test
         fun `a service with no public port publishes no name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
@@ -648,10 +574,6 @@ class JavaSpringServiceResourceGroupTest
                 .shouldBeNull()
         }
 
-        /**
-         * A name may hold more than a dns label may, so a service can carry a name that is not a
-         * domain. It is then deployed without one rather than not deployed.
-         */
         @Test
         fun `a service whose name is no dns label is deployed without a name`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(providerType = "hetzner-cloud")
@@ -662,7 +584,6 @@ class JavaSpringServiceResourceGroupTest
                     JavaSpringService.TYPE,
                     adminPermissions(),
                 )
-            // a server of its own: the fixture's is pinned to the fixture's pair
             val server =
                 modelTestbed.environmentServersRepository.create(
                     fixture.serverType.id,
@@ -687,8 +608,6 @@ class JavaSpringServiceResourceGroupTest
 
             val group = javaSpringService.createResourceGroup(deployment)
 
-            // no name, so no caddy in front: the service is reached at the machine's address and
-            // its own port, and that port is what the firewall lets in
             group.resources.filterIsInstance<HetznerDnsRecord>().shouldBeEmpty()
             group.resources
                 .filterIsInstance<HetznerFirewall>()
@@ -698,10 +617,6 @@ class JavaSpringServiceResourceGroupTest
             group.resources.filterIsInstance<AnsibleRoles>().shouldHaveSize(1)
         }
 
-        /**
-         * A deployment of [fixture] that runs the example jar on [httpPort], public unless [public]
-         * says otherwise. A null [httpPort] declares a tcp port, which no web server can serve.
-         */
         private fun deployment(
             modelTestbed: ModelTestbed,
             fixture: ModelTestbed.ServiceFixture,
@@ -744,14 +659,8 @@ class JavaSpringServiceResourceGroupTest
             )
         }
 
-        /**
-         * A linked postgres instance, deployed beside the application: the application's role is
-         * handed the ticked groups as its environment, named after the instance, from the pinned
-         * version.
-         */
         @Test
         fun `a link to a deployed postgres instance reaches the application as its environment`(modelTestbed: ModelTestbed) {
-            // each runs on a server of its own, so the fixture's pair is pinned below
             val fixture = modelTestbed.serviceFixture(pinServer = false)
 
             val database =
@@ -765,8 +674,6 @@ class JavaSpringServiceResourceGroupTest
                         PostgresqlStandaloneServiceConfig.DATABASES to emptyList<Any>(),
                     ),
                 )
-            // the linked instance's own pair: it holds the password and pins the server the link
-            // resolves to
             val databaseEnvironment =
                 modelTestbed.serviceEnvironmentsRepository.create(
                     database.id,
@@ -799,7 +706,6 @@ class JavaSpringServiceResourceGroupTest
                         fixture.service.id,
                         mapOf(
                             JavaSpringServiceConfig.ARTIFACT to artifact.id.uuid.toString(),
-                            // beside the link: both sets end up in the one environment
                             JavaSpringServiceConfig.ENVIRONMENT to mapOf("SPRING_PROFILES_ACTIVE" to "prod"),
                             JavaSpringServiceConfig.LINKS to
                                 listOf(
@@ -813,7 +719,6 @@ class JavaSpringServiceResourceGroupTest
                         adminPermissions(),
                     )!!
                     .configurationVersion!!
-            // the application's own server; the instance sits on the fixture's
             val server =
                 modelTestbed.environmentServersRepository.create(
                     fixture.serverType.id,
@@ -841,8 +746,6 @@ class JavaSpringServiceResourceGroupTest
                     .filterIsInstance<JavaServiceRole>()
                     .single()
 
-            // the unit, the account and the /opt directory are named after this and share one
-            // namespace per server, so the environment qualifies the service
             java.id shouldBe "${fixture.environment.resourceId}-${fixture.service.resourceId}"
             java.id.length shouldBeLessThanOrEqual 32
 
@@ -875,15 +778,11 @@ class JavaSpringServiceResourceGroupTest
                     .single()
                     .shouldBeInstanceOf<AnsibleRoles>()
 
-            // shipped before an application is selected, so the shipper is there when it arrives
             val vector =
                 roles
                     .roles(TestRuntimeContext(machineRuntime("/dev/vdb")))
                     .filterIsInstance<VectorServiceRole>()
                     .single()
-            // named after the service's resource id qualified by the environment's, so two
-            // services on one server cannot claim the same unit, account or /opt directory. Two
-            // segments of 12 and a separator, because linux caps an account name at 32 characters.
             vector.units shouldBe listOf("${ModelConstants.serviceResourceName(deployment)}.service")
             vector.units.single().removeSuffix(".service") shouldBe
                 "${fixture.environment.resourceId}-${fixture.service.resourceId}"
@@ -892,11 +791,8 @@ class JavaSpringServiceResourceGroupTest
             vector.serviceResourceId shouldBe fixture.service.resourceId
             vector.deploymentResourceId shouldBe deployment.resourceId
             vector.serverResourceId shouldBe fixture.server.resourceId
-            // where the store is from the server, which is not where this controller reads
             vector.victoriaLogsUrl shouldBe victoriaLogsProperties.effectiveIngestUrl
 
-            // the server's own secret: signed by the controller, for this server, and for the
-            // tenant and environment of the deployment
             logsTokenMinter.verifies(vector.victoriaLogsToken) shouldBe true
             val claims = SignedJWT.parse(vector.victoriaLogsToken).jwtClaimsSet
             claims.subject shouldBe fixture.server.resourceId.id

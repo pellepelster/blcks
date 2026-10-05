@@ -22,10 +22,8 @@ import {
   WHOLE_LIST_PAGE_SIZE,
 } from '../../shared';
 
-/** How many machines one page holds. */
 const PAGE_SIZE = 25;
 
-/** A machine and what the rollouts say runs on it, which is the table's last column. */
 type ServerRow = ServerResponse & { deploymentLabel: string };
 
 @Component({
@@ -38,14 +36,6 @@ export class ServerList {
   private readonly deploymentService = inject(DeploymentsControllerService);
   protected readonly t = inject(Translations).messages;
 
-  /**
-   * The machines of the page, each already carrying what runs on it. The two reads are one
-   * request state on purpose: the last column is read off the deployments, so a page that showed
-   * the servers while that call failed would render every machine as un-deployed.
-   *
-   * The rollouts are read whole rather than paged. Servers are capped per environment by
-   * `solidblocks.limits`, so the active rollouts naming them fit in one page.
-   */
   protected readonly servers = pagedList<ServerRow>(
     (page, pageSize) =>
       forkJoin({
@@ -69,10 +59,6 @@ export class ServerList {
   protected readonly formatDisk = formatDisk;
 }
 
-/**
- * What runs on [server], as the rollouts naming it report. A list rather than one: a machine is
- * meant to carry one rollout, and a second one naming it is exactly what a reader has to see.
- */
 function label(server: ServerResponse, deployments: DeploymentResponse[]): string {
   const named = deployments.filter((deployment) => deployment.server?.id === server.id);
   return named.length === 0

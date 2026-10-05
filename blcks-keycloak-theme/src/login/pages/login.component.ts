@@ -17,12 +17,6 @@ import { LOGIN_I18N } from '@keycloakify/angular/login/tokens/i18n';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
-/**
- * Bootstrap-styled override of the `login.ftl` page. Mirrors the data flow of
- * Keycloakify's default login component (header/info/social-providers
- * `ng-template`s consumed by the template, posting credentials to
- * `url.loginAction`) but renders the form with Bootstrap markup.
- */
 @Component({
     selector: 'kc-login',
     templateUrl: 'login.component.html',

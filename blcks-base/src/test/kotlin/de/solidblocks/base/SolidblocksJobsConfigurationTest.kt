@@ -71,8 +71,6 @@ class SolidblocksJobsConfigurationTest {
                 configuration.jitterMillis("${UUID.randomUUID()}-ServerDiffJob", intervalSeconds = 30)
             }
 
-        // A handful of collisions is expected out of a 7500 millisecond window; a constant offset,
-        // which is what the herd this guards against looks like, is not.
         offsets.toSet().size.toLong() shouldBeGreaterThanOrEqual 90L
     }
 

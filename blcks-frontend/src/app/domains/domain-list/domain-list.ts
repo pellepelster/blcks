@@ -12,7 +12,6 @@ import {
   StatusCell,
 } from '../../shared';
 
-/** How many domains one page holds. */
 const PAGE_SIZE = 25;
 
 @Component({

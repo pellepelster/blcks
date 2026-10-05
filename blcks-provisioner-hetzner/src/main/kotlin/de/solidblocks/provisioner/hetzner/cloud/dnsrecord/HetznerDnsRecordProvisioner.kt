@@ -192,10 +192,6 @@ class HetznerDnsRecordProvisioner(
             ),
         )
 
-    /**
-     * Takes the whole record set away, which is what this resource stands for: one name of one
-     * type, whatever addresses it holds. A record set that is gone already counts as destroyed.
-     */
     override suspend fun destroy(
         lookup: HetznerDnsRecordLookup,
         context: ProvisionerDestroyContext,

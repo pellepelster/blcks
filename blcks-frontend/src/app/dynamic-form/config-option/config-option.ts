@@ -29,11 +29,6 @@ import { ListOption } from '../list-option/list-option';
 import { TypedKeyValueEditor } from '../typed-key-value-editor/typed-key-value-editor';
 import { CHOICE_DISPLAY, isBuiltInType, OPTION_TYPE, optionId, optionTitle } from '../wizard-form';
 
-/**
- * Renders a single configuration option as the matching control, switching on
- * the backend `type` discriminator. Simple options reuse {@link Input}; list
- * options delegate to {@link ListOption}.
- */
 @Component({
   selector: 'blcks-config-option',
   imports: [
@@ -64,10 +59,8 @@ export class ConfigOption {
   protected readonly choiceDisplay = CHOICE_DISPLAY;
 
   protected readonly field = computed(() => optionId(this.option().attribute));
-  /** Display label for the option: its `title` or the capitalized `attribute`. */
   protected readonly title = computed(() => optionTitle(this.option()));
 
-  /** True for a `CustomConfigurationOption` - rendered by a registered custom control. */
   protected readonly isCustom = computed(() => !isBuiltInType(this.option().type));
 
   protected readonly control = computed(() => this.group().get(this.field()) as FormControl);
@@ -89,7 +82,6 @@ export class ConfigOption {
     () => this.option() as ServiceLinkConfigurationOption,
   );
 
-  /** HTML input type for the reused {@link Input} control. */
   protected readonly inputType = computed(() => {
     switch (this.option().type) {
       case OPTION_TYPE.number:

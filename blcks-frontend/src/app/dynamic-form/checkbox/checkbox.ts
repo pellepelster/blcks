@@ -2,11 +2,6 @@ import { Component, signal } from '@angular/core';
 
 import { FieldControl } from '../field-control';
 
-/**
- * Boolean form control rendered as a Bootstrap switch, with a label and any
- * backend validation errors matching its {@link field} name. The stored value
- * is a real boolean; an unset value reads as `false`.
- */
 @Component({
   selector: 'blcks-checkbox',
   templateUrl: './checkbox.html',

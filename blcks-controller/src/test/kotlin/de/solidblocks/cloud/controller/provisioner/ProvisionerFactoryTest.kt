@@ -79,10 +79,6 @@ class ProvisionerFactoryTest {
             disk = 4,
         )
 
-    /**
-     * No machine to read role markers off: this diffs a lone roles resource, with no provider for
-     * the machine it names, which is what a machine that cannot be asked looks like.
-     */
     private val unreachableMachine =
         object : RoleMarkerReader {
             override fun read(
@@ -94,7 +90,6 @@ class ProvisionerFactoryTest {
             ): RoleMarkerReadResult = RoleMarkerReadResult.Unreachable
         }
 
-    /** What a diff of a lone roles resource reports, through the whole scoped provisioner. */
     private fun rolesDiffStatus(
         outcome: Boolean?,
         target: AnsibleTarget?,
@@ -132,7 +127,6 @@ class ProvisionerFactoryTest {
     fun `every run gets its own run id, under the deployment it was given`() {
         val target = AnsibleTarget(DeploymentResourceId("deploy-1"), "notify-token")
 
-        // read the attribute the way a provisioner does: through the context of a run
         val runs =
             (1..3).map {
                 val probe = RunProbe()
@@ -147,7 +141,6 @@ class ProvisionerFactoryTest {
 
         runs.map { it.deploymentResourceId.id }.toSet() shouldBe setOf("deploy-1")
         runs.map { it.notifyToken }.toSet() shouldBe setOf("notify-token")
-        // what makes it a run id: a second run of the same deployment is a different one
         runs.map { it.runResourceId.id }.toSet() shouldHaveSize 3
 
         runs.first().eventMetadata() shouldBe
@@ -166,7 +159,6 @@ class ProvisionerFactoryTest {
         ) shouldBe ResourceDiffStatus.up_to_date
     }
 
-    /** Registered instead of the real ansible provisioner; captures the run its context serves. */
     private class RunProbe : ResourceProvisioner<AnsibleRoles, AnsibleRolesRuntime, AnsibleRolesLookup> {
         var seen: AnsibleRun? = null
 
@@ -192,7 +184,6 @@ class ProvisionerFactoryTest {
     fun `close can be called and called again`() {
         val provisioner = factory.provisioner(listOf(ProviderCredentials.HetznerCloud("token")))
         provisioner.close()
-        // ktor clients tolerate a second close; the drain path may close what a crash already did
         provisioner.close()
     }
 }

@@ -11,27 +11,14 @@ import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.status.StatusEntity
 import java.time.Instant
 
-/**
- * A request to export everything a deployment's service holds, and the state of that export. The
- * archive lives in the blob store at an address derived from the takeout (see the backend
- * `TakeoutService`); [sha256] and [finished] say it is in place.
- *
- * Carries the [service], which selects the manager doing the export and the tenant the archive is
- * filed under, so a takeout of a superseded deployment exports the service's data as it is now.
- *
- * Carries the [environment], because a service runs in more than one at once and each holds its own
- * data, so a list across a service's deployments names where each takeout came from.
- */
 data class TakeoutEntity(
     override val id: TakeoutId,
     override val resourceId: TakeoutResourceId,
     val deployment: DeploymentEntityReference,
     val service: ServiceEntityReference,
-    /** The environment the exported deployment runs in; the archive holds that one's data. */
     val environment: EnvironmentEntityReference,
     val status: StatusEntity<TakeoutStatus>,
     val sizeBytes: Long?,
-    /** Hex sha256 of the archive, for verifying a download; set when the archive is in place. */
     val sha256: String?,
     val error: String?,
     val created: Instant,
@@ -48,6 +35,5 @@ data class TakeoutEntity(
 
     val tenant get() = service.resourceGroup.tenant
 
-    /** Whether this takeout still occupies its deployment's single takeout slot. */
     val isPending get() = status.status in TakeoutStatus.PENDING
 }

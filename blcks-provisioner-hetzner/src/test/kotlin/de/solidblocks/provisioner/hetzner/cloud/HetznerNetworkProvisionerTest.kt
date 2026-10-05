@@ -123,19 +123,14 @@ class HetznerNetworkProvisionerTest {
                 it.status shouldBe ResourceDiffStatus.up_to_date
             }
 
-            // The destroy of an environment takes the subnet before the network it belongs to. A
-            // subnet no provisioner can destroy is reported as left behind in the activity log of
-            // that environment, which the network delete would make untrue.
             subnetProvisioner.destroy(subnet.asLookup(), context) shouldBe true
 
             assertSoftly(subnetProvisioner.diff(subnet, context).diffData()) {
                 it.status shouldBe ResourceDiffStatus.missing
             }
 
-            // the network is not delete protected any more, thus the destroy of it goes through
             networkProvisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe true
 
-            // a subnet whose network is already gone reports as removed and not as a failure
             subnetProvisioner.destroy(subnet.asLookup(), context) shouldBe true
         }
     }

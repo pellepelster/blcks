@@ -4,11 +4,6 @@ import { Translations } from '../../i18n';
 import { RequestState } from '../../shared';
 import { DomainStore } from '../domain-store';
 
-/**
- * "Configuration" tab of the domain view: the domain's settings. Domain names
- * are immutable and domains carry no further configuration yet, so this is a
- * read-only card.
- */
 @Component({
   selector: 'blcks-domain-configuration',
   imports: [RequestState],
@@ -35,6 +30,5 @@ import { DomainStore } from '../domain-store';
 export class DomainConfiguration {
   protected readonly t = inject(Translations).messages;
 
-  /** The domain the view shell already read; this tab asks for nothing of its own. */
   protected readonly domain = inject(DomainStore).domain;
 }

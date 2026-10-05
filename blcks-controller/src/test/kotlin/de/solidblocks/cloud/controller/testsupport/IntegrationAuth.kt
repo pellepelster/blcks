@@ -15,19 +15,7 @@ import java.time.Instant
 import java.util.Date
 import java.util.UUID
 
-/**
- * Signed tokens for tests that go over real HTTP, without a keycloak.
- *
- * The application's own [de.solidblocks.cloud.backend.security.SecurityConfig] decoder runs as it
- * does in production, so signature, issuer and audience are all still checked. Only the key source
- * changes: this serves a JWK set from a local http server the test points
- * `spring.security.oauth2.resourceserver.jwt.jwk-set-uri` at.
- *
- * Issuer and audience are derived from the `KeycloakProperties` bean the test context supplies
- * (see `BackendServiceTestConfiguration`) rather than hard-coded.
- */
 object IntegrationAuth {
-    /** Matches `application-local.yml`, so admin calls use the token the local stack uses. */
     const val ADMIN_TOKEN = "aaaa-bbbb-cccc"
 
     private const val KEY_ID = "integration-test-key"
@@ -47,20 +35,13 @@ object IntegrationAuth {
                 exchange.sendResponseHeaders(200, body.size.toLong())
                 exchange.responseBody.use { it.write(body) }
             }
-            // a daemon executor so a forgotten shutdown cannot keep the test jvm alive
             executor = null
             start()
         }
     }
 
-    /** Started on first use and shared by every test in the jvm; there is nothing to tear down. */
     fun jwkSetUri(): String = "http://127.0.0.1:${server.address.port}/jwks"
 
-    /**
-     * A token the converter resolves to [tenantName]. [subject] has to be the `sub` the user was
-     * provisioned with: the converter looks the user up by it and checks the tenant, so a mismatch
-     * is a 401. [type] is the Keycloak `typ` claim; `null` leaves the claim out.
-     */
     fun tenantToken(
         subject: String,
         tenantName: String,

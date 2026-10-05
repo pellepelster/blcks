@@ -64,7 +64,6 @@ class ServerApiTokenAuthenticationFilterTest {
         }
     }
 
-    /** What the secret opens, written out: a path added to the filter must be a deliberate one. */
     @Test
     fun `the api secret of a server opens the ansible events and the two syft reports, and nothing else`() {
         ServerApiTokenAuthenticationFilter.SERVER_PATHS shouldBe
@@ -80,7 +79,6 @@ class ServerApiTokenAuthenticationFilterTest {
         listOf(
             "/api/v1/servers",
             "/api/v1/admin/tenants",
-            // the prefix of the report paths is not itself one of them
             "/api/v1/syft/reports",
             "/api/v1/syft/reports/cyclonedx/more",
         ).forEach { authenticate("Server srv12345:s3cret", uri = it) shouldBe null }

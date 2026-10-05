@@ -87,6 +87,5 @@ private fun openBrowser(url: String) {
             os.contains("win") -> listOf("rundll32", "url.dll,FileProtocolHandler", url)
             else -> listOf("xdg-open", url)
         }
-    // Best effort - a failure is silent, the printed url is the fallback.
     runCatching { ProcessBuilder(command).start() }
 }

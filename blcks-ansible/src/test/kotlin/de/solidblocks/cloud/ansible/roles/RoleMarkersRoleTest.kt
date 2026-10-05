@@ -12,7 +12,6 @@ class RoleMarkersRoleTest {
 
         role.name shouldBe "blcks.cloud.role_markers"
         role.vars shouldContain ("role_markers_scope" to "deployment1")
-        // a role var is a string, so the map travels as json and the role parses it
         role.vars shouldContain ("role_markers" to """{"blcks.cloud.common":"aaaa"}""")
     }
 

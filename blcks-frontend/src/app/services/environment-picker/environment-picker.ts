@@ -2,20 +2,11 @@ import { Component, inject, input, output } from '@angular/core';
 
 import { Translations } from '../../i18n';
 
-/**
- * What the picker needs of an environment. Kept narrower than
- * {@link ServiceEnvironment}, which is about the deployment running there: the publish tab
- * offers every environment a page can publish to, deployed or not.
- */
 export interface PickableEnvironment {
   environmentId: string;
   environmentName: string;
 }
 
-/**
- * Which environment a service tab is about. Rendered even when there is only one: a log or a
- * reading with no environment on it is one the reader has to guess the origin of.
- */
 @Component({
   selector: 'blcks-environment-picker',
   template: `

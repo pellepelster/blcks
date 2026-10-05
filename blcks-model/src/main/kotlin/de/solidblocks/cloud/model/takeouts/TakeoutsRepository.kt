@@ -41,15 +41,6 @@ class TakeoutsRepository(
     dsl: DSLContext,
     private val entityStatusRepository: EntityStatusRepository,
 ) : BaseRepository<TakeoutEntity, TakeoutId>(dsl) {
-    /**
-     * Throws when the deployment already has an unfinished takeout, which
-     * `idx_takeouts_deployment_pending` enforces, so two racing requests cannot both insert.
-     * Callers turn the violation into the pending takeout.
-     *
-     * Only an active deployment holds data to export, and one with an undeploy request is about to
-     * lose it, so both are refused. The deployment row is held `FOR KEY SHARE`, which a deletion
-     * request's `FOR UPDATE` waits on. `TakeoutService` refuses first; this is the safety net.
-     */
     @Transactional
     fun create(
         deployment: DeploymentId,
@@ -95,10 +86,6 @@ class TakeoutsRepository(
         }
     }
 
-    /**
-     * The one query; every accessor below narrows it with a filter. A deployment's tenant is the
-     * tenant of its service and environment alike, so a takeout is read under that one tenant.
-     */
     private fun joins() =
         TAKEOUTS
             .join(DEPLOYMENTS)
@@ -142,7 +129,6 @@ class TakeoutsRepository(
             .fetch()
             .map { it.toTakeoutEntity(entityStatusRepository) }
 
-    /** One page of the takeouts [filter] matches, newest first, in the order [ORDER] fixes. */
     fun page(
         permissions: ResourcePermissions,
         filter: Condition?,
@@ -178,16 +164,11 @@ class TakeoutsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, TAKEOUTS.DEPLOYMENT.eq(deployment.uuid))
 
-    /** Every takeout of the service, across all of its deployments - a redeploy does not hide them. */
     fun list(
         service: ServiceId,
         permissions: ResourcePermissions,
     ) = list(permissions, DEPLOYMENTS.SERVICE.eq(service.uuid))
 
-    /**
-     * The deployment's unfinished takeout, if it has one; at most one by index. Read off `pending`
-     * rather than the status, because that is the column the index enforces.
-     */
     fun pending(
         deployment: DeploymentId,
         permissions: ResourcePermissions,
@@ -204,10 +185,6 @@ class TakeoutsRepository(
         latestStatusIs(TakeoutStatus.finished).and(TAKEOUTS.FINISHED.lessThan(before)),
     )
 
-    /**
-     * Takeouts left running by a process that died. Without reclaiming these the pending
-     * index would block the deployment from ever requesting another one.
-     */
     fun listStaleRunning(
         before: OffsetDateTime,
         permissions: ResourcePermissions,
@@ -216,7 +193,6 @@ class TakeoutsRepository(
         latestStatusIs(TakeoutStatus.running).and(TAKEOUTS.STARTED.lessThan(before)),
     )
 
-    /** The joined newest status row, for filtering a list on the value the takeout is in now. */
     private fun latestStatusIs(status: TakeoutStatus) =
         entityStatusRepository.latestFields
             .field(ENTITY_STATUS.STATUS)!!
@@ -250,21 +226,12 @@ class TakeoutsRepository(
             .set(TAKEOUTS.FINISHED, modelNow())
     }
 
-    /** Drops what described the file; the row stays as a record that the takeout existed. */
     @Transactional
     fun markExpired(id: TakeoutId) =
         transition(id, from = TakeoutStatus.finished, to = TakeoutStatus.expired) {
             it.setNull(TAKEOUTS.SIZE_BYTES).setNull(TAKEOUTS.SHA256)
         }
 
-    /**
-     * Compare-and-set over two tables: the takeout's own columns and its row in the append-only
-     * `entity_status`, which carries no conditional update. `for update` on the takeout row
-     * replaces it, so two workers queue and the loser reads what the winner wrote.
-     *
-     * The callers are annotated rather than this method: a private call inside the bean does not
-     * pass the proxy, so the transaction is opened one level up.
-     */
     private fun transition(
         id: TakeoutId,
         from: TakeoutStatus,
@@ -295,10 +262,6 @@ class TakeoutsRepository(
     }
 
     companion object {
-        /**
-         * A total order over the takeouts, newest first. `created` alone can tie, so the id settles
-         * it; without a total order two reads of one page can answer different rows.
-         */
         private val ORDER = listOf(TAKEOUTS.CREATED.desc(), TAKEOUTS.ID.desc())
 
         private const val MAX_ERROR_LENGTH = 4096

@@ -81,8 +81,6 @@ class EntityStatusServiceTest
 
             entityStatusService.updateStatus(tenant, TenantStatus.idle)
 
-            // A diff runs every few seconds; a row per run would grow the table without bound now
-            // that nothing clears it on boot. The row id says whether one was appended.
             entityStatusService.latest(tenant).shouldNotBeNull().id shouldBe first.id
         }
 

@@ -12,7 +12,6 @@ const ENVIRONMENTS = [
   { id: 'env-staging', resourceId: 'staging', name: 'staging', publicDefault: false },
 ];
 
-/** A server type of [provider], named as that provider names it. */
 function serverType(id: string, name: string, provider: string, cpus = 2, memory = 4096) {
   return {
     id,
@@ -32,7 +31,6 @@ const SERVER_TYPES = [
   serverType('type-3', 'cx32', 'hetzner', 4, 8192),
 ];
 
-/** One active deployment of the service under test, at [version] in [environment]. */
 function deployment(environment: string, version: number, supersededBy?: string) {
   return {
     id: `dep-${environment}`,
@@ -49,7 +47,6 @@ function deployment(environment: string, version: number, supersededBy?: string)
   };
 }
 
-/** The same, with its undeploy asked for and still running: active, but on its way out. */
 function deletingDeployment(environment: string, version: number) {
   return { ...deployment(environment, version), deletionRequested: '2026-08-09T12:00:00Z' };
 }
@@ -76,7 +73,6 @@ describe('ServiceDeploy', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** Opens the button's environment menu and answers the two reads it makes. */
   function open(deployments: unknown[], requiresServer = true): HTMLElement {
     const el = render(requiresServer);
     button(el, 'Deploy...').click();
@@ -90,7 +86,6 @@ describe('ServiceDeploy', () => {
     return el;
   }
 
-  /** Chooses one environment of the menu, which opens the confirmation. */
   function choose(el: HTMLElement, environment: string): void {
     menuItems(el)
       .find((item) => item.textContent?.includes(environment))!
@@ -98,12 +93,10 @@ describe('ServiceDeploy', () => {
     fixture.detectChanges();
   }
 
-  /** The environment entries of the menu, in the order it lists them. */
   function menuItems(el: HTMLElement): HTMLButtonElement[] {
     return [...el.querySelectorAll<HTMLButtonElement>('.dropdown-menu .dropdown-item')];
   }
 
-  /** What one entry offers: its environment, then what deploying there would do. */
   function entries(el: HTMLElement): string[] {
     return menuItems(el).map((item) =>
       [...item.querySelectorAll('span')].map((part) => part.textContent!.trim()).join(' '),
@@ -122,7 +115,6 @@ describe('ServiceDeploy', () => {
     ) as { request: { body: Record<string, unknown> }; flush: (body: unknown) => void }[];
   }
 
-  // the button must not cost every reader of a service page two requests
   it('reads nothing until the menu is opened', () => {
     render();
 
@@ -132,19 +124,14 @@ describe('ServiceDeploy', () => {
   it('names every environment and what deploying into it would do', () => {
     const el = open([deployment('prod', 3), deployment('staging', 5)]);
 
-    // by name, so the menu reads the same however the environments came back
     expect(entries(el)).toEqual([
       'dev first deployment · v5',
       'prod v3 → v5',
       'staging v5 · up to date',
     ]);
-    // the backend refuses redeploying the running version, so that one is withdrawn
     expect(menuItems(el).map((item) => item.disabled)).toEqual([false, false, true]);
   });
 
-  // The backend keeps a rollout active until its undeploy is done, and refuses deploying into
-  // that environment meanwhile - so the menu says that, rather than calling the version that
-  // is on its way out up to date, whether or not it is the service's current one.
   it('withdraws an environment the service is being undeployed from', () => {
     const el = open([deletingDeployment('prod', 5), deletingDeployment('staging', 3)]);
 
@@ -156,8 +143,6 @@ describe('ServiceDeploy', () => {
     expect(menuItems(el).map((item) => item.disabled)).toEqual([false, true, true]);
   });
 
-  // A superseded deployment is history: its machine is gone. The backend leaves those out, so
-  // the menu asks for this service's active rollouts and plans against what it is given.
   it('asks for the active rollouts of its own service alone', () => {
     const el = render(true);
     button(el, 'Deploy...').click();
@@ -175,7 +160,6 @@ describe('ServiceDeploy', () => {
     expect(entries(el)[1]).toBe('prod v3 → v5');
   });
 
-  /** Choosing states the plan; nothing is deployed until the reader confirms the version. */
   it('confirms the version before deploying, and deploys only the chosen environment', () => {
     const el = open([deployment('prod', 3), deployment('staging', 5)]);
 
@@ -184,7 +168,6 @@ describe('ServiceDeploy', () => {
     expect(el.querySelector('.modal-title')?.textContent).toContain('Deploy orders to prod');
     expect(el.textContent).toContain('This deploys version 5');
     httpTesting.expectNone((req) => req.method === 'POST');
-    // an environment that already runs it asks for no machine
     expect(el.querySelector('select')).toBeNull();
 
     button(el, 'Deploy version 5').click();
@@ -192,7 +175,6 @@ describe('ServiceDeploy', () => {
 
     const created = creates();
     expect(created).toHaveLength(1);
-    // a redeployment inherits the server it already runs on and must not bring one
     expect(created[0].request.body).toEqual({
       service: 'service-1',
       environment: 'env-prod',
@@ -208,7 +190,6 @@ describe('ServiceDeploy', () => {
     const el = open([deployment('prod', 3)]);
 
     choose(el, 'dev');
-    // the types are read only now: only a first deployment has a machine to choose
     httpTesting.expectOne((req) => req.url.endsWith('/server-types')).flush(SERVER_TYPES);
     fixture.detectChanges();
 
@@ -238,8 +219,6 @@ describe('ServiceDeploy', () => {
     });
   });
 
-  // the description says what a provider is in the words a tenant knows, so it stands in for
-  // the name; a provider without one is named
   it('labels a group with the provider description in place of the name where there is one', () => {
     const el = open([deployment('prod', 3)]);
 
@@ -258,7 +237,6 @@ describe('ServiceDeploy', () => {
     ]);
   });
 
-  // a type's name only says what it is within its provider: two of them have a 'small'
   it('groups the server types under the provider they come from', () => {
     const el = open([deployment('prod', 3)]);
 
@@ -274,10 +252,6 @@ describe('ServiceDeploy', () => {
     ]);
   });
 
-  /**
-   * A page serves out of its bucket through the ingress, so there is no machine to choose and no
-   * question to ask - however new the deployment is.
-   */
   it('asks for no server type at all for a type that runs on shared infrastructure', () => {
     const el = open([], false);
 
@@ -313,7 +287,6 @@ describe('ServiceDeploy', () => {
     fixture.detectChanges();
 
     expect(el.textContent).toContain('already runs version 5');
-    // still the confirmation, so the reader can try again rather than start over
     expect(button(el, 'Deploy version 5')).toBeDefined();
   });
 
@@ -322,7 +295,6 @@ describe('ServiceDeploy', () => {
     button(el, 'Deploy...').click();
     fixture.detectChanges();
 
-    // the two are read together, so one refusal cancels its sibling
     httpTesting
       .expectOne((req) => req.url.endsWith('/environments'))
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -331,7 +303,6 @@ describe('ServiceDeploy', () => {
     expect(el.textContent).toContain('Could not load the environments');
   });
 
-  /** A click anywhere else is a click away from the menu, and closes it. */
   it('closes the environment menu on a click outside it', () => {
     const el = open([]);
 

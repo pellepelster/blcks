@@ -22,18 +22,6 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.time.toJavaDuration
 
-/**
- * Restarts a server that needs it, inside the maintenance window of its environment; which server
- * is restarted when is [decide]'s. Scheduled by [ServerService.createJobs] every
- * `solidblocks.servers.maintenance-interval`.
- *
- * The job holds the lock of the server, the one its diff and apply and the deployments on it take,
- * from before the restart until the server is back, so no rollout runs into a machine going down.
- * The health check skips the server for as long ([ServerMaintenanceStateStore.isRestarting]).
- *
- * The activity log says what was done, but not which kernel: that goes to the log of the
- * controller, and the maintenance tab of the server shows the check.
- */
 @Component
 class ServerMaintenanceJob(
     applicationContext: ApplicationContext,
@@ -55,8 +43,6 @@ class ServerMaintenanceJob(
     private val rebootTimeout = Duration.ofSeconds(configuration.maintenanceRebootTimeout.toLong())
 
     init {
-        // the lock has to outlast the restart and the two checks around it, or an apply could
-        // start on a server that is going down
         val longestRun = rebootTimeout.plus(ServerMaintenanceCheck.TIMEOUT.toJavaDuration().multipliedBy(2))
         require(longestRun < jobs.lockDuration) {
             "solidblocks.servers.maintenance-reboot-timeout plus two checks ($longestRun) must be shorter than " +
@@ -64,7 +50,6 @@ class ServerMaintenanceJob(
         }
     }
 
-    /** A server that was never healthy is still being provisioned. */
     override fun skipReason(entity: EnvironmentServerEntity): String? =
         if (entityHealthService.wasEverHealthy(entity.id)) null else "the server was never healthy"
 
@@ -158,13 +143,11 @@ class ServerMaintenanceJob(
         }
     }
 
-    /** No parent gate: the window of the environment is read above, and its status does not matter. */
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
     override fun entityId(uuid: UUID) = ServerId(uuid)
 
     companion object {
-        /** Job data of a run asked for by hand; see [ServerMaintenanceInput.manual]. */
         const val JOB_DATA_MANUAL = "manual"
     }
 }

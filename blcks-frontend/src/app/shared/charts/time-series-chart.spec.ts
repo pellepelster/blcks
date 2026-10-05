@@ -31,7 +31,6 @@ describe('TimeSeriesChart', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  // identity must never be colour alone: the legend is the accessible twin of the fills
   it('names every series in the legend with its window total', async () => {
     const el = await render(TWO);
 
@@ -42,14 +41,12 @@ describe('TimeSeriesChart', () => {
     expect(items[1].textContent).toContain('Series B');
   });
 
-  // one swatch is noise; the title already names a single-series chart
   it('omits the legend for a single series', async () => {
     const el = await render(ONE);
 
     expect(el.querySelector('.metrics-legend')).toBeNull();
   });
 
-  // adding up thirty buckets of "23% of the disk is used" is not a reading of anything
   it('reads a level off its newest bucket rather than adding the window up', async () => {
     await TestBed.configureTestingModule({ imports: [TimeSeriesChart] }).compileComponents();
     fixture = TestBed.createComponent(TimeSeriesChart);
@@ -67,7 +64,6 @@ describe('TimeSeriesChart', () => {
     expect(items[1].textContent).toContain('5');
   });
 
-  // a window with one gap in it would otherwise summarise as no reading at all
   it('skips the buckets the machine reported nothing for', async () => {
     const el = await render([
       { key: 'a', label: 'Series A', color: '#30c070', values: [10, Number.NaN] },

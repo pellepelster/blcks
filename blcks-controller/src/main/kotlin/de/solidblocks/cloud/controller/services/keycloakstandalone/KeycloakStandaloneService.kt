@@ -12,11 +12,6 @@ import de.solidblocks.cloud.controller.service.serviceTypeNotAvailable
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import org.springframework.stereotype.Component
 
-/**
- * A Keycloak instance. The name is chosen on create and is immutable afterwards.
- *
- * Not available for new services yet: every create is refused with `SERVICE_TYPE_NOT_AVAILABLE`.
- */
 @Component
 class KeycloakStandaloneService : ServiceManager {
     override val type = TYPE

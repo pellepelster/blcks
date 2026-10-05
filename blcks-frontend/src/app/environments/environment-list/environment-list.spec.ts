@@ -50,7 +50,6 @@ describe('EnvironmentList', () => {
     expect(el.textContent).toContain('stg1');
   });
 
-  // the row is the way into the environment's own page
   it('links each environment to its view', () => {
     const el = render(() => flushList([environment({ id: 'env-7', name: 'staging' })]));
 
@@ -59,8 +58,6 @@ describe('EnvironmentList', () => {
     expect(link?.getAttribute('href')).toBe('/env-7');
   });
 
-  // `ok` here means the diff found nothing to do, which the console paints quiet - green is
-  // reserved for the health beside it, which is the one that says the environment answers.
   it('paints the status and the health of each environment', () => {
     const el = render(() =>
       flushList([environment({ status: 'error', statusTone: 'error', health: 'unhealthy' })]),
@@ -84,8 +81,6 @@ describe('EnvironmentList', () => {
     expect(el.textContent).toContain('Create environment');
   });
 
-  // the limit lives on the backend alone: the console cannot know it without mirroring a number
-  // that drifts, so it offers the action and lets the refused create say the tenant is full
   it('keeps offering the add action however many environments the tenant holds', () => {
     const el = render(() =>
       flushList(

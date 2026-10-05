@@ -57,7 +57,6 @@ class TakeoutsRepositoryTest
             takeout.deployment.id shouldBe deployment.id
             takeout.service.id shouldBe fixture.service.id
             takeout.tenant.resourceId shouldBe fixture.tenant.resourceId
-            // nothing has been written yet
             takeout.sha256.shouldBeNull()
             takeout.isPending.shouldBeTrue()
         }
@@ -69,7 +68,6 @@ class TakeoutsRepositoryTest
 
             repository.get(takeout.id, ResourcePermissions.tenantPermissions(fixture.tenant.name)).shouldNotBeNull()
             repository.get(takeout.id, ResourcePermissions.tenantPermissions(modelTestbed.tenantFixture().tenant.name)).shouldBeNull()
-            // deny by default, the same rule every other repository follows
             repository.get(takeout.id, ResourcePermissions(emptyList())).shouldBeNull()
         }
 
@@ -81,10 +79,8 @@ class TakeoutsRepositoryTest
                 deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             val newer = repository.create(second.id, adminPermissions())
 
-            // a redeploy must not hide what the previous deployment exported
             repository.list(fixture.service.id, adminPermissions()).map { it.id }.toSet() shouldBe setOf(older.id, newer.id)
 
-            // another service's takeouts stay out of it, and so does another tenant's view
             val (other, otherDeployment) = deployment(modelTestbed)
             repository.create(otherDeployment.id, adminPermissions())
             repository.list(fixture.service.id, adminPermissions()) shouldHaveSize 2
@@ -94,14 +90,12 @@ class TakeoutsRepositoryTest
                 .shouldBeEmpty()
         }
 
-        /** Only the active deployment holds data; one being undeployed is about to lose it. */
         @Test
         fun `create refuses a deployment that is not active or being undeployed`(modelTestbed: ModelTestbed) {
             val (fixture, first) = deployment(modelTestbed)
             val second =
                 deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
-            // superseded
             shouldThrow<IllegalStateException> { repository.create(first.id, adminPermissions()) }
 
             deploymentsRepository.requestDeletion(second.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
@@ -122,14 +116,11 @@ class TakeoutsRepositoryTest
             val (_, deployment) = deployment(modelTestbed)
             val first = repository.create(deployment.id, adminPermissions())
 
-            // the partial unique index is what enforces the dedupe, so a racing second
-            // request cannot slip past a read of the first
             shouldThrow<DuplicateKeyException> { repository.create(deployment.id, adminPermissions()) }
 
             repository.markRunning(first.id).shouldBeTrue()
             repository.markFinished(first.id, 10, "abc").shouldBeTrue()
 
-            // once it is done the slot is free again
             repository.create(deployment.id, adminPermissions()).status.status shouldBe TakeoutStatus.created
         }
 
@@ -151,11 +142,9 @@ class TakeoutsRepositoryTest
             val (_, deployment) = deployment(modelTestbed)
             val takeout = repository.create(deployment.id, adminPermissions())
 
-            // still `created`, so there is nothing to finish yet
             repository.markFinished(takeout.id, 1, "abc").shouldBeFalse()
 
             repository.markRunning(takeout.id).shouldBeTrue()
-            // and only one runner can claim it
             repository.markRunning(takeout.id).shouldBeFalse()
 
             repository.markFinished(takeout.id, 42, "abc").shouldBeTrue()
@@ -201,11 +190,9 @@ class TakeoutsRepositoryTest
             val (fixture, deployment) = deployment(modelTestbed)
             val takeout = repository.create(deployment.id, adminPermissions())
 
-            // takeouts reference deployments, so a purge that missed them would fail here
             purgeRepository.purge(fixture.tenant.id)
 
             repository.list(adminPermissions()).shouldBeEmpty()
-            // the status rows go with the takeout: nothing keys them to a tenant afterwards
             entityStatusRepository.latest(takeout.id.uuid).shouldBeNull()
         }
     }

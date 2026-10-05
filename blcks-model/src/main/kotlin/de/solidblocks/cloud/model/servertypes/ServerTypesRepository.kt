@@ -17,12 +17,6 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * Server types are a global catalog rather than tenant-scoped, so a lookup ignores the
- * [ResourcePermissions] tenant conditions and every caller sees the same set. The permissions
- * parameter satisfies the [BaseNamedRepository] contract. Each server type belongs to a provider,
- * which is joined in and hydrated onto the entity.
- */
 @Repository
 class ServerTypesRepository(
     dsl: DSLContext,
@@ -84,8 +78,6 @@ class ServerTypesRepository(
             )
         }
 
-    // Server type names are unique only per provider (idx_server_types_provider_name), so a
-    // name-only lookup can match several providers; singleByName surfaces that as a clear error.
     override fun get(
         name: ServerTypeName,
         permissions: ResourcePermissions,

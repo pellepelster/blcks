@@ -129,11 +129,9 @@ class ServerTypesRepositoryTest
                     adminPermissions(),
                 )
 
-            // the name is unique per provider, not globally, so both rows persist
             a.id shouldNotBe b.id
             repository.list(adminPermissions()) shouldHaveSize 2
 
-            // a name-only lookup can no longer disambiguate the two providers' types
             shouldThrow<IllegalStateException> {
                 repository.get(ServerTypeName(name), adminPermissions())
             }

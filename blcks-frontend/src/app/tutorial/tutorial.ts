@@ -7,14 +7,8 @@ import { type MarkdownDocument, MarkdownDocuments } from '../shared/markdown/mar
 import { MarkdownView } from '../shared/markdown/markdown-view';
 import { RequestState } from '../shared/request-state/request-state';
 
-/** The markdown file of the tutorial, per locale: `public/content/tutorial/wuphf.<locale>.md`. */
 export const TUTORIAL_DOCUMENT = 'tutorial/wuphf';
 
-/**
- * The tutorial page: deploys the wuphf example application with a PostgreSQL database, step by
- * step. The text is a markdown file per locale (see {@link TUTORIAL_DOCUMENT}); a locale without a
- * file shows the English one. A locale switch loads the text again.
- */
 @Component({
   selector: 'blcks-tutorial',
   imports: [PageHeader, RequestState, MarkdownView],

@@ -16,9 +16,7 @@ const OPTION: ServiceLinkConfigurationOption = {
   readonly: false,
 };
 
-/** Stands in for the backend: the tenant's services and what a link to each exports. */
 class StubServices {
-  /** The paged shape the control reads, so the stub answers what the client answers. */
   listServices() {
     const items = [
       { id: 'app-1', name: 'shop', type: 'java-spring' },
@@ -80,7 +78,6 @@ class StubServices {
   }
 }
 
-/** Visual story for the service link control, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-service-link-select-stories',
   imports: [ServiceLinkSelect],

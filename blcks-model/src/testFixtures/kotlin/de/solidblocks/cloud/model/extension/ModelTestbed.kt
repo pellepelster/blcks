@@ -70,18 +70,6 @@ class ModelTestbed(
     val entityStatusRepository = applicationContext.getBean(EntityStatusRepository::class.java)
     val tenantPurgeRepository = applicationContext.getBean(TenantPurgeRepository::class.java)
 
-    /**
-     * Empties every table of the schema, leaving the liquibase changelog, which a context booting
-     * later in the same jvm reads to find the changelog applied.
-     *
-     * The tables come from the catalog and go in one `truncate`, like `mise run dev:data:restore`:
-     * one statement over all tables cannot trip over the foreign keys between them, so there is no
-     * deletion order to keep in step and no table a hand-kept list can miss.
-     *
-     * [BeforeSchemaCleanup] beans run first, so nothing this context started is still writing.
-     * `truncate` waits for its locks rather than failing, and [CLEANUP_LOCK_TIMEOUT] bounds that
-     * wait, so a writer that never stops surfaces as an error rather than a hung test run.
-     */
     fun cleanAllTables() {
         applicationContext.getBeansOfType(BeforeSchemaCleanup::class.java).values.forEach {
             it.beforeSchemaCleanup()
@@ -99,7 +87,6 @@ class ModelTestbed(
         }
     }
 
-    /** Every base table of the current schema that holds rows of a test, newest schema and all. */
     private fun tablesToWipe(dsl: DSLContext): List<String> =
         dsl
             .fetch(
@@ -124,7 +111,6 @@ class ModelTestbed(
         return TenantFixture(tenantsRepository.get(tenant.id, adminPermissions())!!, environment)
     }
 
-    /** [type] is what decides which resources the machines of this provider are made of. */
     fun providerFixture(
         type: String = "libvirt",
         description: String? = null,
@@ -153,11 +139,6 @@ class ModelTestbed(
             )
         }
 
-    /**
-     * A service with a server and the pair that ties the two together. [pinServer] false leaves the
-     * pair unpinned, the state of a service on shared infrastructure or one never deployed.
-     * [providerType] is where the server comes from, which decides what a deployment provisions.
-     */
     fun serviceFixture(
         pinServer: Boolean = true,
         providerType: String = "libvirt",
@@ -181,8 +162,6 @@ class ModelTestbed(
                 adminPermissions(),
             )
 
-        // The pair the deployments of this fixture target, pinned to its server the way the first
-        // deployment of a pair pins it. It is the scope the fixture's secrets are kept under.
         val serviceEnvironment =
             serviceEnvironmentsRepository.create(
                 service.id,
@@ -237,23 +216,13 @@ class ModelTestbed(
         val serverType: ServerTypeEntity,
         val environment: EnvironmentEntity,
         val server: EnvironmentServerEntity,
-        /** The service/environment pair, and so the scope the fixture's per-pair secrets belong to. */
         val serviceEnvironment: ServiceEnvironmentEntity,
-        /**
-         * The placement slot the fixture's machine fills, and so the scope its wireguard identity
-         * belongs to. Null when the fixture left the pair unplaced.
-         */
         val serviceEnvironmentServer: ServiceEnvironmentServerId?,
     )
 
     companion object {
-        /**
-         * The liquibase bookkeeping the wipe leaves alone: it describes the schema, and a context
-         * booting later in the same jvm reads it to find the changelog applied.
-         */
         private val LIQUIBASE_TABLES = setOf("databasechangelog", "databasechangeloglock")
 
-        /** How long the wipe waits for a writer to let go before it gives up and says so. */
         private const val CLEANUP_LOCK_TIMEOUT = "30s"
     }
 }

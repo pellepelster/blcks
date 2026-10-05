@@ -32,8 +32,6 @@ class AwsS3BucketProvisionerTest {
                 region,
             )
 
-        // registered with the harness before it exists, so a failing assertion below still
-        // leaves the bucket to be cleaned up rather than to be paid for
         val name = context.aws().trackBucket(testResourceName())
         val resource = AwsS3Bucket(name, region, labels = LABELS)
 
@@ -61,7 +59,6 @@ class AwsS3BucketProvisionerTest {
                 }
             }
 
-            // applying the existing bucket again changes nothing about it
             provisioner
                 .apply(resource, TEST_PROVISIONER_CONTEXT)
                 .shouldBeTypeOf<Success<AwsS3BucketRuntime>>()
@@ -69,13 +66,10 @@ class AwsS3BucketProvisionerTest {
                 provisioner.diff(resource, TEST_PROVISIONER_CONTEXT).diffData().status shouldBe ResourceDiffStatus.up_to_date
             }
 
-            // the tags the bucket was applied with are read back as they were written
             eventually {
                 provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT)?.labels shouldBe LABELS
             }
 
-            // a tag that is taken out of the declaration is taken off the bucket, and the diff
-            // says so before the apply does it
             val fewerLabels = AwsS3Bucket(name, region, labels = LABELS - EXTRA_LABEL_KEY)
             eventually {
                 assertSoftly(provisioner.diff(fewerLabels, TEST_PROVISIONER_CONTEXT).diffData()) {
@@ -98,13 +92,11 @@ class AwsS3BucketProvisionerTest {
                 provisioner.lookup(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe null
             }
 
-            // destroying a bucket that is already gone reports that it had nothing to do
             provisioner.destroy(resource.asLookup(), TEST_PROVISIONER_CONTEXT) shouldBe false
         }
     }
 
     companion object {
-        /** The key the test takes back out of the declaration to see the tag removed again. */
         private const val EXTRA_LABEL_KEY = "blcks.de/environment-name"
 
         private val LABELS =
@@ -114,11 +106,6 @@ class AwsS3BucketProvisionerTest {
             )
     }
 
-    /**
-     * Retries [block] until it holds. S3 answers inconsistently for a bucket it has just created or
-     * deleted, so an assertion that reads once fails on a correct bucket. The last attempt runs
-     * outside the retry, so a failure surfaces as the assertion error rather than a timeout.
-     */
     private suspend fun eventually(block: suspend () -> Unit) {
         DEFAULT_WAIT.waitForConsecutive { runCatching { block() }.getOrNull() } ?: block()
     }

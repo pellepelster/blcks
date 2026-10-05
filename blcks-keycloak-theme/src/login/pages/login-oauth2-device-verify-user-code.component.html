@@ -12,10 +12,6 @@
     (submit)="isSubmitButtonDisabled.set(true)"
 >
     <div class="mb-3">
-        <!--
-            The ids are keycloak's own, so anything that drove the default page - a test, or a
-            person's muscle memory for the markup - still finds the field and the form here.
-        -->
         <label for="device-user-code" class="form-label">
             {{ i18n.msgStr('verifyOAuth2DeviceUserCode') }}
         </label>

@@ -18,7 +18,6 @@ export class Home {
   protected readonly t = this.translations.messages;
   private readonly whoami = inject(Whoami);
 
-  /** `Account <tenant>` once whoami answers, the plain fallback before. */
   protected readonly title = computed(() => {
     const tenant = this.whoami.tenant();
     return tenant

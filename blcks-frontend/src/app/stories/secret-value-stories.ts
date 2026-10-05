@@ -2,7 +2,6 @@ import { Component } from '@angular/core';
 
 import { SecretValue } from '../shared';
 
-/** Visual story for the shared secret value, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-secret-value-stories',
   imports: [SecretValue],

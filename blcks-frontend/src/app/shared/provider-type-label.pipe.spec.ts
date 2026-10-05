@@ -27,19 +27,16 @@ describe('ProviderTypeLabelPipe', () => {
     expect(pipe().transform('libvirt')).toBe('libvirt');
   });
 
-  /** A provider the catalog has not learned yet shows its id rather than nothing at all. */
   it('leaves an unknown provider type as it arrived', () => {
     expect(pipe().transform('scaleway')).toBe('scaleway');
   });
 
-  /** The names are the providers' own, so the German catalog says the same words. */
   it('says the same names in every locale it is asked in', () => {
     translations().setLocale('de');
 
     expect(pipe().transform('hetzner-cloud')).toBe('Hetzner Cloud');
   });
 
-  // impure like the other label pipes: a pure one would memoize the previous locale's word
   it('re-renders in the host view when the locale changes', () => {
     const fixture = TestBed.createComponent(LabelHost);
     fixture.detectChanges();

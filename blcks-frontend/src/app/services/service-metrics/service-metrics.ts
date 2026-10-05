@@ -6,15 +6,6 @@ import {
   MetricsSource,
 } from '../../deployments/deployment-metrics/deployment-metrics';
 
-/**
- * The "Metrics" tab a service type's view hosts: what the server running the service reports, read
- * from the deployment it runs as. The readings are the host's, so this is the same chart set and
- * the same {@link DeploymentMetrics} the deployment's own page shows, reached here because the
- * question is about the service.
- *
- * All this adds is the route's service, and it offers the environment as a choice, because a
- * service can run in several at once.
- */
 @Component({
   selector: 'blcks-service-metrics',
   imports: [DeploymentMetrics],

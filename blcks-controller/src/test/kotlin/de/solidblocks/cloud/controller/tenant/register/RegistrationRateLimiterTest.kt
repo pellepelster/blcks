@@ -8,7 +8,6 @@ import io.kotest.matchers.comparables.shouldBeGreaterThan
 import org.junit.jupiter.api.Test
 import java.time.Duration
 
-/** Each of the three counts a different abuse, so each is refused on its own. */
 class RegistrationRateLimiterTest {
     private fun limiter(
         register: Int = 100,
@@ -37,7 +36,6 @@ class RegistrationRateLimiterTest {
             limiter.checkRegister("198.51.100.7", "three@example.com")
         }.retryAfter shouldBeGreaterThan Duration.ZERO
 
-        // another caller is not held back by the first one
         shouldNotThrowAny { limiter.checkRegister("198.51.100.8", "four@example.com") }
     }
 

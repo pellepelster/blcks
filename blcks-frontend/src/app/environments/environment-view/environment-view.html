@@ -1,6 +1,4 @@
 <div class="page page-full pb-0">
-  <!-- the header and the tabs render whatever the read answered, so a reader whose environment
-       did not load can still leave through the tabs; only the summary waits for it (FRONTEND.md) -->
   <blcks-page-header
     [title]="title()"
     [subtitle]="t().environments.view.subtitle"
@@ -24,7 +22,6 @@
     }
   </blcks-request-state>
 
-  <!-- the tabs match the child routes in environments.routes.ts -->
   <blcks-tab-nav [tabs]="tabs" />
 </div>
 

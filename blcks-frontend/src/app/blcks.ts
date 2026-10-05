@@ -17,14 +17,9 @@ import { isWelcomeClosedForLogin, isWelcomeDismissed } from './welcome/welcome-s
 export class App {
   protected readonly auth = inject(Auth);
 
-  /**
-   * The welcome dialog, imported only for a signed-in reader who will see it, so the dialog and
-   * its markdown parser stay out of the initial bundle for everyone else.
-   */
   protected readonly welcome = signal<Type<unknown> | undefined>(undefined);
 
   constructor() {
-    // after the first render, so the chat does not hold up the page; on every page, signed in or not
     const chat = inject(ChatWidget);
     afterNextRender(() => chat.load());
 

@@ -25,7 +25,6 @@ class AnsibleWireguardTest {
         ssh(vm, "sudo wg show blcks listen-port") shouldBe "51820"
         ssh(vm, "ip -4 -brief address show blcks") shouldContain "10.190.0.1/16"
         ssh(vm, "sudo wg show blcks peers") shouldBe LAPTOP.publicKey
-        // the key is the machine's identity, so nothing but root may read it
         ssh(vm, "sudo stat -c %a /etc/wireguard/blcks.conf") shouldBe "600"
     }
 
@@ -39,10 +38,6 @@ class AnsibleWireguardTest {
         ssh(vm, "systemctl is-active wg-quick@blcks") shouldBe "active"
     }
 
-    /**
-     * The point of applying with `wg syncconf` rather than restarting: adding a device must not
-     * take the interface down, because everyone else connected through it would be dropped.
-     */
     @Test
     fun `adding a peer does not restart the interface`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM()
@@ -104,13 +99,9 @@ class AnsibleWireguardTest {
 
     @Test
     fun `two machines are reached at the same address without colliding`(testbed: LibVirtVmTestbed) {
-        // Every machine is 10.190.0.1 in its own tunnel. That is only safe because a device runs
-        // each tunnel in a network stack of its own, and this pins the property the CLI relies on.
         val first = testbed.createVM()
         val second = testbed.createVM()
 
-        // Each machine has a key of its own, which is what a device is told to expect and how it
-        // tells the machine it dialed from anything else answering on that address.
         apply(first, listOf(LAPTOP), privateKey = SERVER_PRIVATE_KEY)
         apply(second, listOf(LAPTOP), privateKey = OTHER_SERVER_PRIVATE_KEY)
 
@@ -119,7 +110,6 @@ class AnsibleWireguardTest {
         publicKey(first) shouldNotBe publicKey(second)
     }
 
-    /** When the unit last came up, in monotonic time: unchanged means it was never restarted. */
     private fun activeSince(vm: LibvirtWrapper.LibVirtVm) =
         ssh(vm, "systemctl show --property=ActiveEnterTimestampMonotonic --value wg-quick@blcks")
 

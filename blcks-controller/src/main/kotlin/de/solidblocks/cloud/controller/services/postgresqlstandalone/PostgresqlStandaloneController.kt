@@ -60,11 +60,6 @@ import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
-/**
- * The postgresql-standalone endpoints, beside the other service types under `/services`. An update
- * may change what is inside the instance, its databases and their users; the name and the major
- * version are chosen on create. A service is deleted through the generic services endpoint.
- */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class PostgresqlStandaloneController(
@@ -97,8 +92,6 @@ class PostgresqlStandaloneController(
         @RequestParam(required = false) pageSize: Int? = null,
     ): PagedResponse<PostgresqlStandaloneListResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row; the endpoints are read by
-        // [get] alone
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
@@ -110,18 +103,12 @@ class PostgresqlStandaloneController(
                 type = PostgresqlStandaloneService.TYPE,
             ).toPagedResponse {
                 it.toListResponse(
-                    // the version is configuration, which the entity does not carry
                     version = PostgresqlStandaloneServiceConfig.from(serviceService.getConfiguration(it.id, permissions).orEmpty()).version,
                     environmentStatus = environments[it.id.uuid.toString()].orEmpty(),
                 )
             }
     }
 
-    /**
-     * The service, with its configuration at [version], or the newest when it is left out. Only the
-     * stored configuration is versioned; name, status, health and the server it is reached at
-     * describe the service now (see `ServiceService.getConfiguration`).
-     */
     @Operation(operationId = "getPostgresqlStandaloneService")
     @GetMapping(value = ["/services/postgresql-standalone/{id}"])
     fun get(
@@ -134,8 +121,6 @@ class PostgresqlStandaloneController(
             serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // a version that was never written reads as null; the newest read cannot, since a
-        // service is born at version 0 with a document
         val configuration =
             serviceService.getConfiguration(service.id, permissions, version)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -143,15 +128,6 @@ class PostgresqlStandaloneController(
         return service.response(configuration, permissions)
     }
 
-    /**
-     * The passwords of the service, one entry per environment it runs in. The only read that
-     * decrypts them, so a reader of the service itself never receives a secret. [environment]
-     * narrows the answer to that environment; one the service does not run in answers nothing.
-     *
-     * The passwords are the ones each deployment rolled out with, which is what the instance answers
-     * to - not whichever generation is active. The databases are those of the newest configuration.
-     * An instance whose secret went missing reads as an empty password rather than failing the read.
-     */
     @Operation(operationId = "getPostgresqlStandaloneCredentials")
     @GetMapping(value = ["/services/postgresql-standalone/{id}/credentials"])
     @ApiResponses(
@@ -202,20 +178,6 @@ class PostgresqlStandaloneController(
             }.sortedBy { it.environmentName }
     }
 
-    /**
-     * What the pgBackRest repository of the service holds, one entry per environment it runs in.
-     * Read on the servers when the request is made, because only the repository knows which backups
-     * there are (see [PgbackrestInfo]).
-     *
-     * An environment whose server cannot be reached gets an entry saying so rather than failing the
-     * request, so the environments that answered are still shown. What went wrong stays in the log
-     * of [PgbackrestInfo]. A service deployed nowhere has no repository and the list is empty.
-     *
-     * An environment whose first rollout is not complete reads as an empty repository, whatever the
-     * read came to: until the roles are applied there is nothing on the machine to answer, and a
-     * rollout in progress is not a fault of the backups. [EntityStatusService.wasEver] is the same
-     * gate `DeploymentHealthCheckJob` skips its fires on; see `PgbackrestReadResult.toBackupsResponse`.
-     */
     @Operation(operationId = "listPostgresqlStandaloneBackups")
     @GetMapping(value = ["/services/postgresql-standalone/{id}/backups"])
     fun backups(
@@ -237,13 +199,8 @@ class PostgresqlStandaloneController(
             serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // The deployments are cut to the page before the instances are asked, because each row is
-        // an ssh call to pgBackRest: reading them all and keeping a few would pay for every
-        // environment to answer one.
         val deployments = deploymentService.listActiveByEnvironmentName(service.id, permissions)
 
-        // Read once for the page: the window is a service setting, so every row of every
-        // environment answers with the same number.
         val recoveryWindowDays =
             PostgresqlStandaloneServiceConfig
                 .from(serviceService.getConfiguration(service.id, permissions).orEmpty())
@@ -265,17 +222,6 @@ class PostgresqlStandaloneController(
             }
     }
 
-    /**
-     * The backups of one environment's repository, newest first.
-     *
-     * Their own page, because the summary above answers one entry per environment and a repository
-     * holds hundreds of backups in a recovery window: a daily full backup with hourly incrementals
-     * leaves one per hour of the window.
-     *
-     * The whole repository is read at once and kept (see [PgbackrestInfo.read]), so the page is cut
-     * from what was read rather than asked of the server: every page after the first is free, and
-     * the ssh session a page costs is the one the first page paid for.
-     */
     @Operation(operationId = "listPostgresqlStandaloneEnvironmentBackups")
     @GetMapping(value = ["/services/postgresql-standalone/{id}/backups/{environmentId}"])
     fun environmentBackups(
@@ -296,21 +242,12 @@ class PostgresqlStandaloneController(
         val deployment = backupsDeployment(principal, id, environmentId)
         val read = pgbackrestInfo.read(deployment)
 
-        // Anything but a repository that answered holds no backups: which of them is a fault, and
-        // which is an instance still being deployed, is what the summary above says.
         val backups =
             (read as? PgbackrestReadResult.Repository)?.stanza?.backupsNewestFirst().orEmpty()
 
         return Page.of(backups, Paging.page(page), Paging.pageSize(pageSize)).toPagedResponse { it }
     }
 
-    /**
-     * Reads the repository of one environment again, rather than answering from what was kept.
-     *
-     * A backup that was taken a moment ago would otherwise show up only once the entry expires, and
-     * a reader who just took one has no other way to hurry it. Answers the summary entry as it
-     * stands afterwards.
-     */
     @Operation(operationId = "refreshPostgresqlStandaloneEnvironmentBackups")
     @PostMapping(value = ["/services/postgresql-standalone/{id}/backups/{environmentId}/refresh"])
     fun refreshEnvironmentBackups(
@@ -340,12 +277,6 @@ class PostgresqlStandaloneController(
         )
     }
 
-    /**
-     * The active deployment of [id] in [environmentId], or a 404.
-     *
-     * A 404 for an environment the service does not run in as much as for a service that is not a
-     * postgresql-standalone one: neither is a repository this tenant can read.
-     */
     private fun backupsDeployment(
         principal: SolidblocksJwtPrincipal,
         id: UUID,
@@ -377,8 +308,6 @@ class PostgresqlStandaloneController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreatePostgresqlStandaloneRequest,
     ): PostgresqlStandaloneResponse {
-        // the version is the one attribute the create wizard asks for; left out, the manager
-        // seeds the newest supported one
         val configuration =
             request.version?.let { mapOf(PostgresqlStandaloneServiceConfig.VERSION to "$it") } ?: emptyMap()
 
@@ -406,8 +335,6 @@ class PostgresqlStandaloneController(
         serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PostgresqlStandaloneService.TYPE }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // only what was posted reaches the update, which merges it over the stored configuration;
-        // the manager is what holds the two lists to each other
         val configuration =
             buildMap<String, Any> {
                 request.databases?.let { databases ->
@@ -424,7 +351,6 @@ class PostgresqlStandaloneController(
                     )
                 }
 
-                // as a string, which is how the editor writes a number and how the document keeps it
                 request.backupRetentionDays?.let {
                     put(PostgresqlStandaloneServiceConfig.BACKUP_RETENTION_DAYS, "$it")
                 }
@@ -437,17 +363,13 @@ class PostgresqlStandaloneController(
         return updated.withConfiguration(permissions)
     }
 
-    /** Reads the newest stored configuration, which the conversion cannot do for itself. */
     private fun ServiceEntity.withConfiguration(permissions: ResourcePermissions): PostgresqlStandaloneResponse =
         response(serviceService.getConfiguration(id, permissions).orEmpty(), permissions)
 
-    /** The single-service response. It decrypts nothing: the passwords are read by [credentials] alone. */
     private fun ServiceEntity.response(
         configuration: Map<String, Any>,
         permissions: ResourcePermissions,
     ): PostgresqlStandaloneResponse {
-        // every environment the service runs in: each is a machine of its own, reached at its own
-        // address, and the console lets the reader pick between them
         val deployments = deploymentService.listActive(id, permissions)
 
         val config = PostgresqlStandaloneServiceConfig.from(configuration)
@@ -457,8 +379,6 @@ class PostgresqlStandaloneController(
             backupRetentionDays = config.backupRetentionDays,
             port = PostgresqlStandaloneService.PORT,
             superuser = PostgresqlStandaloneService.SUPERUSER,
-            // what the service is configured to hold; the passwords go with each environment's
-            // own cluster and are read by [credentials] alone
             databases =
                 config.databases.map { database ->
                     PostgresqlDatabaseResponse(
@@ -477,8 +397,6 @@ class PostgresqlStandaloneController(
                                     .toString(),
                             environmentName = deployment.environment.name.name,
                             deployment = deployment.id.uuid.toString(),
-                            // the private address where there is one, as a link hands it over;
-                            // null while the machine has not reported an address back yet
                             host =
                                 deployment.server?.let {
                                     serverService.get(it.id, permissions)?.server?.let(PostgresqlStandaloneService::reachedAt)

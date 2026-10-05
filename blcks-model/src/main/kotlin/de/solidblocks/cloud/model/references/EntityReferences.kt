@@ -37,14 +37,6 @@ import de.solidblocks.cloud.model.services.ServiceStatus
 import de.solidblocks.cloud.model.status.HasEntityStatus
 import de.solidblocks.cloud.model.tenants.TenantStatus
 
-/**
- * What an entity carries instead of another whole entity: enough to name it and look it up, and
- * nothing that could go stale.
- *
- * The three bases are sealed, so a reference is always one of the named ones below rather than an
- * anonymous one. That lets each implement [logText] with its own kind, the word its entity uses,
- * and it is why they share one package.
- */
 sealed class NamedResourceEntityReference<ID : EntityId, RESOURCE : EntityResourceId, NAME : EntityName>(
     override val id: ID,
     override val resourceId: RESOURCE,
@@ -71,13 +63,11 @@ class TenantEntityReference(
     id: TenantId,
     resourceId: TenantResourceId,
     name: TenantName,
-    /** The tenant's account at the log store; set on create like the resource id. */
     val logsAccountId: LogsAccountId,
 ) : NamedResourceEntityReference<TenantId, TenantResourceId, TenantName>(id, resourceId, name),
     HasEntityStatus<TenantStatus> {
     override val statusType get() = TenantStatus::class
 
-    /** "account": the word a tenant reads for itself. */
     override fun logText() = "account '${name.name}'"
 }
 
@@ -95,7 +85,6 @@ class EnvironmentEntityReference(
     resourceId: EnvironmentResourceId,
     name: EnvironmentName,
     val tenant: TenantEntityReference,
-    /** The environment's project at the log store, beside its tenant's account. */
     val logsProjectId: LogsProjectId,
 ) : NamedResourceEntityReference<EnvironmentId, EnvironmentResourceId, EnvironmentName>(id, resourceId, name),
     HasEntityStatus<EnvironmentStatus> {
@@ -140,7 +129,6 @@ class DomainEntityReference(
     override fun logText() = "domain '${name.name}'"
 }
 
-/** The deployments table has no name column, so a deployment is addressed by its resource id. */
 class DeploymentEntityReference(
     id: DeploymentId,
     resourceId: DeploymentResourceId,

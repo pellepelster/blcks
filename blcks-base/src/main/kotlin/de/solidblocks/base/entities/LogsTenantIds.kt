@@ -1,10 +1,5 @@
 package de.solidblocks.base.entities
 
-/**
- * The ids a tenant and an environment are known by at the log store, whose tenants are pairs of
- * unsigned 32 bit integers. Assigned from a sequence starting at 1: `0` is the root tenant the
- * platform's own writers use, and no tenant may ever be given it.
- */
 open class LogsTenantId(
     val value: Long,
 ) {

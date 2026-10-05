@@ -1,6 +1,4 @@
 <div class="page page-full pb-0">
-  <!-- the header and the tabs render whatever the read answered, so a reader whose server did not
-       load can still leave through the tabs; only the summary waits for it (FRONTEND.md) -->
   <blcks-page-header
     [title]="title()"
     [subtitle]="t().servers.view.subtitle"
@@ -19,7 +17,6 @@
         [statusTone]="s.statusTone"
         [health]="s.health"
       >
-        <!-- optional in the response, and a dash is what the console writes for a missing value -->
         <blcks-overview-field
           [label]="t().common.column.environment"
           [value]="s.environment ?? '-'"
@@ -39,7 +36,6 @@
     }
   </blcks-request-state>
 
-  <!-- the tabs match the child routes in servers.routes.ts -->
   <blcks-tab-nav [tabs]="tabs" />
 </div>
 

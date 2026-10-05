@@ -35,7 +35,6 @@ class HetznerApiCacheTest {
     private val serverActionDone =
         """{"action":{"command":"x","id":1,"progress":100,"resources":[{"id":1,"type":"server"}],"started":"now","status":"success"}}"""
 
-    /** Answers every request with [body] and [status], counting the requests it saw. */
     private fun engine(
         body: String = """{"name":"a"}""",
         status: HttpStatusCode = HttpStatusCode.OK,
@@ -288,7 +287,6 @@ class HetznerApiCacheTest {
         runBlocking {
             var now = 0L
             val engine = engine()
-            // loads on this event loop: on IO, caffeine may stamp the write time after the clock moved
             val loadContext = coroutineContext[ContinuationInterceptor]!!
             val api = api(engine, HetznerApiCache(Duration.ofSeconds(60), Ticker { now }, loadContext))
 

@@ -28,14 +28,12 @@ class PrimaryIpIpFilter(
     ip: String,
 ) : PrimaryIpFilter("ip", ip)
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class PrimaryIpType {
     ipv4,
     ipv6,
 }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class PrimaryIpAssigneeType {
     server,

@@ -58,7 +58,6 @@ describe('PageHeader', () => {
     fixture.componentRef.instance.help.set(help);
     fixture.detectChanges();
 
-    // a header that follows declared before this one was destroyed
     const next: HelpText = { summary: 'the next thing' };
     context.view.set(next);
     fixture.componentRef.instance.shown.set(false);

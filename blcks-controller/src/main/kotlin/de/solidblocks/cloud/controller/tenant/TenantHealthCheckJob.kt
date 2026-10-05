@@ -12,11 +12,6 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/**
- * Health check for tenants, reporting healthy unconditionally - a tenant has no endpoint of its
- * own to probe. It exists so the console shows a health, rather than the `unknown` an entity
- * without any health row keeps forever. See [TenantDiffJob] for the same reasoning on status.
- */
 @Component
 class TenantHealthCheckJob(
     applicationContext: ApplicationContext,
@@ -33,7 +28,6 @@ class TenantHealthCheckJob(
         jobData: JobDataMap,
     ): HealthStatus = HealthStatus.healthy
 
-    /** A tenant is the root of the entity tree, so this check has nothing to wait for. */
     override fun parentEntity(entity: TenantEntity): ParentStatusReference<*>? = null
 
     override fun entityId(uuid: UUID) = TenantId(uuid)

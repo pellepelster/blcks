@@ -17,12 +17,6 @@ import { LOGIN_I18N } from '@keycloakify/angular/login/tokens/i18n';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
-/**
- * Bootstrap-styled override of the `login-reset-password.ftl` page. Mirrors the
- * data flow of Keycloakify's default reset-password component (header/info
- * `ng-template`s consumed by the template, posting the username/email to
- * `url.loginAction`) but renders the form with Bootstrap markup.
- */
 @Component({
     selector: 'kc-login-reset-password',
     templateUrl: 'login-reset-password.component.html',

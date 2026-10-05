@@ -2,11 +2,6 @@ import { Component, inject, input } from '@angular/core';
 
 import { Translations } from '../../i18n';
 
-/**
- * The Solidblocks logo with the product name under it, as the login page shows them. The landing
- * page and the not-found page stand on it; a page whose title is something else keeps the name
- * out of the outline with [heading] false.
- */
 @Component({
   selector: 'blcks-brand',
   template: `
@@ -25,7 +20,6 @@ import { Translations } from '../../i18n';
       gap: 1rem;
     }
 
-    /* pixel art: scaled without smoothing, as on the maintenance page */
     .brand-logo {
       width: 97px;
       height: auto;
@@ -42,6 +36,5 @@ import { Translations } from '../../i18n';
 export class Brand {
   protected readonly t = inject(Translations).messages;
 
-  /** Whether the name is the page's h1, as on the landing page. */
   readonly heading = input(true);
 }

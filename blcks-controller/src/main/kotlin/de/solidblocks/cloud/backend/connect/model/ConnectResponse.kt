@@ -5,24 +5,17 @@ import de.solidblocks.cloud.backend.connect.ConnectInfo
 import de.solidblocks.cloud.controller.service.model.ServiceConnectPort
 import de.solidblocks.cloud.model.connect.ConnectDeviceEntity
 
-/** What a device sends to reach a service. Only the public half of its key ever leaves the device. */
 data class ConnectRequest(
     val publicKey: String,
     val deviceName: String,
-    /** Only needed when the service runs in more than one environment. */
     val environment: String? = null,
 )
 
-/** Where a machine's wireguard listens, over udp. */
 data class ConnectEndpointResponse(
     val host: String,
     val port: Int,
 )
 
-/**
- * One port the service exports, as its service manager named it. Advisory: a tunnel reaches the
- * machine, so this says what is worth connecting to rather than what a device is held to.
- */
 data class ConnectPortResponse(
     val name: String,
     val port: Int,
@@ -31,7 +24,6 @@ data class ConnectPortResponse(
 )
 
 data class ConnectResponse(
-    /** `ready` when the tunnel can be opened, `pending` while the device is being installed. */
     val status: String,
     val server: String,
     val environment: String,
@@ -59,20 +51,14 @@ data class ConnectDeviceResponse(
     val lastSeen: String?,
 )
 
-/** One environment the service is deployed in, as the connect page offers it. */
 data class ConnectEnvironmentResponse(
     val id: String,
     val name: String,
 )
 
-/**
- * What the console shows on a service's connect page: the command's ingredients, rather than a
- * tunnel. Nothing here enrols anything.
- */
 data class ConnectInfoResponse(
     val serviceName: String,
     val serviceType: String,
-    /** False when the service type exports nothing, so there is no tunnel worth opening. */
     val connectable: Boolean,
     val ports: List<ConnectPortResponse>,
     val environments: List<ConnectEnvironmentResponse>,

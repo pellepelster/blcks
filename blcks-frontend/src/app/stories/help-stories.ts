@@ -12,7 +12,6 @@ interface HelpRow {
   help: HelpText;
 }
 
-/** The shape every entity view's catalog block shares: its own help and one entry per tab. */
 interface ViewHelp {
   help: HelpText;
   tabHelp: Record<string, HelpText>;
@@ -28,14 +27,6 @@ function viewRows(feature: string, view: ViewHelp): HelpRow[] {
   ];
 }
 
-/**
- * Visual story page for the help system: a live page header whose `?` opens the real drawer
- * in the shell, a field with an explanation behind its own `?`, and every help text of the
- * catalog side by side with its key, so the copy is reviewed as one set in both locales.
- *
- * The story declares a tab's help itself, the way `blcks-tab-nav` does for a view, so the
- * drawer shows both sections.
- */
 @Component({
   selector: 'blcks-help-stories',
   imports: [PageHeader, LocaleSwitcher, Input, ReactiveFormsModule, MarkdownText],
@@ -123,7 +114,6 @@ export class HelpStories {
   });
 
   constructor() {
-    // the section a tab bar would declare, so the drawer shows both parts
     this.context.tab.set({
       label: this.t().common.tab.logs,
       help: this.t().services.view.tabHelp.logs,

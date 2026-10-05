@@ -9,26 +9,14 @@ import de.solidblocks.cloud.model.references.TenantEntityReference
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import java.time.Instant
 
-/**
- * One machine a tenant reaches its services from, as a wireguard peer.
- *
- * The device generates its own key pair and sends only [publicKey], so nothing stored here opens a
- * tunnel. The controller never hands a device a key: two machines sharing one would fight over the
- * endpoint the server records for that peer.
- *
- * A device belongs to a tenant and nothing smaller, because it is a peer on every server it has.
- */
 data class ConnectDeviceEntity(
     override val id: ConnectDeviceId,
     override val resourceId: ConnectDeviceResourceId,
     override val name: ConnectDeviceName,
     val tenant: TenantEntityReference,
-    /** base64 curve25519, the spelling wireguard itself uses. */
     val publicKey: String,
-    /** This device's address inside the tunnel, allocated once and kept. */
     val address: String,
     val created: Instant,
-    /** When the device last asked to connect, or null if it never has since it was enrolled. */
     val lastSeen: Instant?,
 ) : NamedResourceEntity<ConnectDeviceId, ConnectDeviceResourceId, ConnectDeviceName> {
     override fun logText() = "connect device '${name.name}'"

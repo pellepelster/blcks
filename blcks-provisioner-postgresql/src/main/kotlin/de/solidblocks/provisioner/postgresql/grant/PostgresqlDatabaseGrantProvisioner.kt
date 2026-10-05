@@ -25,7 +25,6 @@ class PostgresqlDatabaseGrantProvisioner(
 ) : BasePostgresqlProvisioner(connections),
     ResourceLookupProvider<PostgresqlDatabaseGrantLookup, PostgresqlDatabaseGrantRuntime>,
     ResourceProvisioner<PostgresqlDatabaseGrant, PostgresqlDatabaseGrantRuntime, PostgresqlDatabaseGrantLookup> {
-    /** Admin implies full read and write access, so that is what the applied grant is compared against. */
     override suspend fun diff(
         resource: PostgresqlDatabaseGrant,
         context: ProvisionerDiffContext,
@@ -52,13 +51,6 @@ class PostgresqlDatabaseGrantProvisioner(
         )
     }
 
-    /**
-     * Resets every privilege the role holds and grants the configured ones back, so a permission
-     * taken out of the configuration is really taken away.
-     *
-     * Each set is granted twice: once on what the database holds now, and once as a default
-     * privilege of the owner, which covers the tables it creates afterwards.
-     */
     override suspend fun apply(
         resource: PostgresqlDatabaseGrant,
         context: ProvisionerApplyContext,
@@ -157,14 +149,6 @@ private fun changed(
     ResourceDiffItem(name, changed = true, expectedValue = expected, actualValue = actual)
 }
 
-/**
- * What the role is granted in the database this connection is on, or null when it has no grant: a
- * role that does not exist, or one never given `CONNECT`.
- *
- * Only privileges granted to the role by name are read. The `has_*_privilege` functions also report
- * what the role inherits through `PUBLIC`, and a flag true for a grant nobody made would never
- * converge with the configuration.
- */
 private fun Connection.grant(
     user: String,
     database: String,

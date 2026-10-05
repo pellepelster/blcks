@@ -38,7 +38,6 @@ describe('time window', () => {
     expect(barSegments({ start: '06:00', end: '06:00' })).toEqual([]);
   });
 
-  // the length is what the limits are about, so moving the start keeps it
   it('moves the end with the start', () => {
     expect(moveStart({ start: '22:00', end: '02:00' }, '23:30')).toEqual({
       start: '23:30',

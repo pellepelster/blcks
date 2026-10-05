@@ -21,10 +21,6 @@ import de.solidblocks.provisioner.hetzner.cloud.server.HetznerServerProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.ssh.HetznerSSHKeyProvisioner
 import de.solidblocks.provisioner.hetzner.cloud.volume.HetznerVolumeProvisioner
 
-/**
- * A [Provisioner] whose registry holds provisioners built for one run - close it when the run is
- * done, so the clients those provisioners share are released.
- */
 class ScopedProvisioner(
     registry: ProvisionersRegistry,
     private val closeables: List<AutoCloseable>,
@@ -34,23 +30,12 @@ class ScopedProvisioner(
     override fun close() = closeables.forEach { it.close() }
 }
 
-/**
- * Builds the [Provisioner] a job works with. The provisioners registered as beans are always there;
- * the ones whose construction needs a secret, such as a hetzner api token, are built per run from
- * the [ProviderCredentials] the job resolved. The token belongs to the entity's provider, so only
- * the job knows it.
- */
 class ProvisionerFactory(
     private val lookupProviders: List<ResourceLookupProvider<*, *>>,
     private val provisioners: List<ResourceProvisioner<*, *, *>>,
     private val ansibleEventsUrl: String,
-    /** Whether the deployment's previous run went through (null: never ran); asked per build. */
     private val lastRunSuccessful: (DeploymentResourceId) -> Boolean? = { null },
 ) {
-    /**
-     * The provisioner for one run. [ansibleTarget] is what the ansible provisioner reports under.
-     * The run id is minted here, because one call is one run: a second call gets a second id.
-     */
     fun provisioner(
         credentials: List<ProviderCredentials> = emptyList(),
         ansibleTarget: AnsibleTarget? = null,
@@ -60,10 +45,6 @@ class ProvisionerFactory(
         val credentialedLookupProviders = apis.flatMap { it.lookupProviders }
         val credentialedProvisioners = apis.flatMap { it.provisioners }
 
-        // Resolved when the provisioner is built, which is immediately before it diffs: the
-        // previous run cannot change in between, because runs of one deployment never overlap.
-        // Both travel to the ansible provisioner as run attributes on the contexts; without a
-        // target neither is present, and the provisioner falls back to its untracked behaviour.
         val attributes =
             runAttributes +
                 ansibleTarget
@@ -114,7 +95,6 @@ class ProvisionerFactory(
             }
 
             is ProviderCredentials.HetznerCloud -> {
-                // one api for the whole set: the client it holds is what close() releases
                 val api = HetznerApi(credentials.apiToken)
                 CredentialedApi(
                     api,

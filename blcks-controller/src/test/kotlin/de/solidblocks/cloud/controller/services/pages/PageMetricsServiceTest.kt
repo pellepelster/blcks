@@ -39,9 +39,6 @@ class PageMetricsServiceTest {
     private lateinit var server: HttpServer
     private lateinit var service: PageMetricsService
 
-    // metrics asks the same endpoint twice - once grouped by status for the charts, once
-    // by user agent for the clients - so the requests are told apart by what they ask
-    // for rather than by where they go
     private val requestBodies = mutableListOf<String>()
     private var responseBody = emptyResult()
     private var userAgentResponseBody = emptyResult()
@@ -72,7 +69,6 @@ class PageMetricsServiceTest {
         name: String,
         asking: String = STATUS_QUERY,
     ) = requestBodies
-        // the most recent match: a test that calls metrics twice asserts on the last
         .lastOrNull { asking in it }
         .shouldNotBeNull()
         .split("&")
@@ -99,7 +95,6 @@ class PageMetricsServiceTest {
             "| stats by (status) count() requests, sum(size) bytes"
     }
 
-    /** The clients are a second query, and it reads the same records as the charts. */
     @Test
     fun `the client query is narrowed to the same environment`() {
         service.metrics(page(), MetricsRange.LAST_24_HOURS, EnvironmentResourceId("environmen1"), NOW)
@@ -114,7 +109,6 @@ class PageMetricsServiceTest {
     fun `metrics buckets the last 24 hours hourly with an exclusive end`() {
         val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
-        // 09:30 falls in the 09:00 bucket, which is the last one; 23 hourly buckets precede it
         metrics.start shouldBe Instant.parse("2026-08-10T10:00:00Z")
         metrics.end shouldBe Instant.parse("2026-08-11T10:00:00Z")
         metrics.bucketStarts shouldHaveSize 24
@@ -133,7 +127,6 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics fills the buckets the log store omitted with zeros`() {
-        // only two of the 24 hourly buckets carry records
         responseBody = result("200" to listOf(BUCKET_A to 5, BUCKET_B to 3))
 
         val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
@@ -162,7 +155,6 @@ class PageMetricsServiceTest {
         totals[StatusClass.REDIRECT] shouldBe 4
         totals[StatusClass.CLIENT_ERROR] shouldBe 3
         totals[StatusClass.SERVER_ERROR] shouldBe 1
-        // the exact codes survive for the tooltip
         metrics.statusCodeSeries.map { it.status } shouldBe listOf("200", "204", "301", "404", "502")
     }
 
@@ -201,7 +193,6 @@ class PageMetricsServiceTest {
     fun `metrics reports an empty window rather than a gap when nothing was served`() {
         val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
-        // all four classes are present so nothing downstream has to invent a series
         metrics.classSeries shouldHaveSize 4
         metrics.classSeries.forEach { it.values shouldBe List(24) { 0L } }
         metrics.statusCodeSeries.shouldBeEmpty()
@@ -220,7 +211,6 @@ class PageMetricsServiceTest {
         val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
         metrics.bytesValues shouldHaveSize 24
-        // one column carries the sum over both codes, the rest are zero-filled
         metrics.bytesValues.filter { it > 0 } shouldBe listOf(2560L)
         metrics.totalBytes shouldBe 2560
     }
@@ -236,8 +226,6 @@ class PageMetricsServiceTest {
         val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
         val requests = metrics.classSeries.single { it.statusClass == StatusClass.SUCCESS }.values
 
-        // the window starts at 10:00Z, so BUCKET_A (14:00Z) is column 4 and BUCKET_B
-        // (09:00Z next day) is the last one; the two aggregations do not shift each other
         requests.indexOfFirst { it > 0 } shouldBe 4
         metrics.bytesValues.indexOfFirst { it > 0 } shouldBe 23
         metrics.totalBytes shouldBe 900
@@ -253,7 +241,6 @@ class PageMetricsServiceTest {
 
         val metrics = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW)
 
-        // the same guard as the request counts, so the two totals describe one set of records
         metrics.totalBytes shouldBe 100
     }
 
@@ -272,7 +259,6 @@ class PageMetricsServiceTest {
         formField("query", USER_AGENT_QUERY) shouldBe
             "_stream:{tenant_resource_id=\"tenant000001\",service_resource_id=\"service00001\"} " +
             "| stats by (user_agent) count() requests"
-        // the same window and buckets as the charts, so the two can be read together
         formField("start", USER_AGENT_QUERY) shouldBe metrics.start.epochSecond.toString()
         formField("end", USER_AGENT_QUERY) shouldBe metrics.end.epochSecond.toString()
         formField("step", USER_AGENT_QUERY) shouldBe "3600s"
@@ -294,7 +280,6 @@ class PageMetricsServiceTest {
         agents.map { it.group to it.requests } shouldBe
             listOf(
                 UserAgentGroup.CHROME to 50L,
-                // both claude-code releases, counted once and across two buckets
                 UserAgentGroup.ANTHROPIC to 42L,
                 UserAgentGroup.SDK to 5L,
             )
@@ -310,7 +295,6 @@ class PageMetricsServiceTest {
         val sdk = service.metrics(page(), MetricsRange.LAST_24_HOURS, now = NOW).userAgents.single()
 
         sdk.values shouldHaveSize 24
-        // BUCKET_A is column 4 and BUCKET_B the last, the same columns the charts use
         sdk.values[4] shouldBe 4L
         sdk.values[23] shouldBe 6L
         sdk.requests shouldBe 10L
@@ -318,7 +302,6 @@ class PageMetricsServiceTest {
 
     @Test
     fun `metrics counts records without a user agent rather than dropping them`() {
-        // records shipped before the agent was logged carry no field at all
         userAgentResponseBody =
             agents(
                 "" to listOf(BUCKET_A to 7),
@@ -378,14 +361,11 @@ class PageMetricsServiceTest {
     companion object {
         private val NOW = Instant.parse("2026-08-11T09:30:00Z")
 
-        // url-encoded fragments of the two queries, for telling the requests apart
         private const val STATUS_QUERY = "by+%28status%29"
         private const val USER_AGENT_QUERY = "by+%28user_agent%29"
 
-        /** A matrix of one series per distinct agent, the shape the agents query answers. */
         private fun agents(vararg series: Pair<String, List<Pair<String, Int>>>) = matrix("requests", *series, label = "user_agent")
 
-        // two hourly buckets inside the 24 hour window ending at NOW
         private const val BUCKET_A = "2026-08-10T14:00:00Z"
         private const val BUCKET_B = "2026-08-11T09:00:00Z"
 
@@ -393,7 +373,6 @@ class PageMetricsServiceTest {
 
         private fun result(vararg series: Pair<String, List<Pair<String, Int>>>) = matrix("requests", *series)
 
-        /** A matrix carrying both aggregations for the same status/points. */
         private fun withBytes(
             requests: Array<out Pair<String, List<Pair<String, Int>>>>,
             bytes: Array<out Pair<String, List<Pair<String, Int>>>>,

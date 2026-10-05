@@ -69,7 +69,6 @@ describe('poll', () => {
     const target = createTarget();
     runPoll(() => of(`value-${calls++}`), target);
 
-    // the first fetch goes out on the call, with no tick in between
     expect(target.loading()).toBe(false);
     expect(target.value()).toBe('value-0');
 
@@ -112,7 +111,6 @@ describe('poll', () => {
     refresh.next();
     expect(target.value()).toBe('value-1');
 
-    // the interval keeps its own rhythm, the refresh does not reset it
     vi.advanceTimersByTime(6_000);
     expect(target.value()).toBe('value-2');
   });

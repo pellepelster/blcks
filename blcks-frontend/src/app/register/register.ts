@@ -32,11 +32,6 @@ export class Register {
     initialValue: '',
   });
 
-  /**
-   * The address the account gets, `<name>.<root-domain>`. Either half falls back to the literal
-   * placeholder it stands for - the name until the field is filled, the root domain until the
-   * info endpoint answers - so the sentence reads as a shape rather than as a broken address.
-   */
   protected readonly addressName = computed(() => this.enteredName().trim() || '<name>');
 
   protected readonly addressRootDomain = computed(() => this.info.rootDomain() ?? '<root_domain>');
@@ -48,17 +43,12 @@ export class Register {
   protected readonly resending = signal(false);
   protected readonly resent = signal(false);
 
-  /**
-   * The controls this form renders. Without it every field error would count as shown inline, and
-   * a refused registration naming any other field would say nothing at all.
-   */
   protected readonly inlineFields = ['name', 'email'];
 
   protected registered(name: string, email: string): string {
     return this.translations.format(this.t().register.success, { name, email });
   }
 
-  /** The account exists, but nobody has been told how to activate it - see {@link resend}. */
   protected mailPending(name: string, email: string): string {
     return this.translations.format(this.t().register.mailPending, { name, email });
   }
@@ -86,13 +76,6 @@ export class Register {
     });
   }
 
-  /**
-   * Asks for the activation email again. Offered after every registration, not only after one
-   * whose email failed: an email that the backend handed to a mail server can still be lost on
-   * the way, and this is the one way back into the flow for an account that cannot log in yet.
-   *
-   * The answer says nothing about the address, so neither does what is shown.
-   */
   protected resend(email: string): void {
     this.resending.set(true);
     this.resent.set(false);

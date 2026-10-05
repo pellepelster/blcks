@@ -1,8 +1,6 @@
 import { ChangeDetectorRef, Component, inject, type OnInit, type Type } from '@angular/core';
 import { provideKeycloakifyAngular } from '@keycloakify/angular/login/providers/keycloakify-angular';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
-// The custom template (not Keycloakify's stock one from @keycloakify/angular/login/template),
-// so stories render the same branded shell - logo, Bootstrap card - as the real login page.
 import { TemplateComponent } from './Template.component';
 import { createGetKcContextMock } from 'keycloakify/login/KcContext';
 import { kcEnvDefaults, themeNames } from '../kc.gen';
@@ -21,8 +19,6 @@ const kcContextExtensionPerPage: KcContextExtensionPerPage = {};
 export const { getKcContextMock } = createGetKcContextMock({
     kcContextExtension,
     kcContextExtensionPerPage,
-    // Mirror the real blcks realm (environments/modules/blcks-keycloak/main.tf) so the
-    // preview matches production; stories can still override via `globals.kcContext`.
     overrides: {
         realm: {
             displayName: 'Solidblocks',

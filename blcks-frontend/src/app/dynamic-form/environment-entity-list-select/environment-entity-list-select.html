@@ -27,8 +27,6 @@
               [id]="field() + '-entity-' + i"
               (change)="setEntity(i, $event)"
             >
-              <!-- [selected] rather than [value] on the select: the options are rendered by
-                   the loop below it, so a value bound on the select has nothing to match yet -->
               <option value="" [selected]="!row.entity">
                 {{ t().dynamicForm.environmentEntityList.pickEntity }}
               </option>

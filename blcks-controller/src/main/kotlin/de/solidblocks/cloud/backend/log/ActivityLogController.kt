@@ -28,7 +28,6 @@ import java.util.UUID
 class ActivityLogController(
     private val activityLogService: ActivityLogService,
 ) {
-    /** [page] is 0-based and [pageSize] is held to [Paging.MAX_PAGE_SIZE]; see [Paging]. */
     @Operation(operationId = "listTenantActivityLog")
     @GetMapping(value = ["/activity-log"])
     @ApiResponses(
@@ -58,11 +57,6 @@ class ActivityLogController(
                 since = since,
             ).toPagedResponse { it.toResponse() }
 
-    /**
-     * The log of one resource. [environment] narrows it to what happened in that environment,
-     * which is what a reader of a service that runs in several asks for - the service's own lines
-     * are then not in it, because they did not happen in an environment.
-     */
     @Operation(operationId = "listActivityLog")
     @GetMapping(value = ["/activity-log/{entityId}"])
     @ApiResponses(

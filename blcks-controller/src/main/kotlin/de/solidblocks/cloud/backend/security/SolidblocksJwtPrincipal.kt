@@ -4,20 +4,6 @@ import de.solidblocks.base.entities.TenantId
 import de.solidblocks.base.entities.TenantName
 import de.solidblocks.cloud.model.resources.ResourcePermissions
 
-/**
- * The authenticated caller, from the validated JWT and resolved against the tenant and user stores.
- * [subject] and [email] are mandatory, the common first segment of [groups] has to name an existing
- * tenant, and [subject] has to be a user of that tenant here: the group lives in Keycloak, the
- * membership is the local row. A token that fails any of these is rejected at authentication time
- * (see [SolidblocksJwtAuthenticationConverter]).
- *
- * Group membership is carried as full paths, such as "/acme" and "/acme/env1", and the first
- * segment is the tenant. All groups have to share it, or the membership is ambiguous and access is
- * denied (see [tenantNameFromGroups]).
- *
- * [tenant] is the resolved id; [tenantName] is the readable name, used for permission scoping and
- * display.
- */
 data class SolidblocksJwtPrincipal(
     val subject: String,
     val email: String,
@@ -34,11 +20,6 @@ data class SolidblocksJwtPrincipal(
     fun permissions(): ResourcePermissions = ResourcePermissions.tenantPermissions(tenantName)
 
     companion object {
-        /**
-         * The tenant name shared by every group path: "/acme" and "/acme/env1" both give "acme".
-         * Throws when the groups are empty or share no first segment, so an ambiguous token is
-         * denied access.
-         */
         fun tenantNameFromGroups(groups: List<String>): TenantName {
             val firstLevels =
                 groups

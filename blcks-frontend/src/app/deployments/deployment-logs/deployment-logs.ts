@@ -25,7 +25,6 @@ import { EnvironmentScope } from '../../services/environment-picker/environment-
 import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { LocalDateTimePipe, Paginator } from '../../shared';
 
-/** One answered read: which of the two asked, and what came back. */
 type LogResult =
   | { readonly kind: 'page' | 'live'; readonly ok: true; readonly value: DeploymentLogPageResponse }
   | { readonly kind: 'page' | 'live'; readonly ok: false };
@@ -34,28 +33,10 @@ const PAGE_SIZE = 100;
 const LIVE_INTERVAL_MS = 3_000;
 const SEARCH_DEBOUNCE_MS = 300;
 
-/**
- * Which log is read, and by whose choice. A deployment page names the deployment it is about; a
- * service page names the service and lets the reader pick the environment, because a service can
- * run in more than one at once and those are different machines writing different logs.
- */
 export type LogSource =
   | { readonly kind: 'deployment'; readonly deploymentId: string }
   | { readonly kind: 'service'; readonly serviceId: string };
 
-/**
- * The journal of the deployment's server, newest first. A page reads a window the backend froze on
- * the first request (`windowEnd`, handed back as `until`), so the page numbers stay put while the
- * server keeps writing; the refresh button and a new search freeze a new one. Live mode asks every
- * few seconds for what came after the newest line and puts it on top, on the first page only.
- *
- * The second switch decides what is read: this deployment's own records, or those of every
- * deployment of the same service in the same environment. Only a deployment page offers it,
- * because a service page always reads the wider set.
- *
- * [source] says which deployment is read: a deployment page hands over the deployment, a service
- * page the service. Only the second offers the environment picker.
- */
 @Component({
   selector: 'blcks-deployment-logs',
   imports: [EnvironmentScope, LocalDateTimePipe, Paginator],
@@ -68,7 +49,6 @@ export class DeploymentLogs implements OnInit {
 
   private readonly deploymentsService = inject(DeploymentsControllerService);
 
-  /** The environments a service source runs in and the one picked; a deployment source leaves it alone. */
   protected readonly choice = new ServiceEnvironmentChoice();
 
   protected readonly page = signal(0);
@@ -82,7 +62,6 @@ export class DeploymentLogs implements OnInit {
     windowStart: '',
     windowEnd: '',
   });
-  /** The lines of the page shown. `entries` on the wire, the field every paged answer uses. */
   protected readonly lines = computed(() => this.pageData().items);
   protected readonly total = computed(() => this.pageData().total);
 
@@ -91,28 +70,18 @@ export class DeploymentLogs implements OnInit {
     return source.kind === 'deployment' ? source.deploymentId : this.choice.selectedDeployment();
   });
 
-  /** What is typed, and what the shown page was asked for; they differ while the debounce runs. */
   protected readonly search = signal('');
   private readonly appliedSearch = signal('');
   private readonly searchTyped = new Subject<string>();
 
   protected readonly live = signal(false);
-  /** Whose page this is; only a deployment's offers the records switch. */
   protected readonly isDeployment = computed(() => this.source().kind === 'deployment');
-  /** What the switch is set to. Only read on a deployment page, which is the only one showing it. */
   private readonly deploymentOnlyChoice = signal(true);
-  /**
-   * On, the default, reads this deployment's own records. Off widens the read to every deployment
-   * of the same service in the same environment, so a service's log reads across the deployments
-   * it went through. A service page is never on, because the reader named a service.
-   */
   protected readonly deploymentOnly = computed(
     () => this.isDeployment() && this.deploymentOnlyChoice(),
   );
-  /** The window end the backend froze for this page set; null until the first page answered. */
   private until: string | null = null;
 
-  /** Asks for the page the switches and the paginator currently describe. */
   private readonly reload = new Subject<void>();
 
   constructor() {
@@ -120,11 +89,6 @@ export class DeploymentLogs implements OnInit {
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((term) => this.applySearch(term));
 
-    // One pipeline for both reads, deliberately not the shared helpers: live is a switch the
-    // reader flips, only the first page can take new lines on top, and the two reads must not
-    // cross. `switchMap` is what stops them - a page click drops the read before it, and a
-    // refresh drops a live tick that is still on its way, whose lines the fresh page already
-    // carries and would otherwise be prepended a second time.
     const live = timer(LIVE_INTERVAL_MS, LIVE_INTERVAL_MS).pipe(
       filter(
         () => this.live() && this.page() === 0 && !this.loading() && this.deploymentId() !== null,
@@ -163,7 +127,6 @@ export class DeploymentLogs implements OnInit {
       });
   }
 
-  /** The page the paginator points at, out of the window the first read froze. */
   private readPage(): Observable<LogResult> {
     const id = this.deploymentId();
     if (id === null) {
@@ -184,7 +147,6 @@ export class DeploymentLogs implements OnInit {
     );
   }
 
-  /** What the machine wrote after the newest line on screen, for live mode to put on top. */
   private readNewer(): Observable<LogResult> {
     const id = this.deploymentId();
     if (id === null) {
@@ -204,7 +166,6 @@ export class DeploymentLogs implements OnInit {
     );
   }
 
-  /** A failed read is a result like any other, so one bad answer does not end the pipeline. */
   private answered(
     kind: 'page' | 'live',
     request: Observable<DeploymentLogPageResponse>,
@@ -215,7 +176,6 @@ export class DeploymentLogs implements OnInit {
     );
   }
 
-  /** Not the constructor: an input is only set once the component is initialised. */
   ngOnInit(): void {
     const source = this.source();
     if (source.kind === 'deployment') {
@@ -231,10 +191,6 @@ export class DeploymentLogs implements OnInit {
     });
   }
 
-  /**
-   * Another environment is another machine's journal: the same reader with the same question, so
-   * the search and the switches stay, while the frozen window and the page numbers start over.
-   */
   protected onEnvironmentChange(environmentId: string): void {
     this.choice.picked.set(environmentId);
     this.refresh();
@@ -245,7 +201,6 @@ export class DeploymentLogs implements OnInit {
     this.searchTyped.next(term);
   }
 
-  /** Enter applies what is typed right away instead of waiting out the debounce. */
   protected onSearchSubmit(): void {
     this.applySearch(this.search());
   }
@@ -262,13 +217,11 @@ export class DeploymentLogs implements OnInit {
     this.live.set(on);
   }
 
-  /** A different set of records, so the page numbers and the frozen window start over. */
   protected toggleDeploymentOnly(on: boolean): void {
     this.deploymentOnlyChoice.set(on);
     this.refresh();
   }
 
-  /** A new window: the first page again, ending now. */
   protected refresh(): void {
     this.until = null;
     this.page.set(0);
@@ -291,11 +244,6 @@ export class DeploymentLogs implements OnInit {
     return this.lines()[0]?.time ?? this.pageData().windowEnd;
   }
 
-  /**
-   * The theme's log level scale, one class per level - the level names are the class
-   * suffixes, so there is nothing to keep in step here when a level is added. A record no
-   * level could be found for gets none, and renders as a plain dash.
-   */
   protected levelClass(level: DeploymentLogLineResponse.LevelEnum | undefined): string {
     return level ? `log-level-${level}` : '';
   }

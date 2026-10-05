@@ -59,8 +59,6 @@ class TenantServiceTest
 
         @Test
         fun `validateAvailability rejects a name one dash away from an existing one`() {
-            // page data lives in a '<tenant>-<page>' bucket, so 'valid-tenant' with page
-            // 'my-site' and 'valid-tenant-my' with page 'site' would name the same bucket
             tenantService.create("valid-tenant", adminPermissions())
 
             tenantService.validateAvailability("valid-tenant-my").first().code shouldBe ErrorCodes.NAME_TAKEN
@@ -69,8 +67,6 @@ class TenantServiceTest
 
         @Test
         fun `validateAvailability accepts a name that only shares a prefix without a dash`() {
-            // the bucket name is split at dashes, so 'valid-tenanted' can never be read as
-            // 'valid-tenant' plus a page name
             tenantService.create("valid-tenant", adminPermissions())
 
             tenantService.validateAvailability("valid-tenanted").shouldBeEmpty()
@@ -79,7 +75,6 @@ class TenantServiceTest
 
         @Test
         fun `validateAvailability refuses a name that starts with the reserved prefix`() {
-            // the hosts and the buckets of blcks itself are under this prefix
             tenantService.validateAvailability("blcks").first().code shouldBe ErrorCodes.NAME_RESERVED
             tenantService.validateAvailability("blcks-tenant").first().code shouldBe ErrorCodes.NAME_RESERVED
             tenantService.validateAvailability("blckstenant").first().code shouldBe ErrorCodes.NAME_RESERVED

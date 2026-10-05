@@ -22,7 +22,6 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.takeouts.TakeoutEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 
-/** The resource levels an [Entity] attaches to, flattened for the denormalized activity_log row. */
 data class ExpandedEntity(
     val tenant: TenantId? = null,
     val resourceGroup: ResourceGroupId? = null,
@@ -33,10 +32,6 @@ data class ExpandedEntity(
     val domain: DomainId? = null,
 )
 
-/**
- * Expands an entity to the set of resource ids it belongs to. blcks entities carry their
- * full parents as nested entities, so no repository lookups are needed.
- */
 fun Entity<*>.expand(): ExpandedEntity =
     when (this) {
         is TenantEntity -> ExpandedEntity(tenant = id)
@@ -50,8 +45,6 @@ fun Entity<*>.expand(): ExpandedEntity =
                 service = id,
             )
 
-        // An artifact and a takeout have no column of their own: both are filed under the
-        // service they belong to, which is the level a reader looks for them at.
         is ArtifactEntity ->
             ExpandedEntity(
                 tenant = service.resourceGroup.tenant.id,
@@ -76,12 +69,8 @@ fun Entity<*>.expand(): ExpandedEntity =
                 deployment = id,
             )
 
-        // A device belongs to a tenant and to nothing smaller, so the tenant is the whole
-        // scope; which device it was is in the message, through its logText.
         is ConnectDeviceEntity -> ExpandedEntity(tenant = tenant.id)
 
-        // A user belongs to a tenant and to nothing smaller. The name of a user is PII, so the
-        // message names the user by its resource id and not through logText.
         is User -> ExpandedEntity(tenant = tenant)
 
         is ServerEntity -> ExpandedEntity(server = id)

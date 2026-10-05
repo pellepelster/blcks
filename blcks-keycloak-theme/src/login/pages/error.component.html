@@ -9,8 +9,6 @@
 <div id="kc-error-message" class="text-center mt-3">
     <p class="text-muted" [innerHTML]="message.summary | kcSanitizeHtml"></p>
 
-    <!-- Always a way forward: back to the client when Keycloak knows it, or else to the login,
-         which is where an expired activation or reset link has to continue anyway. -->
     @if (!skipLink) {
         @if (client?.baseUrl) {
             <a

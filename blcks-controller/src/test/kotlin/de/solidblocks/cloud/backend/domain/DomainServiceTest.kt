@@ -53,7 +53,6 @@ class DomainServiceTest
 
             val domain = domainService.create(tenant.id, "logged.example.com", adminPermissions())
 
-            // the entry is filed under the domain, and under the tenant it belongs to
             activityLogService.logs(adminPermissions(), tenant.id).items.map { it.line } shouldContain
                 "${domain.logText()} created"
         }
@@ -77,7 +76,6 @@ class DomainServiceTest
             domainService.get(domain.id, adminPermissions()) shouldBe null
             scheduler.hasJob("DomainHealthCheckJob", domain) shouldBe false
             scheduler.hasJob("DomainDiffJob", domain) shouldBe false
-            // the name is free again, which is the whole point of deleting the row
             domainService.create(tenant.id, "example.com", adminPermissions()).name shouldBe DomainName("example.com")
         }
 
@@ -88,7 +86,6 @@ class DomainServiceTest
 
             domainService.delete(domain.id, adminPermissions()) shouldBe true
 
-            // fk_activity_log_domain sets the reference to null, so the line stays under the tenant
             activityLogService.logs(adminPermissions(), tenant.id).items.map { it.line } shouldContain
                 "${domain.logText()} deleted"
         }
@@ -110,7 +107,6 @@ class DomainServiceTest
             error.message shouldContain fixture.environment.name.name
 
             domainService.get(domain.id, adminPermissions()) shouldNotBe null
-            // the refusal rolls its own log entry back, so nothing says the domain was deleted
             activityLogService.logs(adminPermissions(), fixture.tenant.id).items.map { it.line } shouldNotContain
                 "${domain.logText()} deleted"
         }
@@ -133,10 +129,6 @@ class DomainServiceTest
             exception.errors.single().code shouldBe ErrorCodes.PATTERN
         }
 
-        /**
-         * Every name below the root domain resolves to the platform, so registering one would let a
-         * tenant serve its page under another tenant's page host, or under a host of the platform.
-         */
         @Test
         fun `create rejects a name below the platform's root domain`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
@@ -152,7 +144,6 @@ class DomainServiceTest
                     exception.errors.single().field shouldBe "name"
                 }
 
-            // nothing of a refused domain is made, and a name that only ends in the same letters is fine
             domainService.list(tenant.id, adminPermissions()) shouldHaveSize 0
             domainService.create(tenant.id, "not$root", adminPermissions()).name shouldBe DomainName("not$root")
         }
@@ -174,7 +165,6 @@ class DomainServiceTest
 
             domainService.create(tenant1.id, "example.com", adminPermissions())
 
-            // a pending row is no claim on the name: whoever proves it first gets it
             domainService.create(tenant2.id, "example.com", adminPermissions()).name shouldBe DomainName("example.com")
         }
 

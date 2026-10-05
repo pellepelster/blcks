@@ -31,7 +31,6 @@ describe('Home', () => {
             status: 'idle',
             statusTone: 'ok',
             health: 'healthy',
-            // the list draws what its rollouts report; this one runs nowhere
             environmentStatus: [],
           },
         ]),
@@ -83,7 +82,6 @@ describe('Home', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    // The page is titled after the tenant, not a generic label.
     expect(el.querySelector('h1')?.textContent).toContain('Account tenant1');
     expect(el.querySelector('.page-subtitle')?.textContent).toContain('Start with a service');
     expect(el.textContent).toContain('Services');

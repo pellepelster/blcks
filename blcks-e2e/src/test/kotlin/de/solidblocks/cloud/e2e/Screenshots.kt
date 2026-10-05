@@ -6,14 +6,6 @@ import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.listDirectoryEntries
 
-/**
- * Numbered full-page screenshots of a test's journey, written to `build/screenshots/<test>/`. This
- * suite drives the keycloak pages blind through css selectors, and no assertion describes the
- * themed login (see `blcks-keycloak-theme`), so the screenshots make a run reviewable.
- *
- * The counter runs per instance, so the file names carry the order of the steps. A run empties the
- * directory first, or a renamed or dropped step would linger as a stale image.
- */
 class Screenshots(
     private val directory: Path,
 ) {
@@ -24,7 +16,6 @@ class Screenshots(
         directory.listDirectoryEntries().filter { it.extension == "png" }.forEach(Files::delete)
     }
 
-    /** Captures the current page as `<nn>-<name>.png`. */
     fun capture(
         page: Page,
         name: String,
@@ -35,13 +26,8 @@ class Screenshots(
     }
 
     companion object {
-        /**
-         * Directory for [test], named after it: the backtick-enclosed test name is
-         * turned into a file-name-safe slug.
-         */
         fun forTest(test: String) = Screenshots(ROOT.resolve(test.lowercase().replace(NON_FILE_NAME, "-").trim('-')))
 
-        /** Under `build`, so it is cleaned with it and never lands in the repository. */
         private val ROOT: Path = Path.of("build", "screenshots")
 
         private val NON_FILE_NAME = Regex("[^a-z0-9]+")

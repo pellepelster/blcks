@@ -100,7 +100,6 @@ describe('DeploymentLogs', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('Started');
     expect(rows[0].textContent).toContain('info');
-    // each level carries the theme's class for it, error being the one a reader looks for
     expect(rows[1].querySelectorAll('td')[2].classList).toContain('log-level-error');
   });
 
@@ -117,12 +116,10 @@ describe('DeploymentLogs', () => {
     const rows = (create().nativeElement as HTMLElement).querySelectorAll('tbody tr');
 
     expect(rows[0].querySelectorAll('td')[1].textContent?.trim()).toBe('4');
-    // a record naming a deployment that is gone; the backend leaves the field off
     expect(rows[1].querySelectorAll('td')[1].textContent?.trim()).toBe('-');
   });
 
   it('renders a line no level could be found for as a dash', () => {
-    // the backend leaves the field off the line rather than guessing
     configure(() => of(page([{ ...line('2026-08-25T09:00:05Z', 'Started'), level: undefined }])));
 
     const el = create().nativeElement as HTMLElement;
@@ -142,7 +139,6 @@ describe('DeploymentLogs', () => {
       ?.click();
     fixture.detectChanges();
 
-    // the end the backend answered with, handed back so page 2 is page 2 of the same window
     expect(spy).toHaveBeenLastCalledWith(
       'dep-1',
       1,
@@ -154,8 +150,6 @@ describe('DeploymentLogs', () => {
     );
   });
 
-  // the toolbar stays live while a page is on its way, so a reader can refresh out of a page
-  // read; what the refresh asked for must be what ends up on screen
   it('shows what was asked for last, not the answer that arrives last', () => {
     const answers: Subject<DeploymentLogPageResponse>[] = [];
     configure(() => {
@@ -174,7 +168,6 @@ describe('DeploymentLogs', () => {
       .click();
     fixture.detectChanges();
 
-    // page 2 is still on its way when the reader asks for a fresh first page
     Array.from(el.querySelectorAll('button'))
       .find((b) => b.textContent?.includes('Refresh'))!
       .click();
@@ -188,8 +181,6 @@ describe('DeploymentLogs', () => {
     expect(el.textContent).not.toContain('page two');
   });
 
-  // the fresh page already carries what the tick was about to prepend, so landing it late
-  // would show those lines twice
   it('drops a live answer that a refresh has overtaken', () => {
     const answers: Subject<DeploymentLogPageResponse>[] = [];
     configure(() => {
@@ -208,7 +199,6 @@ describe('DeploymentLogs', () => {
     live.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    // a tick goes out, and the reader hits refresh before it comes back
     vi.advanceTimersByTime(3000);
     fixture.detectChanges();
     Array.from(el.querySelectorAll('button'))
@@ -216,7 +206,6 @@ describe('DeploymentLogs', () => {
       .click();
     fixture.detectChanges();
 
-    // the fresh window already contains the line the tick was carrying
     answers[2].next(
       page([line('2026-08-25T09:00:09Z', 'Serving'), line('2026-08-25T09:00:05Z', 'Started')]),
     );
@@ -277,7 +266,6 @@ describe('DeploymentLogs', () => {
     const rows = el.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('Serving');
-    // no page numbers while following along
     expect(el.querySelector('.pagination')).toBeNull();
   });
 
@@ -305,7 +293,6 @@ describe('DeploymentLogs', () => {
 
     const el = create().nativeElement as HTMLElement;
 
-    // the deployment runs in exactly one environment, and its page already says which
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
     expect(spy).toHaveBeenCalledWith('dep-1', 0, 100, undefined, undefined, undefined, true);
   });
@@ -313,21 +300,16 @@ describe('DeploymentLogs', () => {
   it('a service source reads the first environment and offers the others', () => {
     const spy = configure(
       () => of(page([line('2026-08-25T09:00:00Z', 'x')])),
-      // The read asks for this service's active rollouts, so a superseded one never arrives; the
-      // backend leaves it out rather than the picker.
       [deployment('dep-prod', 'production'), deployment('dep-def', 'default')],
     );
 
     const el = create({ kind: 'service', serviceId: 'svc-1' }).nativeElement as HTMLElement;
 
-    // by environment name, whatever order they came back in
     const options = Array.from(el.querySelectorAll('option')).map((o) => o.textContent?.trim());
     expect(options).toEqual(['default', 'production']);
-    // a service page reads every rollout in the environment, not just the newest one
     expect(spy).toHaveBeenCalledWith('dep-def', 0, 100, undefined, undefined, undefined, false);
   });
 
-  // the reader named a service and an environment, not one of its rollouts
   it('a service source offers no records switch and reads every rollout', () => {
     const spy = configure(
       () => of(page([line('2026-08-25T09:00:00Z', 'x')])),
@@ -353,7 +335,6 @@ describe('DeploymentLogs', () => {
     toggle.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    // a different set of records, so the frozen window starts over
     expect(spy).toHaveBeenLastCalledWith('dep-1', 0, 100, undefined, undefined, undefined, false);
   });
 
@@ -376,7 +357,6 @@ describe('DeploymentLogs', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    // another machine's journal, same reader with the same question: no frozen window, page one
     expect(spy).toHaveBeenLastCalledWith('dep-prod', 0, 100, 'error', undefined, undefined, false);
   });
 

@@ -32,11 +32,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import java.util.UUID
 
-/**
- * What the diff job records in the activity log - through a real context-built
- * [ProvisionerFactory], the way [BaseResourceGroupApplyJobTest] does, so the diff under test is
- * one the production wiring produced rather than a hand-built list.
- */
 @BackendServiceTest
 @DisableJobs
 @Import(BaseResourceGroupDiffJobTest.MockProvisionerConfiguration::class)
@@ -55,7 +50,6 @@ class BaseResourceGroupDiffJobTest
             fun resource2Provisioner() = Resource2Provisioner()
         }
 
-        /** A diff job over tenants, diffing whatever the test says a tenant is made of. */
         private inner class TestDiffJob(
             private val resources: List<Resource2>,
             workingStatus: TenantStatus = TenantStatus.working,
@@ -74,7 +68,6 @@ class BaseResourceGroupDiffJobTest
 
             override fun entityId(uuid: UUID) = TenantId(uuid)
 
-            /** The scheduling is [BaseResourceGroupDiffJobTest]'s business elsewhere. */
             override fun onDiff(
                 entity: TenantEntity,
                 currentStatus: TenantStatus?,
@@ -84,11 +77,6 @@ class BaseResourceGroupDiffJobTest
 
         private fun allEntries(tenant: TenantEntity) = activityLogService.logs(adminPermissions(), tenant.id).items
 
-        /**
-         * What [block] added to [tenant]'s log, oldest first - by id, because uuid v7 ids order a
-         * batch written within one timestamp. Only what it added: setting a tenant up records
-         * lines of its own, and those are not what these tests are about.
-         */
         private fun <T> recorded(
             tenant: TenantEntity,
             block: () -> T,
@@ -196,7 +184,6 @@ class BaseResourceGroupDiffJobTest
             entries.shouldBeEmpty()
         }
 
-        /** The gate that keeps a diff off an entity its own apply job is halfway through. */
         @Test
         fun `an entity an apply is working on is not diffed at all`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant

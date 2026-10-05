@@ -12,7 +12,6 @@ import { Translations } from '../../i18n';
 import { EntitySourceRegistry } from '../entity-source/entity-source-registry';
 import { optionTitle } from '../wizard-form';
 
-/** One assignment as the bound control holds it: the entity's id and the environment's. */
 export interface EnvironmentEntityValue {
   entity: string;
   environment: string;
@@ -25,15 +24,6 @@ interface ChoicesState {
   error?: boolean;
 }
 
-/**
- * Control for an `environmententitylist` option: rows of one entity in one environment, such as the
- * pages editor's domains. Both halves are generic: what is pickable comes from the
- * {@link EntitySource} registered for the option's `entity` key and the one for `environments`, so
- * a service type gets this control by declaring the option.
- *
- * An entity is offered in one row alone, because the same domain cannot be served in two
- * environments, so a row's picker leaves out what the other rows took.
- */
 @Component({
   selector: 'blcks-environment-entity-list-select',
   templateUrl: './environment-entity-list-select.html',
@@ -49,12 +39,10 @@ export class EnvironmentEntityListSelect {
   readonly field = input.required<string>();
   readonly errors = input<ErrorMessageResponse[]>([]);
 
-  /** Bumped on every write, so the rows recompute off the control's non-signal value. */
   private readonly revision = signal(0);
 
   protected readonly title = computed(() => optionTitle(this.option()));
 
-  /** A registration the frontend forgot, reported the way the entity list reports its own. */
   protected readonly noSource = computed(() => {
     console.error(`no entity source registered for '${this.option().entity}'`);
     return this.t().dynamicForm.entityList.noSource;
@@ -89,7 +77,6 @@ export class EnvironmentEntityListSelect {
     return Array.isArray(value) ? (value as EnvironmentEntityValue[]) : [];
   });
 
-  /** What the row at [index] may pick: everything the other rows did not take. */
   protected entityChoices(index: number): DropdownChoice[] {
     const taken = new Set(this.rows().map((row, at) => (at === index ? '' : row.entity)));
     return (this.state()?.entities ?? []).filter((choice) => !taken.has(choice.name));
@@ -120,5 +107,4 @@ export class EnvironmentEntityListSelect {
   }
 }
 
-/** The entity key the environment half is always resolved through. */
 const ENVIRONMENTS = 'environments';

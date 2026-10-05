@@ -16,7 +16,6 @@ import {
 } from '../../shared';
 import { ServerStore } from '../server-store';
 
-/** The tabs of a server, matching the child routes in servers.routes.ts. */
 const SERVER_TABS: readonly TabEntry[] = [
   {
     path: 'sbom',
@@ -35,19 +34,6 @@ const SERVER_TABS: readonly TabEntry[] = [
   },
 ];
 
-/**
- * A read-only shell for one server, like the domain view: title, what the server is, then a
- * secondary navigation whose tabs are child routes - `sbom` is what it has installed,
- * `maintenance` the kernel it runs and the one it has installed, `activity-log` what blcks did to
- * it (see servers.routes.ts).
- *
- * The {@link EntityOverviewPanel} carries what the server is doing: what the diff and apply jobs
- * last recorded, and its last health check. It shows no dates, because a server sends none. The
- * shape of the machine - provider, type, vcpus, memory and disk - is projected into the same panel.
- *
- * {@link ServerStore}, which this component provides, reads the server once, so the tabs render
- * from what the shell loaded.
- */
 @Component({
   selector: 'blcks-server-view',
   imports: [
@@ -69,7 +55,6 @@ export class ServerView {
 
   protected readonly server = inject(ServerStore).server;
 
-  /** The kind and the name, like the heading of every entity view; empty until it is read. */
   protected readonly title = computed(() => {
     const server = this.server.value();
     return server

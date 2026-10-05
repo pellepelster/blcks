@@ -9,7 +9,6 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.name
 
-/** What the page's publish tab hands a user to point `hugo deploy` at their bucket. */
 data class PublishTarget(
     val bucket: String,
     val endpoint: String,
@@ -17,15 +16,6 @@ data class PublishTarget(
     val secretKey: String,
 )
 
-/**
- * The repository's example site (contrib/pages/hugo), built and published to a page service's
- * bucket the way the console tells a user to: a `blcks` deployment target and the page's S3 secrets
- * in the AWS environment.
- *
- * The site is copied to a temporary directory rather than built in place, so a run leaves nothing
- * in the working copy. [title] goes into the site title and the home page's front matter, which
- * makes it the marker a test asserts on.
- */
 class HugoSite(
     private val title: String,
 ) {
@@ -41,9 +31,6 @@ class HugoSite(
             "deploy",
             "--target",
             DEPLOYMENT_TARGET,
-            // hugo takes the S3 credentials from the AWS environment, which the build
-            // conventions already populate from `pass` - those would be signed with
-            // instead of the page's, so they are overwritten rather than added to.
             variables =
                 mapOf(
                     "AWS_ACCESS_KEY_ID" to target.accessKey,
@@ -123,16 +110,12 @@ class HugoSite(
     }
 
     companion object {
-        /** Relative to the module directory, which is the test JVM's working directory. */
         private val EXAMPLE_SITE: Path = Path.of("..", "contrib", "pages", "hugo")
 
-        /** Outputs of a local `hugo` run in the example site; the copy is built from scratch. */
         private val BUILD_ARTIFACTS = setOf("public", ".hugo_build.lock")
 
-        /** Name of the deployment target, as the console's publish snippet spells it. */
         private const val DEPLOYMENT_TARGET = "blcks"
 
-        /** Region the blcks S3 endpoint is addressed under; it has only this one. */
         private const val REGION = "blcks"
 
         private const val TIMEOUT_SECONDS = 120L

@@ -39,7 +39,6 @@ class StatusRepositoriesTest
         fun `health list returns most recent first and honours the limit even when timestamps tie`() {
             val id = AnyEntityId(UUID.randomUUID())
 
-            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
             healthRepository.updateStatus(id, HealthStatus.unknown)
             healthRepository.updateStatus(id, HealthStatus.unhealthy)
             healthRepository.updateStatus(id, HealthStatus.healthy)
@@ -125,7 +124,6 @@ class StatusRepositoriesTest
             statusRepository.updateStatus(id, ServiceStatus.idle)
             statusRepository.wasEver(id, ServiceStatus.idle) shouldBe true
 
-            // the gate is the timeline, not the status now: a value that came and went stays true
             statusRepository.updateStatus(id, ServiceStatus.error)
             statusRepository.wasEver(id, ServiceStatus.idle) shouldBe true
         }
@@ -162,7 +160,6 @@ class StatusRepositoriesTest
         fun `latest of many healths breaks a timestamp tie the way latest of one does`() {
             val id = AnyEntityId(UUID.randomUUID())
 
-            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
             healthRepository.updateStatus(id, HealthStatus.unknown)
             healthRepository.updateStatus(id, HealthStatus.unhealthy)
             healthRepository.updateStatus(id, HealthStatus.healthy)

@@ -26,11 +26,6 @@ class ServerDiffJobTest
     ) {
         private fun server(modelTestbed: ModelTestbed): EnvironmentServerEntity = modelTestbed.serviceFixture().server
 
-        /**
-         * The starvation this gate exists for: [de.solidblocks.cloud.backend.deployment.DeploymentDestroyJob]
-         * locks on the machine and repeats on the diff interval, and so does this job, so a diff
-         * that keeps taking the lock leaves the destroy nothing to win.
-         */
         @Test
         fun `skips its fire while a deployment is being taken off the machine`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -42,13 +37,11 @@ class ServerDiffJobTest
                     version = 0,
                 )
 
-            // nothing is going, so the diff runs
             job.skipReason(fixture.server).shouldBeNull()
 
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
             job.skipReason(fixture.server).shouldNotBeNull()
 
-            // and it picks up again on the tick after the destroy finished
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).marked shouldBe true
             job.skipReason(fixture.server).shouldBeNull()
         }

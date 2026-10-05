@@ -127,7 +127,6 @@ class ServiceServiceTest
         fun `create holds the name to the api's rules, not only the model's`() {
             val tenant = provisionTenant()
 
-            // the model would take all three; a page host and a bucket name would not
             listOf("My.Site", "ab", "site_1").forEach { name ->
                 val exception =
                     shouldThrow<ValidationErrorsException> {
@@ -202,7 +201,6 @@ class ServiceServiceTest
 
             serviceService.delete(service.id, tenant.permissions) shouldBe true
 
-            // the delete is a soft one, so the entries of the service are still readable
             val entry =
                 activityLogService
                     .logs(adminPermissions(), service.id)
@@ -250,7 +248,6 @@ class ServiceServiceTest
                 shouldThrow<ValidationErrorsException> { serviceService.delete(service.id, tenant.permissions) }
             exception.errors.single().code shouldBe ErrorCodes.SERVICE_DEPLOYED
             exception.errors.single().field shouldBe ""
-            // the refusal names what has to go first
             exception.errors.single().message shouldContain "'${environment.name.name}'"
 
             serviceService.get(service.id, tenant.permissions).shouldNotBeNull()
@@ -271,7 +268,6 @@ class ServiceServiceTest
             serviceService.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
         }
 
-        /** The undeploy is complete when the machine is gone; until then the service stays. */
         @Test
         fun `delete throws an unbound error while the machine of a deleted deployment is being destroyed`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -359,7 +355,6 @@ class ServiceServiceTest
             val exception = shouldThrow<ValidationErrorsException> { serviceService.delete(database.id, tenant.permissions) }
             exception.errors.single().code shouldBe ErrorCodes.SERVICE_LINKED
             exception.errors.single().field shouldBe ""
-            // the refusal names what has to go first
             exception.errors.single().message shouldContain "'app'"
 
             serviceService.get(database.id, tenant.permissions).shouldNotBeNull()
@@ -406,7 +401,6 @@ class ServiceServiceTest
             createPage(serviceService, tenant, "shop-frontend")
             createPage(serviceService, tenant, "shop-backend")
             createPage(serviceService, tenant, "blog")
-            // another tenant's match stays out
             createPage(serviceService, provisionTenant(), "shop-other")
 
             val page = serviceService.page(tenant.id, tenant.permissions, 0, 50, name = "SHOP")
@@ -464,7 +458,6 @@ class ServiceServiceTest
 
             val updated = serviceService.update(service.id, configuration, tenant.permissions)!!
 
-            // the pages manager overlays its (empty) domain connections on every read
             serviceService.getConfiguration(updated.id, tenant.permissions) shouldBe
                 configuration + ("domains" to emptyList<String>())
         }
@@ -587,8 +580,6 @@ class ServiceServiceTest
             validatingServiceManager.afterCreateCalls.none { it.first.name == ServiceName("rejected-hook") } shouldBe true
         }
 
-        // a page is rolled out through the deployment endpoint like every other type; creating
-        // or updating one changes what is stored, never what is running
         @Test
         fun `creating and updating a page service deploys nothing on its own`() {
             val tenant = provisionTenant()
@@ -621,7 +612,6 @@ class ServiceServiceTest
         }
     }
 
-/** Test-only manager whose validation rejects any configuration carrying a `reject` key. */
 class ValidatingServiceManager : ServiceManager {
     override val type = "validating"
 
@@ -692,7 +682,6 @@ class ValidatingServiceManager : ServiceManager {
     val afterCreateCalls = mutableListOf<Pair<ServiceEntity, Map<String, Any>>>()
     val afterUpdateCalls = mutableListOf<Pair<ServiceEntity, Map<String, Any>>>()
 
-    /** What [afterUpdate] hands back; the bean is shared, so a test that sets it also resets it. */
     var afterUpdateMessages: List<ActivityLogMessage> = emptyList()
 
     private fun rejectionErrors(attributes: Map<String, Any>) =

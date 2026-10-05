@@ -8,7 +8,6 @@ import { ServerSbomTab } from './server-sbom-tab';
 import { ServerSbomPackageResponse } from '../../api';
 import { Translations } from '../../i18n';
 
-/** The search box, the paging, and what an empty answer says depending on why it is empty. */
 describe('ServerSbomTab', () => {
   let httpTesting: HttpTestingController;
 
@@ -56,7 +55,6 @@ describe('ServerSbomTab', () => {
     return fixture;
   }
 
-  /** The one read of a page, whatever query it carried. */
   function answer(items: ServerSbomPackageResponse[], total = items.length, pageSize = 25) {
     const request = httpTesting.expectOne((req) => req.url.includes('/sbom'));
     request.flush({ items, total, page: 0, pageSize });
@@ -68,7 +66,6 @@ describe('ServerSbomTab', () => {
 
     const request = answer([pkg()]);
 
-    // the server is a path segment now, the way everything else that belongs to one entity is
     expect(request.urlWithParams).toContain('/servers/srv1/sbom');
     expect(request.params.get('pageSize')).toBe('25');
     expect(request.params.get('search')).toBeNull();
@@ -77,7 +74,6 @@ describe('ServerSbomTab', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('openssl');
     expect(el.textContent).toContain('3.5.4-1');
-    // the table shows the package and its version; what else the endpoint answers is not a column
     expect(el.textContent).not.toContain('pkg:deb/debian/openssl@3.5.4-1');
     expect(el.textContent).not.toContain('Apache-2.0');
   });
@@ -93,7 +89,6 @@ describe('ServerSbomTab', () => {
     box.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    // still nothing on the wire: the debounce has not run out
     httpTesting.expectNone((req) => req.url.includes('/sbom'));
 
     vi.advanceTimersByTime(300);
@@ -165,7 +160,6 @@ describe('ServerSbomTab', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    // the placeholder is an attribute, the column heads are text: both follow the locale
     expect(el.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe(
       'Pakete durchsuchen',
     );

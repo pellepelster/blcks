@@ -14,13 +14,6 @@ import {
   RequestState,
 } from '../../shared';
 
-/**
- * "Verify" tab of the domain view: whether the domain is verified, the DNS records it must carry,
- * and the latest per-record state. The TXT record is the proof of the domain and comes first; the
- * "Verify now" action asks the backend to look it up, and the domain is verified once it carries
- * the token. The address records make the domain reachable and feed its health, which the backend
- * re-checks periodically.
- */
 @Component({
   selector: 'blcks-domain-verify',
   imports: [
@@ -39,7 +32,6 @@ import {
         [errorText]="t().domains.verify.errorText"
       >
         @if (verification.value(); as v) {
-          <!-- the tab's own action keeps the right of its row (FRONTEND.md) -->
           <div class="d-flex justify-content-between align-items-start gap-3">
             <div>
               <div class="label-mono">{{ t().domains.verify.title }}</div>
@@ -80,7 +72,6 @@ import {
           }
 
           <p class="text-muted small mt-3 mb-3">{{ t().domains.verify.hint }}</p>
-          <!-- the same table as every list: a card around it, headings as labels -->
           <div class="card table-responsive">
             <table class="table table-hover align-middle mb-0">
               <thead>
@@ -132,7 +123,6 @@ export class DomainVerify {
 
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
 
-  /** The verification is its own read: the view shell holds the domain, not its DNS state. */
   protected readonly verification = loaded<DomainVerifyResponse | null>(
     this.domains.getDomainVerification(this.id),
     null,
@@ -141,11 +131,6 @@ export class DomainVerify {
   protected readonly verifying = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  /**
-   * Asks the backend to look the TXT record up. The answer carries the same records as the read
-   * and the state after the attempt, so it replaces what the tab shows. A name another account
-   * holds verified is refused, and the backend's message is shown as it arrived.
-   */
   protected verify(): void {
     if (this.verifying()) {
       return;

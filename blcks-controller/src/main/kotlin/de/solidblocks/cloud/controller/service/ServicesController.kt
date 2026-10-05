@@ -64,11 +64,6 @@ class ServicesController(
         serviceService.validateWizardStep(request.type, request.stepId, request.attributes)
     }
 
-    /**
-     * The tenant's services, by name. [type] narrows the page to one service type, which is what a
-     * caller that only handles one asks for. [name] narrows it to the services whose name contains
-     * it, ignoring case and surrounding whitespace.
-     */
     @Operation(operationId = "listServices")
     @GetMapping(value = ["/services"])
     @ApiResponses(
@@ -94,7 +89,6 @@ class ServicesController(
         @RequestParam(required = false) name: String? = null,
     ): PagedResponse<ServiceResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
@@ -119,10 +113,6 @@ class ServicesController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
     ): List<ServiceFrontendConfiguration> = serviceManagerRegistry.frontendConfigurations()
 
-    /**
-     * What the service is doing, environment by environment. Superseded deployments are left out,
-     * because their jobs are gone and their readings stand still while looking like an answer.
-     */
     @Operation(operationId = "getServiceStatus")
     @GetMapping(value = ["/services/{id}/status"])
     fun status(
@@ -190,14 +180,6 @@ class ServicesController(
         return metricsConfigResponse(manager.metricRanges(), HostMetricCharts.chartsOf(manager))
     }
 
-    /**
-     * Mints the next generation of every secret the type keeps for the service in one environment,
-     * and answers the configuration version that carries them.
-     *
-     * The environment is in the path because the secrets are: a service holds its own set per
-     * environment, and rotating one leaves the others alone. Nothing is deployed here; the running
-     * deployment keeps its secrets, and the version answered has to be deployed.
-     */
     @Operation(operationId = "rotateServiceSecrets")
     @PostMapping(value = ["/services/{id}/environments/{environmentId}/rotate-secrets"])
     @ApiResponses(

@@ -1,11 +1,5 @@
 package de.solidblocks.cloud.backend.deployment
 
-/**
- * The level of a log record, as a reader thinks of it: the vocabulary alone, which words and syslog
- * numbers stand for which level. Where to look for one is [DeploymentLogsService]'s business.
- *
- * Entry names go over the API as they are, so they stay lowercase.
- */
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class LogLevel {
     trace,
@@ -17,13 +11,8 @@ enum class LogLevel {
     ;
 
     companion object {
-        /**
-         * The word a writer chose, folded onto the six: every logging library spells the same
-         * levels its own way, and a reader colouring a column cannot know them all.
-         */
         fun ofWord(word: String): LogLevel? = WORDS[word.trim().lowercase()]
 
-        /** The journal's syslog priority, 0 (emergency) to 7 (debug); anything else is none. */
         fun ofPriority(priority: Int): LogLevel? =
             when (priority) {
                 in 0..2 -> fatal
@@ -41,7 +30,6 @@ enum class LogLevel {
                 "verbose" to trace,
                 "debug" to debug,
                 "fine" to debug,
-                // postgres numbers its debug levels; nothing else does
                 "debug1" to debug,
                 "debug2" to debug,
                 "debug3" to debug,
@@ -50,8 +38,6 @@ enum class LogLevel {
                 "info" to info,
                 "information" to info,
                 "notice" to info,
-                // postgres calls its ordinary severity LOG, which is the one most of its
-                // records carry - read as anything else, a healthy instance logs no levels
                 "log" to info,
                 "warn" to warn,
                 "warning" to warn,

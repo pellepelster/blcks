@@ -18,8 +18,6 @@ class ProvisionersRegistryTest {
     private val destroyContext = testContext()
     private val lookupContext = testContext()
 
-    // apply ----------------------------------------------------------------
-
     @Test
     fun `apply resolves the provisioner by resource type and returns the runtime`() =
         runBlocking<Unit> {
@@ -68,8 +66,6 @@ class ProvisionersRegistryTest {
             runBlocking { registry.apply(Resource2("a", DiffBehaviour.up_to_date_or_missing), applyContext) }
         }
     }
-
-    // diff -----------------------------------------------------------------
 
     @Test
     fun `diff returns up_to_date when the resource exists and missing otherwise`() =
@@ -161,8 +157,6 @@ class ProvisionersRegistryTest {
         }
     }
 
-    // destroy --------------------------------------------------------------
-
     @Test
     fun `destroy delegates to a destroyable provisioner and returns its result`() =
         runBlocking<Unit> {
@@ -199,8 +193,6 @@ class ProvisionersRegistryTest {
         }
     }
 
-    // lookup ---------------------------------------------------------------
-
     @Test
     fun `lookup returns the runtime when the resource exists`() =
         runBlocking<Unit> {
@@ -235,8 +227,6 @@ class ProvisionersRegistryTest {
             registry.lookup(Resource2Lookup("a"), lookupContext)
         }
     }
-
-    // list -----------------------------------------------------------------
 
     @Test
     fun `list throws when no lookup provider is registered for the type`() {

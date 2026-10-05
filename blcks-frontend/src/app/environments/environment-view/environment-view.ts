@@ -13,7 +13,6 @@ import {
   usePageTitle,
 } from '../../shared';
 
-/** The tabs of an environment, matching the child routes in environments.routes.ts. */
 const ENVIRONMENT_TABS: readonly TabEntry[] = [
   {
     path: 'active-deployments',
@@ -27,18 +26,6 @@ const ENVIRONMENT_TABS: readonly TabEntry[] = [
   },
 ];
 
-/**
- * A read-only shell for one environment, like the server view: the title, the shared
- * {@link EntityOverviewPanel} summary card, then a secondary navigation whose tabs are child
- * routes. `active-deployments` is the environment's machines and what runs on each of them,
- * `maintenance-window` when blcks may disrupt them; see environments.routes.ts.
- *
- * No store: the tab reads the environment's own endpoint, so nothing below the shell needs the
- * environment this component loaded.
- *
- * The panel shows no updated date, because an environment carries none: what changes is recorded
- * against the resources in it.
- */
 @Component({
   selector: 'blcks-environment-view',
   imports: [RouterOutlet, PageHeader, EntityOverviewPanel, RequestState, TabNav],
@@ -58,7 +45,6 @@ export class EnvironmentView {
     null,
   );
 
-  /** The kind and the name, like the heading of every entity view; empty until it is read. */
   protected readonly title = computed(() => {
     const environment = this.environment.value();
     return environment

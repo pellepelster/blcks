@@ -13,12 +13,6 @@ import org.springframework.stereotype.Service
 class ProviderService(
     private val providersRepository: ProvidersRepository,
 ) {
-    /**
-     * The name is taken verbatim from the request, so it is checked here rather than on the write
-     * path, where the model's guard is the last resort and a refusal there is a 500. The
-     * [description] is optional; only its length is checked, and both fields are reported
-     * together so a request with two bad fields gets two errors.
-     */
     fun create(
         name: String,
         type: String,

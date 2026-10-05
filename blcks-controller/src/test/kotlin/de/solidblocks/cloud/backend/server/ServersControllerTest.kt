@@ -35,11 +35,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-/**
- * What a SBOM read is scoped to, and what a server the caller cannot see answers. The stubs pass
- * the permissions as a value rather than a matcher, because [SolidblocksJwtPrincipal] derives them
- * from the tenant name into a data class, so two calls make equal ones.
- */
 class ServersControllerTest {
     private val serverService = mock(ServerService::class.java)
     private val serverTypeService = mock(ServerTypeService::class.java)
@@ -67,11 +62,9 @@ class ServersControllerTest {
         controller.sbom(principal, id = web.id.uuid, search = "openssl", page = 2, pageSize = 10)
 
         verify(serverSbomService).packages(listOf(web), "openssl", 2, 10)
-        // the whole workspace was never read: a named machine is the only machine
         verify(serverService, org.mockito.Mockito.never()).list(principal.tenant, permissions)
     }
 
-    /** A machine the caller cannot see is a machine that is not there, not one with no packages. */
     @Test
     fun `a server the caller cannot see is not found`() {
         val unknown = UUID.randomUUID()
@@ -105,7 +98,6 @@ class ServersControllerTest {
         response.serverType shouldBe "cx22"
     }
 
-    /** What the tab shows is put together by the service; see ServerMaintenanceServiceTest. */
     @Test
     fun `the maintenance of a server is what the service answers`() {
         `when`(serverService.maintenance(eqArg(web.id), eqArg(permissions), anyArg())).thenReturn(ServerMaintenanceResponse.NOT_CHECKED)
@@ -113,7 +105,6 @@ class ServersControllerTest {
         controller.maintenance(principal, web.id.uuid) shouldBe ServerMaintenanceResponse.NOT_CHECKED
     }
 
-    /** The state of a server the caller cannot see is not handed out. */
     @Test
     fun `the maintenance of a server the caller cannot see is not found`() {
         val unknown = UUID.randomUUID()
@@ -131,7 +122,6 @@ class ServersControllerTest {
             server = server,
             serverType = SERVER_TYPE,
             environment = null,
-            // a server in no environment: the jobs that record either run per environment server
             status = ServerStatus.unknown,
             health = HealthStatus.unknown,
         )

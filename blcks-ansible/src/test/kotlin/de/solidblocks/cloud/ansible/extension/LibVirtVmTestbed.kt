@@ -31,11 +31,6 @@ class LibVirtVmTestbed {
         }
     }
 
-    /**
-     * Destroys [vm] and provisions a fresh VM under the same name, simulating a
-     * replacement host: the new VM has its own disk and SSH key, so anything to
-     * be recovered has to come from an external source (e.g. an S3 backup).
-     */
     fun recreate(vm: LibvirtWrapper.LibVirtVm): LibvirtWrapper.LibVirtVm {
         logger.info { "recreating vm '${vm.name}' (${vm.ip})" }
         libVirtWrapper.destroy(vm.name)
@@ -51,12 +46,7 @@ class LibVirtVmTestbed {
         image: String? = null,
         dataDisk: Int? = null,
     ): LibvirtWrapper.LibVirtVm {
-        // ed25519, as ServerService mints for a real machine. The type matters to a client:
-        // SSHClient offers the host key algorithms that go with the key it holds, so an rsa key
-        // here could not be answered by the ed25519 host identity below.
         val sshKey = SSHKeyUtils.ED25519.generate()
-        // The identity the domain is given at creation, as a real machine gets one: what
-        // connects to it afterwards pins this rather than trusting whatever answers.
         val sshHostKey = SSHKeyUtils.ED25519.generate()
         return libVirtWrapper.create(
             name,

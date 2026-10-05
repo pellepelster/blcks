@@ -18,20 +18,6 @@ import java.sql.DriverManager
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 
-/**
- * Exports what a postgresql-standalone deployment holds: the cluster's roles, then one dump per
- * database, each streamed off the server into the archive as `pg_dump` produces it. Nothing
- * reaches the server's disk or the controller's memory; the ssh channel's window slows the dump
- * down when the blob store cannot keep up.
- *
- * The two halves reach the cluster differently:
- *
- * - **What there is to export** is asked over a forwarded port as jdbc, because the controller has
- *   to work with the answer: names to check, sizes to record.
- * - **The dumps** run on the server, where the binaries of the cluster's major version are, and
- *   only their bytes come back. They connect over the unix socket as the postgres user, which the
- *   role's `pg_hba.conf` takes by peer, so the superuser password never reaches a command line.
- */
 @Component
 class PostgresqlDump(
     private val serverService: ServerService,
@@ -79,8 +65,6 @@ class PostgresqlDump(
 
             val dumps =
                 cluster.databases.map { database ->
-                    // already compressed by pg_dump, which knows what it is compressing; deflating
-                    // it again would cost cpu on every byte and save none
                     val bytes =
                         zip.stream("$DATA_DIRECTORY/${database.name}$DUMP_SUFFIX", compress = false) { target ->
                             run(ssh, dumpCommand(version, database.name), target)
@@ -94,11 +78,6 @@ class PostgresqlDump(
         }
     }
 
-    /**
-     * Runs one command and lets its stdout become the entry being written. A non-zero exit throws
-     * with what the command said, which unwinds out of the archive and the blob store's write, so a
-     * dump that failed half way leaves no archive.
-     */
     private fun run(
         ssh: SSHClient,
         command: String,
@@ -203,22 +182,12 @@ class PostgresqlDump(
 
         const val DUMP_FORMAT = "custom"
 
-        /** gzip, always built into the packaged binaries; the newer methods are not always there. */
         const val COMPRESSION = 6
 
         private const val SOCKET_DIRECTORY = "/var/run/postgresql"
 
-        /**
-         * What this service type lets a database be named. A cluster can hold a name outside it,
-         * which is not put into a command line: the export fails instead of quietly leaving a
-         * database out.
-         */
         val DATABASE_NAME = Regex("[a-z][a-z0-9_-]{0,62}")
 
-        /**
-         * Templates hold nothing of the tenant's, and `postgres` is the cluster's maintenance
-         * database. `datallowconn` marks a database no dump could connect to.
-         */
         val DATABASES_QUERY =
             """
             select datname as name,
@@ -242,29 +211,14 @@ class PostgresqlDump(
             return name
         }
 
-        /**
-         * Roles, grants and tablespaces, so a restore elsewhere has the roles its databases are
-         * owned by. Without the password hashes; see the manifest.
-         */
         fun globalsCommand(version: Int) = "${asPostgres(version, "pg_dumpall")} --globals-only --no-role-passwords --no-password"
 
-        /**
-         * The format `pg_restore` reads, so a restore can pick what it takes and run in parallel.
-         * `--create` puts the `CREATE DATABASE` in the archive, and `--quote-all-identifiers` makes
-         * a dump restorable into a later major version.
-         *
-         * [database] is quoted although [exportableName] already ruled out everything else.
-         */
         fun dumpCommand(
             version: Int,
             database: String,
         ) = "${asPostgres(version, "pg_dump")} --format=$DUMP_FORMAT --compress=$COMPRESSION " +
             "--create --quote-all-identifiers --no-password '${exportableName(database)}'"
 
-        /**
-         * The binaries of the cluster's own major version, not the wrapper on the path: a dump
-         * needs a client at least as new as the cluster it reads.
-         */
         private fun asPostgres(
             version: Int,
             binary: String,

@@ -2,14 +2,6 @@ import { inject, Pipe, PipeTransform } from '@angular/core';
 
 import { Translations } from '../../i18n';
 
-/**
- * Renders a server-sent status value in the active locale:
- * `<span [class]="service.status | statusColor">{{ service.status | statusLabel }}</span>`.
- *
- * Impure: a pure pipe memoizes on its argument, so a status that keeps its value across a locale
- * switch would keep rendering the previous language. Running on every check also registers the
- * catalog signal with the host view.
- */
 @Pipe({ name: 'statusLabel', pure: false })
 export class StatusLabelPipe implements PipeTransform {
   private readonly messages = inject(Translations).messages;
@@ -20,7 +12,6 @@ export class StatusLabelPipe implements PipeTransform {
   }
 }
 
-/** Health counterpart of {@link StatusLabelPipe}. */
 @Pipe({ name: 'healthLabel', pure: false })
 export class HealthLabelPipe implements PipeTransform {
   private readonly messages = inject(Translations).messages;

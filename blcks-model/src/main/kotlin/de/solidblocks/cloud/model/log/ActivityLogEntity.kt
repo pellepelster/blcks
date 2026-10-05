@@ -17,7 +17,6 @@ data class ActivityLogEntity(
     val line: String,
     val severity: ActivityLogSeverity,
     val timestamp: Instant,
-    /** The entry this one hangs under; null for a root entry. */
     val parent: ActivityLogId?,
     val tenant: TenantEntityReference?,
     val resourceGroup: ResourceGroupEntityReference?,

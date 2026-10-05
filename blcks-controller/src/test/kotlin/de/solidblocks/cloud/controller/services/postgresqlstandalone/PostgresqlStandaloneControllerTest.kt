@@ -93,7 +93,6 @@ class PostgresqlStandaloneControllerTest
         fun `create rejects a malformed name`() {
             val tenant = provisionTenant()
 
-            // the api's name rules, reported against the field, rather than the model's last-resort guard
             val exception =
                 shouldThrow<ValidationErrorsException> {
                     controller.create(tenantPrincipal(tenant), CreatePostgresqlStandaloneRequest("Not A Name", null))
@@ -101,10 +100,6 @@ class PostgresqlStandaloneControllerTest
             exception.errors.map { it.field } shouldBe listOf("name")
         }
 
-        /**
-         * What a client needs to connect, apart from the passwords: those belong to one
-         * environment's cluster and come from the credentials endpoint, once there is one.
-         */
         @Test
         fun `a new service reports what it is reached as, and nowhere it is reached yet`() {
             val tenant = provisionTenant()
@@ -113,14 +108,9 @@ class PostgresqlStandaloneControllerTest
 
             response.superuser shouldBe PostgresqlStandaloneService.SUPERUSER
             response.port shouldBe PostgresqlStandaloneService.PORT
-            // nothing deployed yet, so there is no machine to name and no password to report
             response.endpoints.shouldBeEmpty()
         }
 
-        /**
-         * The endpoints tab names the address a link hands over: the private one, since a client
-         * runs in the same environment and the instance is not opened to the public interface.
-         */
         @Test
         fun `an endpoint names the private address of its machine, not the public one`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
@@ -149,10 +139,6 @@ class PostgresqlStandaloneControllerTest
             response.endpoints.map { it.host } shouldBe listOf("10.0.1.7")
         }
 
-        /**
-         * The passwords are for the credentials endpoint alone: the single-service read carries no
-         * secret, checked on the wire format so a field added later cannot bring one back.
-         */
         @Test
         fun `get of a deployed service carries no password fields`(modelTestbed: ModelTestbed) {
             val (tenant, service) = deployedService(modelTestbed)
@@ -167,7 +153,6 @@ class PostgresqlStandaloneControllerTest
             json shouldNotContain "\"adminPassword\""
         }
 
-        /** One entry per environment the service runs in, each with the roles of the configured databases. */
         @Test
         fun `credentials answers the roles of every environment the service runs in`(modelTestbed: ModelTestbed) {
             val (tenant, service) = deployedService(modelTestbed)
@@ -217,7 +202,6 @@ class PostgresqlStandaloneControllerTest
             }.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
-        /** A service with one database, deployed into the fixture's environment. */
         private fun deployedService(modelTestbed: ModelTestbed): Triple<TenantEntity, ServiceId, EnvironmentId> {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
             val service =
@@ -273,11 +257,6 @@ class PostgresqlStandaloneControllerTest
             listed.version shouldBe 16
         }
 
-        /**
-         * The passwords are for the credentials endpoint alone: a list never carries a secret,
-         * checked on the wire format so a field added later cannot bring one back. A deployment
-         * needs a provider this context has none of, so the check is on the field names.
-         */
         @Test
         fun `list carries no password fields`() {
             val tenant = provisionTenant()
@@ -300,7 +279,6 @@ class PostgresqlStandaloneControllerTest
             response.databases.shouldBeEmpty()
         }
 
-        /** Each database is reported with the roles a client connects as; the passwords are per environment. */
         @Test
         fun `update adds a database and reports what it is reached with`() {
             val tenant = provisionTenant()
@@ -310,7 +288,6 @@ class PostgresqlStandaloneControllerTest
 
             val database = updated.databases.single()
             database.name shouldBe "orders"
-            // the database's owner carries its name
             database.owner shouldBe "orders"
             database.adminUser shouldBe PostgresqlStandaloneServiceConfig.adminUser("orders")
             database.users.shouldBeEmpty()
@@ -339,7 +316,6 @@ class PostgresqlStandaloneControllerTest
             user.admin shouldBe false
         }
 
-        /** One name under two databases is one role, reported under both - with its own permissions in each. */
         @Test
         fun `a user two databases share is reported under both`() {
             val tenant = provisionTenant()
@@ -354,7 +330,6 @@ class PostgresqlStandaloneControllerTest
                 )
 
             updated.databases.flatMap { it.users }.map { it.name } shouldBe listOf("reporting", "reporting")
-            // the permissions are the grant's, so they differ per database
             updated.databases
                 .single { it.name == "invoices" }
                 .users
@@ -367,7 +342,6 @@ class PostgresqlStandaloneControllerTest
                 .read shouldBe true
         }
 
-        /** A posted list replaces the stored one whole, so a removed database is gone from it. */
         @Test
         fun `an update replaces the databases it was given`() {
             val tenant = provisionTenant()
@@ -413,7 +387,6 @@ class PostgresqlStandaloneControllerTest
             updated.backupRetentionDays shouldBe 21
         }
 
-        /** A null field leaves the stored one alone, like the databases beside it. */
         @Test
         fun `an update that names no window keeps the stored one`() {
             val tenant = provisionTenant()
@@ -444,11 +417,6 @@ class PostgresqlStandaloneControllerTest
                 }
         }
 
-        /**
-         * A service created before the recovery window existed has no such key in its document, and
-         * the defaults are only applied on create. Its updates must not be refused over a setting
-         * nobody could have set.
-         */
         @Test
         fun `a service whose document predates the recovery window can still be updated`() {
             val tenant = provisionTenant()
@@ -466,7 +434,6 @@ class PostgresqlStandaloneControllerTest
             updated.backupRetentionDays shouldBe PgbackrestRetention.DEFAULT_RECOVERY_WINDOW_DAYS
         }
 
-        /** No deployment, no server, so there is no repository anywhere to ask. */
         @Test
         fun `backups of a service that is deployed nowhere are empty`() {
             val tenant = provisionTenant()
@@ -495,12 +462,6 @@ class PostgresqlStandaloneControllerTest
             }.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
-        /**
-         * The console builds its form from the editor the controller serves and fills it from this
-         * response, looking each option up by its attribute. An option the response carries under
-         * no such name renders empty, whatever the service stores, and a required one then leaves
-         * the form invalid and the whole editor unsaveable.
-         */
         @Test
         fun `every option the editor declares is a field of the response`() {
             val attributes =

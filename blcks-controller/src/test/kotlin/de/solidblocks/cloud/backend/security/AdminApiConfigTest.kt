@@ -44,10 +44,6 @@ class AdminApiConfigTest {
         token.matches("  ") shouldBe false
     }
 
-    /**
-     * The generated token must not go into the log, thus it is written to a file, and only a
-     * developer that can read that file can make an admin call.
-     */
     @Test
     fun `writes the generated token to the token file`() {
         val token = config.adminApiToken(SolidblocksAdminConfiguration(token = null))
@@ -70,7 +66,6 @@ class AdminApiConfigTest {
         token.matches(Files.readString(tokenPath)) shouldBe true
     }
 
-    /** A file that cannot be written must not stop the controller from starting. */
     @Test
     fun `starts with a generated token when the token file cannot be written`() {
         val blocked = tempDir.resolve("blocked")
@@ -84,11 +79,6 @@ class AdminApiConfigTest {
         token.matches("") shouldBe false
     }
 
-    /**
-     * A deployed environment hands the token over in this variable, and nothing else reads the
-     * property, so the declaration looks unused and was dropped once. Without it the controller
-     * generates a token nobody knows and rejects every admin call, with only a warning in the log.
-     */
     @Test
     fun `the shipped configuration takes the admin token from the environment`() {
         val configuration =

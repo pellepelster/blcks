@@ -129,10 +129,6 @@ class PostgresqlStandaloneService(
             readonly = true,
         )
 
-    /**
-     * The recovery window, in days. A number rather than a set of choices: the bounds are a range,
-     * and a tenant that wants 21 days has no reason to be pushed to 14 or 30.
-     */
     private val backupRetentionOption =
         NumberConfigurationOption(
             BACKUP_RETENTION_DAYS,
@@ -255,8 +251,6 @@ class PostgresqlStandaloneService(
         val withDatabases =
             if (withVersion.containsKey(DATABASES)) withVersion else withVersion + (DATABASES to emptyList<Any>())
 
-        // Written in rather than left absent, so the editor shows the window the instance actually
-        // runs with and an update that does not touch it cannot read as "unset".
         return if (withDatabases.containsKey(BACKUP_RETENTION_DAYS)) {
             withDatabases
         } else {
@@ -274,8 +268,6 @@ class PostgresqlStandaloneService(
             emptyList()
         }
 
-    // The version first: the contents check parses the document, and an unknown version is
-    // reported as that rather than as a parse failure.
     override fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,
@@ -307,10 +299,6 @@ class PostgresqlStandaloneService(
     }
 
     private fun validateContents(configuration: Map<String, Any>): List<ErrorMessage> {
-        // With the defaults applied: a service created before the recovery window existed has no
-        // such key in its document, and defaultConfiguration only runs on create. Validating the
-        // posted document as it stands would refuse every update of those services over a setting
-        // nobody could have set.
         val retentionErrors =
             frontendConfiguration.editor.validate(defaultConfiguration(configuration), backupRetentionOption)
         if (retentionErrors.isNotEmpty()) return retentionErrors
@@ -377,11 +365,6 @@ class PostgresqlStandaloneService(
         return duplicateDatabases + duplicateUsers + usersNamedAfterADatabase + namedAfterAnAdminUser + reserved
     }
 
-    /**
-     * What this environment's instance runs with: its superuser password, and one password per
-     * login role the configuration names. The deployed version decides which ones are minted and
-     * pinned. Two environments are two clusters, so nothing here is shared between them.
-     */
     override fun secrets(
         serviceEnvironment: ServiceEnvironmentEntity,
         configuration: Map<String, Any>,
@@ -389,15 +372,6 @@ class PostgresqlStandaloneService(
         listOf(SecretType.ServicePostgresqlSuperuserPassword) +
             PostgresqlStandaloneServiceConfig.from(configuration).roleNames().map { ServicePostgresqlUserPassword(it) }
 
-    /**
-     * Mints the secrets that are not there yet. Every deployment of the pair runs this, and only
-     * the first has anything to create: a redeployment and a replacement server must come up with
-     * the password the clients hold. A role added later gets its password on the deployment that
-     * rolls the change out.
-     *
-     * The backup repository is not checked here; [pgbackrestConfig] fails the run instead, and the
-     * environment's own health check reports the loss.
-     */
     override fun beforeDeploy(
         serviceEnvironment: ServiceEnvironmentEntity,
         configuration: Map<String, Any>,
@@ -408,17 +382,11 @@ class PostgresqlStandaloneService(
             .forEach { secretService.create(it, serviceEnvironment.id, RandomSecrets.urlSafeToken()) }
     }
 
-    /**
-     * The password of [role] as [deployment] rolled it out, not the newest generation. A rotation
-     * mints a generation the running instance was never told, so the newest one would not open the
-     * cluster it names. Every password of this type is read through a deployment for that reason.
-     */
     fun rolePassword(
         deployment: DeploymentEntity,
         role: String,
     ): String? = deploymentSecret(deployment, ServicePostgresqlUserPassword(role))
 
-    /** The superuser password as [deployment] rolled it out; see [rolePassword]. */
     fun password(deployment: DeploymentEntity): String? = deploymentSecret(deployment, SecretType.ServicePostgresqlSuperuserPassword)
 
     private fun deploymentSecret(
@@ -426,34 +394,25 @@ class PostgresqlStandaloneService(
         type: SecretType<ServiceEnvironmentId>,
     ): String? = deploymentSecret(deployment, serviceEnvironment(deployment).id, type)
 
-    /** [deploymentSecret] with the scope already resolved, so a build resolves it one time. */
     private fun deploymentSecret(
         deployment: DeploymentEntity,
         serviceEnvironmentId: ServiceEnvironmentId,
         type: SecretType<ServiceEnvironmentId>,
     ): String? = deploymentSecretService.secret(deployment.id, type, serviceEnvironmentId)
 
-    /**
-     * The lookup a resource of [deployment] names [type] with, pinned the same way as
-     * [deploymentSecret]. [serviceEnvironmentId] is the scope the build resolved.
-     */
     private fun secretLookup(
         deployment: DeploymentEntity,
         serviceEnvironmentId: ServiceEnvironmentId,
         type: SecretType<ServiceEnvironmentId>,
     ): SecretLookup<ServiceEnvironmentId> = deploymentSecretService.lookup(deployment.id, type, serviceEnvironmentId)
 
-    /** The pair a deployment belongs to, and the scope its passwords are kept under. Always there. */
     private fun serviceEnvironment(deployment: DeploymentEntity): ServiceEnvironmentEntity =
         serviceEnvironmentsRepository.get(deployment.service.id, deployment.environment.id, adminPermissions())
             ?: throw IllegalStateException("${deployment.logText()} has no service environment")
 
-    /** The same charts for every instance: an instance always runs the exporter beside it. */
     override fun metricCharts(configuration: Map<String, Any>?): List<MetricChartDefinition> =
         listOf(
             MetricChartDefinition(CONNECTIONS_CHART, "Connections", MetricsUnit.count, MetricChartStyle.line) { context ->
-                // averaged, not summed: the shipper labels a reading with the deployment that
-                // installed it, so a server holds one reading per deployment it has run
                 listOf(MetricLineDefinition("""avg by (datname) (${METRIC_PREFIX}numbackends${scoped(context)})""", label = DATABASE_LABEL))
             },
             MetricChartDefinition(TRANSACTIONS_CHART, "Transactions", MetricsUnit.per_second, MetricChartStyle.line) { context ->
@@ -467,9 +426,6 @@ class PostgresqlStandaloneService(
                 val reads = rate("${METRIC_PREFIX}blks_read", context)
                 listOf(MetricLineDefinition("100 * $hits / clamp_min($hits + $reads, 1)", name = "from cache"))
             },
-            // What track_io_timing buys: how long the disk took, not only how often it was
-            // asked. Per second, not per block: pg_stat_database counts blocks read but not
-            // blocks written, so per block is answerable for half of it only.
             MetricChartDefinition(IO_TIME_CHART, "I/O wait", MetricsUnit.milliseconds_per_second, MetricChartStyle.line) { context ->
                 listOf(
                     MetricLineDefinition(rate("${METRIC_PREFIX}blk_read_time", context), name = "reading"),
@@ -494,11 +450,6 @@ class PostgresqlStandaloneService(
 
     private fun scoped(context: MetricsQueryContext) = """{server_resource_id="${context.server.id}",datname!~"${TEMPLATE_DATABASES}"}"""
 
-    /**
-     * The instance's rate of [name] over every database it holds. Averaged per database before
-     * they are added up, because a server holds one reading per deployment it has run - the
-     * shipper labels each with the deployment that installed it.
-     */
     private fun rate(
         name: String,
         context: MetricsQueryContext,
@@ -558,15 +509,12 @@ class PostgresqlStandaloneService(
         val server =
             deployment.server
                 ?: throw IllegalStateException("${deployment.logText()} has no server to link to")
-        // a linked service runs in the same environment, thus on the same private network
         val linked =
             serverService.get(server.id, adminPermissions())?.server
                 ?: throw IllegalStateException("${deployment.logText()} has no server to link to")
         val host =
             reachedAt(linked)
                 ?: throw IllegalStateException("${deployment.logText()} has no address to link to yet")
-        // The linked instance is the one in this deployment's environment, so a service linked
-        // in staging never learns the production password.
         val password =
             password(deployment)
                 ?: throw IllegalStateException("${deployment.logText()} has no superuser password")
@@ -591,10 +539,6 @@ class PostgresqlStandaloneService(
         ) + databases
     }
 
-    /**
-     * The instance listens on one port, the one [CONNECTION_GROUP] publishes to a linked service,
-     * so a tunnel and a link name the same number from the same constant.
-     */
     override fun connectPorts(
         service: ServiceEntity,
         configuration: Map<String, Any>,
@@ -621,8 +565,6 @@ class PostgresqlStandaloneService(
                 .forProvider(view.serverType.provider)
                 .lookup(ModelConstants.serverResourceName(deployment.environment, server))
 
-        // Read once: every role, database and user below is a view of the same configuration and
-        // pins its secrets under the same scope.
         val config = config(deployment)
         val serviceEnvironmentId = serviceEnvironment(deployment).id
 
@@ -632,17 +574,11 @@ class PostgresqlStandaloneService(
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 AnsibleRoles.DEPLOYMENT_SCOPE,
-                // The cluster lives on the volume and the removal is what takes its final backup
-                // (see the role's undeploy.yml), so a missing machine must not read as removed.
                 holdsData = true,
             ) {
                 val postgres = postgresRole(it, deployment, serviceEnvironmentId, config)
 
                 listOfNotNull(
-                    // The server's own group applies this too, but each group is reconciled by
-                    // its own loop, so ordering holds inside a group only. Applied here as well,
-                    // so the roots are mounted before the cluster is initialised below them. The
-                    // role is idempotent, so applying it twice costs nothing.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     postgres,
                     vectorServiceRole(deployment, server.resourceId, postgres),
@@ -663,7 +599,6 @@ class PostgresqlStandaloneService(
         return ResourceGroup(groupName, listOf(roles) + contents(deployment, serviceEnvironmentId, config, instance, roles))
     }
 
-    /** The databases, users and grants [config] declares, on [instance]. */
     private fun contents(
         deployment: DeploymentEntity,
         serviceEnvironmentId: ServiceEnvironmentId,
@@ -736,14 +671,10 @@ class PostgresqlStandaloneService(
         return PostgresStandaloneRole(
             id = ModelConstants.postgresInstanceResourceName(deployment),
             baseDataDir = ModelConstants.deploymentDataDir(StorageType.VOLUME, deployment, StorageConstants.POSTGRESQL_DIRECTORY),
-            // the volume root the data directory lies on: the role refuses to read an unmounted
-            // root as an instance without data, or to initialise a cluster on the root disk
             dataMount = ModelConstants.storageRoot(StorageType.VOLUME),
             password = password,
             port = PORT,
             version = version,
-            // No exporter when nothing on this installation collects metrics: nobody would read
-            // it, and its secret would sit on the server for nothing.
             exporterPort =
                 victoriaLogsProperties.effectiveMetricsIngestUrl?.let {
                     PostgresStandaloneRole.DEFAULT_EXPORTER_PORT
@@ -752,26 +683,6 @@ class PostgresqlStandaloneService(
         )
     }
 
-    /**
-     * Where the instance backs up to. Every instance of this type has one.
-     *
-     * The repository is the environment's own bucket, written with the environment's own IAM user,
-     * never the account secret the controller creates buckets with. Key and passphrase are read
-     * per environment: a repository is only as separate as the secret that reaches it.
-     *
-     * Throws when the environment has no bucket writer, no passphrase or no bucket. The run then
-     * fails, the instance keeps the configuration it has, and the next reconcile cycle tries
-     * again - by which time the environment's own apply may have put the repository back. The
-     * environment reports the same loss as its health.
-     *
-     * The path follows the tenant tree of the server's storage, so instances sharing a bucket
-     * never write into each other's repository and a replacement server finds the repository the
-     * old one wrote. The major version is the last segment, because a backup restores only into the
-     * major version it was taken from; see [ModelConstants.pgbackrestRepositoryPath].
-     *
-     * The recovery window of [config] becomes the repository's retention. It is a service setting,
-     * so every environment the service runs in answers for the same window.
-     */
     private fun pgbackrestConfig(
         context: ProvisionerLookupContext,
         deployment: DeploymentEntity,
@@ -785,8 +696,6 @@ class PostgresqlStandaloneService(
                     "${environment.logText()} has no encrypted object storage, so ${deployment.logText()} has nowhere to back up to",
                 )
 
-        // looked up rather than named: a bucket that is not in the account resolves to nothing
-        // and fails this run, leaving the instance the configuration it has
         val bucket = context.ensureLookup(AwsS3BucketLookup(ModelConstants.environmentResourceName(environment)))
 
         return PgbackrestS3Config(
@@ -800,11 +709,6 @@ class PostgresqlStandaloneService(
         )
     }
 
-    /**
-     * What reaches the environment's repository, or null when one of the three is missing. The
-     * bucket writer is provisioned with the bucket, so an installation without an aws provider has
-     * neither. The passphrase is minted with the environment.
-     */
     private fun environmentAwsCredentials(environment: EnvironmentEntityReference): RepositoryCredentials? {
         val key = secretService.get(SecretType.EnvironmentAwsAccessKeyId, environment.id) ?: return null
         val keySecret = secretService.get(SecretType.EnvironmentAwsSecretAccessKey, environment.id) ?: return null
@@ -828,8 +732,6 @@ class PostgresqlStandaloneService(
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
-            // the role's own id, so the unit the shipper reads cannot drift from the one the
-            // role installs
             units = listOf(unitName(postgres.id, postgres.version)),
             logFiles = listOf("${postgres.logDir}/*.json"),
             logFilesFormat = VectorFileFormat.postgres_json,
@@ -843,33 +745,18 @@ class PostgresqlStandaloneService(
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant, service.resourceGroup.tenant.resourceId),
             dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
             structuredLogging = false,
-            // where the server's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
             scrapeEndpoints = listOfNotNull(postgres.metricsUrl),
         )
     }
 
-    /**
-     * The final backup, confirmed in the repository rather than trusted from the run; see
-     * [PostgresqlFinalBackupCheck]. The volume is the last copy of the data once the machine goes,
-     * and marking the deployment deleted is what lets it go.
-     */
     override fun deletionHold(deployment: DeploymentEntity) = finalBackupCheck.decide(deployment)
 
     override val supportsHealthCheck = true
 
-    /**
-     * Connects to the instance over a forwarded port and asks it for a row. An accepted port says
-     * nothing, because the forward accepts one whatever listens at the other end.
-     *
-     * An instance with no superuser password reports nothing rather than unhealthy: a missing
-     * secret is not a fault of the cluster.
-     */
     override fun healthCheck(context: DeploymentHealthContext): HealthStatus {
         val serviceEnvironment = serviceEnvironment(context.deployment)
 
-        // Through the context, so the probe uses the generation this deployment rolled out with.
-        // A rotated password would report a running instance broken.
         val password =
             context.secret(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id) ?: run {
                 logger.info { "${serviceEnvironment.logText()} has no superuser password, reporting no health" }
@@ -890,27 +777,14 @@ class PostgresqlStandaloneService(
         }
     }
 
-    /**
-     * The timeouts are in the url, not in `DriverManager`, whose login timeout is global to the
-     * jvm. A probe that hangs holds the job, and the job holds the next deployment.
-     */
     private fun healthProbeUrl(localPort: Int) =
         "jdbc:postgresql://localhost:$localPort/$MAINTENANCE_DATABASE" +
             "?connectTimeout=$PROBE_TIMEOUT_SECONDS&socketTimeout=$PROBE_TIMEOUT_SECONDS&loginTimeout=$PROBE_TIMEOUT_SECONDS"
 
-    /**
-     * Rotating mints the next generation of every password of the pair. The instance keeps the
-     * generation its deployment pinned, so the rotation takes effect with the deployment of the
-     * version it wrote: the role applies the new superuser password, and each user its own.
-     */
     override val supportsSecretRotation = true
 
     override val supportsTakeout = true
 
-    /**
-     * The export needs the superuser password to ask the cluster what there is to dump; the server
-     * authenticates the dumps themselves. The secret is read here, with this service's others.
-     */
     override fun createTakeout(
         deployment: DeploymentEntity,
         zip: TakeoutZipSink,
@@ -952,21 +826,10 @@ class PostgresqlStandaloneService(
 
         const val SUPERUSER = "rds"
 
-        /**
-         * The address a client reaches the instance on [server] at: the private one, where the
-         * provider gave the server one, since the instance is not opened to the public interface -
-         * a client of it runs in the same environment, thus on the same private network. A server
-         * with none, a libvirt domain, is reached at the address it reported, which is the one on
-         * the network of its host. Null while the machine has not reported one yet.
-         *
-         * The endpoints tab and a service link name the same address, so both read this.
-         */
         fun reachedAt(server: BaseServerEntity): String? = (server as? EnvironmentServerEntity)?.privateIp ?: server.ipAddressV4
 
-        /** The database the cluster keeps for itself, which is where a probe and a dump connect. */
         const val MAINTENANCE_DATABASE = "postgres"
 
-        /** What a probe of a running cluster takes; see the note on [DeploymentHealthContext]. */
         const val PROBE_TIMEOUT_SECONDS = 5
 
         const val CONNECTIONS_CHART = "postgresql-connections"

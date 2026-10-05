@@ -28,22 +28,16 @@ import java.time.LocalTime
 
 private val API_TIME = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
 
-/**
- * Reads and writes the maintenance window of an environment. The window is checked here against
- * [SolidblocksEnvironmentsConfiguration.maintenanceWindowLimits]; the table checks only its shape.
- */
 @Service
 class EnvironmentMaintenanceWindowService(
     private val environmentService: EnvironmentService,
     private val repository: MaintenanceWindowsRepository,
     private val activityLogService: ActivityLogService,
     private val configuration: SolidblocksEnvironmentsConfiguration,
-    // lazy like in EnvironmentService: servers are created into environments
     @Lazy private val serverService: ServerService,
 ) {
     private val limits get() = configuration.maintenanceWindowLimits
 
-    /** The window of the environment [id] with its next opening after [now]; null when [permissions] cannot see it. */
     fun get(
         id: EnvironmentId,
         permissions: ResourcePermissions,
@@ -53,7 +47,6 @@ class EnvironmentMaintenanceWindowService(
         return response(repository.get(id, permissions), now)
     }
 
-    /** Sets the window of the environment [id]; null when [permissions] cannot see it. */
     fun set(
         id: EnvironmentId,
         request: MaintenanceWindowRequest,
@@ -70,12 +63,10 @@ class EnvironmentMaintenanceWindowService(
             ActivityLogSeverity.info,
             "maintenance window of ${environment.logText()} set to ${window.describe()}",
         )
-        // a first window brings the maintenance job to the servers of the environment
         serverService.updateMaintenanceJobs(id)
         return response(window, now)
     }
 
-    /** Removes the window of the environment [id]; false when [permissions] cannot see it. */
     fun remove(
         id: EnvironmentId,
         permissions: ResourcePermissions,
@@ -87,7 +78,6 @@ class EnvironmentMaintenanceWindowService(
         if (had) {
             activityLogService.log(environment, ActivityLogSeverity.info, "maintenance window of ${environment.logText()} removed")
         }
-        // without a window there is nothing for the maintenance job to do
         serverService.updateMaintenanceJobs(id)
         return true
     }
@@ -130,10 +120,6 @@ class EnvironmentMaintenanceWindowService(
     }
 }
 
-/**
- * The domain window this request names, or the reasons it names none, by the request's fields.
- * The limits are checked separately.
- */
 internal fun MaintenanceWindowRequest.toMaintenanceWindow(): MaintenanceWindow {
     val errors = mutableListOf<ErrorMessage>()
 

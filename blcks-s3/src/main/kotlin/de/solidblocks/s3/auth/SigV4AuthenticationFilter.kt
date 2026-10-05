@@ -12,16 +12,6 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.filter.OncePerRequestFilter
 import java.net.URLDecoder
 
-/**
- * Authenticates S3 API requests with [SigV4Verifier]. It is the only authentication on its filter
- * chain, so it writes the S3 XML error itself and stops the chain on failure. In the `STREAMING-*`
- * payload modes the request is wrapped, so downstream code reads the de-chunked body.
- *
- * [proxiedPathPrefix] is the path the API is mounted under. A proxy may publish it at the root of a
- * dedicated host and prefix the path when forwarding, and the client then signed the path without
- * the prefix, so it is stripped before verification. The prefix is fixed, so a signature over
- * `/<bucket>` authorizes exactly `<prefix>/<bucket>`.
- */
 class SigV4AuthenticationFilter(
     private val verifier: SigV4Verifier,
     private val proxiedPathPrefix: String? = null,
@@ -66,10 +56,6 @@ class SigV4AuthenticationFilter(
         }
     }
 
-    /**
-     * The bucket the request addresses: the first path segment below the mount point. Derived from
-     * the servlet uri rather than [signedUri], because the mount prefix is always there.
-     */
     private fun bucket(request: HttpServletRequest): String? =
         request.requestURI
             .let { uri -> proxiedPathPrefix?.let { uri.removePrefix(it) } ?: uri }
@@ -78,7 +64,6 @@ class SigV4AuthenticationFilter(
             .takeIf { it.isNotEmpty() }
             ?.let { URLDecoder.decode(it, Charsets.UTF_8) }
 
-    /** The uri the client signed: without the prefix a proxy added on the way in. */
     private fun signedUri(request: HttpServletRequest): String {
         val prefix = proxiedPathPrefix ?: return request.requestURI
         if (request.getHeader("x-forwarded-host") == null || !request.requestURI.startsWith(prefix)) {

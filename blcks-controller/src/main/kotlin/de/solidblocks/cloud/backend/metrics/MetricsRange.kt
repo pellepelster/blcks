@@ -2,14 +2,8 @@ package de.solidblocks.cloud.backend.metrics
 
 import java.time.Duration
 
-/**
- * Window a metrics chart can be asked for, together with the bucket width that keeps the
- * number of columns between 24 and 30 - wider windows are not more columns, they are
- * wider buckets. Listed shortest first, which is the order the console offers them in.
- */
 enum class MetricsRange(
     val key: String,
-    /** What the console offers it as; the backend names its own windows, as it names its charts. */
     val label: String,
     val step: Duration,
     val buckets: Int,

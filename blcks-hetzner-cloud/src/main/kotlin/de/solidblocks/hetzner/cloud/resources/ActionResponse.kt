@@ -19,7 +19,6 @@ data class ActionResource(
     val type: String,
 )
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class ActionStatus {
     RUNNING,

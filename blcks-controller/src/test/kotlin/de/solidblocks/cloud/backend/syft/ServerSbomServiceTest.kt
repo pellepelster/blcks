@@ -19,15 +19,9 @@ import org.mockito.Mockito.`when`
 import java.time.Instant
 import java.util.UUID
 
-/**
- * The reading side of the SBOMs: which report of a machine is read, what a search keeps, and how a
- * page is cut. The documents are written here rather than taken from a fixture, so a test says
- * which packages it expects to see.
- */
 class ServerSbomServiceTest {
     private val repository = mock(ServerSyftReportsRepository::class.java)
 
-    // the real cache: without a spring proxy it is the parse it wraps, which is what is under test
     private val service = ServerSbomService(repository, SbomSnapshotCache())
 
     private val web = server("web-1")
@@ -44,7 +38,6 @@ class ServerSbomServiceTest {
         page.items.map { it.server.name.name }.toSet() shouldBe setOf("web-1")
     }
 
-    /** Only the newest scan is read; the repository is the one that decides which that is. */
     @Test
     fun `reads only the report the machine made last`() {
         `when`(repository.latest(web.id)).thenReturn(report(NOW, "jq" to "1.8"))
@@ -63,7 +56,6 @@ class ServerSbomServiceTest {
             listOf("nginx" to "web-1", "postgresql" to "db-1")
     }
 
-    /** A machine that never reported is not an error; it simply has no packages. */
     @Test
     fun `leaves out a machine that never reported`() {
         reported(web, "bash" to "5.2")
@@ -77,10 +69,6 @@ class ServerSbomServiceTest {
             .server.name.name shouldBe "web-1"
     }
 
-    /**
-     * A stored document that no longer parses is a fault of this controller, not of the request,
-     * so the machine it belongs to drops out and every other machine is still answered.
-     */
     @Test
     fun `leaves out a machine whose stored report does not parse`() {
         `when`(repository.latest(web.id)).thenReturn(
@@ -114,7 +102,6 @@ class ServerSbomServiceTest {
             listOf("jq")
     }
 
-    /** Blank is not a search: a reader who cleared the box gets everything back. */
     @Test
     fun `a blank search keeps everything`() {
         reported(web, "bash" to "5.2", "jq" to "1.8")
@@ -142,23 +129,19 @@ class ServerSbomServiceTest {
             .sbomPackage.name shouldBe "pkg-51"
     }
 
-    /** The total counts what matches, not what the whole machine holds. */
     @Test
     fun `the total counts the matches and not the window`() {
         reported(web, *(1..40).map { "pkg-%02d".format(it) to "1.0" }.toTypedArray())
 
-        // 40 match, and the window still holds a page of them
         val all = service.packages(listOf(web), search = "pkg-")
         all.total shouldBe 40
         all.items.size shouldBe 25
 
-        // pkg-10 to pkg-19
         val narrowed = service.packages(listOf(web), search = "pkg-1")
         narrowed.total shouldBe 10
         narrowed.items.size shouldBe 10
     }
 
-    /** A search that narrowed the list under the open page is told there is nothing, not refused. */
     @Test
     fun `a page past the end is empty`() {
         reported(web, "bash" to "5.2")

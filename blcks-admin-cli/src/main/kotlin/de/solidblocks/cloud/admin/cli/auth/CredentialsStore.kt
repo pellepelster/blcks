@@ -22,7 +22,6 @@ class CredentialsStore(
     fun save(credentials: StoredCredentials) {
         Files.createDirectories(path.parent)
         Files.writeString(path, objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(credentials))
-        // Posix permissions are unsupported on some filesystems (e.g. Windows); best effort there.
         runCatching { Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------")) }
     }
 

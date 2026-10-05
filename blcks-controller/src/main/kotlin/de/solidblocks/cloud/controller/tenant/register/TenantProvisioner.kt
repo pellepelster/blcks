@@ -11,14 +11,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * The database half of a registration: the tenant and its first user, created together so a failure
- * leaves neither behind. [RegistrationService] compensates the Keycloak half.
- *
- * The activity log entry is written here rather than in [UserService], which owns the user:
- * [ActivityLogService] resolves the acting user through [UserService], so a user service that wrote
- * entries would be a cycle. This is the only place that makes a user row.
- */
 @Component
 class TenantProvisioner(
     private val userService: UserService,
@@ -35,8 +27,6 @@ class TenantProvisioner(
         val tenant = tenantService.create(name, adminPermissions(), tenantResourceId)
         val user = userService.addUser(name, sub, tenant.id, userResourceId)
 
-        // The name of a user is PII, so the entry names the user by its resource id. The entry
-        // hangs off the tenant, which is the whole scope of a user (see `Entity.expand`).
         activityLogService.log(user, ActivityLogSeverity.info, "user created (${user.resourceId.id})")
     }
 }

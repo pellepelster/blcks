@@ -12,9 +12,6 @@ class BlcksApiClient(
     baseUrl: String,
     token: String,
 ) {
-    // The generated client enqueues every call, and okhttp's own dispatcher threads are
-    // non-daemon with a 60s keep-alive - which is how long the jvm would wait after the last
-    // command before exiting. A one-shot cli has nothing to keep alive, so daemon threads.
     private val httpClient =
         OkHttpClient
             .Builder()

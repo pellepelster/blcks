@@ -7,7 +7,6 @@ data class ServerTypeResponse(
     val name: String,
     val providerName: String,
     val providerType: String,
-    /** What the console shows for the provider, or null when the provider has none. */
     val providerDescription: String?,
     val cpus: Int,
     val memory: Long,

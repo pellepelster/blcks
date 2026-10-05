@@ -29,11 +29,6 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Duration
 import java.time.Instant
 
-/**
- * What a machine reports of the packages it has: one SBOM in each format, posted with the api secret
- * of its server. The report is made on the machine, so wiremock is reached over the libvirt bridge
- * rather than the loopback the ansible callback uses.
- */
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
 class AnsibleSyftReportTest {
@@ -55,8 +50,6 @@ class AnsibleSyftReportTest {
 
     @Test
     fun `a machine reports both sboms, with the api secret of its server`(vm: LibvirtWrapper.LibVirtVm) {
-        // localhost inside the domain is the domain itself, so the endpoint is named by the
-        // address the host answers on for the network the domain is attached to
         val endpoint = "http://${vm.ip.substringBeforeLast('.')}.1:${wiremock.port()}"
 
         Ansible().applyRoles(
@@ -73,17 +66,14 @@ class AnsibleSyftReportTest {
             ),
         )
 
-        // the report follows the upgrade, so the upgrade is what starts it
         ssh(vm, "sudo systemctl start apt-daily-upgrade.service")
 
         val cycloneDx = awaitReport(CYCLONEDX_PATH)
         val spdx = awaitReport(SPDX_PATH)
 
-        // both carry the secret of the server, under the scheme the controller reads
         cycloneDx.getHeader("Authorization") shouldBe "Server $token"
         spdx.getHeader("Authorization") shouldBe "Server $token"
 
-        // and both are the document they say they are, holding the packages of the machine
         val bom = SbomParser.parse(cycloneDx.bodyAsString).shouldBeInstanceOf<Sbom.CycloneDx>()
         bom.bom.allComponents.size shouldBeGreaterThan 0
         bom.bom.allComponents.map { it.name } shouldContain "bash"
@@ -91,16 +81,11 @@ class AnsibleSyftReportTest {
         val document = SbomParser.parse(spdx.bodyAsString).shouldBeInstanceOf<Sbom.Spdx>()
         document.document.packages.map { it.name } shouldContain "bash"
 
-        // The scan reads the whole machine, not the package database alone: the package URL names
-        // the distribution from /etc/os-release and the license comes from /usr/share/doc. Neither
-        // is below /var/lib/dpkg, and a scan of that alone reported both empty.
         val component = bom.bom.allComponents.first { it.name == "bash" }
         component.purl.shouldNotBeNull().value shouldStartWith "pkg:deb/debian/bash@"
         component.licenses.shouldNotBeEmpty()
-        // and CycloneDX says what kind of thing it is, which is the format the package list reads
         component.type shouldBe CycloneDxComponentType.LIBRARY
 
-        // kernel modules are not cataloged: most have no version, and syft stubs it as UNKNOWN
         bom.bom.allComponents.filter { component ->
             component.properties.any { it.name == "syft:package:type" && it.value == "linux-kernel-module" }
         } shouldBe emptyList()
@@ -108,13 +93,11 @@ class AnsibleSyftReportTest {
         val spdxPackage = document.document.packages.first { it.name == "bash" }
         spdxPackage.purl.shouldNotBeNull().value shouldStartWith "pkg:deb/debian/bash@"
 
-        // each says when it was scanned, which is what dates the report on the controller
         listOf(bom.timestamp, document.timestamp).forEach {
             checkNotNull(it) { "the report says no time at all" } shouldBeAfter Instant.now().minus(REPORT_TIMEOUT)
         }
     }
 
-    /** The report runs after the upgrade returns, so the request arrives some time later. */
     private fun awaitReport(path: String): LoggedRequest {
         val deadline = Instant.now().plus(REPORT_TIMEOUT)
         while (Instant.now() < deadline) {

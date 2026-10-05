@@ -3,9 +3,6 @@
     <p class="text-muted mb-0">{{ t().services.exports.description }}</p>
     <div class="page-actions d-flex align-items-center gap-3">
       @if (!notDeployed()) {
-        <!-- Which environment is exported is the choice the button itself offers: a control
-             beside it reads as unrelated to the action it governs, and the archive is always
-             of one environment. A deployment source is exactly one, and has no menu. -->
         @if (picksEnvironment()) {
           <div class="dropdown" #exportMenu>
             <button
@@ -30,8 +27,6 @@
               </li>
               @for (environment of choice.environments(); track environment.environmentId) {
                 <li>
-                  <!-- withdrawn with the reason beside it: a title alone is read by nobody
-                       on a touch screen or a screen reader -->
                   <button
                     type="button"
                     class="dropdown-item d-flex align-items-center justify-content-between gap-3"
@@ -65,15 +60,11 @@
     </div>
   </div>
 
-  <!-- the archives of a service that has since been undeployed stay listed and downloadable, so
-       the sentence stands above them rather than in their place -->
   <blcks-environment-scope
     [choice]="choice"
     [keepsContent]="true"
     (environmentChange)="onEnvironmentChange()"
   >
-    <!-- The tab renders no control, so a field error has nowhere to go inline and belongs in
-         the alert instead of being dropped. -->
     <blcks-form-errors [errors]="errors()" [includeFieldErrors]="true" />
 
     <blcks-request-state

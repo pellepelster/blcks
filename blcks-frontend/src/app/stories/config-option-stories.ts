@@ -4,13 +4,6 @@ import { FormBuilder, FormGroup } from '@angular/forms';
 import { ConfigurationOptionContainerOptionsInner, DropdownChoice } from '../api';
 import { buildForm, ConfigOption, populateForm, type ConfigSection } from '../dynamic-form';
 
-/**
- * Visual story page for the {@link ConfigOption} renderer, exercised by the
- * Playwright spec. Shows every backend `ConfigurationOption` type with a
- * pre-populated value: text, number, all four choice displays, list,
- * keyvalue and an (unregistered) custom option.
- */
-
 const SIZE_CHOICES: DropdownChoice[] = [
   { label: 'Small', name: 'small' },
   { label: 'Medium', name: 'medium' },
@@ -147,8 +140,6 @@ const STORIES: Story[] = [
     },
   },
   {
-    // Outside an editor there is no service to upload to, which is the state this renders;
-    // the populated control is covered by its unit spec, where the endpoint can be stubbed.
     story: 'artifact',
     heading: 'Artifact (no service yet)',
     option: {
@@ -182,7 +173,6 @@ const SECTION: ConfigSection = {
   ],
 };
 
-/** Pre-populated values so every control renders in a filled state. */
 const VALUES: Record<string, unknown> = {
   hostname: 'db-primary',
   password: 'hunter2',

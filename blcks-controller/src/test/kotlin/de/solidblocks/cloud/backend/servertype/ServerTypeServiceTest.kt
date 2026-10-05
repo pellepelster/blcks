@@ -11,10 +11,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * The admin endpoint hands the name, the provider and the disk type over verbatim, so each is
- * refused as invalid input here rather than by the guard the write path keeps for its invariants.
- */
 @BackendServiceTest
 class ServerTypeServiceTest
     @Autowired
@@ -48,8 +44,6 @@ class ServerTypeServiceTest
 
         @Test
         fun `create rejects a name no entity could carry`() {
-            // ':' and '*' are what the srn permission grammar reserves, which is why the model
-            // refuses them; the refusal belongs to the request rather than to the write path
             val error =
                 shouldThrow<ValidationErrorsException> {
                     serverTypeService.create("cx21:*", LIBVIRT, 2, 4096, 40, DiskType.SSD.literal, adminPermissions())

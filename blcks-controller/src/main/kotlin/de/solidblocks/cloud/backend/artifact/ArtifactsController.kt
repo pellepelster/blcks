@@ -47,17 +47,6 @@ import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-/**
- * Uploads and downloads of the files a service owns. Generic across service types: a type accepts
- * whatever its editor declares as an artifact option, so a new type needs no endpoint of its own.
- *
- * An upload stores a generation and hands it back without touching the configuration. Which
- * generation a service uses is a configuration value the editor saves separately.
- *
- * The activity log entries are written here rather than in [ArtifactService], which owns the entity
- * but sits in `blcks-core` and does not see [ActivityLogService]. This is the only place that
- * stores or removes an artifact.
- */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ArtifactsController(
@@ -67,19 +56,6 @@ class ArtifactsController(
     private val activityLogService: ActivityLogService,
     private val uploadRateLimiter: ArtifactUploadRateLimiter,
 ) {
-    /**
-     * Refuses an upload from its request headers, before the multipart body is read.
-     * [ArtifactUploadInterceptor] calls this before [create] binds the file part.
-     *
-     * The order of the refusals: unknown service (404), undeclared artifact (400), too many uploads
-     * of the tenant (429), no `Content-Length` (411), `Content-Length` past the option's limit (413).
-     * Without a declared length, the size is not known until the body is spooled. A browser always
-     * sends the length of a form upload.
-     *
-     * [contentLength] is the full multipart body, which also holds the boundaries and part headers,
-     * so it may go past the file size by [MULTIPART_OVERHEAD_BYTES]. [create] checks the exact file
-     * size after the body is read.
-     */
     fun checkUploadRequest(
         principal: SolidblocksJwtPrincipal,
         id: UUID,
@@ -148,9 +124,6 @@ class ArtifactsController(
 
         val filename = file.originalFilename ?: "artifact"
 
-        // MultipartFile is backed by a temp file (or a byte array when small), so ArtifactService
-        // can open it more than once - see why it needs to there. The manager reads what the
-        // upload is, once, and refuses one its service cannot run.
         val artifact =
             try {
                 artifactService.store(
@@ -176,7 +149,6 @@ class ArtifactsController(
         return artifact.toResponse(artifactService.isReferenced(artifact))
     }
 
-    /** The stored generations of one artifact option of the service, newest first. */
     @Operation(operationId = "listServiceArtifacts")
     @GetMapping(value = ["/services/{id}/artifacts/{name}"])
     @ApiResponses(
@@ -207,7 +179,6 @@ class ArtifactsController(
             ArtifactType.serviceScoped(name)
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown artifact '$name'")
 
-        // one lookup for the whole service, rather than asking per generation
         val referenced = artifactService.referencedArtifacts(service.id)
 
         return artifactService
@@ -220,11 +191,6 @@ class ArtifactsController(
             ).toPagedResponse { it.toResponse(referenced.contains(it.id)) }
     }
 
-    /**
-     * Streams the stored bytes, answering a `Range` request with the requested slice so an
-     * interrupted download can be resumed (see blobDownload). Only the blob store knows where the
-     * bytes are; this hands its streams on.
-     */
     @Operation(operationId = "downloadArtifact")
     @GetMapping(value = ["/artifacts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
     @ApiResponses(
@@ -248,8 +214,6 @@ class ArtifactsController(
         @PathVariable id: UUID,
         @RequestHeader(HttpHeaders.RANGE, required = false) range: String?,
     ): ResponseEntity<Resource> {
-        // the permission filter is part of the lookup, so another tenant's artifact is simply
-        // not found rather than refused
         val artifact =
             artifactService.get(ArtifactId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -273,10 +237,6 @@ class ArtifactsController(
             description = "A configuration version still references it",
             content = [Content()],
         ),
-        // Declared so this operation offers a json response at all: an endpoint whose every
-        // response is empty is generated with the any-media type alone, and a client then reads a
-        // refusal as bytes it can get no message out of. `ApiExceptionHandler` answers the
-        // validation errors of every route with this body.
         ApiResponse(
             responseCode = "400",
             description = "The artifact cannot be deleted",
@@ -297,8 +257,6 @@ class ArtifactsController(
             throw ResponseStatusException(HttpStatus.CONFLICT, e.message, e)
         }
 
-        // The artifact row goes, but the entry stays: an artifact has no column of its own in the
-        // activity log, so the entry is filed under the service (see `Entity.expand`).
         activityLogService.log(
             artifact,
             ActivityLogSeverity.warning,
@@ -312,10 +270,6 @@ class ArtifactsController(
         permissions: ResourcePermissions,
     ) = serviceService.get(id, permissions) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    /**
-     * The artifact option [service]'s type declares under [name]. Uploading to an artifact the type
-     * does not take is refused: the endpoint is generic, but its manager says what a service holds.
-     */
     private fun declaredOption(
         service: ServiceEntity,
         name: String,
@@ -338,10 +292,6 @@ class ArtifactsController(
         ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "the file is larger than the $max bytes allowed")
 
     companion object {
-        /**
-         * What a multipart body holds in addition to the file: boundaries, part headers and the file
-         * name. A generous upper bound. The exact size check in [create] catches the rest.
-         */
         const val MULTIPART_OVERHEAD_BYTES = 64L * 1024
     }
 }

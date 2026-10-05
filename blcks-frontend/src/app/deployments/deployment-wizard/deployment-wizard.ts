@@ -54,19 +54,12 @@ export class DeploymentWizard {
   private readonly serversService = inject(ServersControllerService);
   private readonly router = inject(Router);
 
-  /**
-   * The server step exists only for a type that runs on a server of its own; a service that
-   * serves through shared infrastructure is deployed with no server at all, so it is not a
-   * question to ask. The service is picked in the first step, so the list shortens as soon as
-   * there is an answer.
-   */
   protected readonly steps = computed(() => {
     const step = this.t().common.column;
     const steps = [step.service, step.version, step.environment];
     return this.requiresServer() ? [...steps, step.server] : steps;
   });
 
-  /** True until a service is picked: the wizard offers the step it would otherwise take away. */
   protected readonly requiresServer = computed(
     () => this.selectedService()?.capabilities?.requiresServer ?? true,
   );
@@ -76,7 +69,6 @@ export class DeploymentWizard {
   protected readonly submitting = signal(false);
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
 
-  /** The four sources are independent, so they load in one parallel request. */
   private readonly choices = loaded<{
     services: ServiceResponse[];
     environments: EnvironmentResponse[];
@@ -84,8 +76,6 @@ export class DeploymentWizard {
     serverTypes: ServerTypeResponse[];
   }>(
     forkJoin({
-      // The wizard picks out of the whole list rather than paging it, so it asks for the largest
-      // page the backend serves. A tenant past that many services picks out of the first page.
       services: this.servicesService
         .listServices(0, WHOLE_LIST_PAGE_SIZE)
         .pipe(map((page) => page.items)),
@@ -104,13 +94,6 @@ export class DeploymentWizard {
   protected readonly environments = computed(() => this.choices.value().environments);
   protected readonly serverTypes = computed(() => this.choices.value().serverTypes);
 
-  /**
-   * The active deployment of the chosen service/environment pair. When it exists the
-   * service stays on that deployment's server, so the server step is display-only;
-   * the server type chooser appears only on the first deployment of the pair.
-   *
-   * Every deployment read here is already an active one, because the read asks for those alone.
-   */
   protected readonly activeDeployment = computed(
     () =>
       this.choices
@@ -128,10 +111,7 @@ export class DeploymentWizard {
 
   protected readonly versions = signal<ServiceVersionResponse[]>([]);
   protected readonly versionsLoading = signal(false);
-  /** The history could not be read - not the same as a service with no stored version. */
   protected readonly versionsError = signal(false);
-  // null means "let the server pin the latest configuration version" (only relevant
-  // while versions are loading; the newest stored version is preselected below).
   protected readonly selectedVersion = signal<number | null>(null);
 
   protected readonly stepValid = computed(() => {
@@ -143,25 +123,18 @@ export class DeploymentWizard {
       case 2:
         return this.selectedEnvironment() !== null;
       case 3:
-        // only reached while the type has a server step at all
         return this.activeDeployment() !== null || this.selectedServerType() !== null;
       default:
         return false;
     }
   });
 
-  /**
-   * The step the reader tried to leave, with Continue or Create, before it was complete. The
-   * buttons stay enabled and say what is missing instead (FRONTEND.md, "a step says what is
-   * missing"); the line goes once the choice is made or another step is open.
-   */
   private readonly attemptedStep = signal<number | null>(null);
 
   protected readonly showMissing = computed(
     () => this.attemptedStep() === this.stepIndex() && !this.stepValid(),
   );
 
-  /** What the open step still needs, in the words of the step. */
   protected readonly missingText = computed(() => {
     const required = this.t().deployments.wizard.required;
     switch (this.stepIndex()) {
@@ -188,17 +161,13 @@ export class DeploymentWizard {
     this.selectedVersion.set(null);
     this.versionsLoading.set(true);
     this.versionsError.set(false);
-    // a slow answer for a service the user has moved on from must not land on the new one
     const current = () => this.selectedService()?.id === service.id;
-    // The newest versions alone: the picker offers what a reader would roll out, and the newest
-    // is the default. An older one is reached from the service's own version history.
     this.servicesService.listServiceVersions(service.id, 0, WHOLE_LIST_PAGE_SIZE).subscribe({
       next: ({ items: versions }) => {
         if (!current()) {
           return;
         }
         this.versions.set(versions);
-        // Default to the newest stored version (the current configuration).
         this.selectedVersion.set(newestVersion(versions));
         this.versionsLoading.set(false);
       },
@@ -263,10 +232,6 @@ export class DeploymentWizard {
         service: service.id,
         environment: environment.id,
         version: this.selectedVersion() ?? undefined,
-        // Only the first deployment of a service/environment pair brings a server;
-        // afterwards the backend inherits the superseded deployment's server.
-        // A type that runs on shared infrastructure takes none, and after the first deployment
-        // of a pair the server is inherited; sending one anyway is refused either way.
         serverType:
           this.requiresServer() && !this.activeDeployment()
             ? this.selectedServerType()?.id

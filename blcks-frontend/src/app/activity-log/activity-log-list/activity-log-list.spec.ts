@@ -6,8 +6,6 @@ import { ActivityLogList } from './activity-log-list';
 import { ActivityLogControllerService, PagedResponseActivityLogResponse } from '../../api';
 import { Translations } from '../../i18n';
 
-// What the table itself does is ActivityLog's, and tested there. This is the page around
-// it: its header, and the scope it asks for - none, which is the whole tenant.
 describe('ActivityLogList', () => {
   beforeEach(() => vi.useFakeTimers());
 
@@ -44,7 +42,6 @@ describe('ActivityLogList', () => {
     return { listTenantActivityLog, listActivityLog };
   }
 
-  // The table is a child, so it only starts polling once the first pass has created it.
   function create() {
     const fixture = TestBed.createComponent(ActivityLogList);
     fixture.detectChanges();
@@ -65,7 +62,6 @@ describe('ActivityLogList', () => {
     expect((create().nativeElement as HTMLElement).textContent).toContain('server created');
   });
 
-  // The subtitle describes what the page shows, so the total only surfaces through the paginator.
   it('describes what the page shows rather than counting its rows', () => {
     configure();
     const subtitle = (create().nativeElement as HTMLElement).querySelector('.page-subtitle');

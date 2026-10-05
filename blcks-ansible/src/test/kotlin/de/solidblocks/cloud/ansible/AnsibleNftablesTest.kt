@@ -24,28 +24,20 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import kotlin.io.path.absolutePathString
 
-/**
- * Read back by reaching the machine from here, rather than by reading the file the role wrote: the
- * file only says the rules were written, not that the kernel refuses what they name.
- */
 @ExtendWith(LibVirtVmExtension::class)
 @Tag("integration")
 class AnsibleNftablesTest {
-    /** A port no rule names, which a listener on the machine binds on every address. */
     private val closedPort = 9999
 
     @Test
     fun `refuses a port it was not told to keep`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM()
         listenOn(vm, closedPort)
-        // the machine has no packet filter of its own yet, which is the state the
-        // role is applied to and what makes the assertion below say something
         reachable(vm.ip, closedPort) shouldBe true
 
         apply(vm, NftablesRole())
 
         reachable(vm.ip, closedPort) shouldBe false
-        // the listener is still there; it is the chain that answers now
         ssh(vm, "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$closedPort/") shouldBe "200"
     }
 
@@ -64,7 +56,6 @@ class AnsibleNftablesTest {
         val vm = testbed.createVM()
         listenOn(vm, closedPort)
 
-        // a source this machine is not reached from, so the port stays closed here
         apply(
             vm,
             NftablesRole(
@@ -76,10 +67,6 @@ class AnsibleNftablesTest {
         reachable(vm.ip, closedPort) shouldBe false
     }
 
-    /**
-     * The run is made over ssh, so a chain that drops it takes the machine with it. The ruleset is
-     * validated before it lands, and the chain keeps established connections and the ssh port.
-     */
     @Test
     fun `the machine is still reachable after the role ran`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM()
@@ -90,7 +77,6 @@ class AnsibleNftablesTest {
         effectiveRules(vm) shouldContain "policy drop"
     }
 
-    /** Enabled, not only loaded: a machine that comes back unfiltered is the case to catch. */
     @Test
     fun `the rules are back after a reboot`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM()
@@ -114,7 +100,6 @@ class AnsibleNftablesTest {
         ssh(vm, "sudo stat -c %Y /etc/blcks/nftables.nft") shouldBe writtenAt
     }
 
-    /** It names who may reach the machine, and is read by root like every such file. */
     @Test
     fun `the ruleset is readable by root alone`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM()
@@ -124,24 +109,13 @@ class AnsibleNftablesTest {
         ssh(vm, "sudo stat -c %a /etc/blcks/nftables.nft") shouldBe "600"
     }
 
-    /**
-     * Podman keeps its rules in a table of its own, and both are read on every packet. So the role
-     * has to leave that table alone and keep what the containers ask of the host - the name server
-     * on their bridge, which they cannot resolve each other without.
-     *
-     * A port a container publishes is a second thing this shows: podman sends it to the container
-     * with destination NAT, so it passes the forward hook and no rule here filters it.
-     */
     @Test
     fun `leaves podman its network`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM()
-        // installs podman and aardvark-dns, and publishes the container on 8080
         applyQuadlet(vm)
         ssh(vm, "sudo podman network create --subnet $containerSubnet $containerNetwork")
         ssh(vm, "sudo podman run -d --name resolver --network $containerNetwork $alpine sleep 600")
 
-        // without the network it is refused: the accept netavark writes does not
-        // help, because a packet passes only when every chain lets it through
         apply(vm, NftablesRole())
         resolves(vm) shouldNotBe 0
 
@@ -149,7 +123,6 @@ class AnsibleNftablesTest {
 
         resolves(vm) shouldBe 0
         ssh(vm, "sudo nft list tables") shouldContain "table inet netavark"
-        // 8080 is named by no rule of ours, and answers all the same
         get(vm.ip).statusCode() shouldBe 200
     }
 
@@ -157,8 +130,6 @@ class AnsibleNftablesTest {
     private val containerSubnet = "10.90.0.0/24"
     private val alpine = "docker.io/library/alpine:3.21"
 
-    // the container runs as an unprivileged account, which cannot bind 80 inside it, so
-    // whoami is told to listen on 8080 the way AnsibleDockerQuadletTest does
     private val whoami =
         DockerQuadletContainer(
             name = "whoami",
@@ -167,14 +138,11 @@ class AnsibleNftablesTest {
             command = "--port 8080",
         )
 
-    /** What the kernel resolved from the table of the role, rather than the file it was written from. */
     private fun effectiveRules(vm: LibvirtWrapper.LibVirtVm) = ssh(vm, "sudo nft list table inet blcks")
 
-    /** Whether a container resolves the name of another one on the same network. */
     private fun resolves(vm: LibvirtWrapper.LibVirtVm) =
         status(vm, "sudo podman run --rm --network $containerNetwork $alpine nslookup resolver")
 
-    /** A listener on every address of [vm], to be reached from here or refused. */
     private fun listenOn(
         vm: LibvirtWrapper.LibVirtVm,
         port: Int,
@@ -187,10 +155,6 @@ class AnsibleNftablesTest {
         ssh(vm, "for i in \$(seq 30); do ss -tln | grep -q ':$port ' && exit 0; sleep 1; done; exit 1")
     }
 
-    /**
-     * Whether a connection to [port] is answered. A dropped packet is not refused, it is left
-     * unanswered, so this is a timeout rather than a connection error.
-     */
     private fun reachable(
         ip: String,
         port: Int,
@@ -224,7 +188,6 @@ class AnsibleNftablesTest {
             vm.sshPrivateKeyFile.absolutePathString(),
             "-o",
             "BatchMode=yes",
-            // Only the key given here, for the reason `ssh` in TestSupport gives.
             "-o",
             "IdentitiesOnly=yes",
             "-o",

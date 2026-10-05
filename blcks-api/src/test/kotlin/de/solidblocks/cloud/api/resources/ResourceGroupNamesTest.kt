@@ -4,11 +4,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 
-/**
- * A resource is identified in its group by its type and its name: that is what a lookup resolves
- * against, and what a resource that scopes something by name hands on. Two resources of one type
- * and name are therefore one resource, and a group holding both is a bug where it is built.
- */
 class ResourceGroupNamesTest {
     private class MachineRuntime : BaseInfrastructureResourceRuntime()
 
@@ -62,7 +57,6 @@ class ResourceGroupNamesTest {
         exception.message.shouldContain("roles 'roles'")
     }
 
-    /** One name of two types is two resources: a lookup resolves the type as well as the name. */
     @Test
     fun `a group holding one name for two types is built`() {
         ResourceGroup("group", listOf(Machine("web-1"), Roles("web-1")))

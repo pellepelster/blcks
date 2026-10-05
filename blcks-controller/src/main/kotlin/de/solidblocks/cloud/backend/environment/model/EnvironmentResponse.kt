@@ -11,14 +11,10 @@ data class EnvironmentResponse(
     val name: String,
     val publicDefault: Boolean,
     val status: EnvironmentStatus,
-    /** The color the console paints [status] in - see [StatusTone]. */
     val statusTone: StatusTone,
-    /** `healthy`, `unhealthy` or `unknown`. */
     val health: String,
     val created: Instant,
-    /** When the tenant asked to delete it; null while nobody did. */
     val deletionRequested: Instant?,
-    /** When the delete was complete; an environment with it set is history. */
     val deleted: Instant?,
 )
 

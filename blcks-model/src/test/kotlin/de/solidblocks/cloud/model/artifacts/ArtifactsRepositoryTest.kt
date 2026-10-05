@@ -77,7 +77,6 @@ class ArtifactsRepositoryTest
             repository.get(artifact.id, adminPermissions())!!.inspection shouldBe inspection
         }
 
-        /** A row stored before inspections were kept is filled once; the bytes did not change, so neither can it. */
         @Test
         fun `recordInspection fills a row stored without one and never a row that has one`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -100,7 +99,6 @@ class ArtifactsRepositoryTest
             val second = create(modelTestbed, fixture.service.id, "app.jar")
 
             second.generation shouldBe 2
-            // the same filename twice is the case that must not collapse into one row
             repository.list(ArtifactType.JavaSpringJar, fixture.service.id, adminPermissions()) shouldHaveSize 2
             repository.latest(ArtifactType.JavaSpringJar, fixture.service.id, adminPermissions())!!.generation shouldBe 2
         }

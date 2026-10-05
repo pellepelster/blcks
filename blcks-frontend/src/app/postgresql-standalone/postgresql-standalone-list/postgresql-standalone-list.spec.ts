@@ -18,10 +18,6 @@ describe('PostgresqlStandaloneList', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  /**
-   * One row of the list. The endpoints and the passwords are not among its fields: the list is
-   * what the console shows, the single-service read is what a client connects with.
-   */
   function service(
     overrides: Partial<PostgresqlStandaloneListResponse> = {},
   ): PostgresqlStandaloneListResponse {

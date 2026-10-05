@@ -22,7 +22,6 @@ class SshCommandManager(
 ) : Closeable {
     val sshClient = SSHClient(host, keyPair, hostVerification, username, port)
 
-    /** [timeout] is per command: a slow one - a backup, a restore - says so rather than taking the default. */
     @OptIn(ExperimentalTime::class)
     fun sshCommand(
         command: String,

@@ -60,7 +60,6 @@ class ValidatorTest {
         validator.validate("a", "100").shouldBeNull()
     }
 
-    /** A json number lands here as one; a port of 70000 is out of range however it was typed. */
     @Test
     fun `range validator bounds a number as well as a numeric string`() {
         val validator = RangeValidator(min = 1, max = 65535)

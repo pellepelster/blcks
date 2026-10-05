@@ -69,10 +69,6 @@ import java.time.Instant
 import java.util.UUID
 import java.util.zip.ZipFile
 
-/**
- * The pages manager writing a takeout. The storage backend is mocked, so this covers the
- * walk and the archive rather than the filesystem below it.
- */
 class PagesServiceTakeoutTest {
     @TempDir
     lateinit var directory: Path
@@ -88,7 +84,6 @@ class PagesServiceTakeoutTest {
     private val service =
         PagesService(
             mock(CaddyProxyManager::class.java),
-            // no Spring context, so no cache: every resolve walks the stubs
             PageBucketResolver(serviceService, environmentService, tenantService),
             environmentService,
             mock(SecretService::class.java),
@@ -104,20 +99,13 @@ class PagesServiceTakeoutTest {
 
     private fun storedObject(content: String) = StoredObject(objectInfo("x")) { content.byteInputStream() }
 
-    /** The page being taken out; its bucket is `acme-default-blog`. */
     private val page = page("acme", "blog")
 
-    /**
-     * The takeout resolves its bucket back to a page before reading it, so the tenant
-     * and its pages have to be there for it to find.
-     */
     @BeforeEach
     fun stubBucketResolution() {
         hostPages(page)
     }
 
-    // the manager fills an archive it is handed; the job normally opens that archive on the
-    // blob store, this test opens it on a temp file so the entries can be read back
     private fun takeOut() = takeOut(page)
 
     private fun takeOut(page: Page) =
@@ -151,8 +139,6 @@ class PagesServiceTakeoutTest {
 
     @Test
     fun `a page with more objects than one listing returns is walked to the end`() {
-        // the backend paginates, so a takeout that stopped at the first page would
-        // silently export a fraction of the data
         `when`(storage.listObjects(anyString(), isNull(), isNull(), isNull(), anyInt()))
             .thenReturn(ObjectListing(listOf(objectInfo("a.html")), emptyList(), true, encoded("a.html")))
         `when`(storage.listObjects(anyString(), isNull(), isNull(), eq("a.html"), anyInt()))
@@ -187,11 +173,6 @@ class PagesServiceTakeoutTest {
 
     @Test
     fun `a bucket a second tenant's page also claims fails the takeout instead of exporting it`() {
-        // 'acme-default-my-site' reads as tenant 'acme' environment 'default' page 'my-site'
-        // just as well as tenant 'acme-default' environment 'my' page 'site', and a tenant
-        // name is picked at registration - so the second one is an attacker's to choose.
-        // Exporting whichever page the name happens to resolve to first would hand one
-        // tenant's files to the other.
         val mine = page("acme", "my-site")
         val theirs = page("acme-default", "site", environmentName = "my")
         hostPages(mine, theirs)
@@ -205,8 +186,6 @@ class PagesServiceTakeoutTest {
 
     @Test
     fun `a bucket two pages of one tenant claim fails the takeout as well`() {
-        // service names are unique per resource group, not per tenant, so one tenant can
-        // hold two pages whose buckets are the same name
         val tenant = tenant("acme")
         hostPages(page(tenant, "blog"), page(tenant, "blog"))
 
@@ -219,10 +198,6 @@ class PagesServiceTakeoutTest {
 
     private fun <T> eq(value: T): T = org.mockito.ArgumentMatchers.eq(value)
 
-    /**
-     * A page service together with the tenant and the environment it publishes through -
-     * the three parts of its bucket name.
-     */
     private data class Page(
         val tenant: TenantEntity,
         val environment: EnvironmentEntity,
@@ -287,7 +262,6 @@ class PagesServiceTakeoutTest {
         environmentName: String = "default",
     ) = page(tenant(tenantName), pageName, environmentName)
 
-    /** Makes [pages] the pages the lookups behind `pageForBucket` find. */
     private fun hostPages(vararg pages: Page) {
         pages.groupBy { it.tenant.name }.forEach { (_, hosted) ->
             val tenant = hosted.first().tenant

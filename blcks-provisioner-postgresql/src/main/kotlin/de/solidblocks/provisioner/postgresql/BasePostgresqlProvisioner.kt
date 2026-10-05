@@ -10,19 +10,11 @@ import de.solidblocks.provisioner.postgresql.utils.waitForResult
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.sql.Connection
 
-/**
- * What the three provisioners share: getting a connection as the cluster's superuser, which is
- * the only account any of them works as.
- */
 abstract class BasePostgresqlProvisioner(
     private val connections: PostgresqlConnections,
 ) {
     private val logger = KotlinLogging.logger {}
 
-    /**
-     * Runs [block] as the superuser. One attempt: a lookup asks what is there now, and an answer
-     * of "the cluster is not reachable" is one a diff can act on.
-     */
     protected suspend fun <T> asSuperUser(
         instance: PostgresqlInstance,
         context: ProvisionerLookupContext,
@@ -36,13 +28,6 @@ abstract class BasePostgresqlProvisioner(
         return connections.connect(instance, context, instance.superUser, password.value, database, block)
     }
 
-    /**
-     * The same, once the cluster answers. An apply runs right after the role installed the
-     * instance, and a cluster still starting is not a failed resource.
-     *
-     * Only reaching the cluster is retried, never [block]: a refused statement is refused for a
-     * reason, and retrying would turn a wrong name into a timeout.
-     */
     protected suspend fun <T> awaitSuperUser(
         instance: PostgresqlInstance,
         context: ProvisionerLookupContext,
@@ -60,7 +45,6 @@ abstract class BasePostgresqlProvisioner(
         }
     }
 
-    /** Runs [block] as [user], which is how a password is proven to still be the configured one. */
     protected suspend fun <T> asUser(
         instance: PostgresqlInstance,
         context: ProvisionerLookupContext,

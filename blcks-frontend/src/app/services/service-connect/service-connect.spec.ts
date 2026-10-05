@@ -73,7 +73,6 @@ describe('ServiceConnect', () => {
     fixture.detectChanges();
   }
 
-  /** The row's "Remove..." only opens the dialog; the dialog's "Remove" is what sends the request. */
   function confirmRemove(fixture: ReturnType<typeof render>): void {
     click(fixture, 'tbody tr td.text-end button');
     click(fixture, '.modal-footer .btn-danger');
@@ -95,12 +94,9 @@ describe('ServiceConnect', () => {
       }),
     );
 
-    // otherwise the CLI would refuse to guess which one
     expect(text(fixture)).toContain('blcks-cli connect --environment default postgres-1');
   });
 
-  // the console used to pick the first one for the reader, in exactly the case where the
-  // CLI refuses to - so the one they want was a command they could not get
   it('names the environment the reader picked', () => {
     const fixture = render(
       info({
@@ -126,8 +122,6 @@ describe('ServiceConnect', () => {
     expect(text(fixture)).toContain('blcks-cli connect --environment staging postgres-1');
   });
 
-  // The command names the machine the tunnel reaches, so the environment is on screen even where
-  // there is nothing to choose; the command itself still omits the flag the CLI can guess.
   it('offers the environment to pick when the service runs in one', () => {
     const fixture = render();
 
@@ -213,8 +207,6 @@ describe('ServiceConnect', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('The device is connected right now.');
-    // the dialog stays open with the answer, and the read did not fail, so the devices stay on
-    // screen rather than being replaced by the message for a list that could not be loaded
     expect((fixture.nativeElement as HTMLElement).querySelector('.modal')).not.toBeNull();
     expect(text(fixture)).toContain('pelle-laptop');
     expect(text(fixture)).not.toContain('Could not load the devices');
@@ -234,7 +226,6 @@ describe('ServiceConnect', () => {
   });
 
   it('offers no command for a service type that exports nothing', () => {
-    // pages serves through the ingress and owns no machine, so there is nowhere to tunnel to
     const fixture = render(info({ serviceType: 'pages', connectable: false, ports: [] }));
 
     expect(text(fixture)).not.toContain('blcks-cli connect');

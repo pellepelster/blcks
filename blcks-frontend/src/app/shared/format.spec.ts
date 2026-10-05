@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { formatBytes, formatCount, formatMemory, formatPercent } from './format';
 
-/**
- * Every reading a chart renders goes through one of these. Past one decimal a number says nothing
- * a reader can act on, and the digits are what makes a legend unreadable - a throughput of
- * `510.48333333333335 B/s` is the shape of the bug these guard against.
- */
 describe('format', () => {
   describe('formatBytes', () => {
     it('scales into decimal SI units with one decimal', () => {
@@ -14,13 +9,11 @@ describe('format', () => {
       expect(formatBytes(1000)).toBe('1.0 kB');
     });
 
-    // a count of bytes is whole and wants no decimal at all
     it('leaves a whole byte count whole', () => {
       expect(formatBytes(512)).toBe('512 B');
       expect(formatBytes(0)).toBe('0 B');
     });
 
-    // but a rate is not whole, and the full float is what a reader cannot use
     it('caps an unscaled rate at one decimal', () => {
       expect(formatBytes(510.48333333333335)).toBe('510.5 B');
       expect(formatBytes(343.275)).toBe('343.3 B');

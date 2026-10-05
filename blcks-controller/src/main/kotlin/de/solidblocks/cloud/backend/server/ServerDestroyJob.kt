@@ -13,15 +13,6 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/**
- * Destroys the machine a server provisions once its delete was asked for, and marks the server
- * deleted when it is gone. [ServerService.requestDeletion] schedules it in place of the other jobs,
- * and a restart schedules it again. It recurs until the destroy went through and then removes
- * itself.
- *
- * The deployments that ran on the machine are gone by now, because the repository refuses the
- * request while one is active.
- */
 @Component
 class ServerDestroyJob(
     applicationContext: ApplicationContext,

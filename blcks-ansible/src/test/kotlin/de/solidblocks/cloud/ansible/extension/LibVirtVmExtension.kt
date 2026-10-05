@@ -14,13 +14,10 @@ class LibVirtVmExtension :
     ParameterResolver {
     private val libVirtTestbed = LibVirtVmTestbed()
 
-    // vms never outlive their test: multi-test classes would otherwise pile
-    // up one vm per test until the class finishes
     override fun afterEach(context: ExtensionContext) {
         libVirtTestbed.destroyAll()
     }
 
-    // backstop for anything afterEach did not run for
     override fun afterAll(context: ExtensionContext) {
         libVirtTestbed.destroyAll()
     }

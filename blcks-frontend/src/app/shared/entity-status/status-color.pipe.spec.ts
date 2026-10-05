@@ -5,11 +5,9 @@ describe('StatusColorPipe', () => {
   const pipe = new StatusColorPipe();
 
   it('maps every status tone to its text class', () => {
-    // nothing to do is quiet, not green: green beside a health would read as a second one
     expect(pipe.transform('ok')).toBe('status-text-stopped');
     expect(pipe.transform('pending')).toBe('status-text-degraded');
     expect(pipe.transform('working')).toBe('status-text-provisioning');
-    // a rollout blocked on the entity above is still a rollout, so it reads as work in flight
     expect(pipe.transform('waiting')).toBe('status-text-provisioning');
     expect(pipe.transform('error')).toBe('status-text-failed');
     expect(pipe.transform('unknown')).toBe('status-text-stopped');

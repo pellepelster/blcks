@@ -94,11 +94,9 @@ class ArtifactServiceTest
             seen shouldBe listOf("hello")
             artifact.inspection shouldBe inspection
             repository.get(artifact.id, adminPermissions())!!.inspection shouldBe inspection
-            // the inspector read its own copy: the size and digest still cover the whole content
             artifact.sizeBytes shouldBe 5L
         }
 
-        /** The inspector runs first, so a refusal costs nothing: no generation, no bytes. */
         @Test
         fun `an inspector that refuses the content leaves no row and no blob`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -124,10 +122,6 @@ class ArtifactServiceTest
                 ).isRegularFile() shouldBe false
         }
 
-        /**
-         * The case a single stored path would get wrong: the same filename uploaded twice has
-         * to leave both versions readable, because a deployment may have pinned the first.
-         */
         @Test
         fun `uploading the same filename again stores a second generation beside the first`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()

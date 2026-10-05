@@ -17,13 +17,6 @@ import org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPE
 import org.springframework.core.env.SystemEnvironmentPropertySource
 import org.springframework.core.io.ClassPathResource
 
-/**
- * The secret keys and the guard against the public default key, bound from the real profile
- * files under the variables a deployed environment sets (environments/modules/ansible/site.yml).
- *
- * Not a Spring context: `SOLIDBLOCKS_SECRETKEYS_<version>` binds to a map key only through the
- * relaxed binding of the system environment source, which test properties do not use.
- */
 class SecretKeyConfigurationTest {
     @Test
     fun `a deployed controller refuses the public default secret key`() {
@@ -65,13 +58,11 @@ class SecretKeyConfigurationTest {
         }
     }
 
-    /** Binds like the application: environment first, then the profile files, then application.yml. */
     private fun bind(
         environment: Map<String, Any>,
         vararg profiles: String,
     ): SolidblocksBaseConfiguration {
         val sources = MutablePropertySources()
-        // Spring maps variable names like SOLIDBLOCKS_SECRETKEYS_1 only for a source with this name.
         sources.addLast(SystemEnvironmentPropertySource(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, environment))
         profiles.forEach { profile -> yaml("application-$profile.yml").forEach(sources::addLast) }
         yaml("application.yml").forEach(sources::addLast)

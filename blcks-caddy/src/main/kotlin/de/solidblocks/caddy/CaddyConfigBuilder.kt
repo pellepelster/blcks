@@ -50,7 +50,6 @@ class CaddyConfigBuilder {
         servers[name] = CaddyServerBuilder().apply(block).build()
     }
 
-    /** The `default` log is set to exclude these records, so they are not written a second time. */
     fun accessLog(block: CaddyAccessLogBuilder.() -> Unit) {
         accessLog = CaddyAccessLogBuilder().apply(block).build()
     }
@@ -85,7 +84,6 @@ class CaddyConfigBuilder {
 
         const val ACCESS_LOG = "access"
 
-        /** Caddy's built-in log, carrying the runtime output. */
         const val DEFAULT_LOG = "default"
     }
 }
@@ -95,7 +93,6 @@ class CaddyAccessLogBuilder {
     private var writer: CaddyLogWriter? = null
     private val fields = linkedMapOf<String, CaddyLogFieldFilter>()
 
-    /** A file rather than stdout keeps the records out of journald, which drops messages once rate limited. */
     fun file(
         filename: String,
         rollSizeMb: Int? = null,
@@ -113,7 +110,6 @@ class CaddyAccessLogBuilder {
             )
     }
 
-    /** Client addresses are personal data, so truncate them before they are written. */
     fun maskIpAddresses(
         ipv4Cidr: Int,
         ipv6Cidr: Int,
@@ -153,12 +149,10 @@ class CaddyServerBuilder {
     private var automaticHttps: CaddyAutomaticHttps? = null
     private var logs: CaddyServerLogs? = null
 
-    /** Serve plain http only: no certificates are obtained and no https redirects added. */
     fun disableAutomaticHttps() {
         automaticHttps = CaddyAutomaticHttps(disable = true)
     }
 
-    /** Caddy keys access logging off the presence of the server's log settings, so an empty one turns it on. */
     fun enableAccessLog() {
         logs = CaddyServerLogs()
     }
@@ -211,7 +205,6 @@ class CaddyRouteBuilder {
     private val responseHeaders = linkedMapOf<String, String>()
     private var terminal: Boolean? = null
 
-    /** Tags the access log records of this route, so they can be attributed without resolving the host name. */
     fun logField(
         key: String,
         value: String,
@@ -219,10 +212,6 @@ class CaddyRouteBuilder {
         logFields.add(CaddyLogAppend(key, value))
     }
 
-    /**
-     * Sets one response header, replacing what an upstream sent under the same name. The header is
-     * written for every response of this route, the ones the error routes answer with included.
-     */
     fun responseHeader(
         name: String,
         value: String,
@@ -242,7 +231,6 @@ class CaddyRouteBuilder {
         this.protocol = protocol
     }
 
-    /** CEL expression matcher, e.g. `{http.error.status_code} in [502, 503, 504]` in error routes. */
     fun expression(expression: String) {
         this.expression = expression
     }
@@ -254,10 +242,6 @@ class CaddyRouteBuilder {
         handlers.add(CaddyStaticResponse(statusCode = statusCode, body = body))
     }
 
-    /**
-     * Fails the request with [statusCode], so the error routes of the server answer it, for
-     * example with a themed page. A [respond] is written as it is and never reaches them.
-     */
     fun error(
         statusCode: Int,
         message: String? = null,
@@ -265,10 +249,6 @@ class CaddyRouteBuilder {
         handlers.add(CaddyError(statusCode = statusCode, error = message))
     }
 
-    /**
-     * [location] may use caddy placeholders, e.g. `https://{http.request.host}{http.request.uri}`.
-     * The default 308 keeps method and body, so a redirected POST stays a POST.
-     */
     fun redirect(
         location: String,
         statusCode: Int = 308,
@@ -286,7 +266,6 @@ class CaddyRouteBuilder {
         handlers.add(CaddyFileServer(root = root, indexNames = indexNames, statusCode = statusCode))
     }
 
-    /** [uri] may use caddy placeholders, e.g. `/s3{http.request.uri}` to prefix the original uri. */
     fun rewrite(uri: String) {
         handlers.add(CaddyRewrite(uri = uri))
     }
@@ -328,16 +307,12 @@ class CaddyRouteBuilder {
                         response =
                             CaddyHeaderOps(
                                 set = it.mapValues { (_, value) -> listOf(value) },
-                                // the response is written by the handler that follows, and a
-                                // proxied one carries the headers of the upstream
                                 deferred = true,
                             ),
                     )
                 }
         return CaddyRoute(
             match = match?.let { listOf(it) },
-            // the log fields and the headers are passthrough handlers, so they have to run
-            // before the handler answering the request, whatever order the dsl was called in
             handle = logFields.toList() + listOfNotNull(headers) + handlers.toList(),
             terminal = terminal,
         )

@@ -31,22 +31,11 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * The service/environment pairs, and the scope of everything a pair owns.
- *
- * [create] is called by the first deployment of the pair, so a pair exists exactly when the service
- * was deployed into that environment once. A missing row means it never was.
- */
 @Repository
 class ServiceEnvironmentsRepository(
     dsl: DSLContext,
     private val placement: ServiceEnvironmentServersRepository,
 ) : BaseRepository<ServiceEnvironmentEntity, ServiceEnvironmentId>(dsl) {
-    /**
-     * Creates the pair, or returns the one that is there. The tenant is the environment's, and
-     * `fk_service_environments_service_tenant` holds the service to the same one, so a pair cannot
-     * straddle two tenants.
-     */
     @Transactional
     fun create(
         service: ServiceId,
@@ -85,7 +74,6 @@ class ServiceEnvironmentsRepository(
                 modelNow(),
             ).execute()
 
-        // The machine, when the caller already has one, fills the pair's first slot.
         server?.let { placement.create(id, it) }
 
         return checkNotNull(get(id, permissions)) {
@@ -93,17 +81,6 @@ class ServiceEnvironmentsRepository(
         }
     }
 
-    /**
-     * Puts the server a deployment brought into the slot [role]/[index] of the pair, and answers
-     * the slot.
-     *
-     * A slot a machine holds is filled once, because a service stays on the servers it has, so
-     * filling one the pair already has is refused, and so is placing a server that belongs to
-     * another pair. Both refusals come from the database, so two racing callers cannot both win.
-     *
-     * A slot whose machine was destroyed is vacant and is taken over rather than made again: the
-     * slot keeps its id, and with it the wireguard identity the connect devices of the pair trust.
-     */
     @Transactional
     fun addServer(
         id: ServiceEnvironmentId,
@@ -140,8 +117,6 @@ class ServiceEnvironmentsRepository(
         filter: Condition?,
         limit: Int?,
     ): List<ServiceEnvironmentEntity> {
-        // One tenant for both sides, as in DeploymentsRepository: the composite foreign keys on
-        // service_environments.tenant hold the service and the environment to it.
         val joins =
             SERVICE_ENVIRONMENTS
                 .join(SERVICES)
@@ -174,9 +149,6 @@ class ServiceEnvironmentsRepository(
                 .apply { limit?.let { this.limit(it) } }
                 .fetch()
 
-        // The placement of every pair on the page, in one query rather than one for each. Joined
-        // in would multiply the row of a pair by its machines, and a pair with two of them would
-        // then come back twice.
         val servers =
             placement
                 .list(rows.map { ServiceEnvironmentId(it.get(SERVICE_ENVIRONMENTS.ID)!!) })
@@ -214,7 +186,6 @@ class ServiceEnvironmentsRepository(
         permissions: ResourcePermissions,
     ): ServiceEnvironmentEntity? = list(permissions, SERVICE_ENVIRONMENTS.ID.eq(id.uuid), null).singleOrNull()
 
-    /** The pair, or null while the service has never been deployed into that environment. */
     fun get(
         service: ServiceId,
         environment: EnvironmentId,
@@ -228,16 +199,11 @@ class ServiceEnvironmentsRepository(
             null,
         ).singleOrNull()
 
-    /**
-     * The pair a server belongs to, or null when it belongs to none. A server fills one slot of one
-     * pair (`idx_service_environment_servers_server`), so this is a single row.
-     */
     fun getByServer(
         server: ServerId,
         permissions: ResourcePermissions,
     ): ServiceEnvironmentEntity? = placement.getByServer(server)?.let { get(it.serviceEnvironment, permissions) }
 
-    /** Every environment the service has been deployed into. */
     fun list(
         service: ServiceId,
         permissions: ResourcePermissions,

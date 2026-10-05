@@ -15,11 +15,6 @@ import de.solidblocks.cloud.model.tenants.TenantStatus
 import java.time.Instant
 import java.util.UUID
 
-/**
- * Entities built in memory, for tests that only pass them to something and never read them back.
- * Nothing here touches the database - a test that needs rows wants
- * [de.solidblocks.cloud.model.extension.ModelTestbed] instead.
- */
 fun detachedHealth(
     scope: UUID = UUID.randomUUID(),
     status: HealthStatus = HealthStatus.healthy,

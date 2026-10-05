@@ -20,13 +20,6 @@ import {
   typedKeyOption,
 } from '../wizard-form';
 
-/**
- * Renders a typed key/value option as a stack of inline rows. A row's key is picked from the
- * option's `keys`, and a key another row took is hidden. The value control follows the key's option
- * type: boolean to {@link Checkbox}, choice to {@link Select}, which is always a dropdown, and
- * everything else to {@link Input}. The assembled value maps each picked key to its typed value
- * (see {@link sectionToJson}).
- */
 @Component({
   selector: 'blcks-typed-key-value-editor',
   imports: [ReactiveFormsModule, Input, Select, Checkbox],
@@ -56,7 +49,6 @@ export class TypedKeyValueEditor {
     return typedKeyOption(this.option(), row.get('key')?.value ?? '');
   }
 
-  /** Keys selectable in a row's dropdown: its own key plus the ones no other row uses. */
   protected availableKeys(row: FormGroup): TypedKeyValueConfigurationOptionAllOfKeys[] {
     const used = new Set(
       this.rows()
@@ -83,7 +75,6 @@ export class TypedKeyValueEditor {
     }
   }
 
-  /** Sets the row's key and resets its value to the picked key type's default. */
   protected onKeyPick(row: FormGroup, event: Event): void {
     const key = (event.target as HTMLSelectElement).value;
     row.get('key')?.setValue(key);

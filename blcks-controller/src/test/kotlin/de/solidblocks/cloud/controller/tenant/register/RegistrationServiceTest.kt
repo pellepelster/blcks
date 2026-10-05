@@ -42,11 +42,6 @@ class RegistrationServiceTest
         @Suppress("UNCHECKED_CAST")
         private fun attributesCaptor() = ArgumentCaptor.forClass(Map::class.java) as ArgumentCaptor<Map<String, String>>
 
-        /**
-         * The Keycloak manager is a mock the whole context shares, so a test that counts calls
-         * would otherwise count the ones the test before it made, and a test that made the
-         * activation email fail would leave it failing for the rest of them.
-         */
         @BeforeEach
         fun forgetWhatOtherTestsDid() {
             clearInvocations(keycloakManager)
@@ -94,7 +89,6 @@ class RegistrationServiceTest
             userAttributes.value[RegistrationService.KEYCLOAK_LOCALE_ATTRIBUTE] shouldBe "de"
         }
 
-        /** Same rule as the realm `password_policy`; keycloak would refuse these on create. */
         @Test
         fun `registerActive refuses a password the realm policy refuses before keycloak is touched`() {
             val name = randomName("tenant")
@@ -149,17 +143,10 @@ class RegistrationServiceTest
                 registrationService.register(name, "$name@example.com")
             }
 
-            // nothing to compensate: the name is refused in the validation phase. The mock is
-            // shared by the tests of this class, so the name keeps the other registrations out.
             verify(keycloakManager, never()).createUser(eqArg(name), anyArg(), anyArg())
             tenantService.getByName(TenantName(name), adminPermissions()) shouldBe null
         }
 
-        /**
-         * The account is what the registration is for, and it is complete before the email is sent,
-         * so a mail server that is down must not cost the caller the name and address they took.
-         * Before the resend existed, the registration answered 500 and left both taken for good.
-         */
         @Test
         fun `register keeps the account when the activation email cannot be sent`() {
             val name = randomName("tenant")
@@ -186,7 +173,6 @@ class RegistrationServiceTest
             verify(keycloakManager).sendRegistrationEmail(eqArg("the-subject"))
         }
 
-        /** Unknown here, or activated already: the same nothing, and the same answer. */
         @Test
         fun `no email is sent to an address that is not waiting for one`() {
             val email = "${randomName("tenant")}@example.com"

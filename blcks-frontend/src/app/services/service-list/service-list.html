@@ -29,7 +29,6 @@
           </a>
         </td>
         <td class="text-secondary">{{ service.type | serviceTypeLabel }}</td>
-        <!-- What the rollouts report, not the service entity's own pair, which is a constant. -->
         <td blcksServiceEnvironmentsCell [environments]="service.environmentStatus"></td>
       </tr>
     }

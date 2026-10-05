@@ -32,18 +32,12 @@ describe('MetricsWindowPicker', () => {
     expect(select.value).toBe('24h');
   });
 
-  /** The config names its windows in its own words; a key the catalog knows is translated. */
   it('falls back to the label the config carries for a window it does not know', () => {
     const select = render([{ key: '90d', label: '90 days' }], '90d');
 
     expect(select.options[0].textContent?.trim()).toBe('90 days');
   });
 
-  /**
-   * A tab reads its windows from the config, so it has none to mark until that answers. The
-   * browser shows the first option of a select that marks none, which is what the reader sees;
-   * the picker invents no choice of its own, and the tab asks for nothing until it has one.
-   */
   it('shows the first window while none is picked, and reports nothing', () => {
     const picked: string[] = [];
     fixture.componentRef.setInput('choices', windows);

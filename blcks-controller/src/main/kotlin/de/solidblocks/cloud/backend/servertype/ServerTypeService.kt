@@ -20,11 +20,6 @@ class ServerTypeService(
     private val serverTypesRepository: ServerTypesRepository,
     private val providerService: ProviderService,
 ) {
-    /**
-     * The name, the provider and the disk type are taken verbatim from the request, so each is
-     * reported as invalid input here. Left to the write path, a bad one raises from a guard that
-     * is there for an invariant and answers 500.
-     */
     fun create(
         name: String,
         provider: String,

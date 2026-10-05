@@ -28,7 +28,6 @@ class SbomParserTest {
         spdx.format shouldBe SbomFormat.SPDX
         cycloneDx.format shouldBe SbomFormat.CYCLONE_DX
 
-        // The sealed type gives the format specific document without a cast.
         when (spdx) {
             is Sbom.Spdx -> spdx.document.packages.size shouldBe 79
             is Sbom.CycloneDx -> error("the document is SPDX")

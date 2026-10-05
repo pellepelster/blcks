@@ -17,7 +17,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
-/** What the boot reset does to an entity that a run left at `working`. */
 @BackendServiceTest
 @DisableJobs
 class InterruptedRunResetTest

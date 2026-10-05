@@ -29,37 +29,23 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
 import kotlin.reflect.KClass
 
-/**
- * Rolls resource groups out: diffs every resource against its live state, destroys what
- * needs re-creating and applies the rest in dependency order.
- */
 open class Provisioner(
     val registry: ProvisionersRegistry,
-    /** Per-run data served to every provisioner through the contexts; see [ProvisionerRunContext]. */
     private val attributes: List<Any> = emptyList(),
 ) {
     private fun <T : Any> attribute(type: KClass<T>): T? = attributes.firstOrNull { type.java.isInstance(it) }?.let { type.java.cast(it) }
 
     private val logger = KotlinLogging.logger {}
 
-    /**
-     * Resolves one lookup on its own, outside a diff or an apply - what a health check that only
-     * asks whether a resource is still there needs. Null when it is not.
-     */
     fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType): RuntimeType? =
         lookupContext().lookup(lookup)
 
-    // Nested lookups resolve through the registry with this same context.
     private fun lookupContext(): ProvisionerLookupContext =
         object : ProvisionerLookupContext {
             override fun <RuntimeType, ResourceLookupType : BaseResourceLookup<RuntimeType>> lookup(lookup: ResourceLookupType) =
                 registry.lookup(lookup, this)
         }
 
-    /**
-     * [changed] is filled as the run's diffs complete, so a resource diffed after a parent sees
-     * that the parent is not staying as it is. A lookup answers for the resource it stands for.
-     */
     private fun diffContext(changed: Set<BaseInfrastructureResource<*>>): ProvisionerDiffContext {
         val lookupContext = lookupContext()
         return object : ProvisionerDiffContext {
@@ -108,7 +94,6 @@ open class Provisioner(
     ): Result<Map<ResourceGroup, List<ResourceDiff>>> {
         val changedResources = mutableListOf<BaseInfrastructureResource<*>>()
         val taintedResources = mutableSetOf<BaseInfrastructureResource<*>>()
-        // what the diffs so far found changes for, which is what `hasPendingChange` answers from
         val pendingChanges = mutableSetOf<BaseInfrastructureResource<*>>()
 
         val resourceGroupDiffs =
@@ -235,7 +220,6 @@ open class Provisioner(
                     missingResources.add(resource)
                 }
 
-                // before the next resource is diffed, so one that depends on this reads it
                 if (diff.status != up_to_date) {
                     pendingChanges.add(resource)
                 }
@@ -289,7 +273,6 @@ open class Provisioner(
             resourceGroupDiffs.map { (resourceGroup, diffs) ->
                 logger.info { "rolling out changes for ${resourceGroup.logText()}" }
 
-                // abort before any destructive action if the group contains a duplicate
                 val duplicatesDiff = diffs.firstOrNull { it.status == duplicate }
                 if (duplicatesDiff != null) {
                     return@runBlocking Error<Unit>(
@@ -300,9 +283,6 @@ open class Provisioner(
                 for (diffToDestroy in diffs.filter { it.needsRecreate() }) {
                     val resource = diffToDestroy.resource
 
-                    // The other half of [BaseInfrastructureResource.preventDestroy]: the apply goes
-                    // on and writes what it can in place, rather than removing a resource that is
-                    // meant to outlive its group or failing a run over a change nobody asked for.
                     if (resource.preventDestroy) {
                         logger.warn { "${resource.logText()} needs to be re-created, keeping it and applying in place" }
                         log.warning("${resource.logText()} needs to be re-created, but it is never removed; applying in place")
@@ -368,24 +348,6 @@ open class Provisioner(
         }
     }
 
-    /**
-     * Takes down everything the groups hold, dependents before what they depend on, the reverse of
-     * [apply], so a dns record goes before the machine it points at.
-     *
-     * A resource that is not there is skipped rather than failed, because a destroy is repeated
-     * until it goes through. A provisioner whose resources leave nothing a lookup finds is asked
-     * anyway (see [de.solidblocks.cloud.api.DestroyableResourceProvisioner.destroysWithoutLookup]).
-     *
-     * A resource whose provisioner cannot destroy (see [ProvisionersRegistry.supportsDestroy]) goes
-     * with what it depends on when that is destroyed in this run, and is otherwise skipped and
-     * named in [skipped], so the caller can say what stays behind.
-     *
-     * A resource that says [BaseInfrastructureResource.preventDestroy] is kept, and so is what it
-     * depends on. It is not one of [skipped]: that list is what nothing could remove, and this is
-     * what blcks would not.
-     *
-     * Only a removal that was attempted and did not go through is an error, and it stops the run.
-     */
     fun destroy(
         resourceGroups: List<ResourceGroup>,
         log: ActivityLogContext = ActivityLogContext.loggerOnly(),
@@ -420,9 +382,6 @@ open class Provisioner(
                     }
 
                     if (!registry.supportsDestroy(resource)) {
-                        // Decided from the plan rather than from what went through: dependents go
-                        // first, so whether the carrier is really gone is only known later - and a
-                        // carrier that stays fails the run, which is retried anyway.
                         val carrier =
                             resource
                                 .recursiveDependsOn()
@@ -462,17 +421,6 @@ open class Provisioner(
         }
     }
 
-    /**
-     * The resources a destroy leaves standing, each mapped to the one that keeps it: itself when it
-     * says [BaseInfrastructureResource.preventDestroy], else the kept resource that depends on it.
-     *
-     * A kept resource keeps what it stands on, because a destroy that took that away would leave it
-     * unreachable and still paid for. The other direction is not kept: a dependent goes first, the
-     * way it does in every destroy, so the writer of a retained bucket goes and the bucket stays.
-     *
-     * A dependency is named either by the resource itself or by a lookup for it, so both forms are
-     * matched here.
-     */
     private fun keptResources(
         resources: List<BaseInfrastructureResource<*>>,
     ): Map<BaseInfrastructureResource<*>, BaseInfrastructureResource<*>> {
@@ -491,7 +439,6 @@ open class Provisioner(
         return kept
     }
 
-    /** Nothing in the backend waits on endpoints; overridden in tests to exercise the failure path. */
     open suspend fun waitForEndpoint(
         it: Endpoint,
         context: ProvisionerApplyContext,

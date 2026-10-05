@@ -8,12 +8,6 @@ export interface StepNav {
   next(): void;
 }
 
-/**
- * Shared step-navigation state for the wizards. `count` may be a constant (fixed
- * step list) or a signal (config-driven wizards whose step count depends on the
- * selected type). Components keep any guarded/validated navigation of their own and
- * drive `index` directly for it.
- */
 export function stepNav(count: number | Signal<number>): StepNav {
   const total = typeof count === 'number' ? () => count : count;
   const index = signal(0);

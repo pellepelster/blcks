@@ -118,10 +118,6 @@ class HetznerServerProvisioner(
                     sshKeys = sshKeys.map { it.id },
                     volumes = volumes.map { it.id },
                     labels = labels,
-                    // A machine reads the network it sits on when it boots: one attached while
-                    // it runs holds the address at the provider, and its own interface stays
-                    // unconfigured until something reboots it. So a machine that is to hold a
-                    // private address is made stopped, attached below, and started after that.
                     startAfterCreate = if (resource.privateIp != null) false else null,
                 )
 
@@ -157,11 +153,6 @@ class HetznerServerProvisioner(
 
         api.servers.update(server.id, ServerUpdateRequest(resource.name, labels))
 
-        // Before the machine is attached to anything: the network of an environment is a resource
-        // group of its own and may not be applied yet, and a failure below must not cost the
-        // address that everything else reaches the machine at. On every apply, not only creation:
-        // a re-created machine carries a new address, and whoever attached the callback wants the
-        // current one.
         resource.afterApplyCallback?.invoke(server)
 
         if (resource.subnet != null) {
@@ -170,9 +161,6 @@ class HetznerServerProvisioner(
                     ?: return Error("subnet '${resource.subnet.name}' not found")
 
             if (resource.privateIp != null && server.privateIpv4 != null && server.privateIpv4 != resource.privateIp) {
-                // The address a machine holds cannot be changed while it is attached. blcks gives
-                // one machine one address for its whole life, thus this was given by hand: the
-                // diff reports it on every cycle and no apply repairs it.
                 logger.warn { "${resource.logText()} is attached at ${server.privateIpv4}, which no apply changes" }
             }
 
@@ -194,11 +182,6 @@ class HetznerServerProvisioner(
             }
         }
 
-        // The machine a private address was made for is stopped until here, so that it reads the
-        // network on its first boot. Started on any apply that finds it stopped, not only the one
-        // that made it: an apply whose attachment above failed leaves it stopped, and the next
-        // cycle has to carry it the rest of the way. Nothing in blcks stops a machine, thus a
-        // stopped one is always a machine that has not finished being made.
         if (server.status == ServerStatus.off) {
             logger.info { "starting ${resource.logText()}" }
             val action = api.servers.powerOn(server.id)

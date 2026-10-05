@@ -3,11 +3,6 @@ package de.solidblocks.provisioner.ansible
 import de.solidblocks.base.entities.DeploymentResourceId
 import de.solidblocks.base.entities.ProvisionerRunResourceId
 
-/**
- * One provisioning run, as the events it produces describe themselves. [runResourceId] is minted
- * per run, so one run's events read back together and apart from the run before;
- * [deploymentResourceId] says whose run it was. Both travel as ansible event metadata.
- */
 data class AnsibleRun(
     val notifyUrl: String,
     val notifyToken: String,

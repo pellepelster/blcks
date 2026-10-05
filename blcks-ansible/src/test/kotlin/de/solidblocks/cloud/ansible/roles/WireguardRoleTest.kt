@@ -20,11 +20,6 @@ class WireguardRoleTest {
         role.vars["wireguard_peers"]!! shouldContain DESKTOP.publicKey
     }
 
-    /**
-     * The peers are part of the fingerprint [RoleMarkers] takes, so the same set of devices has to
-     * render the same text however the list arrived. Otherwise the marker on a machine would never
-     * match the one just computed, and the roles would be applied again on every diff forever.
-     */
     @Test
     fun `the same peers in another order render the same variables`() {
         role(listOf(LAPTOP, DESKTOP)).vars shouldBe role(listOf(DESKTOP, LAPTOP)).vars
@@ -49,10 +44,6 @@ class WireguardRoleTest {
         role(emptyList()).vars["wireguard_peers"] shouldBe "[]"
     }
 
-    /**
-     * Nothing in the role reads a fact, and a person is waiting while it runs - it is applied when
-     * somebody connects for the first time.
-     */
     @Test
     fun `the role needs no facts`() {
         role(emptyList()).gathersFacts shouldBe false
@@ -60,8 +51,6 @@ class WireguardRoleTest {
 
     @Test
     fun `an interface address without a prefix is refused`() {
-        // Without one the peers are not covered, and an answer to a device would leave the machine
-        // by its default route instead of going back through the tunnel.
         shouldThrow<IllegalArgumentException> {
             WireguardRole(PRIVATE_KEY, "10.190.0.1", emptyList())
         }
@@ -76,8 +65,6 @@ class WireguardRoleTest {
 
     @Test
     fun `two peers sharing a key are refused`() {
-        // wireguard identifies a peer by its key and nothing else, so the second would replace the
-        // first rather than join it.
         shouldThrow<IllegalArgumentException> {
             WireguardRole(PRIVATE_KEY, "10.190.0.1/16", listOf(LAPTOP, DESKTOP.copy(publicKey = LAPTOP.publicKey)))
         }

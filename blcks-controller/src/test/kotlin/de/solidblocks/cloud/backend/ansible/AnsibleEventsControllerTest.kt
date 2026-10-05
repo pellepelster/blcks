@@ -31,7 +31,6 @@ class AnsibleEventsControllerTest {
             principal.serverName,
             AnsibleEvent.Ok("10.0.0.5", "Update", changed = true),
             mapOf("server-id" to "123"),
-            // handed on unparsed as well: what is recorded is what ansible sent
             body,
         )
     }

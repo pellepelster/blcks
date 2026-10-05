@@ -7,10 +7,6 @@ import de.solidblocks.cloud.backend.status.EntityStatusService
 import de.solidblocks.cloud.model.status.EntityStatusValue
 import de.solidblocks.cloud.model.status.HasEntityStatus
 
-/**
- * Puts an entity into the state a controller reports as healthy and ok: a status row and a health
- * row, which is what the endpoints read. Without both, an entity reports `unknown` forever.
- */
 fun <E, S> seedOkStatus(
     entityStatusService: EntityStatusService,
     entityHealthService: EntityHealthService,

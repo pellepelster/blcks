@@ -80,7 +80,6 @@ class DomainsRepositoryTest
             created.verified.shouldBeNull()
             created.isVerified shouldBe false
             created.verificationToken shouldHaveLength 32
-            // one token per domain, whatever the name
             repository.create(tenant.id, "other.example.com", adminPermissions())!!.verificationToken shouldNotBe
                 created.verificationToken
         }
@@ -92,7 +91,6 @@ class DomainsRepositoryTest
 
             repository.create(tenant1.id, "example.com", adminPermissions()).shouldNotBeNull()
 
-            // a pending row is no claim: whoever proves the name first gets it
             repository.create(tenant2.id, "example.com", adminPermissions()).shouldNotBeNull()
             repository.list(adminPermissions()) shouldHaveSize 2
         }
@@ -103,11 +101,8 @@ class DomainsRepositoryTest
 
             repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
-            // idx_domains_name_tenant is what decides, and it is only consulted on the insert, so
-            // this is the same answer a request gets that read the name as free a moment earlier
             repository.create(tenant.id, "example.com", adminPermissions()).shouldBeNull()
 
-            // and nothing of the losing create is left behind
             repository.list(tenant.id, adminPermissions()) shouldHaveSize 1
         }
 
@@ -142,7 +137,6 @@ class DomainsRepositoryTest
             val second = repository.create(tenant2.id, "example.com", adminPermissions()).shouldNotBeNull()
             repository.verify(first.id, adminPermissions())
 
-            // idx_domains_name_verified is the arbiter, so the second proof loses whatever it read
             shouldThrow<DuplicateKeyException> {
                 repository.verify(second.id, adminPermissions())
             }
@@ -157,7 +151,6 @@ class DomainsRepositoryTest
             val pending = repository.create(tenant1.id, "example.com", adminPermissions()).shouldNotBeNull()
             val verified = repository.create(tenant2.id, "example.com", adminPermissions()).shouldNotBeNull()
 
-            // two pending rows are ambiguous across tenants, and one within a tenant
             repository.get(DomainName("example.com"), adminPermissions()).shouldBeNull()
             repository.get(DomainName("example.com"), tenantPermissions(tenant1.name))?.id shouldBe pending.id
 
@@ -203,13 +196,11 @@ class DomainsRepositoryTest
 
             repository.isVerifiedElsewhere(name, other.id) shouldBe false
             val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
-            // pending is not a claim
             repository.isVerifiedElsewhere(name, other.id) shouldBe false
 
             repository.verify(domain.id, adminPermissions())
 
             repository.isVerifiedElsewhere(name, other.id) shouldBe true
-            // the tenant's own claim is not "elsewhere"
             repository.isVerifiedElsewhere(name, tenant.id) shouldBe false
         }
 
@@ -230,8 +221,6 @@ class DomainsRepositoryTest
             val tenant = modelTestbed.tenantFixture().tenant
             val domain = repository.create(tenant.id, "example.com", adminPermissions()).shouldNotBeNull()
 
-            // Only reachable by writing past the HasEntityStatus binding, as a rename across a
-            // deploy would: the row must degrade rather than take the whole list query down.
             entityStatusRepository.updateStatus(domain.id, TenantStatus.pending)
 
             repository.get(domain.id, adminPermissions())!!.status.status shouldBe DomainStatus.unknown
@@ -248,7 +237,6 @@ class DomainsRepositoryTest
 
             repository.get(domain.id, adminPermissions()).shouldBeNull()
             repository.isVerifiedElsewhere(DomainName("example.com"), other.id) shouldBe false
-            // the point of the hard delete: the name is claimable again, by anyone
             val reclaimed = repository.create(other.id, "example.com", adminPermissions()).shouldNotBeNull()
             repository.verify(reclaimed.id, adminPermissions())!!.isVerified shouldBe true
         }
@@ -261,7 +249,6 @@ class DomainsRepositoryTest
 
             repository.delete(domain.id, adminPermissions()) shouldBe DomainDeleteResult.Deleted
 
-            // no foreign key reaches these, so only the delete itself can remove them
             entityStatusRepository.latest(domain.id.uuid).shouldBeNull()
         }
 
@@ -366,7 +353,6 @@ class DomainsRepositoryTest
                 repository.assign(domain.id, fixture.service.id, other.environment.id, adminPermissions())
             }
 
-            // the check says why; the composite foreign key holds even for a direct write
             shouldThrow<DataIntegrityViolationException> {
                 modelTestbed.dsl
                     .insertInto(SERVICE_DOMAINS)

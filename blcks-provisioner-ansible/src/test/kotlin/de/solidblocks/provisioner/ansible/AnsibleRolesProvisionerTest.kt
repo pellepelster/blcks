@@ -52,13 +52,8 @@ class AnsibleRolesProvisionerTest {
 
     private val applied = listOf(CommonRole(), StorageRole(volumeDevice = "/dev/vdb"))
 
-    /** The markers a run of [roles] leaves, as the provisioner computes them to compare. */
     private fun expected(roles: List<TypedRole>) = RoleMarkers.of(roles, ansible.roleContent)
 
-    /**
-     * Stands in for the machine's own provider: a runtime when the machine is there, null when it
-     * is not, which is what a deleted or replaced one looks up as.
-     */
     private class VmLookup(
         private val runtime: LibvirtVmRuntime?,
     ) : ResourceLookupProvider<LibvirtVmLookup, LibvirtVmRuntime> {
@@ -70,10 +65,6 @@ class AnsibleRolesProvisionerTest {
         ) = runtime
     }
 
-    /**
-     * The secrets the diff opens the machine with, resolved like every other lookup: the key that
-     * logs in, and the identity the machine has to answer with.
-     */
     private object Secrets : ResourceLookupProvider<SecretLookup<*>, SecretRuntime> {
         const val PRIVATE_KEY = "the-private-key"
 
@@ -90,7 +81,6 @@ class AnsibleRolesProvisionerTest {
         }
     }
 
-    /** Stands in for the machine's answer, and records what it was asked for. */
     private class Markers(
         private val markers: Map<String, String>?,
         private val result: RoleMarkerReadResult? = null,
@@ -114,7 +104,6 @@ class AnsibleRolesProvisionerTest {
         }
     }
 
-    /** A context that answers a pending change for everything, the way a replaced parent reads. */
     private class PendingContext(
         lookupProviders: List<ResourceLookupProvider<*, *>>,
         attributes: List<Any>,
@@ -122,10 +111,8 @@ class AnsibleRolesProvisionerTest {
         override fun hasPendingChange(resource: BaseResource) = true
     }
 
-    /** A machine that cannot be asked - down, still booting, no address yet. */
     private val unreachable = Markers(null)
 
-    /** A machine that answers on the address but is not the one the server was provisioned as. */
     private val foreignMachine = Markers(null, RoleMarkerReadResult.WrongHostIdentity("10.0.0.1"))
 
     private fun diffFor(
@@ -140,8 +127,6 @@ class AnsibleRolesProvisionerTest {
             val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { roles }
             val runtime =
                 if (machineExists) LibvirtVmRuntime("server1", true, "10.0.0.1", 1, 1, 4) else null
-            // the outcome of the previous run is a property of the run, so it arrives as a
-            // context attribute rather than through the provisioner
             val providers = listOf(VmLookup(runtime), Secrets)
             val attributes = listOfNotNull(previousRun, run)
             val context =
@@ -164,10 +149,6 @@ class AnsibleRolesProvisionerTest {
         diff.needsRecreate() shouldBe false
     }
 
-    /**
-     * A machine deleted and created again comes up bare, however cleanly the roles ran on the one
-     * before it, and the run that succeeded said so about a machine that is gone.
-     */
     @Test
     fun `a machine carrying no markers has the roles missing, whatever the previous run said`() {
         diffFor(PreviousRun.SUCCEEDED, markers = Markers(emptyMap())).status shouldBe ResourceDiffStatus.missing
@@ -181,7 +162,6 @@ class AnsibleRolesProvisionerTest {
         diffFor(PreviousRun.SUCCEEDED, markers = Markers(partial)).status shouldBe ResourceDiffStatus.has_changes
     }
 
-    /** What a rotated password or a changed port comes to: the same roles, applied differently. */
     @Test
     fun `roles whose inputs changed since they were applied have changes`() {
         val ranWith = expected(listOf(CommonRole(), StorageRole(volumeDevice = "/dev/vdc")))
@@ -189,31 +169,20 @@ class AnsibleRolesProvisionerTest {
         diffFor(PreviousRun.SUCCEEDED, markers = Markers(ranWith)).status shouldBe ResourceDiffStatus.has_changes
     }
 
-    /**
-     * A failed run leaves the markers of the run before it, which can still match. The run decides
-     * then, so a failed apply is retried rather than covered by a marker it did not write.
-     */
     @Test
     fun `a failed previous run means changes, whatever the machine carries`() {
         diffFor(PreviousRun.FAILED, markers = Markers(expected(applied))).status shouldBe ResourceDiffStatus.has_changes
         diffFor(PreviousRun.FAILED).status shouldBe ResourceDiffStatus.has_changes
     }
 
-    /** A machine that cannot be asked says nothing either way, and the recorded run decides. */
     @Test
     fun `an unreachable machine falls back to what the previous run said`() {
         diffFor(PreviousRun.NONE).status shouldBe ResourceDiffStatus.missing
         diffFor(PreviousRun.SUCCEEDED).status shouldBe ResourceDiffStatus.up_to_date
         diffFor(PreviousRun.UNKNOWN).status shouldBe ResourceDiffStatus.up_to_date
-        // an absent attribute means the same, so a run without tracking keeps the old behaviour
         diffFor().status shouldBe ResourceDiffStatus.up_to_date
     }
 
-    /**
-     * A leftover machine already answers on the server's name. Every probe reaches it and none
-     * authenticates it, and the run recorded against the machine it replaced succeeded, so falling
-     * back to that run would report the roles up to date forever.
-     */
     @Test
     fun `a machine that answers with another identity is an error, not the previous run`() {
         runBlocking {
@@ -232,10 +201,6 @@ class AnsibleRolesProvisionerTest {
         }
     }
 
-    /**
-     * Several deployments can apply roles to one machine, so the markers are read under the
-     * deployment the run belongs to. A run without one names itself by its resource.
-     */
     @Test
     fun `the markers are read under the deployment of the run`() {
         val markers = Markers(emptyMap())
@@ -260,15 +225,9 @@ class AnsibleRolesProvisionerTest {
 
         diffFor(PreviousRun.SUCCEEDED, markers = markers)
 
-        // the host key, not the key that logs in: reading markers off the wrong machine would
-        // report the roles of that one as applied to this one
         markers.readHostPublicKey shouldBe Secrets.HOST_PUBLIC_KEY
     }
 
-    /**
-     * A machine this run is about to replace is not the machine the roles were applied to, so
-     * nothing it carries is about the machine that will come up.
-     */
     @Test
     fun `a machine with a pending change has changes, whatever it carries`() {
         val markers = Markers(expected(applied))
@@ -279,14 +238,12 @@ class AnsibleRolesProvisionerTest {
             ResourceDiffStatus.has_changes
     }
 
-    /** A machine that is not there took the roles with it, and there is nothing to read them off. */
     @Test
     fun `a missing machine has changes, whatever the previous run said`() {
         diffFor(PreviousRun.SUCCEEDED, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
         diffFor(PreviousRun.UNKNOWN, machineExists = false).status shouldBe ResourceDiffStatus.has_changes
     }
 
-    /** Roles that cannot be assembled cannot be compared either; the apply reports why. */
     @Test
     fun `roles that cannot be assembled have changes rather than reading as applied`() {
         runBlocking {
@@ -312,8 +269,6 @@ class AnsibleRolesProvisionerTest {
     @Test
     fun `roles that cannot be assembled fail the apply, naming the machine`() {
         runBlocking {
-            // the block is resolved before anything else, so a role set that cannot be built
-            // fails here rather than after five minutes of waiting for the machine's ssh
             val resource =
                 AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") {
                     throw RuntimeException("no storage volume to mount")
@@ -336,7 +291,6 @@ class AnsibleRolesProvisionerTest {
         }
     }
 
-    /** The lookup finds nothing, so a destroy over a group has to ask rather than skip. */
     @Test
     fun `is asked to destroy without a lookup`() {
         AnsibleRolesProvisioner(ansible, unreachable).destroysWithoutLookup shouldBe true
@@ -353,7 +307,6 @@ class AnsibleRolesProvisionerTest {
         }
     }
 
-    /** A machine that is gone took the roles with it: nothing is left to take off, and no run is needed. */
     @Test
     fun `destroying the roles of a machine that is gone is a removal that went through`() {
         runBlocking {
@@ -368,17 +321,10 @@ class AnsibleRolesProvisionerTest {
             val destroyed = AnsibleRolesProvisioner(ansible, unreachable).destroy(resource.asLookup(), context)
 
             destroyed shouldBe true
-            // there is no machine to run against, so the roles are never even assembled
             assembled shouldBe false
         }
     }
 
-    /**
-     * The other case: the roles hold data their removal secures, a final backup say. A machine
-     * that is gone ran no removal, so the data on its volume is unsecured and the destroy must
-     * not report the roles as gone, or the deployment would be recorded as deleted and the volume
-     * taken away with the next server destroy.
-     */
     @Test
     fun `destroying roles that hold data on a machine that is gone is not a removal that went through`() {
         runBlocking {
@@ -393,7 +339,6 @@ class AnsibleRolesProvisionerTest {
             val destroyed = AnsibleRolesProvisioner(ansible, unreachable).destroy(resource.asLookup(), context)
 
             destroyed shouldBe false
-            // nothing to run against, so nothing is assembled; the decision is the resource's
             assembled shouldBe false
         }
     }

@@ -2,31 +2,20 @@ spring:
   application:
     name: blcks-controller
 
-  # Postgres datasource; every environment injects its own. The local and test
-  # profiles carry the values for the docker compose stack.
   datasource:
     url: ${BLCKS_DB_URL}
     username: ${BLCKS_DB_USER}
     password: ${BLCKS_DB_PASSWORD}
 
-  # Uploaded artifacts are jars, so the servlet defaults (1MB/10MB) are far too small.
-  # ArtifactConfigurationOption.maxSizeBytes is the per-artifact limit the endpoint
-  # enforces; this is the ceiling the container will accept at all.
-  # resolve-lazily: parse the body when the handler reads it, after the interceptors. Then
-  # ArtifactUploadInterceptor can refuse an upload from its Content-Length before the body is spooled.
   servlet:
     multipart:
       max-file-size: 512MB
       max-request-size: 512MB
       resolve-lazily: true
 
-  # Apply the shared blcks-model changelog on startup to create/upgrade the schema.
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
 
-  # Validate incoming bearer tokens against the Keycloak realm's JWKs. Using
-  # jwk-set-uri (not issuer-uri) keeps the decoder lazy, so the app still boots for
-  # the OpenAPI dump (openapi profile) when Keycloak is not running.
   security:
     oauth2:
       resourceserver:
@@ -35,57 +24,20 @@ spring:
 
 solidblocks:
   root-domain: ${BLCKS_ROOT_DOMAIN:blcks.local}
-  # Refuse to start when the active key of solidblocks.secret-keys is the public default.
-  # True here, so a deployed environment that forgets its key does not start. Only the
-  # local, test and openapi profiles set it to false. SOLIDBLOCKS_PROD overrides it.
   prod: true
-  # What the admin api authenticates with (`Authorization: Admin <token>`), the
-  # account the admin cli and the environment's own tooling reach it as. Nothing
-  # in the repo reads the property besides the security config, but an
-  # environment sets it through this variable - without it the controller
-  # generates a token nobody knows and every admin call is rejected.
   admin:
     token: ${BLCKS_ADMIN_TOKEN:}
-  # The ceilings one installation puts on every tenant. The defaults here are the
-  # production numbers, so a deployed production environment sets neither variable.
-  # Every other environment raises them: application-local.yml for the local stack
-  # and the e2e suite, application-test.yml for the integration tests, and
-  # environments/modules/ansible/site.yml for a deployed environment that is not
-  # production. There is no value that means unlimited; raise the number instead.
   limits:
-    # Counted over the environments a tenant has not deleted, its default environment
-    # among them. Registration gives every tenant that one, so 1 means a tenant keeps
-    # the environment it registered with and adds none.
     environments-per-tenant: ${BLCKS_MAX_ENVIRONMENTS_PER_TENANT:1}
-    # Counted over the servers of the environment that are not deleted. Every server is
-    # a billed machine at a provider, and a deployment of a service that runs on a
-    # server brings one, so this is what caps what a tenant can start.
     servers-per-environment: ${BLCKS_MAX_SERVERS_PER_ENVIRONMENT:2}
   addresses:
-    # The host a machine, and the control node of an ansible run, reach the api at - the
-    # scheme comes from `solidblocks.ssl-disable`, and every such url is built from this one
-    # setting (see SolidblocksApiAddresses). A deployed environment sets only the root domain,
-    # which this follows; the variable is named for the full prefix on purpose, the same way
-    # local-address below is.
     base-address: ${BLCKS_CONTROLLER_BASE_ADDRESS:api.${solidblocks.root-domain}}
     ip-addresses-v4: ${BLCKS_CONTROLLER_IP_ADDRESSES_V4:}
     ip-addresses-v6: ${BLCKS_CONTROLLER_IP_ADDRESSES_V6:}
-    # How caddy dials this application (see CaddyProxyManager.upstream). On a deployed
-    # environment both are containers on the shared network, so this has to be the
-    # controller's container name - the default below is caddy itself from inside the caddy
-    # container, and every proxied host answers the maintenance page. Bound through this
-    # placeholder on purpose: the property sits under `solidblocks.addresses`, so the
-    # variable an environment sets has to be named for that full prefix, and one named for
-    # `solidblocks` alone binds to nothing and fails silently.
     local-address: ${BLCKS_CONTROLLER_LOCAL_ADDRESS:http://localhost:8080}
-  # Where the buckets an environment provisions are created. The account they are created in is
-  # the registered `aws` provider; without one an environment provisions no bucket at all.
   aws:
     region: ${BLCKS_AWS_REGION:eu-central-1}
   s3:
-    # the machine's volume storage root (see doc/architecture/STORAGE.md); the tenant tree
-    # hangs below it, and caddy mounts that tree at the same path, so a pushed
-    # file_server root needs no remapping
     data-dir: ${BLCKS_S3_ROOT:/storage/volume/data}
     data-dir-web: ${BLCKS_S3_DATA_DIR_WEB:/storage/volume/data}
   caches:
@@ -105,74 +57,37 @@ solidblocks:
       ttl: 5m
       maximum-size: 10000
 
-# Deployed, this application is a container that only caddy can reach, so the peer of every
-# request is the proxy and not the caller. `native` makes tomcat replace the peer with the
-# address caddy forwards, which is what the sign-up rate limits count per. It is tomcat's own
-# valve rather than the framework filter on purpose: the valve reads a forwarded address only
-# when the peer is one of `server.tomcat.remoteip.internal-proxies` - private ranges and
-# loopback by default, which is every way this application is reached - while the filter would
-# believe a header from anyone. Also makes a request that arrived over https look like one.
 server:
   forward-headers-strategy: native
 
-# The OpenAPI spec and the swagger ui, both unauthenticated (see SecurityConfig). The spec
-# is split into groups (see OpenApiGroupsConfig), so the documents are /api-docs/core and
-# /api-docs/frontend; the ui reads the group list from /api-docs/swagger-config. The gradle
-# `generateOpenApiDocs` task dumps the same urls. The ui is rendered in the blcks colors, which
-# springdoc has no property for - see SwaggerUiThemeConfig.
 springdoc:
   api-docs:
     path: /api-docs
   swagger-ui:
     path: /swagger-ui.html
 
-# Actuator on its own port (binds all interfaces): never proxied nor published,
-# so /actuator/health is reachable for caddy's upstream health checks over the
-# container network but not from the outside. 8090 avoids the local stack's
-# ports (8080 backend, 8081 keycloak, 8888 caddy).
 management:
   server:
     port: ${BLCKS_MANAGEMENT_PORT:8090}
 
-# MINA sshd writes an INFO line for each connection. It gives the key exchange
-# extensions that the server announced, and the io service factory that sshd selected.
-# The server health check makes one connection for each server every 30 seconds, so
-# these lines repeat without an end. They tell you nothing about what blcks does.
 logging:
   level:
     org.apache.sshd: WARN
 
-# Caddy admin API used to configure the local page server (see
-# environments/local/docker-compose.core.yml).
 caddy:
   admin-url: ${BLCKS_CADDY_URL:http://localhost:2019}
 
-# The log store holding the caddy access logs the page metrics are computed from,
-# reached through vmauth with the account scoped to the /select/ paths. The default is
-# the local stack's instance, which runs without vmauth and ignores the credentials.
-# The signing key is what the tokens the shippers on service machines write with are
-# signed with; its public half sits at the store's proxy. Empty: an ephemeral key, for
-# a store that checks no tokens.
 victorialogs:
   url: ${VICTORIALOGS_URL:http://localhost:9428}
-  # Where a service machine's shipper writes, when that is not the url above - which
-  # it is not when the url is a loopback address, naming this machine rather than the
-  # store as another machine reaches it. Left empty the controller substitutes its own
-  # primary address for a loopback host, which is what a libvirt vm on the local stack
-  # needs; set it when neither address is the right one.
   ingest-url: ${VICTORIALOGS_INGEST_URL:}
   username: ${VICTORIALOGS_USERNAME:controller}
   password: ${VICTORIALOGS_PASSWORD:}
   signing-key: ${VICTORIALOGS_SIGNING_KEY:}
 
-# Keycloak connection used to provision users from the register endpoint.
 keycloak:
   server-url: http://localhost:8081
   realm: blcks
   client-id: blcks-frontend
-  # The CLI signs in as its own client, because the device authorization grant it uses is not
-  # enabled on the console's. Both are provisioned in environments/modules/blcks-keycloak, and
-  # this name has to match what blcks-cli asks for.
   cli-client-id: blcks-cli
   app-redirect-uri: http://localhost:4200
   admin:

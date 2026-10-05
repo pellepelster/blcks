@@ -4,12 +4,6 @@ import { ActivatedRoute } from '@angular/router';
 import { ActivityLog } from '../../activity-log/activity-log/activity-log';
 import { Translations } from '../../i18n';
 
-/**
- * The "Activity log" tab of a server's view: what blcks did to this one machine - the steps that
- * provisioned it, and everything recorded against it since.
- *
- * All this adds to the shared {@link ActivityLog} is the route's server as the scope.
- */
 @Component({
   selector: 'blcks-server-activity-log-tab',
   imports: [ActivityLog],

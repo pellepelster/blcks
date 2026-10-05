@@ -81,7 +81,6 @@ describe('ArtifactUpload', () => {
     expect(el.textContent).toContain('2.0 kB');
   });
 
-  /** Rolling back is deploying an earlier service version, not re-picking a file here. */
   it('offers no generation picker, only the file the service runs', () => {
     const el = render([artifact({ id: 'artifact-2', generation: 2 }), artifact()], 'artifact-2')
       .nativeElement as HTMLElement;
@@ -175,7 +174,6 @@ describe('ArtifactUpload', () => {
     const input = (fixture.nativeElement as HTMLElement).querySelector(
       'input[type=file]',
     ) as HTMLInputElement;
-    // the option caps uploads at 100 bytes
     const file = new File(['x'.repeat(200)], 'app.jar');
     Object.defineProperty(input, 'files', { value: [file] });
     input.dispatchEvent(new Event('change'));

@@ -23,7 +23,6 @@ class SshHostKeysTest {
             fragment shouldContain "    -----END OPENSSH PRIVATE KEY-----\n"
             fragment shouldContain "  ed25519_public: $publicKey\n"
 
-            // every line of the key sits inside the block, or the document is not the yaml it looks like
             fragment
                 .lines()
                 .dropWhile { it != "  ed25519_private: |" }

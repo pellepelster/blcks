@@ -13,14 +13,12 @@ import de.solidblocks.hetzner.cloud.model.MetaResponse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class NetworkType {
     cloud,
     vswitch,
 }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class NetworkZone {
     `eu-central`,

@@ -29,11 +29,6 @@ private typealias AnyProvisioner =
         BaseResourceLookup<BaseInfrastructureResourceRuntime>,
     >
 
-/**
- * Resolves the provisioner or lookup provider responsible for a resource. Providers are
- * registered star-projected and narrowed here: every provisioner only ever sees the
- * resource type it declares support for, so the casts hold by construction.
- */
 class ProvisionersRegistry(
     val resourceLookupProviders: List<ResourceLookupProvider<*, *>> = emptyList(),
     val resourceProvisioners: List<ResourceProvisioner<*, *, *>> = emptyList(),
@@ -96,14 +91,8 @@ class ProvisionersRegistry(
         context: ProvisionerDiffContext,
     ): Result<ResourceDiff> = provisioner(resource).diff(resource as BaseInfrastructureResource<BaseInfrastructureResourceRuntime>, context)
 
-    /**
-     * Whether the provisioner of [resource] can take it down again. A destroy that runs over a
-     * whole group asks this first: a resource nobody can remove is a known gap to report, not a
-     * failed removal to retry.
-     */
     fun supportsDestroy(resource: BaseResource): Boolean = provisioner(resource) is DestroyableResourceProvisioner<*>
 
-    /** See [DestroyableResourceProvisioner.destroysWithoutLookup]; false for a provisioner that cannot destroy at all. */
     fun destroysWithoutLookup(resource: BaseResource): Boolean =
         (provisioner(resource) as? DestroyableResourceProvisioner<*>)?.destroysWithoutLookup == true
 

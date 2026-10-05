@@ -16,21 +16,6 @@ import { DynamicFormModel } from '../dynamic-form-model';
 import { FieldShell } from '../field-shell/field-shell';
 import { optionTitle } from '../wizard-form';
 
-/**
- * Control for an `artifact` option: the file the edited service runs.
- *
- * Picking a file uploads it at once, as its own act stored as a new generation beside the previous
- * ones, while the bound control holds the id of the generation the service should use. Saving the
- * form is what switches over, by writing a configuration version that names the new file.
- *
- * There is no generation picker. The artifact is one value inside the versioned configuration, so a
- * service version already says which file it runs; rolling back means deploying an earlier version.
- * Generations exist underneath as content storage a configuration version points into, not as a
- * second history to browse.
- *
- * It needs the service to exist, so it is rendered in an editor alone; without a service id it says
- * so rather than offering an upload with nowhere to go.
- */
 @Component({
   selector: 'blcks-artifact-upload',
   imports: [ReactiveFormsModule, FieldShell, FormErrors],
@@ -51,13 +36,7 @@ export class ArtifactUpload implements OnInit {
   protected readonly generations = signal<ArtifactResponse[]>([]);
   protected readonly uploading = signal(false);
   protected readonly loadFailed = signal(false);
-  /** True until the listing lands: "nothing uploaded yet" is only true once it has. */
   protected readonly loading = signal(true);
-  /**
-   * Why the upload did not happen: the client-side refusal (too large, wrong type), or what the
-   * backend answered when it refused one it was sent. Carried as messages rather than as one
-   * string so a refused upload says the backend's own words.
-   */
   protected readonly uploadErrors = signal<ErrorMessageResponse[]>([]);
 
   protected readonly serviceId = computed(() => this.formModel?.serviceId() ?? '');
@@ -68,19 +47,12 @@ export class ArtifactUpload implements OnInit {
 
   protected readonly id = `app-artifact-${nextId++}`;
 
-  /** Loaded once per service, to resolve the selected id to a file name and size. */
   ngOnInit(): void {
     this.load();
   }
 
   protected readonly label = computed(() => optionTitle(this.option()));
 
-  /**
-   * The stored file the control currently points at - what the service runs once the form is
-   * saved. Read from the control rather than from the newest generation, so an upload that has
-   * not been saved yet shows as the pending choice and a saved older selection shows as itself.
-   * A method, not a computed: a FormControl's value is not a signal.
-   */
   protected current(): ArtifactResponse | undefined {
     const selected = this.control().value;
     return selected ? this.generations().find((artifact) => artifact.id === selected) : undefined;
@@ -92,7 +64,6 @@ export class ArtifactUpload implements OnInit {
     if (!file) {
       return;
     }
-    // the picker is reset either way, so choosing the same file again re-triggers a change
     input.value = '';
 
     const refused = this.refuse(file);
@@ -108,8 +79,6 @@ export class ArtifactUpload implements OnInit {
       .subscribe({
         next: (artifact) => {
           this.uploading.set(false);
-          // the new generation becomes the selection, but only saving the form applies it -
-          // that save is what writes the service version naming this file
           this.generations.set([artifact, ...this.generations()]);
           this.control().setValue(artifact.id);
           this.control().markAsDirty();
@@ -121,7 +90,6 @@ export class ArtifactUpload implements OnInit {
       });
   }
 
-  /** Why the file cannot be uploaded, or an empty string when it can. */
   private refuse(file: File): string {
     const max = this.option().maxSizeBytes;
     if (max !== undefined && file.size > max) {
@@ -129,7 +97,6 @@ export class ArtifactUpload implements OnInit {
         size: formatBytes(max),
       });
     }
-    // without case: a build tool that writes `app.JAR` still made a jar
     const accept = this.option().accept;
     const name = file.name.toLowerCase();
     const suffixes = accept?.split(',').map((suffix) => suffix.trim()) ?? [];
@@ -147,7 +114,6 @@ export class ArtifactUpload implements OnInit {
     });
   }
 
-  /** The shared formatter: a jar's size reads the way every other size in the console does. */
   protected size(artifact: ArtifactResponse): string {
     return formatBytes(artifact.sizeBytes);
   }
@@ -158,8 +124,6 @@ export class ArtifactUpload implements OnInit {
       return;
     }
     this.loading.set(true);
-    // The newest generations alone: the picker offers what a rollout would use, and an older
-    // generation is reached from the service's own artifact history.
     this.artifacts
       .listServiceArtifacts(this.serviceId(), this.option().artifactType, 0, WHOLE_LIST_PAGE_SIZE)
       .subscribe({

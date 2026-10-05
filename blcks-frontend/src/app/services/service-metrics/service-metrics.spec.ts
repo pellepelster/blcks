@@ -115,8 +115,6 @@ describe('ServiceMetrics', () => {
   function render(values: (number | null)[] = [10, 20]) {
     const fixture = TestBed.createComponent(TestHost);
     fixture.detectChanges();
-    // the environments first: they name the machine, and what can be drawn is read for that
-    // machine rather than for the type
     httpTesting.expectOne((req) => req.url.endsWith('/deployments')).flush(pageOf(DEPLOYMENTS));
     fixture.detectChanges();
     httpTesting
@@ -137,9 +135,7 @@ describe('ServiceMetrics', () => {
     expect(el.textContent).toContain('Memory used');
     expect(el.textContent).toContain('Disk used');
     expect(el.textContent).toContain('Network throughput');
-    // declared by the type and answered by no reading here - still a chart, just an empty one
     expect(el.textContent).toContain('Connections');
-    // the environments the service runs in, the first one read
     const environments = el.querySelector('blcks-environment-picker select') as HTMLSelectElement;
     expect(Array.from(environments.options).map((option) => option.textContent?.trim())).toEqual([
       'dev',
@@ -158,8 +154,6 @@ describe('ServiceMetrics', () => {
     fixture.detectChanges();
 
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-prod/metrics'));
-    // another environment is another machine, set up in its own way, so what it can draw is
-    // asked about again rather than carried over
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-prod/metrics/config'));
   });
 
@@ -181,8 +175,6 @@ describe('ServiceMetrics', () => {
     httpTesting.expectOne((req) => req.params.get('range') === '24h');
   });
 
-  // "not deployed anywhere" is a fact about the service; a failed call is a fact about the
-  // request, and saying the first when the second happened sends the reader after a ghost
   it('says the environments could not be loaded rather than that nothing is deployed', () => {
     const fixture = TestBed.createComponent(TestHost);
     fixture.detectChanges();
@@ -196,9 +188,6 @@ describe('ServiceMetrics', () => {
     expect(el.textContent).not.toContain('Not deployed anywhere yet');
   });
 
-  // both selects start a fresh read, and a slow answer for the window the user left behind
-  // must not be drawn under the window the select now shows - so the read it started is
-  // cancelled rather than raced, and cannot answer at all
   it('drops the read for a window the user has moved away from', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
@@ -218,12 +207,10 @@ describe('ServiceMetrics', () => {
     fresh.flush(metrics([1, 2]));
     fixture.detectChanges();
 
-    // the charts show what the window the user is on answered
     expect(el.textContent).toContain('CPU used');
     expect(el.textContent).not.toContain('no metrics yet');
   });
 
-  /** A machine that predates the shipper reports nothing, which is a sentence, not four empty charts. */
   it('says so when the machine reported nothing at all', () => {
     const el = render([null, null]).nativeElement as HTMLElement;
 

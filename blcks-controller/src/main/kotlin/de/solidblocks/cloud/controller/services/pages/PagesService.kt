@@ -96,11 +96,6 @@ class PagesService(
             ),
         )
 
-    /**
-     * A page publishes to one bucket per environment, and a bucket name has to lead back to one
-     * page, so every bucket the new page would claim has to be free. Checking the claim rather than
-     * the name also catches another tenant's page that renders the same bucket (see [pageForBucket]).
-     */
     override fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,
@@ -109,7 +104,6 @@ class PagesService(
         val permissions = ResourcePermissions.tenantPermissions(tenant.name)
         val taken =
             environmentService.list(tenant.id, permissions).any { environment ->
-                // read live: a kept answer could miss a page created a moment ago
                 pageBucketResolver.claimants(bucket(tenant.name.name, environment.name.name, name)).isNotEmpty()
             }
 
@@ -120,15 +114,6 @@ class PagesService(
         }
     }
 
-    /**
-     * The environment need not have a deployment: a domain is assigned before the first one, and
-     * answers with the maintenance page until then.
-     *
-     * A pending domain is refused: nothing proves the tenant controls the name, so it must not be
-     * served, and the proxy leaves it out even when a row is assigned by another path. A domain
-     * below the root domain is refused here as well as on its create: a row that predates that
-     * refusal must not reach the proxy through an assignment.
-     */
     override fun validateOnUpdate(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
@@ -137,8 +122,6 @@ class PagesService(
         val tenant = existing.resourceGroup.tenant
         val permissions = ResourcePermissions.tenantPermissions(tenant.name)
 
-        // the option's own structural checks first - ids that are ids, no domain listed twice -
-        // so the lookups below only ever see entries worth looking up
         val structural = frontendConfiguration.editor.validate(configuration, domainsOption)
         if (structural.isNotEmpty()) return structural
 
@@ -206,7 +189,6 @@ class PagesService(
         permissions: ResourcePermissions,
     ): Map<String, Any> = configuration + PagesServiceConfig(assignments(service, permissions)).toConfiguration()
 
-    /** What the page's domains say about themselves, which is where the assignment is kept. */
     private fun assignments(
         service: ServiceEntity,
         permissions: ResourcePermissions,
@@ -222,25 +204,13 @@ class PagesService(
         reconcileAfterCommit()
     }
 
-    /**
-     * The key pair that publishes to this environment's bucket. One environment's content is not
-     * the other's, so a key handed out for staging cannot publish over what production serves.
-     */
     override fun secrets(
         serviceEnvironment: ServiceEnvironmentEntity,
         configuration: Map<String, Any>,
     ) = listOf(SecretType.PagesAccessKey, SecretType.PagesSecretKey)
 
-    /**
-     * Rotating takes the retired key out of use at once, because the publish endpoint reads the
-     * active generation (see [credentials]). A leaked key stops working without a deployment.
-     */
     override val supportsSecretRotation = true
 
-    /**
-     * Mints the key pair once per environment the page is deployed into. Each half on its own, so a
-     * pair holding one of them keeps it rather than failing on the active-generation index.
-     */
     override fun beforeDeploy(
         serviceEnvironment: ServiceEnvironmentEntity,
         configuration: Map<String, Any>,
@@ -263,12 +233,6 @@ class PagesService(
         return messages
     }
 
-    /**
-     * The page's domains were unassigned with it; the proxy stops answering for them. Its buckets
-     * stop resolving too, so the S3 API answers NoSuchBucket rather than placing a publish below a
-     * deleted page. Both once the delete is committed, so a request in between cannot read the
-     * page back into memory.
-     */
     override fun afterDelete(
         service: ServiceEntity,
         permissions: ResourcePermissions,
@@ -300,8 +264,6 @@ class PagesService(
                 .mapNotNull { (id, environment) ->
                     domainService.assign(id, service.id, environment, permissions)?.let {
                         val where = it.assignment?.environment?.logText()
-                        // "moved to" only when it was already served somewhere else, so the log
-                        // reads as what happened rather than as a repeated addition
                         if (id in current) {
                             ActivityLogMessage("${it.logText()} was moved to $where")
                         } else {
@@ -313,21 +275,12 @@ class PagesService(
         return removed + assigned
     }
 
-    /**
-     * The keys that publish to one environment's bucket. Null while the page was never deployed
-     * there, which is also when there is no bucket.
-     *
-     * The active generation, not the one a deployment pinned: a page is published through the
-     * controller's own S3 endpoint, not onto a server, so no deployed copy of the key exists. A
-     * rotation therefore takes the retired key out of use at once.
-     */
     fun credentials(id: ServiceEnvironmentId): PageCredentials? {
         val accessKey = secretService.get(SecretType.PagesAccessKey, id) ?: return null
         val secretKey = secretService.get(SecretType.PagesSecretKey, id) ?: return null
         return PageCredentials(accessKey, secretKey)
     }
 
-    /** The same, for a page addressed by the service and environment its bucket belongs to. */
     fun credentials(
         service: ServiceId,
         environment: EnvironmentId,
@@ -336,10 +289,6 @@ class PagesService(
 
     private fun credentials(page: PageBucket): PageCredentials? = credentials(page.service.id, page.environment.id, adminPermissions())
 
-    /**
-     * The page a bucket name stands for, null for a name no page or more than one page claims.
-     * Answered out of memory after the first time (see [PageBucketResolver]).
-     */
     fun pageForBucket(bucket: String): PageBucket? = pageBucketResolver.resolve(bucket)
 
     fun resolveSecretKey(
@@ -351,10 +300,6 @@ class PagesService(
         return credentials.secretKey.takeIf { credentials.accessKey == accessKeyId }
     }
 
-    /**
-     * A page owns no server: its content is published to the environment's bucket and served from
-     * there by the ingress, so a deployment provisions nothing of its own.
-     */
     override val requiresServer = false
 
     override val supportsTakeout = true
@@ -365,8 +310,6 @@ class PagesService(
         permissions: ResourcePermissions,
     ) {
         val service = deployment.service
-        // a takeout is of a deployment, so it takes out the content of that deployment's
-        // environment and not whatever the page holds elsewhere
         val environment = deployment.environment
         val bucket = bucket(service.resourceGroup.tenant.name.name, environment.name.name, service.name.name)
 
@@ -412,10 +355,6 @@ class PagesService(
 
         private const val LIST_PAGE_SIZE = 1000
 
-        /**
-         * The bucket a page publishes to. It names the environment as well as the page, so a client
-         * publishing to one cannot reach another's content by leaving a name out.
-         */
         fun bucket(
             tenantName: String,
             environmentName: String,

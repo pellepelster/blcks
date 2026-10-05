@@ -16,7 +16,6 @@ class ConfigurationOptionValueTest {
             listOf(ConfigurationWizardStep(id = "step", children = listOf(container))),
         )
 
-    // a container that nests its options under the "tuning" attribute
     private val nested =
         wizardWith(
             ConfigurationOptionContainer(
@@ -52,7 +51,6 @@ class ConfigurationOptionValueTest {
         nested.valueOf(emptyMap(), maxConnections) shouldBe null
     }
 
-    // a required choice option nested under the "db" container attribute
     private val nestedChoice =
         wizardWith(
             ConfigurationOptionContainer(
@@ -78,7 +76,6 @@ class ConfigurationOptionValueTest {
         nestedChoice.validate(emptyMap(), engine).first().code shouldBe ErrorCodes.REQUIRED
     }
 
-    // a text option carrying declarative validators, nested under the "db" container attribute
     private val dbName =
         TextConfigurationOption("name", validators = listOf(RegexValidator("[a-z]+", "letters only")))
     private val nestedText =
@@ -97,7 +94,6 @@ class ConfigurationOptionValueTest {
         nestedText.validate(mapOf("db" to mapOf("name" to "db")), dbName).shouldBeEmpty()
     }
 
-    // a typed key/value option and a boolean option nested under the "settings" container attribute
     private val flags =
         TypedKeyValueConfigurationOption("flags", keys = listOf(BooleanConfigurationOption("debug")))
     private val tls = BooleanConfigurationOption("tls")

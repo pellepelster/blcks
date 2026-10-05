@@ -21,12 +21,7 @@ import org.quartz.Scheduler
 import org.quartz.SimpleTrigger
 import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * Which jobs a machine carries through its life: the diff and health check while it runs, the
- * destroy once its delete was asked for, and none at all once it is destroyed.
- */
 @BackendServiceTest
-// The scheduler stays stopped: this asserts what was scheduled, never what a run did.
 @DisableJobs
 class ServerServiceJobsTest
     @Autowired
@@ -49,7 +44,6 @@ class ServerServiceJobsTest
             scheduler.hasJob("ServerHealthCheckJob", server) shouldBe true
             scheduler.hasJob("ServerMaintenanceCheckJob", server) shouldBe true
             scheduler.hasJob("ServerDestroyJob", server) shouldBe false
-            // the environment of the fixture has no maintenance window
             scheduler.hasJob("ServerMaintenanceJob", server) shouldBe false
         }
 
@@ -66,7 +60,6 @@ class ServerServiceJobsTest
             scheduler.hasJob("ServerMaintenanceJob", server) shouldBe true
         }
 
-        /** The machines that exist when a window is set or removed follow it at once, not at the next start. */
         @Test
         fun `setting a window schedules the maintenance job and removing it deletes the job`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed)
@@ -78,11 +71,9 @@ class ServerServiceJobsTest
 
             maintenanceWindowService.remove(server.environment.id, adminPermissions()) shouldBe true
             scheduler.hasJob("ServerMaintenanceJob", server) shouldBe false
-            // the other jobs of the machine stay
             scheduler.hasJob("ServerDiffJob", server) shouldBe true
         }
 
-        /** The state of the check is in memory only, so a start checks at once and then every 12 hours. */
         @Test
         fun `createJobs checks the machine for maintenance now and on the maintenance interval`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed)
@@ -106,7 +97,6 @@ class ServerServiceJobsTest
             scheduler.hasJob("ServerMaintenanceCheckJob", server) shouldBe false
         }
 
-        /** From the request on, the destroy is what reconciles the machine; nothing else may. */
         @Test
         fun `startDestroy hands the machine from its diff and health check jobs to the destroy job`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed)
@@ -120,7 +110,6 @@ class ServerServiceJobsTest
             scheduler.hasJob("ServerDestroyJob", server) shouldBe true
         }
 
-        /** The request survives a restart, so the destroy has to come back with it. */
         @Test
         fun `createJobs gives a machine being destroyed its destroy job back, not its diff`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed)
@@ -133,7 +122,6 @@ class ServerServiceJobsTest
             scheduler.hasJob("ServerDiffJob", server) shouldBe false
         }
 
-        /** A destroyed machine holds nothing, so a restart brings none of its jobs back. */
         @Test
         fun `createJobs skips a machine that is already destroyed`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed)

@@ -1,11 +1,5 @@
 import { Routes } from '@angular/router';
 
-/**
- * Visual story pages backing the Playwright specs. `isDevMode()` is a runtime check, so
- * gating on it still left every `import()` below reachable and the bundler emitted a
- * chunk per story into production builds. The production configuration swaps this file
- * for {@link stories.routes.prod} instead, which removes the imports at build time.
- */
 export const storyRoutes: Routes = [
   {
     path: 'stories/input',

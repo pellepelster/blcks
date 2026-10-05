@@ -14,15 +14,12 @@ class CaddyException(
     message: String,
 ) : RuntimeException("caddy admin api request failed ($status): $message")
 
-/** Client for the Caddy admin API (https://caddyserver.com/docs/api). */
 class CaddyManager(
     adminUrl: String,
-    // HTTP/1.1: the admin endpoint closes connections on the default h2c upgrade attempt
     private val httpClient: HttpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(),
 ) {
     val adminUrl: String = adminUrl.trimEnd('/')
 
-    // the model is a typed subset of caddy's schema, so unknown fields must not fail reads
     private val mapper: ObjectMapper =
         jacksonObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
 
@@ -31,10 +28,6 @@ class CaddyManager(
         return mapper.readValue(body, CaddyConfig::class.java)
     }
 
-    /**
-     * Replaces the whole config, the admin endpoint included - a [config] without an `admin`
-     * block resets the admin API to its loopback default. Prefer [updateApps] to avoid that.
-     */
     fun load(config: CaddyConfig) {
         post("/load", mapper.writeValueAsString(config))
     }
@@ -44,7 +37,6 @@ class CaddyManager(
         post("/config/apps", mapper.writeValueAsString(apps))
     }
 
-    /** Logging sits next to `apps`, not inside it, so a config with an access log needs both pushes. */
     fun updateLogging(config: CaddyConfig) {
         val logging = requireNotNull(config.logging) { "config has no logging to update" }
         post("/config/logging", mapper.writeValueAsString(logging))

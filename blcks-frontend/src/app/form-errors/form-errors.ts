@@ -3,14 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { ErrorMessageResponse } from '../api';
 
-/** The code of the message {@link toErrorMessages} makes up when the response carries none. */
 export const GENERAL_ERROR_CODE = 'general';
 
-/**
- * Maps a failed HTTP response to the backend's `ErrorMessageResponse[]`, falling
- * back to a single general message when the response body carries none. The fallback
- * has the full wire shape - the field controls read `field` without a guard.
- */
 export function toErrorMessages(
   error: HttpErrorResponse,
   fallback: string,
@@ -18,17 +12,6 @@ export function toErrorMessages(
   return error.error?.errors ?? [{ code: GENERAL_ERROR_CODE, field: '', message: fallback }];
 }
 
-/**
- * Renders the general errors of a form as a danger alert. {@link Input} surfaces the field errors
- * inline; everything else lands here.
- *
- * A form without inputs, such as a wizard of choices, has nowhere to show a field error inline, so
- * it sets [includeFieldErrors].
- *
- * A host that knows which fields it renders passes them as [inlineFields]. An error naming any
- * other field has nowhere to appear and would be swallowed, leaving a refused save looking like
- * nothing happened. Left unset, every field error counts as rendered inline.
- */
 @Component({
   selector: 'blcks-form-errors',
   templateUrl: './form-errors.html',

@@ -139,8 +139,6 @@ class HetznerFirewallProvisionerTest {
                 it.changes.shouldBeEmpty()
             }
 
-            // a changed selector replaces the old one: apply_to_resources alone would keep both,
-            // and the firewall would go on filtering machines it no longer targets
             val resourceWithSelector =
                 HetznerFirewall(name, listOf(icmpRule), resourceWithUpdatedLabel.labels, mapOf("selector-a" to name))
             provisioner.apply(resourceWithSelector, TEST_PROVISIONER_CONTEXT)

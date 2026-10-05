@@ -11,17 +11,6 @@ import org.springframework.http.ResponseEntity
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 
-/**
- * Serves stored bytes as a download, honouring a `Range` request so an interrupted download can be
- * resumed rather than started again.
- *
- * The bytes are read through the two openers rather than from a file, so only the caller's service
- * knows where they live. [openRange] makes a resumed download cheap by seeking.
- *
- * A malformed range is ignored and the whole blob is sent, as the spec asks; a range starting past
- * the end answers 416 rather than an empty 206. Only the first range of a multi-range request is
- * served, because `multipart/byteranges` buys nothing for a client that resumes a download.
- */
 fun blobDownload(
     filename: String,
     sizeBytes: Long,
@@ -59,7 +48,6 @@ fun blobDownload(
         }.body(InputStreamResource(content))
 }
 
-/** The first range of the header, or null when it carries none this can serve. */
 private fun singleRange(header: String): HttpRange? = runCatching { HttpRange.parseRanges(header) }.getOrNull()?.firstOrNull()
 
 private fun HttpHeaders.setDownload(
@@ -68,10 +56,6 @@ private fun HttpHeaders.setDownload(
 ) {
     contentType = MediaType.APPLICATION_OCTET_STREAM
     contentLength = length
-    // advertised on every response, so a client knows a resumed download is possible before
-    // it has to interrupt one
     set(HttpHeaders.ACCEPT_RANGES, "bytes")
-    // encoded, not concatenated: the name comes from the uploader, and a `"` or `;` in it must
-    // not add a parameter such as a second `filename*`
     contentDisposition = ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build()
 }

@@ -46,7 +46,6 @@ class SecretsRepositoryTest
             created.secret.keyVersion shouldBe 1
             created.secret.decrypt(INSECURE_DEFAULT_SECRET_KEY) shouldBe "the-private-key"
 
-            // The secret is encrypted at rest, not stored in plaintext.
             modelTestbed.dsl
                 .select(SECRETS.CIPHERTEXT)
                 .from(SECRETS)
@@ -198,8 +197,6 @@ class SecretsRepositoryTest
             val rotated = repository.rotate(SecretType.PagesAccessKey, serviceEnvironment.id, encryptedWithDefaultKey("new-access-key"))
             rotated.generation shouldBe 2
 
-            // The retired generation stays: a deployment pins the generation it rolled out with
-            // (see DeploymentSecretsRepository), and it has to stay readable after a rotation.
             repository.listGenerations(SecretType.PagesAccessKey, serviceEnvironment.id) shouldHaveSize 2
             repository
                 .get(SecretType.PagesAccessKey, serviceEnvironment.id, generation = 1)

@@ -26,8 +26,6 @@ class StorageRoleTest {
 
     @Test
     fun `the roots default to the storage layout's, and are always passed`() {
-        // the role declares no default for either, so the layout is spelled once - here,
-        // from the same constants every path below a root is derived from
         StorageRole(volumeDevice = "/dev/sdb").vars shouldBe
             mapOf(
                 "storage_volume_device" to "/dev/sdb",

@@ -1,16 +1,8 @@
-# Profile used only by the `generateOpenApiDocs` task, which boots the app purely
-# to dump the OpenAPI spec. No database is available then, so skip Liquibase and
-# initialize beans lazily.
 spring:
-  # Never connected to. Set so the profile does not require the BLCKS_DB_* variables.
   datasource:
     url: jdbc:postgresql://localhost:5432/openapi-unused
     username: unused
     password: unused
-  # Lazy initialization does not cover servlet `Filter` beans: the servlet container
-  # instantiates all of them at startup, and via `AnsibleApiTokenAuthenticationFilter`
-  # -> `ServersService` -> repositories the `DSLContext` is built too. Pinning the
-  # dialect keeps jOOQ from opening a connection just to sniff it.
   jooq:
     sql-dialect: postgres
   main:
@@ -18,6 +10,5 @@ spring:
   liquibase:
     enabled: false
 
-# No secret is encrypted or decrypted, so the public default key is sufficient.
 solidblocks:
   prod: false

@@ -30,11 +30,9 @@ class JavaServiceRoleTest {
 
     @Test
     fun `refuses a start script that would name a file outside the service directory`() {
-        // the value goes into ExecStart as it stands
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "/usr/bin/id") }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "../../usr/bin/id") }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "dist/../../bin/app") }
-        // systemd would read these as a further argument and as a specifier
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "dist/bin/app --flag") }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "%h/app") }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", zip = zip, zipBin = "") }
@@ -84,7 +82,6 @@ class JavaServiceRoleTest {
     @Test
     fun `refuses a domain, a port or an address a caddy site could not carry`() {
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, domain = "not a domain") }
-        // a bare label is not a name a certificate can be issued for
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, domain = "app") }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, domain = "app.blcks.de", port = 0) }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, domain = "app.blcks.de", port = 70000) }
@@ -101,7 +98,6 @@ class JavaServiceRoleTest {
     fun `states the exporter either way, so a service that stops exporting loses the agent`() {
         val none = JavaServiceRole("abc123", jar = jar)
         none.vars shouldContain ("java_service_metrics" to "")
-        // the port is stated whatever the first says, because the role reads it only when told to
         none.vars shouldContain ("java_service_metrics_port" to "${JavaServiceRole.DEFAULT_METRICS_PORT}")
         none.metricsUrl.shouldBeNull()
 
@@ -110,7 +106,6 @@ class JavaServiceRoleTest {
         exporting.vars shouldContain ("java_service_metrics_port" to "9404")
     }
 
-    /** What the shipper is given: the loopback, because that is where the exporter listens. */
     @Test
     fun `names the exporter on the loopback, for the shipper on the same machine to read`() {
         JavaServiceRole("abc123", jar = jar, metricsPort = 9404).metricsUrl shouldBe "http://localhost:9404/metrics"
@@ -118,15 +113,12 @@ class JavaServiceRoleTest {
 
     @Test
     fun `refuses an exporter that could not come up beside the application`() {
-        // both bind on this machine, and the second one would not come up
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, port = 9404, metricsPort = 9404) }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, metricsPort = 0) }
         shouldThrow<IllegalArgumentException> { JavaServiceRole("abc123", jar = jar, metricsPort = 70000) }
-        // the role writes this variable itself to attach the agent
         shouldThrow<IllegalArgumentException> {
             JavaServiceRole("abc123", jar = jar, metricsPort = 9404, environment = mapOf("JAVA_TOOL_OPTIONS" to "-Xmx1g"))
         }
-        // and leaves it alone when no exporter is attached
         JavaServiceRole("abc123", jar = jar, environment = mapOf("JAVA_TOOL_OPTIONS" to "-Xmx1g")).vars shouldContain
             ("java_service_metrics" to "")
     }

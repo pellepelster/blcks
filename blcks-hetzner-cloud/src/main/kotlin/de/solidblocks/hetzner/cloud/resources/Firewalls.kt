@@ -14,7 +14,6 @@ import kotlinx.serialization.Serializable
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class FirewallRuleDirection {
     @SerialName("in")
@@ -24,7 +23,6 @@ enum class FirewallRuleDirection {
     OUT,
 }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class FirewallRuleProtocol {
     @SerialName("tcp")
@@ -43,7 +41,6 @@ enum class FirewallRuleProtocol {
     GRE,
 }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class FirewallResourceType {
     @SerialName("server")

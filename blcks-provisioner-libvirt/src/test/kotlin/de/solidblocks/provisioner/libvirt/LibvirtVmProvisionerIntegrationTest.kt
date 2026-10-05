@@ -47,8 +47,6 @@ private fun Result<ResourceDiff>.diffData(): ResourceDiff =
         is Error<ResourceDiff> -> throw AssertionError("expected diff to succeed but was error: $error")
     }
 
-// CoreConfiguration's artifact service wants a BinaryStorage; artifacts play no
-// role in these tests, so a throwaway store satisfies the wiring.
 @TestConfiguration
 open class LibvirtTestStorageConfiguration {
     @Bean
@@ -90,7 +88,6 @@ open class LibvirtVmProvisionerIntegrationTest
                     SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshKey.publicKey),
                 )
 
-                // The identity the domain is to answer with, minted before it exists
                 val sshHostKey = SSHKeyUtils.ED25519.generate().toPem()
                 val hostPublicKeyOpenSsh = SSHKeyUtils.ED25519.publicKeyToOpenSsh(sshHostKey.publicKey)
                 secretService.create(
@@ -129,9 +126,6 @@ open class LibvirtVmProvisionerIntegrationTest
                     applied.data.running shouldBe true
                     val ipAddress = applied.data.ipAddress.shouldNotBeNull()
 
-                    // The domain came up with the identity minted for it: a session that pins it
-                    // opens, and one that pins anything else does not - which is the whole point
-                    // of installing the host key rather than trusting the first key offered.
                     val clientKey = SSHKeyUtils.loadKey(SSHKeyUtils.ED25519.privateKeyToOpenSsh(sshKey.privateKey))
                     SSHClient(
                         ipAddress,

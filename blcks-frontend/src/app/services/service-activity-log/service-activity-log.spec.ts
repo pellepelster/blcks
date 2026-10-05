@@ -13,10 +13,6 @@ import {
 import { Translations } from '../../i18n';
 import { pageOf } from '../../shared/testing/paged';
 
-/**
- * The tab adds two things to the shared table: the service the route names as the scope, and the
- * environments it runs in as a choice, because each of them is a rollout with a log of its own.
- */
 describe('ServiceActivityLog', () => {
   beforeEach(() => vi.useFakeTimers());
 
@@ -27,7 +23,6 @@ describe('ServiceActivityLog', () => {
 
   const empty: PagedResponseActivityLogResponse = { items: [], total: 0, page: 0, pageSize: 50 };
 
-  /** What the deployments endpoint answers: one active rollout of this service, in prod. */
   const deployment = (environmentId: string, environmentName: string) =>
     ({
       id: `dep-${environmentId}`,
@@ -71,10 +66,6 @@ describe('ServiceActivityLog', () => {
     expect(listTenantActivityLog).not.toHaveBeenCalled();
   });
 
-  /**
-   * Every environment first, because that is the only log the service's own lines are in - a
-   * create or an update happened to the service and in no environment.
-   */
   it('offers every environment the service runs in, and all of them together', () => {
     configure([deployment('env-prod', 'prod'), deployment('env-dev', 'dev')]);
 
@@ -101,13 +92,11 @@ describe('ServiceActivityLog', () => {
     expect(listActivityLog).toHaveBeenLastCalledWith('svc-1', 0, 50, undefined, 'env-prod');
   });
 
-  /** A service deployed nowhere has nothing to pick between, so it is offered nothing. */
   it('offers no picker for a service that runs nowhere', () => {
     configure();
     expect((create().nativeElement as HTMLElement).querySelector('select')).toBeNull();
   });
 
-  // The head says whose log this is, and that a rollout's entries count as the service's.
   it('says the log covers the service and its deployments', () => {
     configure();
     expect((create().nativeElement as HTMLElement).textContent).toContain(

@@ -818,11 +818,6 @@ class ProvisionerFlowTest {
         }
     }
 
-    /**
-     * A resource that says it is never removed stays, and the ones that stand on it stay with it.
-     * What stands on it is the other direction and goes as usual: the writer of a retained bucket
-     * is destroyed while the bucket is kept.
-     */
     @Test
     fun `a destroy keeps a resource that prevents it, and keeps what it stands on`() {
         runBlocking {
@@ -833,8 +828,6 @@ class ProvisionerFlowTest {
                     ProvisionersRegistry(resourceProvisioners = listOf(resource2Provisioner)),
                 )
 
-            // carrier <- kept <- dependent, with the dependency named by a lookup, as a real
-            // resource names one it did not build itself
             val carrier = Resource2("carrier", up_to_date_or_missing)
             val kept = Resource2("kept", up_to_date_or_missing, dependsOn = setOf(carrier.asLookup()), preventDestroy = true)
             val dependent = Resource2("dependent", up_to_date_or_missing, dependsOn = setOf(kept.asLookup()))
@@ -850,16 +843,10 @@ class ProvisionerFlowTest {
             resource2Provisioner.isDestroyed("kept") shouldBe false
             resource2Provisioner.isDestroyed("carrier") shouldBe false
 
-            // kept is a decision, not a resource nothing could remove
             skipped.shouldBeEmpty()
         }
     }
 
-    /**
-     * The apply side of it: a diff that can only be satisfied by building the resource again writes
-     * what it can in place instead. The run goes on, because a resource that outlives its group is
-     * not a failure of the run that found it changed.
-     */
     @Test
     fun `an apply keeps a resource that prevents its destroy and applies it in place`() {
         runBlocking {

@@ -49,10 +49,6 @@ class AnsibleEventsServiceTest
         @MockitoBean
         val jobManager: JobManager = mock()
 
-        /**
-         * A deployment and the machine it runs on: what a server may report events for. Every
-         * fixture brings its own tenant, so two of them are two tenants.
-         */
         private data class DeploymentFixture(
             val server: EnvironmentServerEntity,
             val deployment: DeploymentEntity,
@@ -88,8 +84,6 @@ class AnsibleEventsServiceTest
 
             ansibleEventsService.handle(server.id, server.name, AnsibleEvent.TaskStart("Install docker"), emptyMap(), "{}")
 
-            // a run reports a line per task; the activity log records what someone did, not
-            // the play-by-play of the machine being provisioned
             activityLogService
                 .logs(adminPermissions(), server.id)
                 .items
@@ -127,7 +121,6 @@ class AnsibleEventsServiceTest
 
             val recorded = ansibleEventsRepository.list(fixture.deployment.resourceId).single()
             recorded.provisionerRunResourceId shouldBe ProvisionerRunResourceId("run-1")
-            // kept as it arrived, not as the parser understood it
             recorded.event shouldContain "Install docker"
         }
 
@@ -149,11 +142,9 @@ class AnsibleEventsServiceTest
 
         @Test
         fun `handle records nothing when the metadata names no deployment or run`(modelTestbed: ModelTestbed) {
-            // the deployment is the server's own, so the missing metadata is the only reason
             val fixture = createDeployment(modelTestbed)
             val server = fixture.server
 
-            // each on its own is not enough to file the event under
             ansibleEventsService.handle(
                 server.id,
                 server.name,
@@ -174,8 +165,6 @@ class AnsibleEventsServiceTest
 
         @Test
         fun `handle records nothing for a deployment that does not run on the reporting server`(modelTestbed: ModelTestbed) {
-            // what one tenant's machine could otherwise write into another tenant's run history,
-            // which is read back as the previous run when that deployment is planned next
             val fixture = createDeployment(modelTestbed)
             val other = createDeployment(modelTestbed)
 
@@ -191,15 +180,12 @@ class AnsibleEventsServiceTest
             )
 
             ansibleEventsRepository.list(fixture.deployment.resourceId).shouldBeEmpty()
-            // and so the next run of that deployment is planned as if none ever ran
             ansibleEventsService.lastRunSuccessful(fixture.deployment.resourceId).shouldBeNull()
         }
 
         @Test
         fun `handle records nothing for a deployment that does not exist`(modelTestbed: ModelTestbed) {
             val fixture = createDeployment(modelTestbed)
-            // unique per run: the testbed database outlives a single test run, so a fixed id
-            // would pick up the rows an earlier run left behind
             val unknown = DeploymentResourceId(randomName("deploy"))
 
             ansibleEventsService.handle(
@@ -218,8 +204,6 @@ class AnsibleEventsServiceTest
 
         @Test
         fun `handle records for a superseded deployment the server still runs`(modelTestbed: ModelTestbed) {
-            // the last events of a run can arrive after a new deployment superseded it, and a
-            // destroy job provisions the deployment it removes
             val fixture = createDeployment(modelTestbed)
             modelTestbed.deploymentsRepository.create(
                 fixture.deployment.service.id,
@@ -283,7 +267,6 @@ class AnsibleEventsServiceTest
         @Test
         fun `only the most recent run counts`() {
             val deployment = DeploymentResourceId(randomName("deploy"))
-            // an old failure followed by a clean retry: the deployment is fine now
             ansibleEventsRepository.create(deployment, ProvisionerRunResourceId("run-1"), statsEvent(failures = 1))
             ansibleEventsRepository.create(deployment, ProvisionerRunResourceId("run-2"), statsEvent())
 

@@ -4,15 +4,6 @@ import de.solidblocks.base.StorageConstants
 import de.solidblocks.base.entities.EntityResourceId
 import de.solidblocks.base.entities.TenantResourceId
 
-/**
- * Tenant scoped address of a blob in a [BinaryStorage]: the owning tenant, the chain of resources
- * the blob belongs to, then free path segments. Renders to
- * `tenants/<tenant>/[services/<id>|deployments/<id>|…]/<segments…>`, so a path outside a tenant's
- * directory cannot be expressed.
- *
- * The rendering is [StorageConstants.tenantPath], the one a server path is built from, so a blob
- * and the file a role writes cannot end up under different names.
- */
 class BlobPath(
     val tenant: TenantResourceId,
     val resources: List<EntityResourceId> = emptyList(),
@@ -48,11 +39,6 @@ class BlobPath(
     companion object {
         const val TENANTS_DIRECTORY = StorageConstants.TENANTS_DIRECTORY
 
-        /**
-         * Where a [BinaryStorage] stages a write before moving it into place, below `tenants/`, so
-         * the move stays inside the tenant data's filesystem. No tenant may claim the name, so a
-         * staged file is never addressable as a blob.
-         */
         const val STAGING_DIRECTORY = ".tmp"
 
         fun requireValidSegment(segment: String) = StorageConstants.requireValidSegment(segment)

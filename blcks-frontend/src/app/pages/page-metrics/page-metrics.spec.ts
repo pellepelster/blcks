@@ -53,7 +53,6 @@ describe('PageMetrics', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  /** The windows the backend offers for the `pages` type; the tab shows what this names. */
   const metricsConfig = {
     ranges: [
       { key: '15m', label: '15 minutes' },
@@ -65,27 +64,22 @@ describe('PageMetrics', () => {
     charts: [],
   };
 
-  /** One environment of a page as the shell answers it; `deployed` is what the tab reads. */
   function environment(id: string, name: string, deployed = true) {
     return { environment: { id, resourceId: `e0000000000${id.at(-1)}`, name }, deployed };
   }
 
-  /** What the shell answers for a page that is served in two environments. */
   const twoEnvironments = {
     environments: [environment('env-1', 'default'), environment('env-2', 'staging')],
   };
 
-  /** A page rolled out in one environment, which is the usual shape of a tenant. */
   const oneEnvironment = { environments: [environment('env-1', 'default')] };
 
-  /** Navigates to the tab and answers the shell's page load plus the metrics load. */
   async function open(
     response: PageMetricsResponse | 'error' = metricsResponse(),
     page: Record<string, unknown> = oneEnvironment,
   ) {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
 
-    // the PageView shell loads the page and its status alongside the tab
     const shellAnswer = (url: string) => {
       if (url.endsWith('/versions')) {
         return pageOf([]);
@@ -98,7 +92,6 @@ describe('PageMetrics', () => {
     httpTesting
       .match((req) => !req.url.endsWith('/metrics'))
       .forEach((req) => req.flush(shellAnswer(req.request.url)));
-    // the config names the window, and the read follows it on the next round of change detection
     harness.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
@@ -111,7 +104,6 @@ describe('PageMetrics', () => {
     return { harness, el: harness.routeNativeElement! };
   }
 
-  // the shortest window the config offers is 15m, and the tab still opens on a day of traffic
   it('requests the last 24 hours by default, not the first window the config names', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting
@@ -144,7 +136,6 @@ describe('PageMetrics', () => {
         ),
       );
 
-    // the config has not answered, so there is no window to ask for
     httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));
 
     httpTesting
@@ -152,7 +143,6 @@ describe('PageMetrics', () => {
       .flush({ ranges: [{ key: '7d', label: '7 days' }], charts: [] });
     harness.detectChanges();
 
-    // and the tab falls back to the first window offered when its own default is not among them
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     expect(request.request.params.get('range')).toBe('7d');
     request.flush(metricsResponse());
@@ -176,19 +166,15 @@ describe('PageMetrics', () => {
     expect(charts[0].textContent).toContain('Requests');
     expect(charts[1].textContent).toContain('Response sizes');
     expect(charts[2].textContent).toContain('Clients over time');
-    // the sizes chart is a single series, so it carries no legend
     expect(charts[1].querySelector('.metrics-legend')).toBeNull();
   });
 
   it('stacks the client history by family rather than by group', async () => {
     const { el } = await open();
 
-    // chrome is a browser and anthropic an AI crawler, so the twenty groups the
-    // list names arrive here as the families a palette can colour
     const legend = el.querySelectorAll('blcks-time-series-chart')[2].textContent;
     expect(legend).toContain('Browsers');
     expect(legend).toContain('AI crawlers');
-    // a family without traffic is left out rather than stacked as a flat zero
     expect(legend).not.toContain('Feed readers');
   });
 
@@ -210,7 +196,6 @@ describe('PageMetrics', () => {
     const percents = Array.from(el.querySelectorAll('.agent-share-percent')).map(
       (e) => e.textContent,
     );
-    // 900 of 1215 counted clients
     expect(percents[0]).toContain('74.1%');
   });
 
@@ -219,7 +204,6 @@ describe('PageMetrics', () => {
 
     const bars = el.querySelectorAll<HTMLElement>('.agent-share-bar');
     expect(bars[0].style.width).toBe('100%');
-    // 300 of 900, so a third of the widest bar
     expect(parseFloat(bars[1].style.width)).toBeCloseTo(33.3, 1);
   });
 
@@ -230,13 +214,9 @@ describe('PageMetrics', () => {
     expect(el.textContent).toContain('No client information');
   });
 
-  /** The one environment control the app has, see the environment rule in FRONTEND.md. */
   const picker = (el: HTMLElement) =>
     el.querySelector('blcks-environment-picker select') as HTMLSelectElement | null;
 
-  /** The environments come from the page the shell already read, so this asks for no more. */
-  // one environment at a time and never all of them added together: a number that does not name
-  // its environment is one the reader has to guess the origin of
   it('offers every environment of the page, and no entry for all of them', async () => {
     const { el } = await open(metricsResponse(), twoEnvironments);
 
@@ -244,8 +224,6 @@ describe('PageMetrics', () => {
     expect(options).toEqual(['default', 'staging']);
   });
 
-  // a single environment is the usual shape of a tenant, and the chooser has to be there to
-  // say which environment the numbers are from
   it('offers the one environment a page is served in', async () => {
     const { el } = await open(metricsResponse(), oneEnvironment);
 
@@ -263,15 +241,10 @@ describe('PageMetrics', () => {
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
     expect(request.request.params.get('environment')).toBe('env-2');
-    // the window stays what it was: the two controls are independent
     expect(request.request.params.get('range')).toBe('24h');
     request.flush(metricsResponse());
   });
 
-  /**
-   * A page that was never rolled out served nothing, so there is nothing to count - and the
-   * reader is told that rather than shown a quiet period that looks the same.
-   */
   it('says so when the page is deployed nowhere, and asks for no readings', async () => {
     const harness = await RouterTestingHarness.create('/services/pages/1/metrics');
     httpTesting
@@ -293,7 +266,6 @@ describe('PageMetrics', () => {
     httpTesting.expectNone((req) => req.url.endsWith('/pages/1/metrics'));
   });
 
-  /** The window is a dropdown like the environment, see the rule in FRONTEND.md. */
   const window = (el: HTMLElement) =>
     el.querySelector('blcks-metrics-window-picker select') as HTMLSelectElement;
 
@@ -315,7 +287,6 @@ describe('PageMetrics', () => {
     const select = window(el);
     select.value = '7d';
     select.dispatchEvent(new Event('change'));
-    // the read follows the range signal, so it goes out on the next round of change detection
     harness.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/pages/1/metrics'));
@@ -323,8 +294,6 @@ describe('PageMetrics', () => {
     request.flush(metricsResponse({ range: '7d' }));
   });
 
-  // the buttons start a fresh read each, and the window the user picked last is the one
-  // that must end up drawn, whatever order the answers arrive in
   it('draws the window picked last, not the answer that arrives last', async () => {
     const { harness, el } = await open();
 
@@ -338,7 +307,6 @@ describe('PageMetrics', () => {
     pick('7d');
     pick('30d');
 
-    // switchMap cancelled the 7d read, so only the newest window is still asking
     const asked = httpTesting.match((req) => req.url.endsWith('/pages/1/metrics'));
     expect(asked.map((request) => request.request.params.get('range'))).toEqual(['7d', '30d']);
     expect(asked.filter((request) => !request.cancelled)).toHaveLength(1);
@@ -351,7 +319,6 @@ describe('PageMetrics', () => {
     expect(el.querySelector('.alert-danger')).toBeNull();
   });
 
-  // identity must never be colour alone: the legend is the accessible twin of the fills
   it('names every status class in the legend with its total', async () => {
     const { el } = await open();
 

@@ -62,10 +62,6 @@ class SecretLookupProviderTest
             }.shouldBeNull()
         }
 
-        /**
-         * What pinning is for: a resource of a deployment names the generation that deployment
-         * rolled out with, so a rotation does not change the value it provisions with.
-         */
         @Test
         fun `lookup of a pinned generation returns that generation, not the active one`(modelTestbed: ModelTestbed) {
             val serviceEnvironment = modelTestbed.serviceFixture().serviceEnvironment
@@ -84,10 +80,6 @@ class SecretLookupProviderTest
             }.shouldNotBeNull().value shouldBe "the-second-key"
         }
 
-        /**
-         * Two generations have to be two resources: the name is the resource identity, so sharing
-         * one would make a resource that depends on the new generation resolve to the applied one.
-         */
         @Test
         fun `two generations of one secret are two lookups`(modelTestbed: ModelTestbed) {
             val serviceEnvironment = modelTestbed.serviceFixture().serviceEnvironment
@@ -100,7 +92,6 @@ class SecretLookupProviderTest
             (first.name == active.name) shouldBe false
         }
 
-        /** A pinned generation that is gone resolves to nothing, and never to the active one. */
         @Test
         fun `lookup of a generation that is gone returns null`(modelTestbed: ModelTestbed) {
             val provider = modelTestbed.providerFixture().provider

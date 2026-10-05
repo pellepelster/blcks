@@ -7,11 +7,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { deploymentsRoutes } from '../deployments.routes';
 import { pageOf } from '../../shared/testing/paged';
 
-/**
- * The connect tab is reached through the deployment's route, whose `id` is the deployment's -
- * the service it is of is only known once the shell's read lands. Opened at its own address,
- * the tab has to wait for that, not read the connect info of a service named by the wrong id.
- */
 describe('DeploymentConnectTab', () => {
   let httpTesting: HttpTestingController;
 
@@ -33,7 +28,6 @@ describe('DeploymentConnectTab', () => {
     const harness = await RouterTestingHarness.create('/deployments/1/connect');
     harness.detectChanges();
 
-    // nothing was asked for the deployment's id, which is what the route carries
     httpTesting.expectNone((req) => req.url.endsWith('/services/1/connect'));
 
     httpTesting

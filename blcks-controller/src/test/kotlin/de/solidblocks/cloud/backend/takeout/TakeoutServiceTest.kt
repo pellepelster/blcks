@@ -70,19 +70,12 @@ class TakeoutServiceTest
     ) {
         @BeforeEach
         fun emptyBucket() {
-            // the backend is a mock bean of the shared context, so a stub set by one test
-            // would otherwise still be in force in the next one
             reset(s3StorageBackend)
-            // the page has no objects unless a test says otherwise; the archive is then
-            // just its manifest, which is enough to exercise the whole path
             `when`(s3StorageBackend.listObjects(anyString(), isNull(), isNull(), isNull(), anyInt()))
                 .thenReturn(ObjectListing(emptyList(), emptyList(), false, null))
         }
 
-        /** A pages deployment, which is the only service type that can be taken out. */
         private fun pagesDeployment(): DeploymentEntity {
-            // provisioned rather than assembled by hand: the wizard needs the default
-            // resource group and environment a real tenant is created with
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(name), adminPermissions())!!
@@ -95,12 +88,10 @@ class TakeoutServiceTest
                     emptyMap(),
                     permissions,
                 )
-            // a takeout is of a deployment, so the page is rolled out first
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             return deploymentService.create(page.id, environment.id, null, permissions)
         }
 
-        /** The same page rolled out into a new environment of its tenant as well. */
         private fun deployAlsoInto(
             deployment: DeploymentEntity,
             environmentName: String,
@@ -130,12 +121,10 @@ class TakeoutServiceTest
             val takeout = takeoutService.request(service, null, adminPermissions())
 
             takeout.deployment.id shouldBe deployment.id
-            // the same dedupe as the deployment-scoped path, reached from either side
             takeoutService.request(deployment.id, adminPermissions()).id shouldBe takeout.id
             takeoutService.list(service, adminPermissions()).map { it.id } shouldBe listOf(takeout.id)
         }
 
-        /** Each environment holds data of its own, so which one to export is not guessed (#142). */
         @Test
         fun `requesting by service names the environments when it runs in more than one`() {
             val deployment = pagesDeployment()
@@ -156,11 +145,6 @@ class TakeoutServiceTest
                 .deployment.id shouldBe deployment.id
         }
 
-        /**
-         * The exports tab reads one environment at a time, so the page is narrowed by the
-         * environment rather than by its current deployment: every deployment the service had
-         * there counts, so a redeploy hides no earlier export.
-         */
         @Test
         fun `a page of a service narrows to one environment across its deployments`() {
             val deployment = pagesDeployment()
@@ -200,8 +184,6 @@ class TakeoutServiceTest
             val deployment = pagesDeployment()
             val stranger = ResourcePermissions.tenantPermissions(modelTestbed.tenantFixture().tenant.name)
 
-            // an invisible service looks the same as one that was never deployed, which is
-            // what keeps a stranger from learning that it exists
             shouldThrow<ValidationErrorsException> { takeoutService.request(deployment.service.id, null, stranger) }
             shouldThrow<ValidationErrorsException> { takeoutService.request(ServiceId(UUID.randomUUID()), null, adminPermissions()) }
         }
@@ -217,7 +199,6 @@ class TakeoutServiceTest
             }
         }
 
-        /** The export would read what the undeploy is removing. */
         @Test
         fun `a deployment being undeployed cannot be taken out`() {
             val deployment = pagesDeployment()
@@ -226,7 +207,6 @@ class TakeoutServiceTest
             shouldThrow<ValidationErrorsException> {
                 takeoutService.request(deployment.id, adminPermissions())
             }.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
-            // by service too: what it has deployed is the deployment being undeployed
             shouldThrow<ValidationErrorsException> {
                 takeoutService.request(deployment.service.id, null, adminPermissions())
             }.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_UNDEPLOYING
@@ -253,7 +233,6 @@ class TakeoutServiceTest
             val finished = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
             finished.status.status shouldBe TakeoutStatus.finished
             finished.sizeBytes.shouldNotBeNull()
-            // the checksum is what lets a caller verify a download that may be large
             finished.sha256.shouldNotBeNull().length shouldBe 64
             sha256Of(finished) shouldBe finished.sha256
 
@@ -274,7 +253,6 @@ class TakeoutServiceTest
             val failed = repository.get(takeout.id, adminPermissions()).shouldNotBeNull()
             failed.status.status shouldBe TakeoutStatus.failed
             failed.error.shouldNotBeNull() shouldContain "on fire"
-            // the partial archive is gone, so a retry starts clean
             storage
                 .list(
                     BlobPath(
@@ -307,7 +285,6 @@ class TakeoutServiceTest
             takeoutJob.executeForEntity(takeout, JobDataMap())
             takeoutService.download(takeout.id, adminPermissions()).shouldNotBeNull()
 
-            // and not by someone else's tenant
             val stranger = ResourcePermissions.tenantPermissions(modelTestbed.tenantFixture().tenant.name)
             takeoutService.download(takeout.id, stranger).shouldBeNull()
         }
@@ -319,23 +296,19 @@ class TakeoutServiceTest
             takeoutJob.executeForEntity(takeout, JobDataMap())
             val finished = repository.get(takeout.id, adminPermissions())!!
 
-            // nothing is old enough yet
             takeoutService.sweep()
             storage.stat(takeoutBlobPath(finished)).shouldNotBeNull()
 
-            // sweeping to a cutoff in the future is the same as everything being old
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
             storage.stat(takeoutBlobPath(finished)).shouldBeNull()
             repository.get(takeout.id, adminPermissions())!!.status.status shouldBe TakeoutStatus.expired
 
-            // an abandoned run is failed, so its deployment is not blocked forever
             val stranded = takeoutService.request(deployment.id, adminPermissions())
             repository.markRunning(stranded.id)
             takeoutService.sweep(expireBefore = modelNow().plusDays(1), staleBefore = modelNow().plusDays(1))
 
             repository.get(stranded.id, adminPermissions())!!.status.status shouldBe TakeoutStatus.failed
-            // and the freed slot can be used again
             takeoutService.request(deployment.id, adminPermissions()).status.status shouldBe TakeoutStatus.created
         }
 
@@ -343,7 +316,6 @@ class TakeoutServiceTest
         fun `a request is logged once, and so is the expiry of its archive`() {
             val deployment = pagesDeployment()
             val takeout = takeoutService.request(deployment.id, adminPermissions())
-            // the second request hands back the takeout in flight, so it adds no entry
             takeoutService.request(deployment.id, adminPermissions())
 
             val service = takeout.service.name.name
@@ -373,11 +345,6 @@ class TakeoutServiceTest
                 .severity shouldBe ActivityLogSeverity.error
         }
 
-        /**
-         * A takeout has no scope of its own; its entries are filed under the service, together
-         * with everything else that service did. Every takeout line opens with the word, which
-         * is what separates them again.
-         */
         private fun takeoutLines(takeout: TakeoutEntity) =
             activityLogService
                 .logs(adminPermissions(), takeout.service.id)

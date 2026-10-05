@@ -14,11 +14,6 @@ import org.jooq.impl.DSL
 abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
     val dsl: DSLContext,
 ) : Repository<T, ID> {
-    /**
-     * Resolves a name-based lookup whose name column is only unique within a parent scope. Returns
-     * the single match or null, but throws a descriptive error on ambiguity instead of the cryptic
-     * [kotlin.collections.singleOrNull] failure, so callers know to scope the lookup by parent.
-     */
     protected fun <X> List<X>.singleByName(name: EntityName): X? =
         when (size) {
             0 -> null
@@ -29,14 +24,6 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
                 )
         }
 
-    /**
-     * One paged read: the count of everything that matches, and the window the caller asked for.
-     *
-     * [count] and [window] must run the same filter, and [window] must order by something total, or
-     * two reads of one page can answer different rows. Both are passed in rather than built here,
-     * because every table joins its own way; this holds only the arithmetic, so an offset is never
-     * computed twice from the same page in two places.
-     */
     protected fun <T> pageOf(
         page: Int,
         pageSize: Int,
@@ -45,14 +32,12 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
     ): Page<T> = Page(window(pageSize, page * pageSize), count().toLong(), page, pageSize)
 
     companion object {
-        /** The condition restricting a row to what [permissions] cover. */
         fun createPermissionConditions(
             permissions: List<ResourcePermission>,
             tenants: Tenants,
             resourceGroups: ResourceGroups? = null,
             environments: Environments? = null,
         ): Condition {
-            // Deny by default: an empty permission set grants no visibility.
             if (permissions.isEmpty()) {
                 return DSL.falseCondition()
             }
@@ -60,10 +45,6 @@ abstract class BaseRepository<T : Entity<ID>, ID : EntityId>(
             var conditions: Condition = DSL.noCondition()
 
             for (permission in permissions) {
-                // Start from trueCondition so a permission that constrains nothing in scope (e.g. a
-                // full wildcard) grants everything. A noCondition() start would be silently dropped
-                // by the surrounding .or(), under-granting a match-all permission combined with a
-                // narrower one.
                 var condition: Condition = DSL.trueCondition()
 
                 if (!permission.tenant.wildcard && permission.tenant.tenant != null) {

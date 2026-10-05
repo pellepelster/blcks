@@ -4,11 +4,6 @@ import { DropdownChoice } from '../../api';
 import { FieldControl } from '../field-control';
 import { FieldShell } from '../field-shell/field-shell';
 
-/**
- * Single-select form control that renders {@link choices} as a grid of
- * clickable cards with radio semantics. The selected choice's `name` is the
- * stored value; its `label` is shown on the card.
- */
 @Component({
   imports: [FieldShell],
   selector: 'blcks-card-select',

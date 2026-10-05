@@ -55,8 +55,6 @@ class DeploymentLogsServiceTest {
         val form: Map<String, String>,
     )
 
-    // a page asks twice - the lines, then their count - so the requests are told apart by
-    // what they ask for rather than by where they go
     private val requests = mutableListOf<Request>()
     private var linesBody = ""
     private var countBody = ""
@@ -90,14 +88,12 @@ class DeploymentLogsServiceTest {
         server.stop(0)
     }
 
-    // the elvises only satisfy kotlin's null checks; mockito records the matchers either way
     private fun anyVersionLookup() =
         deploymentService.get(
             any(DeploymentResourceId::class.java) ?: DeploymentResourceId("dep000000000"),
             any(ResourcePermissions::class.java) ?: adminPermissions(),
         )
 
-    /** Answers a version lookup from [known], like the database the cache stands in front of. */
     private fun knownDeployments(vararg known: DeploymentEntity) {
         val byResourceId = known.associateBy { it.resourceId }
         `when`(anyVersionLookup()).thenAnswer { byResourceId[it.getArgument(0)] }
@@ -115,7 +111,6 @@ class DeploymentLogsServiceTest {
         request.form["query"] shouldBe "$FILTER | sort by (_time) desc"
         request.form["limit"] shouldBe "50"
         request.form["offset"] shouldBe "100"
-        // the window ends now and reaches back a week
         request.form["end"] shouldBe NOW.epochSecond.toString()
         request.form["start"] shouldBe NOW.minus(DeploymentLogsService.WINDOW).epochSecond.toString()
     }
@@ -153,7 +148,6 @@ class DeploymentLogsServiceTest {
         countRequest().form["query"] shouldBe "$FILTER _msg:i(\"Started Application\") | stats count() as n"
     }
 
-    // the one part of a query that is typed by a person: nothing in it may end the phrase
     @Test
     fun `a search cannot escape its phrase`() {
         service.page(deployment(), page = 0, pageSize = 50, search = "a\"b\\c", until = null, now = NOW)
@@ -180,7 +174,6 @@ class DeploymentLogsServiceTest {
     fun `dropping the deployment reads every deployment of the service in the environment`() {
         service.page(deployment(), page = 0, pageSize = 50, search = null, until = null, deploymentOnly = false, now = NOW)
 
-        // the stream key stays: widening reaches the service's other rollouts and nothing else
         linesRequest().form["query"] shouldBe "$STREAM | sort by (_time) desc"
         countRequest().form["query"] shouldBe "$STREAM | stats count() as n"
     }
@@ -223,8 +216,6 @@ class DeploymentLogsServiceTest {
         val page = service.page(own, page = 0, pageSize = 50, search = null, until = null, now = NOW)
 
         page.lines.single().version shouldBe 3
-        // the caller already handed the entity over; asking the database for it again is the
-        // lookup per line this cache exists to avoid
         verify(deploymentService, never()).let { anyVersionLookup() }
     }
 
@@ -238,7 +229,6 @@ class DeploymentLogsServiceTest {
             }
 
         service.page(own, page = 0, pageSize = 50, search = null, until = null, deploymentOnly = false, now = NOW)
-        // and a second read finds it already there
         service.page(own, page = 1, pageSize = 50, search = null, until = null, deploymentOnly = false, now = NOW)
 
         verify(deploymentService).let { anyVersionLookup() }
@@ -269,7 +259,6 @@ class DeploymentLogsServiceTest {
         with(lines[0]) {
             time shouldBe Instant.parse("2026-08-25T09:29:45Z")
             message shouldBe "Started"
-            // the priority is not carried, only read: it is the last place a level is looked for
             level shouldBe LogLevel.info
             server shouldBe "srv000000001"
         }
@@ -291,7 +280,6 @@ class DeploymentLogsServiceTest {
         lines.map { it.level } shouldBe listOf(LogLevel.warn, LogLevel.error, LogLevel.debug)
     }
 
-    // a writer logging json leaves its level in the message, flat or nested the way ecs writes it
     @Test
     fun `a level inside a json message is read when no field carries one`() {
         linesBody =
@@ -319,8 +307,6 @@ class DeploymentLogsServiceTest {
         lines.map { it.level } shouldBe listOf(LogLevel.warn, LogLevel.error, LogLevel.debug)
     }
 
-    // three sources say different things about the same record: the writer's own word wins over
-    // what it wrote in the message, and both win over the journal's priority
     @Test
     fun `a field beats a json message, and both beat the priority`() {
         linesBody =
@@ -347,8 +333,6 @@ class DeploymentLogsServiceTest {
         lines.map { it.level } shouldBe listOf(null, null)
     }
 
-    // the machine's records are filed under its tenant and environment at the store, the pair
-    // its write token names - never under the root tenant the platform's own writers use
     @Test
     fun `the query names the tenant and environment the machine writes into`() {
         service.page(deployment(), page = 0, pageSize = 50, search = null, until = null, now = NOW)
@@ -435,7 +419,6 @@ class DeploymentLogsServiceTest {
     companion object {
         private val NOW = Instant.parse("2026-08-25T09:30:00Z")
 
-        /** One service in one environment under one tenant - what a read cannot widen past. */
         private const val STREAM =
             "_stream:{tenant_resource_id=\"tenant000001\",environment_resource_id=\"env000000001\"," +
                 "service_resource_id=\"service00001\",scope=\"service\"}"

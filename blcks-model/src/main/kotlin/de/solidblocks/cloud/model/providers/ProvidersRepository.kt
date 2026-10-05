@@ -14,20 +14,10 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * Providers are a global catalog rather than tenant-scoped, so a lookup ignores the
- * [ResourcePermissions] tenant conditions and every caller sees the same set. The permissions
- * parameter satisfies the [BaseNamedRepository] contract.
- */
 @Repository
 class ProvidersRepository(
     dsl: DSLContext,
 ) : BaseNamedRepository<ProviderEntity, ProviderId, ProviderName>(dsl) {
-    /**
-     * [description] is optional and comes last so that a caller with nothing to say about the
-     * provider needs no argument for it. A blank one is stored as null, so absent and blank are
-     * one state for every reader.
-     */
     @Transactional
     fun create(
         name: String,
@@ -68,8 +58,6 @@ class ProvidersRepository(
         .fetch()
         .map { it.toProviderEntity() }
 
-    // Provider names are globally unique (idx_providers_name), so singleOrNull never
-    // sees ambiguity.
     override fun get(
         name: ProviderName,
         permissions: ResourcePermissions,

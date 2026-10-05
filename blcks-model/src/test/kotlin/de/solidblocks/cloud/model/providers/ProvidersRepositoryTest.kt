@@ -45,7 +45,6 @@ class ProvidersRepositoryTest
             repository.get(created.id, adminPermissions())?.description shouldBe "Hetzner Cloud, Falkenstein"
         }
 
-        // absent and blank are one state, so nothing downstream has to tell them apart
         @Test
         fun `create stores a blank description as none`() {
             val created = repository.create(randomName("provider"), type = "cloud", adminPermissions(), "   ")

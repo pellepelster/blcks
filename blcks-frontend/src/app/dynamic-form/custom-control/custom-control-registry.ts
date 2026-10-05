@@ -2,10 +2,6 @@ import { Injectable, Type, inject } from '@angular/core';
 
 import { CUSTOM_CONFIG_CONTROL } from './custom-control';
 
-/**
- * Resolves the component registered (via {@link provideCustomControl}) for a
- * custom option `type`. Collected once from the root injector's multi-provider.
- */
 @Injectable({ providedIn: 'root' })
 export class CustomControlRegistry {
   private readonly byType = new Map<string, Type<unknown>>(

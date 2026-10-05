@@ -4,7 +4,6 @@ import { WizardShell } from '../shared';
 
 const STEPS = ['Service', 'Version', 'Environment', 'Server'];
 
-/** Visual story for the shared wizard shell, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-wizard-shell-stories',
   imports: [WizardShell],

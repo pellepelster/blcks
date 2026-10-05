@@ -3,13 +3,6 @@ package de.solidblocks.cloud.controller.testsupport
 import java.io.BufferedReader
 import java.net.Socket
 
-/**
- * A GET over a raw socket, returning the response head and body as one string.
- *
- * An http client would resolve [host] and connect there, while the point here is to connect to
- * [address] and route by `Host`, which is what the server under test picks its site from.
- * `Connection: close` lets the read end at eof rather than parse a length.
- */
 fun rawHttpGet(
     address: String,
     port: Int,

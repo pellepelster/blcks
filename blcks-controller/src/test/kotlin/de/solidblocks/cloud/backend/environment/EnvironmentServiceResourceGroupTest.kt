@@ -22,11 +22,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * The network an environment provisions as its own resource group. It comes from the providers of
- * its servers, so it appears once a server sits on a provider that has networks. The resources are
- * built here, never applied.
- */
 @BackendServiceTest
 @DisableJobs
 class EnvironmentServiceResourceGroupTest
@@ -63,23 +58,17 @@ class EnvironmentServiceResourceGroupTest
             val group = environmentService.createResourceGroup(fixture.environment)
 
             group.name shouldBe "environment-${fixture.environment.resourceId}"
-            // one network for the provider, however many servers sit on it
             val network = group.resources.filterIsInstance<HetznerNetwork>().single()
             network.name shouldBe ModelConstants.environmentResourceName(fixture.environment)
             network.name shouldBe "${fixture.tenant.resourceId}-${fixture.environment.resourceId}"
             network.ipRange shouldBe "10.0.0.0/16"
 
-            // the name says nothing to whoever reads it at the provider, so the names travel
-            // beside it as labels
             network.labels shouldBe ResourceLabels.environment(fixture.environment)
 
-            // hetzner puts no machine into a network that has no subnet, so the two come together;
-            // one subnet holds however many machines the environment has
             val subnet = group.resources.filterIsInstance<HetznerSubnet>().single()
             subnet.subnet shouldBe PrivateNetwork.SUBNET
             subnet.network.isLookupFor(network) shouldBe true
 
-            // the destroy of the environment has to remove the network, which protection refuses
             network.protected shouldBe false
         }
 
@@ -96,22 +85,14 @@ class EnvironmentServiceResourceGroupTest
 
             val user = group.resources.filterIsInstance<AwsIamUser>().single()
             user.name shouldBe bucket.name
-            // an inline policy is a document below its user, and the pair is unique already
             user.policyName shouldBe user.name
-            // created after the bucket it is given access to, and given access to that one only
             user.dependsOn.map { it.name } shouldBe listOf(bucket.name)
             user.inlinePolicy shouldBe AwsIamPolicies.bucketWritePolicy(bucket.arn)
 
-            // both are tagged with what their name no longer says
             bucket.labels shouldBe ResourceLabels.environment(fixture.environment)
             user.labels shouldBe bucket.labels
         }
 
-        /**
-         * A backup is what a tenant wants back after everything else is gone, so the destroy of the
-         * environment leaves the bucket. The writer is not kept and goes first, because it depends
-         * on the bucket, so nothing can write to the backups afterwards.
-         */
         @Test
         fun `the backup bucket outlives the environment and its writer does not`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -139,10 +120,6 @@ class EnvironmentServiceResourceGroupTest
             group.resources.filterIsInstance<AwsIamUser>().shouldBeEmpty()
         }
 
-        /**
-         * The lookup the environment's health check and every deployment that backs up resolve -
-         * the same bucket the group above provisions, named the same way.
-         */
         @Test
         fun `the backup bucket is the one the environment provisions`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -151,7 +128,6 @@ class EnvironmentServiceResourceGroupTest
             environmentService.backupBucket(fixture.environment)?.name shouldBe ModelConstants.environmentResourceName(fixture.environment)
         }
 
-        /** No account, no bucket for any environment, so there is nothing to look up or to miss. */
         @Test
         fun `an environment has no backup bucket while no aws account is registered`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -159,11 +135,6 @@ class EnvironmentServiceResourceGroupTest
             environmentService.backupBucket(fixture.environment).shouldBeNull()
         }
 
-        /**
-         * Registering the account names the bucket, so every environment is named one before an
-         * apply made it. The health check reads the provisioned one, so that window reports
-         * nothing: an environment on its way to a bucket has not lost one.
-         */
         @Test
         fun `an environment whose bucket is not provisioned yet has none to lose`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -173,11 +144,6 @@ class EnvironmentServiceResourceGroupTest
             environmentService.provisionedBackupBucket(fixture.environment).shouldBeNull()
         }
 
-        /**
-         * The apply leaves the writer's key behind with the bucket, and it outlives a bucket
-         * deleted from the account, so its absence separates an environment that never had a bucket
-         * from one whose bucket went missing.
-         */
         @Test
         fun `an environment that was provisioned with a bucket keeps reporting it`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()

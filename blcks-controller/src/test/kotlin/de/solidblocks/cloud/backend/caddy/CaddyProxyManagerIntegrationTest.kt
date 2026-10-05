@@ -51,21 +51,10 @@ import java.nio.file.Path
 import java.util.UUID
 import org.testcontainers.junit.jupiter.Testcontainers as TestcontainersExtension
 
-/** Fixed application port, so the configured local address can name it up front. */
 private const val APPLICATION_PORT = 18099
 
-/** Fixed management port, so parallel test JVMs do not collide on the default. */
 private const val MANAGEMENT_PORT = 18098
 
-/**
- * End to end: on startup [CaddyProxyManager] registers `api.<root-domain>` in a real Caddy, and a
- * request carrying that host name is proxied to this application.
- *
- * Name resolution is not exercised, because mapping a host name to an address is dns configuration
- * rather than application behaviour. The request goes to Caddy with an explicit `Host` header,
- * which is what its host matcher routes on; a raw socket is used because the JDK clients block
- * that header.
- */
 @TestcontainersExtension
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
@@ -73,26 +62,16 @@ private const val MANAGEMENT_PORT = 18098
         BackendServiceTestConfiguration::class,
         CaddyProxyManagerIntegrationTest.CaddyTestConfiguration::class,
     ],
-    // a fixed port, so the configured local address matches the running application
     webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
     properties = [
-        // replaces the mocked CaddyManager of the shared test configuration
         "spring.main.allow-bean-definition-overriding=true",
         "server.port=$APPLICATION_PORT",
         "solidblocks.root-domain=proxy-test.local",
-        // no certificate can be issued for the container's host names, so the proxying
-        // is exercised over plain http - which the config only serves without redirecting
-        // to https when ssl is disabled (see CaddyProxyManagerTest for the redirect, and
-        // CaddyManagerIntegrationTest for caddy honoring it)
         "solidblocks.ssl-disable=true",
-        // the application runs on the host; testcontainers exposes it to the container
-        // under this alias (see exposeHostPorts below)
         "solidblocks.addresses.local-address=http://host.testcontainers.internal:$APPLICATION_PORT",
         "management.server.port=$MANAGEMENT_PORT",
         "solidblocks.s3.data-dir-web=$CONTAINER_PAGES_ROOT",
         "solidblocks.s3.data-dir=${'$'}{java.io.tmpdir}/caddy-proxy-test-s3",
-        // the static directory as caddy sees it; a deployed environment mounts the host
-        // directory at the same path, so no such override is needed there
         "solidblocks.static-dir=$CONTAINER_STATIC_ROOT",
     ],
 )
@@ -118,7 +97,6 @@ class CaddyProxyManagerIntegrationTest
 
         @Test
         fun `the api and s3 hosts are registered in caddy on startup`() {
-            // the startup hook ran with the context, so the route is already configured
             val servers =
                 caddyManager
                     .config()
@@ -129,9 +107,6 @@ class CaddyProxyManagerIntegrationTest
                     .shouldNotBeNull()
                     .servers
 
-            // the two api routes and the s3 route come first; page routes (pushed by other
-            // tests) follow. The first api route lands the bare host on the swagger ui, the
-            // second proxies everything else.
             servers
                 .getValue("blcks")
                 .routes
@@ -145,10 +120,6 @@ class CaddyProxyManagerIntegrationTest
                 listOf("api.proxy-test.local", "api.proxy-test.local", "s3.proxy-test.local")
         }
 
-        /**
-         * The redirect is answered by caddy, so the path matcher has to select the bare host in
-         * caddy's own semantics and not only in the config model.
-         */
         @Test
         fun `caddy answers the bare api host with a redirect to the swagger ui`() {
             Testcontainers.exposeHostPorts(APPLICATION_PORT)
@@ -159,7 +130,6 @@ class CaddyProxyManagerIntegrationTest
             response shouldContain "Location: http://api.proxy-test.local/swagger-ui.html"
         }
 
-        /** Only the root is redirected: everything below it still reaches the application. */
         @Test
         fun `a path below the bare api host is proxied and not redirected`() {
             Testcontainers.exposeHostPorts(APPLICATION_PORT)
@@ -170,14 +140,12 @@ class CaddyProxyManagerIntegrationTest
             response shouldContain "Via: 1.1 Caddy"
         }
 
-        /** The swagger ui and the spec it renders are served on the api host, unauthenticated. */
         @Test
         fun `the swagger ui and the openapi spec are served on the api host`() {
             Testcontainers.exposeHostPorts(APPLICATION_PORT)
 
             val ui = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/swagger-ui/index.html")
             ui shouldContain "200 OK"
-            // the blcks theme, added to the page by SwaggerUiThemeConfig
             ui shouldContain "--blcks-green"
 
             val spec = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/api-docs/swagger-config")
@@ -192,9 +160,7 @@ class CaddyProxyManagerIntegrationTest
             val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/api/v1/info")
 
             response shouldContain "200 OK"
-            // proxied by caddy, answered by the application
             response shouldContain "Via: 1.1 Caddy"
-            // the info endpoint answers the configured root domain
             response shouldContain "\"rootDomain\":\"proxy-test.local\""
         }
 
@@ -202,10 +168,8 @@ class CaddyProxyManagerIntegrationTest
         fun `unsigned requests for the s3 host reach the s3 api`() {
             Testcontainers.exposeHostPorts(APPLICATION_PORT)
 
-            // a bucket at the root of the s3 host, not under the application's /s3 mount path
             val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.s3Host, path = "/bucket1")
 
-            // the s3 api answered (its xml error), so the host matched and the path was prefixed
             response shouldContain "403"
             response shouldContain "<Code>AccessDenied</Code>"
             response shouldContain "missing Authorization header"
@@ -215,7 +179,6 @@ class CaddyProxyManagerIntegrationTest
         fun `signed requests for the s3 host are authenticated through the proxy`() {
             Testcontainers.exposeHostPorts(APPLICATION_PORT)
 
-            // a real page service, so its per-page credentials sign for its bucket
             val tenantName = randomName("tenant")
             tenantProvisioner.provision(tenantName, UUID.randomUUID().toString())
             val tenant = tenantService.getByName(TenantName(tenantName), adminPermissions())!!
@@ -227,7 +190,6 @@ class CaddyProxyManagerIntegrationTest
                     emptyMap(),
                     ResourcePermissions.tenantPermissions(tenant.name),
                 )
-            // the keys come with the deployment that puts the page into the environment
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             deploymentService.create(page.id, environment.id, null, ResourcePermissions.tenantPermissions(tenant.name))
             val credentials = pagesService.credentials(page.id, environment.id, adminPermissions())!!
@@ -243,7 +205,6 @@ class CaddyProxyManagerIntegrationTest
                     headers = headers,
                 )
 
-            // the signature verified and the access callback granted the page's own bucket
             response shouldNotContain "SignatureDoesNotMatch"
             response shouldNotContain "InvalidAccessKeyId"
             response shouldContain "<ListBucketResult"
@@ -255,14 +216,12 @@ class CaddyProxyManagerIntegrationTest
 
             val response = get(caddy.host, caddy.getMappedPort(80), host = "somewhere.else.local", path = "/api/v1/info")
 
-            // caddy answers itself instead of proxying: no upstream response body
             response shouldNotContain "Via: 1.1 Caddy"
             response shouldNotContain "rootDomain"
         }
 
         @Test
         fun `a page is served from its own data directory`() {
-            // the storage layout the S3 backend writes, keyed by resource ids
             val pageData =
                 Path.of(
                     ModelConstants.pageDataDir(
@@ -302,8 +261,6 @@ class CaddyProxyManagerIntegrationTest
         @Test
         fun `the static host serves a file, and answers a directory with a 404`() {
             Files.writeString(staticRoot.resolve("robots.txt"), "User-agent: *")
-            // an index document in the served tree: it must stay a plain file, reachable
-            // by its own name and never answered for the directory holding it
             val directory = staticRoot.resolve("assets")
             Files.createDirectories(directory)
             Files.writeString(directory.resolve("index.html"), "<h1>listing</h1>")
@@ -312,7 +269,6 @@ class CaddyProxyManagerIntegrationTest
             file shouldContain "200 OK"
             file shouldContain "User-agent: *"
 
-            // no index document, and no listing either: the directory is a 404
             val dir = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.staticHost, path = "/assets/")
             dir shouldContain "404"
             dir shouldNotContain "<h1>listing</h1>"
@@ -326,8 +282,6 @@ class CaddyProxyManagerIntegrationTest
             val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.apiHost, path = "/api/v1/info")
 
             response shouldContain "200 OK"
-            // the application sends `X-Frame-Options` and `X-Content-Type-Options` itself, so a
-            // header that is not deferred would leave both values in the response
             headerValues(response, "X-Frame-Options") shouldBe listOf("DENY")
             headerValues(response, "X-Content-Type-Options") shouldBe listOf("nosniff")
             headerValues(response, "Referrer-Policy") shouldBe listOf("strict-origin-when-cross-origin")
@@ -340,7 +294,6 @@ class CaddyProxyManagerIntegrationTest
             val response = get(caddy.host, caddy.getMappedPort(80), host = caddyProxyManager.consoleHost, path = "/")
 
             headerValues(response, "Content-Security-Policy") shouldBe listOf(caddyProxyManager.consoleContentSecurityPolicy)
-            // the console frames itself for the silent sso check
             headerValues(response, "X-Frame-Options") shouldBe listOf("SAMEORIGIN")
             headerValues(response, "Permissions-Policy").shouldNotBeEmpty()
         }
@@ -404,10 +357,6 @@ class CaddyProxyManagerIntegrationTest
             headerValues(response, "Referrer-Policy").shouldBeEmpty()
         }
 
-        /**
-         * The values a response carries under [name], in order. Read from the head alone, and one
-         * entry per line, so a header sent twice is visible as two entries.
-         */
         private fun headerValues(
             response: String,
             name: String,
@@ -421,7 +370,6 @@ class CaddyProxyManagerIntegrationTest
                     }
                 }
 
-        /** Minimal HTTP/1.1 GET over a raw socket, so the `Host` header can be set freely. */
         private fun get(
             address: String,
             port: Int,
@@ -443,7 +391,6 @@ class CaddyProxyManagerIntegrationTest
                 socket.getInputStream().bufferedReader().use(BufferedReader::readText)
             }
 
-        /** Signs a bucket listing the way an S3 client does when [host] is its endpoint. */
         private fun signedS3Headers(
             host: String,
             path: String,
@@ -474,15 +421,11 @@ class CaddyProxyManagerIntegrationTest
                 .mapValues { it.value.joinToString(",") }
 
         companion object {
-            /** S3 storage root on the host, mounted into the caddy container. */
             private val pagesRoot: Path = Files.createTempDirectory("caddy-pages")
 
-            /** The platform's static file directory on the host, mounted into the caddy container. */
             private val staticRoot: Path = Files.createTempDirectory("caddy-static")
 
             init {
-                // exposed before the caddy container (and the application) start, so
-                // proxied requests reach the host application from the very first push
                 Testcontainers.exposeHostPorts(APPLICATION_PORT)
             }
 

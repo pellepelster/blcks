@@ -32,14 +32,12 @@ class AnsibleRolesTest {
         resource.name shouldBe "server1-machine-ansible-roles"
         resource.lookupType shouldBe AnsibleRolesLookup::class
         resource.asLookup().isLookupFor(resource) shouldBe true
-        // the roles wait for the machine; lookups carry no identity, so the name is what links them
         resource.dependsOn
             .filterIsInstance<LibvirtVmLookup>()
             .single()
             .name shouldBe vm.name
     }
 
-    /** Roles leave nothing a lookup finds, so a removal works from the resource the lookup carries. */
     @Test
     fun `the lookup carries the resource it was made from`() {
         val resource = AnsibleRoles(vm.asLookup(), vm.sshPrivateKey, vm.sshHostPublicKey, "machine") { listOf(CommonRole()) }

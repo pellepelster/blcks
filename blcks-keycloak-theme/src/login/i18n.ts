@@ -1,17 +1,6 @@
 import { i18nBuilder } from '@keycloakify/angular/login';
 import type { ThemeName } from '../kc.gen';
 
-/**
- * The texts of the login pages that differ from the Keycloak defaults, in English and German.
- * German is a built-in Keycloak language, so it needs no `withExtraLanguages`; the realm offers it
- * (`internationalization` in environments/modules/blcks-keycloak/main.tf), and the console asks for
- * the language of the reader when it opens the login (`Auth.login`).
- *
- * The words are the words of the console: "Log in" and not "Sign in", "Email" and not "Username"
- * (the username of each user is the email address), "Solidblocks" for the product, `blcks-cli` for
- * the tool. `oauthGrantAllow` and `oauthGrantCancel` are new keys, because `doYes` and `doNo` are
- * shared with other pages.
- */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { getI18n, ofTypeI18n } = i18nBuilder
     .withThemeName<ThemeName>()
@@ -25,12 +14,9 @@ const { getI18n, ofTypeI18n } = i18nBuilder
             username: 'Email',
             usernameOrEmail: 'Email',
             invalidUserMessage: 'Invalid email or password.',
-            /** The one link of the page footer; the console's landing page says the same word. */
             imprint: 'Imprint',
             emailForgotTitle: 'Reset your password',
             emailInstruction: 'Enter your email address. We send you a link to set a new password.',
-            // `doSubmit` is what every other page of the flow submits with, so the reset page
-            // names what its own button does instead
             resetPasswordSubmit: 'Send the email',
             backToLogin: 'Back to log in',
             emailSentMessage: 'We sent you an email with a link.',

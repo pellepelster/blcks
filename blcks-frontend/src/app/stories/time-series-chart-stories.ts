@@ -28,26 +28,19 @@ const CLASS_LABELS: Record<StatusClassKey, string> = {
   '5xx': '5xx Server error',
 };
 
-/** Bucket starts for a window of `buckets` steps ending at a fixed date. */
 function bucketStarts(buckets: number, stepSeconds: number): string[] {
-  // a fixed origin, so the axis labels are stable across runs
   const origin = Date.UTC(2026, 7, 11, 0, 0, 0) - (buckets - 1) * stepSeconds * 1000;
   return Array.from({ length: buckets }, (_, i) =>
     new Date(origin + i * stepSeconds * 1000).toISOString(),
   );
 }
 
-/**
- * A hump across the window: sin over [0, pi] runs 0 to 1 to 0, and the floor keeps the
- * quiet end above zero - neither request counts nor byte volumes are ever negative.
- */
 function shaped(buckets: number, peak: number): number[] {
   return Array.from({ length: buckets }, (_, i) =>
     Math.round(peak * (0.12 + 0.88 * Math.sin((i / (buckets - 1)) * Math.PI))),
   );
 }
 
-/** The four status classes, split from one total by a fixed mix. Deterministic. */
 function statusSeries(
   buckets: number,
   peak: number,
@@ -62,11 +55,6 @@ function statusSeries(
   }));
 }
 
-/**
- * Visual states of the shared time series chart. Vitest renders into jsdom, where a
- * canvas has no 2d context and chart.js draws nothing at all - so the stack order, the
- * gaps between segments, the axis formatting and the tooltip only become visible here.
- */
 @Component({
   selector: 'blcks-time-series-chart-stories',
   imports: [TimeSeriesChart],
@@ -273,7 +261,6 @@ export class TimeSeriesChartStories {
     '5xx': 0.17,
   });
 
-  /** Two rollouts: one a third of the way in, one twenty minutes before the window ends. */
   protected readonly markers: TimeSeriesMarker[] = [
     { key: 'v7', at: this.dayBuckets[8], label: 'v7' },
     { key: 'v8', at: new Date(Date.UTC(2026, 7, 11, 0, 40, 0)).toISOString(), label: 'v8' },
@@ -286,25 +273,17 @@ export class TimeSeriesChartStories {
     '5xx': 0,
   });
 
-  /** The eight families the client history stacks, in their fixed colour order. */
   protected readonly clients: TimeSeries[] = CLIENT_FAMILY_ORDER.map((family, index) => ({
     key: family,
     label: CLIENT_FAMILY_LABELS[family],
     color: CLIENT_FAMILY_COLORS[family],
-    // each family a different share and a different phase, so adjacent bands are
-    // visibly separate rather than eight identical humps
     values: shaped(24, 700 / (index + 1)).map((value, bucket) =>
       Math.round(value * (0.55 + 0.45 * Math.sin(bucket / 3 + index))),
     ),
   }));
 
-  /** How a share of one whole reads, the way the metrics tab formats a percentage. */
   protected readonly formatShare = (value: number) => `${value.toFixed(1)}%`;
 
-  /**
-   * The modes of one cpu, in the colours the metrics tab keys them by. They add to well under
-   * 100: what a stack does not reach is what the machine had spare.
-   */
   protected readonly cpu: TimeSeries[] = [
     { key: 'user', label: 'user', color: '#2a78d6', peak: 34 },
     { key: 'system', label: 'system', color: '#1baf7a', peak: 12 },
@@ -315,16 +294,11 @@ export class TimeSeriesChartStories {
     key,
     label,
     color,
-    // each mode a different phase, so the bands are visibly separate rather than one shape
     values: shaped(24, peak).map(
       (value, bucket) => Math.round(value * (0.6 + 0.4 * Math.sin(bucket / 4 + index)) * 10) / 10,
     ),
   }));
 
-  /**
-   * The parts a machine's memory divides into, in the colours the metrics tab keys them by. They
-   * stay well under 100: what the stack does not reach is free.
-   */
   protected readonly memory: TimeSeries[] = [
     { key: 'used', label: 'used', color: '#2a78d6', peak: 41 },
     { key: 'buffers', label: 'buffers', color: '#1baf7a', peak: 6 },
@@ -333,14 +307,12 @@ export class TimeSeriesChartStories {
     key,
     label,
     color,
-    // memory moves slowly beside a cpu: a shallow drift rather than a hump
     values: Array.from(
       { length: 24 },
       (_, bucket) => Math.round(peak * (0.78 + 0.22 * Math.sin(bucket / 6 + index * 2)) * 10) / 10,
     ),
   }));
 
-  /** ~24 kB per request at the peak, so the axis lands in MB. */
   protected readonly bytes: TimeSeries[] = [
     {
       key: 'bytes',

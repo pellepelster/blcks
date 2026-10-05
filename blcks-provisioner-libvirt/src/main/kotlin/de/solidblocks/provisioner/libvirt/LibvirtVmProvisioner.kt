@@ -80,7 +80,6 @@ class LibvirtVmProvisioner(
     ): Result<ResourceDiff> {
         val runtime = lookupInternal(resource.name) ?: return Success(ResourceDiff(resource, missing))
 
-        // The wrapper can only create or destroy a domain, so any shape drift requires a recreate.
         val changes = mutableListOf<ResourceDiffItem>()
         if (runtime.cpu != resource.cpu) {
             changes +=

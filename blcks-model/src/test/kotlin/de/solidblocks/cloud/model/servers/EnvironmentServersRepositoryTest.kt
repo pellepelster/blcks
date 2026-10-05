@@ -41,7 +41,6 @@ class EnvironmentServersRepositoryTest
             fetched.environment.id shouldBe fixture.environment.id
             fetched.environment.tenant.id shouldBe fixture.tenant.id
 
-            // round-trips by its public resource id too
             repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id
         }
 
@@ -130,7 +129,6 @@ class EnvironmentServersRepositoryTest
                     ).created()
 
             repository.create(serverType.id, name = "web-1", fixture.environment.id, adminPermissions())
-            // the same name under another parent is a different server
             repository.create(serverType.id, name = "web-1", otherEnvironment.id, adminPermissions())
             serversRepository.create(serverType.id, name = "web-1", fixture.tenant.id, adminPermissions())
 

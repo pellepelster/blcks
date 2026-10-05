@@ -7,7 +7,6 @@ import { DeploymentActivityLogTab } from './deployment-activity-log-tab';
 import { ActivityLogControllerService, PagedResponseActivityLogResponse } from '../../api';
 import { Translations } from '../../i18n';
 
-// The tab adds one thing to the shared table: the deployment the route names, as the scope.
 describe('DeploymentActivityLogTab', () => {
   beforeEach(() => vi.useFakeTimers());
 

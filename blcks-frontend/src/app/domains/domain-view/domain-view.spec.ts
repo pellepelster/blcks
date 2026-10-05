@@ -12,7 +12,6 @@ describe('DomainView', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
-        // mirrors the app's router setup: tab children inherit :id from the parent
         provideRouter(
           [{ path: 'domains', children: domainsRoutes }],
           withRouterConfig({ paramsInheritanceStrategy: 'always' }),
@@ -25,7 +24,6 @@ describe('DomainView', () => {
   });
 
   function flushDomain(): void {
-    // the shell and the configuration tab child each load the domain
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/domains/1'))
       .forEach((req) =>
@@ -46,8 +44,6 @@ describe('DomainView', () => {
 
     flushDomain();
     harness.detectChanges();
-    // the tab nav only renders once the domain is loaded, so routerLinkActive
-    // marks the active tab in a later change detection round
     await harness.fixture.whenStable();
     harness.detectChanges();
 
@@ -101,7 +97,6 @@ describe('DomainView', () => {
     expect(el.textContent).toContain('blcks-verification=0123');
     expect(el.textContent).toContain('192.0.2.1');
     expect(el.textContent).toContain('2001:db8::1');
-    // the domain is pending, and its records are missing
     expect(el.querySelector('.verification-state')?.textContent).toContain('Pending');
     expect(el.querySelector('tbody .status-text-failed')?.textContent).toContain('missing');
   });
@@ -116,7 +111,6 @@ describe('DomainView', () => {
 
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Could not load the domain');
-    // the header and the tabs stay, so the reader can still leave through them
     const chrome = harness.fixture.nativeElement as HTMLElement;
     expect(chrome.querySelector('.page-subtitle')?.textContent).toContain(
       'This domain points at one service',

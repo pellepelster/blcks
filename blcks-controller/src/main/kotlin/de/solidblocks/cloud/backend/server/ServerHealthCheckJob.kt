@@ -3,7 +3,6 @@ package de.solidblocks.cloud.backend.server
 import de.solidblocks.base.SolidblocksServersConfiguration
 import de.solidblocks.base.entities.ServerId
 import de.solidblocks.cloud.api.health.HealthStatus
-import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceJob
 import de.solidblocks.cloud.backend.server.maintenance.ServerMaintenanceStateStore
 import de.solidblocks.cloud.controller.jobs.BaseHealthCheckJob
 import de.solidblocks.cloud.model.servers.EnvironmentServerEntity
@@ -31,7 +30,6 @@ class ServerHealthCheckJob(
         ServerHealthCheckJob::class,
         jobConfiguration,
     ) {
-    /** A planned restart is not an outage; see [ServerMaintenanceJob]. */
     override fun skipReason(entity: EnvironmentServerEntity): String? =
         if (maintenanceStateStore.isRestarting(entity.id)) "the server is restarted in its maintenance window" else null
 
@@ -39,15 +37,12 @@ class ServerHealthCheckJob(
         entity: EnvironmentServerEntity,
         jobData: JobDataMap,
     ): HealthStatus {
-        // nothing to check before the machine has an address, a login and a key
         val access = serverService.sshAccess(entity)
         if (access == null) {
             logger.info { "${entity.logText()} is not reachable over ssh yet, skipping healthcheck" }
             return HealthStatus.unknown
         }
 
-        // The key is loaded inside the try as well: an unreadable key is a server that cannot be
-        // reached, which is an unhealthy server and not a failed job.
         return try {
             SSHClient(
                 access.host,

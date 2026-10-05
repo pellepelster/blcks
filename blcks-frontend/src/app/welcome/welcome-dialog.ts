@@ -13,17 +13,8 @@ import {
   isWelcomeDismissed,
 } from './welcome-state';
 
-/** The markdown file of the welcome text, per locale: `public/content/welcome/welcome.<locale>.md`. */
 export const WELCOME_DOCUMENT = 'welcome/welcome';
 
-/**
- * The welcome dialog a signed-in reader sees after login. The text is a markdown file per locale
- * (see {@link WELCOME_DOCUMENT}), so it can change without a build; a locale without a file falls
- * back to English, and no file at all shows no dialog.
- *
- * Close, Escape and the close button hide it until the next login (see `closeWelcomeForLogin`). "Do not show again" also
- * stores a cookie with `WELCOME_VERSION`, and raising that version shows a changed text once.
- */
 @Component({
   selector: 'blcks-welcome-dialog',
   imports: [Modal, MarkdownView],
@@ -41,13 +32,8 @@ export class WelcomeDialog {
     !isWelcomeDismissed() && !isWelcomeClosedForLogin(this.authTime()),
   );
 
-  /**
-   * The text. A locale switch keeps the previous one until the new one is there, so the dialog does
-   * not close and open again. A load that fails leaves it empty, and the dialog stays hidden.
-   */
   protected readonly content = signal<MarkdownDocument | undefined>(undefined);
 
-  /** The locale to load for; undefined while the dialog is closed, so nothing is fetched. */
   private readonly locale = computed(() => (this.open() ? this.translations.locale() : undefined));
 
   constructor() {

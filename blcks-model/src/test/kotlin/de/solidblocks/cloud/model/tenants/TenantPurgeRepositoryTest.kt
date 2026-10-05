@@ -38,14 +38,8 @@ class TenantPurgeRepositoryTest
         private val repository: TenantPurgeRepository,
         private val dsl: DSLContext,
     ) {
-        /** Liquibase's own bookkeeping, which belongs to no tenant and to no list. */
         private val liquibase = setOf("databasechangelog", "databasechangeloglock")
 
-        /**
-         * The three lists are held against the schema, not the other way round: a table added
-         * without being placed in one of them fails here, on the day it is added, rather than on
-         * the next wipe of a tenant that happens to have a row in it.
-         */
         @Test
         fun `every table is purged, purged without a key, or global`() {
             val tables =
@@ -62,7 +56,6 @@ class TenantPurgeRepositoryTest
             placed shouldContainExactlyInAnyOrder tables
         }
 
-        /** What the purge deletes over foreign keys is exactly what the foreign keys reach from `tenants`. */
         @Test
         fun `PURGED is the closure of the foreign keys from tenants`() {
             val edges =
@@ -90,15 +83,9 @@ class TenantPurgeRepositoryTest
             }
 
             PURGED.map { it.name } shouldContainExactlyInAnyOrder reachable
-            // and the other two lists are what is left, by construction of the first test
             PURGED_WITHOUT_KEY.map { it.name }.none { it in reachable } shouldBe true
         }
 
-        /**
-         * The testbed's wipe leaves nothing behind. A table it misses is what makes a run after
-         * the first one impossible: the wipe is one transaction, so its rows fail the whole wipe
-         * and the database stays as it was.
-         */
         @Test
         fun `the testbed wipe empties every table`(modelTestbed: ModelTestbed) {
             modelTestbed.serviceFixture()
@@ -108,7 +95,6 @@ class TenantPurgeRepositoryTest
             nonEmpty.shouldBeEmpty()
         }
 
-        /** Liquibase's rows describe the schema, so a wipe that took them would break the next boot. */
         @Test
         fun `the testbed wipe keeps the liquibase changelog`(modelTestbed: ModelTestbed) {
             modelTestbed.cleanAllTables()
@@ -125,10 +111,6 @@ class TenantPurgeRepositoryTest
 
         private fun rowCount(table: String) = dsl.fetchOne("select count(*) from \"$table\"")!!.get(0, Int::class.java)
 
-        /**
-         * A tenant with a row in every table it can have one in - the estate a real tenant
-         * accumulates - goes in one purge, and leaves nothing behind in the tables no key reaches.
-         */
         @Test
         fun `purge removes the whole estate of a tenant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -139,7 +121,6 @@ class TenantPurgeRepositoryTest
             val user = modelTestbed.userRepository.create("alice", randomName("sub"), tenant.id)
             val tenantServer = modelTestbed.serversRepository.create(fixture.serverType.id, "tenant-server", tenant.id, adminPermissions())
 
-            // a second version, so the links and the artifact have one to hang off
             modelTestbed.servicesRepository.update(service.id, mapOf("round" to 1), adminPermissions())
             val linked =
                 modelTestbed.servicesRepository.create(
@@ -160,7 +141,6 @@ class TenantPurgeRepositoryTest
                     permissions = adminPermissions(),
                 )
             modelTestbed.serviceArtifactsRepository.link(service.id, 1, listOf(artifact.id))
-            // a soft-deleted service is still rows: its configuration, its status
             val gone = modelTestbed.servicesRepository.create(fixture.resourceGroup.id, randomName("gone"), "docker", adminPermissions())
             modelTestbed.servicesRepository.markDeleted(gone.id, adminPermissions()) shouldBe ServiceDeleteResult.Deleted
 
@@ -191,8 +171,6 @@ class TenantPurgeRepositoryTest
             modelTestbed.entityHealthRepository.updateStatus(fixture.server.id, HealthStatus.healthy)
             modelTestbed.entityHealthRepository.updateStatus(domain.id, HealthStatus.healthy)
 
-            // a line under every level, including the two the purge once missed: the server of an
-            // environment, and a domain
             modelTestbed.activityLogsRepository.log(fixture.server, ActivityLogSeverity.info, "server", actor = user.id)
             modelTestbed.activityLogsRepository.log(domain, ActivityLogSeverity.info, "domain", actor = null)
             modelTestbed.activityLogsRepository.log(deployment, ActivityLogSeverity.info, "deployment", actor = null)
@@ -204,7 +182,6 @@ class TenantPurgeRepositoryTest
             (PURGED + PURGED_WITHOUT_KEY).forEach { table ->
                 withClue("rows left in ${table.name}") { dsl.fetchCount(table) shouldBe 0 }
             }
-            // what the caller cleans up by id includes the server the environment held
             result.entityIds shouldContain fixture.server.id.uuid
             result.entityIds shouldContain tenantServer.id.uuid
             result.entityIds shouldContain takeout.id.uuid

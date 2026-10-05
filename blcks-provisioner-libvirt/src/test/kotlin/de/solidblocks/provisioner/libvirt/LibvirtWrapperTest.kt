@@ -25,7 +25,6 @@ private const val PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPublicKey t
 private const val HOST_PRIVATE_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nhost\n-----END OPENSSH PRIVATE KEY-----"
 private const val HOST_PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKey some-vm"
 
-/** [HOST_PUBLIC_KEY] as a `known_hosts` entry carries the key alone, without its comment. */
 private const val HOST_PUBLIC_KEY_LINE = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKey"
 
 private val DOMINFO =
@@ -59,10 +58,8 @@ private fun ok(stdout: String = "") = ProcessResult(0, stdout, "")
 
 private fun failed(stderr: String = "") = ProcessResult(1, "", stderr)
 
-/** The `known_hosts` path an `ssh -o UserKnownHostsFile=<path>` invocation was given. */
 private fun List<String>.knownHostsFile() = single { it.startsWith("UserKnownHostsFile=") }.substringAfter("=")
 
-/** args of a `virsh -c <uri> <subcommand> …` invocation start at index 3. */
 private fun List<String>.virshSubcommand(): String? = if (firstOrNull() == "virsh") getOrNull(3) else null
 
 private class FakeCommandExecutor : CommandExecutor {
@@ -143,7 +140,6 @@ class LibvirtWrapperTest {
             sshKeyFileContent = File(invocation.command[2]).readText()
             sshTarget = invocation.command[invocation.command.size - 2]
             sshCommand = invocation.command
-            // read while the wait is still running: the file goes with it
             knownHosts = File(invocation.command.knownHostsFile()).readText()
             ok()
         }
@@ -175,15 +171,12 @@ class LibvirtWrapperTest {
             userData.shouldNotBeNull() shouldContain "name: debian"
             metaData.shouldNotBeNull() shouldContain "instance-id: some-vm"
 
-            // the identity the domain is to answer with, installed on its first boot
             userData.shouldNotBeNull() shouldContain "ssh_deletekeys: true"
             userData.shouldNotBeNull() shouldContain "  ed25519_private: |\n    -----BEGIN OPENSSH PRIVATE KEY-----"
             userData.shouldNotBeNull() shouldContain "  ed25519_public: $HOST_PUBLIC_KEY"
 
-            // and the same identity pinned by the wait, rather than whatever answers
             sshCommand.shouldNotBeNull() shouldContain "StrictHostKeyChecking=yes"
             sshCommand.shouldNotBeNull() shouldNotContain "StrictHostKeyChecking=no"
-            // the key the wait was given, and no key an agent on the host offers
             sshCommand.shouldNotBeNull() shouldContain "IdentitiesOnly=yes"
             knownHosts shouldBe "192.168.122.50 $HOST_PUBLIC_KEY_LINE\n"
 
@@ -242,7 +235,6 @@ class LibvirtWrapperTest {
 
         val qemuImgCreates = executor.invocations.map { it.command }.filter { it.take(2) == listOf("qemu-img", "create") }
         qemuImgCreates shouldHaveSize 2
-        // the data disk is a fresh empty image, not an overlay of the base image
         val dataDiskCreate = qemuImgCreates.single { it.contains(dataDiskFile.absolutePath) }
         dataDiskCreate.last() shouldBe "1G"
         dataDiskCreate shouldNotContain "-b"
@@ -264,8 +256,6 @@ class LibvirtWrapperTest {
         executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
         executor.on({ it.firstOrNull() == "ssh" }) { invocation ->
             sshAttempts++
-            // what the runner raises when a command outlives its timeout: the machine answered
-            // the connect and then left the attempt hanging
             if (sshAttempts == 1) error("`${invocation.command.joinToString(" ")}` timed out after 15s")
             ok()
         }
@@ -372,7 +362,6 @@ class LibvirtWrapperTest {
         executor.on({ it.take(2) == listOf("qemu-img", "create") }) { failed("stop here") }
 
         withImageServer("qcow2 bytes".toByteArray()) { url ->
-            // Fails at the overlay step on purpose; the download already happened by then.
             shouldThrow<IllegalStateException> {
                 wrapper.create(
                     "some-vm",
@@ -407,7 +396,6 @@ class LibvirtWrapperTest {
 
         assertSoftly {
             File(imagesDir, "base/image.qcow2").exists() shouldBe false
-            // no half-downloaded temp file is left behind either
             File(imagesDir, "base")
                 .listFiles()
                 .orEmpty()
@@ -474,7 +462,6 @@ class LibvirtWrapperTest {
         }
         executor.onVirsh("start") { ok() }
         executor.onVirsh("domifaddr") { ok(domifaddr("192.168.122.50")) }
-        // what ssh says when the key offered is not the key pinned for the host
         executor.on({ it.firstOrNull() == "ssh" }) { failed("Host key verification failed.") }
         executor.onVirsh("domstate") { ok("running\n") }
         executor.onVirsh("destroy") { ok() }
@@ -497,10 +484,8 @@ class LibvirtWrapperTest {
             }
 
         assertSoftly {
-            // the timeout says what ssh last refused with, so a mismatch is not read as a slow boot
             exception.message.shouldNotBeNull() shouldContain "timed out waiting for ssh login"
             exception.message.shouldNotBeNull() shouldContain "Host key verification failed."
-            // and the half-created domain is rolled back as with any other failure
             executor.virshSubcommands() shouldContain "undefine"
         }
     }

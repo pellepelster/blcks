@@ -18,10 +18,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-/**
- * The delete endpoint at the controller level: what each outcome of [DomainService.delete] becomes
- * on the wire. The dns validator is never reached on this path, so its resolver answers nothing.
- */
 @BackendServiceTest
 @DisableJobs
 class DomainsControllerDeleteTest
@@ -82,7 +78,6 @@ class DomainsControllerDeleteTest
             val domain = domainService.create(fixture.tenant.id, "served.example.com", adminPermissions())
             domainService.assign(domain.id, fixture.service.id, fixture.environment.id, adminPermissions())
 
-            // a validation error, which the exception handler answers as 400 with the message
             val exception =
                 shouldThrow<ValidationErrorsException> {
                     controller.delete(tenantPrincipal(fixture.tenant), domain.id.uuid)

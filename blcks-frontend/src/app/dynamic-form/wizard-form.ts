@@ -12,11 +12,6 @@ import {
 } from '../api';
 import { clientValidator } from './client-validators';
 
-/**
- * Derives a stable form-control id for an option from its `attribute`. Options
- * carry no explicit id from the backend; their `attribute` is unique within its
- * scope (it also becomes the JSON key), so a slug of it is a safe internal id.
- */
 export function optionId(attribute: string): string {
   return attribute
     .trim()
@@ -29,23 +24,14 @@ function capitalizeFirst(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-/**
- * Display title for a step, tab or container: its explicit `title` when set,
- * otherwise its `id` with the first letter uppercased.
- */
 export function displayTitle(node: { id: string; title?: string }): string {
   return node.title || capitalizeFirst(node.id);
 }
 
-/**
- * Display label for an option: its explicit `title` when set, otherwise its
- * `attribute` with the first letter uppercased.
- */
 export function optionTitle(option: { attribute: string; title?: string }): string {
   return option.title || capitalizeFirst(option.attribute);
 }
 
-/** Option `type` discriminator values handled by a built-in control. */
 export const OPTION_TYPE = {
   text: 'text',
   number: 'number',
@@ -62,23 +48,16 @@ export const OPTION_TYPE = {
 
 export const BUILTIN_OPTION_TYPES: ReadonlySet<string> = new Set(Object.values(OPTION_TYPE));
 
-/**
- * Option types whose inputs are not named after the attribute: a list's items live in cards and
- * a dialog, and a key-value editor names its inputs by row. A backend error on the attribute has
- * no control to appear under, so the host shows it in its alert rather than losing it.
- */
 export const ALERT_ONLY_OPTION_TYPES: ReadonlySet<string> = new Set([
   OPTION_TYPE.list,
   OPTION_TYPE.keyValue,
   OPTION_TYPE.typedKeyValue,
 ]);
 
-/** Anything else is a `CustomConfigurationOption` rendered by a registered custom control. */
 export function isBuiltInType(type: string): boolean {
   return BUILTIN_OPTION_TYPES.has(type);
 }
 
-/** `display` values of a choice option: how it renders and whether it multi-selects. */
 export const CHOICE_DISPLAY = {
   dropdown: 'dropdown',
   card: 'card',
@@ -86,11 +65,6 @@ export const CHOICE_DISPLAY = {
   tag: 'tag',
 } as const;
 
-/**
- * Whether an option binds to an array-valued control: the multi-select choice
- * displays (`multi`, `tag`). The single-select displays (`dropdown`, `card`)
- * and everything else bind to a single string.
- */
 export function isMultiValueChoice(option: ConfigurationOption): boolean {
   const display = (option as ChoiceConfigurationOption).display;
   return (
@@ -108,16 +82,9 @@ export function isArrayValueOption(option: ConfigurationOption): boolean {
   );
 }
 
-/**
- * Empty value a control falls back to when no stored value is present. Custom
- * options default to `null` so object- or array-valued custom controls start
- * clean rather than with an empty string.
- */
 export function defaultOptionValue(
   option: ConfigurationOption,
 ): string | string[] | boolean | null {
-  // the one place an empty value is decided: buildSectionGroup, buildListItemGroup and
-  // populateListArray all read it, so a new item and a stored one start the same way
   if (isArrayValueOption(option) || option.type === OPTION_TYPE.list) {
     return [];
   }
@@ -130,12 +97,6 @@ export function defaultOptionValue(
   return '';
 }
 
-/**
- * Validators for an option's control. A `required` option has to hold a value, and
- * `Validators.required` rejects empty strings and empty arrays alike, so it covers text entry, a
- * selection and a non-empty list. The option's declared backend {@link Validator}s become
- * client-side validators (see {@link clientValidator}) for early feedback.
- */
 export function optionValidators(option: ConfigurationOption): ValidatorFn[] {
   const validators: ValidatorFn[] = option.required ? [Validators.required] : [];
   for (const validator of option.validators ?? []) {
@@ -147,19 +108,6 @@ export function optionValidators(option: ConfigurationOption): ValidatorFn[] {
   return validators;
 }
 
-/**
- * The JSON result is separate from the ui structure: a component nests its children under its
- * `attribute` only when one is set. A container, step or section without one is layout-only and
- * adds no level, so its options are spread into the enclosing level. An option always carries an
- * `attribute` and so always contributes a key. There is no fallback to `id`, which names ui
- * elements alone.
- */
-
-/**
- * A wizard step and an editor section are the same thing: an attributed or layout-only group of
- * containers. Both become a {@link ConfigSection}, so the build, assemble and populate logic is
- * shared rather than written per surface.
- */
 export interface ConfigSection {
   id: string;
   attribute?: string;
@@ -173,10 +121,6 @@ export const wizardSections = (wizard: ServiceFrontendConfigurationCreateWizard)
     containers: step.children,
   }));
 
-// An editor section is a plain container. Its `attribute` acts at the section
-// level (nests the whole section's content, like a step's attribute), so it is
-// hoisted onto the ConfigSection and stripped from the container to avoid
-// nesting twice.
 export const editorSections = (editor: ServiceFrontendConfigurationEditor): ConfigSection[] =>
   editor.sections.map((section) => ({
     id: section.id,
@@ -189,11 +133,6 @@ export interface OptionValueEntry {
   value: unknown;
 }
 
-/**
- * Resolves each option's stored value within a section, by the nesting rules of
- * {@link populateForm}: section attribute, then container attribute, then the option's own. The
- * read-only counterpart of the form-based flow.
- */
 export function sectionOptionValues(
   section: ConfigSection,
   configuration: Record<string, unknown> | undefined | null,
@@ -212,11 +151,6 @@ export function sectionOptionValues(
   });
 }
 
-/**
- * Applies the nest-or-spread rule for an attributed component: nest `content`
- * under `attribute` when set, otherwise spread it into `target` (layout-only, no
- * level).
- */
 function placeUnderAttribute(
   target: Record<string, unknown>,
   attribute: string | undefined,
@@ -229,11 +163,6 @@ function placeUnderAttribute(
   }
 }
 
-/**
- * Flattens a container tree into a single list (depth-first). Nested `children`
- * are layout-only, so every container collapses to the same level for both form
- * construction and the assembled result.
- */
 export function flattenContainers(
   containers: ConfigurationOptionContainer[],
 ): ConfigurationOptionContainer[] {
@@ -243,11 +172,6 @@ export function flattenContainers(
   ]);
 }
 
-/**
- * Builds a form group for one section (a wizard step or an editor tab): a group
- * per (flattened) container, a control per simple option and a {@link FormArray}
- * per list option.
- */
 export function buildSectionGroup(
   fb: FormBuilder,
   containers: ConfigurationOptionContainer[],
@@ -271,7 +195,6 @@ export function buildSectionGroup(
           fb.control(defaultOptionValue(option), { validators }),
         );
       }
-      // readonly options render disabled; their value still round-trips via sectionToJson
       if (option.readonly) {
         containerGroup.get(optionId(option.attribute))?.disable();
       }
@@ -283,11 +206,6 @@ export function buildSectionGroup(
   return sectionGroup;
 }
 
-/**
- * Assembles one section's result: `{ <option>: <value> }` for the options of a layout-only
- * container, and `{ <attribute>: { <option>: <value> } }` for one that carries an `attribute`. A
- * list option carries an array of item objects in the same shape.
- */
 export function sectionToJson(
   containers: ConfigurationOptionContainer[],
   sectionGroup: FormGroup,
@@ -324,15 +242,11 @@ export function sectionToJson(
         for (const item of array.controls) {
           const key = (item.get('key')?.value ?? '').trim();
           if (key) {
-            // values keep their native json type (boolean stays boolean)
             map[key] = item.get('value')?.value;
           }
         }
         containerResult[option.attribute] = map;
       } else {
-        // Built-in controls always hold a value ('' or []); a custom control may be unset
-        // (null) - omit it so the wire payload mirrors absent config rather than sending a
-        // null the backend's non-null config setter rejects.
         const value = containerGroup.get(optionId(option.attribute))?.value;
         if (value !== null && value !== undefined) {
           containerResult[option.attribute] = value;
@@ -346,11 +260,6 @@ export function sectionToJson(
   return sectionResult;
 }
 
-/**
- * Populates one section's controls from a previously assembled section result
- * (see {@link sectionToJson}). List options rebuild their {@link FormArray} from
- * the stored items; missing values fall back to empty strings.
- */
 export function populateSectionGroup(
   fb: FormBuilder,
   containers: ConfigurationOptionContainer[],
@@ -397,13 +306,10 @@ export function populateSectionGroup(
           const group = buildTypedKeyValueRowGroup(fb);
           const keyOption = typedKeyOption(option as TypedKeyValueConfigurationOption, key);
           group.get('key')?.setValue(key);
-          // no string coercion: the stored value already carries the key's type
           group.get('value')?.setValue(value ?? (keyOption ? defaultOptionValue(keyOption) : ''));
           pushRow(array, group);
         }
       } else {
-        // a choice's value is one of its `choices[].name`, which are strings; a service
-        // reporting a number (a postgresql version) would match no option and render empty
         const value =
           option.type === OPTION_TYPE.choice && typeof optionValue === 'number'
             ? String(optionValue)
@@ -428,7 +334,6 @@ export function buildKeyValuePairGroup(fb: FormBuilder): FormGroup {
   return fb.group({ key: fb.control(''), value: fb.control('') });
 }
 
-/** The `value` control holds whatever type the picked key's option produces. */
 export function buildTypedKeyValueRowGroup(fb: FormBuilder): FormGroup {
   return fb.group({ key: fb.control(''), value: fb.control<unknown>('') });
 }
@@ -448,8 +353,6 @@ export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOpt
       fb.control(defaultOptionValue(sub), { validators: optionValidators(sub) }),
     );
   }
-  // an item's own lists start empty, so an item added through the dialog has the array its
-  // card renders rather than a missing control
   for (const nested of option.lists ?? []) {
     group.addControl(
       optionId(nested.attribute),
@@ -459,11 +362,6 @@ export function buildListItemGroup(fb: FormBuilder, option: ListConfigurationOpt
   return group;
 }
 
-/**
- * One list's items as json, each value under the attribute the backend named it. Not
- * `FormArray.value`, which is keyed by {@link optionId}: that lowercases and collapses whatever is
- * not alphanumeric, so `maxConnections` would arrive as `maxconnections` and be refused.
- */
 export function listItemsToJson(
   option: ListConfigurationOption,
   array: FormArray,
@@ -483,7 +381,6 @@ export function listItemsToJson(
   });
 }
 
-/** Fills [array] with one item group per stored item, recursing into the items' own lists. */
 export function populateListArray(
   fb: FormBuilder,
   option: ListConfigurationOption,
@@ -497,7 +394,6 @@ export function populateListArray(
       const subValue = (item as Record<string, unknown>)?.[sub.attribute];
       group.get(optionId(sub.attribute))?.setValue(subValue ?? defaultOptionValue(sub));
     }
-    // setValue would throw on a nested array: it wants one value per control already in it
     for (const nested of option.lists ?? []) {
       populateListArray(
         fb,
@@ -510,10 +406,6 @@ export function populateListArray(
   }
 }
 
-/**
- * Adds a row to an array, disabled when the array is: a readonly option's array is disabled
- * at build time, and pushing an enabled row would enable it again.
- */
 export function pushRow(array: FormArray, group: FormGroup): void {
   if (array.disabled) {
     group.disable({ emitEvent: false });
@@ -521,10 +413,6 @@ export function pushRow(array: FormArray, group: FormGroup): void {
   array.push(group);
 }
 
-/**
- * Assembles the form result: a section that carries an `attribute` nests under
- * it, a layout-only section spreads into the root.
- */
 export function formToJson(sections: ConfigSection[], form: FormGroup): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const section of sections) {
@@ -534,18 +422,12 @@ export function formToJson(sections: ConfigSection[], form: FormGroup): Record<s
   return result;
 }
 
-/**
- * Removes the promoted `name` attribute from an assembled configuration and returns it.
- * `name` is a required field of the standard leading step/tab, so it always sits at the root
- * (see the backend `ServiceManagerRegistry`); the remaining `configuration` is the wire payload.
- */
 export function takeServiceName(configuration: Record<string, unknown>): string {
   const name = String(configuration['name'] ?? '');
   delete configuration['name'];
   return name;
 }
 
-/** Populates a form from a stored configuration (see {@link formToJson}). */
 export function populateForm(
   fb: FormBuilder,
   sections: ConfigSection[],

@@ -15,11 +15,6 @@ class Play(
     val become: Boolean,
     val vars: Map<String, String>,
     val roles: List<Role>,
-    /**
-     * Whether ansible reads the machine's facts before the roles run. Gathering is a round trip
-     * and most of the cost of a short run, so a play whose roles all say they need no facts skips
-     * it - see [de.solidblocks.cloud.ansible.roles.TypedRole.gathersFacts].
-     */
     val gatherFacts: Boolean = true,
 ) {
     fun render(): String =
@@ -49,11 +44,6 @@ class Role(
         }
 }
 
-// Render a string as a double-quoted YAML scalar so values containing YAML-
-// significant characters (e.g. the leading '*' in pgBackRest OnCalendar
-// expressions, or ':') don't break the document. Newlines must be escaped:
-// raw line breaks inside a double-quoted scalar are folded to spaces, which
-// would corrupt multi-line values like PEM certificates.
 private fun yamlScalar(value: String): String =
     "\"" +
         value

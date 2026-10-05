@@ -60,15 +60,10 @@ class ArtifactsControllerTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        /** Real jar bytes: an upload is read on the way in, and one the service cannot run is refused. */
         private fun jar(marker: String = "bytecode") = jar(executableJarBytes(marker))
 
         private fun jar(bytes: ByteArray) = MockMultipartFile("file", "app.jar", "application/java-archive", bytes)
 
-        /**
-         * A generation stored before uploads were inspected: the row says nothing about the bytes,
-         * so a reader has to look at them once.
-         */
         private fun storeUninspected(
             service: UUID,
             bytes: ByteArray,
@@ -118,7 +113,6 @@ class ArtifactsControllerTest
             artifact.service shouldBe service.id
             artifact.sizeBytes shouldBe bytes.size.toLong()
             artifact.referenced shouldBe false
-            // read once, on the way in, so nothing has to open the blob for it later
             inspectionOf(artifact.id) shouldBe ArtifactInspection(ArtifactFormat.JAR, "com.example.Application")
         }
 
@@ -377,7 +371,6 @@ class ArtifactsControllerTest
 
             controller.delete(tenantPrincipal(tenant), UUID.fromString(artifact.id))
 
-            // the row is gone, but the entry stays: it hangs off the service, not the artifact
             artifactLines(id) shouldContain "artifact '$name' deleted from service '${service.name}' (generation 1)"
         }
 
@@ -388,7 +381,6 @@ class ArtifactsControllerTest
                 .map { it.line }
                 .filter { it.startsWith("artifact") }
 
-        /** The whole point of generations: selecting one and uploading a newer one both work. */
         @Test
         fun `the service runs the generation its update selected`() {
             val tenant = provisionTenant()
@@ -403,7 +395,6 @@ class ArtifactsControllerTest
                 UpdateJavaSpringRequest(first.id, ports = null, structuredLogging = null, metrics = null, environment = null, links = null),
             )
 
-            // a newer upload does not change what the service is set to run
             controller.create(tenantPrincipal(tenant), id, name, jar("second"))
             javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe first.id
         }
@@ -480,7 +471,6 @@ class ArtifactsControllerTest
             javaSpringController.get(tenantPrincipal(tenant), id).artifact shouldBe null
         }
 
-        /** Refused on the way in, with the reason, rather than stored and refused when selected. */
         @Test
         fun `uploading something that is not an archive is refused`() {
             val tenant = provisionTenant()
@@ -517,7 +507,6 @@ class ArtifactsControllerTest
             error.reason shouldBe "'app.jar' names no Main-Class in its manifest and is not a distribution archive"
         }
 
-        /** A generation stored before uploads were inspected is read when it is selected, as before. */
         @Test
         fun `selecting an uninspected generation that is not an archive is refused`() {
             val tenant = provisionTenant()
@@ -543,11 +532,9 @@ class ArtifactsControllerTest
             val error = shouldThrow<ValidationErrorsException> { select(tenant, id, artifact.id.uuid.toString()) }
 
             error.errors.map { it.code } shouldBe listOf(ErrorCodes.UNRUNNABLE_ARTIFACT)
-            // nothing usable to record: the row stays as it was
             inspectionOf(artifact.id.uuid.toString()).shouldBeNull()
         }
 
-        /** Read once, on selection, and kept: the next reader finds it on the row. */
         @Test
         fun `selecting an uninspected generation records what it is`() {
             val tenant = provisionTenant()

@@ -2,12 +2,6 @@ import { Component } from '@angular/core';
 
 import { EntityStatusTone, HealthColorPipe, StatusColorPipe } from '../shared';
 
-/**
- * A visual story page for the statusColor and healthColor pipes, exercised by the Playwright spec:
- * every tone a status can carry, the fallback for an unmapped one, and every mapped health value.
- *
- * Status values are per entity, so the samples pair a value with the tone the backend would send.
- */
 @Component({
   selector: 'blcks-entity-status-stories',
   imports: [StatusColorPipe, HealthColorPipe],
@@ -43,7 +37,6 @@ export class EntityStatusStories {
     { value: 'error', tone: 'error' },
     { value: 'missing', tone: 'error' },
     { value: 'unknown', tone: 'unknown' },
-    // A tone the frontend does not know - what a backend ahead of this build would send.
     { value: 'unexpected', tone: 'unexpected' as EntityStatusTone },
   ];
   protected readonly healths = ['healthy', 'unhealthy', 'unknown', 'unexpected'];

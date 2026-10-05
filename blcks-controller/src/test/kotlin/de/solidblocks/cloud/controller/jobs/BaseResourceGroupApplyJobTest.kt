@@ -22,11 +22,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import java.util.UUID
 
-/**
- * What the apply job does with its diff - through a real context-built [ProvisionerFactory], so
- * the wiring under test is the one production runs. The mock provisioner is registered as a bean
- * for exactly that reason: the factory collects it like any other provisioner.
- */
 @BackendServiceTest
 @DisableJobs
 @Import(BaseResourceGroupApplyJobTest.MockProvisionerConfiguration::class)
@@ -43,7 +38,6 @@ class BaseResourceGroupApplyJobTest
             fun resource2Provisioner() = Resource2Provisioner()
         }
 
-        /** An apply job over tenants, provisioning whatever the test says a tenant is made of. */
         private inner class TestApplyJob(
             private val resources: List<Resource2>,
         ) : BaseResourceGroupApplyJob<TenantEntity, TenantId, TenantResourceId, TenantStatus>(
@@ -66,7 +60,6 @@ class BaseResourceGroupApplyJobTest
             val tenant = modelTestbed.tenantFixture().tenant
             val name = randomName("resource")
 
-            // exists already - which is exactly why the change cannot be applied in place
             mockProvisioner.resources[name] = Resource2(name, DiffBehaviour.up_to_date_or_missing)
             val changed = Resource2(name, DiffBehaviour.force_recreate_change)
 
@@ -95,7 +88,6 @@ class BaseResourceGroupApplyJobTest
 
             status shouldBe TenantStatus.idle
             mockProvisioner.isApplied(missing) shouldBe true
-            // already up to date, so applying it again would only re-run its provisioner for nothing
             mockProvisioner.applyCount(settled) shouldBe 0
         }
 

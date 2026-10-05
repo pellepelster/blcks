@@ -34,14 +34,6 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.util.UUID
 
-/**
- * The three provisioners against a real cluster. What the ssh implementation reaches through a
- * tunnel this test reaches on a published port; the resources, the sql and the diffs are the same,
- * so nothing stands in for a machine.
- *
- * Each test brings its own roles and databases, named after a fresh uuid, so one cluster serves
- * them all.
- */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresqlProvisionersTest {
     private val postgres =
@@ -54,7 +46,6 @@ class PostgresqlProvisionersTest {
 
     private val serviceEnvironmentId = ServiceEnvironmentId(UUID.randomUUID())
 
-    /** Read live by the lookup provider, so a password can be registered as the test needs it. */
     private val secrets = mutableMapOf<String, String>()
 
     private val connections by lazy { DirectPostgresqlConnections(postgres.host, postgres.firstMappedPort) }
@@ -72,7 +63,6 @@ class PostgresqlProvisionersTest {
     private val instance by lazy {
         PostgresqlInstance(
             TestServerLookup,
-            // never resolved: the test connects to the cluster without a machine in front of it
             SecretLookup(SecretType.ServerSshPrivateKey, ServerId(UUID.randomUUID())),
             SecretLookup(SecretType.ServerSshHostPublicKey, ServerId(UUID.randomUUID())),
             SUPERUSER,
@@ -197,7 +187,6 @@ class PostgresqlProvisionersTest {
         }
     }
 
-    /** Both the permissions the user holds and the ones it no longer holds are reported. */
     @Test
     fun `taking a permission away is a change on the grant`() {
         runBlocking {
@@ -211,10 +200,6 @@ class PostgresqlProvisionersTest {
         }
     }
 
-    /**
-     * The grant is applied before the table exists, and the table is created by the owner
-     * afterwards - which is what the default privileges the apply sets are there for.
-     */
     @Test
     fun `a table the owner creates after the grant is covered too`() {
         runBlocking {
@@ -230,10 +215,6 @@ class PostgresqlProvisionersTest {
         }
     }
 
-    /**
-     * Every identifier is written through `enquoteIdentifier`, so a name postgres would refuse
-     * unquoted is still one blcks can carry, such as a dash-separated one.
-     */
     @Test
     fun `a database and a role whose names carry dashes are created and granted`() {
         runBlocking {
@@ -262,10 +243,6 @@ class PostgresqlProvisionersTest {
         }
     }
 
-    /**
-     * A database with one table the owner already filled, and a role with no grant on it yet -
-     * which is where every grant test starts.
-     */
     private suspend fun fixture(): Fixture {
         val owner = user(newName(), "owner-secret")
         val database = database(newName(), owner)
@@ -329,10 +306,6 @@ class PostgresqlProvisionersTest {
             password,
         )
 
-    /**
-     * A role or database name no other test uses. Both are identifiers, so the uuid's dashes are
-     * dropped and it is given a leading letter.
-     */
     private fun newName() = "t${UUID.randomUUID().toString().replace("-", "").take(16)}"
 
     private object TestServerRuntime : ServerResourceRuntime {

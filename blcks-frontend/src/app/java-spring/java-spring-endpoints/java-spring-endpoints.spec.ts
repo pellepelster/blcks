@@ -58,7 +58,6 @@ describe('JavaSpringEndpoints', () => {
     url: 'https://checkout.production.acme.blcks.de',
   };
 
-  /** What a rollout at a provider that hosts dns is reached at. */
   it('shows the name a service with a domain is served under', async () => {
     const el = await render([production]);
 
@@ -68,7 +67,6 @@ describe('JavaSpringEndpoints', () => {
     expect(el.textContent).toContain('production');
   });
 
-  /** A libvirt domain has no public name, so the machine's own address is what is shown. */
   it('shows the machine address and port where there is no domain', async () => {
     const el = await render([
       {
@@ -84,9 +82,7 @@ describe('JavaSpringEndpoints', () => {
     );
   });
 
-  /** No public port, or a machine that has not reported an address yet. */
   it('says so for a rollout that has no address', async () => {
-    // the generated client leaves a null url out rather than sending it
     const el = await render([
       { environmentId: 'env-1', environmentName: 'default', deployment: 'dep-1' },
     ]);
@@ -101,10 +97,6 @@ describe('JavaSpringEndpoints', () => {
     expect(el.textContent).toContain('Not deployed anywhere yet');
   });
 
-  /**
-   * A deployment's own page is about one rollout, so the host names the environment and the tab
-   * shows that one alone rather than every environment the service runs in.
-   */
   it('shows only the environment its host named', async () => {
     const el = await render(
       [
@@ -122,11 +114,9 @@ describe('JavaSpringEndpoints', () => {
     expect(el.querySelectorAll('a')).toHaveLength(1);
     expect(el.textContent).toContain('production');
     expect(el.textContent).not.toContain('default');
-    // the host chose, so there is nothing to offer
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 
-  /** A url reaches one environment, so the tab shows one and the picker says which. */
   it('shows one environment at a time where the reader picks', async () => {
     const el = await render([
       {

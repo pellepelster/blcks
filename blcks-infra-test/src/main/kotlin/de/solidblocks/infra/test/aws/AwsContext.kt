@@ -26,7 +26,6 @@ class AwsTestContext(
 ) : TestContext(testId) {
     private val s3 = AmazonS3ClientBuilder.defaultClient()
 
-    // IAM is a global service, so its client is built for the region the sdk names for it
     private val iam = AmazonIdentityManagementClientBuilder.defaultClient()
 
     val defaultLabels = testLabels(this.testId)
@@ -65,19 +64,10 @@ class AwsTestContext(
         return false
     }
 
-    /**
-     * Registers a bucket this context did not create itself - what a test driving the bucket
-     * provisioner has - so a run that fails before its own cleanup still leaves nothing behind.
-     */
     fun trackBucket(name: String) = name.also { buckets.add(it) }
 
-    /** The same for an IAM user, which a failed test would otherwise leave with a live key. */
     fun trackIamUser(name: String) = name.also { iamUsers.add(it) }
 
-    /**
-     * The names of the buckets of the account that start with [prefix]. For a caller that knows
-     * how the resources it made are named, but not how many of them there are.
-     */
     fun bucketNames(prefix: String): List<String> = s3.listBuckets().map { it.name }.filter { it.startsWith(prefix) }
 
     override fun afterAll() {
@@ -85,10 +75,6 @@ class AwsTestContext(
         iamUsers.forEach { cleanIamUser(it) }
     }
 
-    /**
-     * Deletes a user the way IAM demands it: its policies and keys first, the user last. Best
-     * effort - this runs after a test that may have deleted the user itself.
-     */
     private fun cleanIamUser(user: String) {
         logInfo("deleting IAM user '$user'")
 
@@ -105,13 +91,6 @@ class AwsTestContext(
         }
     }
 
-    /**
-     * Deletes [bucket] with whatever is still in it, or reports it gone.
-     *
-     * Best effort, like [cleanIamUser]: the test or its subject may have deleted the bucket
-     * already. A bucket that is gone has no virtual host, and the sdk answers the existence check
-     * with an [UnknownHostException] rather than a 404, which is read as the same answer.
-     */
     fun clean(bucket: String) {
         logInfo("deleting S3 bucket '$bucket'")
 

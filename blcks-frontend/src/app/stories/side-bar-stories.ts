@@ -6,14 +6,6 @@ import { Auth } from '../auth/auth';
 import { SideBar } from '../side-bar/side-bar';
 import { Whoami } from '../whoami';
 
-/**
- * Visual story for the side bar at a phone width, exercised by the Playwright spec. A story page
- * has no session, thus the shell shows no side bar there, and this story brings one with a session
- * of its own. The table is wider than a phone, to show that it scrolls in its card.
- *
- * The padding below the top bar is the shell's work in the console (see blcks.css); here the story
- * does it, because its side bar is not the shell's.
- */
 @Component({
   selector: 'blcks-side-bar-stories',
   imports: [SideBar],

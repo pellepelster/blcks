@@ -57,13 +57,6 @@ import java.time.ZoneOffset
 class ActivityLogsRepository(
     val dsl: DSLContext,
 ) {
-    /**
-     * Appends a log entry and returns its id, not the [ActivityLogEntity]: hydrating it needs a
-     * read-back, and the caller's permissions may not cover what it just wrote. Readers go through
-     * [get] and [list] with their own permissions.
-     *
-     * [parent] hangs the entry under an existing one, so a multi-step operation reads as a tree.
-     */
     fun log(
         entity: Entity<*>,
         severity: ActivityLogSeverity,
@@ -74,9 +67,6 @@ class ActivityLogsRepository(
         val id = ActivityLogId(newId())
         val expanded = entity.expand()
 
-        // A root is its own root, a child inherits its parent's, so a whole tree is one
-        // `root in (...)` fetch however deep it nests. Reading it back off the parent row inside
-        // the insert keeps `root` out of the API and costs no extra round trip.
         val parentEntry = ACTIVITY_LOG.`as`("parent_entry")
         val root =
             parent?.let {
@@ -120,10 +110,6 @@ class ActivityLogsRepository(
         return id
     }
 
-    /**
-     * Looks an entry up by its own id, sub-entry or not - unlike [list], which pages over root
-     * entries.
-     */
     fun get(
         id: ActivityLogId,
         permissions: ResourcePermissions,
@@ -133,18 +119,6 @@ class ActivityLogsRepository(
         .fetchOne()
         ?.toActivityLogEntity()
 
-    /**
-     * A page of root entries, each followed by its sub-entries. [total] counts roots, so a page
-     * holds [pageSize] trees rather than [pageSize] lines.
-     *
-     * [id] and [since] match anywhere in a tree. An operation logs its start against the entity it
-     * was requested on and its steps against whatever they touch, so matching roots alone would
-     * drop entries once someone wrapped them in a scope. Visibility stays a property of the root.
-     *
-     * [environment] narrows the match to entries recorded in one environment, which is how a reader
-     * asks for the log of one environment of a service. It narrows rather than replaces [id], so a
-     * service's own lines, which happened in no environment, are not in that log.
-     */
     fun list(
         permissions: ResourcePermissions,
         id: EntityId,
@@ -177,7 +151,6 @@ class ActivityLogsRepository(
             dsl
                 .selectFrom(joins())
                 .where(where)
-                // Id is a time-ordered UUIDv7, so it breaks timestamp ties by insertion order.
                 .orderBy(ACTIVITY_LOG.TIMESTAMP.desc(), ACTIVITY_LOG.ID.desc())
                 .limit(pageSize)
                 .offset(page * pageSize)
@@ -196,9 +169,7 @@ class ActivityLogsRepository(
                         .`in`(roots.map { it.id.uuid })
                         .and(ACTIVITY_LOG.PARENT.isNotNull)
                         .and(permissionConditions),
-                )
-                // Oldest first: sub-entries read as the sequence of steps they record.
-                .orderBy(ACTIVITY_LOG.TIMESTAMP.asc(), ACTIVITY_LOG.ID.asc())
+                ).orderBy(ACTIVITY_LOG.TIMESTAMP.asc(), ACTIVITY_LOG.ID.asc())
                 .fetch()
                 .map { it.toActivityLogEntity() }
 
@@ -229,10 +200,6 @@ class ActivityLogsRepository(
     ) = since?.let { log.TIMESTAMP.greaterOrEqual(OffsetDateTime.ofInstant(it, ZoneOffset.UTC)) }
         ?: DSL.noCondition()
 
-    /**
-     * Each root followed by its own sub-tree, so a reader indents by walking the list once. The
-     * walk starts at the roots, so an entry the permissions filtered out takes its sub-tree with it.
-     */
     private fun flatten(
         roots: List<ActivityLogEntity>,
         subEntries: List<ActivityLogEntity>,
@@ -302,8 +269,6 @@ class ActivityLogsRepository(
             timestamp = get(ACTIVITY_LOG.TIMESTAMP)!!.toInstant(),
             parent = get(ACTIVITY_LOG.PARENT)?.let { ActivityLogId(it) },
             tenant = tenantReference(),
-            // `expand` fills a row's parent columns together with the entity's own, so whenever
-            // a resource group is set its tenant is, and whenever a service is set both are.
             resourceGroup = resourceGroupReference(),
             environment = get(ENVIRONMENTS.ID)?.let { toEnvironmentEntityReference(tenantReference()!!) },
             service =

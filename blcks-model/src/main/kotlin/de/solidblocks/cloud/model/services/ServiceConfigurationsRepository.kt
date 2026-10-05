@@ -7,11 +7,6 @@ import de.solidblocks.cloud.model.db.tables.references.SERVICE_CONFIGURATIONS
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
 
-/**
- * The configuration documents of a service, one per version. [ServicesRepository] allocates the
- * versions on the services row, and deployments and artifact links reference `(service, version)`
- * here by composite foreign key, so neither can name a version that does not exist.
- */
 @Repository
 class ServiceConfigurationsRepository(
     dsl: DSLContext,

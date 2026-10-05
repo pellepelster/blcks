@@ -24,7 +24,6 @@ class PlacementGroupTypeFilter(
     type: PlacementGroupType,
 ) : PlacementGroupFilter("type", type.toString())
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class PlacementGroupType {
     spread,

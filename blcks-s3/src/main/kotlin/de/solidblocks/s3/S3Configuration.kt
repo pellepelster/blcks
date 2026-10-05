@@ -21,12 +21,9 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 import java.nio.file.Path
 
-/** Wired into an embedding Spring application via `@Import`; the application must provide an [S3AccessCallback] bean. */
 @Configuration
 @EnableConfigurationProperties(S3Properties::class)
 class S3Configuration {
-    // An embedding application that stores its own data below the same root provides the
-    // storage itself, so both it and the S3 API write through one instance.
     @Bean
     fun s3StorageBackend(
         properties: S3Properties,
@@ -47,11 +44,6 @@ class S3Configuration {
     @Bean
     fun s3ErrorAdvice() = S3ErrorAdvice()
 
-    /**
-     * A filter chain of its own for the `/s3` path tree, ordered ahead of the application's default
-     * chain, so an S3 request never reaches the application's authentication. The SigV4 filter is
-     * built here rather than as a bean, so Spring Boot does not register it for every request.
-     */
     @Bean
     @Order(50)
     fun s3SecurityFilterChain(
@@ -68,9 +60,6 @@ class S3Configuration {
         return http
             .securityMatcher("$PATH_PREFIX/**")
             .csrf { it.disable() }
-            // the default no-cache headers include `Expires: 0`, which is not a valid http
-            // date - aws-sdk-go-v2 based clients (hugo deploy) fail deserializing responses
-            // carrying it; objects advertise their real Cache-Control themselves
             .headers { headers -> headers.cacheControl { it.disable() } }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .addFilterBefore(filter, AnonymousAuthenticationFilter::class.java)

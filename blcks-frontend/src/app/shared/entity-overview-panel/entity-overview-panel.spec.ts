@@ -3,7 +3,6 @@ import { provideRouter } from '@angular/router';
 
 import { EntityOverviewPanel } from './entity-overview-panel';
 
-/** One environment of a service, as its deployment reports it. */
 function row(overrides: Record<string, unknown> = {}) {
   return {
     deployment: 'dep-default',
@@ -48,13 +47,10 @@ describe('EntityOverviewPanel', () => {
     expect(el.textContent).toContain('example.com');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
-    // a status with nothing to do is quiet; the health beside it is the green one
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
     expect(el.querySelector('.status-text-running')?.textContent).toContain('healthy');
-    // name/status/health on the first line, created/updated on the second
     const lines = el.querySelectorAll('.card-body > div');
     expect(lines).toHaveLength(2);
-    // "Provisioner status", because the value is what the provisioner is doing to the entity
     expect(lines[0].textContent).toContain('Provisioner status');
     expect(lines[1].textContent).toContain('Created');
   });
@@ -106,10 +102,6 @@ describe('EntityOverviewPanel', () => {
     expect(el.textContent).not.toContain('Updated');
   });
 
-  /**
-   * A service is `ok` and `healthy` as an entity whatever runs, so a service view passes the
-   * readings of the deployment in each environment instead of that constant pair.
-   */
   describe('the per-environment rollup', () => {
     it('names each environment, its version and what its deployment reports', () => {
       const el = render({
@@ -132,12 +124,10 @@ describe('EntityOverviewPanel', () => {
       expect(rollup.textContent).toContain('v3');
       expect(rollup.textContent).toContain('staging');
       expect(rollup.textContent).toContain('v2');
-      // coloured by the tone the backend classified, as everywhere else
       expect(rollup.querySelector('.status-text-stopped')?.textContent).toContain('idle');
       expect(rollup.querySelector('.status-text-provisioning')?.textContent).toContain('working');
     });
 
-    /** "Status of what" has to be answerable, which is what the old service-level pair could not do. */
     it('links each row to the deployment the readings are of', () => {
       const el = render({ name: 'orders', deployments: [row()] });
 
@@ -153,10 +143,6 @@ describe('EntityOverviewPanel', () => {
       expect(el.querySelector('.deployment-rollup')).toBeNull();
     });
 
-    /**
-     * A type that takes no readings reports `not_checked`, which the backend tells apart from the
-     * `unknown` of a check that ran and could not tell. The panel only renders what it is sent.
-     */
     it('renders the not-checked health a type without a check reports', () => {
       const el = render({ name: 'my-site', deployments: [row({ health: 'not_checked' })] });
 
@@ -164,7 +150,6 @@ describe('EntityOverviewPanel', () => {
       expect(el.textContent).not.toContain('unknown');
     });
 
-    /** The second line is the environments, so what the entity is joins the first one. */
     it('keeps created and updated on the first line', () => {
       const el = render({
         name: 'orders',
@@ -176,7 +161,6 @@ describe('EntityOverviewPanel', () => {
       const first = el.querySelector('.card-body > div')!;
       expect(first.textContent).toContain('Created');
       expect(first.textContent).toContain('Updated');
-      // and the rollup stands under it, not between them
       expect(el.querySelector('.card-body > .deployment-rollup')).not.toBeNull();
     });
 

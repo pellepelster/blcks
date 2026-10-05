@@ -115,7 +115,6 @@ describe('DeploymentWizard', () => {
   function walkToServerStep(fixture: ComponentFixture<DeploymentWizard>): HTMLElement {
     const el = fixture.nativeElement as HTMLElement;
 
-    // Step 1: select the service, which loads its configuration versions.
     (el.querySelector('.option') as HTMLButtonElement).click();
     httpTesting
       .expectOne((req) => req.url.includes('/services/svc1/versions'))
@@ -127,24 +126,19 @@ describe('DeploymentWizard', () => {
       );
     fixture.detectChanges();
 
-    primary(el).click(); // continue to version step (latest version pre-selected)
+    primary(el).click();
     fixture.detectChanges();
-    primary(el).click(); // continue to environment step
+    primary(el).click();
     fixture.detectChanges();
 
-    // Step 3: select the environment.
     (el.querySelector('.option') as HTMLButtonElement).click();
     fixture.detectChanges();
-    primary(el).click(); // continue to server step
+    primary(el).click();
     fixture.detectChanges();
 
     return el;
   }
 
-  /**
-   * A type that serves through shared infrastructure is deployed with no machine, so the wizard
-   * does not ask for one - the step is not there to be skipped.
-   */
   it('leaves the server step out for a service that runs on shared infrastructure', () => {
     const shared: ServiceResponse = {
       ...service,
@@ -172,7 +166,6 @@ describe('DeploymentWizard', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    // four steps until a service is picked, because the wizard cannot know yet
     expect(el.querySelectorAll('.stepper-item')).toHaveLength(4);
 
     (el.querySelector('.option') as HTMLButtonElement).click();
@@ -218,7 +211,7 @@ describe('DeploymentWizard', () => {
     );
     fixture.detectChanges();
 
-    primary(el).click(); // to the version step
+    primary(el).click();
     fixture.detectChanges();
     const versions = Array.from(el.querySelectorAll('.option')).map((o) => o.textContent?.trim());
     expect(versions).toHaveLength(1);
@@ -226,8 +219,6 @@ describe('DeploymentWizard', () => {
     expect(el.textContent).not.toContain('7');
   });
 
-  // "this service has no stored version" and "the versions could not be read" lead the user
-  // to two different places, and only one of them is true here
   it('says the versions could not be read rather than that there are none', () => {
     const fixture = boot();
     const el = fixture.nativeElement as HTMLElement;
@@ -238,7 +229,7 @@ describe('DeploymentWizard', () => {
       .flush('down', { status: 503, statusText: 'Service Unavailable' });
     fixture.detectChanges();
 
-    primary(el).click(); // to the version step
+    primary(el).click();
     fixture.detectChanges();
 
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
@@ -247,7 +238,6 @@ describe('DeploymentWizard', () => {
     expect(el.textContent).not.toContain('has no stored');
   });
 
-  /** Continue stays enabled and says what the step still needs (FRONTEND.md). */
   it('says what is missing when Continue is selected before a service is chosen', () => {
     const fixture = boot();
     const el = fixture.nativeElement as HTMLElement;
@@ -261,7 +251,6 @@ describe('DeploymentWizard', () => {
     );
     expect(el.textContent).toContain('Select a service');
 
-    // the choice clears the line
     (el.querySelector('.option') as HTMLButtonElement).click();
     httpTesting
       .expectOne((req) => req.url.includes('/services/svc1/versions'))
@@ -275,7 +264,7 @@ describe('DeploymentWizard', () => {
     const el = walkToServerStep(fixture);
 
     expect(primary(el).disabled).toBe(false);
-    primary(el).click(); // create, with no server type chosen
+    primary(el).click();
     fixture.detectChanges();
 
     expect(el.querySelector('p[role="alert"]')?.textContent).toContain(
@@ -288,13 +277,12 @@ describe('DeploymentWizard', () => {
     const fixture = boot();
     const el = walkToServerStep(fixture);
 
-    // First deployment of the pair: the server type chooser is offered.
     const select = el.querySelector('select') as HTMLSelectElement;
     select.value = 'st1';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    primary(el).click(); // create
+    primary(el).click();
 
     const post = httpTesting.expectOne(
       (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
@@ -315,7 +303,7 @@ describe('DeploymentWizard', () => {
     expect(el.querySelector('select')).toBeNull();
     expect(el.textContent).toContain('tenant1-default-alpha-srvres');
 
-    primary(el).click(); // create without a server type
+    primary(el).click();
 
     const post = httpTesting.expectOne(
       (req) => req.method === 'POST' && req.url.endsWith('/deployments'),
@@ -328,14 +316,13 @@ describe('DeploymentWizard', () => {
     const fixture = boot([activeDeployment]);
     const el = walkToServerStep(fixture);
 
-    primary(el).click(); // create
+    primary(el).click();
 
     httpTesting
       .expectOne((req) => req.method === 'POST' && req.url.endsWith('/deployments'))
       .flush(
         {
           errors: [
-            // what validateOnDeploy binds to a configuration option the wizard never shows
             { code: 'REQUIRED', field: 'artifact', message: 'no application selected to deploy' },
             { code: 'DUPLICATE_VALUE', field: 'ports', message: "port '80/tcp' is listed twice" },
             { code: 'DUPLICATE_VALUE', field: 'ports', message: "port '443/tcp' is listed twice" },

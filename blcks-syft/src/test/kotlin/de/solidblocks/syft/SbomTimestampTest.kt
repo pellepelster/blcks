@@ -6,7 +6,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
-/** When a document says the scan was made, whichever format it has. */
 class SbomTimestampTest {
     @Test
     fun `an spdx document is timed by the moment it was created`() {
@@ -27,7 +26,6 @@ class SbomTimestampTest {
         sbom.timestamp.shouldNotBeNull()
     }
 
-    /** Both formats of one scan say the same moment, give or take the pass that wrote each. */
     @Test
     fun `the two formats of one scan are timed within a minute of each other`() {
         val spdx = Sbom.Spdx(Fixtures.spdxOf(Fixtures.DEBIAN13_BEFORE_SPDX)).timestamp.shouldNotBeNull()
@@ -38,7 +36,6 @@ class SbomTimestampTest {
         (apart < 60) shouldBe true
     }
 
-    /** The specification permits a BOM with no metadata, and then nothing says when it was made. */
     @Test
     fun `a cyclonedx bom without metadata says no time at all`() {
         val bom = SbomParser.parseCycloneDx("""{"bomFormat":"CycloneDX","specVersion":"1.7","version":1}""")

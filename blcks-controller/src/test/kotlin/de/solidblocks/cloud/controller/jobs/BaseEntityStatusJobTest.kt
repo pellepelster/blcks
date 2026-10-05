@@ -22,10 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationContext
 import java.util.UUID
 
-/**
- * What a status job records around its own run: the status the entity reads while the work is in
- * flight, and the status the work is handed as the one it started from.
- */
 @BackendServiceTest
 @DisableJobs
 class BaseEntityStatusJobTest
@@ -37,10 +33,6 @@ class BaseEntityStatusJobTest
         private val jobsConfiguration: SolidblocksJobsConfiguration,
         private val dsl: DSLContext,
     ) {
-        /**
-         * Makes the newest status of [entity] as old as a run that never finished leaves it. There
-         * is no clock to move, thus the row is aged in place.
-         */
         private fun abandon(entity: TenantEntity) {
             dsl
                 .update(ENTITY_STATUS)
@@ -49,12 +41,10 @@ class BaseEntityStatusJobTest
                 .execute()
         }
 
-        /** Reports [result], and records what the entity looked like from inside the run. */
         private inner class TestStatusJob(
             private val result: TenantStatus,
             runningStatus: TenantStatus? = null,
             runOnStatuses: Set<TenantStatus> = TenantStatus.entries.toSet(),
-            /** What happens to the entity while this run works, for the races the gate covers. */
             private val duringRun: (() -> Unit)? = null,
         ) : BaseEntityStatusJob<TenantEntity, TenantId, TenantStatus>(
                 applicationContext,
@@ -171,8 +161,6 @@ class BaseEntityStatusJobTest
 
             job.ran shouldBe true
             job.handedCurrentStatus shouldBe TenantStatus.working
-            // The abandoned row is still the newest one while a job with no running status of its
-            // own works, thus the run must not discard its own result over it.
             entityStatusService.latest(tenant)?.status shouldBe TenantStatus.idle
         }
 
@@ -185,7 +173,6 @@ class BaseEntityStatusJobTest
             val job = TestStatusJob(TenantStatus.idle, runOnStatuses = TenantStatus.entries.toSet() - TenantStatus.pending)
             job.executeForEntity(tenant, JobDataMap()) shouldBe true
 
-            // Only a working status says a run was in flight; the age of any other one says nothing.
             job.ran shouldBe false
             entityStatusService.latest(tenant)?.status shouldBe TenantStatus.pending
         }

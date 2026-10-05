@@ -25,7 +25,6 @@ class LibvirtWrapper(
         val user: String,
         val sshPrivateKey: String,
         val sshPrivateKeyFile: Path,
-        /** The host identity the domain was created with, as the openssh public key line. */
         val sshHostPublicKey: String,
     )
 
@@ -36,7 +35,6 @@ class LibvirtWrapper(
         val cpu: Int,
         val memory: Int,
         val disk: Int,
-        /** Whether the domain was given a data disk beside its root one. */
         val hasDataDisk: Boolean,
     )
 
@@ -45,12 +43,9 @@ class LibvirtWrapper(
         cpu: Int = 1,
         memory: Int = 1,
         disk: Int = 4,
-        // Size of an optional second, empty disk, attached as [DATA_DISK_DEVICE].
         dataDisk: Int? = null,
         sshPrivateKey: String,
         sshPublicKey: String,
-        // The identity the domain answers with, installed by cloud-init on its first boot, so
-        // everything that connects afterwards can pin it instead of trusting whatever answers.
         sshHostPrivateKey: String,
         sshHostPublicKey: String,
         image: String = DEFAULT_IMAGE,
@@ -81,7 +76,6 @@ class LibvirtWrapper(
             waitForSsh(ip, user, keyFile, sshHostPublicKey, sshTimeoutSeconds)
             return LibVirtVm(name, ip, user, sshPrivateKey, keyFile, sshHostPublicKey)
         } catch (throwable: Throwable) {
-            // Roll back so a failed run leaves nothing half-created behind.
             safeCleanup(name, overlay, seed)
             throw throwable
         } finally {
@@ -89,14 +83,11 @@ class LibvirtWrapper(
         }
     }
 
-    /** Reboots [vm] and blocks until it is SSH-reachable again, returning it with its refreshed ip. */
     fun reboot(
         vm: LibVirtVm,
         settleSeconds: Long = REBOOT_SETTLE_SECONDS,
     ): LibVirtVm {
         virsh("reboot", vm.name)
-        // An in-guest ACPI reboot keeps the domain 'running', so give it a moment
-        // to actually go down before a reachable ssh counts as "back up".
         Thread.sleep(settleSeconds * 1000)
         val keyFile = if (Files.exists(vm.sshPrivateKeyFile)) vm.sshPrivateKeyFile else writePrivateKeyFile(vm.sshPrivateKey)
         val ip = waitForIp(vm.name, DEFAULT_SSH_TIMEOUT_SECONDS)
@@ -104,7 +95,6 @@ class LibvirtWrapper(
         return vm.copy(ip = ip, sshPrivateKeyFile = keyFile)
     }
 
-    /** Reads the current state of a VM by name, or null when no such domain exists. */
     fun lookup(name: String): LibVirtVmInfo? {
         if (!domainExists(name)) return null
         val running = domainRunning(name)
@@ -125,11 +115,9 @@ class LibvirtWrapper(
         )
     }
 
-    /** The domain's data disk, whether or not it was created. */
     private fun dataDiskFile(name: String) = File(imagesDir, "$name-data.qcow2")
 
     private fun diskGib(name: String): Int {
-        // -U (force-share) lets us read the overlay while the running QEMU holds a write lock on it.
         val out =
             exec(
                 listOf("qemu-img", "info", "-U", File(imagesDir, "$name.qcow2").absolutePath),
@@ -138,7 +126,6 @@ class LibvirtWrapper(
         return (QEMU_VIRTUAL_SIZE_BYTES.find(out)!!.groupValues[1].toLong() / (1024L * 1024 * 1024)).toInt()
     }
 
-    /** Lists the names of all domains (running and stopped) known to the connection. */
     fun list(): List<String> =
         virsh("list", "--all", "--name", check = false)
             .stdout
@@ -146,7 +133,6 @@ class LibvirtWrapper(
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-    /** Destroys a VM by name. A missing domain is tolerated so teardown is idempotent. */
     fun destroy(name: String) {
         if (!domainExists(name)) return
         if (domainRunning(name)) virsh("destroy", name, check = false)
@@ -171,8 +157,6 @@ class LibvirtWrapper(
         val dest = File(baseDir, url.substringAfterLast('/'))
         if (dest.isFile) return dest
 
-        // a unique temp file per download: concurrent test jvms may race for a
-        // missing base image, and each verified download moves into place on its own
         val tmp = Files.createTempFile(baseDir.toPath(), dest.name, ".tmp").toFile()
         try {
             val connection = URI(url).toURL().openConnection()
@@ -181,8 +165,6 @@ class LibvirtWrapper(
                 connection.getInputStream().use { input ->
                     Files.copy(input, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
                 }
-            // A dropped connection can end the stream without an exception; a truncated
-            // image cached here poisons every subsequent run, so verify before caching.
             if (expectedBytes >= 0 && copiedBytes != expectedBytes) {
                 error("download of '$url' is incomplete ($copiedBytes of $expectedBytes bytes)")
             }
@@ -237,8 +219,6 @@ class LibvirtWrapper(
         try {
             File(dir, "user-data").writeText(renderUserData(name, user, sshKey, sshHostPrivateKey, sshHostPublicKey))
             File(dir, "meta-data").writeText("instance-id: $name\nlocal-hostname: $name\n")
-            // NoCloud seed: volume label 'cidata' with files user-data and meta-data
-            // (joliet + rock ridge so the hyphenated names survive on the iso).
             exec(
                 listOf(
                     "genisoimage",
@@ -260,7 +240,6 @@ class LibvirtWrapper(
         }
     }
 
-    // ssh refuses keys that are group/world readable and wants a trailing newline.
     private fun writePrivateKeyFile(privateKey: String): Path =
         Files
             .createTempFile(
@@ -287,11 +266,6 @@ class LibvirtWrapper(
         return IPV4_WITH_PREFIX.find(result.stdout)?.groupValues?.get(1)
     }
 
-    // cloud-init creates the user, installs the authorized key and writes the host identity after
-    // boot, so an ip alone does not mean ssh authenticates yet; this polls a real key-based login.
-    // Until cloud-init has run the domain answers with the host key the image generated, which is a
-    // rejected key rather than a refused login, so a mismatch inside the window means not ready and
-    // only one that outlasts it is a failure.
     private fun waitForSsh(
         ip: String,
         user: String,
@@ -309,9 +283,6 @@ class LibvirtWrapper(
             var last: ProcessResult? = null
             var lastError: String? = null
             while (System.nanoTime() < deadline) {
-                // One attempt that runs out of its own time is a slow attempt, not a failed wait.
-                // A booting machine answers the connect before sshd serves, and ConnectTimeout
-                // covers the connect alone, so an early attempt can hang past the command timeout.
                 try {
                     last = authenticate(ip, user, keyFile, knownHosts, 22)
                     if (last.exitCode == 0) return
@@ -342,12 +313,8 @@ class LibvirtWrapper(
                 "$port",
                 "-o",
                 "BatchMode=yes",
-                // Only the key given here. An ssh agent on the host offers its own keys first,
-                // and the guest stops the login on MaxAuthTries before this key is sent.
                 "-o",
                 "IdentitiesOnly=yes",
-                // The domain was given its identity before it booted, so there is nothing to
-                // learn on first contact: it answers with the pinned key or it is not the domain.
                 "-o",
                 "StrictHostKeyChecking=yes",
                 "-o",
@@ -461,8 +428,6 @@ class LibvirtWrapper(
         </domain>
         """.trimIndent() + "\n"
 
-    // The serial makes the disk addressable as /dev/disk/by-id/virtio-<serial>
-    // in the guest, mirroring the stable by-id paths used in production.
     private fun dataDiskXml(dataDisk: File?): String =
         if (dataDisk == null) {
             ""
@@ -500,15 +465,11 @@ class LibvirtWrapper(
     }
 
     companion object {
-        // The domain boots via UEFI (firmware='efi', backed by OVMF): the
-        // debian-13 genericcloud image loops forever in GRUB under SeaBIOS,
-        // while both debian-12 and debian-13 boot fine via UEFI.
         const val DEFAULT_IMAGE = "debian-13"
         const val DEFAULT_USER = "debian"
 
         private const val DATA_DISK_SERIAL = "data"
 
-        /** Stable in-guest path of the data disk attached via [create]'s `dataDisk`. */
         const val DATA_DISK_DEVICE = "/dev/disk/by-id/virtio-$DATA_DISK_SERIAL"
 
         private const val DEFAULT_SSH_TIMEOUT_SECONDS = 180L

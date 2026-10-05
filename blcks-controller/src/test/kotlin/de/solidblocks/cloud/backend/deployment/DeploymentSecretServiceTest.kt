@@ -20,14 +20,6 @@ import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * What a deployment carries beside its configuration version: the generation of each secret it was
- * made with.
- *
- * The type under test is `pages`, because it keeps two secrets and needs no server, so a deployment
- * of it can be created in a unit test. What is asserted is that a rotation leaves an earlier
- * deployment reading what it was given.
- */
 @BackendServiceTest
 @DisableJobs
 class DeploymentSecretServiceTest
@@ -74,10 +66,6 @@ class DeploymentSecretServiceTest
             deploymentSecretService.generation(deployment.id, SecretType.PagesSecretKey) shouldBe 1
         }
 
-        /**
-         * The point of the pin. Without it a rotation reached every reader of the running
-         * deployment at once: the probe logged in with a password the server was never told.
-         */
         @Test
         fun `a rotation leaves the deployment made before it reading what it rolled out with`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -90,14 +78,12 @@ class DeploymentSecretServiceTest
             secretService.get(SecretType.PagesAccessKey, pair(fixture)) shouldBe "the-rotated-key"
         }
 
-        /** What rolls a rotated secret out: the next deployment pins the generation it finds. */
         @Test
         fun `a deployment made after a rotation pins the new generation`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
             val first = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
             secretService.rotate(SecretType.PagesAccessKey, pair(fixture), "the-rotated-key")
 
-            // a version of its own, because redeploying the running one is refused
             servicesRepository.update(fixture.service, mapOf("image" to "nginx:alpine"), adminPermissions())
             val second = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
@@ -106,10 +92,6 @@ class DeploymentSecretServiceTest
             deploymentSecretService.secret(first.id, SecretType.PagesAccessKey, pair(fixture)) shouldNotBe "the-rotated-key"
         }
 
-        /**
-         * A deployment pins what its type declared when it was made, so a secret the type does not
-         * declare has no pin - and the active generation is then the only answer there is.
-         */
         @Test
         fun `a secret the deployment pinned nothing for reads the active generation`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -124,18 +106,12 @@ class DeploymentSecretServiceTest
             ) shouldBe "not-a-pages-secret"
         }
 
-        /**
-         * The other half of the rule: a deployment that pinned a generation reads that one only.
-         * The active generation would give a probe, an export or a linked service a secret the
-         * running instance was never given.
-         */
         @Test
         fun `a pinned generation that resolves to nothing reads no secret`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
             val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
             secretService.create(SecretType.ServicePostgresqlSuperuserPassword, pair(fixture), "the-active-value")
 
-            // a generation this secret is not at, as a secret whose pinned generation is gone
             deploymentSecretsRepository.pin(
                 deployment.id,
                 mapOf(SecretType.ServicePostgresqlSuperuserPassword.secretName to 7),
@@ -148,7 +124,6 @@ class DeploymentSecretServiceTest
             secretService.get(SecretType.ServicePostgresqlSuperuserPassword, pair(fixture)) shouldBe "the-active-value"
         }
 
-        /** A resource of a deployment names the pinned generation, so an apply writes what it pinned. */
         @Test
         fun `the lookup a deployment hands the provisioner names its pinned generation`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)

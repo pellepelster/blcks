@@ -237,7 +237,6 @@ class LogTextTest {
         SERVER shouldBeAndPrint "server 'web-1'"
     }
 
-    /** The three assignment states of a server are all servers, and say so separately. */
     @Test
     fun `TenantServerEntity reads like an unassigned server`() {
         TENANT_SERVER shouldBeAndPrint "server 'web-1'"
@@ -248,28 +247,21 @@ class LogTextTest {
         ENVIRONMENT_SERVER shouldBeAndPrint "server 'web-1'"
     }
 
-    /**
-     * A deployment has no name: the entity says what it is, the reference addresses it. It names
-     * the pair in the same shape as the pair names itself, so the two read alike in one log.
-     */
     @Test
     fun `DeploymentEntity names itself by its service and environment`() {
         DEPLOYMENT shouldBeAndPrint "deployment of service 'website' in environment 'production'"
     }
 
-    /** Named after its two parents, which is the whole of what the pair is. */
     @Test
     fun `ServiceEnvironmentEntity names itself by its service and environment`() {
         SERVICE_ENVIRONMENT shouldBeAndPrint "service 'website' in environment 'production'"
     }
 
-    /** One machine of a rollout: which rollout, and which machine. */
     @Test
     fun `DeploymentInstanceEntity names itself by its deployment and its server`() {
         DEPLOYMENT.instances.single() shouldBeAndPrint "deployment (deployment-rid) on server 'web-1'"
     }
 
-    /** A slot says which machine plays which part, and is read beside the pair that owns it. */
     @Test
     fun `ServiceEnvironmentServerEntity names itself by its server and its part`() {
         SERVICE_ENVIRONMENT.servers.single() shouldBeAndPrint "server 'web-1' as slot default/0"
@@ -315,7 +307,6 @@ class LogTextTest {
         HETZNER_SERVER shouldBeAndPrint "server 'web-1'"
     }
 
-    /** A server that has a private address carries it: which one it got is what a reader is after. */
     @Test
     fun `HetznerServer on a subnet names the address it was given`() {
         HETZNER_SERVER_ON_SUBNET shouldBeAndPrint "server 'web-1' (10.0.1.5)"
@@ -341,7 +332,6 @@ class LogTextTest {
         NETWORK shouldBeAndPrint "network 'internal' (10.0.0.0/16)"
     }
 
-    /** The lookup has no range to name - it is the network's name that resolves it. */
     @Test
     fun `HetznerNetworkLookup names the network without its range`() {
         NETWORK_LOOKUP shouldBeAndPrint "network 'internal'"
@@ -397,7 +387,6 @@ class LogTextTest {
         DNS_ZONE_LOOKUP shouldBeAndPrint "DNS zone 'example.com'"
     }
 
-    /** A record is only addressable as a name in a zone, and only unique with its type. */
     @Test
     fun `HetznerDnsRecord names itself by its name in its zone and its type`() {
         DNS_RECORD shouldBeAndPrint "DNS record 'www.example.com/A'"
@@ -438,7 +427,6 @@ class LogTextTest {
         LIBVIRT_VM_LOOKUP shouldBeAndPrint "vm 'vm-1'"
     }
 
-    /** Roles are named after the machine they are applied to, and the scope they are applied in. */
     @Test
     fun `AnsibleRoles names itself by the server it is applied to`() {
         SERVER_ROLES shouldBeAndPrint "ansible roles 'web-1-machine-ansible-roles'"
@@ -469,7 +457,6 @@ class LogTextTest {
         POSTGRESQL_DATABASE_LOOKUP shouldBeAndPrint "postgresql database 'orders'"
     }
 
-    /** A grant is not a thing with a name of its own - it is who may use what. */
     @Test
     fun `PostgresqlDatabaseGrant names the user and the database`() {
         POSTGRESQL_GRANT shouldBeAndPrint "postgresql grant for user 'reporting' on database 'orders'"
@@ -480,7 +467,6 @@ class LogTextTest {
         POSTGRESQL_GRANT_LOOKUP shouldBeAndPrint "postgresql grant for user 'reporting' on database 'orders'"
     }
 
-    /** A secret's name is its type and what it belongs to; the value never gets written anywhere. */
     @Test
     fun `SecretLookup names itself by its type and scope`() {
         SECRET_LOOKUP shouldBeAndPrint "secret 'api-secret-$ENTITY_UUID'"
@@ -657,10 +643,6 @@ class LogTextTest {
         entries.map { it.line } shouldContainExactly listOf("resource testresource 'resource1' is missing")
     }
 
-    /**
-     * Every entity, reference and resource on the classpath is tested above, and nothing is tested
-     * that no longer exists: a test named for its subject stands for one implementation.
-     */
     @Test
     fun `logText implementations all have a test of their own`() {
         testedClassNames() shouldBe
@@ -668,11 +650,6 @@ class LogTextTest {
             scan(BaseResource::class.java, "de.solidblocks.provisioner", "de.solidblocks.core.lookup")
     }
 
-    /**
-     * Asserts one log text and prints it as `<class>: <text>`, so running the class leaves the whole
-     * vocabulary on stdout in one block. The assertions pin each line; reading them side by side
-     * says whether the set is worth pinning.
-     */
     private infix fun Entity<*>.shouldBeAndPrint(expected: String) = printAndAssert(this, logText(), expected)
 
     private infix fun BaseResource.shouldBeAndPrint(expected: String) = printAndAssert(this, logText(), expected)
@@ -688,7 +665,6 @@ class LogTextTest {
         logText shouldBe expected
     }
 
-    /** The subject of every test named for one - the first word of the test name, capitalized. */
     private fun testedClassNames() =
         this::class.java.declaredMethods
             .filter { it.isAnnotationPresent(Test::class.java) }
@@ -696,7 +672,6 @@ class LogTextTest {
             .filter { it.first().isUpperCase() }
             .toSet()
 
-    /** The concrete classes on the classpath assignable to [type] - interfaces and abstracts are skipped. */
     private fun scan(
         type: Class<*>,
         vararg packages: String,
@@ -716,7 +691,6 @@ class LogTextTest {
         duplicateErrorMessage: String? = null,
     ) = ResourceDiff(TestResource("resource1"), status, duplicateErrorMessage, changes)
 
-    /** The property an item can be named after, and the subject of the last item test. */
     private val serverType = "cx22"
 
     private class TestResourceRuntime : BaseInfrastructureResourceRuntime()
@@ -784,7 +758,6 @@ class LogTextTest {
         private val DOMAIN_REFERENCE =
             DomainEntityReference(DomainId(ID), DomainResourceId("domain-rid"), DomainName("site.example.com"))
 
-        /** What a takeout carries for its deployment: addressable, but with no name to show. */
         private val DEPLOYMENT_REFERENCE =
             DeploymentEntityReference(DeploymentId(ID), DeploymentResourceId("deployment-rid"))
 

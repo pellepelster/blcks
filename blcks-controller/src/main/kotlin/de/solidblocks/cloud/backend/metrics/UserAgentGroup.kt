@@ -1,13 +1,5 @@
 package de.solidblocks.cloud.backend.metrics
 
-/**
- * The buckets a `User-Agent` header is summarised into: vendor level for the crawlers, coarse for
- * everything else. The point is a readable distribution, not a parsed agent.
- *
- * Not a user agent parsing library: this traffic is dominated by AI crawlers and scanners, which
- * the common libraries miss or file under the browser they imitate. A rule list is also cheap to
- * extend when the next crawler shows up.
- */
 enum class UserAgentGroup(
     val key: String,
 ) {
@@ -33,13 +25,6 @@ enum class UserAgentGroup(
     OTHER("other"),
 }
 
-/**
- * Maps a raw `User-Agent` onto its [UserAgentGroup].
- *
- * The rule order carries the design: bots are matched before browsers, because most append their
- * name to a full `Mozilla/… Chrome/… Safari/…` string. Within the bots, the specific vendors come
- * before the generic buckets.
- */
 object UserAgentClassifier {
     private val RULES: List<Pair<UserAgentGroup, Regex>> =
         listOf(
@@ -63,8 +48,6 @@ object UserAgentClassifier {
             UserAgentGroup.FEED_READER to
                 "Feedly|Inoreader|FreshRSS|Miniflux|rss-parser|NewsBlur|Tiny ?Tiny ?RSS|Feedbin|" +
                 "granary|feedparser",
-            // before the scanners: a payload is an exploit attempt whoever sends it, and
-            // the probes name-drop scanners often enough to be caught by them otherwise
             UserAgentGroup.EXPLOIT to
                 "cve-\\d{4}|vuln_scanner|wp2shell|owned-you|\\(\\)\\s*\\{\\s*:;|CT-WP-Probe|" +
                 "CMS-Checker|sqlmap|nikto|_SHK",
@@ -76,7 +59,6 @@ object UserAgentClassifier {
                 "aws-sdk|Go-http-client|okhttp|python-requests|python-httpx|Python-urllib|aiohttp|" +
                 "libredtail|Apache-HttpClient|Java/|node-fetch|axios|libcurl|^curl/|Wget|" +
                 "PostmanRuntime|Dalvik|NetworkingExtension",
-            // browsers last, and the derivatives before the engines they are built on
             UserAgentGroup.EDGE to "\\bEdg[eA]?/",
             UserAgentGroup.OTHER_BROWSER to "\\bOPR/|^Opera/|YaBrowser|UCBrowser|Whale/|SamsungBrowser",
             UserAgentGroup.CHROME to "HeadlessChrome|\\bChrome/|CriOS/",

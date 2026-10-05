@@ -20,11 +20,6 @@ class ActivityLogContextTest
     constructor(
         private val activityLogService: ActivityLogService,
     ) {
-        /**
-         * Oldest first, by id: the log reads newest first, and a flush writes its lines within the
-         * same timestamp - the ids are time ordered (uuid v7), so they are what puts a flushed
-         * batch back in the order it was logged.
-         */
         private fun entries(tenant: TenantEntity): List<ActivityLogEntity> =
             activityLogService
                 .logs(adminPermissions(), tenant.id)

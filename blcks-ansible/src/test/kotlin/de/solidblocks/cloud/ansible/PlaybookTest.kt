@@ -24,8 +24,6 @@ class PlaybookTest {
 
     @Test
     fun `gathers facts unless the play says otherwise`() {
-        // The default is stated by its absence: ansible gathers unless told not to, so a play
-        // that wants facts renders nothing about them.
         val rendered =
             playbook {
                 play("all") {

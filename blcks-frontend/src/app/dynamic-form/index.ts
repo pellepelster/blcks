@@ -1,10 +1,3 @@
-/**
- * Public surface of the dynamic-form control kit: the generic field controls and the
- * backend-driven configuration renderers, plus the form-model helpers in {@link wizard-form}.
- *
- * Consumers outside this folder import from here; files inside the folder import their siblings
- * directly (by relative path) to avoid import cycles through the barrel.
- */
 export { Input } from './input/input';
 export { Checkbox } from './checkbox/checkbox';
 export { Select } from './select/select';
@@ -47,8 +40,6 @@ export {
 } from './time-window-select/time-window';
 export { RecurrenceSelect } from './recurrence-select/recurrence-select';
 export { recurrenceValidator, type RecurrenceValue } from './recurrence-select/recurrence';
-// Only the helpers the form hosts (wizard/editor) drive; the rest of wizard-form
-// is internal to this folder and imported by its components via relative path.
 export {
   buildForm,
   formToJson,

@@ -36,13 +36,10 @@ class ServersRepositoryTest
             val requested = repository.get(server.id, adminPermissions()).shouldNotBeNull()
             requested.deletionRequested.shouldNotBeNull()
             requested.deleted.shouldBeNull()
-            // it still holds its machine, so it is still a machine of the environment
             requested.isActive shouldBe true
-            // asking again is not an error; the request stands
             repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.AlreadyRequested
         }
 
-        /** The rollout would go with the machine, so the deployment is deleted first. */
         @Test
         fun `requestDeletion refuses while a service is deployed on the server`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -62,8 +59,6 @@ class ServersRepositoryTest
                 .deletionRequested
                 .shouldBeNull()
 
-            // a deployment that is itself deleted holds nothing on the machine any more, and the
-            // undeploy asks for the machine in the transaction that closes it, so nobody asks again
             modelTestbed.deploymentsRepository.requestDeletion(deployment.id, adminPermissions())
             modelTestbed.deploymentsRepository.markDeleted(deployment.id).servers shouldContainExactly
                 listOf(fixture.server.id)
@@ -80,7 +75,6 @@ class ServersRepositoryTest
         fun `markDeleted closes a requested delete once, and only a requested one`(modelTestbed: ModelTestbed) {
             val server = modelTestbed.serviceFixture().server
 
-            // nobody asked: a destroy firing on a server not being deleted marks nothing
             repository.markDeleted(server.id) shouldBe false
             repository
                 .get(server.id, adminPermissions())
@@ -96,7 +90,6 @@ class ServersRepositoryTest
             deleted.isActive shouldBe false
             repository.requestDeletion(server.id, adminPermissions()) shouldBe ServerDeletionResult.NotActive
 
-            // a second run of the destroy after the first went through moves nothing
             repository.markDeleted(server.id) shouldBe false
             repository.get(server.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted.deleted
         }
@@ -115,7 +108,6 @@ class ServersRepositoryTest
             fetched.shouldBeInstanceOf<ServerEntity>()
             fetched.serverType.id shouldBe serverType.id
 
-            // round-trips by its public resource id too
             repository.get(created.resourceId, adminPermissions())?.id shouldBe created.id
         }
 

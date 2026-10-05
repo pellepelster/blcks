@@ -36,7 +36,6 @@ class MaintenanceWindowTest {
         shouldThrow<IllegalArgumentException> { time("02:00:30", "04:00") }
     }
 
-    /** 2026-10-03 is a Saturday. */
     @Test
     fun `a window is open on the day after it started until it ends`() {
         val window = MaintenanceWindow(Recurrence.Weekly(setOf(DayOfWeek.SATURDAY)), time("22:00", "02:00"))
@@ -45,7 +44,6 @@ class MaintenanceWindowTest {
         window.isOpen(at("2026-10-03T22:00:00Z")) shouldBe true
         window.isOpen(at("2026-10-04T01:59:00Z")) shouldBe true
         window.isOpen(at("2026-10-04T02:00:00Z")) shouldBe false
-        // Sunday 22:00 is not a window, the recurrence names Saturday only
         window.isOpen(at("2026-10-04T23:00:00Z")) shouldBe false
     }
 
@@ -53,10 +51,8 @@ class MaintenanceWindowTest {
     fun `the next window is the one open now, or else the next to open`() {
         val window = MaintenanceWindow(Recurrence.Weekly(setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)), time("22:00", "02:00"))
 
-        // Wednesday 01:00 is inside the Tuesday window
         window.occurrenceAfter(at("2026-09-30T01:00:00Z")) shouldBe
             MaintenanceWindowOccurrence(at("2026-09-29T22:00:00Z"), at("2026-09-30T02:00:00Z"))
-        // Wednesday 03:00 is after it, so Saturday is next
         window.occurrenceAfter(at("2026-09-30T03:00:00Z")) shouldBe
             MaintenanceWindowOccurrence(at("2026-10-03T22:00:00Z"), at("2026-10-04T02:00:00Z"))
     }
@@ -85,7 +81,6 @@ class MaintenanceWindowTest {
         Recurrence.Monthly(WeekOfMonth.FOURTH, DayOfWeek.FRIDAY).dayIn(2026, 10) shouldBe LocalDate.of(2026, 10, 23)
     }
 
-    /** The last Thursday of 2026 is the 31st; its window ends in 2027. */
     @Test
     fun `a monthly window crosses the end of the year`() {
         val window = MaintenanceWindow(Recurrence.Monthly(WeekOfMonth.LAST, DayOfWeek.THURSDAY), time("23:00", "03:00"))

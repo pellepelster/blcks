@@ -10,10 +10,6 @@ import org.springframework.cache.caffeine.CaffeineCache
 import org.springframework.cache.support.SimpleCacheManager
 import java.time.Duration
 
-/**
- * What the configuration makes of the caches an installation names: every declared cache is built,
- * a configured one is built with what was configured, and a name that is no cache fails the start.
- */
 class CacheConfigurationTest {
     @Test
     fun `builds every declared cache`() {
@@ -61,7 +57,6 @@ class CacheConfigurationTest {
         shouldThrow<IllegalArgumentException> { CacheSpec(Duration.ofMinutes(1), maximumSize = 0) }
     }
 
-    /** The manager as the context has it: the bean method builds it, the container starts it. */
     private fun manager(caches: SolidblocksCachesConfiguration): SimpleCacheManager =
         CacheConfiguration(caches).cacheManager().apply { afterPropertiesSet() }
 

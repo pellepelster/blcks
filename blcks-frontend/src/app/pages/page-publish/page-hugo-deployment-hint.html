@@ -21,8 +21,6 @@
         </div>
       </div>
 
-      <!-- The keys are made by the first deployment into the environment, so a command without
-           them would only fail; the reader is told what to do first instead. -->
       @if (credentialsLoading()) {
         <p class="text-muted mb-0">{{ t().common.loading }}</p>
       } @else if (credentialsError()) {
@@ -38,8 +36,6 @@
             <span class="dot dot--y"></span>
             <span class="dot dot--a"></span>
             <span>hugo deploy</span>
-            <!-- The secret key is masked on screen; the copy action copies the real command, and
-                 offers the text on screen to select only while nothing in it is masked. -->
             <button
               type="button"
               class="secret-toggle ms-auto"

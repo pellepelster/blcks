@@ -33,11 +33,6 @@ data class ResourceGroup(
     val readinessHealthChecks: List<HealthCheck> = emptyList(),
 ) {
     init {
-        // A lookup resolves to the resource of its type that carries its name, so two resources
-        // of one type and name in a group are not two resources at all - whichever is found
-        // first stands for both, and anything the resource itself scopes by name (the ansible
-        // role markers on a machine, for one) is silently shared between them. Fail where the
-        // group is built rather than let that surface as a reconcile loop that never settles.
         val duplicates =
             resources
                 .groupBy { it.lookupType to it.name }
@@ -90,9 +85,6 @@ private fun List<BaseResource>.createResourceGraph(): Graph<BaseResource, Defaul
     val infrastructureLookupResources =
         allResources.filterIsInstance<BaseResourceLookup<*>>().toSet()
 
-    // a lookup stands for the resource of its type that carries its name - matched the same way
-    // everything else that resolves a lookup matches, so two resources sharing a lookup type in one
-    // group each order behind the right one
     val lookupMappings =
         infrastructureLookupResources.associateWith { lookup ->
             infrastructureResources.firstOrNull { lookup.isLookupFor(it) }

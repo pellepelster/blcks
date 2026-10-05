@@ -8,7 +8,6 @@ import de.solidblocks.cloud.admin.cli.CliContext
 import de.solidblocks.cloud.admin.cli.api.model.CreateLibvirtProviderRequest
 import de.solidblocks.cloud.admin.cli.callApi
 
-/** Unlike the hetzner one this provider has no credentials: it is the host the controller runs on. */
 class ProviderCreateLibvirtCommand :
     CliktCommand(
         name = "create-libvirt",
@@ -18,7 +17,6 @@ class ProviderCreateLibvirtCommand :
 
     private val name by option("--name", help = "Provider name").required()
 
-    // Optional: a provider with none is labelled by its name alone in the console.
     private val description by option("--description", help = "What the console shows for this provider")
 
     override fun run() {

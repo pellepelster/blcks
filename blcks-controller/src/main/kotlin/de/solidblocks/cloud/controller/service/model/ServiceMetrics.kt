@@ -12,7 +12,6 @@ data class MetricsQueryContext(
 enum class MetricsUnit {
     percent,
 
-    /** An amount of memory or storage as it stands, which the console renders as KB, MB or GB. */
     bytes,
     bytes_per_second,
     count,
@@ -25,11 +24,6 @@ enum class MetricChartStyle {
     bar,
     line,
 
-    /**
-     * Lines filled to the one below, stacking into a total per bucket. For readings that are
-     * parts of one whole - the modes a cpu spends its time in - where the height of the stack is
-     * as much of the answer as any single line.
-     */
     area,
 }
 

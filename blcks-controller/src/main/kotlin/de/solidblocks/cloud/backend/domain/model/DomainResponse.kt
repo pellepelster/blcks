@@ -7,17 +7,11 @@ import java.time.Instant
 
 data class DomainResponse(
     val id: String,
-    /** The short id the domain has outside the database; what a caller names it by. */
     val resourceId: String,
     val name: String,
     val status: DomainStatus,
-    /** The color the console paints [status] in - see [StatusTone]. */
     val statusTone: StatusTone,
     val health: String,
-    /**
-     * When the account proved control of the name; null while the domain is pending. Only a
-     * verified domain can be connected to a page, and only a verified one is served.
-     */
     val verified: Instant?,
     val created: Instant,
     val updated: Instant?,

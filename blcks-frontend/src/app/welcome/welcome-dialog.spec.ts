@@ -39,14 +39,11 @@ describe('WelcomeDialog', () => {
   async function create(locale: Locale = 'en') {
     await TestBed.inject(Translations).setLocale(locale);
     const fixture = TestBed.createComponent(WelcomeDialog);
-    // Not whenStable: the open request is a pending task, so that would wait for the answer
-    // the test has not given yet. tick() runs the effects that send the request.
     fixture.detectChanges();
     TestBed.tick();
     return fixture;
   }
 
-  /** Answers [url] with [body], or with a 404 for null. Does not wait, see {@link answer}. */
   function flush(url: string, body: string | null) {
     const request = httpTesting.expectOne(url);
     if (body === null) {
@@ -56,7 +53,6 @@ describe('WelcomeDialog', () => {
     }
   }
 
-  /** Answers the last request of a load and waits until the dialog shows the result. */
   async function answer(
     fixture: Awaited<ReturnType<typeof create>>,
     url: string,
@@ -81,7 +77,6 @@ describe('WelcomeDialog', () => {
 
   it('falls back to English when the locale has no file', async () => {
     const fixture = await create('de');
-    // the fallback request is sent at once, so the first answer must not wait for it
     flush('/content/welcome/welcome.de.md', null);
     await answer(fixture, '/content/welcome/welcome.en.md', '# Welcome');
 

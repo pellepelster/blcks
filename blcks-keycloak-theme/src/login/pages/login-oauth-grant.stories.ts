@@ -14,7 +14,6 @@ export default meta;
 type Story = StoryObj<KcPageStory>;
 export const Default: Story = {};
 
-/** What `blcks-cli auth login` sends a person to, which is the reason this page has an override at all. */
 export const CliSignIn: Story = {
     globals: {
         kcContext: {

@@ -2,11 +2,6 @@ import { Component } from '@angular/core';
 
 import { ResourceListPage, ResourceListSection } from '../shared';
 
-/**
- * Visual story for the two shared list shells, exercised by the Playwright spec. Both render
- * the same four states in the same order - loading, error, empty, table - so they are shown
- * side by side: the page shell owns a whole route, the section shell sits inside one.
- */
 @Component({
   selector: 'blcks-resource-list-stories',
   imports: [ResourceListPage, ResourceListSection],

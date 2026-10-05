@@ -68,7 +68,6 @@ class SolidblocksBaseConfigurationTest {
         configuration.isPlatformDomain("blog.acme.blcks.de") shouldBe true
         configuration.isPlatformDomain("shop.default.acme.blcks.de") shouldBe true
         configuration.isPlatformDomain("api.blcks.de") shouldBe true
-        // domain names are case-insensitive, so the check is
         configuration.isPlatformDomain("Blog.Acme.BLCKS.DE") shouldBe true
     }
 

@@ -13,11 +13,6 @@ class SshdRoleTest {
         role.vars["sshd_allow_tcp_forwarding"] shouldBe "no"
     }
 
-    /**
-     * The account the run connects as is permitted by the role, which reads it off the connection.
-     * Naming it here would mean knowing whether the machine is a hetzner one (root) or a libvirt
-     * one (debian), and getting it wrong locks the next run out.
-     */
     @Test
     fun `the connecting account is not named by the caller`() {
         SshdRole().vars["sshd_allow_users_extra"] shouldBe "[]"
@@ -29,18 +24,12 @@ class SshdRoleTest {
             """["operator"]"""
     }
 
-    /** No tunnel is opened into a machine the controller provisions, so it needs no forwarding. */
     @Test
     fun `a machine gets no port forwarding unless it is asked for`() {
         SshdRole().tcpForwarding shouldBe TcpForwarding.NONE
         SshdRole(tcpForwarding = TcpForwarding.LOCAL).vars["sshd_allow_tcp_forwarding"] shouldBe "local"
     }
 
-    /**
-     * The variables are part of the fingerprint [RoleMarkers] takes, so the same settings have to
-     * render the same text and different ones a different text - otherwise a diff either applies
-     * the roles again forever or misses a change. The accounts are sorted for that reason.
-     */
     @Test
     fun `the fingerprint follows the settings`() {
         RoleMarkers.of(listOf(SshdRole())) shouldBe RoleMarkers.of(listOf(SshdRole()))

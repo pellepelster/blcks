@@ -32,7 +32,6 @@ class PrincipalTypeInterceptorTest {
             tenantName = TenantName("acme"),
         )
 
-    /** A handler stands in for a controller: the parameters are what the interceptor reads. */
     class TestController {
         fun tenantEndpoint(
             @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
@@ -83,10 +82,6 @@ class PrincipalTypeInterceptorTest {
         preHandle("tenantEndpoint", SolidblocksJwtPrincipal::class.java) shouldBe true
     }
 
-    /**
-     * The whoami probe declares a nullable principal and answers for a caller it cannot identify,
-     * so a mismatch there is the handler's own to make sense of.
-     */
     @Test
     fun `leaves a nullable principal parameter to the handler`() {
         SecurityContextHolder.getContext().authentication = SolidblocksAdminAuthenticationToken()

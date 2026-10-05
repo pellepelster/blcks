@@ -63,8 +63,6 @@ class ProcessRunnerTest {
 
     @Test
     fun `does not deadlock when a process fills the stderr pipe buffer`() {
-        // 200_000 bytes exceed the 64KiB pipe buffer, so reading the streams
-        // sequentially instead of concurrently would deadlock here.
         val result = runProcess(listOf("sh", "-c", "head -c 200000 /dev/zero | tr '\\0' 'e' >&2"), log = {})
 
         result.exitCode shouldBe 0
@@ -80,10 +78,6 @@ class ProcessRunnerTest {
         exception.message shouldContain "timed out"
     }
 
-    /**
-     * A cancelled run is killed where it stands rather than waited out: an `ansible-playbook` runs
-     * for minutes and the job driving it is drained in seconds.
-     */
     @Test
     fun `kills a cancelled process instead of waiting for its timeout`() {
         val started = Instant.now()
@@ -92,7 +86,6 @@ class ProcessRunnerTest {
             runProcess(listOf("sh", "-c", "sleep 60"), timeoutSeconds = 60, log = {}, isCancelled = { true })
         }
 
-        // well inside both the sleep and the timeout, so neither of them is what ended it
         Duration.between(started, Instant.now()) shouldBeLessThan Duration.ofSeconds(10)
     }
 

@@ -54,7 +54,6 @@ class CliContext(
     private val apiUrl: String,
     private val token: String?,
 ) {
-    // Lazy so commands that don't call the admin api (e.g. `login`) work without a token.
     val api: BlcksApiClient by lazy {
         BlcksApiClient(
             apiUrl,

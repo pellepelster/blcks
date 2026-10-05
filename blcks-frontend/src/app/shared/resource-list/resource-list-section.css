@@ -1,4 +1,3 @@
-/* Terminal-style section head: label · count, a hairline rule, the action. */
 .section-head {
   display: flex;
   align-items: center;

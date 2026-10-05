@@ -20,13 +20,6 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.Locale
 
-/**
- * The only endpoints an unauthenticated caller can make this application do lasting work with, so
- * the only ones that count what a caller has done ([RegistrationRateLimiter]). The count is taken
- * before the work, from the peer address the servlet container reports, which is the caller's own
- * because the application reads the address the proxy forwards
- * (`server.forward-headers-strategy`).
- */
 @RestController
 @RequestMapping(
     "/api/v1",
@@ -37,14 +30,6 @@ class RegisterController(
     private val registrationService: RegistrationService,
     private val rateLimiter: RegistrationRateLimiter,
 ) {
-    /**
-     * Registers a tenant and its first user. The emails of the user are in the first language of
-     * `Accept-Language` that Keycloak has texts for ([emailLocale]); the console sends its own.
-     *
-     * An email that has an account already gets the same 201 answer as a new one, and the email
-     * goes to that address ([RegistrationService.register]). A taken name answers 400
-     * `NAME_TAKEN`, because the name is public in the host names of the tenant.
-     */
     @Operation(operationId = "register")
     @PostMapping(value = ["/register"])
     @ResponseStatus(HttpStatus.CREATED)
@@ -80,12 +65,6 @@ class RegisterController(
         )
     }
 
-    /**
-     * Sends the activation email again to an address still waiting for one.
-     *
-     * Answers 202 and an empty body whatever was found. The endpoint is public, so a different
-     * answer would tell anyone which addresses have an account here.
-     */
     @Operation(operationId = "resendActivationEmail")
     @PostMapping(value = ["/register/resend"])
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -106,14 +85,8 @@ class RegisterController(
     }
 }
 
-/** The languages the login pages and the emails of Keycloak have texts for. */
 val EMAIL_LOCALES = listOf("en", "de")
 
-/**
- * The first language of an `Accept-Language` [header] that is one of [EMAIL_LOCALES], or null for
- * none, for no header and for a header that does not parse. Null leaves the choice to Keycloak,
- * which then writes English.
- */
 fun emailLocale(header: String?): String? {
     if (header.isNullOrBlank()) {
         return null

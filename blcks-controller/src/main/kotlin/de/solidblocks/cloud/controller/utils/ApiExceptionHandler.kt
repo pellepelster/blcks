@@ -23,24 +23,10 @@ class ApiExceptionHandler {
     fun handleValidation(exception: ValidationErrorsException): ValidationErrorResponse =
         ValidationErrorResponse(exception.errors.map { it.toResponse() })
 
-    /**
-     * An entity a service resolved is not there, so the request is answered the way a controller
-     * answers one whose path names an entity it cannot see.
-     *
-     * There is no handler for `IllegalArgumentException`: mapping every rejected argument to a 400
-     * turned a `require` guarding an invariant into a client error. Invalid input is a
-     * [ValidationErrorsException] with a code, an unknown entity an [EntityNotFoundException], and
-     * what is left is a bug and answers 500.
-     */
     @ExceptionHandler(EntityNotFoundException::class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     fun handleNotFound(exception: EntityNotFoundException) = Unit
 
-    /**
-     * The one response with a header of its own. `Retry-After` tells the limit to a client that is
-     * not the console, in seconds rather than a date, because a relative wait needs no agreed
-     * clock. Never below one second, because `Retry-After: 0` reads as immediately.
-     */
     @ExceptionHandler(RateLimitedException::class)
     fun handleRateLimited(exception: RateLimitedException): ResponseEntity<ValidationErrorResponse> =
         ResponseEntity
@@ -57,8 +43,6 @@ class ApiExceptionHandler {
                 ),
             )
 
-    // A conflict, not a bad request: the superseded deployment's run is still in flight and the
-    // same call succeeds once it stopped.
     @ExceptionHandler(DeploymentBusyException::class)
     @ResponseStatus(HttpStatus.CONFLICT)
     fun handleDeploymentBusy(exception: DeploymentBusyException): ValidationErrorResponse =
@@ -68,10 +52,6 @@ class ApiExceptionHandler {
             ),
         )
 
-    // Fallback for the check-then-create race: availability is validated up front,
-    // but a concurrent registration can still win between the check and the create.
-    // The public registration catches this itself and answers as for a new email, so
-    // only an authenticated caller can get here.
     @ExceptionHandler(UserAlreadyExistsException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun handleUserExists(exception: UserAlreadyExistsException): ValidationErrorResponse =
@@ -86,8 +66,6 @@ class ApiExceptionHandler {
             listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "an account with this name already exists").toResponse()),
         )
 
-    // A required request field that is missing or null fails Jackson deserialization
-    // before any service runs; surface it as the same kind of field validation error.
     @ExceptionHandler(HttpMessageNotReadableException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun handleUnreadableBody(exception: HttpMessageNotReadableException): ValidationErrorResponse {

@@ -17,8 +17,6 @@ class ProviderCreateAwsCommand :
 
     private val name by option("--name", help = "Provider name").required()
 
-    // Taken from the environment by default so the credentials never show up in the process
-    // list of whoever runs this - the same variables the aws cli itself reads.
     private val accessKeyId by option(
         "--access-key-id",
         envvar = "AWS_ACCESS_KEY_ID",
@@ -31,7 +29,6 @@ class ProviderCreateAwsCommand :
         help = "AWS secret access key (defaults to the AWS_SECRET_ACCESS_KEY environment variable)",
     ).required()
 
-    // Optional: a provider with none is labelled by its name alone in the console.
     private val description by option("--description", help = "What the console shows for this provider")
 
     override fun run() {

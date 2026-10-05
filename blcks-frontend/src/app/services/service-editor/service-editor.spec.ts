@@ -21,7 +21,6 @@ const PAGES_CONFIG = {
   },
 };
 
-/** The same configuration with a field a test can type into. */
 const EDITABLE_CONFIG = {
   ...PAGES_CONFIG,
   editor: {
@@ -36,7 +35,6 @@ const EDITABLE_CONFIG = {
   },
 };
 
-/** The same configuration with a key-value editor, whose inputs are named by row. */
 const KEY_VALUE_CONFIG = {
   ...PAGES_CONFIG,
   editor: {
@@ -86,7 +84,6 @@ describe('ServiceEditor', () => {
 
   function render(service: { id: string; name: string; type: string }): HTMLElement {
     const fixture = TestBed.createComponent(ServiceEditor);
-    // load/save are required: hosts supply their type's endpoints
     fixture.componentRef.setInput('load', () => of(service));
     fixture.componentRef.setInput('save', () => of(service));
     fixture.detectChanges();
@@ -106,10 +103,6 @@ describe('ServiceEditor', () => {
     expect(el.textContent).not.toContain('Service not found');
   });
 
-  /**
-   * What the reader was working on is what they should be looking at afterwards; see FRONTEND.md,
-   * "Editing returns to what was edited".
-   */
   it('returns to the edited service after saving', async () => {
     configure({ serviceType: 'pages' });
     const router = TestBed.inject(Router);
@@ -125,7 +118,6 @@ describe('ServiceEditor', () => {
     expect(navigate).toHaveBeenCalledWith(['/services', 'pages', '1']);
   });
 
-  /** Save stays enabled; a form that does not pass says so on its fields (FRONTEND.md). */
   it('marks the fields and saves nothing when Save is selected on an invalid form', () => {
     configure({ serviceType: 'pages' });
     const service = { id: '1', name: 'my-site', type: 'pages' };
@@ -174,7 +166,6 @@ describe('ServiceEditor', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    // every exit of the editor, the header's and the footer's, goes to the one route
     const exits = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].filter(
       (button) => button.textContent?.includes('Cancel'),
     );
@@ -199,7 +190,6 @@ describe('ServiceEditor', () => {
     const fixture = TestBed.createComponent(ServiceEditor);
     fixture.componentRef.setInput('load', () => throwError(() => new Error('down')));
     fixture.componentRef.setInput('save', () => of({}));
-    // a loader that fails ends the joined read at once, so the configurations are never asked for
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
@@ -213,8 +203,6 @@ describe('ServiceEditor', () => {
     expect(el.textContent).toContain('Service not found');
   });
 
-  // a key-value editor names its inputs by row, so an error the backend raises on the option
-  // itself has no input to appear under: it goes to the alert rather than being lost
   it('shows an error on a key-value option in the alert', () => {
     configure({ serviceType: 'pages' });
     const config = {
@@ -251,8 +239,6 @@ describe('ServiceEditor', () => {
     expect(el.querySelector('.alert-danger')?.textContent).toContain("'1BAD' is not a name");
   });
 
-  // the model is what a custom control reads. It is assembled when read rather than on every
-  // keystroke, so what matters is that a reader never sees a stale one
   it('assembles the model from the form as it stands when it is read', () => {
     configure({ serviceType: 'pages' });
     const fixture = create({ id: '1', name: 'my-site', type: 'pages' }, EDITABLE_CONFIG);
@@ -268,8 +254,6 @@ describe('ServiceEditor', () => {
     expect(editor.model()).toEqual({ name: 'renamed' });
   });
 
-  // nothing reads the model between the keystrokes, which is the case the lazy assembly is
-  // for: what the reader finally sees still has to be the form as it stands
   it('answers the last change even when no one read the ones before it', () => {
     configure({ serviceType: 'pages' });
     const fixture = create({ id: '1', name: 'my-site', type: 'pages' }, EDITABLE_CONFIG);

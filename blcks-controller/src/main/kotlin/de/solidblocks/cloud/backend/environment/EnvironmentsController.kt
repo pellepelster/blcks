@@ -41,7 +41,6 @@ class EnvironmentsController(
     private val environmentService: EnvironmentService,
     private val serverService: ServerService,
     private val deploymentService: DeploymentService,
-    // lazy: the registry holds the managers, and one of them reaches back into deployments
     @param:Lazy private val serviceManagerRegistry: ServiceManagerRegistry,
 ) {
     @Operation(operationId = "listEnvironments")
@@ -59,15 +58,6 @@ class EnvironmentsController(
         environmentService.get(EnvironmentId(id), principal.permissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    /**
-     * The machines of the environment and the services each of them runs now, which is what the
-     * environment view's "Active deployments" tab reads.
-     *
-     * A machine with nothing on it is answered with an empty list rather than left out: the reader
-     * asks what the environment holds, and an idle machine is part of that. A deployment that no
-     * listed machine carries is answered in
-     * [EnvironmentActiveDeploymentsResponse.withoutServer], so the grouping never drops a rollout.
-     */
     @Operation(operationId = "listEnvironmentActiveDeployments")
     @GetMapping(value = ["/environments/{id}/active-deployments"])
     @ApiResponses(
@@ -101,13 +91,8 @@ class EnvironmentsController(
         )
     }
 
-    /** Answers the capabilities of a deployment's type from the type's own manager. */
     private fun DeploymentEntity.response() = toResponse(serviceManagerRegistry.capabilities(service.type).toResponse())
 
-    /**
-     * Adds an environment to the tenant of the caller. It is never the default one: the tenant's
-     * first environment holds that, and this call does not move it.
-     */
     @Operation(operationId = "createEnvironment")
     @PostMapping(value = ["/environments"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.CREATED)
@@ -131,11 +116,6 @@ class EnvironmentsController(
                 permissions = principal.permissions(),
             ).toResponse()
 
-    /**
-     * Asks for the environment to be deleted, and answers it with the request recorded. An
-     * environment goes last: while it still holds a server or a deployed service the refusal comes
-     * back as a validation error naming which.
-     */
     @Operation(operationId = "requestEnvironmentDeletion")
     @DeleteMapping(value = ["/environments/{id}"])
     @ApiResponses(

@@ -11,7 +11,6 @@ class LogLevelTest {
         LogLevel.ofWord(" info ") shouldBe LogLevel.info
     }
 
-    // every library spells the same six its own way; a reader colouring a column knows none of them
     @Test
     fun `the spellings the logging libraries use fold onto the six`() {
         LogLevel.ofWord("warning") shouldBe LogLevel.warn
@@ -26,8 +25,6 @@ class LogLevelTest {
         LogLevel.ofWord("verbose") shouldBe LogLevel.trace
     }
 
-    // postgres writes its severity as a word of its own: LOG is what most of its records
-    // carry, and its debug levels are numbered
     @Test
     fun `the severities postgres writes fold onto the six`() {
         LogLevel.ofWord("LOG") shouldBe LogLevel.info

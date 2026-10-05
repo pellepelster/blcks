@@ -23,7 +23,6 @@ class ServiceLinksRepositoryTest
     constructor(
         private val repository: ServiceLinksRepository,
     ) {
-        /** A second service of the source's own tenant, which is what a link may name. */
         private fun target(
             modelTestbed: ModelTestbed,
             source: ModelTestbed.ServiceFixture,
@@ -47,7 +46,6 @@ class ServiceLinksRepositoryTest
             val source = modelTestbed.serviceFixture()
             val first = target(modelTestbed, source, "target-1")
             val second = target(modelTestbed, source, "target-2")
-            // links reference configuration versions by composite key, so version 1 has to exist
             modelTestbed.servicesRepository.update(source.service.id, mapOf("round" to 1), adminPermissions())
 
             repository.link(source.service.id, source.tenant.id, 0, listOf(first.id))
@@ -78,7 +76,6 @@ class ServiceLinksRepositoryTest
             repository.targets(source.service.id, 0) shouldBe listOf(target.id)
         }
 
-        /** The foreign key cannot see `deleted`, so this is the check that keeps a link off a deleted service. */
         @Test
         fun `a link to a deleted service is refused`(modelTestbed: ModelTestbed) {
             val source = modelTestbed.serviceFixture()
@@ -92,7 +89,6 @@ class ServiceLinksRepositoryTest
             repository.targets(source.service.id, 0).shouldBeEmpty()
         }
 
-        /** The (target, tenant) key is what keeps a link inside one tenant, not a check in code. */
         @Test
         fun `a link to another tenant's service is refused`(modelTestbed: ModelTestbed) {
             val source = modelTestbed.serviceFixture()

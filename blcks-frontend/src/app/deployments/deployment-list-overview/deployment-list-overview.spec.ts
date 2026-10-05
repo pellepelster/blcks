@@ -79,8 +79,6 @@ describe('DeploymentListOverview', () => {
     );
   });
 
-  // What runs now is what the backend answers: the overview asks for the active rollouts and
-  // draws the page it gets, rather than reading a whole history and keeping part of it.
   it('asks for what runs now, a page at a time', () => {
     render(() => {
       const request = httpTesting.expectOne(
@@ -92,8 +90,6 @@ describe('DeploymentListOverview', () => {
     });
   });
 
-  // The count is the whole active set, not the rows on this page, so it stays right when the
-  // overview shows the first few of many.
   it('counts every active rollout, not the rows it draws', () => {
     const el = render(() =>
       httpTesting

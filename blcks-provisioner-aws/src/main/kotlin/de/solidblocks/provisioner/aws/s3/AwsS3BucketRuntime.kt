@@ -5,7 +5,6 @@ import de.solidblocks.cloud.api.resources.BaseLabeledInfrastructureResourceRunti
 class AwsS3BucketRuntime(
     val name: String,
     val region: String,
-    /** The bucket's tags. Empty for a bucket that carries no tag set at all. */
     labels: Map<String, String> = emptyMap(),
 ) : BaseLabeledInfrastructureResourceRuntime(labels) {
     override fun logText() = "S3 bucket '$name'"

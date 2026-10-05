@@ -10,42 +10,11 @@ import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy
 import io.github.bucket4j.distributed.proxy.ProxyManager
 import java.time.Duration
 
-/**
- * A bucket per key that holds [RateLimit.capacity] attempts and refills evenly over
- * [RateLimit.window]. The counting is Bucket4j's; this type is the shape the application asks a
- * limit in, and the one place that decides where the buckets are kept.
- *
- * The buckets are held in one process and lost on a restart, like every other cache of this
- * application. The controller runs as a single node, thus one process is every request; a second
- * node would give each its own buckets. Bucket4j keeps the backend behind [ProxyManager], thus
- * counting in PostgreSQL instead would replace the one assignment below and nothing else.
- *
- * Buckets are bounded twice, because the keys come from the outside: [maximumKeys] caps how many
- * are kept at once, and a bucket is dropped as soon as it has refilled to full, when it is
- * indistinguishable from one that was never used. Eviction under the size cap forgets what a key
- * spent, thus the cap is far above the number of clients an endpoint sees in a window.
- *
- * Keys are opaque: the caller hashes what it limits on (see [RateLimitKeys]), thus no address
- * reaches this map and no PII reaches whatever holds the buckets.
- */
 class RateLimiter(
     limit: RateLimit,
     maximumKeys: Long = DEFAULT_MAXIMUM_KEYS,
-    /**
-     * A wall clock, and not `System.nanoTime`, because Bucket4j refuses anything else behind a
-     * [ProxyManager]: a bucket that a second reader could pick up has to carry timestamps that
-     * mean the same thing to both, and a monotonic counter means nothing outside its own process.
-     * That is the price of a backend that can be swapped, and it is why the host's time being set
-     * backwards would extend a wait rather than being ignored. Overridden by tests to move time
-     * without waiting for it.
-     */
     clock: TimeMeter = TimeMeter.SYSTEM_MILLISECONDS,
 ) {
-    /**
-     * One bandwidth, refilled greedily: the tokens arrive spread evenly across the window rather
-     * than all at once at the end of it, so a key that has spent them all gets one more every
-     * `window / capacity` instead of waiting for a tick.
-     */
     private val configuration =
         BucketConfiguration
             .builder()
@@ -61,15 +30,9 @@ class RateLimiter(
         Bucket4jCaffeine
             .builderFor<String>(Caffeine.newBuilder().maximumSize(maximumKeys))
             .clientClock(clock)
-            // no grace: a full bucket owes nobody a wait, so keeping it would only hold memory
             .expirationAfterWrite(ExpirationAfterWriteStrategy.basedOnTimeForRefillingBucketUpToMax(Duration.ZERO))
             .build()
 
-    /**
-     * Spends one attempt of [key], or refuses it. Atomic for each key: two requests that arrive
-     * together spend two attempts, never the same one. A refusal spends nothing, so a caller that
-     * keeps asking does not push its own wait further out.
-     */
     fun tryConsume(key: String): RateLimitDecision {
         val probe = buckets.getProxy(key) { configuration }.tryConsumeAndReturnRemaining(1)
 
@@ -81,10 +44,6 @@ class RateLimiter(
     }
 
     companion object {
-        /**
-         * Enough for every client an endpoint of this application sees inside a window, and small
-         * enough that the map cannot grow past a few megabytes.
-         */
         const val DEFAULT_MAXIMUM_KEYS = 100_000L
     }
 }

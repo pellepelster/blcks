@@ -13,10 +13,6 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.UUID
 
-/**
- * The brake on how often one deployment may be exported. Time does not move here: that a bucket
- * refills is `RateLimiterTest`'s subject, and this covers what the takeout gives it and says.
- */
 class TakeoutRateLimiterTest {
     private fun limiter(capacity: Int = 1) =
         TakeoutRateLimiter(
@@ -43,7 +39,6 @@ class TakeoutRateLimiterTest {
 
         limiter.checkRequest(deployment())
 
-        // a service in two environments is two deployments, and each holds its own data
         shouldNotThrowAny { limiter.checkRequest(deployment()) }
     }
 
@@ -55,7 +50,6 @@ class TakeoutRateLimiterTest {
 
         val message = shouldThrow<RateLimitedException> { limiter.checkRequest(deployment) }.message
 
-        // rounded up from just under the window, so the wait it names is one a retry can trust
         message.shouldContain("in 15 minutes")
     }
 
@@ -68,7 +62,6 @@ class TakeoutRateLimiterTest {
         val first = shouldThrow<RateLimitedException> { limiter.checkRequest(deployment) }.retryAfter
         val second = shouldThrow<RateLimitedException> { limiter.checkRequest(deployment) }.retryAfter
 
-        // time only moves forwards between the two, so the second wait can only be the shorter one
         second shouldBeLessThanOrEqualTo first
     }
 

@@ -8,7 +8,6 @@ import java.nio.file.Path
 object BundledAnsibleCollections {
     private const val MARKER = "ansible_collections/blcks/cloud/galaxy.yml"
 
-    /** Directory containing `ansible_collections/`, usable as ANSIBLE_COLLECTIONS_PATH. */
     val root: Path by lazy { resolve() }
 
     private fun resolve(): Path {

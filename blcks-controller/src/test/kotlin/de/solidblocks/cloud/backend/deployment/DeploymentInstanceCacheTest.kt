@@ -17,10 +17,6 @@ import org.springframework.cache.CacheManager
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
-/**
- * The cache itself, against a repository that counts how often it was asked. Only these two beans:
- * the question is what the proxy does with an answer, not what the database holds.
- */
 @SpringBootTest(classes = [CacheConfiguration::class, DeploymentInstanceCache::class])
 class DeploymentInstanceCacheTest
     @Autowired
@@ -34,7 +30,6 @@ class DeploymentInstanceCacheTest
         private val deployment = DeploymentResourceId("deploy-1")
         private val server = ServerId(UUID.randomUUID())
 
-        /** One context serves every test of the class, and an entry outlives the test that wrote it. */
         @BeforeEach
         fun emptyTheCache() {
             cacheManager.getCache(CacheConfiguration.DEPLOYMENT_INSTANCES)?.clear()
@@ -47,7 +42,6 @@ class DeploymentInstanceCacheTest
             cache.runsOn(deployment, server) shouldBe true
             cache.runsOn(deployment, server) shouldBe true
 
-            // what a run reporting an event for every task would otherwise cost
             verify(deploymentsRepository, times(1)).hasInstanceOn(deployment, server)
         }
 
@@ -58,8 +52,6 @@ class DeploymentInstanceCacheTest
             cache.runsOn(deployment, server) shouldBe false
             cache.runsOn(deployment, server) shouldBe false
 
-            // a no becomes a yes when the deployment is made; a kept no would drop the events of
-            // its first run
             verify(deploymentsRepository, times(2)).hasInstanceOn(deployment, server)
         }
 
@@ -70,7 +62,6 @@ class DeploymentInstanceCacheTest
             `when`(deploymentsRepository.hasInstanceOn(deployment, other)).thenReturn(false)
 
             cache.runsOn(deployment, server) shouldBe true
-            // the machine of another tenant must not read the first answer out of the cache
             cache.runsOn(deployment, other) shouldBe false
         }
 

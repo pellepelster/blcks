@@ -12,7 +12,6 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 
-/** One series a range query answered: the labels that identify it, and its points in bucket order. */
 data class MetricSeries(
     val labels: Map<String, String>,
     val points: List<MetricPoint>,
@@ -27,14 +26,6 @@ class VictoriaMetricsException(
     message: String,
 ) : RuntimeException(message)
 
-/**
- * Reads the servers' metrics back out of the store, through the vmauth the log queries use and with
- * the same account: one proxy in front of both stores, routing by path.
- *
- * The controller queries for whatever tenant it was asked about, as it does for logs: the tenant
- * label holds a server when writing, not the controller when reading. Whoever builds a query names
- * the deployment it is about.
- */
 class VictoriaMetricsManager(
     url: String,
     username: String,
@@ -46,15 +37,9 @@ class VictoriaMetricsManager(
 
     private val mapper = jacksonObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
 
-    // sent preemptively, for the reason VictoriaLogsManager sends it that way
     private val authorization =
         "Basic " + Base64.getEncoder().encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
 
-    /**
-     * Runs a PromQL [query] over `[start, end]` bucketed by [step]. A bucket the query answers
-     * nothing for is absent rather than zero, so a caller that needs a dense grid fills the gaps,
-     * like the log store's range query.
-     */
     fun queryRange(
         query: String,
         start: Instant,
@@ -99,11 +84,9 @@ class VictoriaMetricsManager(
         }
     }
 
-    /** `[<unix seconds>, "<value>"]`, the shape the prometheus api answers a range query in. */
     private fun JsonNode.toPoint(): MetricPoint? {
         if (!isArray || size() < 2) return null
         val value = get(1).asText().toDoubleOrNull() ?: return null
-        // NaN is what a query answers for a bucket it could not compute; it is not a reading
         if (value.isNaN()) return null
         return MetricPoint(Instant.ofEpochSecond(get(0).asLong()), value)
     }
@@ -114,7 +97,6 @@ class VictoriaMetricsManager(
         }
 
     companion object {
-        /** Where the prometheus range query lives; vmauth routes it to the metric store. */
         const val QUERY_RANGE_PATH = "/api/v1/query_range"
 
         private const val CONNECT_TIMEOUT_SECONDS = 5L

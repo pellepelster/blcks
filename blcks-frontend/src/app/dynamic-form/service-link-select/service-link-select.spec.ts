@@ -113,7 +113,6 @@ describe('ServiceLinkSelect', () => {
 
     expect(el.querySelector('[data-testid="link-service"]')?.textContent).toContain('database-1');
     expect(el.textContent).toContain('BLCKS_DATABASE_1_HOST');
-    // the admin group was not ticked, so its variables are not part of the link
     expect(el.textContent).not.toContain('BLCKS_DATABASE_1_ADMIN_USER');
   });
 
@@ -129,7 +128,6 @@ describe('ServiceLinkSelect', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('select option'),
     ).map((option) => option.value);
 
-    // the placeholder, then database-2: not the java-spring app itself, not the page, not database-1
     expect(options).toEqual(['', 'db-2']);
   });
 
@@ -153,7 +151,6 @@ describe('ServiceLinkSelect', () => {
     el.querySelector<HTMLButtonElement>('.btn-primary')!.click();
     fixture.detectChanges();
 
-    // reopened, the picker no longer offers what was just linked
     el.querySelector<HTMLButtonElement>('.btn-outline-primary')!.click();
     fixture.detectChanges();
     expect(options()).toEqual(['', 'db-2']);
@@ -181,7 +178,6 @@ describe('ServiceLinkSelect', () => {
     flushGroups('db-1');
     fixture.detectChanges();
 
-    // the dialog shows what each group carries, and marks a password as such
     expect(el.textContent).toContain('BLCKS_DATABASE_1_ADMIN_PASSWORD');
     expect(el.textContent).toContain('secret');
 
@@ -196,7 +192,6 @@ describe('ServiceLinkSelect', () => {
     expect(el.querySelector('[data-testid="link-dialog"]')).toBeNull();
   });
 
-  /** Link stays enabled and says what the choice still needs (FRONTEND.md). */
   it('says what is missing and adds nothing when Link is selected before a group is ticked', () => {
     const fixture = render();
     const host = fixture.componentInstance;
@@ -214,7 +209,6 @@ describe('ServiceLinkSelect', () => {
     );
     expect(host.control.value ?? []).toEqual([]);
 
-    // a complete choice clears the line and links
     const select = el.querySelector<HTMLSelectElement>('select')!;
     select.value = 'db-1';
     select.dispatchEvent(new Event('change'));
@@ -230,7 +224,6 @@ describe('ServiceLinkSelect', () => {
     return el.querySelector<HTMLButtonElement>('.btn-outline-primary')!;
   }
 
-  /** A disabled Add link says why (FRONTEND.md), in one of two ways. */
   it('says every linkable service is linked already when nothing is left to link', () => {
     const fixture = render([
       { service: 'db-1', groups: ['connection'] },

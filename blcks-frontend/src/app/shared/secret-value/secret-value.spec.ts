@@ -37,7 +37,6 @@ describe('SecretValue', () => {
     expect(el.textContent).not.toContain('s3cret');
   });
 
-  /** The mask is a fixed width, so nothing about the secret is read off its length. */
   it('masks every secret the same way', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
@@ -45,10 +44,8 @@ describe('SecretValue', () => {
     expect(el.textContent).toContain('••••••••••••');
   });
 
-  // most of the time the secret is wanted in the clipboard, not on screen
   it('copies the secret while it is hidden', async () => {
     const written: string[] = [];
-    // the copy action reads the clipboard api when it is built, so this stands in before that
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: (text: string) => (written.push(text), Promise.resolve()) },

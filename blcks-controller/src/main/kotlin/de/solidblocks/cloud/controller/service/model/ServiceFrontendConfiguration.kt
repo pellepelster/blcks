@@ -56,7 +56,6 @@ sealed class ConfigurationOption(
 ) {
     abstract val type: String
 
-    /** What a message calls this option: its title, as the reader sees it, or its attribute. */
     @get:JsonIgnore
     val label: String get() = title ?: attribute
 
@@ -64,19 +63,12 @@ sealed class ConfigurationOption(
         buildList {
             if (value.isEmptyConfigValue()) {
                 if (required) add(ErrorMessage(ErrorCodes.REQUIRED, attribute, "'$label' is required"))
-                // null is absent, and an absent option is left to `required` alone - only a value
-                // that was sent and is empty is one an option can have more to say about
                 if (value == null || !validatesEmptyValue) return@buildList
             }
             validators.orEmpty().forEach { it.validate(attribute, value, label)?.let(::add) }
             addAll(validateValue(value))
         }
 
-    /**
-     * Whether [validateValue] also sees a value that is present but empty, such as an empty list.
-     * Off by default, because empty means unset for most options and [required] covers it. An
-     * option with a rule about how many entries it takes turns this on.
-     */
     protected open val validatesEmptyValue: Boolean = false
 
     protected open fun validateValue(value: Any?): List<ErrorMessage> = emptyList()
@@ -305,13 +297,6 @@ class ChoiceConfigurationOption<out T> private constructor(
     }
 }
 
-/**
- * A repeating group of options: one entry per port, per database, per user.
- *
- * [minItems] and [maxItems] bound how many entries the list takes, and null leaves that end open.
- * Both are served to the console, which stops offering the add dialog at the maximum, but the rule
- * is enforced here, because the api is reachable without the console.
- */
 class ListConfigurationOption(
     attribute: String,
     val options: List<SimpleConfigurationOption>,
@@ -327,7 +312,6 @@ class ListConfigurationOption(
     Typed<List<Map<String, Any?>>> {
     override val type = "list"
 
-    /** An empty list is what [minItems] exists to refuse, so it has to reach [validateValue]. */
     override val validatesEmptyValue = minItems != null
 
     override fun validateValue(value: Any?): List<ErrorMessage> {
@@ -374,10 +358,6 @@ class KeyValueConfigurationOption(
     Typed<Map<String, String>> {
     override val type = "keyvalue"
 
-    /**
-     * The shape the editor writes: a json object of string values. The keys are free, so what a
-     * key may be is up to the service that declares the option.
-     */
     override fun validateValue(value: Any?): List<ErrorMessage> {
         if (value !is Map<*, *>) {
             return listOf(ErrorMessage(ErrorCodes.INVALID_VALUE, attribute, "'$label' must be a json object"))
@@ -430,14 +410,6 @@ class EntityListConfigurationOption(
     override val type = "entitylist"
 }
 
-/**
- * A multi-select over another entity kind where each pick also names the environment it applies in,
- * such as the pages editor's domains. Like [EntityListConfigurationOption], what is pickable comes
- * from [entity], so any service type gets per-environment assignment by declaring this option.
- *
- * The value is a list of `{entity, environment}` objects, both ids. An entity appears at most once,
- * because assigning one to two environments is what the option prevents.
- */
 class EnvironmentEntityListConfigurationOption(
     attribute: String,
     val entity: String,
@@ -589,22 +561,6 @@ data class ServiceFrontendConfigurationEditor(
     val sections: List<ConfigurationOptionContainer>,
 )
 
-/**
- * What the console renders a service type's create wizard and editor from.
- *
- * Every title, description, choice label and key-value column label in it is the English default.
- * The console translates them from its own catalog, keyed by [type], step id, container id, option
- * attribute path (`ports.port` for an item option of the list `ports`) and choice name, and shows
- * the text sent here where the catalog has none. Those ids are therefore part of the contract with
- * the console: a renamed id drops its translations without an error.
- *
- * This type goes over the wire and is not named `<Type>Response`, the one exception to the rule
- * that a wire type carries that name. The rule also says a `<Type>Response` is never referenced by
- * a service, and this one has to be: `ServiceManager` declares it, and each service type builds its
- * own. What a service type says of its editor is the wire format itself, thus there is no second
- * shape to map it onto. [ServiceLinkGroupResponse] and [ServiceMetricsConfigResponse] beside it are
- * built in the controller alone, and carry the name.
- */
 data class ServiceFrontendConfiguration(
     val type: String,
     val create: ServiceFrontendConfigurationCreateWizard,

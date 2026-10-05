@@ -16,10 +16,6 @@ export default meta;
 type Story = StoryObj<KcPageStory>;
 export const Default: Story = {};
 
-/**
- * The page an expired activation or reset link lands on. Opened later, often in another browser,
- * it knows no client, so the way forward is the login.
- */
 export const ExpiredActionLink: Story = {
     globals: {
         kcContext: {
@@ -36,7 +32,6 @@ export const ExpiredActionLink: Story = {
     }
 };
 
-/** An error inside a console login: the client has a base URL, so the page leads back to it. */
 export const WithClient: Story = {
     globals: {
         kcContext: {
@@ -54,7 +49,6 @@ export const WithClient: Story = {
     }
 };
 
-/** Attacker markup in the error message is sanitized. */
 export const MarkupInjection: Story = {
     globals: {
         kcContext: {

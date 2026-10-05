@@ -12,10 +12,6 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/**
- * Reconciles the network an environment's servers share at their provider. The group is empty until
- * a server sits on a provider that has networks, so an environment without servers is ok.
- */
 @Component
 class EnvironmentDiffJob(
     applicationContext: ApplicationContext,
@@ -39,11 +35,6 @@ class EnvironmentDiffJob(
 
     override fun entityId(uuid: UUID) = EnvironmentId(uuid)
 
-    /**
-     * Applies on every change, whatever the status: the group grows after the environment is ok,
-     * because its first server on a new provider brings a network, so gating on the first apply
-     * would leave that network unprovisioned.
-     */
     override fun onDiff(
         entity: EnvironmentEntity,
         currentStatus: EnvironmentStatus?,

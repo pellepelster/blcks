@@ -12,19 +12,11 @@ import java.time.format.DateTimeParseException
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/**
- * The subset of an HTTP request SigV4 verification operates on. [rawUri] and [rawQuery] are the
- * undecoded values from the wire
- * ([jakarta.servlet.http.HttpServletRequest.getRequestURI] and
- * [jakarta.servlet.http.HttpServletRequest.getQueryString]), because Spring's decoded views would
- * break the signature. Header names are lowercase.
- */
 data class SigV4Request(
     val method: String,
     val rawUri: String,
     val rawQuery: String?,
     val headers: Map<String, List<String>>,
-    /** Derived by the embedder from the request path; passed to [S3AccessCallback.resolveSecretKey], not signed. */
     val bucket: String? = null,
 ) {
     fun header(name: String) = headers[name]?.joinToString(",")
@@ -42,19 +34,6 @@ sealed class SigV4Result {
     ) : SigV4Result()
 }
 
-/**
- * Verifies AWS Signature Version 4 request signatures, resolving secret keys through the
- * application supplied [S3AccessCallback].
- *
- * Supported subset:
- * - header based authentication only (`Authorization: AWS4-HMAC-SHA256 …`); a presigned URL
- *   (`X-Amz-Signature` query parameter) is rejected with `NotImplemented`
- * - any region and service scope the client sends is accepted, and the signing key comes from the
- *   scope in the `Credential` element
- * - the `x-amz-content-sha256` value is signed as sent but not re-verified against the payload,
- *   and the `STREAMING-*` per chunk signatures are not verified, so request level authentication
- *   rests on the header signature
- */
 class SigV4Verifier(
     private val accessCallback: S3AccessCallback,
     private val maxClockSkew: Duration,
@@ -93,8 +72,6 @@ class SigV4Verifier(
             return SigV4Result.Rejected(403, "RequestTimeTooSkewed", "request time differs too much from server time")
         }
 
-        // S3 clients always send x-amz-content-sha256; falling back to the empty body hash
-        // keeps signatures over body-less requests verifiable when it is absent
         val payloadHash = request.header("x-amz-content-sha256") ?: EMPTY_BODY_SHA256
 
         val canonicalRequest =
@@ -239,7 +216,6 @@ class SigV4Verifier(
 
         private val WHITESPACE = Regex("\\s+")
 
-        /** `x-amz-content-sha256` values whose payload arrives in `aws-chunked` framing. */
         val STREAMING_PAYLOAD_MODES =
             setOf(
                 "STREAMING-UNSIGNED-PAYLOAD-TRAILER",

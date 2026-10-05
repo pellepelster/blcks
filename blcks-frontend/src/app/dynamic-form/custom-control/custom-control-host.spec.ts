@@ -40,8 +40,6 @@ describe('CustomControlHost', () => {
     expect(el.querySelector('.demo')?.textContent).toContain('links|links');
   });
 
-  // the reader is told what they can act on; the type nothing was registered for is a
-  // developer's business and goes to the console
   it('shows a placeholder for an unregistered type, and names the type in the console', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 

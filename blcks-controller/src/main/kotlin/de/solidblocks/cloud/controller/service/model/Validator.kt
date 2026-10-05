@@ -35,11 +35,6 @@ sealed class Validator {
     @get:JsonIgnore
     open val abortOnError: Boolean = false
 
-    /**
-     * The error [value] of [attribute] has, or null. The error is bound to [attribute], so the
-     * console shows it under its field; the message names [label], the name the reader knows the
-     * field by, such as an option's title.
-     */
     abstract fun validate(
         attribute: String,
         value: Any?,
@@ -121,8 +116,6 @@ class RegexValidator(
 ) : Validator() {
     override val type = "regex"
 
-    // compiled once: the pattern is fixed at construction. Private, so the console sees the
-    // pattern text and not the compiled form.
     private val regex by lazy { Regex(pattern) }
 
     override fun validate(
@@ -135,11 +128,6 @@ class RegexValidator(
     }
 }
 
-/**
- * Bounds a number, whether it arrives as one or as the text a form field holds. A value that is
- * neither is reported rather than skipped: a range says the attribute is numeric, so a port of
- * `"abc"` is no port at all. Null and blank are left to [RequiredValidator].
- */
 class RangeValidator(
     val min: Int? = null,
     val max: Int? = null,

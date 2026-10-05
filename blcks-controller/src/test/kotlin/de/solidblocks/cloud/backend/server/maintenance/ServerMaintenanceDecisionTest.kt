@@ -16,7 +16,6 @@ import java.time.Instant
 import java.time.LocalTime
 
 class ServerMaintenanceDecisionTest {
-    /** Saturday 22:00 to Sunday 02:00; 2026-10-03 is a Saturday. */
     private val saturdayNight =
         MaintenanceWindow(Recurrence.Weekly(setOf(DayOfWeek.SATURDAY)), TimeWindow(LocalTime.of(22, 0), LocalTime.of(2, 0)))
 
@@ -55,7 +54,6 @@ class ServerMaintenanceDecisionTest {
         skipReason(input(), ServerMaintenanceResult.Failed("down")) shouldContain "failed"
     }
 
-    /** The check runs over ssh, so it is only made when everything else allows a restart. */
     @Test
     fun `the server is not asked when a rule before the check skips`() {
         var asked = false
@@ -85,7 +83,6 @@ class ServerMaintenanceDecisionTest {
         skipReason(input(now = Instant.parse("2026-10-03T21:59:00Z"))) shouldContain "not open"
     }
 
-    /** 01:55 leaves five minutes, less than the ten a restart may take. */
     @Test
     fun `a restart does not start when the window closes before it could be through`() {
         skipReason(input(now = Instant.parse("2026-10-04T01:55:00Z"))) shouldContain "closes"
@@ -93,7 +90,6 @@ class ServerMaintenanceDecisionTest {
             .shouldBeInstanceOf<ServerMaintenanceDecision.Restart>()
     }
 
-    /** Asked for by hand, a restart runs now: the window rules do not apply, the others do. */
     @Test
     fun `a manual restart needs no window but an idle and healthy server that needs it`() {
         val manual = input(window = null, now = Instant.parse("2026-10-04T12:00:00Z"))
@@ -108,7 +104,6 @@ class ServerMaintenanceDecisionTest {
     @Test
     fun `a server is restarted once a window`() {
         skipReason(input(lastReboot = Instant.parse("2026-10-03T22:10:00Z"))) shouldContain "already restarted"
-        // a restart in last week's window does not count
         decide(input(lastReboot = Instant.parse("2026-09-26T22:10:00Z"))) { needsReboot }
             .shouldBeInstanceOf<ServerMaintenanceDecision.Restart>()
     }

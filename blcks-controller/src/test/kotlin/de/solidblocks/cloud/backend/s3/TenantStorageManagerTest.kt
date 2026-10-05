@@ -26,7 +26,6 @@ class TenantStorageManagerTest {
 
     private fun manager() = TenantStorageManager(storage)
 
-    /** Only the resource id is a key here; the id and the name are along for the interface. */
     private fun target(resourceId: String) =
         TenantDeletionTarget(TenantId(UUID.randomUUID()), TenantResourceId(resourceId), TenantName("tenant-$resourceId"))
 
@@ -50,7 +49,6 @@ class TenantStorageManagerTest {
 
         storage.stat(blob).shouldBeNull()
         manager().isDeleted(target("tenant1")).shouldBeTrue()
-        // another tenant's data is untouched
         storage.stat(other).shouldNotBeNull()
         manager().isDeleted(target("tenant2")).shouldBeFalse()
     }
@@ -61,7 +59,6 @@ class TenantStorageManagerTest {
         manager().isDeleted(target("never-used")).shouldBeTrue()
     }
 
-    /** Rejected by [BlobPath] itself, which is why nothing here checks the root. */
     @Test
     fun `requestDeletion refuses a resource id escaping the storage root`() {
         shouldThrow<IllegalArgumentException> { manager().requestDeletion(target("../../etc")) }

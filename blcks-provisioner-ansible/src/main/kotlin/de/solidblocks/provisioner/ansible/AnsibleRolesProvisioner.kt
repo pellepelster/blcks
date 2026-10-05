@@ -35,14 +35,6 @@ import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeText
 import kotlin.reflect.KClass
 
-/**
- * Applies roles and reports what ansible did back to the controller.
- *
- * Where to report and what to file it under belong to the run, not to a resource: one run covers a
- * whole resource group and every event belongs to the same deployment. Both arrive as run
- * attributes on the contexts - [AnsibleRun] for the reporting, [PreviousRun] for the diff - and a
- * resource says only which roles to apply.
- */
 @Component
 class AnsibleRolesProvisioner(
     private val ansible: Ansible,
@@ -52,29 +44,11 @@ class AnsibleRolesProvisioner(
     DestroyableResourceProvisioner<AnsibleRolesLookup> {
     private val logger = KotlinLogging.logger {}
 
-    // Role application leaves no queryable state behind; null keeps the registry contract intact.
     override suspend fun lookup(
         lookup: AnsibleRolesLookup,
         context: ProvisionerLookupContext,
     ): AnsibleRolesRuntime? = null
 
-    /**
-     * ansible-playbook has no plan mode, so the machine's state cannot be diffed, but what was
-     * applied last can be read back off it. Every run writes a marker per role holding a
-     * fingerprint of the role and its inputs (see [RoleMarkers]); this compares the markers the
-     * machine carries against the ones the roles would leave.
-     *
-     * That answers a machine which was deleted and created again, and a role whose inputs changed
-     * - a rotated password, a new port - which no record of runs can.
-     *
-     * A machine that cannot be asked says nothing either way, and the recorded run decides: a
-     * clean run is up to date, a failed one has changes and is retried, no run means the roles are
-     * missing. A failed run has changes whatever the markers say, because they are the ones of the
-     * run before it.
-     *
-     * A machine that answers as somebody else is an error: falling back to the recorded run would
-     * report the roles up to date on the strength of a run against a machine that is gone.
-     */
     override suspend fun diff(
         resource: AnsibleRoles,
         context: ProvisionerDiffContext,
@@ -102,16 +76,13 @@ class AnsibleRolesProvisioner(
         return Success(ResourceDiff(resource, status))
     }
 
-    /** What the markers say about [resource], or why they could not settle it. */
     private sealed interface MarkerOutcome {
         data class Known(
             val status: ResourceDiffStatus,
         ) : MarkerOutcome
 
-        /** Nothing was learned; the recorded run decides. */
         data object CannotAsk : MarkerOutcome
 
-        /** The machine on the address is not this server's; see [RoleMarkerReadResult.WrongHostIdentity]. */
         data class WrongHostIdentity(
             val host: String,
         ) : MarkerOutcome
@@ -125,21 +96,14 @@ class AnsibleRolesProvisioner(
             PreviousRun.UNKNOWN -> up_to_date
         }
 
-    /**
-     * What the machine says about the roles applied to it, or why that could not be settled, which
-     * is not the same as a machine that answered with nothing.
-     */
     private suspend fun markerOutcome(
         resource: AnsibleRoles,
         context: ProvisionerDiffContext,
     ): MarkerOutcome {
-        // a machine that is not there took the roles a previous run applied with it, whatever
-        // that run said - and there is nothing to read markers off
         val machine =
             runCatching { context.lookup(resource.server) }.getOrElse { return MarkerOutcome.CannotAsk }
                 ?: return MarkerOutcome.Known(has_changes)
 
-        // roles that cannot even be assembled cannot be compared; the apply says why
         val roles = runCatching { resource.roles(context) }.getOrElse { return MarkerOutcome.Known(has_changes) }
         val privateKey = runCatching { context.lookup(resource.sshPrivateKey) }.getOrNull() ?: return MarkerOutcome.CannotAsk
         val hostPublicKey =
@@ -170,10 +134,6 @@ class AnsibleRolesProvisioner(
         )
     }
 
-    /**
-     * Where this deployment's markers live on the machine. Several deployments can apply roles to
-     * one machine, so the deployment is the scope; a run without one names itself by its resource.
-     */
     private fun markerScope(
         resource: AnsibleRoles,
         context: ProvisionerRunContext,
@@ -183,9 +143,6 @@ class AnsibleRolesProvisioner(
         resource: AnsibleRoles,
         context: ProvisionerApplyContext,
     ): Result<AnsibleRolesRuntime> {
-        // First, before the machine is touched at all: a role set that cannot be assembled is a
-        // failure of the resource, and there is nothing to learn from waiting five minutes for
-        // ssh to find out. Whatever the block looks up, it resolves through this run's context.
         val roles =
             runCatching { resource.roles(context) }
                 .getOrElse { return Error("assembling the roles for ${resource.server.logText()} failed: ${it.message}") }
@@ -205,8 +162,6 @@ class AnsibleRolesProvisioner(
                     httpNotifyUrl = run?.notifyUrl,
                     httpNotifyToken = run?.notifyToken,
                     eventMetadata = run?.eventMetadata().orEmpty(),
-                    // recorded on the machine as the last thing this run does, so the next diff can
-                    // read back what was applied to it
                     markerScope = markerScope(resource, context),
                     isCancelled = isCancelled,
                     log = playbookLog(resource),
@@ -219,19 +174,8 @@ class AnsibleRolesProvisioner(
         }
     }
 
-    /** Roles leave nothing a lookup finds, so whether there is something to take off is [destroy]'s to say. */
     override val destroysWithoutLookup = true
 
-    /**
-     * Takes the roles off the machine (see [Ansible.removeRoles]) and removes their markers, so a
-     * later diff reads them as missing.
-     *
-     * A machine that is gone took the roles with it, which is a removal that went through, unless
-     * the roles say [AnsibleRoles.holdsData]: their removal is what secures the data, and a
-     * machine that is not there ran no removal. That fails, and stays failed until the machine is
-     * back. Everything else that keeps the run from reaching the machine fails and is retried by
-     * the next run.
-     */
     override suspend fun destroy(
         lookup: AnsibleRolesLookup,
         context: ProvisionerDestroyContext,
@@ -294,13 +238,8 @@ class AnsibleRolesProvisioner(
         }
     }
 
-    /** Every playbook line under the machine it ran against, because several servers apply at once. */
     private fun playbookLog(resource: AnsibleRoles): (String) -> Unit = { line -> logger.info { "[${resource.server.name}] $line" } }
 
-    /**
-     * Opens the machine for a run, the same way for an apply and a removal: its address, a wait for
-     * ssh, and the key on disk while [block] runs. An uncaught exception names the machine.
-     */
     private fun <T> onMachine(
         resource: AnsibleRoles,
         serverRuntime: ServerResourceRuntime,
@@ -311,9 +250,6 @@ class AnsibleRolesProvisioner(
     ): Result<T> {
         val ip = serverRuntime.ipAddress ?: return Error("${resource.server.logText()} has no ip address")
 
-        // A machine that was just created answers on its address long before sshd does, and
-        // ansible has no wait of its own: it reports the host unreachable and the whole apply
-        // fails. Nothing retries that - the roles diff as up-to-date - so the wait belongs here.
         if (!awaitSsh(ip, serverRuntime.sshPort, resource.server.logText(), isCancelled)) {
             return Error("${resource.server.logText()} did not accept ssh on port ${serverRuntime.sshPort} within $SSH_WAIT")
         }
@@ -337,12 +273,6 @@ class AnsibleRolesProvisioner(
         }
     }
 
-    /**
-     * Polls until the machine accepts a tcp connection on its ssh port, or [SSH_WAIT] passes.
-     *
-     * Gives up as soon as [isCancelled] answers true: a machine that never answers would otherwise
-     * hold the run for five minutes after its owner stopped waiting for it.
-     */
     private fun awaitSsh(
         host: String,
         port: Int,
@@ -370,10 +300,6 @@ class AnsibleRolesProvisioner(
         return false
     }
 
-    /**
-     * The run's cancellation signal, as a plain predicate. A run that carries none is never
-     * cancelled, which is what a caller with nobody to ask wants.
-     */
     private fun ProvisionerRunContext.cancellation(): () -> Boolean {
         val cancellation = attribute<RunCancellation>()
         return { cancellation?.isCancelled() == true }

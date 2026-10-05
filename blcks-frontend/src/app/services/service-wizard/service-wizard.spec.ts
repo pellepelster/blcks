@@ -9,11 +9,9 @@ import { Translations } from '../../i18n';
 import { ServiceCreator, provideServiceCreator } from '../service-creator';
 import { ServiceWizard } from './service-wizard';
 
-/** Stands in for PagesCreator: records what the wizard hands its type's creator. */
 @Injectable()
 class StubPagesCreator implements ServiceCreator {
   static created: { name: string; configuration: Record<string, unknown> }[] = [];
-  /** The refusal the next create answers with, in place of a created service. */
   static failure: HttpErrorResponse | null = null;
 
   create(name: string, configuration: Record<string, unknown>): Observable<{ id: string }> {
@@ -53,7 +51,6 @@ describe('ServiceWizard', () => {
     TestBed.configureTestingModule({
       imports: [ServiceWizard],
       providers: [
-        // a real /home route so the post-create navigation has a target
         provideRouter([{ path: 'home', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -87,7 +84,6 @@ describe('ServiceWizard', () => {
     const el = render();
 
     expect(el.textContent).toContain('Select the service type you want to create');
-    // the card names the type the way a reader knows it, not by the id that addresses the route
     expect(el.querySelector('.type-card')?.textContent).toContain('Pages');
   });
 
@@ -106,8 +102,6 @@ describe('ServiceWizard', () => {
     expect(el.textContent).toContain('Select the service type you want to create');
   });
 
-  // cancelling undoes the type pick, not the decision to create a service: the reader lands on
-  // the chooser rather than off the page
   it('returns to the type chooser when the wizard is cancelled', () => {
     configure({ type: 'pages' });
     const el = render();
@@ -122,8 +116,6 @@ describe('ServiceWizard', () => {
     expect(el.querySelector('.type-card')?.textContent).toContain('Pages');
   });
 
-  // the configuration arrives in English and is rendered from the catalog of the active locale,
-  // keyed by type, step id and attribute (see localizeConfiguration)
   it('renders the configuration in the active locale', async () => {
     configure({});
     await TestBed.inject(Translations).setLocale('de');
@@ -137,8 +129,6 @@ describe('ServiceWizard', () => {
     expect(el.querySelector('blcks-wizard-step h2')?.textContent).toBe('Allgemein');
   });
 
-  // each type is created through its own endpoint, so a type without a registered
-  // creator has nothing to submit to and is not offered
   it('offers only types a creator is registered for', () => {
     configure({});
     const el = render([PAGES_CONFIG, UNCREATABLE_CONFIG]);
@@ -148,7 +138,6 @@ describe('ServiceWizard', () => {
     expect(types.join()).not.toContain('surprise');
   });
 
-  // the final step has no Continue, so it is the submit that has to say what is missing
   it('marks the fields on Create rather than greying the button', () => {
     configure({ type: 'pages' });
     const el = render([
@@ -183,8 +172,6 @@ describe('ServiceWizard', () => {
     expect(StubPagesCreator.created).toEqual([]);
   });
 
-  // a create refused on the name after the wizard moved past the general step: no visible
-  // control carries that field, so the alert says it rather than nothing happening
   it('shows a refusal naming a field of an earlier step in the alert', () => {
     configure({ type: 'pages' });
     StubPagesCreator.failure = new HttpErrorResponse({

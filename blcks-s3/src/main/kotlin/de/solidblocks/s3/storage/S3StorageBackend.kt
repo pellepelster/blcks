@@ -57,12 +57,6 @@ class InvalidPartException(
     message: String,
 ) : RuntimeException(message)
 
-/**
- * Pluggable storage for the S3 compatible API. All content is streamed, so an implementation must
- * not buffer a whole object. Buckets are provisioned on first access, and
- * [de.solidblocks.s3.S3AccessCallback] rather than the storage decides who may touch one. An
- * invalid bucket name throws [NoSuchBucketException], an unsafe key [InvalidKeyException].
- */
 interface S3StorageBackend {
     fun putObject(
         bucket: String,
@@ -81,7 +75,6 @@ interface S3StorageBackend {
         key: String,
     ): StoredObjectInfo?
 
-    /** Idempotent, deleting a missing key is not an error. */
     fun deleteObject(
         bucket: String,
         key: String,
@@ -95,14 +88,12 @@ interface S3StorageBackend {
         maxKeys: Int,
     ): ObjectListing
 
-    /** @return the upload id */
     fun createMultipartUpload(
         bucket: String,
         key: String,
         metadata: ObjectMetadata,
     ): String
 
-    /** @return the part's etag */
     fun uploadPart(
         bucket: String,
         uploadId: String,

@@ -40,7 +40,6 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 
 @BackendServiceTest
-// the test runs the job itself, and asserts what it did
 @DisableJobs
 class ServerMaintenanceJobTest
     @Autowired
@@ -84,7 +83,6 @@ class ServerMaintenanceJobTest
 
             verify(reboot).reboot(anyArg(), anyArg(), anyArg())
             store.lastReboot(server.id).shouldNotBeNull()
-            // the check after the restart is what the tab shows
             store.get(server.id)!!.result shouldBe upToDate
             store.isRestarting(server.id) shouldBe false
             activity(server).map { it.second } shouldContainExactly
@@ -94,7 +92,6 @@ class ServerMaintenanceJobTest
                 )
         }
 
-        /** Kernel versions go to the log of the controller and the maintenance tab, not to the activity log. */
         @Test
         fun `the activity log names no kernel`(modelTestbed: ModelTestbed) {
             val server = eligibleServer(modelTestbed, windowOpen = true)
@@ -117,7 +114,6 @@ class ServerMaintenanceJobTest
 
             job.executeForEntity(server, JobDataMap()) shouldBe true
 
-            // the window rules come before the check, so the server is not even asked
             verifyNoInteractions(check, reboot)
             activity(server).shouldContainExactly(emptyList())
         }
@@ -175,7 +171,6 @@ class ServerMaintenanceJobTest
             healthCheckJob.skipReason(server).shouldBeNull()
         }
 
-        /** The severity and line of each activity log entry of [server], oldest first. */
         private fun activity(server: EnvironmentServerEntity) =
             activityLogsRepository
                 .list(adminPermissions(), server.id, 0, 100)
@@ -183,10 +178,6 @@ class ServerMaintenanceJobTest
                 .sortedBy { it.timestamp }
                 .map { it.severity to it.line }
 
-        /**
-         * An idle, healthy server that can be reached over ssh, in an environment with a daily
-         * window of four hours that either started an hour ago or starts in two hours.
-         */
         private fun eligibleServer(
             modelTestbed: ModelTestbed,
             windowOpen: Boolean,

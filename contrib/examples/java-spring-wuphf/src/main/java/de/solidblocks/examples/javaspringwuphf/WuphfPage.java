@@ -4,17 +4,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.web.util.HtmlUtils;
 
-/**
- * Renders a {@link VisitReport} as one page.
- *
- * <p>The page is self-contained: one style block, one drawing, no script and no file that a browser
- * must fetch. The application can run on a machine with no route to the internet, and a page that
- * asks for a font or a stylesheet from somewhere else would be broken there.
- *
- * <p>Every value that comes from outside - the name and the value of an environment variable, the
- * details of the backend - is escaped. A linked service, or a shell that starts the application by
- * hand, can put html in a variable.
- */
 final class WuphfPage {
 
     private static final String HEAD =
@@ -192,7 +181,6 @@ final class WuphfPage {
             </html>
             """;
 
-    /** The page for {@code report}. The same report always gives the same page. */
     static String render(VisitReport report) {
         StringBuilder page = new StringBuilder(HEAD);
         hero(page, report.visited());
@@ -303,7 +291,6 @@ final class WuphfPage {
         page.append("            </tbody>\n").append("          </table>\n");
     }
 
-    /** {@code text} as it may go into the page. */
     private static String e(String text) {
         return text == null ? "" : HtmlUtils.htmlEscape(text);
     }

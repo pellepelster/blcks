@@ -85,7 +85,6 @@ describe('Input', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    // invalid but untouched: no error shown yet
     expect(el.querySelector('input')?.classList.contains('is-invalid')).toBe(false);
     expect(el.querySelector('.invalid-feedback')).toBeNull();
 

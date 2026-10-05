@@ -15,11 +15,6 @@ import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * A typed view on the servers table for [EnvironmentServerEntity] alone. It delegates the querying
- * to [ServersRepository] and pins the assignment state in SQL, so a server in another state reads
- * as null or empty rather than as a differently typed entity.
- */
 @org.springframework.stereotype.Repository
 class EnvironmentServersRepository(
     private val servers: ServersRepository,
@@ -62,14 +57,8 @@ class EnvironmentServersRepository(
         permissions: ResourcePermissions,
     ) = servers.get(id, permissions) as? EnvironmentServerEntity
 
-    /**
-     * The environment servers that still have their machine. A destroyed server reconciles nothing
-     * and holds nothing, so the jobs are re-created for these alone after a restart; one whose
-     * delete was only asked for is active and gets its destroy job back.
-     */
     fun listActive(permissions: ResourcePermissions) = list(permissions, ServersRepository.ACTIVE)
 
-    /** The environment server with [id] that still has its machine, or null. One indexed row. */
     fun getActive(
         id: ServerResourceId,
         permissions: ResourcePermissions,
@@ -80,23 +69,11 @@ class EnvironmentServersRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, SERVERS.ENVIRONMENT.eq(environment.uuid))
 
-    /** All environment servers under a tenant, resolved via the environments of that tenant. */
     fun list(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ) = list(permissions, ENVIRONMENTS.TENANT.eq(tenant.uuid))
 
-    /**
-     * The private addresses the servers of [environment] hold now - what a new address is chosen
-     * against, see [de.solidblocks.cloud.model.network.PrivateNetwork].
-     *
-     * Read in the transaction that [lockAndCountActive] locked the environment row in, thus an
-     * address this reports as free is still free when the row that takes it is inserted. Two
-     * creates into one environment are ordered against each other by that lock.
-     *
-     * Counts the servers that hold a machine, the way the count does: a destroyed server gives its
-     * address back, and one whose destroy was only asked for keeps its machine and its address.
-     */
     fun privateIps(environment: EnvironmentId): Set<String> =
         dsl
             .select(SERVERS.PRIVATE_IP)
@@ -106,23 +83,6 @@ class EnvironmentServersRepository(
             .mapNotNull { it.value1() }
             .toSet()
 
-    /**
-     * The servers [environment] holds now, with the environment row taken `FOR NO KEY UPDATE`
-     * first. What the server limit is decided from: the lock orders the creates of one environment
-     * against each other, so two deployments into the same environment cannot each read a free
-     * slot and then both take it.
-     *
-     * `FOR NO KEY UPDATE` and not `FOR UPDATE` for the reason
-     * [de.solidblocks.cloud.model.environments.EnvironmentsRepository.create] gives: every insert
-     * of a row that references the environment takes `FOR KEY SHARE` on it, which `FOR UPDATE`
-     * would conflict with.
-     *
-     * The lock is held until the calling transaction commits, so the caller has to make the server
-     * in that same transaction for the count to still hold.
-     *
-     * Counts what holds a machine, which is every server that is not deleted: one whose destroy was
-     * only asked for still has its machine until the destroy is through.
-     */
     @Transactional
     fun lockAndCountActive(environment: EnvironmentId): Int {
         dsl

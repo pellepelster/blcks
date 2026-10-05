@@ -13,10 +13,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class SecretTypeTest {
-    /**
-     * `all` is the fixed vocabulary. A parameterised family has no fixed members, so it is
-     * recognised by not being an object at all rather than by being listed here.
-     */
     @Test
     fun `all registers every secret type declared as an object`() {
         val declared =
@@ -34,7 +30,6 @@ class SecretTypeTest {
         ) shouldBe SecretType.ServicePostgresqlUserPassword("reporting")
     }
 
-    /** The prefix is fixed, so a role name carrying dashes of its own comes back whole. */
     @Test
     fun `fromRecord keeps the dashes of a user password's role name`() {
         SecretType.fromRecord(
@@ -49,7 +44,6 @@ class SecretTypeTest {
         }
     }
 
-    /** The prefix alone is not a name: a role has one, and it is what the secret is filed under. */
     @Test
     fun `a user password scoped to anything but a service environment is unknown`() {
         shouldThrow<IllegalArgumentException> {

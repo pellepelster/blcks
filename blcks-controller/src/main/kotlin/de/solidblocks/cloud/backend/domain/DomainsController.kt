@@ -93,11 +93,6 @@ class DomainsController(
         domainService.get(DomainId(id), principal.permissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    /**
-     * Deletes the domain, which gives its name back to every tenant. A domain a service still
-     * serves is refused as a validation error naming that service; taking the domain off the
-     * service goes first.
-     */
     @Operation(operationId = "deleteDomain")
     @DeleteMapping(value = ["/domains/{id}"])
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -118,10 +113,6 @@ class DomainsController(
         }
     }
 
-    /**
-     * The records the domain needs and where each stands, read live. Informational: nothing is
-     * changed by this read, and the domain stays pending until [verify] finds the TXT record.
-     */
     @Operation(operationId = "getDomainVerification")
     @GetMapping(value = ["/domains/{id}/verify"])
     fun verification(
@@ -135,10 +126,6 @@ class DomainsController(
         return verification(domain)
     }
 
-    /**
-     * Looks the verification TXT record up and, when it carries the domain's token, marks the
-     * domain verified. Answers the same records as the read, with the state after the attempt.
-     */
     @Operation(operationId = "verifyDomain")
     @PostMapping(value = ["/domains/{id}/verify"])
     @ApiResponses(
@@ -160,7 +147,6 @@ class DomainsController(
         return verification(domain)
     }
 
-    /** The TXT record first, because it is the one the tenant has to set before anything is served. */
     private fun verification(domain: DomainEntity): DomainVerifyResponse {
         val txt = dnsValidator.checkTxt(DomainVerification.recordName(domain), DomainVerification.recordValue(domain))
         val addresses =

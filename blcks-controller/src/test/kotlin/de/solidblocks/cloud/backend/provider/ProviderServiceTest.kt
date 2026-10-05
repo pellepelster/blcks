@@ -30,7 +30,6 @@ class ProviderServiceTest
             provider.description shouldBe "Local libvirt host"
         }
 
-        // the field is optional, so a provider registered without one is a normal provider
         @Test
         fun `create takes no description`() {
             providerService.create(randomName("provider"), "libvirt", adminPermissions()).description shouldBe null
@@ -47,7 +46,6 @@ class ProviderServiceTest
             error.field shouldBe "description"
         }
 
-        // both fields are validated in one pass, so a request that gets both wrong is told both
         @Test
         fun `create reports a bad name and a bad description together`() {
             val errors =

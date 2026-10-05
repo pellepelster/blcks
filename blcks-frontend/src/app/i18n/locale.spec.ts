@@ -14,13 +14,10 @@ describe('toLocale', () => {
 });
 
 describe('resolveLocale', () => {
-  // Following a `?lang=` link is the most recent deliberate act of all.
   it('prefers the link parameter over everything else', () => {
     expect(resolveLocale('de', 'en', 'en', ['en-US'])).toBe('de');
   });
 
-  // The stored choice outranks the account language: it is the more recent
-  // deliberate act, and the switcher would otherwise be undone on the next reload.
   it('prefers a locale picked here over the Keycloak claim and the browser', () => {
     expect(resolveLocale(null, 'en', 'de', ['en-US'])).toBe('de');
   });

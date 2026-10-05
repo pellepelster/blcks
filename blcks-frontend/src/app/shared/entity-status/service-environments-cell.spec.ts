@@ -63,7 +63,6 @@ describe('ServiceEnvironmentsCell', () => {
     expect(chips(el).map((chip) => chip.textContent?.trim())).toEqual(['default', 'staging']);
   });
 
-  /** A row has no space for four values per environment, so the chip carries the worse of the two. */
   it('colours a chip by the worse of the status and the health', () => {
     const el = render([environment({ health: 'unhealthy' })]);
 
@@ -77,18 +76,12 @@ describe('ServiceEnvironmentsCell', () => {
     expect(chips(el)[0].className).toContain('status-provisioning');
   });
 
-  /** Green is health's alone: a deployment with nothing to do and a healthy answer is green. */
   it('colours a chip by the health where the status has nothing to do', () => {
     const el = render([environment()]);
 
     expect(chips(el)[0].className).toContain('status-running');
   });
 
-  /**
-   * A type that takes no readings reports `not_checked`, which the backend tells apart from the
-   * `unknown` of a check that ran and could not tell. With nothing to do either, the chip has
-   * nothing to say and is grey - not the red of a reading that failed.
-   */
   it('leaves a health nobody reads out of the colour', () => {
     const el = render([environment({ health: 'not_checked' })]);
 
@@ -104,10 +97,6 @@ describe('ServiceEnvironmentsCell', () => {
     expect(chips(el)[0].className).toContain('status-degraded');
   });
 
-  /**
-   * A rollout blocked on its machine used to read `unknown` and grey, the same as a deployment
-   * nothing ever reconciled. Now it says what it waits for, in the colour of work in flight.
-   */
   it('shows a deployment that waits for its server as a rollout going on', () => {
     const el = render([
       environment({ status: 'waiting', statusTone: 'waiting', health: 'unknown' }),

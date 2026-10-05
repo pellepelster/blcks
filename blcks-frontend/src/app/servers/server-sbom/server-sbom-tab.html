@@ -9,7 +9,6 @@
       (input)="onSearchInput($any($event.target).value)"
       (keydown.enter)="onSearchSubmit()"
     />
-    <!-- only a page that has rows was answered by a scan, so only then is there a moment to name -->
     @if (scannedAt(); as scanned) {
       <span class="text-muted text-nowrap"
         >{{ t().servers.view.sbom.scanned }} {{ scanned | localDateTime }}</span

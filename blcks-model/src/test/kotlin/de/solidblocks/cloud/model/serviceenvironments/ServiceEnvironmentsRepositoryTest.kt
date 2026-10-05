@@ -17,10 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataIntegrityViolationException
 
-/**
- * The pair, and with it the one place a machine is chosen: a service stays on its server in an
- * environment because the pin lives here and is written once.
- */
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
 class ServiceEnvironmentsRepositoryTest
@@ -40,7 +36,6 @@ class ServiceEnvironmentsRepositoryTest
             repository.get(created.id, adminPermissions())?.id shouldBe created.id
         }
 
-        /** Every deployment of the pair calls it, so only the first one may make a row. */
         @Test
         fun `create returns the pair that is already there`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
@@ -84,10 +79,6 @@ class ServiceEnvironmentsRepositoryTest
                 .id shouldBe fixture.server.id
         }
 
-        /**
-         * The guard that keeps a slot the single answer: a pair that fills a slot does not fill it
-         * again, so nothing can quietly move a service onto a second machine in the same part.
-         */
         @Test
         fun `addServer refuses a slot the pair already fills`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -104,7 +95,6 @@ class ServiceEnvironmentsRepositoryTest
             }
         }
 
-        /** A machine fills one slot of one pair and hosts nothing else. */
         @Test
         fun `a machine cannot be placed in two pairs`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -116,7 +106,6 @@ class ServiceEnvironmentsRepositoryTest
             }
         }
 
-        /** What turns a server-side caller back into the scope its secrets are kept under. */
         @Test
         fun `getByServer resolves the machine back to its pair`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()

@@ -26,11 +26,6 @@ class PostgresqlUserProvisioner(
 ) : BasePostgresqlProvisioner(connections),
     ResourceLookupProvider<PostgresqlUserLookup, PostgresqlUserRuntime>,
     ResourceProvisioner<PostgresqlUser, PostgresqlUserRuntime, PostgresqlUserLookup> {
-    /**
-     * Whether the role is there, and whether its password is still the configured one. The password
-     * cannot be read back, because postgres keeps only its hash, so the only way to ask is to log
-     * in; `28P01` means changed. Anything else is a cluster that cannot be diffed.
-     */
     override suspend fun diff(
         resource: PostgresqlUser,
         context: ProvisionerDiffContext,
@@ -58,10 +53,6 @@ class PostgresqlUserProvisioner(
         )
     }
 
-    /**
-     * The role, with its password asserted every time rather than on create alone: the password is
-     * the one thing that can drift, and re-stating it applies a rotated secret.
-     */
     override suspend fun apply(
         resource: PostgresqlUser,
         context: ProvisionerApplyContext,
@@ -113,7 +104,6 @@ internal fun Connection.hasRole(name: String) =
         statement.executeQuery().use { it.next() }
     }
 
-/** `28P01` is what the server answers a login whose password is not the one it holds. */
 private fun Error<*>.isInvalidPassword() =
     generateSequence(cause) {
         it.cause

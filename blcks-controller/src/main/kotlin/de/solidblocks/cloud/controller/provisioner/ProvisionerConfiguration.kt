@@ -12,8 +12,6 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Lazy
 
 @Configuration
-// bound here rather than scanned: the region is what the aws provisioners a run builds are
-// pointed at, so it is enabled where those are built
 @EnableConfigurationProperties(SolidblocksAwsConfiguration::class)
 class ProvisionerConfiguration {
     @Bean
@@ -27,8 +25,6 @@ class ProvisionerConfiguration {
         lookupProviders: List<ResourceLookupProvider<*, *>>,
         provisioners: List<ResourceProvisioner<*, *, *>>,
         apiAddresses: SolidblocksApiAddresses,
-        // lazy: DeploymentService reaches PagesService through the manager registry, and building
-        // that whole chain just to answer a per-run question would tie bean construction in knots
         @Lazy deploymentService: DeploymentService,
     ) = ProvisionerFactory(
         lookupProviders,

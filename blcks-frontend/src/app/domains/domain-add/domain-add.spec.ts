@@ -80,8 +80,6 @@ describe('DomainAdd', () => {
     expect(fixture.nativeElement.textContent).toContain('this domain is already registered');
   });
 
-  // The page renders the name alone, so an error against any other field has no control to
-  // appear under and would be lost - a refused create then looks like nothing happened.
   it('shows an error naming a field the page does not render', () => {
     const fixture = render();
     setName(fixture, 'example.com');

@@ -53,7 +53,6 @@ describe('PageEditor', () => {
     await TestBed.configureTestingModule({
       imports: [PageEditor],
       providers: [
-        // a real /home route so the post-save navigation has a target
         provideRouter([{ path: 'home', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -79,7 +78,6 @@ describe('PageEditor', () => {
   ): HTMLElement {
     const fixture = TestBed.createComponent(PageEditor);
     fixture.detectChanges();
-    // the editor reads through the dedicated pages endpoint
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/pages/1'))
       .flush({ ...service, domains });
@@ -104,8 +102,6 @@ describe('PageEditor', () => {
     expect(el.textContent).toContain('Service not found');
   });
 
-  // the update posts the explicit domain and environment ids, not the whole form json - the
-  // readonly name control round-trips its value into the form but must not reach the request
   it('saves the selected domain assignments through the pages endpoint', () => {
     const el = render({ id: '1', name: 'my-site', type: 'pages' }, [
       {

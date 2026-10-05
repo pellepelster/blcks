@@ -6,10 +6,6 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import org.junit.jupiter.api.Test
 
-/**
- * What the export runs on a machine. The commands are built here rather than on the machine, so
- * this is where it is decided what a dump contains and what a database may be called.
- */
 class PostgresqlDumpTest {
     @Test
     fun `dumpCommand runs the binaries of the cluster's own major version`() {
@@ -24,7 +20,6 @@ class PostgresqlDumpTest {
         command shouldContain "sudo -n -u postgres"
         command shouldContain "--host=/var/run/postgresql"
         command shouldContain "--port=${PostgresqlStandaloneService.PORT}"
-        // peer authentication answers for it, and a prompt would hang until the timeout
         command shouldContain "--no-password"
     }
 

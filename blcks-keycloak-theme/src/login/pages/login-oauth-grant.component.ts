@@ -16,14 +16,6 @@ import { LOGIN_I18N } from '@keycloakify/angular/login/tokens/i18n';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
-/**
- * A bootstrap-styled override of the `login-oauth-grant.ftl` page, what a person is asked when an
- * application wants access on their behalf.
- *
- * `blcks-cli auth login` sends someone here: the CLI signs in with the device authorization grant, and the
- * grant is the step it waits on. Without an override it rendered through keycloakify's fallback,
- * which is unstyled and carries none of the ids the other pages are addressed by.
- */
 @Component({
     selector: 'kc-login-oauth-grant',
     templateUrl: 'login-oauth-grant.component.html',
@@ -49,10 +41,8 @@ export class LoginOauthGrantComponent extends ComponentReference {
     infoNode = viewChild<TemplateRef<HTMLElement>>('infoNode');
     socialProvidersNode = viewChild<TemplateRef<HTMLElement>>('socialProvidersNode');
 
-    /** Both answers submit the same form, so neither is offered twice while the first is in flight. */
     isSubmitButtonDisabled = signal(false);
 
-    /** The application asking, by the name it was registered under rather than its client id. */
     get clientName(): string {
         const client = this.kcContext.client;
         return this.i18n.advancedMsgStr(client.name ?? client.clientId ?? '');

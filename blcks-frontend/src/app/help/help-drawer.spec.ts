@@ -60,7 +60,6 @@ describe('HelpDrawer', () => {
     expect(text).toContain('More.');
     expect(text).toContain('Tab: Logs');
     expect(text).toContain('The lines.');
-    // each term once, in the order named
     const terms = [...drawer()!.querySelectorAll('dt')].map((dt) => dt.textContent);
     expect(terms).toEqual(['Service', 'Server']);
   });
@@ -85,7 +84,7 @@ describe('HelpDrawer', () => {
 
   it('toggles on ? from the page but not from a field', () => {
     press('?');
-    expect(drawer()).toBeNull(); // nothing declared, nothing to open
+    expect(drawer()).toBeNull();
 
     context.view.set({ summary: 'a thing' });
     press('?');

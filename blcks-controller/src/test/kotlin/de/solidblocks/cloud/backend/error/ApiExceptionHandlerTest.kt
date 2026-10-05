@@ -25,7 +25,6 @@ class ApiExceptionHandlerTest {
                 ValidationErrorsException(listOf(ErrorMessage(ErrorCodes.NAME_TAKEN, "name", "already taken"))),
             )
 
-        // the response is the wire format, where the code is the enum's name
         response.errors.single().code shouldBe ErrorCodes.NAME_TAKEN.name
         response.errors.single().field shouldBe "name"
         response.errors.single().message shouldBe "already taken"
@@ -33,8 +32,6 @@ class ApiExceptionHandlerTest {
 
     @Test
     fun `an entity a service could not resolve is answered as a not found`() {
-        // the message names the entity for the log; the status the annotation carries is the
-        // whole answer, so no id reaches the caller through a body
         handler.handleNotFound(EntityNotFoundException("unknown service 'nope'")) shouldBe Unit
 
         ApiExceptionHandler::handleNotFound
@@ -44,8 +41,6 @@ class ApiExceptionHandlerTest {
 
     @Test
     fun `a bare rejected argument has no handler, so it stays the server error it is`() {
-        // it used to be answered as a 400 carrying its message, which made a `require` guarding an
-        // internal invariant read as a validation error of the request
         ApiExceptionHandler::class
             .declaredMemberFunctions
             .flatMap {

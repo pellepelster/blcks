@@ -49,11 +49,6 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
-/**
- * Admin-only endpoints, reachable with the admin API token (`Authorization: Admin <token>`) alone.
- * The security config restricts them to the `ROLE_ADMIN` authority, which only that token carries,
- * so the principal is always a [SolidblocksAdminPrincipal].
- */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class AdminController(
@@ -64,11 +59,6 @@ class AdminController(
     private val serverService: ServerService,
     private val domainService: DomainService,
 ) {
-    /**
-     * Marks a tenant's domain verified on the admin's word, without the TXT record: for a domain
-     * the admin knows the tenant controls, such as one registered before verification existed.
-     * Named by tenant and domain, because a pending name may be registered in several tenants.
-     */
     @Operation(operationId = "adminVerifyDomain")
     @PostMapping(value = ["/admin/tenants/{tenant}/domains/{domain}/verify"], produces = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
@@ -92,7 +82,6 @@ class AdminController(
         val tenantEntity =
             tenantService.getByName(named(tenant, ::TenantName), adminPermissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        // domain names are stored lowercase, and a name nothing is stored under is a 404
         val domainEntity =
             domainService.list(tenantEntity.id, adminPermissions()).firstOrNull { it.name.name == domain.trim().lowercase() }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -109,10 +98,6 @@ class AdminController(
         @AuthenticationPrincipal principal: SolidblocksAdminPrincipal,
     ): AdminWhoamiResponse = AdminWhoamiResponse(principal = "admin")
 
-    /**
-     * Registers a tenant and its initial user with a ready-to-use password,
-     * skipping the public registration's email/password activation flow.
-     */
     @Operation(operationId = "adminRegister")
     @PostMapping(
         value = ["/admin/register"],
@@ -167,22 +152,10 @@ class AdminController(
                 pageSize = Paging.pageSize(pageSize),
             ).toPagedResponse { it.toResponse() }
 
-    /**
-     * Records the delete request of a tenant and answers the tenant as it stands after it. The
-     * tenant's destroy job then
-     * removes what the tenant provisioned, family by family in delete order, and wipes the tenant
-     * when nothing is left. Asking twice is not an error; the request stands.
-     *
-     * This is the only way a tenant is removed. Nothing here removes rows, so a tenant never loses
-     * the rows that find what it provisioned.
-     */
     @Operation(operationId = "adminRequestTenantDeletion")
     @DeleteMapping(value = ["/admin/tenants/{name}"], produces = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
         ApiResponse(responseCode = "200", description = "Deletion requested"),
-        // The media type is spelled out because this controller, unlike the tenant-facing ones,
-        // sets no `produces` on the class. `ApiExceptionHandler` answers the validation errors of
-        // every route with this body.
         ApiResponse(
             responseCode = "400",
             description = "The tenant cannot be deleted",
@@ -296,10 +269,6 @@ class AdminController(
         serverTypeService.getByName(named(name, ::ServerTypeName), adminPermissions())?.toResponse()
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    /**
-     * Hands out the server's private key: this is the admin token's business, the one place a
-     * human at a terminal is trusted with what opens every machine.
-     */
     @Operation(operationId = "adminServerSsh")
     @GetMapping(value = ["/admin/servers/{name}/ssh"], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun serverSsh(
@@ -320,10 +289,6 @@ class AdminController(
         )
     }
 
-    /**
-     * [name] as the entity name [build] makes, or a 404. These endpoints take the name out of the
-     * path, and a name the model would refuse is one nothing is stored under.
-     */
     private fun <T> named(
         name: String,
         build: (String) -> T,

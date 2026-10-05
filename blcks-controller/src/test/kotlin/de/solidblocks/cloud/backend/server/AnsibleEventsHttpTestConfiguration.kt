@@ -11,21 +11,12 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 
-/**
- * A minimal real-HTTP security setup for the ansible events endpoint.
- * [de.solidblocks.cloud.backend.BackendServiceTestConfiguration] excludes the security package, so
- * `@EnableWebSecurity` here restores the FilterChainProxy and the `@AuthenticationPrincipal`
- * resolver for this context alone, and the real per-server api-secret filter runs over HTTP.
- */
 @TestConfiguration
 @EnableWebSecurity
 class AnsibleEventsHttpTestConfiguration {
     @Bean
     fun serverApiTokenAuthenticationFilter(serverService: ServerService) = ServerApiTokenAuthenticationFilter(serverService)
 
-    // Boot auto-registers every Filter bean with the servlet container; disabled so the
-    // filter only runs inside the security chain (a plain registration would run first,
-    // and SecurityContextHolderFilter would discard its SecurityContext -> 403).
     @Bean
     fun serverApiTokenAuthenticationFilterRegistration(filter: ServerApiTokenAuthenticationFilter) =
         FilterRegistrationBean(filter).apply { isEnabled = false }

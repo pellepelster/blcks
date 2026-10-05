@@ -29,7 +29,6 @@ import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
 import java.util.UUID
 
-/** The log store is the mock from BackendServiceTestConfiguration; what it answers is set per test. */
 @BackendServiceTest
 @DisableJobs
 class DeploymentsControllerTest
@@ -50,7 +49,6 @@ class DeploymentsControllerTest
             return fixture to deployment.id.uuid
         }
 
-        // the elvises only satisfy kotlin's null checks; mockito records the matchers either way
         private fun anyQuery(query: String = anyString() ?: "") =
             victoriaLogsManager.query(
                 query,
@@ -90,11 +88,9 @@ class DeploymentsControllerTest
 
             page.items shouldHaveSize 1
             page.items.single().message shouldBe "Started"
-            // the record's own word, not the level its priority would have named
             page.items.single().level shouldBe LogLevel.error
             page.page shouldBe 0
             page.pageSize shouldBe DeploymentLogsService.DEFAULT_PAGE_SIZE
-            // the end the following pages hand back
             page.windowEnd shouldBe page.windowStart.plus(DeploymentLogsService.WINDOW)
         }
 
@@ -131,8 +127,6 @@ class DeploymentsControllerTest
             val (fixture, id) = deployment(modelTestbed)
             stubQuery()
 
-            // the live path, which asks the store once; the page path's filter is covered beside
-            // the service that builds it
             controller.logs(
                 tenantPrincipal(fixture.tenant),
                 id,
@@ -151,7 +145,6 @@ class DeploymentsControllerTest
                     .get(DeploymentId(id), adminPermissions())!!
                     .resourceId.id
             query.value shouldNotContain "deployment_resource_id:"
-            // the stream key is what still holds the read to one service in one environment
             query.value shouldContain "service_resource_id=\"${fixture.service.resourceId.id}\""
             query.value shouldNotContain resourceId
         }

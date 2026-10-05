@@ -3,7 +3,6 @@ package de.solidblocks.cloud.controller.tenant.register
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
-/** The language a registration stores on the Keycloak user, from `Accept-Language`. */
 class EmailLocaleTest {
     @Test
     fun `takes the first language that Keycloak has texts for`() {

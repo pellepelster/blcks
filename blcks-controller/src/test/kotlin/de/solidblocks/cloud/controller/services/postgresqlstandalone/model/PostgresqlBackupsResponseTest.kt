@@ -4,14 +4,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
-/**
- * What one environment's entry says, per read outcome and per side of the first-rollout gate.
- *
- * The gate is the point of these: while the first rollout of a deployment runs, the machine has an
- * address and a pinned host key long before pgBackRest is installed, so every read fails and every
- * repository code is one no reader can act on. None of that is a fault of the backups, and the
- * entry has to read as an empty repository rather than as an error.
- */
 class PostgresqlBackupsResponseTest {
     private val stanza = "env1_pg1"
 
@@ -56,7 +48,6 @@ class PostgresqlBackupsResponseTest {
         }
     }
 
-    /** The window this gate is for: ssh or pgbackrest not answering while the roles are applied. */
     @Test
     fun `an instance that did not answer before its first rollout is complete reads as an empty repository`() {
         val response = PgbackrestReadResult.NotAnswered("connection refused").response(firstRolloutComplete = false)
@@ -74,7 +65,6 @@ class PostgresqlBackupsResponseTest {
         response.status shouldBe null
     }
 
-    /** The reason is the controller's to log: nothing of ssh or pgbackrest is in the answer. */
     @Test
     fun `the reason a read did not answer never leaves the controller`() {
         val response =
@@ -87,7 +77,6 @@ class PostgresqlBackupsResponseTest {
         response.status shouldBe null
     }
 
-    /** Code 1 is a stanza `stanza-create` has not made yet, which is a repository that answered. */
     @Test
     fun `a repository that answered is passed on whatever the rollout did`() {
         listOf(true, false).forEach { firstRolloutComplete ->
@@ -116,7 +105,6 @@ class PostgresqlBackupsResponseTest {
         response.status!!.code shouldBe 99
     }
 
-    /** A redeploy reads the repository of the service it replaces, so its backups are counted. */
     @Test
     fun `backups are shown while the first rollout is still running`() {
         val response =
@@ -127,10 +115,6 @@ class PostgresqlBackupsResponseTest {
         response.backupCount shouldBe 1
     }
 
-    /**
-     * The backups themselves are their own page, because a repository holds one per hour of the
-     * window. Newest first, which is the order a reader of a list of backups looks in.
-     */
     @Test
     fun `the page of backups is newest first`() {
         val stanza =
@@ -148,11 +132,6 @@ class PostgresqlBackupsResponseTest {
             listOf("20260903-020000F", "20260902-020000F", "20260901-020000F")
     }
 
-    /**
-     * The window is what the service asks for, so it is stated whatever the repository says. A
-     * reader that is told the backups could not be read still has to be told what is meant to be
-     * kept.
-     */
     @Test
     fun `every outcome carries the configured recovery window`() {
         val outcomes =

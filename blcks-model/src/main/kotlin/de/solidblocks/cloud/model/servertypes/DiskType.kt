@@ -1,9 +1,5 @@
 package de.solidblocks.cloud.model.servertypes
 
-/**
- * Disk technology backing a server type. Persisted as its lowercase [literal]
- * (`ssd`, `nvme`) in the `server_types.disk_type` column.
- */
 enum class DiskType {
     SSD,
     NVME,

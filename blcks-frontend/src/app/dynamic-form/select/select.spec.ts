@@ -15,7 +15,6 @@ describe('Select', () => {
       { label: 'PostgreSQL 15', name: '15' },
     ]);
 
-    // a control value set before the first render (the editor case) must still be selected
     fixture.componentInstance.writeValue('16');
     fixture.detectChanges();
 

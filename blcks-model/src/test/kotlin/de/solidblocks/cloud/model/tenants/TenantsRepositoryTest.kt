@@ -48,8 +48,6 @@ class TenantsRepositoryTest
             repository.get(TenantName(name), adminPermissions())?.id shouldBe created.id
         }
 
-        // the log store's account, which a resource id cannot stand in for: never 0, the
-        // root tenant the platform's own writers use, and never the same for two tenants
         @Test
         fun `create assigns every tenant its own logs account`() {
             val first = repository.create(randomName("tenant"), adminPermissions())
@@ -230,7 +228,6 @@ class TenantsRepositoryTest
         fun `the status join surfaces the latest row even when timestamps tie`() {
             val tenant = repository.create(randomName("tenant"), adminPermissions())
 
-            // Written in the same tick; the UUIDv7 id tie-breaks by insertion order.
             entityStatusRepository.updateStatus(tenant.id, TenantStatus.pending)
             entityStatusRepository.updateStatus(tenant.id, TenantStatus.idle)
 
@@ -282,7 +279,6 @@ class TenantsRepositoryTest
             repository.get(tenant.id, adminPermissions())!!.deletionRequested.shouldBeNull()
         }
 
-        // The wipe is what markDeleted records, so it takes only a tenant that was asked for.
         @Test
         fun `markDeleted takes only a requested tenant, and takes it once`() {
             val tenant = repository.create(randomName("tenant"), adminPermissions())
@@ -298,7 +294,6 @@ class TenantsRepositoryTest
                 it.isActive shouldBe false
             }
 
-            // a wiped tenant is only waiting for its purge; a second request has nothing to ask for
             repository.requestDeletion(tenant.id, adminPermissions()) shouldBe TenantDeletionResult.NotActive
         }
 

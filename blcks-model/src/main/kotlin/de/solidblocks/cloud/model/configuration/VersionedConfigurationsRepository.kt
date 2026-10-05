@@ -14,16 +14,6 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 
-/**
- * Storage for an entity's versioned configuration documents: one table per owning entity kind, each
- * row a full jsonb document at a version. The subclass binds its table and columns (see
- * `ServiceConfigurationsRepository`), so a second owner is a constructor call away. One table per
- * owner makes the owner column a real foreign key and `(owner, version)` a referencable primary
- * key, which the generic `configuration_values` store this replaced could not offer.
- *
- * Storage only: version allocation belongs to the owner's row, whose row lock serializes concurrent
- * writers, so there is no counter here and [write] takes the version it is handed.
- */
 abstract class VersionedConfigurationsRepository<R : Record, ID : EntityId>(
     protected val dsl: DSLContext,
     private val table: Table<R>,
@@ -55,10 +45,6 @@ abstract class VersionedConfigurationsRepository<R : Record, ID : EntityId>(
             ).execute()
     }
 
-    /**
-     * The document at [version], or the newest one when it is null. Exact match: every version
-     * writes a full document, so there is no "as of" walk to older versions.
-     */
     open fun read(
         id: ID,
         version: Int? = null,
@@ -78,7 +64,6 @@ abstract class VersionedConfigurationsRepository<R : Record, ID : EntityId>(
         return element.toPlainValue() as Map<String, Any>
     }
 
-    /** The stored versions of [id], oldest first. */
     open fun listVersions(id: ID): List<Version> =
         dsl
             .selectFrom(table)
@@ -87,13 +72,6 @@ abstract class VersionedConfigurationsRepository<R : Record, ID : EntityId>(
             .fetch()
             .map { Version(it.get(versionField)!!, it.get(created)!!.toInstant()) }
 
-    /**
-     * One page of the stored versions of [id], newest first, which is what a reader of a history
-     * wants: the newest version is the configuration the service has now.
-     *
-     * The version number is unique within one owner, so ordering by it alone is already total and
-     * a page reads the same twice.
-     */
     open fun pageVersions(
         id: ID,
         page: Int,

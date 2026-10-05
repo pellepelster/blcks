@@ -40,7 +40,6 @@ class ConnectDevicesRepositoryTest
             val tenant = modelTestbed.tenantFixture().tenant
 
             val first = repository.ensure(tenant.id, "laptop", KEY_ONE, adminPermissions())
-            // a second connect from the same machine, even proposing another name
             val second = repository.ensure(tenant.id, "renamed", KEY_ONE, adminPermissions())
 
             second.id shouldBe first.id
@@ -63,7 +62,6 @@ class ConnectDevicesRepositoryTest
         fun `ensure numbers a name another device already has, rather than failing`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
 
-            // two people, two laptops, one hostname - which must not stop either from connecting
             repository.ensure(tenant.id, "laptop", KEY_ONE, adminPermissions())
             val second = repository.ensure(tenant.id, "laptop", KEY_TWO, adminPermissions())
 
@@ -93,7 +91,6 @@ class ConnectDevicesRepositoryTest
 
             repository.list(first.id, adminPermissions()) shouldHaveSize 1
             repository.list(second.id, adminPermissions()) shouldHaveSize 1
-            // each allocates from its own range, so both start at the beginning
             repository.list(first.id, adminPermissions()).single().address shouldBe "10.190.0.2"
             repository.list(second.id, adminPermissions()).single().address shouldBe "10.190.0.2"
         }
@@ -154,8 +151,6 @@ class ConnectDevicesRepositoryTest
         }
 
         companion object {
-            // Real base64 curve25519 keys; nothing here checks them, but a device's key is what
-            // the peer list carries and a test holding rubbish would read as if it did not matter.
             private const val KEY_ONE = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
 
             private const val KEY_TWO = "TrMvSoP4jYQlY6RIzBgbssQqY3vxI2Pi+y71lOWWXX0="

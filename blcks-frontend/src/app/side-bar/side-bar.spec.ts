@@ -9,8 +9,6 @@ import { HelpContext } from '../help/help-context';
 import { WhoamiControllerService, WhoamiResponse } from '../api';
 
 describe('SideBar', () => {
-  // a click on a nav link navigates; with no route to match, the navigation fails after the test
-  // ended and reaches a destroyed injector
   const routes = [{ path: '**', children: [] }];
 
   function configure(authenticated: boolean, whoami: WhoamiResponse) {
@@ -46,7 +44,6 @@ describe('SideBar', () => {
     expect(el.textContent).toContain('Environments');
     expect(el.textContent).toContain('Deployments');
     expect(el.textContent).toContain('Servers');
-    // the machines list is a top level item, not one of the service types
     const servers = el.querySelector('a[href="/servers"]');
     expect(servers?.textContent).toContain('Servers');
     expect(servers?.classList.contains('nav-sub-item')).toBe(false);
@@ -58,7 +55,6 @@ describe('SideBar', () => {
 
     const services = el.querySelector('a[href="/services"]');
     expect(services?.textContent).toContain('Services');
-    // the parent is a top level item, the types below it are not
     expect(services?.classList.contains('nav-sub-item')).toBe(false);
     for (const type of ['/services/pages', '/services/java-spring']) {
       expect(el.querySelector(`a[href="${type}"]`)?.classList.contains('nav-sub-item')).toBe(true);
@@ -78,8 +74,6 @@ describe('SideBar', () => {
     expect(el.querySelector('.logout')).not.toBeNull();
   });
 
-  // the logout button is the only one there is, and whoami is not what decides whether the
-  // session exists - a 500 from it must not strand a signed-in user in the console
   it('keeps the navigation and log out when whoami fails but the session stands', () => {
     TestBed.configureTestingModule({
       imports: [SideBar],
@@ -184,7 +178,6 @@ describe('SideBar', () => {
       fixture.detectChanges();
 
       el.querySelector<HTMLElement>('a[href="/domains"] .nav-text')!.click();
-      // let the navigation the click starts end inside the test
       await fixture.whenStable();
       fixture.detectChanges();
 

@@ -58,7 +58,6 @@ data class LoadBalancerCreateRequest(
     val labels: Map<String, String>? = null,
 )
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class LoadBalancerHealthStatus {
     healthy,
@@ -92,7 +91,6 @@ data class LoadBalancerTargetResponse(
     val targets: List<LoadBalancerTargetsResponse>? = null,
 )
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class LoadBalancerTargetType {
     server,
@@ -129,7 +127,6 @@ data class LoadBalancerLabelSelectorResponse(
     val selector: String,
 )
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class LoadBalancerProtocol {
     http,
@@ -190,7 +187,6 @@ data class LoadBalancerDeleteServiceRequest(
     @SerialName("listen_port") val listenPort: Int,
 )
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class LoadBalancerAlgorithmType {
     round_robin,

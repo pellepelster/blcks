@@ -13,8 +13,6 @@ import { LoginVerifyEmailComponent } from './pages/login-verify-email.component'
 import { TemplateComponent } from './Template.component';
 
 export const classes = {} satisfies Partial<Record<ClassKey, string>>;
-// We ship our own Bootstrap styling and a custom template, so the built-in
-// Keycloak/PatternFly stylesheets must not be loaded.
 export const doUseDefaultCss = false;
 export const doMakeUserConfirmPassword = true;
 

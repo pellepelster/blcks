@@ -3,10 +3,6 @@ import { Component } from '@angular/core';
 import { ErrorMessageResponse } from '../api';
 import { Input } from '../dynamic-form';
 
-/**
- * Visual story page for the {@link Input} component, exercised by the Playwright
- * spec. Renders the input both without and with a backend validation error.
- */
 @Component({
   selector: 'blcks-input-stories',
   imports: [Input],

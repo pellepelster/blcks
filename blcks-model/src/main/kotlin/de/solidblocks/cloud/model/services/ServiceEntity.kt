@@ -25,11 +25,9 @@ data class ServiceEntity(
     val health: HealthEntity,
     val status: StatusEntity<ServiceStatus>,
     val type: String,
-    /** The newest configuration version; a service is born at 0, and each saved update bumps it. */
     val version: Int,
     val created: Instant,
     val updated: Instant?,
-    /** When the service was soft-deleted; null for a current one. Set only on a `showDeleted` read. */
     val deleted: Instant?,
     val resourceGroup: ResourceGroupEntityReference,
 ) : NamedResourceEntity<ServiceId, ServiceResourceId, ServiceName>,

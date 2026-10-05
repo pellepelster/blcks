@@ -6,13 +6,6 @@ import { EnvironmentEntityValue } from '../../dynamic-form';
 import { ServiceEditor } from '../../services/service-editor/service-editor';
 import { ServiceLoader, ServiceSaver } from '../../services/editable-service';
 
-/**
- * Editor for services of type `pages`: hosts the generic {@link ServiceEditor}
- * scoped to the type, reading and saving through the pages endpoints so the
- * response can carry pages-specific attributes. The typed domain references are
- * flattened to `{entity, environment}` id pairs - the value the domains picker works
- * on, and what the update posts back as its explicit `domains` attribute.
- */
 @Component({
   selector: 'blcks-page-editor',
   imports: [ServiceEditor],

@@ -30,14 +30,6 @@ import org.springframework.test.context.DynamicPropertySource
 import java.net.Socket
 import java.util.UUID
 
-/**
- * The upload endpoint over http, with the real multipart resolution: a too large upload must be
- * refused from its headers, before the client sends the body (issue #302).
- *
- * The multipart ceiling is raised above the java-spring jar limit. Tomcat refuses a request past
- * the ceiling from its `Content-Length` by itself, so with an equal ceiling the test cannot show
- * that the artifact option's limit is applied early.
- */
 @SpringBootTest(
     classes = [BackendServiceTestConfiguration::class],
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -73,7 +65,6 @@ class ArtifactUploadHttpTest
             private const val SOCKET_TIMEOUT_MILLIS = 10_000
         }
 
-        /** The bearer token of a new tenant, and the upload path of a new java-spring service of it. */
         private fun upload(): Pair<String, String> {
             val subject = UUID.randomUUID().toString()
             val tenant = provisionTenant(tenantProvisioner, tenantService, subject = subject)
@@ -91,10 +82,6 @@ class ArtifactUploadHttpTest
                 .status shouldBe 201
         }
 
-        /**
-         * Only the headers are sent. The server can answer only if it does not wait for the body, so
-         * a server that spools the body first times out the socket read.
-         */
         @Test
         fun `an upload declared larger than the limit is refused before its body is sent`() {
             val (authorization, path) = upload()

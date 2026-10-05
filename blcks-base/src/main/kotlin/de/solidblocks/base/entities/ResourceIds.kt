@@ -45,11 +45,6 @@ class DeploymentResourceId(
     id: String,
 ) : EntityResourceId(id)
 
-/**
- * One deployment on one server, and what an ansible run is identified by once a deployment reaches
- * more than one server. The marker scope, the events a run reports and the check for the run before
- * it are all per server, so a failure on one server is not a failure of the deployment.
- */
 class DeploymentInstanceResourceId(
     id: String,
 ) : EntityResourceId(id)
@@ -58,10 +53,6 @@ class ServerResourceId(
     id: String,
 ) : EntityResourceId(id)
 
-/**
- * One run of the provisioner. Unlike the others it names no stored entity: it is minted when a
- * provisioner is built and identifies everything that run reported.
- */
 class ProvisionerRunResourceId(
     id: String,
 ) : EntityResourceId(id)
@@ -78,7 +69,6 @@ class ArtifactResourceId(
     id: String,
 ) : EntityResourceId(id)
 
-/** Names one device in the wireguard peer list of every server its tenant has. */
 class ConnectDeviceResourceId(
     id: String,
 ) : EntityResourceId(id)

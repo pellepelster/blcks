@@ -15,7 +15,6 @@ export default meta;
 type Story = StoryObj<KcPageStory>;
 export const Default: Story = {};
 
-/** The finish-registration page from the email link: pending actions as a list. */
 export const RequiredActions: Story = {
     globals: {
         kcContext: {
@@ -29,7 +28,6 @@ export const RequiredActions: Story = {
     }
 };
 
-/** The confirmation shown after the registration email's actions are completed. */
 export const AccountUpdated: Story = {
     globals: {
         kcContext: {
@@ -42,7 +40,6 @@ export const AccountUpdated: Story = {
     }
 };
 
-/** Where `blcks-cli auth login` ends: keycloak reports the device sign-in through this page. */
 export const DeviceLoginSuccessful: Story = {
     globals: {
         kcContext: {
@@ -56,7 +53,6 @@ export const DeviceLoginSuccessful: Story = {
     }
 };
 
-/** Attacker markup in the message header and the message is sanitized. */
 export const MarkupInjection: Story = {
     globals: {
         kcContext: {

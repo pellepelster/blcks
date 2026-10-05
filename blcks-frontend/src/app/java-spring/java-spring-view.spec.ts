@@ -28,7 +28,6 @@ describe('java-spring service view', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
-        // mirrors the app's router setup: tab children inherit :id from the parent
         provideRouter(
           [{ path: 'services/java-spring', children: javaSpringRoutes }],
           withRouterConfig({ paramsInheritanceStrategy: 'always' }),
@@ -44,7 +43,6 @@ describe('java-spring service view', () => {
     id: '1',
     name: 'my-api',
     type: 'java-spring',
-    // runs on a machine of its own, and exports nothing
     capabilities: {
       requiresServer: true,
       supportsTakeout: false,
@@ -62,7 +60,6 @@ describe('java-spring service view', () => {
   const ONE_VERSION = [{ version: 0, timestamp: '2026-08-09T10:00:00Z' }];
 
   function flushCommon(harness: RouterTestingHarness, versions = ONE_VERSION): void {
-    // the shell reads the service once; the configuration tab renders that answer
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
       .flush(SERVICE);
@@ -85,7 +82,6 @@ describe('java-spring service view', () => {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/services/1/versions'))
       .flush(pageOf(versions));
-    // only then does the configuration tab ask for the editor definition it renders through
     harness.detectChanges();
     httpTesting
       .expectOne(
@@ -101,18 +97,14 @@ describe('java-spring service view', () => {
     harness.detectChanges();
 
     const el = harness.fixture.nativeElement as HTMLElement;
-    // the heading says what kind of thing this is and what it is called, like every entity view
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Java Spring service my-api');
     expect(el.querySelector('.page-subtitle')?.textContent).toContain('A service describes');
-    // the version is a detail, so the panel names it
     const panel = el.querySelector('blcks-entity-overview-panel')?.textContent ?? '';
     expect(panel).toContain('Version');
     expect(el.textContent).toContain('Created');
     expect(el.textContent).toContain('Updated');
-    // the health alone is green; a status with nothing to do is quiet
     expect(el.querySelectorAll('.status-text-running')).toHaveLength(1);
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('idle');
-    // what the service is set to run, and what it says while it runs
     const tabs = Array.from(el.querySelectorAll('.tab-nav .nav-link')).map((tab) =>
       tab.textContent?.trim(),
     );
@@ -137,11 +129,9 @@ describe('java-spring service view', () => {
     expect(el.querySelector('.page-actions a')?.getAttribute('href')).toBe(
       '/services/java-spring/1/edit',
     );
-    // the tab navigation carries tabs only
     expect(el.querySelectorAll('.tab-nav .btn')).toHaveLength(0);
   });
 
-  // deploying is an action on the service, so it sits beside the editor rather than in a tab
   it('offers the deploy action beside the edit button', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
@@ -166,7 +156,6 @@ describe('java-spring service view', () => {
     expect(hrefs).toEqual(['/services/java-spring/1/edit']);
   });
 
-  // one bar in the upper right holds every action: history, edit and deploy, in that order
   it('holds every action in the one header group', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1');
 
@@ -181,7 +170,6 @@ describe('java-spring service view', () => {
     expect(groups).toHaveLength(1);
     const labels = [...groups[0].querySelectorAll('.btn')].map((b) => b.textContent?.trim());
     expect(labels).toEqual(['←', 'Edit', 'Deploy...', 'Delete...']);
-    // nothing sits beside the group
     expect(el.querySelectorAll('.page-actions .btn')).toHaveLength(labels.length);
   });
 

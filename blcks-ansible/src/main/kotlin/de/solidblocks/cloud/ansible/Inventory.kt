@@ -54,8 +54,6 @@ class VarsScope {
         vars[this] = value
     }
 
-    // Without this overload a `Path` value silently resolves to the stdlib
-    // `kotlin.to`, producing a discarded Pair instead of an inventory var.
     infix fun String.to(value: Path) {
         vars[this] = value.absolutePathString()
     }

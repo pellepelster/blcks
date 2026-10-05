@@ -13,23 +13,11 @@ import de.solidblocks.ssh.SSHKeyUtils
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.Duration
 
-/**
- * A [DeploymentHealthContext] that reaches the deployment's machine over ssh, like
- * [de.solidblocks.cloud.controller.services.postgresqlstandalone.PostgresqlDump].
- *
- * The session opens at the first use and [close] releases it, so a manager that probes nothing
- * opens none. Anything that stops the machine being reached is a
- * [DeploymentUnreachableException], which the job records as `unknown` rather than blaming the
- * service.
- *
- * Internal: a service manager sees the interface, and a test gives it one of its own.
- */
 internal class SshDeploymentHealthContext(
     override val deployment: DeploymentEntity,
     override val configuration: Map<String, Any>,
     private val serverService: ServerService,
     private val deploymentSecretService: DeploymentSecretService,
-    /** The job's own [de.solidblocks.cloud.controller.jobs.BaseEntityJob.checkInterrupted]. */
     private val onCheckInterrupted: (String) -> Unit,
 ) : DeploymentHealthContext,
     AutoCloseable {
@@ -81,7 +69,6 @@ internal class SshDeploymentHealthContext(
         }
     }
 
-    /** Closing a session that is already gone is not a fault of the health check. */
     override fun close() {
         val open = client ?: return
         client = null

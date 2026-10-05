@@ -140,8 +140,6 @@ class HetznerFirewallProvisioner(
 
         val fw = lookup(resource.asLookup(), context) ?: return Error("error applying ${resource.logText()}")
 
-        // apply_to_resources adds a selector and keeps the old one, so a changed selector is
-        // removed first: otherwise the firewall keeps filtering the machines it no longer targets
         if (fw.appliedToLabels.isNotEmpty() && fw.appliedToLabels != resource.appliedToLabels) {
             val actions =
                 api.firewalls.removeFromResources(
@@ -151,8 +149,6 @@ class HetznerFirewallProvisioner(
             api.firewalls.waitForAction(actions)
         }
 
-        // skipped when already in place: hetzner answers FIREWALL_ALREADY_APPLIED, which the api
-        // client logs as an error on every apply
         if (resource.appliedToLabels.isNotEmpty() && fw.appliedToLabels != resource.appliedToLabels) {
             try {
                 api.firewalls.applyToResources(
@@ -181,8 +177,6 @@ class HetznerFirewallProvisioner(
     ): Boolean {
         val firewall = api.firewalls.get(lookup.name) ?: return false
 
-        // hetzner refuses to delete a firewall that is still applied (RESOURCE_IN_USE), so it is
-        // taken off every server and label selector first
         if (firewall.appliedTo.isNotEmpty()) {
             val actions =
                 api.firewalls.removeFromResources(

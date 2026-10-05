@@ -47,14 +47,6 @@ import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/**
- * End to end: a created page service is published with `hugo deploy` (installed by mise, see
- * mise.toml) through the S3 compatible API into the filesystem storage backend.
- *
- * Uses the production S3 wiring ([S3Configuration] with its security chain for `/s3`) and the
- * application's `PageBucketAccessCallback`, so the bucket naming and the per-page secrets are
- * exercised for real.
- */
 @Tag("integration")
 @Testcontainers
 @ActiveProfiles(TEST_PROFILE)
@@ -82,13 +74,10 @@ class PagesControllerIntegrationTest
         private val environmentService: de.solidblocks.cloud.backend.environment.EnvironmentService,
         private val deploymentService: DeploymentService,
     ) {
-        // the shared test configuration excludes the security auto configuration, so the
-        // S3 security chain needs the web security infrastructure enabled explicitly
         @TestConfiguration
         @EnableWebSecurity
         @Import(S3Configuration::class)
         class S3TestConfiguration {
-            // replaces the mocked CaddyManager of the shared test configuration
             @Bean
             fun caddyManager(): CaddyManager = CaddyManager("http://${caddy.host}:${caddy.getMappedPort(2019)}")
         }
@@ -106,7 +95,6 @@ class PagesControllerIntegrationTest
                     .directory(site.toFile())
                     .redirectErrorStream(true)
                     .apply {
-                        // override the AWS_* environment the build conventions inject
                         environment()["AWS_ACCESS_KEY_ID"] = credentials.accessKey
                         environment()["AWS_SECRET_ACCESS_KEY"] = credentials.secretKey
                         environment()["AWS_REGION"] = "local"
@@ -116,7 +104,6 @@ class PagesControllerIntegrationTest
             return process.exitValue() to output
         }
 
-        /** A minimal prebuilt hugo site deploying into [bucket] through the local S3 API. */
         private fun hugoSite(
             bucket: String,
             files: Map<String, String>,
@@ -166,7 +153,6 @@ class PagesControllerIntegrationTest
                 )
             page.type shouldBe "pages"
 
-            // upload bucket convention: <tenant name>-<environment name>-<page service name>
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             val bucket = "$tenantName-${environment.name.name}-${page.name.name}"
             val site =
@@ -178,15 +164,12 @@ class PagesControllerIntegrationTest
                     ),
                 )
 
-            // the keys the deploy signs with are minted by putting the page into the environment
             deploymentService.create(page.id, environment.id, null, ResourcePermissions.tenantPermissions(tenant.name))
             val credentials = pagesService.credentials(page.id, environment.id, adminPermissions())!!
 
             val (exitCode, output) = deploy(site, credentials)
             withClue(output) { exitCode shouldBe 0 }
 
-            // the deployed files were written to disk by the filesystem storage backend,
-            // below the page service's own id-keyed directory
             val pageData =
                 Path.of(
                     ModelConstants.pageDataDir(
@@ -199,18 +182,13 @@ class PagesControllerIntegrationTest
             Files.readString(pageData.resolve("index.html")) shouldBe "<h1>hello hugo</h1>"
             Files.readString(pageData.resolve("css/main.css")) shouldBe "body { color: green }"
 
-            // the page host serves an environment only once the page is rolled out there, which the
-            // deployment above did; creating one triggers no reconciliation of its own
             caddyProxyManager.reconcile()
 
-            // and they are served by caddy under <page>.<tenant>.<root-domain>, out of the
-            // directory the environment the page is deployed in writes to
             val pageHost = caddyProxyManager.pageHost(tenantName, page.name.name)
             rawHttpGet(caddy.host, caddy.getMappedPort(80), pageHost, "/") shouldContain "<h1>hello hugo</h1>"
             rawHttpGet(caddy.host, caddy.getMappedPort(80), pageHost, "/css/main.css") shouldContain "body { color: green }"
         }
 
-        /** Minimal HTTP/1.1 GET against caddy, so the `Host` header can be set freely. */
         @Test
         fun `deploying to a bucket without a matching page service is rejected`() {
             val site = hugoSite("unknown-tenant-unknown-page", mapOf("index.html" to "<h1>nope</h1>"))
@@ -219,18 +197,15 @@ class PagesControllerIntegrationTest
             val (exitCode, _) = deploy(site, PageCredentials("made-up-key", "made-up-secret"))
 
             exitCode shouldBe 1
-            // a bucket that resolves to no page service never reaches the filesystem
             storedPaths() shouldBe before
         }
 
-        /** Everything currently below the storage root, so a write shows up as a difference. */
         private fun storedPaths(): List<String> =
             Files.walk(s3Root).use { paths -> paths.map { s3Root.relativize(it).toString() }.sorted().toList() }
 
         companion object {
             private val s3Root: Path = Files.createTempDirectory("pages-s3")
 
-            // caddy serves the pages from the very directory the S3 backend writes to
             @Container
             @JvmStatic
             val caddy: GenericContainer<*> =

@@ -1,4 +1,3 @@
-/* Fill the scroll pane so the brand, the cards and the footer center in the viewport. */
 :host {
   position: relative;
   display: flex;
@@ -14,7 +13,6 @@
   right: 1.25rem;
 }
 
-/* The logo and the name (blcks-brand), with room to the cards below. */
 .landing-brand {
   padding: 24px 28px 2rem;
 }

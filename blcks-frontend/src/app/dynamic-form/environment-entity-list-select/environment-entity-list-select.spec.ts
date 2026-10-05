@@ -98,7 +98,6 @@ describe('EnvironmentEntityListSelect', () => {
     );
 
     const selects = el.querySelectorAll('select');
-    // the second row's entity picker: the placeholder plus the one domain still free
     expect(selects[2].querySelectorAll('option').length).toBe(2);
     expect(selects[2].textContent).not.toContain('example.com,');
   });
@@ -108,7 +107,6 @@ describe('EnvironmentEntityListSelect', () => {
 
     expect(el.textContent).toContain('No entries yet.');
 
-    // found by its label: every add-row button reads "+ Add" (FRONTEND.md)
     const add = Array.from(el.querySelectorAll('button')).find(
       (button) => button.textContent?.trim() === '+ Add',
     ) as HTMLButtonElement;

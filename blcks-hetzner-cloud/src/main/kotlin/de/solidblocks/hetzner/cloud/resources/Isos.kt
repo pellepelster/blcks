@@ -28,7 +28,6 @@ class IsoIncludeArchitectureWildcardFilter(
     include: Boolean,
 ) : IsoFilter("include_architecture_wildcard", include.toString())
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class IsoType {
     public,

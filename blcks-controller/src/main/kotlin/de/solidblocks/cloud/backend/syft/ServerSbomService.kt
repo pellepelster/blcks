@@ -11,26 +11,12 @@ import org.springframework.stereotype.Service
 import java.time.Instant
 import java.util.Locale
 
-/**
- * One package a server reported, with the server and the scan it was read from. The scan is per row
- * rather than per page, because a page can hold the packages of several servers.
- */
 data class SbomPackageEntry(
     val server: BaseServerEntity,
-    /** When the scan this package was read from was made, as the document itself says. */
     val reportCreated: Instant,
     val sbomPackage: SbomPackage,
 )
 
-/**
- * The packages the servers have installed, read out of the SBOMs they report.
- *
- * Only the newest report of each server is read; comparing older ones is what a diff is for.
- *
- * The search and the paging happen here rather than in the database, because a report is stored as
- * the whole document the server wrote (see `ServerSyftReportsRepository`) and there is no package
- * row to select from. [SbomSnapshotCache] pays the parsing once per report.
- */
 @Service
 class ServerSbomService(
     private val serverSyftReportsRepository: ServerSyftReportsRepository,
@@ -38,19 +24,6 @@ class ServerSbomService(
 ) {
     private val logger = KotlinLogging.logger {}
 
-    /**
-     * The packages of [servers], newest report of each, as one list a reader pages through.
-     *
-     * [search] keeps the packages whose name, version or package URL contain it, ignoring case and
-     * surrounding whitespace; blank or absent keeps everything. Only those three fields are
-     * matched, because they name a package.
-     *
-     * [page] is 0-based and [pageSize] is held to [MAX_PAGE_SIZE]. A page past the end is empty
-     * rather than an error.
-     *
-     * Ordered by package name, then version, then server name, so a package two servers have reads
-     * as two rows next to each other and a page holds the same rows twice.
-     */
     fun packages(
         servers: List<BaseServerEntity>,
         search: String? = null,
@@ -67,17 +40,9 @@ class ServerSbomService(
                 .filter { needle == null || it.sbomPackage.matches(needle) }
                 .sortedWith(ORDER)
 
-        // Cut in memory rather than in a query: an entry comes from a document parsed out of a
-        // blob, so there is nothing to offset until the whole match set exists.
         return Page.of(matching, resolvedPage, resolvedPageSize)
     }
 
-    /**
-     * What [server] last reported, or nothing where it never reported or the report does not parse.
-     *
-     * A document that does not parse is logged and left out rather than raised: it parsed once
-     * before it was stored, so one such row must not take the list away from every other server.
-     */
     private fun entries(server: BaseServerEntity): List<SbomPackageEntry> {
         val report = serverSyftReportsRepository.latest(server.id) ?: return emptyList()
 
@@ -92,7 +57,6 @@ class ServerSbomService(
         return snapshot.packages.map { SbomPackageEntry(server, report.reportCreated, it) }
     }
 
-    /** [needle] is already trimmed and lower case; see [packages]. */
     private fun SbomPackage.matches(needle: String) =
         name.contains(needle, ignoreCase = true) ||
             version?.contains(needle, ignoreCase = true) == true ||
@@ -101,11 +65,6 @@ class ServerSbomService(
     companion object {
         const val DEFAULT_PAGE = Paging.DEFAULT_PAGE
 
-        /**
-         * The largest page anybody gets, and what a caller that names no size is given. Every entry
-         * comes from a parsed document held in memory, so the cap keeps one request from asking for
-         * a server's whole package list.
-         */
         const val MAX_PAGE_SIZE = 25
 
         private val ORDER =

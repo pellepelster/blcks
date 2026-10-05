@@ -70,7 +70,6 @@ class ServicesRepositoryTest
 
             entityHealthRepository.updateStatus(other.id, HealthStatus.unhealthy)
 
-            // One timestamp for both rows, so only the time-ordered UUIDv7 id can order them.
             val timestamp = modelNow()
             listOf(HealthStatus.unhealthy, HealthStatus.healthy).forEach {
                 dsl
@@ -159,7 +158,6 @@ class ServicesRepositoryTest
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
         }
 
-        /** A deployment whose undeploy was requested is still active, but answers its own refusal. */
         @Test
         fun `markDeleted refuses a service whose deployment is being undeployed`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -173,7 +171,6 @@ class ServicesRepositoryTest
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
         }
 
-        /** The undeploy is complete when the machine is gone, not when the deployment says deleted. */
         @Test
         fun `markDeleted refuses a service while the machine of its deleted deployment is being destroyed`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -199,7 +196,6 @@ class ServicesRepositoryTest
             repository.markDeleted(fixture.service.id, adminPermissions()) shouldBe ServiceDeleteResult.ServerDeleting
         }
 
-        /** A link is what another service was configured with; the foreign key cannot see `deleted`. */
         @Test
         fun `markDeleted refuses a service another service links to`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -212,7 +208,6 @@ class ServicesRepositoryTest
             repository.get(fixture.service.id, adminPermissions()).shouldNotBeNull()
         }
 
-        /** A domain is the tenant's and merely served by the service, so it outlives it, unassigned. */
         @Test
         fun `markDeleted drops the domains the service served`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -321,7 +316,6 @@ class ServicesRepositoryTest
             repository.getConfiguration(service.id, adminPermissions()) shouldBe mapOf("foo" to "yolo")
         }
 
-        /** Exact match: every version stores a full document, so an unknown version is null. */
         @Test
         fun `getConfiguration returns null for a version that does not exist`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())

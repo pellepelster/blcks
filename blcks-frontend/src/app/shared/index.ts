@@ -1,7 +1,3 @@
-/**
- * Cross-cutting UI shells and helpers shared across features. Consumers import from
- * here; files inside the folder import their siblings by relative path.
- */
 export { SectionOutlet } from './section-outlet/section-outlet';
 export { ResourceListPage } from './resource-list/resource-list-page';
 export { ResourceListSection } from './resource-list/resource-list-section';
@@ -43,9 +39,6 @@ export {
 } from './paged-list/paged-list';
 export { saveBlob } from './download';
 export { formatMemory, formatDisk, formatCount, formatPercent, formatBytes } from './format';
-// Charts live behind their own entry point (./charts) and are deliberately NOT
-// re-exported here: this barrel is imported by eagerly reachable routes in every feature
-// area, and chart.js must stay inside the lazy chunks that actually use it.
 export { FailedImages } from './failed-images';
 export { ServerTypePicker, type ServerTypeOption } from './server-type-picker/server-type-picker';
 export {

@@ -2,25 +2,6 @@ import type { ConfigurationTexts } from './configuration-texts';
 import { help, type Glossary } from './help-text';
 import { plural } from './message-format';
 
-/**
- * The English catalog, and the source of truth for the message shape. Every other locale is
- * declared `: Messages`, so a missing or misspelled key there is a compile error.
- *
- * Keys are `<feature>.<component>.<role>`: the feature folder under `src/app`, plus one
- * cross-cutting `common` for the shared shells and vocabulary; the component; and the role the
- * string plays (`title`, `errorText`, `count`), never the English wording, so re-phrasing copy
- * renames no key. Reuse a key within a feature, never across features. Generic vocabulary belongs
- * under `common`.
- *
- * Messages hold words only. A decorative glyph (`+`, `×`, `←`, `→`) stays in the template.
- *
- * A counted message is wrapped in `plural()` and read with `Translations.plural()`, which picks the
- * CLDR category for the locale; never write `{count} things` as a bare string. A message with a
- * placeholder goes through `Translations.format()`, and the whole sentence stays in one message, so
- * a locale can put the placeholder where its grammar needs it.
- *
- * Do not add `as const`: it infers literal types and makes every string unassignable to `Messages`.
- */
 export const en = {
   common: {
     loading: 'Loading...',
@@ -38,7 +19,6 @@ export const en = {
     continue: 'Continue',
     refresh: 'Refresh',
     checking: 'Checking...',
-    /** A delete dialog: the action that opens it, its submit, and the submit while it runs. */
     deleteAction: 'Delete...',
     delete: 'Delete',
     deleting: 'Deleting...',
@@ -50,15 +30,9 @@ export const en = {
     column: {
       name: 'Name',
       status: 'Status',
-      /**
-       * What the provisioner is doing to the thing, which `statusValue` names: `idle` is a resource
-       * nothing is being done to. Every reading of an entity's own status is labelled with this;
-       * plain `status` is for the others, such as a takeout's.
-       */
       provisionerStatus: 'Provisioner status',
       health: 'Health',
       type: 'Type',
-      /** The type of the service a deployment rolls out; see the CLI's `service type`. */
       serviceType: 'Service type',
       value: 'Value',
       created: 'Created',
@@ -72,10 +46,6 @@ export const en = {
       time: 'Time',
       servedAt: 'Served at',
     },
-    /**
-     * The tab labels of the service, deployment, server and domain views. Which tabs a view carries
-     * is stated in its tab list, such as service-tabs.ts and deployment-tabs.ts.
-     */
     tab: {
       configuration: 'Configuration',
       publish: 'Publish',
@@ -87,14 +57,11 @@ export const en = {
       exports: 'Takeouts',
       activityLog: 'Activity log',
     },
-    /** The endpoints tab of every service type. */
     endpoints: {
       errorText: 'Could not load the endpoints.',
     },
-    /** Heading of the per-environment rollup on a service's overview panel. */
     deployedIn: 'Deployed in',
     notDeployed: 'Not deployed anywhere yet.',
-    /** A tab of a service or deployment whose service runs in no environment yet. */
     notDeployedAnywhere: 'Not deployed anywhere yet. Deploy it into an environment first.',
     pagination: {
       label: 'Pagination',
@@ -108,7 +75,6 @@ export const en = {
       tooLong: 'Must be at most {max} characters.',
       tooSmall: 'Must be at least {min}.',
       tooLarge: 'Must be at most {max}.',
-      /** The maintenance window rules, see timeWindowValidator and recurrenceValidator. */
       windowIncomplete: 'Enter a start and an end time.',
       windowEmpty: 'The end must differ from the start.',
       windowStep: 'Start and end must be multiples of {step} minutes.',
@@ -117,14 +83,12 @@ export const en = {
       weekdaysRequired: 'Select at least one day.',
       monthDayRequired: 'Select the week and the day.',
     },
-    /** The time window control (blcks-time-window-select). All times are UTC. */
     timeWindow: {
       start: 'Start (UTC)',
       end: 'End (UTC)',
       local: 'In your time zone: {start} – {end}',
       limits: 'Between {min} and {max}, in steps of {step} minutes.',
     },
-    /** The recurrence control (blcks-recurrence-select). */
     recurrence: {
       kind: {
         daily: 'Daily',
@@ -142,55 +106,37 @@ export const en = {
         LAST: 'Last',
       },
     },
-    /** The copy action beside a value; {label} names the value ("the password"). */
     copyButton: {
       copy: 'Copy',
       copied: 'Copied',
-      /** Where the clipboard api is unavailable, the button selects the text instead. */
       select: 'Select',
       copyLabel: 'Copy {label}',
       selectLabel: 'Select {label}',
     },
-    /** The reveal action beside a secret; {label} names the secret ("the password"). */
     secret: {
       show: 'Show',
       hide: 'Hide',
       showLabel: 'Show {label}',
       hideLabel: 'Hide {label}',
     },
-    // Server-sent status and health values, rendered through the status/health label
-    // pipes. English is deliberately identity - the wire values already read as
-    // English words. An unmapped value falls through to the raw string.
     statusValue: {
       ok: 'ok',
       idle: 'idle',
       working: 'working',
       pending: 'pending',
-      // Only a deployment reads `waiting`, and the entity it waits for is always its server, so
-      // the label can name it. An entity that waits for something else needs its own value.
       waiting: 'waiting for server',
       error: 'error',
       unknown: 'unknown',
-      // A domain that is not verified yet, by what its verification record says. The same two
-      // words as `healthValue`, which says the same thing about one dns record of the verify tab.
       missing: 'missing',
       mismatch: 'mismatch',
-      // takeout statuses
       created: 'queued',
       running: 'running',
       finished: 'finished',
       failed: 'failed',
       expired: 'expired',
     },
-    /**
-     * What a service type is called where a reader sees it, keyed by the type, which stays the
-     * canonical term in urls, routes and configuration. The navigation uses the same words.
-     */
-    /** A count of virtual cpus, as a server type offers them. */
     vcpus: plural({ one: '{count} vCPU', other: '{count} vCPUs' }),
-    /** The heading of a service view and of its older versions; see `serviceTitle`. */
     serviceTitle: '{type} service {name}',
-    /** The heading of a type's own list; see `serviceListTitle`. */
     serviceListTitle: '{type} services',
     serviceType: {
       'java-spring': 'Java Spring',
@@ -199,7 +145,6 @@ export const en = {
       'keycloak-standalone': 'Keycloak',
       pages: 'Pages',
     },
-    /** The name a reader knows a provider by; the keys are the backend's `PROVIDER_TYPE`. */
     providerType: {
       'hetzner-cloud': 'Hetzner Cloud',
       aws: 'AWS',
@@ -207,34 +152,25 @@ export const en = {
     },
     healthValue: {
       healthy: 'healthy',
-      /** The type takes no readings at all; the backend sends this, see `reportedHealth`. */
       not_checked: 'not checked',
       unhealthy: 'unhealthy',
       unknown: 'unknown',
-      // per-DNS-record health on the domain verify tab; lowercase like every other value here,
-      // and unlike the keys, which are what the backend sends
       OK: 'ok',
       MISSING: 'missing',
       MISMATCH: 'mismatch',
     },
-    /** The help drawer and the toggles that open it; see `help/help-context.ts`. */
     help: {
       title: 'Help',
-      /** The word of the link that opens the drawer from an empty state. */
       open: 'Help',
       openLabel: 'Open the help',
       closeLabel: 'Close the help',
-      /** Above the active tab's section in the drawer; {label} is the tab's name. */
       tabHeading: 'Tab: {label}',
       terms: 'Terms',
       none: 'This page has no help yet.',
-      /** The toggle beside a field's label; {label} is the field's name. */
       fieldOpenLabel: 'Explain {label}',
       fieldCloseLabel: 'Hide the explanation of {label}',
-      /** The keyboard shortcut, named in the drawer's footer. */
       shortcut: 'Press ? on any page to open or close the help.',
     },
-    /** The console's copy of the glossary; a help entry names the terms it uses. */
     glossary: {
       environment: {
         title: 'Environment',
@@ -302,7 +238,6 @@ export const en = {
     cli: 'CLI',
     tutorial: 'Tutorial',
     logout: 'Log out',
-    /** The toggle in the top bar, which only a narrow screen shows. */
     openLabel: 'Open the navigation',
     closeLabel: 'Close the navigation',
   },
@@ -314,39 +249,26 @@ export const en = {
     login: 'Log in',
     loginTitle: 'Welcome back',
     loginText: 'Log in if you already have an account.',
-    /** The product name beside the logo; a name, so both catalogs write it alike. */
     brand: 'Solidblocks',
-    /** The link to the imprint below the cards. */
     imprint: 'Imprint',
   },
   home: {
-    // Fallback only - the page is titled with `tenantTitle` once whoami answers.
     title: 'Account',
-    /** The heading once the tenant is known; `name` is the tenant name. */
     tenantTitle: 'Account {name}',
-    // Names the three things the page lists, in the order a reader meets them. The
-    // environment limit stays out of it: the backend owns it
-    // (`solidblocks.limits.environments-per-tenant`), and a number repeated here would drift
-    // from the enforced one.
     subtitle:
       'Start with a service you want to run. Create an environment, which is where it runs. A deployment then puts one version of that service into the environment and keeps it running.',
   },
   register: {
     title: 'Register',
     success: 'Registered {name} ({email}). Follow the link in the email to set your password.',
-    // The account is there; only the email is not. Says what to do about it rather than
-    // reading as a failure, because registering again would only find the name taken.
     mailPending:
       'Registered {name} ({email}), but the email with the link to finish your registration could not be sent. Ask for it again below.',
     noMail: 'No email? Ask for it again:',
     resend: 'Send the email again',
     resending: 'Sending...',
-    // Says nothing about whether the address is known here, which is what the endpoint answers.
     resent: 'The email to finish your registration is on its way.',
     resendFailed: 'The email could not be requested.',
     name: 'Name',
-    // The address itself is rendered next to this in the template, so that the code
-    // styling and the `<name>`/`<root_domain>` placeholders stay out of the catalogs.
     nameHint:
       'The name determines the address of all services that do not use one of your own domains:',
     email: 'Email',
@@ -368,16 +290,13 @@ export const en = {
         message: 'Message',
       },
     },
-    /** The three severities the backend records, see `ActivityLogSeverity`. */
     severity: {
       info: 'info',
       warning: 'warning',
       error: 'error',
     },
-    /** Head of the tab a service hosts; a rollout's entries are the service's too. */
     service: {
       subtitle: 'What changed on this service and on each of its deployments.',
-      /** The picker's first choice: the whole service, which is where a reader starts. */
       allEnvironments: 'all',
     },
     deployment: {
@@ -402,7 +321,6 @@ export const en = {
     title: 'Tutorial',
     errorText: 'Could not load the tutorial.',
   },
-  /** The imprint page; its text is a markdown file, see `imprint/imprint.ts`. */
   imprint: {
     title: 'Imprint',
     errorText: 'Could not load the imprint.',
@@ -411,21 +329,15 @@ export const en = {
   cli: {
     title: 'CLI',
     subtitle: 'The command line tool for Solidblocks.',
-    /** What the tool is for, before the reader decides to download it. */
     intro:
       'blcks-cli lets you work with Solidblocks on the command line. Download the binary for your local machine, install it, and log in with it.',
     archLabel: 'Architecture',
-    /** Names the tab bar that selects the operating system the instructions are for. */
     platformLabel: 'Operating system',
-    /** Above the download links; the commands below them are for the selected architecture. */
     downloadHint: 'Download the binary for your local machine:',
-    /** The link's aria-label; {file} is the file name ("blcks-cli-linux-amd64"). */
     downloadLabel: 'Download {file}',
     installHint: 'Then install it:',
-    /** Names the copied thing for the copy button ("Copy the install commands"). */
     copyInstall: 'the install commands',
     windowsPathHint: 'Add that directory to your PATH, then open a new terminal.',
-    /** The operating systems the CLI is built for, as a reader knows them. */
     platforms: {
       linux: 'Linux',
       macos: 'macOS',
@@ -468,7 +380,6 @@ export const en = {
       }),
     },
     view: {
-      /** The heading of the view: the kind and the name, see FRONTEND.md. */
       title: 'Environment {name}',
       subtitle:
         'An environment, with its own servers, backups, secrets and logs. Below you see what is deployed into it and the servers it runs on.',
@@ -511,14 +422,11 @@ export const en = {
         errorText: 'Could not load what runs in the environment.',
         emptyText:
           'Nothing runs in this environment yet. The first deployment of a service into it brings a server.',
-        /** The row of a machine that no service is deployed on. */
         noDeployments: 'Nothing deployed',
-        /** Heading of the group of services that run on no machine of the environment. */
         withoutServer: 'Without a server',
         withoutServerHint:
           'These services are served through Solidblocks and run on no server of their own.',
       },
-      /** The maintenance window tab; see EnvironmentMaintenanceWindowTab. */
       maintenanceWindow: {
         description:
           'When pending maintenance actions are executed, for example to reboot into a new kernel. All times are UTC.',
@@ -533,13 +441,11 @@ export const en = {
         endsNextDay: 'The window ends on the day after it starts.',
         next: 'Next window',
         yourTime: 'your time',
-        /** The window as one sentence; {time} is the `time` entry filled in. */
         schedule: {
           time: '{start} – {end} UTC',
           daily: 'Every day, {time}',
           weekly: 'Every {days}, {time}',
           monthly: 'On the {week} {day} of every month, {time}',
-          /** The ordinal inside the monthly sentence. */
           weeks: {
             FIRST: 'first',
             SECOND: 'second',
@@ -557,16 +463,13 @@ export const en = {
       intro:
         'This removes the service from the environment and destroys the server it runs on. The removal runs in the background and shows as deleting until it is done.',
       failed: 'Could not delete the deployment.',
-      /** The action bar's word for a deployment whose removal was asked for and runs. */
       deleting: 'deleting',
       deleted: 'deleted',
     },
     view: {
-      /** The heading of the view: the kind, the service and the environment. */
       title: 'Deployment of {service} in {environment}',
       subtitle:
         'One version of a service, running in one environment. This page shows how it is doing and which server it runs on.',
-      /** Names the action bar of the view, which holds buttons alone. */
       actions: 'Deployment actions',
       errorText: 'Could not load the deployment.',
       help: help({
@@ -583,7 +486,6 @@ export const en = {
           'health',
         ],
       }),
-      /** Help for every tab a deployment can carry; the labels are `common.tab`. */
       tabHelp: {
         publish: help({
           summary: 'How to publish content into the bucket of this environment.',
@@ -678,7 +580,6 @@ export const en = {
       noEnvironments: 'No environments available.',
       defaultEnvironment: 'default',
       selectServerType: 'Select a server type for the new server',
-      /** The first option of the picker, while no server type is chosen. */
       chooseServerType: 'Select a server type',
       noServerTypes: 'No server types available.',
       currentServer:
@@ -686,7 +587,6 @@ export const en = {
       noServerAssigned: 'This deployment runs without a server.',
       submit: 'Create deployment',
       failed: 'Could not create the deployment.',
-      /** What a step still needs, shown when Continue or Create is selected before it is done. */
       required: {
         service: 'Select a service to continue.',
         version: 'Select a version to continue.',
@@ -799,11 +699,9 @@ export const en = {
       errorText: 'Could not load the Java Spring service.',
     },
     endpoints: {
-      /** No public port, or a machine that has not reported its address yet. */
       noAddressText: 'No address yet. Make one port public on the configuration tab.',
     },
     version: {
-      /** The browser tab of an older version: the view title and the version, which tells two tabs apart. */
       pageTitle: '{title}, version {version}',
       subtitle: 'An older version of the service, with its configuration as it was saved.',
       actions: 'Version navigation',
@@ -827,21 +725,13 @@ export const en = {
     },
     backups: {
       errorText: 'Could not load the backups.',
-      /** No repository at all, which is not an empty repository. */
       notDeployed: 'This service is not deployed here, so there are no backups yet.',
       emptyText: 'No backups yet. The first one is taken shortly after the instance is deployed.',
-      /** The rollout is still running, so there is nothing on the machine to ask yet. */
       deploying:
         'This instance is still being deployed. Its first backup is taken at the end of the rollout.',
-      /** Generic on purpose: what pgbackrest said is in the controller log, not on this screen. */
       repositoryProblem: 'The backup repository of this instance cannot be read. Contact support.',
       running: 'a backup is running',
       failed: 'failed',
-      /**
-       * What the instance is asked to keep, which is not what it already holds: a repository
-       * reaches its window one weekly backup at a time, so a young instance lists less than this.
-       * Saying so here is what keeps a young repository from reading as a broken one.
-       */
       recoveryWindow: plural({
         one: 'Backups are kept for {count} day.',
         other: 'Backups are kept for {count} days.',
@@ -865,10 +755,8 @@ export const en = {
       copyPassword: 'the password',
       copyJdbc: 'the JDBC URL',
       way: { general: 'General' },
-      // a name is quoted the way the backend quotes one: 'orders', never "orders"
       describeGeneral: "Connect to database '{database}' as the superuser.",
       describeDatabase: "Connect to database '{database}' as the admin user.",
-      /** Deployed here, but the machine has not reported its address yet. */
       noHost: 'The server in this environment has not reported an address yet.',
     },
   },
@@ -884,10 +772,8 @@ export const en = {
       errorText: 'Could not load the page.',
     },
     endpoints: {
-      /** An environment the page is reachable in, but has not been rolled out to yet. */
       notDeployedText:
         'Nothing is deployed here yet, so the address answers with a maintenance page.',
-      /** An environment no name routes to: not the tenant's default, and no domain connected. */
       noAddressText:
         'No address yet. Connect a domain to this environment on the configuration tab.',
       emptyText: 'This Pages service has no environments.',
@@ -922,7 +808,6 @@ export const en = {
         emptyText: 'No client information for the selected period.',
         historyTitle: 'Clients over time',
         historyChartLabel: 'Requests per client family and time bucket',
-        // the chart stacks these families; the list below names the groups inside them
         family: {
           browser: 'Browsers',
           ai: 'AI crawlers',
@@ -933,8 +818,6 @@ export const en = {
           scanner: 'Scanners and probes',
           other: 'Unrecognized',
         },
-        // proper nouns stay as they are in both catalogs; only the descriptive
-        // buckets are worth translating
         group: {
           anthropic: 'Anthropic',
           openai: 'OpenAI',
@@ -965,10 +848,8 @@ export const en = {
       commandHint: "Then publish with the page's publish credentials:",
       copyTarget: 'the deployment target',
       copyCommand: 'the deploy command',
-      /** Names the secret key for the show and hide actions of the deploy command. */
       secretKey: 'the secret key',
       credentialsErrorText: 'Could not load the publish credentials.',
-      /** The credentials come with the first deployment into the environment, so there are none before. */
       notDeployed:
         'Deploy the page into this environment first. The publish credentials are created with the first deployment.',
     },
@@ -1055,15 +936,12 @@ export const en = {
         rebootRequired: 'The server has pending updates that require a reboot.',
         currentKernel: 'Current kernel',
         expectedKernel: 'Expected kernel',
-        /** The trigger shows for a server that needs a restart in an environment without a window. */
         trigger: 'Trigger maintenance',
         triggering: 'Requesting...',
         triggered: 'Restart requested. Solidblocks checks the server again and then restarts it.',
         triggerFailed: 'Could not request the restart.',
         restarting: 'The server is being restarted.',
-        /** Follows the reboot message, then the next window of the environment. */
         rebootInWindow: 'It will be rebooted in the next maintenance window:',
-        /** Follows the reboot message without a window; the link opens the environment's window tab. */
         noWindowBefore: 'No maintenance window is defined, define one at',
         noWindowLink: "the environment's maintenance window",
         noWindowAfter: 'or trigger the reboot manually.',
@@ -1096,12 +974,10 @@ export const en = {
         errorText: 'Could not load the devices.',
         emptyText:
           'No devices yet. The first "blcks-cli connect" enrolls the local machine it runs on as a device.',
-        /** The row's action. The ellipsis says a confirmation follows. */
         remove: 'Remove...',
         removeTitle: 'Remove {device}',
         removeIntro:
           'This removes the device from your account. It can no longer connect to your services once each server has been updated.',
-        /** What a refused removal says when the response carries no message of its own. */
         removeFailed: 'Could not remove the device.',
         column: {
           device: 'Device',
@@ -1130,14 +1006,8 @@ export const en = {
       validateFailed: 'Could not validate the step.',
       failed: 'Could not create the service.',
     },
-    /**
-     * Texts of the service configuration the controller serves, by type - see
-     * {@link ConfigurationTexts}. English is what the controller sends, so this map is empty:
-     * a locale states only what differs.
-     */
     configuration: {} as ConfigurationTexts,
     editor: {
-      /** The browser tab of the editor; {name} is the service. */
       pageTitle: 'Edit {name}',
       back: 'Back to overview',
       failed: 'Could not update the service.',
@@ -1146,7 +1016,6 @@ export const en = {
       action: 'Create takeout',
       description:
         'Take the data out as a zip archive. Preparing one takes a while; the archive is deleted after a few days.',
-      /** Header of the environment menu the button opens: what the export is taken of. */
       fromEnvironment: 'From environment',
       pendingHint: 'A takeout is already running.',
       errorText: 'Could not load the takeouts.',
@@ -1165,10 +1034,6 @@ export const en = {
     },
     metrics: {
       window: 'Window',
-      /**
-       * The windows a metrics tab offers, by the key the metrics config names them with. The
-       * config carries a label of its own, which is what a key that is not here falls back to.
-       */
       windows: {
         '15m': '15 minutes',
         '1h': '1 hour',
@@ -1180,11 +1045,8 @@ export const en = {
       },
       errorText: 'Could not load the metrics.',
       noReadings: 'This server has reported no metrics yet.',
-      /** The rollouts made inside the window: a line across every chart. */
       markers: {
-        /** Caption of the line on the chart. */
         label: 'v{version}',
-        /** A tooltip line of the bucket the rollout landed in. */
         tooltip: 'Deployed v{version} at {time}',
       },
       line: {
@@ -1199,7 +1061,6 @@ export const en = {
     },
     deploy: {
       action: 'Deploy...',
-      /** Header of the environment menu the button opens: where the deployment goes. */
       toEnvironment: 'To environment',
       title: 'Deploy {service} to {environment}',
       intro: 'This deploys version {version}, which is what the environment runs afterwards.',
@@ -1207,7 +1068,6 @@ export const en = {
       emptyText: 'There are no environments to deploy into.',
       upToDate: 'up to date',
       first: 'first deployment',
-      /** The environment's rollout is being undeployed; nothing can be deployed there yet. */
       deleting: 'deleting',
       serverTypesError: 'Could not load the server types.',
       serverTypeHint: 'The service has never run here, so this deployment brings its server.',
@@ -1220,16 +1080,12 @@ export const en = {
     },
     rotateSecrets: {
       action: 'Rotate secrets...',
-      /** Header of the environment menu the button opens: where the secrets belong. */
       inEnvironment: 'In environment',
-      /** What the menu says when the environments behind it could not be read. */
       errorText: 'Could not load the environments.',
       title: 'Rotate the secrets of {service} in {environment}',
       intro: 'This regenerates every secret the service keeps in this environment.',
-      /** What a type whose secrets live on its machine costs; the rotation reaches it on the next deployment. */
       warningOnDeploy:
         'Anything that connects with the current credentials keeps working until you deploy the new version.',
-      /** What a page costs: its credentials publish through Solidblocks itself, so the old ones stop at once. */
       warningImmediate:
         'The current publish credentials stop working immediately. Update the deployment target in your site configuration before you publish again.',
       neverDeployed: 'never deployed here',
@@ -1266,7 +1122,6 @@ export const en = {
         ],
         terms: ['service', 'serviceType', 'deployment', 'environment', 'link'],
       }),
-      /** Help for every tab of every type's view, by the tab's path as registered in service-tabs.ts. */
       tabHelp: {
         configuration: help({
           summary: 'The configuration of the version this page shows, as it was saved.',
@@ -1337,38 +1192,23 @@ export const en = {
       },
       artifact: {
         sha256: 'SHA-256',
-        /** The generations could not be listed, so the file and its checksum read `-`. */
         errorText: 'Could not load the uploaded files, so the file and its checksum are not shown.',
       },
       link: {
         unknownService: 'unknown service',
-        /** The targets or their variables could not be read, so the link rows say neither. */
         errorText:
           'Could not load the linked services, so their names and variables are not shown.',
       },
     },
   },
   dynamicForm: {
-    // The title comes from the server, so it is filled in rather than concatenated -
-    // German puts the verb after it ("… hinzufügen").
     addItem: 'Add {title}',
     noEntries: 'No entries yet.',
-    /**
-     * A control the frontend has no implementation for. The reader can do nothing about it, thus
-     * the text says only that, and the type goes to `console.error` for whoever can.
-     */
     noCustomControl: 'This field cannot be shown.',
-    /** On an item card whose fields do not pass; the form cannot be saved while it stands. */
     invalidItem: 'Incomplete – remove it or add it again.',
-    /** Beside a disabled add button: the list holds as many items as the server takes. */
     atMaxItems: 'No more than {count} can be added.',
-    /**
-     * The list holds fewer items than the server takes. Shown rather than blocking the delete
-     * button: with a maximum of one item, an item can only be replaced by removing it first.
-     */
     belowMinItems: 'At least {count} must be in the list before this can be saved.',
     removeEntry: 'Remove entry',
-    /** An upload or link field on a service that is not created yet: it needs the service's id. */
     needsService: 'Available once the service has been created.',
     artifact: {
       empty: 'Nothing uploaded yet.',
@@ -1376,17 +1216,11 @@ export const en = {
       upload: 'Upload a file',
       uploading: 'Uploading...',
       uploadFailed: 'Could not upload the file.',
-      /**
-       * Names one upload in the list of them. It counts uploads, not the configuration versions
-       * of the service, thus it does not say "version": the two would read alike and mean
-       * different things.
-       */
       generation: 'Upload {generation}',
       tooLarge: 'The file is larger than {size}.',
       wrongType: 'Only these file types can be uploaded: {accept}.',
     },
     entityList: {
-      /** As `noCustomControl`: the entity kind goes to `console.error`, not to the reader. */
       noSource: 'This list cannot be shown.',
       loadFailed: 'Could not load the entries for {label}.',
     },
@@ -1395,9 +1229,7 @@ export const en = {
       pickEnvironment: 'Select an environment...',
       loadFailed: 'Could not load the entries.',
     },
-    /** The typed key and value editor. */
     typedKeyValue: {
-      /** Beside a disabled Add: every key the option offers has a row. */
       allKeysUsed: 'Every key is set already.',
     },
     serviceLink: {
@@ -1412,11 +1244,8 @@ export const en = {
       groupsFailed: 'Could not load the variables of this service.',
       secret: 'secret',
       confirm: 'Link',
-      /** Beside a disabled Add link: no service of a type this option links to exists yet. */
       noneToLink: 'There is no {types} service to link yet. Create one first.',
-      /** Beside a disabled Add link: every service that can be linked is linked already. */
       allLinked: 'Every service that can be linked is linked already.',
-      /** Shown when Link is selected before the choice is complete. */
       required: 'Select a service and at least one variable group.',
     },
   },

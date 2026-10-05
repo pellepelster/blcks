@@ -12,11 +12,6 @@ data class WaitConfig(
     val wait: Duration = 5.seconds,
 )
 
-/**
- * Retries [callback] until it succeeds, and answers its last attempt either way. A cluster that
- * was only just installed refuses connections for as long as it takes to start, and that is not
- * a failure of the resource being applied - so the first error is not the answer.
- */
 suspend fun <T> WaitConfig.waitForResult(
     logWaitCallback: (() -> Unit)? = null,
     callback: suspend () -> Result<T>,

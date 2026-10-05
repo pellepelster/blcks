@@ -60,8 +60,6 @@ describe('EnvironmentAdd', () => {
     expect(navigate).toHaveBeenCalledWith(['/environments', '1']);
   });
 
-  // the tenant's limit is only known to the backend, so a full tenant walks into the form and
-  // learns it here; the error names no field, so it belongs above the form, not under the name
   it('shows the refused create above the form when the limit is reached', () => {
     const fixture = render();
     setName(fixture, 'staging');

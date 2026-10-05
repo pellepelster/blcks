@@ -3,7 +3,6 @@
 
   <p class="text-muted">{{ t().cli.intro }}</p>
 
-  <!-- one operating system at a time; the page opens on the reader's own, see detectPlatform -->
   <nav
     class="nav nav-underline tab-nav mb-3"
     role="tablist"
@@ -36,7 +35,6 @@
     [attr.aria-labelledby]="'cli-tab-' + selected.id"
   >
     <div class="card-body">
-      <!-- the architecture holds across the tabs: it is the reader's machine, not the tab's -->
       <div class="d-flex align-items-center gap-2 mb-3">
         <span class="form-label mb-0">{{ t().cli.archLabel }}</span>
         <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().cli.archLabel">
@@ -57,7 +55,6 @@
 
       <p class="text-muted mb-2">{{ t().cli.downloadHint }}</p>
 
-      <!-- one binary, the architecture switch above moves it and the commands together -->
       <div class="mb-3">
         <a
           class="btn btn-sm btn-outline-secondary font-mono"

@@ -63,7 +63,6 @@ class ResourcePermissionTest {
 
     @Test
     fun `rejects a wildcard tenant combined with a concrete child`() {
-        // Child names are only unique within a tenant, so these would otherwise match across tenants.
         shouldThrow<RuntimeException> { ResourcePermission.parse("srn:*:*:group:*:*") }
         shouldThrow<RuntimeException> { ResourcePermission.parse("srn:*:*:*:prod:*") }
         shouldThrow<RuntimeException> { ResourcePermission.parse("srn:*:*:group:prod:*") }
@@ -83,7 +82,6 @@ class ResourcePermissionTest {
 
     @Test
     fun `allows a wildcard service combined with concrete children`() {
-        // The service segment is an orthogonal namespace, not a parent of the tenant hierarchy.
         val permission = ResourcePermission.parse("srn:*:acme:group:prod:db1")
 
         permission.service.wildcard shouldBe true

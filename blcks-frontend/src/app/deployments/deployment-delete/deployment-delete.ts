@@ -6,20 +6,10 @@ import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { Modal } from '../../shared';
 
-/**
- * The "Delete..." action of a deployment view, one button of the view's action bar. The ellipsis is
- * meant: the button opens a confirmation that says what is about to go, and asks for nothing until
- * the reader confirms.
- *
- * Confirming records the request, and the deployment's reconcile loop does the removal while the
- * view shows work in progress. The backend answers the row with the request recorded, and
- * [requested] hands it to the host, so the view reads what was written.
- */
 @Component({
   selector: 'blcks-deployment-delete',
   imports: [Modal, FormErrors],
   templateUrl: './deployment-delete.html',
-  // the dialog is `position: fixed` and leaves the action bar's flex box
   host: { class: 'btn-group' },
 })
 export class DeploymentDelete {
@@ -28,7 +18,6 @@ export class DeploymentDelete {
 
   readonly deployment = input.required<DeploymentResponse>();
 
-  /** The deployment as the backend answered it, with the request recorded. */
   readonly requested = output<DeploymentResponse>();
 
   private readonly deployments = inject(DeploymentsControllerService);

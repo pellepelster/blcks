@@ -45,7 +45,6 @@ class AnsibleRolesProvisionerIntegrationTest {
     fun `applies postgres role to a provisioned vm`() {
         runBlocking {
             val sshKey = SSHKeyUtils.ED25519.generate().toPem()
-            // the identity the domain is given at creation and every run to it pins
             val sshHostKey = SSHKeyUtils.ED25519.generate().toPem()
             val serverId = ServerId(UUID.randomUUID())
 
@@ -61,8 +60,6 @@ class AnsibleRolesProvisionerIntegrationTest {
                     disk = 4,
                 )
 
-            // one context for both: the diff reaches the machine over ssh the same way the apply
-            // does, so it resolves the same lookups
             val context =
                 object :
                     ProvisionerApplyContext,
@@ -110,8 +107,6 @@ class AnsibleRolesProvisionerIntegrationTest {
                         "deployment",
                     ) { listOf(PostgresStandaloneRole("test", "/data", "secret")) }
 
-                // ansible-playbook has no plan mode, so the diff asks the machine what was applied
-                // to it: a machine the roles never ran on carries no markers
                 diffStatus(resource, context) shouldBe ResourceDiffStatus.missing
 
                 val applied = provisioner.apply(resource, context)
@@ -128,10 +123,8 @@ class AnsibleRolesProvisionerIntegrationTest {
                     it.isValid(5) shouldBe true
                 }
 
-                // the markers the run left, read back off the machine
                 diffStatus(resource, context) shouldBe ResourceDiffStatus.up_to_date
 
-                // the same role told something else - a rotated password - is not what ran here
                 val rotated =
                     AnsibleRoles(
                         vm.asLookup(),

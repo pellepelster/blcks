@@ -7,8 +7,6 @@ object AnsibleEventParser {
         Json {
             ignoreUnknownKeys = true
             classDiscriminator = "event"
-            // ansible-core hands the callback ignore_errors=None in some code
-            // paths; a json null falls back to the field default instead of failing
             coerceInputValues = true
         }
 

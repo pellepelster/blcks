@@ -15,11 +15,6 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/**
- * Applies what a deployment provisions, scheduled as a one-shot by [DeploymentDiffJob]. Like the
- * diff job it runs only for the latest deployment of a pair, and [skip] keeps a queued run from
- * reconciling a deployment that has since been superseded.
- */
 @Component
 class DeploymentApplyJob(
     applicationContext: ApplicationContext,
@@ -35,21 +30,8 @@ class DeploymentApplyJob(
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
-    /**
-     * The machine this deployment runs on, not the deployment itself.
-     *
-     * [de.solidblocks.cloud.backend.server.ServerApplyJob] applies roles to the same machine, and
-     * two ansible runs against one host fight over apt's dpkg lock. That job locks on the server,
-     * so naming the machine here puts both applies under one lock and shedlock skips one.
-     *
-     * Only the applies: the diff jobs read role markers over ssh and run no package manager, and
-     * holding the machine's lock for them starved the server's own diff.
-     *
-     * A deployment with no server keeps a lock of its own.
-     */
     override fun lockName(entity: DeploymentEntity) = (entity.server?.id ?: entity.id).toString()
 
-    /** No provisioning onto a machine the server has not reconciled yet; serverless stays ungated. */
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = entity.server?.asStatusParent()
 
     override fun credentials(entity: DeploymentEntity) = service.credentials(entity)
@@ -67,8 +49,6 @@ class DeploymentApplyJob(
         val service =
             serviceService.get(entity.service.id, adminPermissions())
                 ?: throw RuntimeException("deployment ${entity.id.uuid} references unknown service ${entity.service.id.uuid}")
-        // the version the deployment pinned, not the service's current one: what is rolled out has
-        // to be the configuration this deployment was created from, artifact included
         val configuration =
             serviceService.getConfiguration(entity.service.id, adminPermissions(), entity.version).orEmpty()
 

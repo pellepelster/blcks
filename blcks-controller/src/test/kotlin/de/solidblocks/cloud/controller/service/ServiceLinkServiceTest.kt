@@ -26,10 +26,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
-/**
- * How a link turns into variables: the groups a postgres instance offers, named after it, and
- * the values a deployment beside it resolves them to - and the ways that resolution refuses.
- */
 @BackendServiceTest
 @DisableJobs
 class ServiceLinkServiceTest
@@ -43,7 +39,6 @@ class ServiceLinkServiceTest
             vararg groups: String,
         ) = listOf(ServiceLinkConfiguration(target.id, groups.toSet()))
 
-        /** A postgres instance of the fixture's tenant, with the secrets its manager would have minted. */
         private fun postgres(
             modelTestbed: ModelTestbed,
             fixture: ModelTestbed.ServiceFixture,
@@ -67,9 +62,6 @@ class ServiceLinkServiceTest
                             },
                     ),
                 )
-            // the instance in the fixture's environment, which is the scope its passwords are
-            // kept under - the same instance in another environment has its own. It is also what
-            // pins the instance to the machine a link resolves its address from.
             val serviceEnvironment =
                 modelTestbed.serviceEnvironmentsRepository.create(
                     service.id,
@@ -81,7 +73,6 @@ class ServiceLinkServiceTest
             secretService.create(SecretType.ServicePostgresqlSuperuserPassword, serviceEnvironment.id, "super-secret")
             databases.forEach { database ->
                 secretService.create(SecretType.ServicePostgresqlUserPassword(database), serviceEnvironment.id, "$database-secret")
-                // the admin user blcks creates with the database, which is what a link hands over
                 secretService.create(
                     SecretType.ServicePostgresqlUserPassword(PostgresqlStandaloneServiceConfig.adminUser(database)),
                     serviceEnvironment.id,
@@ -109,15 +100,12 @@ class ServiceLinkServiceTest
                     "BLCKS_DATABASE_1_ORDERS_USER",
                     "BLCKS_DATABASE_1_ORDERS_PASSWORD",
                 )
-            // the dialog can say a group carries a password without ever holding one
             groups.single { it.group.id == "admin" }.variables.map { it.variable.secret } shouldBe listOf(false, true)
         }
 
         @Test
         fun `a target on a server with a private address is handed over at that address`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
-            // what a provider with a network of ours gives a server: both addresses, and the
-            // public one is not the one a service beside it reaches
             val server =
                 modelTestbed.environmentServersRepository.create(
                     fixture.serverType.id,
@@ -161,7 +149,6 @@ class ServiceLinkServiceTest
             val variables =
                 serviceLinkService.variables(source, link(target, "connection", "database:orders"), adminPermissions())
 
-            // the admin group was not ticked, so the superuser is not handed over
             variables shouldContainExactly
                 mapOf(
                     "BLCKS_DATABASE_1_HOST" to "10.0.0.5",
@@ -215,7 +202,6 @@ class ServiceLinkServiceTest
             }.message shouldContain "links to unknown service"
         }
 
-        /** A machine of a provider of its own, so two of them are two `providers` rows. */
         private fun machine(
             modelTestbed: ModelTestbed,
             fixture: ModelTestbed.ServiceFixture,
@@ -231,7 +217,6 @@ class ServiceLinkServiceTest
                 )
         }
 
-        /** The target as a service that runs in the fixture's environment. */
         private fun deploy(
             modelTestbed: ModelTestbed,
             fixture: ModelTestbed.ServiceFixture,
@@ -284,7 +269,6 @@ class ServiceLinkServiceTest
         @Test
         fun `a link to a target that does not run in the environment is refused`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
-            // the pair exists, which is the state an undeploy leaves behind - but nothing runs
             val target = postgres(modelTestbed, fixture, "database-1")
 
             val errors =
@@ -354,11 +338,6 @@ class ServiceLinkServiceTest
                 listOf(ErrorCodes.LINK_PROVIDER_MISMATCH, ErrorCodes.LINK_NOT_IN_ENVIRONMENT)
         }
 
-        /**
-         * The rule is held where the address is handed over as well, and not only when a
-         * deployment is planned: [ServiceLinkService.validatePlacement] passes a side that holds
-         * no machine yet, and either side can be made again on another provider after it passed.
-         */
         @Test
         fun `a link whose target runs at another provider fails the resolution`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()

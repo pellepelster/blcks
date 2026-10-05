@@ -14,7 +14,6 @@ export default meta;
 type Story = StoryObj<KcPageStory>;
 export const Default: Story = {};
 
-/** The variant rendered when the user changes the password from within the app. */
 export const AppInitiatedAction: Story = {
     globals: {
         kcContext: {

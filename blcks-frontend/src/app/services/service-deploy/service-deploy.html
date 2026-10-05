@@ -8,10 +8,6 @@
   {{ t().services.deploy.action }}
 </button>
 
-<!-- Which environment is deployed into is the choice the button itself offers; a deployment
-     is always into one, and choosing states the plan rather than carrying it out. The menu is
-     a sibling of the button inside the host's `btn-group`, which is what positions it, and it
-     opens against the right edge: the action bar sits in the upper right of the page. -->
 <ul
   class="dropdown-menu dropdown-menu-end"
   [class.show]="menuOpen()"
@@ -36,9 +32,6 @@
   } @else {
     @for (choice of choices(); track choice.environmentId) {
       <li>
-        <!-- An environment already on this version, or one the service is being undeployed
-               from, is shown and withdrawn: the backend refuses deploying there, and hiding it
-               would leave the reader looking for it. -->
         <button
           type="button"
           class="dropdown-item d-flex align-items-center justify-content-between gap-3"
@@ -65,7 +58,6 @@
         <dd class="font-mono">{{ hint(choice) }}</dd>
       </dl>
 
-      <!-- A first deployment brings the server; every later one inherits it. -->
       @if (needsServerType()) {
         <div class="mt-3">
           <label for="service-deploy-server-type" class="form-label">{{

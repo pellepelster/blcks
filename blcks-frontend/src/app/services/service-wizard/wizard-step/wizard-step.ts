@@ -4,7 +4,6 @@ import { FormGroup } from '@angular/forms';
 import { ErrorMessageResponse, ConfigurationWizardStep } from '../../../api';
 import { ConfigContainer, displayTitle } from '../../../dynamic-form';
 
-/** Renders a single wizard step: its title and top-level containers. */
 @Component({
   selector: 'blcks-wizard-step',
   imports: [ConfigContainer],

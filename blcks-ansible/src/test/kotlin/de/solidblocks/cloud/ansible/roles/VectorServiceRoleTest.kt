@@ -44,11 +44,6 @@ class VectorServiceRoleTest {
         scrapeEndpoints = scrapeEndpoints,
     )
 
-    /**
-     * The token is signed with a random nonce and carries the minute it was issued, so it is a
-     * new string every time the role is built for the same machine. In the fingerprint that would
-     * differ on every diff and the roles would be applied again forever.
-     */
     @Test
     fun `a freshly minted token does not change what the role fingerprints as`() {
         RoleMarkers.of(listOf(role())) shouldBe
@@ -84,7 +79,6 @@ class VectorServiceRoleTest {
                     "/storage/local/data/tenants/tenant1/environments/env1/services/abc123/vector"
             )
 
-        // the ids are here to label log records with, not to build a path out of
         shouldThrow<IllegalArgumentException> { role(dataDir = "var/lib/vector") }
     }
 
@@ -122,7 +116,6 @@ class VectorServiceRoleTest {
 
     @Test
     fun `refuses a file pattern that is not absolute`() {
-        // a relative pattern resolves against whatever directory the shipper was started in
         shouldThrow<IllegalArgumentException> { role(logFiles = listOf("logs/*.json")) }
     }
 
@@ -137,7 +130,6 @@ class VectorServiceRoleTest {
         shouldThrow<IllegalArgumentException> { role(listOf("abc123")) }
     }
 
-    /** Stated either way, so a machine that shipped metrics and no longer should stops. */
     @Test
     fun `metrics are shipped only when a store was named`() {
         role().vars shouldContain ("vector_service_metrics_url" to "")
@@ -160,7 +152,6 @@ class VectorServiceRoleTest {
         ).vars shouldContain ("vector_service_scrape_endpoints" to """["http://localhost:9187/metrics"]""")
     }
 
-    /** A scrape with nowhere to ship what it reads is work for nothing. */
     @Test
     fun `scraping without a metric store is refused`() {
         shouldThrow<IllegalArgumentException> { role(scrapeEndpoints = listOf("http://localhost:9187/metrics")) }

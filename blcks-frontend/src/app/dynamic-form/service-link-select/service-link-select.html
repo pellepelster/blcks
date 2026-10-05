@@ -60,12 +60,10 @@
     >
       + {{ t().common.add }}
     </button>
-    <!-- a disabled Add says why, as list-option does -->
     @if (noCandidatesText(); as reason) {
       <p class="text-muted small mt-1 mb-0">{{ reason }}</p>
     }
 
-    <!-- an add-item form is the shared dialog (FRONTEND.md, "A dialog is the shared modal") -->
     @if (draft(); as draft) {
       <blcks-modal [title]="t().dynamicForm.serviceLink.add" (closed)="cancel()">
         <div data-testid="link-dialog">
@@ -139,7 +137,6 @@
           <button type="button" class="btn btn-secondary" (click)="cancel()">
             {{ t().common.cancel }}
           </button>
-          <!-- enabled: an incomplete choice says what it still needs (FRONTEND.md) -->
           <button type="button" class="btn btn-primary" (click)="confirm()">
             {{ t().dynamicForm.serviceLink.confirm }}
           </button>

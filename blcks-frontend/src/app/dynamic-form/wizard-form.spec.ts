@@ -192,7 +192,6 @@ describe('custom options', () => {
     const form = buildForm(fb, wizardSections(wizardWithCustomOption));
     const control = form.get(['basics', 'basics', 'custom'])!;
 
-    // a custom option's control defaults to null; its registered control owns the value
     expect(control.value).toBeNull();
 
     form.get(['basics', 'basics', 'name'])!.setValue('db');
@@ -208,7 +207,6 @@ describe('custom options', () => {
     const form = buildForm(fb, wizardSections(wizardWithCustomOption));
     form.get(['basics', 'basics', 'name'])!.setValue('db');
 
-    // custom is left at its custom-control default (null); it must not appear in the payload
     expect(formToJson(wizardSections(wizardWithCustomOption), form)).toEqual({ name: 'db' });
   });
 });
@@ -420,8 +418,6 @@ describe('readonly options', () => {
     expect(formToJson(sections, form)).toEqual({ name: 'db', version: '16' });
   });
 
-  // a FormArray is enabled as soon as one of its rows is, so populating a readonly key/value
-  // or list option with stored rows would silently hand back an editable option
   it('keeps a readonly key/value and list option disabled once populated', () => {
     const editor: ServiceFrontendConfigurationEditor = {
       title: 'readonly rows',
@@ -677,11 +673,6 @@ describe('required options', () => {
   });
 });
 
-/**
- * A list whose items carry the option types whose empty value is an array. An item added
- * through the dialog and an item read back from the backend have to start the same way -
- * these controls hand their value to a multi-select, which cannot read a string.
- */
 const arrayValuedSubOptions = [
   { attribute: 'name', type: 'text', required: false, readonly: false },
   { attribute: 'domains', type: 'entitylist', entity: 'domains', required: false },
@@ -714,8 +705,6 @@ describe('buildListItemGroup', () => {
     expect(item.get('name')!.value).toBe('');
   });
 
-  // the same option at the top of a section and inside a list item are the same control,
-  // so they cannot disagree about what "empty" is
   it('agrees with buildSectionGroup about every empty value', () => {
     const fb = new FormBuilder();
     const sections = editorSections({

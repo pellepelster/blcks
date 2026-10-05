@@ -25,19 +25,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.TestPropertySource
 
-/**
- * How many servers one environment may hold. The number is pinned here rather than read from the
- * test profile's raised one (`application-test.yml`), because a test of a limit has to reach it;
- * the assertions count in [SolidblocksLimitsConfiguration] all the same, so the number is written
- * in one place.
- *
- * The limit sits in [ServerService.create], which is the one place an environment server is made,
- * so these tests cover the deployment path too; `DeploymentServerLimitTest` asserts what a refused
- * deployment leaves behind.
- */
 @BackendServiceTest
 @TestPropertySource(properties = ["solidblocks.limits.servers-per-environment=2"])
-// No job may destroy a server under the test: the count is what is under test here.
 @DisableJobs
 class ServerLimitTest
     @Autowired
@@ -66,21 +55,14 @@ class ServerLimitTest
                     )
                 }
 
-            // no field: a full environment takes no server whatever type is asked for, so the
-            // console renders the error above the form rather than under an input
             exception.errors.single().code shouldBe ErrorCodes.LIMIT_REACHED
             exception.errors.single().field shouldBe ""
-            // the message names the environment that is full and the number it is full at
             exception.errors.single().message shouldContain fixture.environment.name.name
             exception.errors.single().message shouldContain "${limits.serversPerEnvironment} servers"
 
             serverService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize limits.serversPerEnvironment
         }
 
-        /**
-         * The count is of what holds a machine. A destroy that was only asked for has not taken the
-         * machine yet, so the slot is not free until the destroy is through.
-         */
         @Test
         fun `a slot is free only once the server is deleted, not when its destroy is asked for`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -102,13 +84,11 @@ class ServerLimitTest
 
             serverService.markDeleted(first.shouldBeInstanceOf<EnvironmentServerEntity>(), emptyList())
 
-            // the environment is back under its limit, so the next server is made
             serverService
                 .create(fixture.tenant.id, randomName("web"), serverType.id, fixture.tenant.permissions)
                 .server.id shouldNotBe first.id
         }
 
-        /** A second environment of the same tenant has a count of its own. */
         @Test
         fun `the limit is per environment, not per tenant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()

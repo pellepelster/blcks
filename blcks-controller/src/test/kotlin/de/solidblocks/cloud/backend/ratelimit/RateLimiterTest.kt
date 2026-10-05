@@ -9,14 +9,9 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.time.Duration
 
-/** Time is a parameter here: every test moves the clock rather than waiting for it. */
 class RateLimiterTest {
     private var now = 0L
 
-    /**
-     * Declares itself wall-clock based, which is what a bucket behind a proxy manager requires,
-     * and is a fair claim: it stands in for one, and nothing here reads a real clock.
-     */
     private val clock =
         object : TimeMeter {
             override fun currentTimeNanos() = now
@@ -58,11 +53,9 @@ class RateLimiterTest {
         repeat(3) { limiter.tryConsume("key") }
         val retryAfter = limiter.tryConsume("key").shouldBeInstanceOf<RateLimitDecision.Refused>().retryAfter
 
-        // one token of a bucket that refills three of them over three minutes
         retryAfter shouldBeGreaterThan Duration.ofSeconds(59)
         retryAfter shouldBeLessThanOrEqualTo Duration.ofSeconds(60)
 
-        // just before what it said, still refused; at it, allowed again
         advance(retryAfter.minusSeconds(1))
         limiter.tryConsume("key").shouldBeInstanceOf<RateLimitDecision.Refused>()
         advance(Duration.ofSeconds(1))
@@ -76,7 +69,6 @@ class RateLimiterTest {
         repeat(2) { limiter.tryConsume("key") }
         advance(Duration.ofHours(1))
 
-        // an hour of refill is still two attempts, not sixty
         repeat(2) { limiter.tryConsume("key") shouldBe RateLimitDecision.Allowed }
         limiter.tryConsume("key").shouldBeInstanceOf<RateLimitDecision.Refused>()
     }

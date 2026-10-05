@@ -4,15 +4,8 @@ import { EnvironmentsControllerService } from '../../api';
 import { Translations } from '../../i18n';
 import { NameAddForm, type NameAddTexts } from '../../shared';
 
-// Mirrors nameValidators on the backend: 3 to 64 characters, starting with a letter,
-// lowercase letters, digits and hyphens only.
 const ENVIRONMENT_NAME_REGEX = /^[a-z][a-z0-9-]{2,63}$/;
 
-/**
- * Adds an environment to the tenant. The name is the only thing to choose - the keys, the
- * certificate authorities, the bucket and the jobs the environment carries are created with it,
- * and it is never the default one. The shared {@link NameAddForm} with this feature's words.
- */
 @Component({
   selector: 'blcks-environment-add',
   imports: [NameAddForm],

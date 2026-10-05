@@ -12,14 +12,8 @@ import {
   STATUS_POLL_MS,
 } from '../../shared';
 
-/** How many services one page holds. */
 const PAGE_SIZE = 25;
 
-/**
- * Every service of the tenant, whatever its type, a page at a time - the type-scoped lists below
- * /services/<type> show one kind each. A name links into its own type's view, since that is where
- * a service is managed.
- */
 @Component({
   selector: 'blcks-service-list',
   imports: [RouterLink, ResourceListPage, ServiceEnvironmentsCell, ServiceTypeLabelPipe, Paginator],

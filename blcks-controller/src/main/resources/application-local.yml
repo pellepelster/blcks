@@ -5,41 +5,20 @@ spring:
     password: postgres
 
 solidblocks:
-  # The local stack uses the public default secret key, see application.yml.
   prod: false
   addresses:
     local-address: http://host.docker.internal:8080
-    # The controller as it runs here, rather than the `api.blcks.local` of the root domain,
-    # which no resolver on this machine or in a libvirt vm answers for. SolidblocksApiAddresses
-    # turns the loopback host into the address a vm reaches this machine at, the same way the
-    # log shipper's ingest url is resolved. Set BLCKS_CONTROLLER_BASE_ADDRESS when neither
-    # address is the right one - a host with more than one route, or a controller behind a proxy.
     base-address: ${BLCKS_CONTROLLER_BASE_ADDRESS:localhost:8080}
   ssl-disable: true
-  # The production ceilings (one environment, two servers) would stop the e2e suite and
-  # whoever is clicking through the console halfway, the same way the deployed
-  # registration numbers below would. High enough here that nothing a person or the
-  # suite does reaches them; the limits themselves are covered by EnvironmentServiceTest
-  # and ServerServiceTest.
   limits:
     environments-per-tenant: 100
     servers-per-environment: 100
   admin:
     token: aaaa-bbbb-cccc
-  # where the local stack's caddy mounts the repository's static directory
-  # (see environments/local/docker-compose.core.yml)
   static-dir: /srv/static
   s3:
     data-dir: build/s3-data
     data-dir-web: /srv/pages
-  # Every caller of a local backend is 127.0.0.1 - the e2e suite, the seed, and whoever is
-  # clicking through the console - so they share one bucket, and the deployed numbers (see
-  # RegistrationProperties) would stop a test run halfway. High enough here that nothing a
-  # person or the suite does reaches it; the limits themselves are covered by RateLimiterTest,
-  # RegistrationRateLimiterTest and RegisterControllerTest.
-  # An export is the one thing here worth a brake in production, and the one thing a developer
-  # or the e2e suite does back to back. Same treatment as the sign-up limits below: a capacity
-  # nothing reaches, with the limit itself covered by TakeoutRateLimiterTest.
   takeout:
     request-limit:
       capacity: 1000
@@ -62,20 +41,12 @@ solidblocks:
         capacity: 10000
         window: 1h
 
-# The local stack's keycloak bootstrap admin (see environments/local/docker-compose.core.yml).
 keycloak:
   admin:
     password: admin
 
-# The local stack's vmauth (see environments/local/victorialogs/auth.yml): the account
-# it reads with, and the key it signs a machine's write token with - vmauth holds the
-# public half and files that machine's records under the tenant the token names. An
-# ephemeral key would leave a locally deployed service shipping into nothing.
 victorialogs:
   password: controller-password
-  # The local stack's metric store, behind the same vmauth: the machines write their
-  # host metrics there with the token below, and vmauth turns the tenant it names into
-  # the label the store separates tenants by.
   metrics-url: http://localhost:9428
   signing-key: |
     -----BEGIN PRIVATE KEY-----

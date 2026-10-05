@@ -13,12 +13,6 @@ interface SwatchGroup {
   swatches: Swatch[];
 }
 
-/**
- * A visual story page showing the infra::provision colour palette as `blcks-theme/scss/_tokens.scss`
- * defines it, grouped the same way: the rack-LED brand colours, the light "paper" surface and the
- * always-dark "terminal" surface. The hex values are duplicated here, because the story documents
- * the palette rather than driving it.
- */
 @Component({
   selector: 'blcks-color-stories',
   template: `

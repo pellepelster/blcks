@@ -19,11 +19,6 @@ import software.amazon.awssdk.http.auth.aws.signer.AwsV4HttpSigner
 import software.amazon.awssdk.identity.spi.AwsCredentialsIdentity
 import java.time.Duration
 
-/**
- * The filter must accept both ways the API is reached: directly under its mount path
- * (`/s3/<bucket>`, signed with the prefix) and through a proxy publishing it at the
- * root of a dedicated host (`s3.example.com/<bucket>`, signed without the prefix).
- */
 class SigV4AuthenticationFilterTest {
     private val resolvedBuckets = mutableListOf<String?>()
 
@@ -105,7 +100,6 @@ class SigV4AuthenticationFilterTest {
 
     @Test
     fun `a proxied request signed for the root of the s3 host is authenticated`() {
-        // the client signed s3.example.com/bucket1; caddy forwards it as /s3/bucket1
         val headers = sign("s3.example.com", "/bucket1")
         val request = request("/s3/bucket1", headers, forwardedHost = "s3.example.com")
         val chain = MockFilterChain()

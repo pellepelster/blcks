@@ -2,7 +2,6 @@ import { Component, signal } from '@angular/core';
 
 import { Paginator } from '../shared';
 
-/** Visual story for the shared paginator, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-paginator-stories',
   imports: [Paginator],

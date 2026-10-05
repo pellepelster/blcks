@@ -21,7 +21,6 @@ class ConfigurationOptionValidationTest {
             listOf(DropdownChoice("pgaudit", "pgaudit"), DropdownChoice("pg_stat_statements", "pg_stat_statements")),
         )
 
-    /** The reader knows an option by its title; the field stays the attribute, for the console. */
     @Test
     fun `a message names the option by its title, and the error stays on its attribute`() {
         val retention =
@@ -228,10 +227,6 @@ class ConfigurationOptionValidationTest {
             .shouldBeEmpty()
     }
 
-    /**
-     * The field names the item it came from: a sub-option's own attribute is unique only inside
-     * the item, and the console binds an error to whichever field carries its name.
-     */
     @Test
     fun `a list option validates each item against the sub options`() {
         val errors = ports.validate(listOf(mapOf("port" to "70000", "protocol" to "tcp")))
@@ -240,7 +235,6 @@ class ConfigurationOptionValidationTest {
         errors.first().field shouldBe "ports[0].port"
     }
 
-    /** What a client posting json numbers sends; the range holds either way. */
     @Test
     fun `a list option bounds a port posted as a number`() {
         ports.validate(listOf(mapOf("port" to 8080, "protocol" to "tcp"))).shouldBeEmpty()
@@ -270,7 +264,6 @@ class ConfigurationOptionValidationTest {
         errors.first().field shouldBe "ports[0].port"
     }
 
-    /** An unbounded list is what a list is by default: neither end says anything about the count. */
     @Test
     fun `a list option without bounds takes any number of items`() {
         ports.validate(emptyList<Any>()).shouldBeEmpty()
@@ -292,10 +285,6 @@ class ConfigurationOptionValidationTest {
         onePort.validate(listOf(mapOf("port" to "8080"))).shouldBeEmpty()
     }
 
-    /**
-     * The empty list is the case the minimum exists for, and an empty value is where the base
-     * class stops for every other option - so it is checked here rather than left to `required`.
-     */
     @Test
     fun `a bounded list option reports a list holding too few items`() {
         val errors = onePort.validate(emptyList<Any>())
@@ -314,7 +303,6 @@ class ConfigurationOptionValidationTest {
         errors.first().message shouldContain "at most 1 entry"
     }
 
-    /** Absent is not empty: a minimum says how many entries a posted list holds, not that one was posted. */
     @Test
     fun `a bounded list option leaves an absent value to required`() {
         onePort.validate(null).shouldBeEmpty()
@@ -347,7 +335,6 @@ class ConfigurationOptionValidationTest {
             ).shouldBeEmpty()
     }
 
-    /** The field walks in from the outside, so it says which item of which list went wrong. */
     @Test
     fun `a nested list option names the item of the item an error came from`() {
         val errors =

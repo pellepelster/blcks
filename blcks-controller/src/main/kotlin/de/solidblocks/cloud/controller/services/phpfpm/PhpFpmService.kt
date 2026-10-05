@@ -16,13 +16,6 @@ import de.solidblocks.cloud.controller.service.serviceTypeNotAvailable
 import de.solidblocks.cloud.model.references.TenantEntityReference
 import org.springframework.stereotype.Component
 
-/**
- * PHP applications served by PHP-FPM. The name and the PHP version are chosen on create and are
- * immutable afterwards.
- *
- * Not available for new services yet: every create is refused with
- * `SERVICE_TYPE_NOT_AVAILABLE`, after the version is validated.
- */
 @Component
 class PhpFpmService : ServiceManager {
     override val type = TYPE
@@ -99,7 +92,6 @@ class PhpFpmService : ServiceManager {
             emptyList()
         }
 
-    // the version first, so a malformed request is reported as that
     override fun validateOnCreate(
         tenant: TenantEntityReference,
         name: String,

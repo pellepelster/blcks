@@ -60,10 +60,6 @@ class ServicesControllerStatusTest
             return tenantService.getByName(TenantName(name), adminPermissions())!!
         }
 
-        /**
-         * The readings are the deployment's, not the service's own: a service entity's status and
-         * health are `ok` and `healthy` for every service, so answering them answers a constant.
-         */
         @Test
         fun `getServiceStatus answers what the deployment of each environment reports`() {
             val tenant = provisionTenant()
@@ -80,16 +76,11 @@ class ServicesControllerStatusTest
             answered.version shouldBe deployment.version
             answered.status shouldBe DeploymentStatus.idle
             answered.statusTone shouldBe StatusTone.ok
-            // a page takes no readings, so its row says that rather than reporting one
             answered.health shouldBe HEALTH_NOT_CHECKED
             answered.healthTimestamp.shouldNotBeNull()
             answered.statusTimestamp.shouldNotBeNull()
         }
 
-        /**
-         * A list answers what each of its services is doing from one read. The columns it used to
-         * show were the service entity's own pair, which is `ok` and `healthy` for every service.
-         */
         @Test
         fun `the service list carries what each service's environments report`() {
             val tenant = provisionTenant()
@@ -106,7 +97,6 @@ class ServicesControllerStatusTest
             answered.deployment shouldBe deployment.id.uuid.toString()
             answered.status shouldBe DeploymentStatus.idle
             answered.health shouldBe HEALTH_NOT_CHECKED
-            // a service that runs nowhere says so with an empty list rather than a green word
             listed.getValue("nowhere").environmentStatus.shouldBeEmpty()
         }
 
@@ -120,7 +110,6 @@ class ServicesControllerStatusTest
             controller.list(tenantPrincipal(tenant), name = " ").items shouldHaveSize 2
         }
 
-        /** A service that runs nowhere has nothing to report, and says so with an empty list. */
         @Test
         fun `getServiceStatus answers nothing for a service that is deployed nowhere`() {
             val tenant = provisionTenant()
@@ -129,17 +118,12 @@ class ServicesControllerStatusTest
             controller.status(tenantPrincipal(tenant), service.id.uuid).environments.shouldBeEmpty()
         }
 
-        /**
-         * A deployment that was superseded is history: its machine is gone and its jobs with it,
-         * so its readings stand still while looking like an answer.
-         */
         @Test
         fun `getServiceStatus leaves a superseded deployment out`() {
             val tenant = provisionTenant()
             val service = createPage(serviceService, tenant, "my-service")
             val environment = environmentService.getDefault(tenant.id, adminPermissions())!!
             val superseded = deploymentService.create(service.id, environment.id, null, tenant.permissions)
-            // a redeployment of the running version is refused, so the second one pins a new one
             serviceService.update(service.id, mapOf("domains" to emptyList<Any>()), tenant.permissions)
             val current = deploymentService.create(service.id, environment.id, null, tenant.permissions)
 
@@ -169,10 +153,6 @@ class ServicesControllerStatusTest
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
-        /**
-         * What a type's tab can show, before anything is drawn: the machine's charts, then the
-         * type's own, and the windows it offers. The console renders both from this.
-         */
         @Test
         fun `the metric config lists the machine's charts, then the type's, and its windows`() {
             val config = controller.metricsConfig(tenantPrincipal(provisionTenant()), PostgresqlStandaloneService.TYPE)
@@ -191,10 +171,7 @@ class ServicesControllerStatusTest
                     PostgresqlStandaloneService.DEADLOCKS_CHART,
                     PostgresqlStandaloneService.TEMP_FILES_CHART,
                 )
-            // named by the backend, which is where a chart's name lives now
             config.charts.first().title shouldBe "CPU used"
-            // the modes a cpu spends its time in are parts of one whole, so they stack - and so
-            // do the parts a machine's memory is divided into
             config.charts.first().style shouldBe MetricChartStyle.area
             config.charts
                 .first { it.id == HostMetricCharts.MEMORY_CHART }
@@ -203,11 +180,6 @@ class ServicesControllerStatusTest
             config.ranges.first().label shouldBe MetricsRange.entries.first().label
         }
 
-        /**
-         * A page is served out of its bucket through the ingress, so it has no server and none of
-         * the server charts. Its tab reads the windows from here and draws its traffic from the
-         * page's own metrics.
-         */
         @Test
         fun `the metric config of a type that runs on no server lists no chart of a machine`() {
             val config = controller.metricsConfig(tenantPrincipal(provisionTenant()), PagesService.TYPE)

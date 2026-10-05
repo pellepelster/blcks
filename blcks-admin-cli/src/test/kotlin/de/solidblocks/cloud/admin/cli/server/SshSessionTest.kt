@@ -27,7 +27,6 @@ class SshSessionTest {
             config shouldContain "User debian"
             config shouldContain "IdentityFile ${session.identityFile}"
 
-            // the machine has to answer with the identity the controller holds for it
             config shouldContain "StrictHostKeyChecking yes"
             config shouldNotContain "StrictHostKeyChecking no"
             config shouldContain "UserKnownHostsFile ${session.knownHostsFile}"

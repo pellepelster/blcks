@@ -16,14 +16,6 @@ import {
 
 const DAILY: RecurrenceValue = { recurrence: 'daily', days: [], week: null, day: null };
 
-/**
- * Picks on which days a window opens: every day, on some days of the week, or on one day of the
- * month such as the last Sunday. The three cases are a row of option tiles; the weekly case adds a
- * toggle for each day, the monthly one two dropdowns.
- *
- * The backend reports the parts as the fields [daysField], [weekField] and [dayField]; their
- * errors show under the control together with the ones for [field].
- */
 @Component({
   selector: 'blcks-recurrence-select',
   imports: [FieldShell],
@@ -42,7 +34,6 @@ export class RecurrenceSelect extends FieldControl<RecurrenceValue | null> {
   protected readonly kinds = RECURRENCE_KINDS;
   protected readonly weeks = WEEKS_OF_MONTH;
 
-  /** Each day with its short and long name in the reader's language, Monday first. */
   protected readonly weekdays = computed(() => {
     const locale = this.translations.locale();
     return WEEKDAYS.map((day) => ({
@@ -64,7 +55,6 @@ export class RecurrenceSelect extends FieldControl<RecurrenceValue | null> {
   protected toggleDay(day: Weekday): void {
     const days = this.value().days;
     const next = days.includes(day) ? days.filter((d) => d !== day) : [...days, day];
-    // kept in the week's order, so the value does not depend on the order of the clicks
     this.update({ ...this.value(), days: WEEKDAYS.filter((d) => next.includes(d)) });
   }
 

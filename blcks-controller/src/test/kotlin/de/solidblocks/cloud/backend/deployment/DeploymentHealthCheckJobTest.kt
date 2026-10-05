@@ -38,10 +38,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 
-/**
- * A service type whose health check the test drives. It reports what [result] says, and records
- * what the job handed it.
- */
 class HealthTestServiceManager : ServiceManager {
     override val type = TYPE
 
@@ -61,12 +57,10 @@ class HealthTestServiceManager : ServiceManager {
             ),
         )
 
-    /** No machine: the tests deploy it without one, and its health check reaches nothing. */
     override val requiresServer = false
 
     override val supportsHealthCheck = true
 
-    /** What the health check does; the bean is shared, so every test sets what it needs. */
     var result: (DeploymentHealthContext) -> HealthStatus = { HealthStatus.healthy }
 
     val seenConfigurations = mutableListOf<Map<String, Any>>()
@@ -149,14 +143,9 @@ class DeploymentHealthCheckJobTest
             job.healthCheck(fixture.deployment, JobDataMap()) shouldBe HealthStatus.unhealthy
         }
 
-        /**
-         * The machine is the server's own business, and `ServerHealthCheckJob` reports it. A
-         * deployment that cannot be reached says nothing about the service.
-         */
         @Test
         fun `a deployment whose machine cannot be reached reports no health`(modelTestbed: ModelTestbed) {
             val fixture = deploy(modelTestbed)
-            // the deployment has no server, so the first use of the context cannot open a session
             manager.result = { context -> context.forwardPort(5432) { HealthStatus.healthy } }
 
             job.healthCheck(fixture.deployment, JobDataMap()) shouldBe HealthStatus.unknown
@@ -169,7 +158,6 @@ class DeploymentHealthCheckJobTest
             job.healthCheck(fixture.deployment, JobDataMap()) shouldBe HealthStatus.unknown
         }
 
-        /** What is deployed is probed, not what somebody configured after the rollout. */
         @Test
         fun `the manager is handed the configuration of the version the deployment rolled out`(modelTestbed: ModelTestbed) {
             val fixture = deploy(modelTestbed, configuration = mapOf("probe" to "deployed"))
@@ -184,8 +172,6 @@ class DeploymentHealthCheckJobTest
         fun `a deployment that was never rolled out is not probed`(modelTestbed: ModelTestbed) {
             val fixture = deploy(modelTestbed)
 
-            // The machine answers long before the rollout onto it is complete, thus a reading taken
-            // now tells nothing about the service.
             job.skipReason(fixture.deployment).shouldNotBeNull()
         }
 
@@ -202,8 +188,6 @@ class DeploymentHealthCheckJobTest
             val fixture = deploy(modelTestbed)
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.idle)
 
-            // A subsequent rollout, and a diff that fails, must not take the health of a service
-            // that runs away.
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.working)
             job.skipReason(fixture.deployment).shouldBeNull()
 
@@ -230,11 +214,9 @@ class DeploymentHealthCheckJobTest
             val fixture = deploy(modelTestbed)
             entityStatusService.updateStatus(fixture.deployment, DeploymentStatus.idle)
 
-            // a redeploy rolls out a version the environment does not run yet
             servicesRepository.update(fixture.service, mapOf("probe" to "next"), adminPermissions())
             val redeployed = deploymentService.create(fixture.service, fixture.deployment.environment.id, null, adminPermissions())
 
-            // A redeploy is a new deployment with a timeline of its own, and it gets a new machine.
             redeployed.id shouldNotBe fixture.deployment.id
             job.skipReason(redeployed).shouldNotBeNull()
         }
@@ -251,7 +233,6 @@ class DeploymentHealthCheckJobTest
             val fixture = deploy(modelTestbed, type = PagesService.TYPE)
 
             scheduler.hasJob(jobName(DeploymentHealthCheckJob::class.java), fixture.deployment) shouldBe false
-            // the diff job is scheduled for every deployment, whatever its type
             scheduler.hasJob(jobName(DeploymentDiffJob::class.java), fixture.deployment) shouldBe true
         }
 

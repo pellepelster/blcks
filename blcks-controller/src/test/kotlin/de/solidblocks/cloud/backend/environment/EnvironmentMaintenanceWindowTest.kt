@@ -22,7 +22,6 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.util.UUID
 
-/** The maintenance window tab of an environment: read, set, remove, and what is refused. */
 @BackendServiceTest
 class EnvironmentMaintenanceWindowTest
     @Autowired
@@ -46,7 +45,6 @@ class EnvironmentMaintenanceWindowTest
             response.limits.stepMinutes shouldBe 15
         }
 
-        /** 2026-09-29 is a Tuesday, so the next Saturday window opens on 2026-10-03. */
         @Test
         fun `a set window is read back with its next opening`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.tenantFixture()
@@ -82,7 +80,6 @@ class EnvironmentMaintenanceWindowTest
                         end = "03:00",
                     ),
                 )
-            // days belong to a weekly window only and are not kept for a monthly one
             monthly.window!!.days.shouldBeNull()
             monthly.window.week shouldBe de.solidblocks.base.schedule.WeekOfMonth.LAST
 

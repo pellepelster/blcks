@@ -9,7 +9,6 @@ data class ActivityLogResponse(
     val line: String,
     val severity: String,
     val timestamp: String,
-    /** The entry this one hangs under; absent for a root entry. */
     val parent: String?,
     val tenant: NamedResourceReferenceResponse?,
     val resourceGroup: NamedResourceReferenceResponse?,
@@ -32,7 +31,6 @@ fun ActivityLogEntity.toResponse() =
         resourceGroup = resourceGroup?.toResponse(),
         environment = environment?.toResponse(),
         service = service?.toResponse(),
-        // the response shape is the same for all seven columns; a deployment has no name
         deployment =
             deployment?.let {
                 NamedResourceReferenceResponse(id = it.id.uuid.toString(), resourceId = it.resourceId.id, name = null)

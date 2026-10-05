@@ -21,10 +21,6 @@ import org.springframework.cache.CacheManager
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
-/**
- * The cache itself, against repositories that count how often they were asked. Only these beans:
- * the question is what the proxy does with an answer, not what the database holds.
- */
 @SpringBootTest(classes = [CacheConfiguration::class, PrincipalTenantCache::class])
 class PrincipalTenantCacheTest
     @Autowired
@@ -41,17 +37,13 @@ class PrincipalTenantCacheTest
         private val tenant = TestEntities.TENANT
         private val subject = TestEntities.USER.keycloakSub
 
-        /** A user of [tenant], which is what makes a resolution hold. */
         private val user = TestEntities.USER.copy(tenant = tenant.id)
 
-        /** One context serves every test of the class, and an entry outlives the test that wrote it. */
         @BeforeEach
         fun emptyTheCache() {
             cacheManager.getCache(CacheConfiguration.PRINCIPAL_TENANTS)?.clear()
         }
 
-        // the exact arguments rather than matchers: `ResourcePermissions` is a data class, and
-        // kotlin refuses the null that `any()` hands a parameter that cannot be null
         private fun tenantIsKnown() {
             `when`(tenantsRepository.get(tenant.name, adminPermissions())).thenReturn(tenant)
         }
@@ -64,7 +56,6 @@ class PrincipalTenantCacheTest
             cache.resolve(subject, tenant.name) shouldBe PrincipalTenant(tenant.id, tenant.name)
             cache.resolve(subject, tenant.name) shouldBe PrincipalTenant(tenant.id, tenant.name)
 
-            // the two rows every authenticated request would otherwise cost
             verify(userRepository, times(1)).getBySub(subject)
         }
 
@@ -76,7 +67,6 @@ class PrincipalTenantCacheTest
             shouldThrow<IllegalStateException> { cache.resolve(subject, tenant.name) }
             shouldThrow<IllegalStateException> { cache.resolve(subject, tenant.name) }
 
-            // a refusal is not an answer: a subject registered a moment later must not stay denied
             verify(userRepository, times(2)).getBySub(subject)
         }
 
@@ -103,7 +93,6 @@ class PrincipalTenantCacheTest
             `when`(userRepository.getBySub(other)).thenReturn(null)
 
             cache.resolve(subject, tenant.name) shouldBe PrincipalTenant(tenant.id, tenant.name)
-            // the subject of another person must not read the first answer out of the cache
             shouldThrow<IllegalStateException> { cache.resolve(other, tenant.name) }
         }
 
@@ -115,7 +104,6 @@ class PrincipalTenantCacheTest
 
             cache.forget()
 
-            // the rows are gone by the time the wipe calls forget, so the next ask must reach them
             `when`(userRepository.getBySub(subject)).thenReturn(null)
             shouldThrow<IllegalStateException> { cache.resolve(subject, tenant.name) }
             verify(userRepository, atLeastOnce()).getBySub(subject)

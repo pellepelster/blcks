@@ -27,7 +27,6 @@
             {{ domain.name }}
           </a>
         </td>
-        <!-- pending until the account proves the name; only a verified domain serves a page -->
         <td class="font-mono fw-semibold verification-cell">
           @if (domain.verified) {
             <span class="status-text-running">{{ t().domains.verification.verified }}</span>

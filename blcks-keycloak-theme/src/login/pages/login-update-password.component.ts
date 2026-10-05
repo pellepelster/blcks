@@ -17,13 +17,6 @@ import { LOGIN_I18N } from '@keycloakify/angular/login/tokens/i18n';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
-/**
- * Bootstrap-styled override of the `login-update-password.ftl` page - the set-password page
- * the registration email's login-actions link lands on (UPDATE_PASSWORD required action).
- * Mirrors the data flow of Keycloakify's default component: posts the new password to
- * `url.loginAction`, offers the logout-other-sessions choice and, for app-initiated
- * actions, a cancel button.
- */
 @Component({
     selector: 'kc-login-update-password',
     templateUrl: 'login-update-password.component.html',
@@ -45,7 +38,6 @@ export class LoginUpdatePasswordComponent extends ComponentReference {
     override classes = inject<Partial<Record<ClassKey, string>>>(LOGIN_CLASSES);
 
     displayInfo = false;
-    // Field errors already render inline, so the banner only shows non-field messages.
     displayMessage = !this.kcContext.messagesPerField.existsError('password', 'password-confirm');
 
     headerNode = viewChild<TemplateRef<HTMLElement>>('headerNode');

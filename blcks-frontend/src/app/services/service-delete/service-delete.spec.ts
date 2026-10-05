@@ -25,7 +25,6 @@ describe('ServiceDelete', () => {
     return fixture;
   }
 
-  // the trigger reads 'Delete...' and the modal's confirmation 'Delete', so the match is exact
   function click(fixture: ReturnType<typeof render>, label: string): void {
     const button = [...fixture.nativeElement.querySelectorAll('button')].find(
       (candidate: HTMLButtonElement) => candidate.textContent?.trim() === label,
@@ -53,7 +52,6 @@ describe('ServiceDelete', () => {
       .expectOne((req) => req.method === 'DELETE' && req.url.endsWith('/services/service-1'))
       .flush(null, { status: 204, statusText: 'No Content' });
 
-    // the list of the type it was, which is the page the reader came from
     expect(navigate).toHaveBeenCalledWith(['/services', 'pages']);
   });
 

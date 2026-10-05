@@ -23,13 +23,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.TestPropertySource
 import java.util.UUID
 
-/**
- * How the brake on takeout requests meets the service. `TakeoutRateLimiterTest` covers the bucket
- * itself; what matters here is where `TakeoutService` spends from it, which the bucket cannot see.
- *
- * The test profile raises the capacity so that every other takeout test can export one deployment
- * as often as it likes, so this class pins the production number back.
- */
 @BackendServiceTest
 @DisableJobs
 @TestPropertySource(properties = ["solidblocks.takeout.request-limit.capacity=1"])
@@ -44,7 +37,6 @@ class TakeoutRequestLimitTest
         private val deploymentService: DeploymentService,
         private val environmentService: EnvironmentService,
     ) {
-        /** A pages deployment, which is the only service type that can be taken out. */
         private fun pagesDeployment(): DeploymentEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
@@ -55,10 +47,6 @@ class TakeoutRequestLimitTest
             return deploymentService.create(page.id, environment.id, null, permissions)
         }
 
-        /**
-         * Frees the deployment's pending slot without running the export, which is what separates
-         * the two things that stop a second takeout: the slot is the index, the wait is the bucket.
-         */
         private fun finish(deployment: DeploymentEntity) {
             val takeout = repository.pending(deployment.id, adminPermissions())!!
             repository.markRunning(takeout.id)
@@ -71,16 +59,11 @@ class TakeoutRequestLimitTest
             takeoutService.request(deployment.id, adminPermissions())
             finish(deployment)
 
-            // the pending slot is free, so only the brake is left to refuse this
             shouldThrow<RateLimitedException> { takeoutService.request(deployment.id, adminPermissions()) }
 
             repository.list(deployment.id, adminPermissions()).size shouldBe 1
         }
 
-        /**
-         * The check sits after the short-circuit that hands back the export in flight. Were it
-         * before, a console polling a running export would spend the allowance for the next one.
-         */
         @Test
         fun `a request handed the export already in flight is never refused`() {
             val deployment = pagesDeployment()
@@ -92,7 +75,6 @@ class TakeoutRequestLimitTest
             repository.list(deployment.id, adminPermissions()).size shouldBe 1
         }
 
-        /** A service in two environments is two deployments, and each holds data of its own. */
         @Test
         fun `a deployment in another environment is exported while the first one waits`() {
             val deployment = pagesDeployment()

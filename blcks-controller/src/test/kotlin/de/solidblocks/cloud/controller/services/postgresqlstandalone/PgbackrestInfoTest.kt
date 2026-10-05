@@ -5,10 +5,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
-/**
- * The output of `pgbackrest --output=json info`, as the servers of this service type answer it.
- * The examples are shortened, but every field this reader takes is in them.
- */
 class PgbackrestInfoTest {
     private val stanza = "env1_pg1"
 
@@ -42,13 +38,11 @@ class PgbackrestInfoTest {
         incremental.databaseDeltaBytes shouldBe 8192
     }
 
-    /** A backup that is running holds a lock, and that is what tells a reader it is running. */
     @Test
     fun `reports a backup that is running`() {
         PgbackrestInfo.parse(RUNNING, stanza).status.backupRunning shouldBe true
     }
 
-    /** Code 1: the stanza was never created, so there is nothing to list yet. */
     @Test
     fun `reads a stanza that holds no backup`() {
         val info = PgbackrestInfo.parse(EMPTY_STANZA, stanza)
@@ -58,7 +52,6 @@ class PgbackrestInfoTest {
         info.backups.shouldBeEmpty()
     }
 
-    /** An answer that names no stanza reads as the code of a repository that cannot be read. */
     @Test
     fun `an empty answer reads as an unreadable repository`() {
         listOf("[]", "", "[{\"name\": \"another_stanza\", \"status\": {\"code\": 0}}]").forEach { json ->
@@ -70,7 +63,6 @@ class PgbackrestInfoTest {
         }
     }
 
-    /** pgBackRest grows fields between its versions, and it leaves some of them out. */
     @Test
     fun `a backup that leaves fields out is still read`() {
         val info = PgbackrestInfo.parse(SPARSE, stanza)

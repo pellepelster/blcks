@@ -11,20 +11,13 @@ enum class DnsEntryHealth { OK, MISSING, MISMATCH }
 
 data class DnsEntryResponse(
     val type: DnsEntryType,
-    /** The name the record is set on: the domain itself, or the verification label below it. */
     val name: String,
     val expectedValue: String,
     val health: DnsEntryHealth,
-    /** The values the name currently resolves to for this type, empty when it has no such record. */
     val actualValues: List<String>,
 )
 
-/**
- * The records a domain needs, and where it stands. The TXT entry proves control of the name and
- * moves the domain to verified; the address entries make it reachable, and feed its health.
- */
 data class DomainVerifyResponse(
-    /** When the account proved control of the name; null while the domain is pending. */
     val verified: Instant?,
     val entries: List<DnsEntryResponse>,
 )

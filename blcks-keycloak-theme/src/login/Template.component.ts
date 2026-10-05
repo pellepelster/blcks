@@ -30,7 +30,6 @@ import { type ClassKey } from 'keycloakify/login/lib/kcClsx';
 import type { Observable } from 'rxjs';
 import logoUrl from './blcks-logo.png';
 
-/** Bootstrap-based replacement for the default Keycloakify template. */
 @Component({
     selector: 'kc-root',
     templateUrl: 'Template.component.html',

@@ -21,58 +21,19 @@ import org.springframework.stereotype.Component
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 
-/**
- * Asks a postgresql-standalone deployment what its pgBackRest repository holds.
- *
- * Only the repository knows. blcks keeps no record: a timer makes the backups, pgBackRest's
- * retention removes them, and a replacement server reads the backups of the one before it. So the
- * answer is read on the server every time.
- *
- * `pgbackrest info` runs as the `postgres` user, the one that may read the stanza configuration
- * and the repository secret. Its JSON output is asked for, because the answer is data.
- */
 @Component
 class PgbackrestInfo(
     private val serverService: ServerService,
 ) {
     private val logger = KotlinLogging.logger {}
 
-    /**
-     * The stanza of [deployment], read on its server.
-     *
-     * [PgbackrestReadResult.NoMachine] while there is no server to ask, or no ssh access reported
-     * for it. [PgbackrestReadResult.NotAnswered] when the server or pgBackRest is there and does
-     * not answer. A repository that cannot be read is neither: it comes back as a
-     * [PgbackrestStatus.code].
-     *
-     * Nothing is thrown, so a failed read is cached like a successful one. Which of the three the
-     * console reports as a fault is the caller's decision, because only it knows whether the first
-     * rollout of the deployment is complete; see `PgbackrestReadResult.toBackupsResponse`.
-     *
-     * Cached per deployment, because the repository belongs to one instance in one environment.
-     * Otherwise a service running in several environments would cost one ssh session per
-     * environment per render, and every page of the list one more; see
-     * [CacheConfiguration.POSTGRESQL_BACKUPS].
-     */
     @Cacheable(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
     fun read(deployment: DeploymentEntity): PgbackrestReadResult = readNow(deployment)
 
-    /**
-     * Drops what was kept for [deployment], so the next [read] asks the server again.
-     *
-     * What the refresh of the console's backups tab calls. The entry outlives a backup by up to
-     * its lifetime, and a reader who just took one has no other way to hurry it.
-     */
     @CacheEvict(CacheConfiguration.POSTGRESQL_BACKUPS, key = "#deployment.id.uuid")
     fun forget(deployment: DeploymentEntity) {
-        // the annotation does the work
     }
 
-    /**
-     * [read] without the cache: the answer as the server gives it now. For a decision that must
-     * not be taken on a minute-old answer, such as whether the final backup of a delete is there;
-     * a console render takes [read].
-     */
     fun readNow(deployment: DeploymentEntity): PgbackrestReadResult {
         val stanza = stanza(deployment)
 
@@ -86,8 +47,6 @@ class PgbackrestInfo(
         val view = serverService.get(server.id, adminPermissions())
 
         if (view == null) {
-            // A deployment pointing at a server that is not there is a fault of the model, not of
-            // the rollout, so it is reported rather than read as a machine that is on its way.
             logger.error { "${deployment.logText()} references unknown ${server.logText()}" }
             return PgbackrestReadResult.NotAnswered("the deployment references a server that is not there")
         }
@@ -118,9 +77,6 @@ class PgbackrestInfo(
                     result.stdOut
                 }
             } catch (e: Exception) {
-                // A machine that is down, an ssh session that failed, an apply that has not
-                // installed pgbackrest yet. The reason is logged here and never answered to the
-                // caller of the api: a tenant cannot act on it.
                 logger.warn(e) { "${deployment.logText()} could not be asked for its backups" }
                 return PgbackrestReadResult.NotAnswered(e.message ?: e.toString())
             }
@@ -133,9 +89,6 @@ class PgbackrestInfo(
                 return PgbackrestReadResult.NotAnswered(e.message ?: e.toString())
             }
 
-        // pgBackRest's own words about a repository it cannot read go here and nowhere else: the
-        // reader of the console gets a message of its own, so nothing of the server's leaks into
-        // the api (see `PostgresqlBackupsResponse.error`).
         if (!info.status.readable) {
             logger.warn {
                 "${deployment.logText()} reports stanza '$stanza' as unreadable " +
@@ -151,25 +104,12 @@ class PgbackrestInfo(
     companion object {
         private val mapper = ObjectMapper()
 
-        /** The stanza of a deployment is the id its instance runs under on the server. */
         fun stanza(deployment: DeploymentEntity) = ModelConstants.postgresInstanceResourceName(deployment)
 
-        /** Longer than a command that only touches the server: this reads the blob store. */
         val INFO_TIMEOUT = 2.minutes
 
-        /** `sudo -n` never prompts: a prompt nothing answers would hold the session until timeout. */
         fun infoCommand(stanza: String) = "sudo -n -u postgres pgbackrest --stanza=$stanza --output=json info"
 
-        /**
-         * What `pgbackrest --output=json info` says about [stanza].
-         *
-         * pgBackRest answers with one entry per stanza, and with an empty array for a repository it
-         * found nothing in. An empty answer becomes code 99, the code pgBackRest gives a repository
-         * it cannot read, so a caller has one place to look.
-         *
-         * Unknown fields are ignored and absent fields read as null, because the output grows
-         * between pgBackRest versions.
-         */
         fun parse(
             json: String,
             stanza: String,
@@ -220,12 +160,10 @@ class PgbackrestInfo(
             )
         }
 
-        /** A field that is absent, null or not a number reads as null and not as zero. */
         private fun JsonNode.number() = takeIf { it.isNumber }?.asLong()
 
         private fun JsonNode.text() = takeIf { it.isTextual }?.asText()
 
-        /** The code pgBackRest gives a repository it cannot read. */
         const val MISSING_CODE = 99
 
         const val MISSING_MESSAGE = "pgbackrest info returned no data for the stanza"

@@ -59,8 +59,6 @@ class FullIntegrationTest
         private val activityLogService: ActivityLogService,
     ) {
         companion object {
-            // free ephemeral port so the embedded server never collides with a locally
-            // running backend on the default 8080
             private val port = ServerSocket(0).use { it.localPort }
 
             @JvmStatic
@@ -93,13 +91,6 @@ class FullIntegrationTest
 
             healthService.latest(server.server.id) shouldBe null
 
-            // A server provisions nothing of its own: the machine, its size and its roles belong
-            // to the deployment, so the server's job only reports the row as ok and there is no
-            // pending or apply cycle to wait through. JavaSpringServiceIntegrationTest covers what
-            // a deployment does to a real machine.
-            //
-            // Two minutes rather than one, because the common role downloads and unpacks syft on
-            // the first apply of a machine.
             await withPollInterval (ofSeconds(1)) atMost (ofMinutes(2)) until {
                 val status = statusService.latest(server.server.id, ServerStatus::class)?.status
                 println("${server.server.logText()}: $status")

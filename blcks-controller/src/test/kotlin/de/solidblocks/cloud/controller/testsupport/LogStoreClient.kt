@@ -8,15 +8,9 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration.ofSeconds
 
-/**
- * Reads records back out of a VictoriaLogs instance, for the integration tests that assert a
- * machine's shipper reached one. [baseUrl] is the store's own port, not its proxy: vmauth turns a
- * machine's token into a tenant, and a test that names the tenant talks past it.
- */
 class LogStoreClient(
     private val baseUrl: String,
 ) {
-    /** The records matching [query] in [tenant], one json document per line, as LogsQL answers. */
     fun query(
         query: String,
         tenant: LogsTenant,

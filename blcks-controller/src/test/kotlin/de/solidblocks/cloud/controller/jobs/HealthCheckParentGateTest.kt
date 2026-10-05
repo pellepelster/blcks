@@ -48,7 +48,6 @@ class HealthCheckParentGateTest
 
             val environmentParent = environmentHealthCheckJob.parentEntity(fixture.environment).shouldNotBeNull()
             environmentParent.reference.id shouldBe fixture.tenant.id
-            // the gate reads the raw status timeline, so the binding to the parent's vocabulary matters
             environmentParent.statusOf("idle") shouldBe TenantStatus.idle
 
             val serverParent = serverHealthCheckJob.parentEntity(fixture.server).shouldNotBeNull()
@@ -78,7 +77,6 @@ class HealthCheckParentGateTest
             entityHealthService.updateStatus(fixture.environment.id, HealthStatus.healthy)
             serverHealthCheckJob.parentHealthAllowsRun(fixture.server, parent) shouldBe true
 
-            // a parent that fails later says nothing about the entity, so the check goes on
             entityHealthService.updateStatus(fixture.environment.id, HealthStatus.unhealthy)
             serverHealthCheckJob.parentHealthAllowsRun(fixture.server, parent) shouldBe true
         }
@@ -94,7 +92,6 @@ class HealthCheckParentGateTest
                     version = 0,
                 )
 
-            // The parent gate is the machine, which answers before the rollout onto it is complete.
             entityHealthService.updateStatus(fixture.server.id, HealthStatus.healthy)
             val parent = deploymentHealthCheckJob.parentEntity(deployment).shouldNotBeNull().reference
             deploymentHealthCheckJob.parentHealthAllowsRun(deployment, parent) shouldBe true

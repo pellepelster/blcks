@@ -5,9 +5,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { JavaSpringEditor } from './java-spring-editor';
 
-// the editor definition the backend serves for the type, reduced to the ports and the
-// logging switch: the artifact control talks to the artifacts endpoint on its own and is
-// covered beside it
 const JAVA_SPRING_CONFIG = {
   type: 'java-spring',
   create: { title: 'Java Spring', steps: [] },
@@ -126,12 +123,9 @@ describe('JavaSpringEditor', () => {
   });
 
   it('saves the ports beside the artifact', () => {
-    // the stored port is the public one; the port added below is not, so both halves of the
-    // flag make the round trip
     const fixture = render([{ port: 8080, protocol: 'http', public: true }]);
     const el = fixture.nativeElement as HTMLElement;
 
-    // add a second port through the list's dialog
     (el.querySelector('.btn-outline-primary') as HTMLButtonElement).click();
     fixture.detectChanges();
     const port = el.querySelector('.modal input') as HTMLInputElement;
@@ -156,10 +150,7 @@ describe('JavaSpringEditor', () => {
         { port: 9090, protocol: 'tcp', public: false },
       ],
       structuredLogging: false,
-      // nothing selected is posted as the empty string, not dropped: sent as undefined it would
-      // leave the stored choice alone, and the exporter could never be turned off
       metrics: '',
-      // the same rule: an empty map takes the last variable away, a dropped field would not
       environment: {},
       links: [],
     });
@@ -176,7 +167,6 @@ describe('JavaSpringEditor', () => {
     );
     expect(stored.length).toBe(2);
 
-    // the key-value editor's own add button, below the ports' dialog button
     const add = Array.from(el.querySelectorAll<HTMLButtonElement>('.btn-outline-primary')).at(-1)!;
     add.click();
     fixture.detectChanges();

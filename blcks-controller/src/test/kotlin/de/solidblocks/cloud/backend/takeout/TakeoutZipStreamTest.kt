@@ -8,10 +8,6 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
 
-/**
- * The push half of the sink: an entry filled by a producer that writes, which is what a command
- * streaming its output back can do and an [java.io.InputStream] cannot.
- */
 class TakeoutZipStreamTest {
     @Test
     fun `stream writes an entry and counts what went into it`() {
@@ -75,11 +71,6 @@ class TakeoutZipStreamTest {
         }
     }
 
-    /**
-     * A backslash is legal in an object key and the key becomes the entry name, so a page that
-     * holds one reaches the archive. A tool that extracts on windows reads the backslash as a
-     * separator, and the name then climbs the same way `../` does.
-     */
     @Test
     fun `stream refuses an entry name that climbs with backslashes`() {
         shouldThrow<IllegalArgumentException> {
@@ -102,7 +93,6 @@ class TakeoutZipStreamTest {
         }
     }
 
-    /** The other three entry kinds share the check, so each one refuses the same name. */
     @Test
     fun `entry and json refuse a climbing name too`() {
         shouldThrow<IllegalArgumentException> {
@@ -114,7 +104,6 @@ class TakeoutZipStreamTest {
         }
     }
 
-    /** A backslash that climbs nothing is a legal object key, so the entry is written as it is. */
     @Test
     fun `stream keeps a backslash that does not climb`() {
         val archive = archive { zip -> zip.stream("data/odd\\name") { it.write("x".toByteArray()) } }
@@ -141,7 +130,6 @@ class TakeoutZipStreamTest {
         }
 
     companion object {
-        /** Repetitive on purpose: what deflate does to it is the point of the level tests. */
         private val PAYLOAD = ByteArray(10_000) { 'x'.code.toByte() }
     }
 }

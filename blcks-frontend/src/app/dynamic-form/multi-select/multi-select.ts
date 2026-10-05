@@ -3,11 +3,6 @@ import { Component } from '@angular/core';
 import { FieldShell } from '../field-shell/field-shell';
 import { MultiChoiceControl } from '../multi-choice-control';
 
-/**
- * Multi-select control rendered as a checkbox list. Its value is the list of
- * selected choice `name`s, kept in the choices' declared order; each checkbox
- * shows the choice `label`. Used for a choice option whose `display` is `multi`.
- */
 @Component({
   imports: [FieldShell],
   selector: 'blcks-multi-select',

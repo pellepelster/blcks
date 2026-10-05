@@ -7,13 +7,6 @@ import {
   RegexValidator,
 } from '../api';
 
-/**
- * What a failed rule reports. A rule the catalog has words for names its `key` under
- * `common.validation` and the numbers to fill in; a rule that carries its own words - the regex
- * validator's message, written by the service type - passes them on as `message`. The control
- * renders either through {@link errorMessages}, so the text is the reader's language and not
- * whatever language this file happens to be written in.
- */
 export interface ValidationMessage {
   key?:
     | 'tooShort'
@@ -31,12 +24,6 @@ export interface ValidationMessage {
   message?: string;
 }
 
-/**
- * Maps a backend {@link Validator} to the equivalent Angular {@link ValidatorFn}, so the rules a
- * service declares on an option run client-side for early feedback (the backend runs the same rules
- * on submit). Each produced error is a {@link ValidationMessage}, surfaced by the field controls.
- * Returns `null` for an unknown validator type.
- */
 export function clientValidator(validator: ConfigurationOptionValidatorsInner): ValidatorFn | null {
   switch (validator.type) {
     case 'length': {
@@ -56,7 +43,6 @@ export function clientValidator(validator: ConfigurationOptionValidatorsInner): 
   }
 }
 
-/** Empty values are left to `Validators.required`; the rule validators only fire on a present value. */
 function lengthValidator(min?: number, max?: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const value = control.value;
@@ -74,7 +60,6 @@ function lengthValidator(min?: number, max?: number): ValidatorFn {
 }
 
 function regexValidator(pattern: string, message: string): ValidatorFn {
-  // anchored to a full match, mirroring Kotlin's Regex.matches on the backend
   const regex = new RegExp(`^(?:${pattern})$`);
   return (control: AbstractControl): ValidationErrors | null => {
     const value = control.value;

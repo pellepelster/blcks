@@ -23,7 +23,6 @@ class BinaryStorageS3BackendTest {
 
     private lateinit var storage: BinaryStorageS3Backend
 
-    /** Every bucket of this test lives below one tenant's service, mirroring the controller's layout. */
     private fun tenantResolver(tenant: String = "tenant1") =
         S3BucketPathResolver { bucket ->
             BlobPath(TenantResourceId(tenant), listOf(ServiceResourceId("service1")), listOf("$bucket-data"))

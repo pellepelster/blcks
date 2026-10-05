@@ -13,14 +13,6 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * Secrets are never surfaced by user-driven queries, so no
- * [de.solidblocks.cloud.model.resources.ResourcePermissions] conditions apply: a caller
- * permission-checks the owning scope entity and then goes through the backend `SecretService`.
- *
- * At most one active generation exists per secret name and scope (`idx_secrets_scope_active`), and
- * retired generations are kept only for [SecretType.retainsHistory] types.
- */
 @Repository
 class SecretsRepository(
     val dsl: DSLContext,
@@ -48,11 +40,6 @@ class SecretsRepository(
         scope: ID,
     ): List<SecretEntity> = list(type, scope, DSL.noCondition())
 
-    /**
-     * Retires the active generation, if any, and inserts the next one. A type that retains no
-     * history has its retired generations deleted in the same transaction.
-     * `idx_secrets_scope_generation` backstops two concurrent rotations.
-     */
     @Transactional
     fun <ID : EntityId> rotate(
         type: SecretType<ID>,
@@ -98,7 +85,6 @@ class SecretsRepository(
             .fetch()
             .map { it.toSecretEntity() }
 
-    /** Compare-and-set re-encryption for encryption key rotation; the secret value stays the same. */
     @Transactional
     fun reEncrypt(
         id: SecretId,

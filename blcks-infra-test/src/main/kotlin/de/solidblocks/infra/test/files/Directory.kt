@@ -35,7 +35,6 @@ class DirectoryBuilder(
         )
     }
 
-    /** Deletes the content of the directory including all regular files and subdirectories. */
     fun clean() {
         logInfo("deleting content of directory '$path'")
         Files

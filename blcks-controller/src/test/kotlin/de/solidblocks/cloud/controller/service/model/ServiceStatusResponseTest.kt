@@ -9,11 +9,6 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
 
-/**
- * A health reading has no expiry of its own: the row is never wiped and nothing compares its age,
- * so a check that stopped running would leave its last answer standing for good. The conversion is
- * where that age is taken into account.
- */
 class ServiceStatusResponseTest {
     private val staleAfter = Duration.ofMinutes(2)
 
@@ -27,7 +22,6 @@ class ServiceStatusResponseTest {
         response.healthTimestamp shouldBe read
     }
 
-    /** Nobody is asking any more, so what was true then says nothing about now. */
     @Test
     fun `a reading older than the window is reported as unknown, and says when it was read`() {
         val read = NOW.minus(Duration.ofMinutes(10))
@@ -35,11 +29,9 @@ class ServiceStatusResponseTest {
         val response = deployment(HealthStatus.healthy, read).toEnvironmentStatusResponse(staleAfter, NOW, healthChecked = true)
 
         response.health shouldBe HealthStatus.unknown.name
-        // kept, so the console can say how old the last answer was
         response.healthTimestamp shouldBe read
     }
 
-    /** An unhealthy reading ages the same way: it is no more current than a healthy one. */
     @Test
     fun `an unhealthy reading also goes stale`() {
         val response =
@@ -49,10 +41,6 @@ class ServiceStatusResponseTest {
         response.health shouldBe HealthStatus.unknown.name
     }
 
-    /**
-     * A deployment nothing ever checked carries the repository's default, stamped with the epoch.
-     * That is "never read", not a reading from 1970, and it has no time to show.
-     */
     @Test
     fun `a deployment nothing ever read a health for has no timestamp`() {
         val response =
@@ -62,11 +50,6 @@ class ServiceStatusResponseTest {
         response.healthTimestamp.shouldBeNull()
     }
 
-    /**
-     * A type that cannot say whether what it deployed answers has no health check at all, so no
-     * reading is ever taken. That is a different answer from a check that ran and could not tell,
-     * and the response says so rather than leaving every console to work it out.
-     */
     @Test
     fun `a type that takes no readings reports that instead of unknown`() {
         val response =
@@ -76,7 +59,6 @@ class ServiceStatusResponseTest {
         response.health shouldBe HEALTH_NOT_CHECKED
     }
 
-    /** Even a reading that exists is not reported for a type that takes none; it cannot be current. */
     @Test
     fun `a type that takes no readings reports that whatever the store holds`() {
         val response =

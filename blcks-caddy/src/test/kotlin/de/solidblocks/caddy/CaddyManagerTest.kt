@@ -101,7 +101,6 @@ class CaddyManagerTest {
         lastMethod shouldBe "POST"
         lastPath shouldBe "/config/logging"
         lastContentType shouldBe "application/json"
-        // the apps subtree must not ride along: it would land under logging
         lastBody.shouldNotBeNull() shouldContain "\"logs\""
         lastBody.shouldNotBeNull() shouldNotContain "\"static_response\""
     }

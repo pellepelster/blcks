@@ -2,14 +2,9 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
 
-    <!-- docker-java (and its shaded Apache HttpClient wire logging) dumps every
-         container command and HTTP byte at DEBUG, flooding the test output. -->
     <logger name="com.github.dockerjava" level="WARN"/>
     <logger name="org.testcontainers" level="INFO"/>
 
-    <!-- MINA sshd writes an INFO line for each connection: the key exchange extensions
-         the server announced, and the io service factory it selected. The ssh health
-         checks make one connection for each server in every cycle. -->
     <logger name="org.apache.sshd" level="WARN"/>
 
     <root level="INFO">

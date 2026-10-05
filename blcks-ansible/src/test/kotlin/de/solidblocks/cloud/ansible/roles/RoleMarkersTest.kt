@@ -18,7 +18,6 @@ class RoleMarkersTest {
     @TempDir
     lateinit var root: Path
 
-    /** A collection of its own, so these say what a marker answers for, not what a role holds today. */
     private val content by lazy { RoleContent(root) }
 
     private val tasks by lazy { root.resolve("ansible_collections/blcks/cloud/roles/storage/tasks/main.yml") }
@@ -41,8 +40,6 @@ class RoleMarkersTest {
 
         val fingerprint = marker.values.single()
         fingerprint shouldMatch Regex("[0-9a-f]{64}")
-        // the vars are hashed, not written: a marker is world readable and a role's vars carry
-        // passwords, dsns and tokens
         fingerprint shouldNotBe "super-secret"
     }
 
@@ -51,7 +48,6 @@ class RoleMarkersTest {
         RoleMarkers.of(listOf(storage)) shouldNotBe RoleMarkers.of(listOf(StorageRole(volumeDevice = "/dev/vdc")))
     }
 
-    /** A credential minted per call would otherwise fingerprint differently on every diff. */
     @Test
     fun `a var the role calls volatile is left out of the fingerprint`() {
         fun role(token: String) =
@@ -92,7 +88,6 @@ class RoleMarkersTest {
         RoleMarkers.of(listOf(one)) shouldBe RoleMarkers.of(listOf(other))
     }
 
-    /** A marker is named after the role, and two files of one name are one file. */
     @Test
     fun `a role applied twice in one run is one marker over both`() {
         val twice = RoleMarkers.of(listOf(storage, StorageRole(volumeDevice = "/dev/vdc")))
@@ -104,17 +99,14 @@ class RoleMarkersTest {
 
     @Test
     fun `the markers of a scope live below var lib, not in etc`() {
-        // state a role maintains, and it goes with the machine - see the role's README
         RoleMarkers.dir("deployment1") shouldBe "/var/lib/blcks/roles/deployment1"
     }
 
     @Test
     fun `a scope that is not a path segment is refused`() {
-        // the scope is interpolated into the command the diff runs over ssh
         shouldThrow<IllegalArgumentException> { RoleMarkers.dir("../../etc") }
         shouldThrow<IllegalArgumentException> { RoleMarkers.dir("a; rm -rf /") }
         shouldThrow<IllegalArgumentException> { RoleMarkers.dir("") }
-        // a segment of dots names the directory the scopes live in, not a scope
         shouldThrow<IllegalArgumentException> { RoleMarkers.dir("..") }
     }
 
@@ -133,8 +125,6 @@ class RoleMarkersTest {
         val command = RoleMarkers.readCommand("deployment1")
 
         command shouldContain "/var/lib/blcks/roles/deployment1/*"
-        // a machine these roles never ran on has no directory yet: that answers nothing, rather
-        // than failing as a machine that could not be asked
         command shouldContain "exit 0"
     }
 
@@ -152,7 +142,6 @@ class RoleMarkersTest {
     fun `a machine that printed nothing carries no markers`() {
         RoleMarkers.parse("") shouldBe emptyMap()
         RoleMarkers.parse("\n\n") shouldBe emptyMap()
-        // a marker file that is there but empty says nothing about a role
         RoleMarkers.parse("blcks.cloud.common ") shouldBe emptyMap()
     }
 
@@ -164,7 +153,6 @@ class RoleMarkersTest {
         markers.values.forEach { it shouldMatch Regex("[0-9a-f]{64}") }
     }
 
-    /** What the role holds is an input beside what it was told, so either one moving is a new marker. */
     @Test
     fun `a role whose own files changed leaves another marker`() {
         val before = RoleMarkers.of(listOf(storage), content)

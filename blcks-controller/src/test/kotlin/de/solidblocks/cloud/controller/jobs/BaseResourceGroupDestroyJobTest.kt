@@ -32,11 +32,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import java.util.UUID
 
-/**
- * What the destroy job does with its group, through a real context-built [ProvisionerFactory] as
- * [BaseResourceGroupApplyJobTest] does. Two mock provisioners: [Resource2Provisioner] can destroy
- * and [Resource1Provisioner] cannot, which is the gap the job reports rather than retries.
- */
 @BackendServiceTest
 @DisableJobs
 @Import(BaseResourceGroupDestroyJobTest.MockProvisionerConfiguration::class)
@@ -62,7 +57,6 @@ class BaseResourceGroupDestroyJobTest
             destroyable.destroyResult = true
         }
 
-        /** A destroy job over tenants, taking down whatever the test says a tenant is made of. */
         private inner class TestDestroyJob(
             private val resources: List<BaseInfrastructureResource<*>>,
         ) : BaseResourceGroupDestroyJob<TenantEntity, TenantId, TenantResourceId, TenantStatus>(
@@ -110,7 +104,6 @@ class BaseResourceGroupDestroyJobTest
             val status = job.entityStatus(tenant, null, JobDataMap())
 
             status shouldBe TenantStatus.idle
-            // the reverse of the apply order: a child stands on its parent, so it goes first
             destroyable.destroyedResources.filter { it == parent.name || it == child.name } shouldContainInOrder
                 listOf(child.name, parent.name)
             job.destroyedEntity?.id shouldBe tenant.id
@@ -145,7 +138,6 @@ class BaseResourceGroupDestroyJobTest
             logLines(tenant).joinToString("\n") shouldContain "deleting ${stubborn.logText()} failed"
         }
 
-        /** No retry closes this gap, so it is named rather than failed on forever. */
         @Test
         fun `a resource no provisioner destroys is skipped, named in the log and handed to afterDestroy`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
@@ -161,7 +153,6 @@ class BaseResourceGroupDestroyJobTest
             logLines(tenant).joinToString("\n") shouldContain "${undestroyable.logText()} cannot be deleted"
         }
 
-        /** A database goes with the roles of its instance: nothing stays behind, and nothing is warned about. */
         @Test
         fun `a resource no provisioner destroys goes with the destroyable one it depends on`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant

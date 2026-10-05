@@ -21,10 +21,6 @@ object Constants {
             else -> entity.id.uuid.toString()
         }
 
-    /**
-     * [lockAtMostFor] is passed in rather than fixed here: how long a run may hold its lock is
-     * configured, see [de.solidblocks.base.SolidblocksJobsConfiguration].
-     */
     fun defaultLockConfig(
         lockName: String,
         lockAtMostFor: Duration,

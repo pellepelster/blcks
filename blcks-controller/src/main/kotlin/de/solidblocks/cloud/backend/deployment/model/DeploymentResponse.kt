@@ -16,16 +16,10 @@ data class DeploymentResponse(
     val version: Int,
     val status: DeploymentStatus,
     val statusTone: StatusTone,
-    /**
-     * `healthy`, `unhealthy` or `unknown`, and `not_checked` for a type that takes no readings at
-     * all; see [de.solidblocks.cloud.controller.service.model.HEALTH_NOT_CHECKED].
-     */
     val health: String,
     val created: Instant,
     val supersededBy: String?,
-    /** When the tenant asked to undeploy it; null while nobody did. */
     val deletionRequested: Instant?,
-    /** When the undeploy was complete; a deployment with it set is history, like a superseded one. */
     val deleted: Instant?,
 )
 
@@ -33,11 +27,6 @@ data class DeploymentServiceResponse(
     val id: String,
     val name: String,
     val type: String,
-    /**
-     * What the type of this service can do: whether it exports what it holds, whether it needs a
-     * server. Answered here rather than from a list of type names the frontend keeps, because only
-     * the type's manager knows and a copy goes stale.
-     */
     val capabilities: ServiceCapabilitiesResponse,
 )
 
@@ -53,7 +42,6 @@ data class DeploymentEnvironmentResponse(
     val tenant: String,
 )
 
-/** [capabilities] are the service manager's answer for this deployment's type; see the field. */
 fun DeploymentEntity.toResponse(capabilities: ServiceCapabilitiesResponse) =
     DeploymentResponse(
         id = id.uuid.toString(),

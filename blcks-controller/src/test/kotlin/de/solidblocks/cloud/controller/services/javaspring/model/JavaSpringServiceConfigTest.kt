@@ -56,13 +56,11 @@ class JavaSpringServiceConfigTest {
         parsed.artifact.shouldBeNull()
         parsed.ports shouldBe emptyList()
         parsed.structuredLogging shouldBe false
-        // nothing selected in the dropdown, which installs no exporter
         parsed.metrics shouldBe ""
         parsed.environment shouldBe emptyMap()
         parsed.links shouldBe emptyList()
     }
 
-    /** What the option validation reports is left out here rather than failing the read. */
     @Test
     fun `an entry that is not what it should be is left out`() {
         val parsed =
@@ -78,9 +76,7 @@ class JavaSpringServiceConfigTest {
 
         parsed.artifact.shouldBeNull()
         parsed.ports shouldBe listOf(JavaSpringPort(80, "http"))
-        // an exporter this controller cannot install reads as none, not as one it would try to
         parsed.metrics shouldBe ""
-        // a value reads as its text, an entry without a name is dropped
         parsed.environment shouldBe mapOf("PORT" to "8080", "EMPTY" to "")
         parsed.links shouldBe emptyList()
     }

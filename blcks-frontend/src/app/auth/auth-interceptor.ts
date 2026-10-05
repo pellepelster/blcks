@@ -5,12 +5,6 @@ import { from, switchMap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Auth } from './auth';
 
-/**
- * Attaches the Keycloak access token as a Bearer header to backend API
- * requests: relative `/api/...` URLs (local development through the dev-server
- * proxy) and the deployed builds' absolute `apiBaseUrl`. Other requests pass
- * through untouched.
- */
 export const isApiRequest = (url: string): boolean =>
   url.startsWith('/api') ||
   (environment.apiBaseUrl !== '' && url.startsWith(`${environment.apiBaseUrl}/api`));

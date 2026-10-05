@@ -38,11 +38,6 @@ data class ServerCreateRequest(
     @SerialName("user_data") val userData: String? = null,
     val labels: Map<String, String>? = null,
     @SerialName("public_net") val publicNet: PublicNet? = null,
-    /**
-     * Whether the machine is started when it is made. Null leaves the api's own default, which
-     * starts it. False is for a machine that has to be attached to something before its first
-     * boot, because what it is attached to afterwards is read at that boot alone.
-     */
     @SerialName("start_after_create") val startAfterCreate: Boolean? = null,
 )
 
@@ -121,7 +116,6 @@ class ServerStatusFilter(
     status: ServerStatus,
 ) : ServerFilter("status", status.toString())
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class ServerStatus {
     running,

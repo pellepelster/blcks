@@ -3,7 +3,6 @@ package de.solidblocks.cloud.controller.providers
 import de.solidblocks.cloud.model.providers.ProviderEntity
 import org.springframework.stereotype.Component
 
-/** The [ServerResourcesFactory] for a provider, by its type; spring collects the implementations. */
 @Component
 class ServerResourcesFactoryRegistry(
     factories: List<ServerResourcesFactory>,

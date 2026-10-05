@@ -5,23 +5,12 @@ import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.wait.strategy.Wait
 import java.nio.file.Path
 
-/** Where the s3 storage root is mounted inside the caddy container. */
 const val CONTAINER_PAGES_ROOT = "/srv/pages"
 
-/** Where the platform's static file directory is mounted inside the caddy container. */
 const val CONTAINER_STATIC_ROOT = "/srv/static"
 
-/** Caddy's admin api port, the one the manager configures the running server through. */
 const val CADDY_ADMIN_PORT = 2019
 
-/**
- * A caddy that starts with its admin api alone, so a test drives the whole configuration through
- * [de.solidblocks.cloud.backend.caddy.CaddyManager] the way the application does. The admin api is
- * bound to all interfaces, with the origin check relaxed, because it is reached from outside.
- *
- * [pagesRoot] is mounted read only, so caddy serves what the storage backend wrote. [staticRoot],
- * when given, is mounted the same way at [CONTAINER_STATIC_ROOT].
- */
 fun caddyContainer(
     pagesRoot: Path,
     accessToHost: Boolean = false,

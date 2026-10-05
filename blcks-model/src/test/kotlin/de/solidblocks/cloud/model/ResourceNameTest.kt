@@ -44,13 +44,6 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 
-/**
- * What blcks calls the things it makes outside its own database.
- *
- * Two families, and the suffix of the function says which. A name at a provider is made of resource
- * ids and carries no chosen name; what a person reads travels beside it as a label. A rule that
- * changes here renames live resources, thus it is pinned here and not at the call sites.
- */
 class ResourceNameTest {
     @Test
     fun `an environment is named at a provider by its tenant and itself`() {
@@ -62,14 +55,11 @@ class ResourceNameTest {
     fun `a machine is named at a provider below its environment`() {
         ModelConstants.serverResourceName(SERVER) shouldBe "tenant-rid-environment-rid-server-rid"
 
-        // the same name from what a deployment carries, so a deployment finds the machine its
-        // own environment made
         ModelConstants.serverResourceName(ENVIRONMENT, SERVER_REFERENCE) shouldBe "tenant-rid-environment-rid-server-rid"
     }
 
     @Test
     fun `a machine keeps a readable name of its own`() {
-        // the console shows this one, and no provider is ever told it
         ModelConstants.serverName(
             TenantName("acme"),
             EnvironmentName("default"),
@@ -79,20 +69,16 @@ class ResourceNameTest {
 
     @Test
     fun `a service on a machine is named below its environment, not below its tenant`() {
-        // two segments, so the name stays inside the 32 characters a linux account name may have
         ModelConstants.serviceResourceName(DEPLOYMENT) shouldBe "environment-rid-service-rid"
     }
 
     @Test
     fun `a postgresql instance is the same name with underscores`() {
-        // systemd reads a dash in a template unit's instance as a path separator
         ModelConstants.postgresInstanceResourceName(DEPLOYMENT) shouldBe "environment_rid_service_rid"
     }
 
     @Test
     fun `a real name and resource id render a name a provider takes`() {
-        // 12 characters each, joined by a hyphen: 25 for an environment and 38 for a machine, so
-        // a bucket name (63) and a host name (64) both have room
         val environment = environment(TenantResourceId("k3m9qz1a7fv2"), EnvironmentResourceId("p8x4tw6c2nd5"))
 
         ModelConstants.environmentResourceName(environment) shouldBe "k3m9qz1a7fv2-p8x4tw6c2nd5"
@@ -134,14 +120,11 @@ class ResourceNameTest {
             ResourceLabels.service(ENVIRONMENT, SERVICE) +
             mapOf(ResourceLabelKeys.DEPLOYMENT_RESOURCE_ID to "deployment-rid")
 
-        // a machine outlives the rollout that placed it, so it carries no deployment
         ResourceLabels.service(ENVIRONMENT, SERVICE) shouldNotContainKey ResourceLabelKeys.DEPLOYMENT_RESOURCE_ID
     }
 
     @Test
     fun `a label value is cut to what a provider takes`() {
-        // a name in the model may have 255 characters and may end in a separator; a hetzner label
-        // value may have 63 and may not
         ResourceLabelKeys.labelValue("a".repeat(100)).length shouldBe 63
         ResourceLabelKeys.labelValue("a".repeat(62) + "-b") shouldBe "a".repeat(62)
         ResourceLabelKeys.labelValue("shop-") shouldBe "shop"
@@ -170,7 +153,6 @@ class ResourceNameTest {
 
         private val ENVIRONMENT = environment(TenantResourceId("tenant-rid"), EnvironmentResourceId("environment-rid"))
 
-        /** The same environment as an entity, which is what a resource group is built from. */
         private val ENVIRONMENT_ENTITY =
             EnvironmentEntity(
                 id = EnvironmentId(ID),

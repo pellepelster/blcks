@@ -27,21 +27,11 @@ import de.solidblocks.cloud.model.status.StatusEntity
 import de.solidblocks.cloud.model.tenants.toTenantEntityReference
 import java.time.Instant
 
-/**
- * Where a domain is served: one service in one environment. Both are named, because a service runs
- * in more than one environment and each has its own content. The environment need not be deployed,
- * because an assignment is made before the first deployment.
- */
 data class DomainAssignment(
     val service: ServiceEntityReference,
     val environment: EnvironmentEntityReference,
 )
 
-/**
- * A domain is pending from its create until the tenant proves control of the name, and verified
- * from then on; nothing moves it back. Only a verified domain is routed, assignable to a service,
- * and a bar to another tenant registering the same name - see `idx_domains_name_verified`.
- */
 data class DomainEntity(
     override val id: DomainId,
     override val name: DomainName,
@@ -50,13 +40,7 @@ data class DomainEntity(
     val assignment: DomainAssignment?,
     val health: HealthEntity,
     val status: StatusEntity<DomainStatus>,
-    /** When the tenant's control of the name was proven; null while the domain is pending. */
     val verified: Instant?,
-    /**
-     * The secret the tenant publishes in the domain's verification TXT record. Drawn once on
-     * create and never changed, so the record a tenant has set stays valid. Only the owning tenant
-     * ever reads it; it is not a credential, because it is public once published.
-     */
     val verificationToken: String,
     val created: Instant,
     val updated: Instant?,
@@ -86,7 +70,6 @@ fun org.jooq.Record.toDomainEntity(
     updated = get(DOMAINS.UPDATED)?.toInstant(),
 )
 
-/** Null unless the record comes from a query joined over `service_domains`, and a row was there. */
 private fun org.jooq.Record.toDomainAssignment(): DomainAssignment? {
     get(SERVICE_DOMAINS.DOMAIN) ?: return null
 

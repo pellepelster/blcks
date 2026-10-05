@@ -4,14 +4,6 @@ import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
-/**
- * What decides the order a group is diffed and applied in: a resource comes after everything it
- * depends on, named directly or through a lookup.
- *
- * The lookup case is the one worth pinning down. A lookup is a vertex of its own, so the edge
- * exists only because the lookup resolves against the group. Everything applied on a machine
- * depends on it that way, and a missed resolution would diff the machine last.
- */
 class ResourceGroupOrderTest {
     private class MachineRuntime : BaseInfrastructureResourceRuntime()
 
@@ -59,7 +51,6 @@ class ResourceGroupOrderTest {
         val machine = Machine("machine")
         val roles = Roles("roles", dependsOn = setOf(machine))
 
-        // listed the wrong way round on purpose: the order is the graph's, not the list's
         order(roles, machine) shouldBe listOf(machine, roles)
     }
 
@@ -71,7 +62,6 @@ class ResourceGroupOrderTest {
         order(roles, machine) shouldBe listOf(machine, roles)
     }
 
-    /** Both at once, which is the shape a deployment's group carries. */
     @Test
     fun `a resource depending on a resource and on its lookup still comes after it`() {
         val machine = Machine("machine")
@@ -80,7 +70,6 @@ class ResourceGroupOrderTest {
         order(roles, machine) shouldBe listOf(machine, roles)
     }
 
-    /** A lookup names one resource, so two of a kind in one group do not order behind each other. */
     @Test
     fun `a lookup orders behind the resource of its name, not the first of its type`() {
         val first = Machine("first")
@@ -92,10 +81,6 @@ class ResourceGroupOrderTest {
         ordered.indexOf(second) shouldBeLessThan ordered.indexOf(roles)
     }
 
-    /**
-     * A lookup to something outside the group orders nothing, because there is nothing here to
-     * order behind. The resource is still applied - it simply has no dependency in this group.
-     */
     @Test
     fun `a lookup to a resource outside the group orders nothing and breaks nothing`() {
         val roles = Roles("roles", dependsOn = setOf(MachineLookup("machine-elsewhere")))
@@ -103,7 +88,6 @@ class ResourceGroupOrderTest {
         order(roles) shouldBe listOf(roles)
     }
 
-    /** A chain orders end to end, however the lookups and the resources are mixed along it. */
     @Test
     fun `a chain of dependencies orders from the bottom up`() {
         val machine = Machine("machine")

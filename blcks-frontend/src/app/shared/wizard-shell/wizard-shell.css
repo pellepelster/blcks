@@ -22,7 +22,6 @@
   position: relative;
 }
 
-/* connector linking each step marker to the next, signalling the wizard flow */
 .stepper-item:not(.last)::after {
   content: '';
   position: absolute;
@@ -34,7 +33,6 @@
   background: var(--bs-border-color);
 }
 
-/* the segment leading out of a completed step reads as done */
 .stepper-item.done::after {
   background: var(--app-accent);
 }

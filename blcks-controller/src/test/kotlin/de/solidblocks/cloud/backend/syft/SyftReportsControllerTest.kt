@@ -28,7 +28,6 @@ class SyftReportsControllerTest {
             principal.server,
             principal.serverName,
             Sbom.CycloneDx(SbomParser.parseCycloneDx(CYCLONE_DX)),
-            // handed on as it arrived as well: what is stored is the document the machine wrote
             CYCLONE_DX,
         )
     }
@@ -58,7 +57,6 @@ class SyftReportsControllerTest {
         verifyNoInteractions(syftReportsService)
     }
 
-    /** A machine that posts the one format to the endpoint of the other is told, not accepted. */
     @Test
     fun `refuses a report in the format of the other endpoint`() {
         shouldThrow<ResponseStatusException> {

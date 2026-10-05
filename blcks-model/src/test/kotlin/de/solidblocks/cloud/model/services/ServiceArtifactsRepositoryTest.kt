@@ -50,7 +50,6 @@ class ServiceArtifactsRepositoryTest
             val service = modelTestbed.serviceFixture().service.id
             val first = artifact(service)
             val second = artifact(service)
-            // links reference configuration versions by composite key, so version 1 has to exist
             modelTestbed.servicesRepository.update(service, mapOf("round" to 1), adminPermissions())
 
             repository.link(service, 0, listOf(first.id))
@@ -69,7 +68,6 @@ class ServiceArtifactsRepositoryTest
             repository.artifacts(service, 0).shouldBeEmpty()
         }
 
-        /** The composite key is the uniqueness rule; linking the same pair twice is not an error. */
         @Test
         fun `linking the same artifact twice at one version keeps a single row`(modelTestbed: ModelTestbed) {
             val service = modelTestbed.serviceFixture().service.id

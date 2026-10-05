@@ -2,7 +2,6 @@ import { Component } from '@angular/core';
 
 import { CopyButton } from '../shared';
 
-/** Visual story for the shared copy button, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-copy-button-stories',
   imports: [CopyButton],

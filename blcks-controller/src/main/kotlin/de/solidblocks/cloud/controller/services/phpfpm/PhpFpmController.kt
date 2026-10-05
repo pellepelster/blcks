@@ -22,10 +22,6 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
-/**
- * The php-fpm endpoints. Only create for now, and [PhpFpmService] refuses it, so no php-fpm
- * service exists to read, update or delete.
- */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class PhpFpmController(
@@ -47,7 +43,6 @@ class PhpFpmController(
         @AuthenticationPrincipal principal: SolidblocksJwtPrincipal,
         @RequestBody request: CreatePhpFpmRequest,
     ): ServiceResponse {
-        // left out, the manager seeds the default version
         val configuration = request.version?.let { mapOf(PhpFpmService.VERSION to it) } ?: emptyMap()
 
         return serviceService

@@ -6,15 +6,6 @@ import {
 } from '../../deployments/deployment-exports/deployment-exports';
 import { ServiceStore } from '../service-store';
 
-/**
- * The "Exports" tab of a service's view: a takeout of what the service holds, taken of the
- * deployment running in the chosen environment. An archive belongs to the deployment that produced
- * it, so this is the same list and the same {@link DeploymentExports} a deployment's own page
- * shows, reached here because the question is about the service.
- *
- * All this adds is the service the shell holds. The environment is a choice, because a service runs
- * in several at once and each holds its own data.
- */
 @Component({
   selector: 'blcks-service-exports',
   imports: [DeploymentExports],

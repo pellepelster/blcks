@@ -10,11 +10,6 @@ private typealias AnyLookup = BaseResourceLookup<BaseInfrastructureResourceRunti
 
 private typealias AnyLookupProvider = ResourceLookupProvider<AnyLookup, BaseInfrastructureResourceRuntime>
 
-/**
- * Provisioner context for tests, resolving nested lookups through the given providers -
- * the provisioners under test usually are their own lookup providers. Serves every
- * context flavor, so one instance can be handed to lookup, diff, apply and destroy.
- */
 open class TestProvisionerContext(
     private val lookupProviders: List<ResourceLookupProvider<*, *>>,
     private val attributes: List<Any> = emptyList(),
@@ -32,8 +27,6 @@ open class TestProvisionerContext(
                 ?: throw RuntimeException("no lookup provider for '${lookup::class.qualifiedName}'")
 
         @Suppress("UNCHECKED_CAST")
-        // Resolved through this same context, not a stub: a provider whose lookup depends on
-        // another (a subnet on its network) has to reach the other providers too.
         return runBlocking {
             (provider as AnyLookupProvider).lookup(lookup as AnyLookup, this@TestProvisionerContext)
         } as RuntimeType?

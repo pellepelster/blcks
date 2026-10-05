@@ -108,7 +108,6 @@ describe('ServiceView', () => {
   function render(service: Record<string, unknown>): HTMLElement {
     const fixture = TestBed.createComponent(ServiceView);
     fixture.componentRef.setInput('expectedType', 'pages');
-    // load is required: hosts supply their type's endpoint
     fixture.componentRef.setInput('load', () => of(service));
     fixture.detectChanges();
     httpTesting
@@ -137,13 +136,10 @@ describe('ServiceView', () => {
     expect(el.textContent).toContain('-');
   });
 
-  // a 500 or a lost connection says nothing about whether the service exists; "not found"
-  // would send the reader looking for a service that is very likely still there
   it('says the service could not be read rather than that it is not there', () => {
     const fixture = TestBed.createComponent(ServiceView);
     fixture.componentRef.setInput('expectedType', 'pages');
     fixture.componentRef.setInput('load', () => throwError(() => new Error('down')));
-    // a loader that fails ends the joined read at once, so the configurations are never asked for
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
@@ -170,7 +166,6 @@ describe('ServiceView', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('before');
 
-    // what a version switch does: same route, a loader scoped to another version
     fixture.componentRef.setInput('load', () => of({ id: '1', name: 'after', type: 'pages' }));
     fixture.detectChanges();
     httpTesting
@@ -214,9 +209,7 @@ describe('ServiceView', () => {
     expect(el.textContent).toContain('app-1.4.2.jar');
     expect(el.textContent).toContain('SHA-256');
     expect(el.textContent).toContain('ab12cd34');
-    // the generation counts uploads, not configuration versions - it is not shown
     expect(el.textContent).not.toContain('Version 3');
-    // still a read-only rendering, artifact or not
     expect(el.querySelector('input')).toBeNull();
   });
 
@@ -253,7 +246,6 @@ describe('ServiceView', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    // the configuration was read, so the sections stay and the alert stands over them
     expect(el.textContent).toContain('Application archive');
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
       'Could not load the uploaded files',

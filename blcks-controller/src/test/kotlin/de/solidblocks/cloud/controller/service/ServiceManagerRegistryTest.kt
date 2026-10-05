@@ -68,7 +68,6 @@ class ServiceManagerRegistryTest {
             .single()
             .id shouldBe "step"
 
-        // editor sections are fully manager-defined; no standard section is injected
         configuration.editor.sections
             .single()
             .id shouldBe "basic"

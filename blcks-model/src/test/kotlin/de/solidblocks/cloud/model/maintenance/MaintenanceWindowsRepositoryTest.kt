@@ -49,7 +49,6 @@ class MaintenanceWindowsRepositoryTest
                 repository.get(environment, adminPermissions()) shouldBe window
             }
 
-            // the three writes replaced one another
             dsl.fetchCount(MAINTENANCE_WINDOWS, MAINTENANCE_WINDOWS.ENVIRONMENT.eq(environment.uuid)) shouldBe 1
         }
 
@@ -95,7 +94,6 @@ class MaintenanceWindowsRepositoryTest
             repository.getForEnvironments(listOf(first, second)) shouldBe mapOf(first to window)
         }
 
-        /** The table refuses what the domain refuses, for a row that does not come through the repository. */
         @Test
         fun `the checks refuse a row that does not match its recurrence`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment.id

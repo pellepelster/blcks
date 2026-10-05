@@ -12,12 +12,6 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/**
- * Asks a server what needs a restart and keeps the answer in [ServerMaintenanceStateStore].
- *
- * Scheduled by [ServerService.createJobs]: once at the start of the controller and then every
- * `solidblocks.servers.maintenance-check-interval`, and once more after each successful apply.
- */
 @Component
 class ServerMaintenanceCheckJob(
     applicationContext: ApplicationContext,
@@ -31,13 +25,8 @@ class ServerMaintenanceCheckJob(
         repository,
         ServerMaintenanceCheckJob::class,
     ) {
-    /** The check only reads the server, so it must not block the diff and apply jobs. */
     override fun lockName(entity: EnvironmentServerEntity) = "maintenance-${entity.id}"
 
-    /**
-     * A server that was never healthy is still being provisioned and has nothing to report yet;
-     * the one-shot after its first apply checks it.
-     */
     override fun skipReason(entity: EnvironmentServerEntity): String? =
         if (entityHealthService.wasEverHealthy(entity.id)) null else "the server was never healthy"
 
@@ -62,8 +51,6 @@ class ServerMaintenanceCheckJob(
                 }
             ServerMaintenanceResult.NotInstalled ->
                 logger.info { "${entity.logText()} has no needrestart, the common role did not run since it was added" }
-            // The health check reports a server that cannot be reached, so a failed check here
-            // does not fail the job.
             is ServerMaintenanceResult.Failed ->
                 logger.warn { "maintenance check of ${entity.logText()} failed: ${result.reason}" }
         }
@@ -72,7 +59,6 @@ class ServerMaintenanceCheckJob(
         return true
     }
 
-    /** No parent gate: the check reads the server alone, whatever the state of its environment. */
     override fun parentEntity(entity: EnvironmentServerEntity): ParentStatusReference<*>? = null
 
     override fun entityId(uuid: UUID) = ServerId(uuid)

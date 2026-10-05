@@ -20,50 +20,17 @@ data class JavaSpringResponse(
     val health: String,
     val created: Instant,
     val updated: Instant?,
-    /**
-     * Id of the jar generation the service is set to run, or null while none is selected.
-     * A flat configuration attribute, which is how the generic editor populates its form.
-     */
     val artifact: String?,
-    /** The ports the application listens on; a flat configuration attribute like [artifact]. */
     val ports: List<JavaSpringPortResponse>,
-    /**
-     * Whether the application is set to write its log as ECS json; a flat configuration
-     * attribute like [artifact].
-     */
     val structuredLogging: Boolean,
-    /**
-     * What the application is set to export for the shipper to read, or empty for nothing; a flat
-     * configuration attribute like [artifact].
-     */
     val metrics: String,
-    /**
-     * The environment variables the tenant declared for the application, by name; a flat
-     * configuration attribute like [artifact]. What links hand over is not part of this.
-     */
     val environment: Map<String, String>,
-    /** The services this one is linked to, and the variable groups each hands over; a flat configuration attribute like [artifact]. */
     val links: List<ServiceLinkResponse>,
-    /**
-     * What each environment this service runs in reports, by environment name; empty for a service
-     * that runs nowhere. The service's own status and health are constant, so a reader is shown
-     * this instead. See [ServiceEnvironmentStatusResponse].
-     */
     val environmentStatus: List<ServiceEnvironmentStatusResponse>,
-    /** What the type of this service can do; see [ServiceCapabilitiesResponse]. */
     val capabilities: ServiceCapabilitiesResponse,
-    /**
-     * Where the application is reached, one entry per environment it runs in, because each is a
-     * server of its own. Empty while the service is deployed nowhere.
-     */
     val endpoints: List<JavaSpringEndpointResponse>,
 )
 
-/**
- * One environment the application runs in, and the address it answers at. [url] is null while there
- * is no address to name: a service with no public port is served by nothing, and a server that has
- * not reported its address cannot be reached.
- */
 data class JavaSpringEndpointResponse(
     val environmentId: String,
     val environmentName: String,

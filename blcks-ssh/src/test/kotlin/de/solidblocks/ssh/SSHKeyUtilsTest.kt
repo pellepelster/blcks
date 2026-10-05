@@ -5,10 +5,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
 class SSHKeyUtilsTest {
-    /**
-     * Compared as openssh key lines rather than as key objects: the key read back is whichever
-     * provider's implementation parsed it, and what has to match is the key itself.
-     */
     private fun roundTrip(line: String) = SSHKeyUtils.publicKeyToOpenSSH(SSHKeyUtils.publicKeyFromOpenSSH(line))
 
     @Test
@@ -25,7 +21,6 @@ class SSHKeyUtilsTest {
         roundTrip(line) shouldBe line
     }
 
-    /** A host identity is stored as the key line, and a key line may carry a comment. */
     @Test
     fun `reads a public key that carries a comment`() {
         val line = SSHKeyUtils.publicKeyToOpenSSH(SSHKeyUtils.ED25519.generate().public)

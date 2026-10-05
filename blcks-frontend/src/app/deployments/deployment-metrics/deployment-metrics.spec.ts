@@ -49,7 +49,6 @@ const METRICS = {
     { id: 'cpu', lines: [{ label: 'used', values: [10, 20] }] },
     { id: 'memory', lines: [{ label: 'used', values: [30, 40] }] },
   ],
-  // the rollout the tab is about, made ten seconds into the first bucket
   markers: [{ id: 'dep-dev', resourceId: 'dep-dev', version: 3, at: '2026-08-09T10:00:10Z' }],
 };
 
@@ -60,7 +59,6 @@ describe('DeploymentMetrics from a deployment', () => {
     await TestBed.configureTestingModule({
       imports: [DeploymentMetricsTab],
       providers: [
-        // the deployment view provides this for its tabs; the tab reads what it holds
         DeploymentStore,
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -76,8 +74,6 @@ describe('DeploymentMetrics from a deployment', () => {
   function render() {
     const fixture = TestBed.createComponent(DeploymentMetricsTab);
     fixture.detectChanges();
-    // the shell's read of the deployment: it is what names the service type whose config
-    // is read, and the tab makes no request of its own for it
     httpTesting.expectOne((req) => req.url.endsWith('/deployments/dep-dev')).flush(DEPLOYMENT);
     fixture.detectChanges();
     httpTesting
@@ -96,18 +92,12 @@ describe('DeploymentMetrics from a deployment', () => {
     expect(el.textContent).toContain('Memory used');
   });
 
-  /** The deployment names its one environment in the page header; choosing one here is meaningless. */
   it('offers no environment picker, because a deployment runs in exactly one', () => {
     const el = render().nativeElement as HTMLElement;
 
     expect(el.querySelector('blcks-environment-picker')).toBeNull();
   });
 
-  /**
-   * The bands of a breakdown are coloured by the part they are about, under the names the shipper
-   * emits - which are snake_case, and not the ones /proc/stat uses. A key that does not match is
-   * a grey band and nothing else saying so.
-   */
   it('colours a cpu band by the mode the shipper named it', () => {
     const fixture = TestBed.createComponent(DeploymentMetricsTab);
     fixture.detectChanges();
@@ -168,7 +158,6 @@ describe('DeploymentMetrics from a deployment', () => {
     expect(charts).toHaveLength(2);
     for (const chart of charts) {
       expect(chart.markers().map((marker) => marker.label)).toEqual(['v3']);
-      // ten seconds into the first bucket: that bucket's tooltip names it, the next one's does not
       expect(chart.tooltipLines()!(0)).toEqual([expect.stringContaining('Deployed v3')]);
       expect(chart.tooltipLines()!(1)).toEqual([]);
     }

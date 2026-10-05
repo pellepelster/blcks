@@ -12,15 +12,6 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 
-/**
- * Restores the application's real security for one test context.
- * [de.solidblocks.cloud.backend.BackendServiceTestConfiguration] excludes the security package, so
- * this imports the production [SecurityConfig] with its own rules, converter and decoder, and
- * declares the beans the component scan will not pick up.
- *
- * Token validation is not relaxed: the decoder fetches keys and checks signature, issuer and
- * audience. Only where the keys come from differs; see [IntegrationAuth].
- */
 @TestConfiguration
 @Import(
     SecurityConfig::class,
@@ -36,9 +27,6 @@ class RealSecurityTestConfiguration {
     @Bean
     fun serverApiTokenAuthenticationFilter(serverService: ServerService) = ServerApiTokenAuthenticationFilter(serverService)
 
-    // Boot auto-registers every Filter bean with the servlet container; disabled so each filter
-    // runs only inside the security chain (a plain registration runs first, and
-    // SecurityContextHolderFilter then discards the SecurityContext it established).
     @Bean
     fun adminApiTokenAuthenticationFilterRegistration(filter: AdminApiTokenAuthenticationFilter) =
         FilterRegistrationBean(filter).apply { isEnabled = false }

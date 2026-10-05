@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
 import java.time.LocalTime
 
-/** That the schedule a role is given reaches the var its timer reads. */
 class ScheduledRoleVarsTest {
     @Test
     fun `the common role updates itself daily in the early morning`() {
@@ -23,7 +22,6 @@ class ScheduledRoleVarsTest {
             ("common_unattended_upgrades_on_calendar" to "Sat *-*-* 04:00:00 UTC")
     }
 
-    /** With no schedule the role writes no expression, and the machine installs nothing on its own. */
     @Test
     fun `the common role can update on no schedule at all`() {
         val vars = CommonRole(autoUpdate = null).vars
@@ -42,22 +40,15 @@ class ScheduledRoleVarsTest {
         val vars = PostgresStandaloneRole(id = "db", baseDataDir = "/data", password = "pw", pgbackrest = pgbackrest()).vars
 
         vars shouldContain ("postgres_standalone_pgbackrest_full_on_calendar" to "*-*-* 02:00:00 UTC")
-        // the two are offset from one another: they share the lock of the repository
         vars shouldContain ("postgres_standalone_pgbackrest_incr_on_calendar" to "*-*-* *:30:00 UTC")
     }
 
-    /**
-     * A differential shortens the chain between two full backups, and a daily full backup leaves
-     * at most a day of incrementals to replay. The role is told so rather than being left to read
-     * a schedule that means nothing.
-     */
     @Test
     fun `pgbackrest takes no differential backup unless it is asked for one`() {
         val vars = PostgresStandaloneRole(id = "db", baseDataDir = "/data", password = "pw", pgbackrest = pgbackrest()).vars
 
         vars shouldContain ("postgres_standalone_pgbackrest_diff_enabled" to "false")
         vars shouldNotContainKey "postgres_standalone_pgbackrest_diff_on_calendar"
-        // the count is given either way, so what the role renders does not depend on the flag
         vars shouldContainKey "postgres_standalone_pgbackrest_retention_diff"
     }
 
@@ -85,10 +76,6 @@ class ScheduledRoleVarsTest {
         vars shouldContain ("postgres_standalone_pgbackrest_incr_on_calendar" to "*-*-* *:00/15:00 UTC")
     }
 
-    /**
-     * The counts the role is given are derived from the window and the full backup schedule, so a
-     * schedule change moves them without anyone restating a count.
-     */
     @Test
     fun `pgbackrest retention counts follow the window and the full backup schedule`() {
         fun countsFor(
@@ -105,20 +92,16 @@ class ScheduledRoleVarsTest {
                 ),
         ).vars
 
-        // weekly fulls, a week of window: one full to cover the week, one more so the far end of
-        // the week is inside the oldest retained full rather than beyond it
         val weekly = countsFor(7, Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(2, 0)))
         weekly shouldContain ("postgres_standalone_pgbackrest_retention_full" to "2")
         weekly shouldContain ("postgres_standalone_pgbackrest_retention_archive" to "2")
         weekly shouldContain ("postgres_standalone_pgbackrest_retention_diff" to "8")
 
-        // a month of window on the same schedule: five weeks of fulls, and the diffs stay capped
         val monthly = countsFor(30, Schedule.Weekly(DayOfWeek.SUNDAY, LocalTime.of(2, 0)))
         monthly shouldContain ("postgres_standalone_pgbackrest_retention_full" to "6")
         monthly shouldContain ("postgres_standalone_pgbackrest_retention_archive" to "6")
         monthly shouldContain ("postgres_standalone_pgbackrest_retention_diff" to "14")
 
-        // the same window on daily fulls needs a full for every day of it
         val daily = countsFor(7, Schedule.Daily(LocalTime.of(2, 0)))
         daily shouldContain ("postgres_standalone_pgbackrest_retention_full" to "8")
     }

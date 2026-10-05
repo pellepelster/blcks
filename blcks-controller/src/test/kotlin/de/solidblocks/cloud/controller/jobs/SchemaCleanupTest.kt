@@ -14,12 +14,6 @@ import org.quartz.Scheduler
 import org.quartz.impl.matchers.GroupMatcher
 import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * The wipe against a context whose scheduler is running, the state that made the integration suite
- * impossible to run twice: a run that ends badly leaves rows, the next context creates jobs for
- * them at boot, and those jobs write into the schema the first test is emptying. The wipe is one
- * transaction, so one row written under it rolls the whole wipe back.
- */
 @BackendServiceTest
 class SchemaCleanupTest
     @Autowired
@@ -30,10 +24,6 @@ class SchemaCleanupTest
         private val environmentService: EnvironmentService,
         private val serviceService: ServiceService,
     ) {
-        /**
-         * `createJobs` is what each service runs at boot, so calling it over an estate the wipe
-         * has not seen yet puts the scheduler in the state a second run boots into.
-         */
         @Test
         fun `the wipe empties the schema with jobs scheduled for everything in it`(modelTestbed: ModelTestbed) {
             modelTestbed.serviceFixture()
@@ -46,11 +36,9 @@ class SchemaCleanupTest
 
             rowCount("tenants") shouldBe 0
             rowCount("services") shouldBe 0
-            // and nothing is left to write into the schema that was just emptied
             scheduledGroups().shouldBeEmpty()
         }
 
-        /** The wipe stops the scheduler; a scheduler that was running has to be running after it. */
         @Test
         fun `the wipe leaves the scheduler running`(modelTestbed: ModelTestbed) {
             modelTestbed.cleanAllTables()
@@ -64,10 +52,6 @@ class SchemaCleanupTest
         private fun rowCount(table: String) = dsl.fetchOne("select count(*) from \"$table\"")!!.get(0, Int::class.java)
     }
 
-/**
- * A context that was configured not to run its jobs must not be started by a wipe - it would set
- * going exactly the jobs the test asked to be left alone.
- */
 @BackendServiceTest
 @DisableJobs
 class SchemaCleanupWithDisabledJobsTest

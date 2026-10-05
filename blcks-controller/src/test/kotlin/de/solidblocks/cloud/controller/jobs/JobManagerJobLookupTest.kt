@@ -21,17 +21,6 @@ import org.quartz.Scheduler
 import org.quartz.Trigger
 import org.springframework.core.env.Environment
 
-/**
- * What [JobManager] does with a job key whose detail is already gone.
- *
- * A group listing and the read of a detail are two calls on the scheduler, and a delete runs
- * between them: [JobManager.stopAndDeleteAllJobsForEntity] empties a group from the thread that
- * asked for it, and [JobManager.deleteAllJobsFor] does the same for a purged tenant. Quartz
- * answers null for a key it no longer holds.
- *
- * The scheduler is a mock, because the window between the two calls is what is under test and a
- * real scheduler cannot be held open inside it.
- */
 class JobManagerJobLookupTest {
     private val scheduler = mock(Scheduler::class.java)
 
@@ -45,11 +34,6 @@ class JobManagerJobLookupTest {
 
     private val entity = TestEntities.DEPLOYMENT
 
-    /**
-     * The whole group went between the listing and the read, which is what a delete of every job of
-     * the entity leaves behind. The key answers null, and the manager builds the job it was asked
-     * for rather than failing on it.
-     */
     @Test
     fun `a key whose detail is already gone is dropped and the job is built anew`() {
         val key = JobKey.jobKey("DeploymentDiffJob", jobGroupName(entity))
@@ -66,7 +50,6 @@ class JobManagerJobLookupTest {
         built.jobDataMap.getString(JOB_DATA_ENTITY_ID_KEY) shouldBe entity.id.uuid.toString()
     }
 
-    /** One of two keys went; the one that is still there is the job the manager keeps. */
     @Test
     fun `a key whose detail is gone does not hide the job that is still there`() {
         val gone = JobKey.jobKey("Gone", jobGroupName(entity))

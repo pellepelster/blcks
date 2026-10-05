@@ -30,7 +30,6 @@
   font-weight: 600;
 }
 
-/* the tile's card gap spaces the logo from the text; name and subtext stay tight */
 .type-text {
   display: flex;
   flex-direction: column;

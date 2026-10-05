@@ -11,11 +11,6 @@ import org.jooq.Record
 import org.springframework.stereotype.Repository
 import java.time.ZoneOffset
 
-/**
- * The raw ansible events of a run. Events carry no permissions of their own: they arrive
- * authenticated as the server that emitted them and are read back through the deployment they
- * belong to, so this stores and lists by resource id and nothing else.
- */
 @Repository
 class AnsibleEventsRepository(
     private val dsl: DSLContext,
@@ -40,7 +35,6 @@ class AnsibleEventsRepository(
         return AnsibleEventEntity(id, deploymentResourceId, provisionerRunResourceId, event, created.toInstant())
     }
 
-    /** Everything the deployment's runs reported, oldest first - the order they happened in. */
     fun list(deploymentResourceId: DeploymentResourceId): List<AnsibleEventEntity> =
         dsl
             .selectFrom(ANSIBLE_EVENTS)
@@ -49,11 +43,6 @@ class AnsibleEventsRepository(
             .fetch()
             .map { it.toAnsibleEventEntity() }
 
-    /**
-     * The events of the deployment's most recent run - the one the newest event belongs to. Runs
-     * do not overlap (a deployment's apply holds the entity's lock), so the newest event's run id
-     * bounds a complete run. Empty when nothing was ever recorded.
-     */
     fun listLatestRun(deploymentResourceId: DeploymentResourceId): List<AnsibleEventEntity> {
         val latestRun =
             dsl

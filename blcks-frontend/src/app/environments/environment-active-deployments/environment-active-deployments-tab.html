@@ -28,8 +28,6 @@
     <tbody>
       @for (row of rows(); track $index) {
         <tr>
-          <!-- Drawn on the first row of a machine alone; the rows after it are spanned by this
-             cell, which is what makes one machine read as one block. -->
           @if (row.span) {
             <td [attr.rowspan]="row.span" class="align-top">
               @if (row.server; as s) {
@@ -63,7 +61,6 @@
             <td class="text-secondary">{{ d.service.type | serviceTypeLabel }}</td>
             <td class="font-mono">v{{ d.version }}</td>
           } @else {
-            <!-- a machine nothing was deployed on: one row that says so, across the service cells -->
             <td colspan="3" class="text-muted">
               {{ t().environments.view.activeDeployments.noDeployments }}
             </td>

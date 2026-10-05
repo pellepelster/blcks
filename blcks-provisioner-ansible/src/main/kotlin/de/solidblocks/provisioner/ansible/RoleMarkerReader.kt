@@ -13,39 +13,18 @@ import java.net.Socket
 import kotlin.time.Duration.Companion.seconds
 
 sealed interface RoleMarkerReadResult {
-    /**
-     * What the machine reports, by role name. An empty map is an answer: the roles were never
-     * applied to it.
-     */
     data class Markers(
         val markers: Map<String, String>,
     ) : RoleMarkerReadResult
 
-    /**
-     * The machine could not be asked - no address yet, ssh not answering, the read itself failed.
-     * Says nothing about the roles either way, and may well resolve on the next pass.
-     */
     data object Unreachable : RoleMarkerReadResult
 
-    /**
-     * A machine answered with a host key other than the one pinned for this server, so it is not
-     * the machine this server was provisioned as.
-     *
-     * Kept apart from [Unreachable], because waiting does not fix it. A machine of that name blcks
-     * did not create answers every probe and passes no check, and folding that into "could not
-     * ask" would leave the server judged by a run against a machine that is gone.
-     */
     data class WrongHostIdentity(
         val host: String,
     ) : RoleMarkerReadResult
 }
 
-/**
- * Reads back what a machine says was applied to it, the markers of [RoleMarkers]. Behind an
- * interface, because the diff reaches a machine over ssh and a test of it has no machine to reach.
- */
 interface RoleMarkerReader {
-    /** The markers of [scope] on [machine], or why they could not be read. */
     fun read(
         machine: ServerResourceRuntime,
         user: String,
@@ -68,9 +47,6 @@ class SshRoleMarkerReader : RoleMarkerReader {
     ): RoleMarkerReadResult {
         val host = machine.ipAddress ?: return RoleMarkerReadResult.Unreachable
 
-        // A diff runs on a timer, against machines that are legitimately down or still booting.
-        // Probing the port first keeps that from costing an ssh handshake's worth of waiting each
-        // time; the apply is where waiting for a machine to come up belongs.
         if (!portOpen(host, machine.sshPort)) {
             logger.debug { "$host:${machine.sshPort} is not accepting ssh, cannot read role markers" }
             return RoleMarkerReadResult.Unreachable
@@ -93,8 +69,6 @@ class SshRoleMarkerReader : RoleMarkerReader {
                 }
             }
         } catch (e: HostKeyMismatchException) {
-            // Not a machine on its way up: a machine that is somebody else. Reported rather than
-            // waited out - see [RoleMarkerReadResult.WrongHostIdentity].
             logger.warn { "the machine at $host is not the one '$scope' belongs to: it presents a different host key" }
             RoleMarkerReadResult.WrongHostIdentity(host)
         } catch (e: Exception) {
@@ -113,14 +87,6 @@ class SshRoleMarkerReader : RoleMarkerReader {
     companion object {
         private const val CONNECT_TIMEOUT_MILLIS = 5_000
 
-        /**
-         * How long the read may take, well short of [SSHClient]'s default.
-         *
-         * The command lists a few small files and is done in milliseconds, so only a machine that
-         * stops answering with the channel open reaches this. A diff waiting a minute would outlive
-         * the drain budget (`JobManager.DEFAULT_DRAIN_TIMEOUT`), because an ssh call in flight
-         * cannot be interrupted.
-         */
         private val READ_TIMEOUT = 10.seconds
     }
 }

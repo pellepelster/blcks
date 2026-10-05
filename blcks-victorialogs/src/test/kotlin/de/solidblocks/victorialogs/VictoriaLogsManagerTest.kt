@@ -111,7 +111,6 @@ class VictoriaLogsManagerTest {
         lastBody.shouldNotBeNull() shouldNotContain "offset="
     }
 
-    // one document per line, the store's own filing fields set aside
     @Test
     fun `query reads the records the store answers with`() {
         responseBody =
@@ -173,7 +172,6 @@ class VictoriaLogsManagerTest {
     fun `statsQueryRange authenticates preemptively so no challenge round trip is needed`() {
         query()
 
-        // base64("controller:s3cret")
         lastAuthorization shouldBe "Basic Y29udHJvbGxlcjpzM2NyZXQ="
     }
 
@@ -182,7 +180,6 @@ class VictoriaLogsManagerTest {
         val series = query()
 
         series shouldHaveSize 1
-        // the aggregation name is carried separately: it is not part of the grouping
         series[0].name shouldBe "requests"
         series[0].labels shouldBe mapOf("status" to "200")
         series[0].points shouldHaveSize 2
@@ -204,7 +201,6 @@ class VictoriaLogsManagerTest {
         val series = query()
 
         series.map { it.name } shouldBe listOf("requests", "bytes")
-        // both series group on the same labels; only the name separates them
         series.map { it.labels } shouldBe listOf(mapOf("status" to "200"), mapOf("status" to "200"))
         series[1].points[0].value shouldBe 20480.0
     }
@@ -229,8 +225,6 @@ class VictoriaLogsManagerTest {
 
     @Test
     fun `statsQueryRange raises an exception for an error carried by a 200 response`() {
-        // victorialogs answers a rejected query with 200 and status=error, so a check on
-        // the http status alone would hand the caller an empty result instead of a failure
         responseBody = """{"status":"error","error":"missing stats pipe"}"""
 
         val exception = shouldThrow<VictoriaLogsException> { query() }

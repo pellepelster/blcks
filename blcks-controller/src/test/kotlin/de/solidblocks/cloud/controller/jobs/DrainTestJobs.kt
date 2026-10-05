@@ -12,21 +12,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Shared state of the jobs the drain tests schedule. They run on a quartz worker while the test
- * drives the drain from its own thread, so everything they report crosses a thread boundary.
- */
 object DrainTestJobState {
-    /** Counted down once a job is actually executing, so the test drains a running job. */
     lateinit var started: CountDownLatch
 
-    /** Set when a job ran to its end instead of stopping at an interrupt. */
     lateinit var completedNormally: AtomicBoolean
 
-    /** Set when a job stopped because it was interrupted. */
     lateinit var interrupted: AtomicBoolean
 
-    /** Releases [StubbornTestJob] so an ignored-interrupt test does not leak a worker. */
     lateinit var release: CountDownLatch
 
     fun reset() {
@@ -39,7 +31,6 @@ object DrainTestJobState {
     fun awaitStarted() = started.await(10, TimeUnit.SECONDS)
 }
 
-/** Stops promptly: checks for an interrupt on every pass, the way a well-behaved job should. */
 class CooperativeTestJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
@@ -51,7 +42,6 @@ class CooperativeTestJob(
         DrainTestJobState.started.countDown()
 
         try {
-            // Bounded so a test that never interrupts cannot hang the build.
             repeat(500) {
                 checkInterrupted("test loop")
                 Thread.sleep(20)
@@ -70,7 +60,6 @@ class CooperativeTestJob(
     override fun entityId(uuid: UUID) = TenantId(uuid)
 }
 
-/** Done with every entity, to pin down what a job that is done does with itself. */
 class DoneTestJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
@@ -91,7 +80,6 @@ class DoneTestJob(
     override fun entityId(uuid: UUID) = TenantId(uuid)
 }
 
-/** Never checks, so an interrupt cannot land: what the drain reports as a timeout. */
 class StubbornTestJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,
@@ -111,7 +99,6 @@ class StubbornTestJob(
     override fun entityId(uuid: UUID) = TenantId(uuid)
 }
 
-/** A status job, to pin down what an interrupted run records. */
 class InterruptibleStatusTestJob(
     applicationContext: ApplicationContext,
     repository: TenantsRepository,

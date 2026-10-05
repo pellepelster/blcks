@@ -9,7 +9,6 @@ import { EnvironmentMaintenanceWindowTab } from './environment-maintenance-windo
 
 const LIMITS = { minMinutes: 60, maxMinutes: 480, stepMinutes: 15 };
 
-/** Reading, setting and removing the maintenance window of an environment. */
 describe('EnvironmentMaintenanceWindowTab', () => {
   let httpTesting: HttpTestingController;
 
@@ -126,7 +125,6 @@ describe('EnvironmentMaintenanceWindowTab', () => {
     ).toContain('Every Sunday');
   });
 
-  // the length is what the limits are about, so moving the start keeps it
   it('moves the end with the start', () => {
     const fixture = create(saturdayNight);
     click(fixture, '[data-maintenance-window-edit]');

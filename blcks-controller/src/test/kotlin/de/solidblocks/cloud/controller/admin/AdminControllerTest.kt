@@ -56,8 +56,6 @@ class AdminControllerTest {
 
     @Test
     fun `a name no entity could carry is a not found rather than a raised name guard`() {
-        // the name comes straight out of the path, and ':' is what the srn permission grammar
-        // reserves - so nothing is stored under it and nothing can be
         val error =
             shouldThrow<ResponseStatusException> {
                 controller.requestDeletion(SolidblocksAdminPrincipal, "not:a:name")
@@ -71,8 +69,6 @@ class AdminControllerTest {
         val name = TenantName("tenant1")
         `when`(tenantService.requestDeletion(name, adminPermissions())).thenReturn(tenant())
 
-        // the answer is what the peers of this endpoint give: the entity as it stands after the
-        // request, so a caller reads the status the request left behind rather than an empty body
         controller.requestDeletion(SolidblocksAdminPrincipal, "tenant1").name shouldBe "tenant1"
 
         verify(tenantService).requestDeletion(name, adminPermissions())

@@ -11,11 +11,6 @@ import de.solidblocks.provisioner.aws.iam.AwsAccessKeySink
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 
-/**
- * Registers an AWS account as a provider and hands out what a provisioning run of it needs. The
- * account secret stored here is the one the controller creates buckets and IAM users with; a
- * tenant's own workload uses what an apply puts on the environment.
- */
 @Service
 class AwsProviderService(
     private val providerService: ProviderService,
@@ -36,11 +31,6 @@ class AwsProviderService(
         return provider
     }
 
-    /**
-     * The one AWS account this installation provisions into, or null when none is registered -
-     * an environment then simply provisions no bucket. More than one is refused rather than
-     * picked between: both would want the same bucket names in different accounts.
-     */
     fun provider(): ProviderEntity? {
         val providers = providerService.list(adminPermissions()).filter { it.type == PROVIDER_TYPE }
 

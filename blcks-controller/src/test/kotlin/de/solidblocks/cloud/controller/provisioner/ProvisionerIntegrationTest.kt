@@ -30,8 +30,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 
-// Drives the real libvirt provisioner, so it needs virsh on the host - like every other
-// libvirt-backed test, it runs only with the integration tests.
 @Tag("integration")
 @ActiveProfiles(TEST_PROFILE)
 @SpringBootTest(
@@ -53,8 +51,6 @@ class ProvisionerIntegrationTest
         fun `diff and apply flow`(modelTestbed: ModelTestbed) {
             val server = modelTestbed.serviceFixture().server
 
-            // What a server is created with: the key that opens it, and the identity it answers
-            // with - both minted before the machine exists.
             val clientKey = SSHKeyUtils.ED25519.generate().toPem()
             val hostKey = SSHKeyUtils.ED25519.generate().toPem()
             secretService.create(

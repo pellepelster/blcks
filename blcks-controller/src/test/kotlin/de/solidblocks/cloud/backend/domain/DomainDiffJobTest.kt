@@ -44,7 +44,6 @@ class DomainDiffJobTest
             name: String = "${randomName("d")}.example.com",
         ) = domainService.create(modelTestbed.tenantFixture().tenant.id, name, adminPermissions())
 
-        /** What the resolver says about the verification record of [domain]; null is a failed lookup. */
         private fun recordSays(
             domain: DomainEntity,
             status: DnsCheckStatus?,
@@ -71,7 +70,6 @@ class DomainDiffJobTest
             reread(domain).isVerified shouldBe true
         }
 
-        /** What the tenant reads: the domain says it was verified, without anyone pressing Verify. */
         @Test
         fun `verifying writes the activity log entry`(modelTestbed: ModelTestbed) {
             val domain = domain(modelTestbed)
@@ -96,7 +94,6 @@ class DomainDiffJobTest
             reread(domain).isVerified shouldBe false
         }
 
-        /** A record carrying another token proves control no more than an absent one does. */
         @Test
         fun `a domain whose record carries another token stays pending`(modelTestbed: ModelTestbed) {
             val domain = domain(modelTestbed)
@@ -108,10 +105,6 @@ class DomainDiffJobTest
             reread(domain).isVerified shouldBe false
         }
 
-        /**
-         * A hiccup of the resolver says nothing about the record. Reading it as a missing one would
-         * report a domain that is set up correctly as broken, and write an entry for every hiccup.
-         */
         @Test
         fun `a lookup that could not be answered leaves the status as it was`(modelTestbed: ModelTestbed) {
             val domain = domain(modelTestbed)
@@ -124,10 +117,6 @@ class DomainDiffJobTest
             reread(domain).isVerified shouldBe false
         }
 
-        /**
-         * Verification is a latch, so there is nothing left to reconcile - and a name that is proved
-         * already should not cost a dns query every time the job fires.
-         */
         @Test
         fun `a verified domain is idle without a lookup`(modelTestbed: ModelTestbed) {
             val domain = domainService.verifyAsAdmin(domain(modelTestbed).id, adminPermissions()).shouldNotBeNull()
@@ -138,15 +127,10 @@ class DomainDiffJobTest
             verify(dnsValidator, never()).checkTxtOrNull(anyString(), anyString())
         }
 
-        /**
-         * Nothing this job does will make the name free, so the refusal is a status and not a throw:
-         * thrown, it would mark the run failed every time the job fires.
-         */
         @Test
         fun `a name another account holds verified is an error, not a failed run`(modelTestbed: ModelTestbed) {
             val name = "${randomName("d")}.example.com"
             val mine = domain(modelTestbed, name)
-            // the other account registers the same name and proves it first
             domainService.verifyAsAdmin(domain(modelTestbed, name).id, adminPermissions())
             recordSays(mine, DnsCheckStatus.OK)
 
@@ -167,8 +151,6 @@ class DomainDiffJobTest
             statusOf(domain) shouldBe DomainStatus.idle
         }
 
-        // activity_log has no domain column, so the entry has to hang off the tenant -
-        // without that expansion the status write above would throw.
         @Test
         fun `records the transition on the tenant activity log`(modelTestbed: ModelTestbed) {
             val domain = domain(modelTestbed)

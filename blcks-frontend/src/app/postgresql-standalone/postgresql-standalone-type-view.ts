@@ -5,7 +5,6 @@ import { PostgresqlStandaloneControllerService, PostgresqlStandaloneResponse } f
 import { type Messages } from '../i18n';
 import { ServiceTypeView } from '../services/service-type-view';
 
-/** How the shared service view sees a postgresql-standalone instance: read through its own endpoint. */
 @Injectable()
 export class PostgresqlStandaloneTypeView implements ServiceTypeView<PostgresqlStandaloneResponse> {
   private readonly postgresqlService = inject(PostgresqlStandaloneControllerService);

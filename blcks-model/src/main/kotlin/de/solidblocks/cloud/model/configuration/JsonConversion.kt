@@ -30,7 +30,6 @@ internal fun Any?.toJsonElement(): JsonElement =
 internal fun JsonElement.toPlainValue(): Any? =
     when (this) {
         is JsonNull -> null
-        // probe order matters: booleans before numbers, ints before longs before doubles
         is JsonPrimitive ->
             if (isString) content else booleanOrNull ?: intOrNull ?: longOrNull ?: doubleOrNull ?: content
         is JsonObject -> mapValues { it.value.toPlainValue() }

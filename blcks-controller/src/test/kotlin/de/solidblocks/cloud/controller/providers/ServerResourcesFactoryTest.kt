@@ -41,10 +41,6 @@ private const val HOST_PRIVATE_KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nhost\
 
 private const val HOST_PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKey machine"
 
-/**
- * What each provider turns a request for a machine into. Built without touching either provider -
- * a resource is a description, and the request carries everything the factory is allowed to know.
- */
 class ServerResourcesFactoryTest {
     private val serverId = ServerId(newId())
 
@@ -88,19 +84,15 @@ class ServerResourcesFactoryTest {
 
         val key = resources.resources.filterIsInstance<HetznerSSHKey>().single()
         key.name shouldBe "machine"
-        // uploaded as its own resource, so the value is needed while the group is built
         key.publicKey shouldBe "ssh-ed25519 AAAA public"
 
         val server = resources.resources.filterIsInstance<HetznerServer>().single()
         server.name shouldBe "machine"
-        // the machine is told its own identity at boot, and nothing else
         server.userData shouldStartWith "#cloud-config\n"
         server.userData shouldContain "  ed25519_public: $HOST_PUBLIC_KEY"
         server.userData shouldContain "  ed25519_private: |\n    -----BEGIN OPENSSH PRIVATE KEY-----"
-        // hetzner installs keys only at creation, so the key has to come first
         server.dependsOn shouldContain key
         server.sshKeys.single().name shouldBe "machine"
-        // the server type's name is the hetzner size, whatever case it was registered in
         server.type shouldBe HetznerServerType.cx23
 
         resources.server.isLookupFor(server) shouldBe true
@@ -113,13 +105,10 @@ class ServerResourcesFactoryTest {
         val vm = resources.resources.filterIsInstance<LibvirtVm>().single()
         vm.name shouldBe "machine"
         vm.cpu shouldBe 2
-        // the server type's 4096 MiB, as the GiB a domain is defined in
         vm.memory shouldBe 4
         vm.disk shouldBe 40
-        // cloud-init installs it at boot, so both halves stay lookups
         vm.sshPublicKey.type shouldBe SecretType.ServerSshPublicKey
         vm.sshPrivateKey.type shouldBe SecretType.ServerSshPrivateKey
-        // and so does the identity the domain answers with
         vm.sshHostPublicKey.type shouldBe SecretType.ServerSshHostPublicKey
         vm.sshHostPrivateKey.type shouldBe SecretType.ServerSshHostPrivateKey
 
@@ -132,7 +121,6 @@ class ServerResourcesFactoryTest {
 
         val lookup = HetznerServerResourcesFactory(mock()).lookup("machine")
 
-        // the lookup another group hands out stands for exactly the machine [create] provisions
         lookup.isLookupFor(resources.resources.filterIsInstance<HetznerServer>().single()) shouldBe true
     }
 
@@ -142,7 +130,6 @@ class ServerResourcesFactoryTest {
 
         val lookup = LibvirtServerResourcesFactory(mock()).lookup("machine")
 
-        // the lookup another group hands out stands for exactly the machine [create] provisions
         lookup.isLookupFor(resources.resources.filterIsInstance<LibvirtVm>().single()) shouldBe true
     }
 
@@ -160,11 +147,9 @@ class ServerResourcesFactoryTest {
 
         server.privateIp shouldBe "10.0.1.7"
         server.subnet.shouldNotBeNull().name shouldBe PrivateNetwork.SUBNET
-        // the network of the environment, which another group provisions
         server.subnet
             .shouldNotBeNull()
             .network.name shouldBe "tenant-default"
-        // the machine waits for the subnet, which resolves by name when the machine is applied
         server.dependsOn shouldContain subnet
     }
 
@@ -186,7 +171,6 @@ class ServerResourcesFactoryTest {
         val subnet = HetznerNetworkResourcesFactory().subnetLookup("tenant-default")
         val request = request("machine", "small", "libvirt", privateNetwork = PrivateNetworkPlacement(subnet, "10.0.1.7"))
 
-        // a domain has an address on the network of its host, and takes none of ours
         val vm =
             LibvirtServerResourcesFactory(mock())
                 .create(request)
@@ -206,12 +190,9 @@ class ServerResourcesFactoryTest {
                 .filterIsInstance<HetznerDnsRecord>()
                 .single()
 
-        // named relative to the zone that holds it, which is what the record itself is
         record.name shouldBe "app.default.acme"
         record.zone.name shouldBe "blcks.de"
 
-        // the address is not in the record: it is resolved from the machine when the record is
-        // applied, so a rebuilt machine's address is the one that gets published
         val machine = record.servers.single()
         machine.isLookupFor(
             factory
@@ -236,7 +217,6 @@ class ServerResourcesFactoryTest {
                 .single()
 
         firewall.name shouldBe "service"
-        // sorted, so the rules compare equal however the set was built
         firewall.rules.map { it.port } shouldContainExactly listOf("80", "443")
         firewall.rules.forAll {
             it.direction shouldBe FirewallRuleDirection.IN
@@ -263,8 +243,6 @@ class ServerResourcesFactoryTest {
     fun `hetzner labels the machine and everything made beside it`() {
         val resources = HetznerServerResourcesFactory(mock()).create(request("machine", "CX23", "hetzner-cloud"))
 
-        // the name at the provider is made of resource ids, so what a person reads is in the
-        // labels - and it is on every resource of the machine, not only on the machine
         resources.resources
             .filterIsInstance<HetznerServer>()
             .single()
@@ -286,14 +264,12 @@ class ServerResourcesFactoryTest {
         registry.byType("hetzner-cloud").shouldNotBeNull()
         registry.byType("libvirt").shouldNotBeNull()
 
-        // a provider that provisions no servers is a configuration fault, not an empty group
         shouldThrow<IllegalStateException> {
             registry.forProvider(ProviderEntity(ProviderId(newId()), ProviderName("dns"), "dns-only"))
         }
     }
 
     companion object {
-        /** Stands for what `ResourceLabels` renders; this test is about what carries them. */
         private val LABELS = mapOf("blcks.de/tenant-name" to "acme", "blcks.de/environment-name" to "default")
     }
 }

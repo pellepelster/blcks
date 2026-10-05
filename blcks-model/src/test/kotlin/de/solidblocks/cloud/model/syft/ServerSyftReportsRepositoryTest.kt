@@ -41,10 +41,7 @@ class ServerSyftReportsRepositoryTest
 
             val stored = repository.list(server).single()
             stored.id shouldBe created.id
-            // jsonb keeps the value, not the bytes: postgres reorders the keys and drops the
-            // whitespace, so the document is compared as json rather than as text
             stored.report.asJson() shouldBe cycloneDx.asJson()
-            // the moment of the scan round-trips, and is not the moment the row was written
             stored.reportCreated shouldBe scanned
             stored.created shouldBe created.created
         }
@@ -75,21 +72,14 @@ class ServerSyftReportsRepositoryTest
 
             repository.latest(server, SyftReportType.SPDX).shouldBeNull()
 
-            // written first, but scanned later: the newest report is the newest scan
             val newer =
                 repository.create(server, SyftReportType.SPDX, """{"spdxVersion":"SPDX-2.3","name":"newer"}""", scanned)
             repository.create(server, SyftReportType.SPDX, spdx, scanned.minusSeconds(3600))
 
             repository.latest(server, SyftReportType.SPDX).shouldNotBeNull().id shouldBe newer.id
-            // the other format has none of its own yet
             repository.latest(server, SyftReportType.CYCLONEDX).shouldBeNull()
         }
 
-        /**
-         * The format-blind [ServerSyftReportsRepository.latest] is what the package list reads:
-         * either format holds the same packages, so what orders the rows is the scan and not the
-         * format they were written in.
-         */
         @Test
         fun `latest without a format is the newest scan of either format`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed, "web-6")
@@ -101,7 +91,6 @@ class ServerSyftReportsRepositoryTest
 
             repository.latest(server).shouldNotBeNull().id shouldBe newer.id
 
-            // a newer scan of the other format wins in turn - the format does not order anything
             val newest =
                 repository.create(
                     server,
@@ -113,16 +102,10 @@ class ServerSyftReportsRepositoryTest
             repository.latest(server).shouldNotBeNull().id shouldBe newest.id
         }
 
-        /**
-         * A scan writes both formats in the same second, so the two rows are only told apart by
-         * the format. CycloneDX wins: it says what kind of thing each package is, which syft
-         * writes into almost no SPDX package.
-         */
         @Test
         fun `latest takes the CycloneDX document of a scan that wrote both`(modelTestbed: ModelTestbed) {
             val server = server(modelTestbed, "web-7")
 
-            // in the order the machine posts them, so the SPDX row is the one stored last
             val cycloneDxReport = repository.create(server, SyftReportType.CYCLONEDX, cycloneDx, scanned)
             repository.create(server, SyftReportType.SPDX, spdx, scanned)
 

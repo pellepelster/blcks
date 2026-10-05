@@ -23,13 +23,6 @@ import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * Rotating the secrets a service keeps in one environment.
- *
- * The type under test is `pages`, which keeps two secrets and needs no server, so a deployment of
- * it can be made here. What is asserted holds for any type with secrets: the pair gets new
- * generations, the service gets a version carrying them, and the running deployment stays.
- */
 @BackendServiceTest
 @DisableJobs
 class ServiceSecretRotationTest
@@ -80,10 +73,6 @@ class ServiceSecretRotationTest
             secretService.get(SecretType.PagesAccessKey, pair(fixture).id) shouldNotBe before
         }
 
-        /**
-         * The version is what makes the rotation reachable: a redeploy of the version already
-         * running is refused, so without one of its own the new secrets could never be rolled out.
-         */
         @Test
         fun `rotate writes a configuration version that carries the new secrets`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -95,15 +84,9 @@ class ServiceSecretRotationTest
 
             rotation.version shouldBe 1
             servicesRepository.get(fixture.service, adminPermissions()).shouldNotBeNull().version shouldBe 1
-            // the same document, at a version of its own - a rotation configures nothing
             serviceService.getConfiguration(fixture.service, adminPermissions()) shouldBe configuration
         }
 
-        /**
-         * What the rotation leaves alone. The deployment pins the generation it was made with, so
-         * it keeps provisioning and probing with the secret its server was given until the version
-         * the rotation wrote is deployed.
-         */
         @Test
         fun `rotate leaves the running deployment on the generation it rolled out with`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -116,7 +99,6 @@ class ServiceSecretRotationTest
             deploymentSecretService.secret(deployment.id, SecretType.PagesAccessKey, pair(fixture).id) shouldBe rolledOut
         }
 
-        /** And what makes it effective: the deployment of the version the rotation wrote. */
         @Test
         fun `deploying the version the rotation wrote rolls the new secrets out`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -132,10 +114,6 @@ class ServiceSecretRotationTest
                 secretService.get(SecretType.PagesAccessKey, pair(fixture).id)
         }
 
-        /**
-         * Two environments of a service hold two sets of secrets, so rotating one must not touch
-         * the other - the whole reason the action asks which environment it is about.
-         */
         @Test
         fun `rotate leaves the other environments of the service alone`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -170,10 +148,6 @@ class ServiceSecretRotationTest
             }.errors.single().code shouldBe ErrorCodes.SECRET_ROTATION_NOT_SUPPORTED
         }
 
-        /**
-         * No pair means no secrets: minting a set for an environment the service never ran in would
-         * leave credentials lying around for a cluster that does not exist.
-         */
         @Test
         fun `rotate refuses an environment the service has never run in`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)

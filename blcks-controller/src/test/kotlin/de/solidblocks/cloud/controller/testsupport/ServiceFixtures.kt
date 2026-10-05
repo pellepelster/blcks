@@ -18,18 +18,12 @@ import de.solidblocks.cloud.model.services.ServiceEntity
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import de.solidblocks.core.secret.SecretService
 
-/** A pages service of [tenant], created the way the api creates one. */
 fun createPage(
     serviceService: ServiceService,
     tenant: TenantEntity,
     name: String,
 ): ServiceEntity = serviceService.create(tenant.id, PagesService.TYPE, name, emptyMap(), tenant.permissions)
 
-/**
- * Deploys [page] into the tenant's default environment and returns the pair the deployment created.
- * A page's s3 secrets are minted per environment by its first deployment there, so a page that was
- * only created has none. A page runs on shared infrastructure, so no server type is needed.
- */
 fun deployPage(
     deploymentService: DeploymentService,
     environmentService: EnvironmentService,
@@ -42,17 +36,6 @@ fun deployPage(
     return serviceEnvironmentsRepository.get(page.id, environment.id, adminPermissions())!!
 }
 
-/**
- * Gives [environment] a backup repository, as the apply of its own bucket would.
- *
- * The apply that provisions the bucket and its IAM user puts the writer's key on the environment.
- * No apply runs in a test, so an environment made by hand has no key, and a
- * `postgresql-standalone` deployment then fails to build its roles (see
- * `PostgresqlStandaloneService.pgbackrestConfig`).
- *
- * Each secret only when it is missing, because the passphrase is minted with the environment and
- * one environment takes several deployments.
- */
 fun seedBackupRepository(
     secretService: SecretService,
     environment: EnvironmentId,
@@ -65,10 +48,6 @@ fun seedBackupRepository(
         .forEach { (type, value) -> secretService.create(type, environment, value) }
 }
 
-/**
- * A server type on the libvirt provider, creating that provider on first use. Server types are
- * global rather than per tenant, so a test that runs after another one may find it already there.
- */
 fun seedServerType(
     providerService: ProviderService,
     serverTypeService: ServerTypeService,

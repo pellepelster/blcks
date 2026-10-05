@@ -24,7 +24,6 @@ describe('PhpFpmCreator and KeycloakStandaloneCreator', () => {
     req.flush({});
   });
 
-  /** Left out, the controller seeds the default version. */
   it('leaves an unset version out', () => {
     TestBed.inject(PhpFpmCreator).create('shop', {}).subscribe();
 
@@ -43,7 +42,6 @@ describe('PhpFpmCreator and KeycloakStandaloneCreator', () => {
     req.flush({});
   });
 
-  /** The controller refuses every create for now; the refusal reaches the wizard as sent. */
   it('hands the refusal on to the caller', () => {
     let error: { error?: { errors?: { code: string; message: string }[] } } | undefined;
     TestBed.inject(KeycloakStandaloneCreator)

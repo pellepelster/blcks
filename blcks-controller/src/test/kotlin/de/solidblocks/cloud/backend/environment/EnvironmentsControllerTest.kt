@@ -17,10 +17,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.TestPropertySource
 
-/**
- * What the console reaches when it adds an environment: the environment lands in the caller's
- * tenant, it is never the default one, and the configured cap is enforced on this path too.
- */
 @BackendServiceTest
 @TestPropertySource(properties = ["solidblocks.limits.environments-per-tenant=3"])
 class EnvironmentsControllerTest

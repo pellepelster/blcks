@@ -33,7 +33,6 @@ class NeedrestartParserTest {
         status.rebootRequired shouldBe true
     }
 
-    /** Only the kernel counts for now. */
     @Test
     fun `outdated microcode is reported but requires no reboot`() {
         val status = NeedrestartParser.parse(output(kernelState = 1, expected = "6.1.0-18-amd64", microcodeState = 2))
@@ -84,7 +83,6 @@ class NeedrestartParserTest {
         NeedrestartParser.parse(output(kernelState = 9, expected = "x")).kernel?.state shouldBe KernelState.UNKNOWN
     }
 
-    /** needrestart checks no kernel in a container. */
     @Test
     fun `output without kernel keys has no kernel and requires no reboot`() {
         val status = NeedrestartParser.parse("NEEDRESTART-VER: 3.6\nNEEDRESTART-SVC: caddy.service\n")

@@ -22,10 +22,6 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
-/**
- * The keycloak-standalone endpoints. Only create for now, and [KeycloakStandaloneService] refuses
- * it, so no keycloak-standalone service exists to read, update or delete.
- */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class KeycloakStandaloneController(

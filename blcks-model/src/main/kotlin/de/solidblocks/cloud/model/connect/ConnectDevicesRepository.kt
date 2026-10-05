@@ -17,11 +17,6 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * The devices a tenant reaches its services from. Rows are listed in a stable order: the peer list
- * becomes a role variable, and one that reads differently on every query would change the
- * fingerprint of the wireguard role on every diff.
- */
 @Repository
 class ConnectDevicesRepository(
     dsl: DSLContext,
@@ -51,7 +46,6 @@ class ConnectDevicesRepository(
         .fetch()
         .map { it.toConnectDeviceEntity() }
 
-    /** One page of the devices of [tenant], in the order [ORDER] fixes. */
     fun page(
         tenant: TenantId,
         permissions: ResourcePermissions,
@@ -92,17 +86,12 @@ class ConnectDevicesRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, CONNECT_DEVICES.TENANT.eq(tenant.uuid))
 
-    // a name is unique within a tenant (idx_connect_devices_tenant_name), so singleOrNull never sees ambiguity
     fun get(
         tenant: TenantId,
         name: ConnectDeviceName,
         permissions: ResourcePermissions,
     ) = list(permissions, CONNECT_DEVICES.TENANT.eq(tenant.uuid).and(CONNECT_DEVICES.NAME.eq(name.name))).singleOrNull()
 
-    /**
-     * The device this public key belongs to, which is what makes enrolling the same machine twice
-     * free; one key is one device (idx_connect_devices_tenant_public_key).
-     */
     fun getByPublicKey(
         tenant: TenantId,
         publicKey: String,
@@ -112,17 +101,6 @@ class ConnectDevicesRepository(
         CONNECT_DEVICES.TENANT.eq(tenant.uuid).and(CONNECT_DEVICES.PUBLIC_KEY.eq(publicKey)),
     ).singleOrNull()
 
-    /**
-     * The device holding [publicKey], enrolling it if this tenant has never seen it.
-     *
-     * Every collision is resolved rather than reported. Two machines proposing one name both get a
-     * device, the second under a numbered name. Two enrolments racing for one address leave one
-     * insert doing nothing, and the loser picks the next free address. A public key that is already
-     * enrolled returns its existing row.
-     *
-     * The insert does nothing on conflict rather than raising one, because a constraint violation
-     * would abort the transaction and leave nothing to retry in.
-     */
     @Transactional
     fun ensure(
         tenant: TenantId,
@@ -159,18 +137,12 @@ class ConnectDevicesRepository(
                 }
             }
 
-            // Something was taken between reading and writing. If it was this key, the device
-            // exists now and is the answer; otherwise pick again.
             getByPublicKey(tenant, publicKey, permissions)?.let { return it }
         }
 
         throw IllegalStateException("could not enrol a connect device after $ALLOCATION_ATTEMPTS attempts")
     }
 
-    /**
-     * [proposed] if nothing holds it, else the lowest free numbered variant. Names are unique within
-     * a tenant so a device can be named in a command, and two machines share a hostname often.
-     */
     private fun freeName(
         proposed: String,
         taken: Set<String>,
@@ -185,7 +157,6 @@ class ConnectDevicesRepository(
         throw IllegalStateException("no free name for a connect device called '$proposed'")
     }
 
-    /** Records that the device was used, which is what says a device has fallen out of use. */
     @Transactional
     fun touch(id: ConnectDeviceId) {
         dsl
@@ -200,7 +171,6 @@ class ConnectDevicesRepository(
         id: ConnectDeviceId,
         permissions: ResourcePermissions,
     ): Boolean {
-        // through get, so a device outside these permissions is not deleted by naming its id
         get(id, permissions) ?: return false
 
         return dsl
@@ -210,10 +180,6 @@ class ConnectDevicesRepository(
     }
 
     companion object {
-        /**
-         * A total order over the devices. `created` alone can tie at microsecond precision, so the
-         * id settles it; without a total order two reads of one page can answer different rows.
-         */
         private val ORDER = listOf(CONNECT_DEVICES.CREATED.asc(), CONNECT_DEVICES.ID.asc())
 
         private const val ALLOCATION_ATTEMPTS = 5

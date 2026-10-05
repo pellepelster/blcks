@@ -44,11 +44,6 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 
-/**
- * The storage layout as one overview. Every path the system writes to is built by the functions
- * exercised here, thus a layout change that was not meant shows up as a failure rather than as
- * bytes appearing somewhere new.
- */
 class StoragePathTest {
     @Test
     fun `a storage type is mounted at its own root`() {
@@ -68,7 +63,6 @@ class StoragePathTest {
             "/storage/volume/data/caddy"
         ModelConstants.platformDataDir(StorageType.VOLUME, StorageConstants.POSTGRESQL_DIRECTORY) shouldBe
             "/storage/volume/data/postgresql"
-        // the default of `solidblocks.static-dir`, which the ingress caddy serves from
         ModelConstants.platformDataDir(StorageType.VOLUME, StorageConstants.STATIC_DIRECTORY) shouldBe
             "/storage/volume/data/static"
     }
@@ -85,17 +79,12 @@ class StoragePathTest {
             "/storage/local/backup/tenants/tenant-rid/environments/environment-rid/services/service-rid/pgbackrest"
     }
 
-    /**
-     * The same tree, in the environment's bucket rather than on a machine: a bucket is a root of
-     * its own, so the repository path is the machine path without one.
-     */
     @Test
     fun `a backup repository in object storage follows the same tenant tree`() {
         ModelConstants.pgbackrestRepositoryPath(DEPLOYMENT, version = 17) shouldBe
             "/tenants/tenant-rid/environments/environment-rid/services/service-rid/pgbackrest/17"
     }
 
-    /** A major version restores only into itself, so each keeps a repository of its own. */
     @Test
     fun `two major versions of one instance are two repositories`() {
         ModelConstants.pgbackrestRepositoryPath(DEPLOYMENT, version = 17) shouldNotBe

@@ -43,10 +43,6 @@ class DeploymentDestroyJobTest
             job.isDone(reread(modelTestbed, deployment)) shouldBe true
         }
 
-        /**
-         * The machine's lock, the one [DeploymentApplyJob.lockName] takes: an apply of the same
-         * deployment is what the destroy must never run beside.
-         */
         @Test
         fun `locks on the machine like the apply job`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)

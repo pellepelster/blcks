@@ -4,7 +4,6 @@ import { of } from 'rxjs';
 import { PageCredentialsResponse, PageResponse, PagesControllerService } from '../api';
 import { PageHugoDeploymentHint } from '../pages/page-publish/page-hugo-deployment-hint';
 
-/** The publish keys per environment; staging was never deployed, so it has none yet. */
 const CREDENTIALS: PageCredentialsResponse[] = [
   {
     environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
@@ -18,14 +17,12 @@ const CREDENTIALS: PageCredentialsResponse[] = [
   },
 ];
 
-/** Stands in for the backend: the credentials endpoint, which answers the one environment asked for. */
 class StubPages {
   getPageCredentials(_id: string, environment?: string) {
     return of(CREDENTIALS.filter((entry) => entry.environment.id === environment));
   }
 }
 
-/** Visual story for the publish snippet panel, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-publish-stories',
   imports: [PageHugoDeploymentHint],
@@ -33,11 +30,9 @@ class StubPages {
   template: `
     <div class="container py-4" style="max-width: 48rem">
       <section data-story="publish">
-        <!-- the publish tab owns the environment control and hands the choice down -->
         <blcks-page-hugo-deployment-hint [page]="page" [environmentId]="environmentId" />
       </section>
 
-      <!-- the same panel for an environment the page never ran in, which therefore has no keys -->
       <section data-story="publish-not-deployed" class="mt-4">
         <blcks-page-hugo-deployment-hint [page]="page" [environmentId]="notDeployedEnvironmentId" />
       </section>
@@ -68,7 +63,6 @@ export class PublishStories {
       {
         environment: { id: 'environment-1', resourceId: 'env0000000001', name: 'default' },
         bucket: 'tenant1-default-blog',
-        // the page's own host serves the tenant's default environment and no other
         endpoints: ['http://blog.tenant1.blcks.local'],
         deployed: true,
       },

@@ -33,7 +33,6 @@ class ServerMaintenanceCheckTest {
         ServerMaintenanceCheck.interpret(0, "something else", "").shouldBeInstanceOf<ServerMaintenanceResult.Failed>()
     }
 
-    /** The command never restarts anything, whatever the configuration on the server says. */
     @Test
     fun `the command asks for batch output and lists only`() {
         ServerMaintenanceCheck.COMMAND shouldContain "sudo -n /usr/sbin/needrestart -b -r l"

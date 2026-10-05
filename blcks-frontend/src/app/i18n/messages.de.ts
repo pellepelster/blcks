@@ -2,15 +2,6 @@ import { help } from './help-text';
 import { plural } from './message-format';
 import type { Messages } from './messages.en';
 
-/**
- * The German catalog. The `: Messages` annotation makes a missing or misspelled key fail the build,
- * so keep it. Nouns are capitalized, and `Server` is invariant in the plural, so both forms are
- * spelled out rather than left to the `other` fallback.
- *
- * The reader is addressed formally (`Sie`, `Ihr`), never with `du`. Infrastructure terms stay
- * English - Service, Deployment, Environment, Domain, Page, Link, Secret, Backup, Request. The tenant's own
- * account is `Konto`. To deploy is `ausrollen`; a deployment stays `Deployment`.
- */
 export const de: Messages = {
   common: {
     loading: 'Wird geladen...',
@@ -134,13 +125,11 @@ export const de: Messages = {
       idle: 'idle',
       working: 'in Arbeit',
       pending: 'ausstehend',
-      // Nur ein Deployment kennt `waiting`, und es wartet immer auf seinen Server.
       waiting: 'wartet auf Server',
       error: 'Fehler',
       unknown: 'unbekannt',
       missing: 'fehlt',
       mismatch: 'abweichend',
-      // Takeout-Status
       created: 'eingereiht',
       running: 'läuft',
       finished: 'fertig',
@@ -162,7 +151,6 @@ export const de: Messages = {
       aws: 'AWS',
       libvirt: 'libvirt',
     },
-    // Phrased as availability, to match the Verfügbarkeit column heading.
     healthValue: {
       healthy: 'verfügbar',
       not_checked: 'nicht geprüft',

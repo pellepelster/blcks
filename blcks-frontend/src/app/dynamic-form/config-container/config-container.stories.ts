@@ -13,7 +13,6 @@ import { EntitySource, provideEntitySource } from '../entity-source/entity-sourc
 import { buildForm, populateForm, type ConfigSection } from '../wizard-form';
 import { ConfigContainer } from './config-container';
 
-/** Stubbed entity source so the entitylist control renders without a backend. */
 @Injectable()
 class StoryDomainsSource implements EntitySource {
   choices(): Observable<DropdownChoice[]> {
@@ -25,12 +24,6 @@ class StoryDomainsSource implements EntitySource {
   }
 }
 
-/**
- * The generic editor's kitchen sink: one section with every input element, rendered through the
- * real {@link ConfigContainer} with a form built and populated by the `buildForm` and
- * `populateForm` helpers the service editor uses, so every control renders as it would in the app.
- * The variants show the populated editor, the readonly rendering and backend validation errors.
- */
 const meta: Meta<ConfigContainer> = {
   title: 'dynamic-form/GenericEditor',
   component: ConfigContainer,
@@ -65,7 +58,6 @@ const REGION_CHOICES: DropdownChoice[] = [
   { label: 'AP South', name: 'ap-south' },
 ];
 
-/** Every input element the generic editor can render, one option each. */
 const ALL_OPTIONS: ConfigurationOptionContainerOptionsInner[] = [
   {
     type: 'text',
@@ -197,7 +189,6 @@ const ALL_OPTIONS: ConfigurationOptionContainerOptionsInner[] = [
   },
 ];
 
-/** The values the editor is populated with, one per option. */
 const ALL_VALUES: Record<string, unknown> = {
   hostname: 'db-primary',
   password: 'hunter2',
@@ -213,10 +204,6 @@ const ALL_VALUES: Record<string, unknown> = {
   settings: { debug: true, logLevel: 'info' },
 };
 
-/**
- * Builds a story rendering [options] as one editor section, populated with
- * [values], mirroring how the service editor builds its form.
- */
 function editorStory(
   options: ConfigurationOptionContainerOptionsInner[],
   values: Record<string, unknown>,
@@ -235,16 +222,13 @@ function editorStory(
   return { args: { container, stepGroup: form.get('editor') as FormGroup, errors } };
 }
 
-/** Every input element, populated as the editor would show a stored configuration. */
 export const AllInputs: Story = editorStory(ALL_OPTIONS, ALL_VALUES);
 
-/** The same section as the read-only configuration view renders it. */
 export const AllInputsReadonly: Story = editorStory(
   ALL_OPTIONS.map((option) => ({ ...option, readonly: true })),
   ALL_VALUES,
 );
 
-/** Backend validation errors attached to their fields. */
 export const ValidationErrors: Story = editorStory(ALL_OPTIONS, ALL_VALUES, [
   { code: 'NAME_TAKEN', field: 'hostname', message: 'this hostname is already in use' },
   { code: 'OUT_OF_RANGE', field: 'port', message: 'port must be between 1 and 65535' },

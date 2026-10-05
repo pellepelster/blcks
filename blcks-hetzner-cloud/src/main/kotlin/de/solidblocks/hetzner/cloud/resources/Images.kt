@@ -39,7 +39,6 @@ class ImageArchitectureFilter(
 
 class ImageIncludeDeprecatedFilter : ImageFilter("include_deprecated", "true")
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class ImageType {
     system,
@@ -48,7 +47,6 @@ enum class ImageType {
     backup,
 }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class ImageStatus {
     available,

@@ -49,7 +49,6 @@ class ServerMaintenanceResponseTest {
         response.services.shouldBeEmpty()
     }
 
-    /** The reason can hold what the server wrote to stderr, so it stays in the log. */
     @Test
     fun `a failed check has no kernel and no reason`() {
         val response = ServerMaintenanceState(ServerMaintenanceResult.Failed("secret stderr"), checkedAt).toResponse()

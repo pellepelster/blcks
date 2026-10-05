@@ -20,7 +20,6 @@ const OPTION: EnvironmentEntityListConfigurationOption = {
   readonly: false,
 };
 
-/** Stands in for the backend: the tenant's domains. */
 @Injectable()
 class StubDomains implements EntitySource {
   choices(): Observable<DropdownChoice[]> {
@@ -32,7 +31,6 @@ class StubDomains implements EntitySource {
   }
 }
 
-/** Stands in for the backend: the tenant's environments. */
 @Injectable()
 class StubEnvironments implements EntitySource {
   choices(): Observable<DropdownChoice[]> {
@@ -43,12 +41,9 @@ class StubEnvironments implements EntitySource {
   }
 }
 
-/** Visual story for the environment entity list control, exercised by the Playwright spec. */
 @Component({
   selector: 'blcks-environment-entity-list-select-stories',
   imports: [EnvironmentEntityListSelect],
-  // the registry is normally a root service reading the root injector's sources; provided
-  // here it reads the stubs below it instead, which is what makes the story self-contained
   providers: [
     EntitySourceRegistry,
     StubDomains,

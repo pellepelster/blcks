@@ -74,10 +74,6 @@ class TenantsRepository(
         .and(filter)
         .and(createPermissionConditions(permissions.permissions, tenants = TENANTS))
 
-    /**
-     * One page of the tenants [filter] matches, by name, in the order [ORDER] fixes. An
-     * installation-wide read, so it is paged: nothing bounds how many tenants there are.
-     */
     fun page(
         permissions: ResourcePermissions,
         filter: Condition?,
@@ -115,10 +111,6 @@ class TenantsRepository(
         .fetch()
         .toTenantEntities(permissions)
 
-    /**
-     * The rows as entities, breadcrumbs attached. Shared by [list] and [page] so both answer the
-     * same entity, including the batched breadcrumb reads.
-     */
     private fun org.jooq.Result<out org.jooq.Record>.toTenantEntities(permissions: ResourcePermissions) =
         map {
             val tenant = it.get(TENANTS.ID)!!
@@ -136,11 +128,6 @@ class TenantsRepository(
             )
         }.let { attachBreadcrumbs(it, permissions) }
 
-    /**
-     * Attaches each tenant's resource-group and environment breadcrumbs in batched queries (no N+1).
-     * The breadcrumb queries apply the same permission conditions as the resource-group and
-     * environment repositories, so they never reveal rows those repositories would filter out.
-     */
     private fun attachBreadcrumbs(
         tenants: List<TenantEntity>,
         permissions: ResourcePermissions,
@@ -181,8 +168,6 @@ class TenantsRepository(
                 .where(
                     ENVIRONMENTS.TENANT
                         .`in`(ids)
-                        // a deleted environment is not one of the tenant's any more, and its name
-                        // may already be carried by the one that took it over
                         .and(EnvironmentsRepository.ACTIVE)
                         .and(
                             createPermissionConditions(
@@ -208,8 +193,6 @@ class TenantsRepository(
     override fun get(
         name: TenantName,
         permissions: ResourcePermissions,
-        // Tenant names are globally unique (idx_tenants_name), so singleOrNull never sees ambiguity
-        // and the parent-scoped singleByName used by the other named repositories does not apply.
     ) = list(permissions, TENANTS.NAME.eq(name.name)).singleOrNull()
 
     override fun get(
@@ -217,14 +200,6 @@ class TenantsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, TENANTS.ID.eq(id.uuid)).singleOrNull()
 
-    /**
-     * Records that the delete of the tenant was asked for; the tenant's destroy job sets `deleted`
-     * once the wipe is through.
-     *
-     * Nothing refuses it. Everything below the tenant goes with the tenant, so the delete order is
-     * the destroy job's to keep, not the schema's. The row is taken `FOR UPDATE` until commit, so
-     * two requests cannot both read a tenant without one.
-     */
     @Transactional
     fun requestDeletion(
         id: TenantId,
@@ -253,14 +228,6 @@ class TenantsRepository(
         return TenantDeletionResult.Requested
     }
 
-    /**
-     * Records that the wipe went through: the data outside the database is gone and only the rows
-     * are left. Only a tenant with a delete request that is not yet wiped takes it, so a second
-     * destroy run moves nothing. Returns whether the row was marked.
-     *
-     * The purge removes the row right after, so this is the mark a wipe that failed in between
-     * reads: the retry skips the data managers and repeats the purge alone.
-     */
     fun markDeleted(id: TenantId): Boolean {
         val now = modelNow()
         return dsl
@@ -273,20 +240,13 @@ class TenantsRepository(
             .execute() == 1
     }
 
-    /** The tenants whose delete was requested and whose wipe is not through; for the job rebuild at start. */
     fun listPendingDeletion(permissions: ResourcePermissions) = list(permissions, PENDING_DELETION)
 
-    /** The tenants nobody asked to delete; the ones that get the diff and health check jobs. */
     fun listActive(permissions: ResourcePermissions) = list(permissions, TENANTS.DELETION_REQUESTED.isNull)
 
     companion object {
-        /** Asked for and not wiped: the tenant its destroy job works on. */
         val PENDING_DELETION: Condition = TENANTS.DELETION_REQUESTED.isNotNull.and(TENANTS.DELETED.isNull)
 
-        /**
-         * A total order over the tenants, by name. A name is unique among live tenants, but a
-         * wiped one keeps its row, so the id settles a tie.
-         */
         private val ORDER = listOf(TENANTS.NAME.asc(), TENANTS.ID.asc())
     }
 }

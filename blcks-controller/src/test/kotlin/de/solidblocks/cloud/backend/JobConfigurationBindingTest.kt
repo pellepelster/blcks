@@ -13,11 +13,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * Each entity type binds its own prefix, and a mistyped one would silently leave the type on the
- * defaults instead of failing - so this asserts the faster cadence `application-test.yml`
- * configures actually arrives, rather than comparing a type against its own bound value.
- */
 @BackendServiceTest
 @DisableJobs
 class JobConfigurationBindingTest
@@ -46,7 +41,6 @@ class JobConfigurationBindingTest
         }
 
         companion object {
-            /** What `application-test.yml` sets every type to, well below the production defaults. */
             private const val TEST_INTERVAL = 5
         }
     }

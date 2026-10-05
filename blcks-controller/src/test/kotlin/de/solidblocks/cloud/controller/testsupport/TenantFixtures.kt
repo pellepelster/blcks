@@ -9,13 +9,6 @@ import de.solidblocks.cloud.model.resources.ResourcePermissions.Companion.adminP
 import de.solidblocks.cloud.model.tenants.TenantEntity
 import java.util.UUID
 
-/**
- * A tenant with everything provisioning gives it: the user, the default resource group and the
- * default environment. Goes through [TenantProvisioner] rather than the repository, so a test
- * starts from the state a registration leaves behind, without a keycloak.
- *
- * Pass [subject] when the test also mints a token: the jwt converter resolves the user by it.
- */
 fun provisionTenant(
     tenantProvisioner: TenantProvisioner,
     tenantService: TenantService,
@@ -28,5 +21,4 @@ fun provisionTenant(
     }
 }
 
-/** What a request of this tenant's own user is allowed to see. */
 val TenantEntity.permissions: ResourcePermissions get() = ResourcePermissions.tenantPermissions(name)

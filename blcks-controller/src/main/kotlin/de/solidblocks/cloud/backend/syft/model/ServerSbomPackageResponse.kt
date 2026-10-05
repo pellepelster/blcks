@@ -3,30 +3,14 @@ package de.solidblocks.cloud.backend.syft.model
 import de.solidblocks.cloud.backend.model.NamedResourceReferenceResponse
 import de.solidblocks.cloud.backend.syft.SbomPackageEntry
 
-/**
- * One package a server has installed, as its newest SBOM reports it. The fields are what both SBOM
- * formats can say, so a row reads the same whichever format the server posted last. A field is null
- * or empty where the document does not hold it.
- */
 data class ServerSbomPackageResponse(
-    /**
-     * What identifies this row in its page, so a table can track it. Built from the server and what
-     * names the package in its document, and stable while the server reports the same scan. Do not
-     * parse it.
-     */
     val id: String,
-    /** The machine that has the package installed. */
     val server: NamedResourceReferenceResponse,
-    /** When the scan this package was read from was made, as the document itself says. */
     val reportCreated: String,
-    /** The name of the package, for example `openssl`. */
     val name: String,
     val version: String?,
-    /** What kind of thing the package is, for example `LIBRARY`. */
     val kind: String?,
-    /** The package URL, for example `pkg:deb/debian/openssl@3.5.4-1`. */
     val purl: String?,
-    /** The licenses, as SPDX identifiers, expressions, or the names of licenses that have none. */
     val licenses: List<String>,
     val supplier: String?,
     val description: String?,
@@ -35,9 +19,6 @@ data class ServerSbomPackageResponse(
 
 fun SbomPackageEntry.toResponse() =
     ServerSbomPackageResponse(
-        // the document's own reference is unique inside that document, so the machine and it are
-        // enough; a document that names no reference falls back to what makes the package the same
-        // package in a second scan, plus the version
         id =
             "${server.id.uuid}:" +
                 (sbomPackage.reference ?: "${sbomPackage.identity.value}@${sbomPackage.version ?: ""}"),

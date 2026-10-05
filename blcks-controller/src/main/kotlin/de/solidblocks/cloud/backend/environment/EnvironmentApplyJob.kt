@@ -13,7 +13,6 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/** Applies the network an environment provisions, scheduled as a one-shot by [EnvironmentDiffJob]. */
 @Component
 class EnvironmentApplyJob(
     applicationContext: ApplicationContext,

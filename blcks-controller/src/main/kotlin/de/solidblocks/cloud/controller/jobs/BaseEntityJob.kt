@@ -32,29 +32,18 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
     InterruptableJob {
     val logger = KotlinLogging.logger(loggerName.qualifiedName.toString())
 
-    /**
-     * Volatile, because the scheduler thread sets it while the job runs on a worker thread. The job
-     * factory builds one instance per fire, so the flag is scoped to this run.
-     */
     @Volatile
     private var interrupted = false
 
-    /** Whether the scheduler asked this run to stop; see [checkInterrupted] for the throwing form. */
     protected val isInterrupted: Boolean get() = interrupted
 
-    /** What the locked run handed back to be done once the lock is gone; see [afterUnlock]. */
     private val afterUnlock = mutableListOf<() -> Unit>()
 
-    /**
-     * Quartz delivers this only to an [InterruptableJob], and only sets a flag. Stopping is
-     * cooperative, so long work calls [checkInterrupted] where the next run can pick up.
-     */
     override fun interrupt() {
         logger.info { "interrupt requested for ${javaClass.simpleName}" }
         interrupted = true
     }
 
-    /** Abandons the run via [JobInterruptedException] once the scheduler asked it to stop. */
     protected fun checkInterrupted(step: String) {
         if (interrupted) {
             throw JobInterruptedException("job ${javaClass.simpleName} interrupted before '$step'")
@@ -80,8 +69,6 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
 
         val entity = repository.get(id, adminPermissions())
         if (entity == null) {
-            // A row is never brought back, so the job would repeat this on every fire until the
-            // next restart. Removing itself keeps a deletion that missed a job out of the log.
             logger.warn {
                 "entity with id '${id.uuid}' not found in repository '${repository::class.java.simpleName}', removing its job"
             }
@@ -90,8 +77,6 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         }
 
         if (isDone(entity)) {
-            // The entity is there, but this job no longer reconciles it. A stop that missed a job
-            // would fire it until the next restart, so removing itself is the backstop.
             logger.info { "${javaClass.simpleName} is done with ${entity.logText()}, removing its job" }
             context.scheduler.deleteJob(context.jobDetail.key)
             return
@@ -108,8 +93,6 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
 
         if (parent != null) {
             val reference = parent.reference
-            // The parent's status enum is only known at runtime, so the reference carries it and
-            // resolves the stored name itself; the gate only needs the tone.
             val status = entityStatusService.latestRaw(reference.id)?.status?.let { parent.statusOf(it) }
 
             if (parentStatusSkipsRun(status, reference, entity)) return
@@ -133,8 +116,6 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
                             false
                         }
                     } catch (e: JobInterruptedException) {
-                        // Not a failure: the job was stopped mid-run, so the run is abandoned
-                        // without a status of its own.
                         logger.info { "entity job interrupted for ${entity.logText()}: ${e.message}" }
                         true
                     } catch (e: Exception) {
@@ -149,41 +130,25 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
             logger.info { "skipped execution for ${entity.logText()} because it was locked" }
         }
 
-        // Only after the lock is gone: a follow-up job shares this lock name and quartz fires it
-        // at once, so one scheduled inside the locked run would be skipped and repeated.
         val deferred = afterUnlock.toList()
         afterUnlock.clear()
         deferred.forEach { it() }
     }
 
-    /**
-     * Called for each fire the parent gate above lets go, with [reason] naming the parent and what
-     * about it is not ready yet. Nothing by default: the gate logs either way, and an entity whose
-     * status vocabulary has no word for the wait must not be given one.
-     *
-     * [BaseEntityStatusJob] records a status here for a job that was handed one, so a blocked
-     * entity says so rather than keeping the status from before the wait.
-     */
     open fun onParentNotReady(
         entity: T,
         reason: String,
     ) {
     }
 
-    /** Runs [action] once this run's lock is released. One instance per fire, so no locking. */
     protected fun afterUnlock(action: () -> Unit) {
         afterUnlock.add(action)
     }
 
-    /** Drops what [afterUnlock] collected, for a run whose result is thrown away. */
     protected fun dropAfterUnlock() {
         afterUnlock.clear()
     }
 
-    /**
-     * Whether the parent's health lets this run start. A job that changes the entity needs a parent
-     * healthy now; [BaseHealthCheckJob] relaxes that to healthy at least once. Logs its reason.
-     */
     open fun parentHealthAllowsRun(
         entity: T,
         parent: NamedResourceEntityReference<*, *, *>,
@@ -198,35 +163,10 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         return false
     }
 
-    /**
-     * Whether this job has nothing left to do for [entity]. A job that fires when it is done
-     * removes itself before it takes a lock; see [execute].
-     *
-     * A delete request ends every job that keeps an entity as it should be: a diff would find
-     * what the destroy removed missing and put it back. So the default is
-     * [DeletableEntity.deletionRequested], and [BaseResourceGroupDestroyJob] moves the line to
-     * [DeletableEntity.deleted] for the one job that does the removing. An entity that is not
-     * deletable ends no job of its own: it goes in one step, and its jobs go with its row (see
-     * [execute]).
-     */
     open fun isDone(entity: T): Boolean = entity is DeletableEntity && entity.deletionRequested != null
 
-    /**
-     * Why this fire is skipped, or null to run it. Unlike [isDone] the job stays scheduled and
-     * picks up again on its next tick, so this is for a wait rather than for an end.
-     *
-     * It is read before the lock is taken, because a job that skips a fire must not compete for
-     * one: two jobs that share a lock and repeat on the same interval can fall into step, and the
-     * one that fires inside the other's window then never wins it. The reason is logged, so it
-     * says what is being waited for. The default skips nothing.
-     */
     open fun skipReason(entity: T): String? = null
 
-    /**
-     * What this run excludes other runs from. The entity by default; a job that works on a machine
-     * names the machine, so everything touching it takes one lock - see
-     * [de.solidblocks.cloud.backend.deployment.DeploymentApplyJob].
-     */
     open fun lockName(entity: T) = entity.id.toString()
 
     abstract fun executeForEntity(
@@ -234,17 +174,10 @@ abstract class BaseEntityJob<T : Entity<ID>, ID : EntityId>(
         jobData: JobDataMap,
     ): Boolean
 
-    /** The entity this job's parent gate reads, paired with its status enum; null when there is none. */
     abstract fun parentEntity(entity: T): ParentStatusReference<*>?
 
     abstract fun entityId(uuid: UUID): ID
 
-    /**
-     * Whether the parent's status makes this fire skip, the counterpart of
-     * [parentHealthAllowsRun] and named for what it answers: the two gates ask opposite questions,
-     * so one name has to say "skip". Records the wait through [onParentNotReady] and logs which of
-     * the statuses it found.
-     */
     private fun parentStatusSkipsRun(
         status: EntityStatusValue?,
         reference: NamedResourceEntityReference<*, *, *>,

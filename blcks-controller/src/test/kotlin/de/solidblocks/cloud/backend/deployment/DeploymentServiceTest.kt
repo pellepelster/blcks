@@ -47,9 +47,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
 @BackendServiceTest
-// The scheduler stays stopped: these tests assert which jobs were scheduled, never their
-// effect, and letting a diff and its apply run against the entities under test made this
-// class fail intermittently.
 @DisableJobs
 class DeploymentServiceTest
     @Autowired
@@ -85,7 +82,6 @@ class DeploymentServiceTest
             return Fixture(fixture.tenant.id, service.id, fixture.environment.id)
         }
 
-        /** Real jar bytes, because selecting one goes through JavaSpringService's content check. */
         private fun storeJar(
             service: ServiceId,
             marker: String,
@@ -97,11 +93,6 @@ class DeploymentServiceTest
             permissions = adminPermissions(),
         ) { executableJarBytes(marker).inputStream() }
 
-        /**
-         * A java-spring service with an application selected. The type runs on a server of its own,
-         * so its first deployment names a server type. It keeps the artifact, because every version
-         * it is deployed at carries one.
-         */
         private data class Deployable(
             val service: ServiceId,
             val environment: EnvironmentId,
@@ -116,7 +107,6 @@ class DeploymentServiceTest
             return Deployable(service, environment, modelTestbed.serverTypeFixture().serverType.id, artifact)
         }
 
-        /** A version of its own to deploy, still carrying the application the type insists on. */
         private fun Deployable.bump(marker: String) = writeConfiguration(service, artifact, marker)
 
         private fun javaSpringService(modelTestbed: ModelTestbed): Pair<ServiceId, EnvironmentId> {
@@ -131,11 +121,6 @@ class DeploymentServiceTest
             return service.id to fixture.environment.id
         }
 
-        /**
-         * Goes through ServiceService, not the repository: writing the configuration and linking
-         * the artifacts it references is one transaction there. Returns the version it wrote, so
-         * no test hard-codes the sequence.
-         */
         private fun writeConfiguration(
             service: ServiceId,
             artifact: String,
@@ -149,11 +134,6 @@ class DeploymentServiceTest
             return servicesRepository.latestConfigurationVersion(service)!!
         }
 
-        /**
-         * A new configuration version straight through the repository. The tests below need the
-         * version to differ, not the managers' update hooks: PagesService deploys from its own,
-         * which would be the redeployment under test.
-         */
         private fun bumpVersion(service: ServiceId): Int {
             servicesRepository.update(service, mapOf("image" to randomName("nginx")), adminPermissions())
             return servicesRepository.latestConfigurationVersion(service)!!
@@ -179,13 +159,11 @@ class DeploymentServiceTest
 
             requested.deletionRequested.shouldNotBeNull()
             requested.deleted.shouldBeNull()
-            // a second request is not an error: the row says the request stands
             deploymentService.requestDeletion(deployment.id, adminPermissions()).shouldNotBeNull().deletionRequested shouldBe
                 requested.deletionRequested
             deploymentService.requestDeletion(DeploymentId(UUID.randomUUID()), adminPermissions()).shouldBeNull()
         }
 
-        /** From the request on, the destroy is what reconciles the deployment; nothing else may. */
         @Test
         fun `requestDeletion hands the deployment from its diff job to the destroy job`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -199,7 +177,6 @@ class DeploymentServiceTest
             scheduler.hasJob("DeploymentDestroyJob", deployment) shouldBe true
         }
 
-        /** The request survives a restart, so the destroy has to come back with it. */
         @Test
         fun `createJobs gives a deployment being deleted its destroy job back, not its diff`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -224,7 +201,6 @@ class DeploymentServiceTest
             val deleted = deploymentService.get(deployment.id, adminPermissions()).shouldNotBeNull()
             deleted.deleted.shouldNotBeNull()
             deleted.isActive shouldBe false
-            // the environment is free again: a new deployment is a first one, not a supersede
             deploymentService.listActive(fixture.service, adminPermissions()).shouldBeEmpty()
             val deletedLine = "${deleted.logText()} deleted"
             activityLogService
@@ -233,7 +209,6 @@ class DeploymentServiceTest
                 .map { it.line }
                 .count { it == deletedLine } shouldBe 1
 
-            // a second run of the destroy after the first went through moves nothing
             deploymentService.markDeleted(deleted, emptyList())
             deploymentService.get(deployment.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted.deleted
             activityLogService
@@ -243,10 +218,6 @@ class DeploymentServiceTest
                 .count { it == deletedLine } shouldBe 1
         }
 
-        /**
-         * The machine is made for a deployment and named after it, so the delete takes it with it:
-         * a service deleted from an environment leaves none behind to pay for.
-         */
         @Test
         fun `markDeleted asks for the machine of the pair to be destroyed`(modelTestbed: ModelTestbed) {
             val deployable = deployable(modelTestbed)
@@ -262,11 +233,6 @@ class DeploymentServiceTest
                 .shouldNotBeNull()
         }
 
-        /**
-         * The slot waits for the machine of the next deployment, and the name of the machine is
-         * only free once it is destroyed, so the tenant waits for the destroy rather than for a
-         * deployment that could not be provisioned.
-         */
         @Test
         fun `a deployment while the machine of the pair is being destroyed is refused`(modelTestbed: ModelTestbed) {
             val deployable = deployable(modelTestbed)
@@ -290,12 +256,6 @@ class DeploymentServiceTest
             error.errors.map { it.code } shouldBe listOf(ErrorCodes.SERVER_DELETING)
         }
 
-        /**
-         * A deployment after a delete is a first deployment again: it names a server type and
-         * brings a machine, which takes the slot of the destroyed one over - so the wireguard
-         * identity the pair's connect devices trust stays, and the name of the machine is made
-         * again.
-         */
         @Test
         fun `a deployment after the delete brings a new machine into the slot the pair kept`(modelTestbed: ModelTestbed) {
             val deployable = deployable(modelTestbed)
@@ -332,7 +292,6 @@ class DeploymentServiceTest
             secretService.get(SecretType.ServerWireguardPublicKey, slot.id) shouldBe identity
         }
 
-        /** The first deployment of the pair, on a machine of the named type. */
         private fun deployed(deployable: Deployable) =
             deploymentService.create(
                 deployable.service,
@@ -342,7 +301,6 @@ class DeploymentServiceTest
                 deployable.serverType,
             )
 
-        /** Deletes the deployment and destroys its machine, the way the two destroy jobs record it. */
         private fun destroy(
             modelTestbed: ModelTestbed,
             deployment: DeploymentEntity,
@@ -386,7 +344,6 @@ class DeploymentServiceTest
             exception.errors.single().code shouldBe ErrorCodes.DEPLOYMENT_NOT_ACTIVE
         }
 
-        /** An export reads the very data the removal would take; the two must not run together. */
         @Test
         fun `requestDeletion refuses while a takeout is pending, and again while it runs`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -403,7 +360,6 @@ class DeploymentServiceTest
                 deploymentService.requestDeletion(deployment.id, adminPermissions())
             }.errors.single().code shouldBe ErrorCodes.TAKEOUT_PENDING
 
-            // a finished export holds nothing any more
             modelTestbed.takeoutsRepository.markFinished(takeout.id, sizeBytes = 1, sha256 = "a".repeat(64)) shouldBe true
 
             deploymentService
@@ -413,7 +369,6 @@ class DeploymentServiceTest
                 .shouldNotBeNull()
         }
 
-        /** A second service of the deployed service's own group whose version 0 links to it. */
         private fun linkingService(
             modelTestbed: ModelTestbed,
             fixture: Fixture,
@@ -429,7 +384,6 @@ class DeploymentServiceTest
             return source
         }
 
-        /** The linking service runs beside this one and reads its variables from it; the refusal names it. */
         @Test
         fun `requestDeletion refuses while a service that links to the service runs beside it`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -452,7 +406,6 @@ class DeploymentServiceTest
                 .shouldBeNull()
         }
 
-        /** A link that runs nowhere in the environment reads nothing from this deployment. */
         @Test
         fun `requestDeletion allows an undeploy while the linking service does not run beside it`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -466,7 +419,6 @@ class DeploymentServiceTest
                 .shouldNotBeNull()
         }
 
-        /** Superseding it would strand the request on a row nothing reconciles. */
         @Test
         fun `deploying over a deployment whose undeploy was requested is refused`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -541,10 +493,6 @@ class DeploymentServiceTest
             error.errors.map { it.field } shouldBe listOf("serverType")
         }
 
-        /**
-         * The type answers whether a deployment of it runs on a machine, and a type that serves
-         * through shared infrastructure would have one booted, billed and never used.
-         */
         @Test
         fun `create refuses a server type for a service that runs on shared infrastructure`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -566,10 +514,6 @@ class DeploymentServiceTest
             deploymentService.list(fixture.service, adminPermissions()).shouldBeEmpty()
         }
 
-        /**
-         * Without one the deployment would provision nothing and report that it went well, which
-         * is the one outcome nobody can see.
-         */
         @Test
         fun `create refuses the first deployment of a service that needs a server without one`(modelTestbed: ModelTestbed) {
             val deployable = deployable(modelTestbed)
@@ -593,10 +537,6 @@ class DeploymentServiceTest
             deployment.server.shouldBeNull()
         }
 
-        /**
-         * The server belongs to the pair, so a redeployment reads it back rather than inheriting it
-         * from the deployment it supersedes.
-         */
         @Test
         fun `a redeployment lands on the machine the pair is pinned to`(modelTestbed: ModelTestbed) {
             val deployable = deployable(modelTestbed)
@@ -620,7 +560,6 @@ class DeploymentServiceTest
                 .id shouldBe first.server!!.id
         }
 
-        /** The first deployment that needs a machine is the one that chooses it, and it pins the pair. */
         @Test
         fun `the first deployment pins the pair to the machine it created`(modelTestbed: ModelTestbed) {
             val deployable = deployable(modelTestbed)
@@ -641,7 +580,6 @@ class DeploymentServiceTest
                 .id shouldBe deployment.server!!.id
         }
 
-        /** A type that serves through shared infrastructure never pins one. */
         @Test
         fun `a service on shared infrastructure leaves its pair unpinned`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
@@ -671,8 +609,6 @@ class DeploymentServiceTest
 
             val deployment = deploymentService.create(fixture.service, fixture.environment, null, adminPermissions())
 
-            // One job per service/environment pair, so the handover is visible in the entity the
-            // job carries rather than in a second job key.
             scheduler.hasJob("DeploymentDiffJob", deployment) shouldBe true
             scheduler
                 .getJobDetail(jobKeyFor("DeploymentDiffJob", deployment))
@@ -699,7 +635,6 @@ class DeploymentServiceTest
             scheduler.hasJob("DeploymentDiffJob", elsewhere) shouldBe true
         }
 
-        /** A service is born at version 0, so even one created without configuration can deploy. */
         @Test
         fun `create deploys a service that was created without configuration at version 0`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed, withServiceConfig = false)
@@ -718,11 +653,6 @@ class DeploymentServiceTest
             deployment.version shouldBe 0
         }
 
-        /**
-         * The version is all a deployment says: version 1 was saved with one jar and setting,
-         * version 2 with another, and deploying version 1 resolves to version 1's pair. The
-         * deployment row names no artifact.
-         */
         @Test
         fun `the version a deployment pins determines the artifact it runs`(modelTestbed: ModelTestbed) {
             val (service, environment) = javaSpringService(modelTestbed)
@@ -747,10 +677,6 @@ class DeploymentServiceTest
             configuration["foo"] shouldBe "bar"
         }
 
-        /**
-         * Saving a version protects its jar, not deploying one, so both saved jars survive here
-         * while one that was only uploaded stays free to go.
-         */
         @Test
         fun `a jar a saved version references cannot be deleted`(modelTestbed: ModelTestbed) {
             val (service, _) = javaSpringService(modelTestbed)
@@ -830,7 +756,6 @@ class DeploymentServiceTest
 
             error.errors.single().code shouldBe ErrorCodes.UNKNOWN_TYPE
 
-            // Refused before anything is made, so no row is left for an apply that could not run.
             serviceEnvironmentsRepository.get(service.id, fixture.environment.id, adminPermissions()).shouldBeNull()
         }
 
@@ -838,7 +763,6 @@ class DeploymentServiceTest
         fun `create rejects an unknown server type as invalid input`(modelTestbed: ModelTestbed) {
             val fixture = fixture(modelTestbed)
 
-            // refused before anything is made, rather than by the machine create it would reach
             val error =
                 shouldThrow<ValidationErrorsException> {
                     deploymentService.create(
@@ -916,7 +840,6 @@ class DeploymentServiceTest
             val artifact = storeJar(service, "first")
             writeConfiguration(service, artifact.id.uuid.toString(), "bar")
 
-            // version 0 is the service as created: no application selected
             val error =
                 shouldThrow<ValidationErrorsException> {
                     deploymentService.create(service, environment, 0, adminPermissions())
@@ -943,7 +866,6 @@ class DeploymentServiceTest
 
         @Test
         fun `scheduleApplies applies nothing for a server no deployment runs on`(modelTestbed: ModelTestbed) {
-            // the pair is unpinned, so the deployment runs on no machine and the server has none
             val fixture = modelTestbed.serviceFixture(pinServer = false)
             val deployment =
                 modelTestbed.deploymentsRepository.create(
@@ -958,10 +880,6 @@ class DeploymentServiceTest
             scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe false
         }
 
-        /**
-         * A postgres instance in the same resource group, which a java-spring service may link to.
-         * Deployed only when [serverType] is given, so a target can exist and run nowhere.
-         */
         private fun linkTarget(
             resourceGroup: ResourceGroupId,
             environment: EnvironmentId,
@@ -976,14 +894,12 @@ class DeploymentServiceTest
                     mapOf(PostgresqlStandaloneServiceConfig.VERSION to "17"),
                 )
             serverType?.let {
-                // a postgres deployment refuses an environment with no object storage to back up to
                 seedBackupRepository(secretService, environment)
                 deploymentService.create(service.id, environment, null, adminPermissions(), it)
             }
             return service.id
         }
 
-        /** The linking service's next version, carrying the artifact its type insists on and one link. */
         private fun linkTo(
             service: ServiceId,
             artifact: String,
@@ -1020,7 +936,6 @@ class DeploymentServiceTest
 
             error.errors.single().code shouldBe ErrorCodes.LINK_NOT_IN_ENVIRONMENT
             error.errors.single().message shouldContain "does not run in environment"
-            // the refusal comes before the pair and its machine are made
             serviceEnvironmentsRepository.get(service, fixture.environment.id, adminPermissions()).shouldBeNull()
         }
 
@@ -1065,10 +980,6 @@ class DeploymentServiceTest
                 .version shouldBe version
         }
 
-        /**
-         * The provider of a redeployment comes from the machine the pair is pinned to, because that
-         * is where it lands - the request names no server type at all.
-         */
         @Test
         fun `a redeployment reads the provider from the machine the pair already has`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.resourceGroupFixture()

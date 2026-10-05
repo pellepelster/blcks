@@ -6,11 +6,6 @@ import de.solidblocks.provisioner.postgresql.PostgresqlInstance
 import de.solidblocks.provisioner.postgresql.database.PostgresqlDatabase
 import de.solidblocks.provisioner.postgresql.user.PostgresqlUser
 
-/**
- * What [user] may do in [database]. The three permissions are independent, and [admin] carries
- * [read] and [write]. Both the role and the database are the resources rather than lookups, for
- * the reason given on [PostgresqlDatabase]: a lookup binds by type and would find the wrong one.
- */
 class PostgresqlDatabaseGrant(
     val user: PostgresqlUser,
     val database: PostgresqlDatabase,

@@ -147,10 +147,6 @@ class JavaSpringService(
                     "the level, logger and stack trace as fields of their own.",
         )
 
-    /**
-     * Not required, so nothing selected is the empty value and installs no exporter at all. A
-     * dropdown rather than a switch: a second way of exporting can be added as a further choice.
-     */
     private val metricsOption =
         ChoiceConfigurationOption.dropdown(
             METRICS,
@@ -162,11 +158,6 @@ class JavaSpringService(
                     "and answers on the machine itself, where only the shipper reads it.",
         )
 
-    /**
-     * Free names, so the keys are not declared: what a Spring Boot application reads is up to
-     * the application. [validateEnvironment] holds the names to what the unit can carry and keeps
-     * the ones the platform writes itself out.
-     */
     private val environmentOption =
         KeyValueConfigurationOption(
             attribute = ENVIRONMENT,
@@ -213,15 +204,12 @@ class JavaSpringService(
                         title = "Ports",
                         options = listOf(portsOption),
                     ),
-                    // logging and metrics in one container: both say what the machine reports
-                    // about the application rather than how it runs
                     ConfigurationOptionContainer(
                         id = "observability",
                         type = ConfigurationOptionContainerType.vertical,
                         title = "Observability",
                         options = listOf(structuredLoggingOption, metricsOption),
                     ),
-                    // before the links: both end up in the one environment file of the unit
                     ConfigurationOptionContainer(
                         id = "environment",
                         type = ConfigurationOptionContainerType.vertical,
@@ -238,14 +226,6 @@ class JavaSpringService(
             ),
         )
 
-    /**
-     * Whatever the application says it listens on. Both protocols are tcp underneath, so both can
-     * be forwarded.
-     *
-     * A port is named after its protocol where that is unambiguous, so `--port http` reaches the
-     * usual single-port service. Where a protocol appears twice the number settles it, and
-     * `--port 8080` always works.
-     */
     override fun connectPorts(
         service: ServiceEntity,
         configuration: Map<String, Any>,
@@ -266,15 +246,6 @@ class JavaSpringService(
 
     override val supportsHealthCheck = true
 
-    /**
-     * Asks every http port of the application for its root, over a forwarded port. Only a 2xx
-     * counts as healthy, so an application that maps nothing at `/` has to serve a 2xx there, and
-     * one that redirects away from `/` is not healthy either. The editor offers no other path to
-     * ask for yet.
-     *
-     * A tcp port is not probed: the forward accepts a local connection whatever listens at the
-     * other end. An application with no http port reports nothing.
-     */
     override fun healthCheck(context: DeploymentHealthContext): HealthStatus {
         val ports = JavaSpringServiceConfig.from(context.configuration).ports.filter { it.protocol == DEFAULT_PROTOCOL }
 
@@ -299,18 +270,6 @@ class JavaSpringService(
         }
     }
 
-    /**
-     * What the java virtual machine of this deployment is doing, beside what its machine is doing.
-     *
-     * Only for a deployment that runs the exporter: the readings come from an agent the service
-     * has to ask for, and a chart that can never fill says less than no chart at all. A null
-     * [configuration] asks what the type offers in general, which is nothing of its own - whether
-     * there is anything to draw is a question about one deployment.
-     *
-     * Every query averages. The shipper labels a reading with the deployment that installed it, so
-     * a server holds one reading per deployment it has run and a window over a redeployment would
-     * otherwise answer twice. The series are those of the Prometheus JMX exporter.
-     */
     override fun metricCharts(configuration: Map<String, Any>?): List<MetricChartDefinition> {
         if (configuration == null || JavaSpringServiceConfig.from(configuration).metrics != JMX_EXPORTER) {
             return emptyList()
@@ -318,17 +277,12 @@ class JavaSpringService(
 
         return listOf(
             MetricChartDefinition(HEAP_CHART, "Heap memory", MetricsUnit.bytes, MetricChartStyle.line) { context ->
-                // committed beside used: what the application holds says little without how much
-                // the machine has already given it, which is what it grows into before it grows
                 listOf(
                     MetricLineDefinition("""avg(jvm_memory_used_bytes${scoped(context, HEAP_AREA)})""", name = USED_LINE),
                     MetricLineDefinition("""avg(jvm_memory_committed_bytes${scoped(context, HEAP_AREA)})""", name = COMMITTED_LINE),
                 )
             },
             MetricChartDefinition(NON_HEAP_CHART, "Non-heap memory", MetricsUnit.bytes, MetricChartStyle.line) { context ->
-                // A line per pool, and the pools named rather than the heap ones excluded: what a
-                // heap pool is called depends on the collector the application runs, while these
-                // four are the same whichever it is.
                 listOf(
                     MetricLineDefinition(
                         """avg by ($POOL_LABEL) (jvm_memory_pool_used_bytes${scoped(context, NON_HEAP_POOLS)})""",
@@ -337,9 +291,6 @@ class JavaSpringService(
                 )
             },
             MetricChartDefinition(GC_CHART, "Garbage collection", MetricsUnit.milliseconds_per_second, MetricChartStyle.line) { context ->
-                // How much of every second the collector took, per collector: a young collection
-                // and an old one are different problems with different answers. The exporter
-                // counts seconds, and the chart reads milliseconds.
                 listOf(
                     MetricLineDefinition(
                         """1000 * avg by ($COLLECTOR_LABEL) """ +
@@ -360,11 +311,6 @@ class JavaSpringService(
         )
     }
 
-    /**
-     * The selector of a reading of this deployment's machine, with whatever else names the reading
-     * asked for. Written here rather than taken from [MetricsQueryContext.of], which carries the
-     * server alone and cannot be added to.
-     */
     private fun scoped(
         context: MetricsQueryContext,
         vararg filters: String,
@@ -383,11 +329,8 @@ class JavaSpringService(
         val machineName = ModelConstants.serverResourceName(deployment.environment, server)
         val machine = factory.lookup(machineName)
 
-        // read once: the roles below and the port are all views of the same configuration
         val config = config(deployment)
 
-        // What the service is reached under, and what publishes it. Three things have to hold:
-        // the provider hosts dns, the names make a domain, and the service has a public port.
         val httpPort = publicPort(config)?.port
         val recordName = ModelConstants.serviceDomainName(deployment)
         val domain = ModelConstants.serviceDomain(deployment, baseConfiguration.rootDomain)
@@ -395,7 +338,6 @@ class JavaSpringService(
             if (httpPort == null || recordName == null || domain == null) {
                 emptyList()
             } else {
-                // lower-cased like the name: a zone is named the same however it is written
                 factory.dnsRecordResources(
                     baseConfiguration.rootDomain.lowercase(),
                     recordName,
@@ -405,10 +347,6 @@ class JavaSpringService(
             }
         val servedDomain = domain.takeIf { dnsRecords.isNotEmpty() }
 
-        // What the world may reach beside ssh: caddy's 80 and 443 when it serves the domain, the
-        // port itself when the service is reached by address (see [endpointUrl]), nothing without
-        // a public port. Named and labeled after the service, not the deployment, so a redeploy
-        // takes the firewall over instead of making a second one.
         val firewall =
             httpPort?.let {
                 factory.firewallResources(
@@ -425,22 +363,14 @@ class JavaSpringService(
                 SecretLookup(SecretType.ServerSshPrivateKey, server.id),
                 SecretLookup(SecretType.ServerSshHostPublicKey, server.id),
                 AnsibleRoles.DEPLOYMENT_SCOPE,
-                // the record has to be there before caddy asks for a certificate, and port 80
-                // open for the challenge
                 dependsOn = (dnsRecords + firewall).toSet(),
             ) {
                 val structuredLogging = config?.structuredLogging ?: false
                 val javaService = javaServiceRole(deployment, config, structuredLogging, servedDomain, httpPort)
 
                 listOfNotNull(
-                    // The server's own group applies this too, but each group is reconciled by
-                    // its own loop, so ordering holds inside a group only. Applied here as well,
-                    // so the roots are mounted before the service writes below them. The role is
-                    // idempotent, so applying it twice costs nothing.
                     StorageRole(it.ensureDataVolumeDevice(machine)),
                     javaService,
-                    // the shipper reads whatever the application exports, and the application is
-                    // what says where: one url, from the role that installed the exporter
                     vectorServiceRole(deployment, server.resourceId, structuredLogging, javaService?.metricsUrl),
                 )
             }
@@ -458,7 +388,6 @@ class JavaSpringService(
         val tenant = LogsTenant(service.resourceGroup.tenant.logsAccountId, deployment.environment.logsProjectId)
 
         return VectorServiceRole(
-            // the id the java_service role names its unit after, so the two cannot drift
             units = listOf("${ModelConstants.serviceResourceName(deployment)}.service"),
             tenantResourceId = service.resourceGroup.tenant.resourceId,
             environmentResourceId = deployment.environment.resourceId,
@@ -469,10 +398,7 @@ class JavaSpringService(
             victoriaLogsToken = logsTokenMinter.mint(serverResourceId, tenant, service.resourceGroup.tenant.resourceId),
             dataDir = ModelConstants.deploymentDataDir(StorageType.LOCAL, deployment, StorageConstants.VECTOR_DIRECTORY),
             structuredLogging = structuredLogging,
-            // where the server's own cpu, memory and disk go; null ships none
             victoriaMetricsUrl = victoriaLogsProperties.effectiveMetricsIngestUrl,
-            // the exporter of the application, read beside the readings of the machine; empty
-            // when no exporter runs, and the shipper then scrapes nothing
             scrapeEndpoints = listOfNotNull(metricsUrl),
         )
     }
@@ -483,12 +409,6 @@ class JavaSpringService(
         return serviceService.getConfiguration(service.id, permissions, deployment.version)?.let(JavaSpringServiceConfig::from)
     }
 
-    /**
-     * [config] is the configuration the build read; null for a service that has none yet, and
-     * the role is then not installed. [domain] and [httpPort] are what the role serves the
-     * application under. Both null for a deployment with no name of its own, and the role then
-     * installs no web server.
-     */
     private fun javaServiceRole(
         deployment: DeploymentEntity,
         config: JavaSpringServiceConfig?,
@@ -514,13 +434,8 @@ class JavaSpringService(
                     ?: throw IllegalStateException("artifact ${artifact.id.uuid} of service '${service.name.name}' has no content")
             }
 
-        // The tenant's own variables first, what the links hand over on top: a link wins the
-        // name. The two never share one, since [validateEnvironment] refuses the link prefix,
-        // so the order states the intent rather than settling a case.
         val environment = config.environment + serviceLinkService.variables(deployment, config.links, permissions)
 
-        // No exporter when nothing on this installation collects metrics: nobody would read what
-        // it answers, and the agent would sit in the application for nothing.
         val metricsPort =
             if (config.metrics == JMX_EXPORTER && victoriaLogsProperties.effectiveMetricsIngestUrl != null) {
                 JavaServiceRole.DEFAULT_METRICS_PORT
@@ -560,32 +475,13 @@ class JavaSpringService(
         }
     }
 
-    /**
-     * The ACME account the certificates of this installation are issued to. The same address the
-     * platform's own certificates use, so a certificate authority has one contact for blcks.
-     */
     private fun acmeEmail() = "info@${baseConfiguration.rootDomain}"
 
-    /**
-     * The port the web server in front of the application serves: the public http one, or null.
-     * [validateOnUpdate] refuses a second public port and a public port that is not http.
-     */
     fun publicPort(deployment: DeploymentEntity): JavaSpringPort? = publicPort(config(deployment))
 
-    /** [publicPort] over a configuration already read, so a build reads it one time. */
     private fun publicPort(config: JavaSpringServiceConfig?): JavaSpringPort? =
         config?.ports?.firstOrNull { it.public && it.protocol == DEFAULT_PROTOCOL }
 
-    /**
-     * Where [deployment] is reached, or null while it is reached nowhere. The one definition of the
-     * address, read by the api and by [createResourceGroup], so the console cannot drift from what
-     * the server serves:
-     *
-     * - a public port and a provider that hosts dns: the service's own name, over the scheme this
-     *   installation serves (`https`, or `http` where `solidblocks.ssl-disable` is set);
-     * - a public port and no dns: the server's own address and the port itself;
-     * - no public port, or a server with no address yet: nothing.
-     */
     fun endpointUrl(deployment: DeploymentEntity): String? {
         val port = publicPort(deployment) ?: return null
         val server = deployment.server ?: return null
@@ -604,7 +500,6 @@ class JavaSpringService(
             if (configuration.containsKey(PORTS)) {
                 configuration
             } else {
-                // public: the port a service is born with is the one the world reaches
                 configuration +
                     (
                         PORTS to
@@ -616,21 +511,11 @@ class JavaSpringService(
 
         val withLogging = if (withPorts.containsKey(STRUCTURED_LOGGING)) withPorts else withPorts + (STRUCTURED_LOGGING to false)
 
-        // nothing selected: a service is born exporting nothing, and the exporter is asked for
         val withMetrics = if (withLogging.containsKey(METRICS)) withLogging else withLogging + (METRICS to "")
 
-        // no variables: stated empty rather than left out, like the rest
         return if (withMetrics.containsKey(ENVIRONMENT)) withMetrics else withMetrics + (ENVIRONMENT to emptyMap<String, String>())
     }
 
-    /**
-     * Every rule the editor declares, run here as well: the console is a client of the api, not a
-     * gate in front of it, so a port of `0` arriving from a bare `PUT` is refused too.
-     *
-     * The rules across the ports - no port twice, one public port at most - run beside the
-     * option's own, so a caller is told about both at once. A row that is not a port is dropped by
-     * [JavaSpringServiceConfig], so the option reports it and neither rule reads it.
-     */
     override fun validateOnUpdate(
         existing: ServiceEntity,
         configuration: Map<String, Any>,
@@ -644,13 +529,6 @@ class JavaSpringService(
             (frontendConfiguration.editor.validate(configuration, linksOption).ifEmpty { validateLinks(existing, config) })
     }
 
-    /**
-     * What the environment file of the unit can carry, and what it must not: a name that is not
-     * one refuses the whole file and the service does not start, a value that spans lines is two
-     * lines, [JAVA_TOOL_OPTIONS] is what attaches the exporter, and the [LINK_VARIABLE_PREFIX]
-     * names are what links hand over. Refused here rather than at the deployment, so the
-     * reader is told about the variable while editing it.
-     */
     private fun validateEnvironment(config: JavaSpringServiceConfig): List<ErrorMessage> =
         config.environment.entries.mapNotNull { (name, value) ->
             when {
@@ -687,7 +565,6 @@ class JavaSpringService(
                 .filterValues { it > 1 }
                 .keys
                 .map { target ->
-                    // named where the service is found; the reader picked it by its name, not by its id
                     val name = serviceService.get(target, permissions)?.name?.name
                     val service = if (name != null) "service '$name'" else "the selected service"
                     ErrorMessage(ErrorCodes.DUPLICATE_VALUE, linksOption.attribute, "$service is linked more than once")
@@ -748,18 +625,11 @@ class JavaSpringService(
             )
         }
 
-        // A service reaches an environment only through a deployment, so the links are read
-        // against the placement here rather than when they are saved.
         val permissions = ResourcePermissions.tenantPermissions(service.resourceGroup.tenant.name)
         return validateSelectedArtifact(service, config) +
             serviceLinkService.validatePlacement(service, config.links, placement, linksOption.attribute, permissions)
     }
 
-    /**
-     * The exporter listens on the machine beside the application, so the two cannot share a port.
-     * Reported here rather than left to the role: the reader is told which port to move while the
-     * editor is open, instead of the deployment failing when it is applied.
-     */
     private fun exporterPort(config: JavaSpringServiceConfig): List<ErrorMessage> =
         if (config.metrics != JMX_EXPORTER) {
             emptyList()
@@ -773,14 +643,6 @@ class JavaSpringService(
             }
         }
 
-    /**
-     * A service is served under one domain, and one domain reaches one port, so a second public
-     * port is refused rather than ignored. Only an http port can be public: the web server in
-     * front speaks http.
-     *
-     * A rule of its own, although the port count refuses a second port of any kind first: raising
-     * that count must not also allow two public ports.
-     */
     private fun publicPorts(config: JavaSpringServiceConfig): List<ErrorMessage> {
         val public = config.ports.filter { it.public }
 
@@ -807,10 +669,6 @@ class JavaSpringService(
             }
     }
 
-    /**
-     * Like [publicPorts], a rule of its own and not a consequence of the one-port count. A port is
-     * the pair of number and protocol, so the same number on http and on tcp is two ports.
-     */
     private fun duplicatePorts(config: JavaSpringServiceConfig): List<ErrorMessage> =
         config.ports
             .map { "${it.port}/${it.protocol}" }
@@ -842,11 +700,6 @@ class JavaSpringService(
         }
     }
 
-    /**
-     * Reads what an upload is, once, so [createResourceGroup] and [validateOnUpdate] find it on the
-     * row instead of in the blob. An archive the role could not start is refused here, at upload,
-     * with the message a selection of it used to get.
-     */
     override fun inspectArtifact(
         type: ArtifactType<*>,
         filename: String,
@@ -859,11 +712,6 @@ class JavaSpringService(
         return fileType.toInspection()
     }
 
-    /**
-     * What [artifact] is, from its row. A row stored before [inspectArtifact] existed has nothing
-     * there: the bytes are read once and what they are is recorded, so the next reader finds it on
-     * the row. Null when the artifact has no content on this storage.
-     */
     private fun fileType(artifact: ArtifactEntity): JavaSpringFileType? {
         artifact.inspection?.let { return it.toFileType() }
 
@@ -881,27 +729,19 @@ class JavaSpringService(
     companion object {
         const val TYPE = "java-spring"
 
-        /**
-         * What a variable a link hands over starts with, underscore included; a tenant variable
-         * may not, so the two sets never share a name.
-         */
         const val LINK_VARIABLE_PREFIX = "${ModelConstants.LINK_VARIABLE_PREFIX}_"
 
         const val MAX_PORT = 65535
 
         const val DEFAULT_PORT = 8080
 
-        /** Where caddy answers in front of a public port: the acme challenge and the redirect. */
         const val HTTP_PORT = 80
 
-        /** Where caddy serves a public port with tls. */
         const val HTTPS_PORT = 443
 
         const val DEFAULT_PROTOCOL = "http"
 
         const val MAX_JAR_SIZE_BYTES = 512L * 1024 * 1024
-
-        // --- the charts of the java virtual machine, and what names their lines ---------------
 
         const val HEAP_CHART = "java-spring-heap"
         const val NON_HEAP_CHART = "java-spring-non-heap"
@@ -915,20 +755,12 @@ class JavaSpringService(
         const val DAEMON_LINE = "daemon"
         const val LOADED_LINE = "loaded"
 
-        /** What the exporter calls the memory pool a reading is about. */
         const val POOL_LABEL = "pool"
 
-        /** What the exporter calls the collector a reading is about. */
         const val COLLECTOR_LABEL = "gc"
 
-        /** The half of the memory the objects of the application are in. */
         const val HEAP_AREA = """area="heap""""
 
-        /**
-         * The pools that are not the heap: the class metadata and the compiled code the machine
-         * keeps beside the objects. Named rather than the heap pools excluded, because what a heap
-         * pool is called depends on the collector, and these four do not.
-         */
         const val NON_HEAP_POOLS = """pool=~"Metaspace|Compressed Class Space|CodeHeap.*""""
     }
 }

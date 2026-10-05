@@ -8,7 +8,6 @@ import { ServerMaintenanceTab } from './server-maintenance-tab';
 import { ServerMaintenanceResponse } from '../../api';
 import { ServerStore } from '../server-store';
 
-/** The kernels of a checked server, and what each state without them says. */
 describe('ServerMaintenanceTab', () => {
   let httpTesting: HttpTestingController;
 
@@ -18,7 +17,6 @@ describe('ServerMaintenanceTab', () => {
       providers: [
         provideRouter([]),
         provideHttpClient(),
-        // the view's store, of which the tab reads the environment of the server
         {
           provide: ServerStore,
           useValue: { server: { value: signal({ environmentId: 'env1' }) } },
@@ -63,7 +61,6 @@ describe('ServerMaintenanceTab', () => {
     expect(el.textContent).toContain('Current kernel');
     expect(el.textContent).toContain('Expected kernel');
     expect(el.querySelectorAll('dd.font-mono')[0].textContent).toContain('6.1.0-18-amd64');
-    // when the server was checked is not shown
     expect(el.textContent).not.toContain('Checked');
     expect(el.querySelector('.alert-warning')).toBeNull();
   });
@@ -144,7 +141,6 @@ describe('ServerMaintenanceTab', () => {
       kernel: { current: '6.1.0-18-amd64', expected: '6.1.0-20-amd64', state: 'VERSION_UPGRADE' },
     });
 
-  // only the backend knows whether a window restarts the server on its own
   it('offers the trigger only when the backend says it can be triggered', () => {
     const without = create(rebootRequired());
     expect(without.nativeElement.querySelector('[data-maintenance-trigger]')).toBeNull();
@@ -199,7 +195,6 @@ describe('ServerMaintenanceTab', () => {
     );
   });
 
-  // without a pending reboot there is nothing for the window to do, so it is not shown
   it('does not show the next window of a server that needs no reboot', () => {
     const nextWindow = { start: '2026-10-04T02:00:00Z', end: '2026-10-04T04:00:00Z' };
     const fixture = create(checked({ nextWindow }));

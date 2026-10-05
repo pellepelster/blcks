@@ -5,9 +5,6 @@
     [help]="t().services.view.help"
   >
     <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t().services.view.actions">
-      <!-- navigation first, then edit, then deploy; see FRONTEND.md, "A view's actions sit in
-           one button bar". version 0 is a real version and a falsy number, so the guards are
-           explicit. -->
       @if (previousVersion() !== null) {
         <a
           [routerLink]="['versions', previousVersion()]"
@@ -26,9 +23,6 @@
             [requiresServer]="service.capabilities?.requiresServer ?? false"
           />
         }
-        <!-- guard the button, not the group: a type that keeps no secrets of its own has
-             nothing to rotate. Optional on purpose: an answer that carries no capabilities is
-             a service that can do nothing extra, not a page that throws. -->
         @if (service.capabilities?.supportsSecretRotation) {
           <blcks-service-rotate-secrets
             [serviceId]="service.id"
@@ -36,7 +30,6 @@
             [serviceType]="service.type"
           />
         }
-        <!-- last: the one action that cannot be undone -->
         <blcks-service-delete
           [serviceId]="service.id"
           [serviceName]="service.name"
@@ -46,7 +39,6 @@
     </div>
   </blcks-page-header>
 
-  <!-- the summary is what the load fills; the tabs below stay reachable either way -->
   <blcks-request-state
     [loading]="store.view.loading()"
     [error]="store.view.error()"
@@ -61,7 +53,6 @@
     />
   </blcks-request-state>
 
-  <!-- what a service's view holds is stated once, in service-tabs.ts -->
   <blcks-tab-nav [tabs]="tabs()" />
 </div>
 

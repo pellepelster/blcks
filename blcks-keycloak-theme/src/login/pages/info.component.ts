@@ -16,12 +16,6 @@ import { LOGIN_I18N } from '@keycloakify/angular/login/tokens/i18n';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
-/**
- * Bootstrap-styled override of the `info.ftl` page - the generic confirmation shown after
- * completing login actions (e.g. "Your account has been updated"). Mirrors Keycloakify's
- * default component: the message (plus any pending required actions) with the follow-up
- * link as a Bootstrap button.
- */
 @Component({
     selector: 'kc-info',
     templateUrl: 'info.component.html',
@@ -48,7 +42,6 @@ export class InfoComponent extends ComponentReference {
     infoNode = viewChild<TemplateRef<HTMLElement>>('infoNode');
     socialProvidersNode = viewChild<TemplateRef<HTMLElement>>('socialProvidersNode');
 
-    /** The header already shows the summary when there is no messageHeader - don't repeat it. */
     get summaryMessage(): string | undefined {
         return this.kcContext.messageHeader ? this.kcContext.message.summary : undefined;
     }

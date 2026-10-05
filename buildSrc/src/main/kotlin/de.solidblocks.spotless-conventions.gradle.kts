@@ -1,4 +1,3 @@
-// Spotless wires `spotlessCheck` into `check`, so `check` verifies formatting; `spotlessApply` fixes it.
 plugins {
 	id("com.diffplug.spotless")
 }

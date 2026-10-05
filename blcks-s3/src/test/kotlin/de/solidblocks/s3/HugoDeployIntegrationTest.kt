@@ -30,11 +30,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
-/**
- * Exercises the real client (gocloud.dev `s3blob`) putting objects over keys that already exist: the
- * second deploy uses `--force` so every key is re-uploaded rather than skipped by hugo's md5
- * comparison. Needs the `hugo` binary on the PATH (managed by mise).
- */
 @Tag("integration")
 @SpringBootTest(classes = [HugoDeployIntegrationTest.TestApplication::class], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -71,7 +66,6 @@ class HugoDeployIntegrationTest {
     @TempDir
     lateinit var site: Path
 
-    // explicit static credentials so the AWS_* env vars injected by the build conventions are never picked up
     private fun client(): S3Client =
         S3Client
             .builder()
@@ -88,8 +82,6 @@ class HugoDeployIntegrationTest {
 
         String(client().getObject { it.bucket(BUCKET).key("index.html") }.readAllBytes()) shouldContain "first deploy"
 
-        // the marker change re-renders index.html; --force re-uploads the unchanged keys too,
-        // so every object is a putObject over an existing file
         writeSite("second deploy")
         buildAndDeploy("--force")
 
@@ -139,8 +131,6 @@ class HugoDeployIntegrationTest {
                 .directory(site.toFile())
                 .redirectErrorStream(true)
                 .apply {
-                    // hugo signs with the AWS environment; the build conventions populate it
-                    // with real credentials, so they are overwritten rather than added to
                     environment()["AWS_ACCESS_KEY_ID"] = ACCESS_KEY_ID
                     environment()["AWS_SECRET_ACCESS_KEY"] = SECRET_KEY
                     environment()["AWS_REGION"] = "blcks"

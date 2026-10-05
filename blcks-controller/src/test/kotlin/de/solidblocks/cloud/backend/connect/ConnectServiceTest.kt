@@ -76,7 +76,6 @@ class ConnectServiceTest
                     fixture.tenant.permissions,
                 )
 
-            // Nothing has been applied to the machine, so the peer is not installed there yet.
             access.ready shouldBe false
             access.device.name.name shouldBe "laptop"
             access.device.address shouldBe "10.190.0.2"
@@ -95,7 +94,6 @@ class ConnectServiceTest
                 connectService.connect(fixture.tenant.id, fixture.service, null, KEY_ONE, "laptop", fixture.tenant.permissions)
             first.ready shouldBe false
 
-            // what the apply job records when it has installed the peer list
             serverService.updateWireguardPeersApplied(fixture.server, Instant.now().plusSeconds(1))
 
             val second =
@@ -110,7 +108,6 @@ class ConnectServiceTest
 
             serverService.updateWireguardPeersApplied(fixture.server, Instant.now())
 
-            // enrolled after that apply, so the machine cannot be running a list that holds it
             val access =
                 connectService.connect(fixture.tenant.id, fixture.service, null, KEY_TWO, "another", fixture.tenant.permissions)
 
@@ -149,7 +146,6 @@ class ConnectServiceTest
                     connectService.connect(fixture.tenant.id, fixture.service, null, KEY_ONE, "laptop", fixture.tenant.permissions)
                 }
 
-            // the environment is a field the request left out, not one it got wrong
             error.errors.single().code shouldBe ErrorCodes.REQUIRED
             error.errors.single().field shouldBe "environment"
             error.errors.single().message shouldContain "more than one environment"
@@ -204,9 +200,6 @@ class ConnectServiceTest
 
         @Test
         fun `connect refuses a service type that exports nothing`() {
-            // pages serves through the ingress rather than on a machine of its own, so a tunnel to
-            // it would reach nothing. Said before any machine is looked for, because a pages
-            // service is never going to have one and "no machine yet" would be misleading.
             val tenant = provisionTenant()
             val service = createPage(serviceService, tenant, "site")
 
@@ -229,7 +222,6 @@ class ConnectServiceTest
                     connectService.connect(fixture.tenant.id, fixture.service, null, "not-a-key", "laptop", fixture.tenant.permissions)
                 }
 
-            // bound to the field that carried it, and without the key itself in the message
             error.errors.single().code shouldBe ErrorCodes.INVALID_VALUE
             error.errors.single().field shouldBe "publicKey"
         }
@@ -251,7 +243,6 @@ class ConnectServiceTest
         fun `connect refuses an unknown service`() {
             val tenant = provisionTenant()
 
-            // a service that is not there is a not found, the same as asking for it directly
             shouldThrow<EntityNotFoundException> {
                 connectService.connect(tenant.id, ServiceId(newId()), null, KEY_ONE, "laptop", tenant.permissions)
             }
@@ -268,7 +259,6 @@ class ConnectServiceTest
             peers shouldHaveSize 2
             peers.map { it.publicKey }.toSet() shouldBe setOf(KEY_ONE, KEY_TWO)
             peers.map { it.address }.toSet() shouldBe setOf("10.190.0.2", "10.190.0.3")
-            // named by the resource id, which is stable where a name a person chose is not
             peers.map { it.name }.toSet() shouldBe
                 connectService.list(fixture.tenant.id, fixture.tenant.permissions).map { it.resourceId.id }.toSet()
         }
@@ -282,8 +272,6 @@ class ConnectServiceTest
             val first = WireguardRole(SERVER_KEY, ConnectNetwork.SERVER_INTERFACE_ADDRESS, peersOf(fixture))
             val second = WireguardRole(SERVER_KEY, ConnectNetwork.SERVER_INTERFACE_ADDRESS, peersOf(fixture))
 
-            // A role that read differently on each query would never match the marker a machine
-            // carries, and the roles would be applied again on every diff forever.
             RoleMarkers.of(listOf(first)) shouldBe RoleMarkers.of(listOf(second))
         }
 
@@ -311,7 +299,6 @@ class ConnectServiceTest
             info.serviceType shouldBe PostgresqlStandaloneService.TYPE
             info.ports.single().name shouldBe "postgresql"
             info.environments.single().name shouldBe "default"
-            // the console has no device key, so looking at the page must not make a device
             connectService.list(fixture.tenant.id, fixture.tenant.permissions) shouldHaveSize 0
         }
 
@@ -362,7 +349,6 @@ class ConnectServiceTest
             val serverType: ServerTypeId,
         )
 
-        /** A second deployment of the fixture's service, in a new environment, on a machine of its own. */
         private fun deployAlsoInto(
             fixture: Fixture,
             environmentName: String,
@@ -375,7 +361,6 @@ class ConnectServiceTest
             deployment.server?.let { serverService.updateIpAddresses(it.id, "10.0.0.6", null, adminPermissions()) }
         }
 
-        /** A tenant with its default resource group and environment, as registration makes one. */
         private fun provisionTenant(): TenantEntity {
             val name = randomName("tenant")
             tenantProvisioner.provision(name, UUID.randomUUID().toString())
@@ -384,7 +369,6 @@ class ConnectServiceTest
 
         private fun deployedPostgres() = deployed(PostgresqlStandaloneService.TYPE, mapOf("version" to "18"))
 
-        /** A service of [type], deployed into the tenant's default environment on a machine of its own. */
         private fun deployed(
             type: String,
             configuration: Map<String, Any>,
@@ -404,7 +388,6 @@ class ConnectServiceTest
                         .first()
                         .server.id
 
-            // No provisioner runs here, so the machine never reports an address of its own.
             serverService.updateIpAddresses(server, "10.0.0.5", null, adminPermissions())
 
             return Fixture(tenant, service.id, server, serverType.id)

@@ -29,19 +29,16 @@ describe('ServiceTypeLabelPipe', () => {
     expect(pipe().transform('keycloak-standalone')).toBe('Keycloak');
   });
 
-  /** A type the catalog has not learned yet shows its id rather than nothing at all. */
   it('leaves an unknown type as it arrived', () => {
     expect(pipe().transform('keycloak')).toBe('keycloak');
   });
 
-  /** The names are the product's own, so the German catalog says the same words. */
   it('says the same names in every locale it is asked in', () => {
     translations().setLocale('de');
 
     expect(pipe().transform('postgresql-standalone')).toBe('PostgreSQL');
   });
 
-  // impure like the other label pipes: a pure one would memoize the previous locale's word
   it('re-renders in the host view when the locale changes', () => {
     const fixture = TestBed.createComponent(LabelHost);
     fixture.detectChanges();

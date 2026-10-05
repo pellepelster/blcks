@@ -24,7 +24,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
 @BackendServiceTest
-// the test runs the job itself, and asserts what it kept
 @DisableJobs
 class ServerMaintenanceCheckJobTest
     @Autowired
@@ -53,7 +52,6 @@ class ServerMaintenanceCheckJobTest
             store.get(server.id).shouldNotBeNull().result shouldBe result
         }
 
-        /** The health check reports a server that cannot be reached; this job does not fail. */
         @Test
         fun `keeps a failed check and does not fail the job`(modelTestbed: ModelTestbed) {
             val server = reachableServer(modelTestbed)
@@ -95,7 +93,6 @@ class ServerMaintenanceCheckJobTest
             job.skipReason(server).shouldBeNull()
         }
 
-        /** A server with an address, a login key and a pinned host key, which is what [ServerService.sshAccess] needs. */
         private fun reachableServer(modelTestbed: ModelTestbed): EnvironmentServerEntity {
             val server = modelTestbed.serviceFixture().server
             serverService.updateIpAddresses(server.id, "192.0.2.10", null, adminPermissions())

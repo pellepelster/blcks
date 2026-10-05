@@ -73,8 +73,6 @@ class AnsibleStorageTest {
 
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
 
-        // `lost+found` is mkfs's, not the role's: it sits at the root of every ext4
-        // filesystem, and the volume root is one
         ssh(vm, "sudo find /storage -mindepth 2 -maxdepth 2 -type d ! -name lost+found | sort") shouldBe
             listOf(
                 "/storage/local/backup",
@@ -90,7 +88,6 @@ class AnsibleStorageTest {
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
         ssh(vm, "echo data | sudo tee /storage/volume/data/file.txt > /dev/null")
 
-        // the filesystem is not recreated and the directories are not replaced
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
 
         ssh(vm, "sudo cat /storage/volume/data/file.txt") shouldBe "data"
@@ -101,9 +98,6 @@ class AnsibleStorageTest {
         val vm = testbed.createVM(dataDisk = 1)
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
 
-        // with the fstab entry unchanged and something mounted at the dir, the
-        // mount module reports ok without touching the tmpfs - only the role's
-        // final check can catch that the volume is not what is mounted there
         ssh(vm, "sudo umount /storage/volume && sudo mount -t tmpfs tmpfs /storage/volume")
 
         wiremock.resetRequests()
@@ -126,8 +120,6 @@ class AnsibleStorageTest {
         }
         singleFailure().msg.shouldNotBeNull() shouldContain "must not lie inside each other"
 
-        // a shared name prefix is not nesting: the run must get past the check
-        // and only fail later on the device this VM does not have
         wiremock.resetRequests()
         shouldThrow<IllegalStateException> {
             apply(vm, StorageRole("/dev/vdz", volumeDir = "/storage/volume", localDir = "/storage/volume-local"))
@@ -135,9 +127,6 @@ class AnsibleStorageTest {
         singleFailure().msg.shouldNotBeNull() shouldContain "is not a block device"
     }
 
-    // path, type, permissions, ownership, size, symlink target and mtime of
-    // everything below the dir, plus a checksum per regular file - proves a
-    // copy kept the data byte for byte along with its attributes
     private fun fingerprint(
         vm: LibvirtWrapper.LibVirtVm,
         dir: String,
@@ -152,10 +141,6 @@ class AnsibleStorageTest {
     fun `snapshots the local storage and restores it into an empty local dir`(testbed: LibVirtVmTestbed) {
         val vm = testbed.createVM(dataDisk = 1)
 
-        // A first run, so the local root holds the skeleton the role keeps there before the
-        // service's own data lands beside it - which is the state a snapshot is taken of. The
-        // restore below puts the skeleton back with the rest, and the role's own `data` and
-        // `backup` tasks then find what they ensure already in place.
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
 
         ssh(
@@ -171,12 +156,10 @@ class AnsibleStorageTest {
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE, localSnapshot = true))
         fingerprint(vm, "/storage/volume/snapshot") shouldBe localBefore
 
-        // a run without the flag must not restore over a local dir that holds data
         ssh(vm, "echo changed | sudo tee /storage/local/sub/file.txt > /dev/null")
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
         ssh(vm, "sudo cat /storage/local/sub/file.txt") shouldBe "changed"
 
-        // the ephemeral local disk is gone on the replacement host
         ssh(vm, "sudo rm -rf /storage/local")
         apply(vm, StorageRole(LibvirtWrapper.DATA_DISK_DEVICE))
 

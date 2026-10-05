@@ -26,17 +26,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.TestPropertySource
 
-/**
- * A deployment brings the machine its service runs on, so it is what the server limit is felt
- * through. The limit itself is held in `ServerService.create` and covered by `ServerLimitTest`;
- * what this class asserts is that a deployment refused by it leaves nothing behind.
- *
- * One server per environment, so the second deployment into an environment is the refused one.
- */
 @BackendServiceTest
 @TestPropertySource(properties = ["solidblocks.limits.servers-per-environment=1"])
-// The scheduler stays stopped: what a refused deployment left behind is the subject, never the
-// effect of a job that ran against it.
 @DisableJobs
 class DeploymentServerLimitTest
     @Autowired
@@ -47,10 +38,6 @@ class DeploymentServerLimitTest
         private val artifactService: ArtifactService,
         private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
     ) {
-        /**
-         * A java-spring service with an application selected: the type runs on a server of its own,
-         * so its first deployment names a server type and brings a machine.
-         */
         private fun deployable(resourceGroup: ResourceGroupId): ServiceId {
             val service =
                 servicesRepository.create(
@@ -80,7 +67,6 @@ class DeploymentServerLimitTest
             val fixture = modelTestbed.resourceGroupFixture()
             val serverType = modelTestbed.serverTypeFixture().serverType.id
 
-            // takes the environment's one slot
             val first = deployable(fixture.resourceGroup.id)
             deploymentService.create(first, fixture.environment.id, null, adminPermissions(), serverType)
 
@@ -94,8 +80,6 @@ class DeploymentServerLimitTest
             error.errors.single().field shouldBe ""
             error.errors.single().message shouldContain fixture.environment.name.name
 
-            // the refusal rolls the whole deployment back: no second machine, no deployment row,
-            // and no pair for the service that was turned away
             modelTestbed.environmentServersRepository
                 .list(fixture.environment.id, adminPermissions())
                 .filter { it.isActive } shouldHaveSize 1

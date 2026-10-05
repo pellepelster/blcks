@@ -23,7 +23,6 @@ describe('fileNameFrom', () => {
   });
 
   it('reads the whole uploaded name when it tries to smuggle in a second filename', () => {
-    // as the controller encodes the upload name `a.txt"; filename*=UTF-8''evil.exe`
     expect(
       fileNameFrom(
         'attachment; filename="=?UTF-8?Q?a.txt=22;_filename*=3DUTF-8\'\'evil.exe?="; ' +
@@ -60,8 +59,6 @@ describe('saveBlob', () => {
     expect(click).toHaveBeenCalled();
     expect(document.querySelector('a[download]')).toBeNull();
 
-    // released only once the browser has had the click: revoking in the same task
-    // aborts a download that starts asynchronously
     expect(revokeObjectURL).not.toHaveBeenCalled();
     vi.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:url');

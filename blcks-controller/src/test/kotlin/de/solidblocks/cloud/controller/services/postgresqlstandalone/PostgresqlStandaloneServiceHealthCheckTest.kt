@@ -25,7 +25,6 @@ class PostgresqlStandaloneServiceHealthCheckTest
         private val postgresqlStandaloneService: PostgresqlStandaloneService,
         private val secretService: SecretService,
     ) {
-        /** The deployment to probe, and the pair its superuser password belongs to. */
         private fun deployment(modelTestbed: ModelTestbed): Pair<DeploymentEntity, ServiceEnvironmentEntity> {
             val fixture = modelTestbed.serviceFixture()
             val deployment =
@@ -38,13 +37,8 @@ class PostgresqlStandaloneServiceHealthCheckTest
             return deployment to fixture.serviceEnvironment
         }
 
-        /** A port nothing listens on: taken, then given back before the probe runs. */
         private fun closedPort(): Int = ServerSocket(0).use { it.localPort }
 
-        /**
-         * A cluster that does not answer throws out of the probe. The job is what turns that into
-         * `unhealthy`, so the check itself does not have to know what a failure is called.
-         */
         @Test
         fun `an instance that does not answer fails the probe`(modelTestbed: ModelTestbed) {
             val (deployment, _) = deployment(modelTestbed)
@@ -58,19 +52,10 @@ class PostgresqlStandaloneServiceHealthCheckTest
                 )
 
             shouldThrow<Exception> { postgresqlStandaloneService.healthCheck(context) }
-            // the port the instance listens on is the one the check asks for
             context.forwarded shouldContainExactly listOf(PostgresqlStandaloneService.PORT)
-            // and the password came from the deployment, not from whatever the pair holds now
             context.read shouldContainExactly listOf(SecretType.ServicePostgresqlSuperuserPassword.secretName)
         }
 
-        /**
-         * An instance whose superuser password went missing cannot be probed, which is not a fault
-         * of the instance, so the check says nothing and opens no session.
-         *
-         * The pair holds a password all the same, and the probe does not reach for it: a probe logs
-         * in with what its deployment was made with.
-         */
         @Test
         fun `an instance without a superuser password reports no health and probes nothing`(modelTestbed: ModelTestbed) {
             val (deployment, serviceEnvironment) = deployment(modelTestbed)

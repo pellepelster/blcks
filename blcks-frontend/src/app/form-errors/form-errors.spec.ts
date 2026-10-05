@@ -10,8 +10,6 @@ describe('toErrorMessages', () => {
     expect(toErrorMessages(response, 'save failed')).toEqual(errors);
   });
 
-  // the field controls filter by `error.field.startsWith(...)`, so a fallback without a field
-  // would throw during change detection instead of showing the message
   it('makes up a general error with the full wire shape when the body carries none', () => {
     const response = new HttpErrorResponse({ status: 500, error: 'Internal Server Error' });
 

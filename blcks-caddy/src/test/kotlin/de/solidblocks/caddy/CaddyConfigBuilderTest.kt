@@ -180,8 +180,6 @@ class CaddyConfigBuilderTest {
                     listen(":80")
                     route {
                         host("blog.blcks.local")
-                        // declared after the file server on purpose: the appended fields
-                        // are useless once the response has been written
                         fileServer(root = "/srv/pages/blog")
                         logField("tenant_resource_id", "tenant-1")
                         logField("service_resource_id", "service-1")
@@ -274,8 +272,6 @@ class CaddyConfigBuilderTest {
                     listen(":443")
                     route {
                         host("a.blcks.local")
-                        // after the handler that answers, to show the order of the dsl does not
-                        // decide the order of the handlers
                         reverseProxy("backend:8080")
                         responseHeader("X-Frame-Options", "DENY")
                         responseHeader("Referrer-Policy", "no-referrer")

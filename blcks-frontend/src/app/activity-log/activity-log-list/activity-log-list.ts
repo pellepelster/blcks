@@ -4,13 +4,6 @@ import { ActivityLog } from '../activity-log/activity-log';
 import { Translations } from '../../i18n';
 import { PageHeader } from '../../page-header/page-header';
 
-/**
- * The tenant-wide activity log page: every entry recorded against this tenant, whichever
- * resource it names. The table is {@link ActivityLog}, the one a service's and a deployment's tab
- * render; this adds the page header and asks for no scope, which reads the whole tenant.
- *
- * Spans the full width, because the message column is free text and a wrapped message is read twice.
- */
 @Component({
   selector: 'blcks-activity-log-list',
   imports: [ActivityLog, PageHeader],

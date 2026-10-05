@@ -5,8 +5,6 @@
     [errorText]="t().common.endpoints.errorText"
   >
     @if (service(); as service) {
-      <!-- The tab's own control, above the ways of connecting: every one of them reaches the
-           machine of one environment, so the choice belongs to the tab and not to a way. -->
       <blcks-environment-scope [choice]="choice">
         <nav class="nav nav-underline tab-nav">
           @for (way of ways(); track way.id) {
@@ -21,8 +19,6 @@
           }
         </nav>
 
-        <!-- Every way names a database and an account, and which of them this one is is not read
-           off the rows below - two of them differ only in the values they carry. -->
         <p class="text-muted mt-3">{{ description() }}</p>
 
         <div class="card">
@@ -35,8 +31,6 @@
               <dd class="font-mono">{{ service.port }}</dd>
 
               @if (activeWay().database; as database) {
-                <!-- The account blcks creates with the database, which owns what is in it; an
-                   application connects with this one and not with the superuser. -->
                 <dt class="label-mono">{{ t().postgresql.endpoints.database }}</dt>
                 <dd class="font-mono">{{ database.name }}</dd>
 
@@ -101,7 +95,6 @@
           </div>
         </div>
 
-        <!-- Deployed here, but the machine has not reported its address yet. -->
         @if (!selected()?.host) {
           <p class="text-muted mt-3 mb-0">{{ t().postgresql.endpoints.noHost }}</p>
         }

@@ -44,11 +44,6 @@ import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 import de.solidblocks.cloud.controller.service.model.toResponse as capabilitiesToResponse
 
-/**
- * The java-spring endpoints, beside the other service types under `/services`. A java-spring service
- * is its name and nothing else, so there is no update path and it is deleted through the generic
- * services endpoint.
- */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 class JavaSpringController(
@@ -78,7 +73,6 @@ class JavaSpringController(
         @RequestParam(required = false) pageSize: Int? = null,
     ): PagedResponse<JavaSpringResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
@@ -91,11 +85,6 @@ class JavaSpringController(
             ).toPagedResponse { it.withConfiguration(permissions, environments[it.id.uuid.toString()].orEmpty()) }
     }
 
-    /**
-     * The service, with its configuration at [version], or the newest when it is left out. Only the
-     * stored configuration is versioned; name, status, health and `updated` describe the service
-     * now (see `ServiceService.getConfiguration`).
-     */
     @Operation(operationId = "getJavaSpringService")
     @GetMapping(value = ["/services/java-spring/{id}"])
     fun get(
@@ -108,8 +97,6 @@ class JavaSpringController(
             serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == JavaSpringService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // a version that was never written reads as null; the newest read cannot, since a
-        // service is born at version 0 with a document
         val configuration =
             serviceService.getConfiguration(service.id, permissions, version)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -160,9 +147,6 @@ class JavaSpringController(
         serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == JavaSpringService.TYPE }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // the selected jar is stored as its artifact id; the manager checks it is one of this
-        // service's own before the update goes through. Only what was posted reaches the
-        // update, which merges it over the stored configuration.
         val configuration =
             buildMap {
                 request.artifact?.let { put(JavaSpringServiceConfig.ARTIFACT, it) }
@@ -192,14 +176,8 @@ class JavaSpringController(
         return updated.withConfiguration(permissions)
     }
 
-    /** What this type can do, which the conversion cannot read for itself. */
     private fun ServiceEntity.capabilities() = serviceManagerRegistry.capabilities(type).capabilitiesToResponse()
 
-    /**
-     * Where the service is reached, one entry per environment it runs in. The service manager
-     * decides the address, by the same rule that decides what the server serves, so this only names
-     * the deployments and asks for each.
-     */
     private fun ServiceEntity.endpoints(permissions: ResourcePermissions) =
         deploymentService
             .listActive(id, permissions)
@@ -214,10 +192,6 @@ class JavaSpringController(
                 )
             }.sortedBy { it.environmentName }
 
-    /**
-     * Reads the newest stored configuration, which the conversion cannot do for itself.
-     * [environmentStatus] is read by the caller: a list reads it once for every service it holds.
-     */
     private fun ServiceEntity.withConfiguration(
         permissions: ResourcePermissions,
         environmentStatus: List<ServiceEnvironmentStatusResponse> = environmentStatusService.forService(id, permissions),

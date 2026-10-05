@@ -14,7 +14,6 @@ describe('ServerView', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
-        // mirrors the app's router setup: tab children inherit :id from the parent
         provideRouter(
           [{ path: 'servers', children: serversRoutes }],
           withRouterConfig({ paramsInheritanceStrategy: 'always' }),
@@ -62,8 +61,6 @@ describe('ServerView', () => {
     flushServer();
     flushSbom();
     harness.detectChanges();
-    // the tab nav only renders once the server is loaded, so routerLinkActive
-    // marks the active tab in a later change detection round
     await harness.fixture.whenStable();
     harness.detectChanges();
 
@@ -87,7 +84,6 @@ describe('ServerView', () => {
     expect((harness.fixture.nativeElement as HTMLElement).textContent).toContain(
       'Could not load the server',
     );
-    // the header and the tabs stay, so the reader can still leave through them
     const chrome = harness.fixture.nativeElement as HTMLElement;
     expect(chrome.querySelector('.page-subtitle')?.textContent).toContain(
       'The server one deployment runs on.',

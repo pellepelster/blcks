@@ -12,7 +12,6 @@ import {
   STATUS_POLL_MS,
 } from '../../shared';
 
-/** How many services one page holds. */
 const PAGE_SIZE = 25;
 
 @Component({
@@ -24,7 +23,6 @@ export class PageList {
   private readonly translations = inject(Translations);
   protected readonly t = this.translations.messages;
 
-  /** "pages services", named the way a reader knows the type. */
   protected readonly title = computed(() => serviceListTitle(this.translations, 'pages'));
 
   private readonly pagesControllerService = inject(PagesControllerService);

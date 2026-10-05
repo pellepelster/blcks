@@ -25,9 +25,7 @@ import org.quartz.Scheduler
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Instant
 
-/** What the maintenance tab of a server shows, and when a restart can be asked for by hand. */
 @BackendServiceTest
-// the scheduler stays stopped: this asserts what was scheduled, never what a run did
 @DisableJobs
 class ServerMaintenanceServiceTest
     @Autowired
@@ -57,7 +55,6 @@ class ServerMaintenanceServiceTest
             serverService.maintenance(server.id, adminPermissions())!!.status shouldBe ServerMaintenanceStatus.NOT_INSTALLED
         }
 
-        /** Without a window nothing restarts the server on its own, so the reader can ask for it. */
         @Test
         fun `a server that needs a restart and has no window can be restarted by hand`(modelTestbed: ModelTestbed) {
             val server = modelTestbed.serviceFixture().server
@@ -71,7 +68,6 @@ class ServerMaintenanceServiceTest
             scheduler.hasJob("ServerMaintenanceJob", server) shouldBe true
         }
 
-        /** With a window the server is restarted in it, on its own; the tab says when. */
         @Test
         fun `a server whose environment has a window shows the next window and cannot be restarted by hand`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -93,7 +89,6 @@ class ServerMaintenanceServiceTest
         fun `a server that needs no restart cannot be restarted by hand`(modelTestbed: ModelTestbed) {
             val server = modelTestbed.serviceFixture().server
 
-            // not checked yet
             serverService.maintenance(server.id, adminPermissions())!!.canTrigger shouldBe false
 
             store.record(server.id, upToDate)

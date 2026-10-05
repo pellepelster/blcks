@@ -52,7 +52,6 @@ class HetznerCloudProviderControllerTest {
         verify(secretService).create(SecretType.SharedHetznerApiKey, provider.id, "the-api-key")
     }
 
-    // the option is optional on the way in and null on the way out
     @Test
     fun `create takes no description`() {
         val provider =

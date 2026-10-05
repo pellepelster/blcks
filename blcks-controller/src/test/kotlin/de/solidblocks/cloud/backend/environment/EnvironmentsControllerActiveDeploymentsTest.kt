@@ -33,14 +33,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-/**
- * How the environment's machines and its rollouts are put together for the console's "Active
- * deployments" tab: every machine is answered, with or without a service on it, and no active
- * deployment is dropped by the grouping.
- *
- * Mocks rather than the database, because what is under test is the grouping alone; the reads it
- * groups have their own tests.
- */
 class EnvironmentsControllerActiveDeploymentsTest {
     private val environmentService = mock(EnvironmentService::class.java)
     private val serverService = mock(ServerService::class.java)
@@ -77,13 +69,11 @@ class EnvironmentsControllerActiveDeploymentsTest {
 
         response.servers shouldHaveSize 2
         response.servers[0].server.name shouldBe "web-1"
-        // by service name, so the console renders a group in an order it can rely on
         response.servers[0].deployments.map { it.service.name } shouldBe listOf("orders", "shop")
         response.servers[1].deployments.map { it.service.name } shouldBe listOf("postgres")
         response.withoutServer.shouldBeEmpty()
     }
 
-    /** An idle machine is part of the environment, so it is answered rather than left out. */
     @Test
     fun `answers a machine that nothing is deployed on`() {
         stub(servers = listOf(web, db), deployments = listOf(deployment("shop", web)))
@@ -95,7 +85,6 @@ class EnvironmentsControllerActiveDeploymentsTest {
         response.servers[1].deployments.shouldBeEmpty()
     }
 
-    /** A pages service owns no machine; the grouping keeps it rather than dropping the rollout. */
     @Test
     fun `answers a deployment that runs on no machine separately`() {
         val website = deployment("website", server = null)
@@ -110,10 +99,6 @@ class EnvironmentsControllerActiveDeploymentsTest {
         response.withoutServer.map { it.service.name } shouldBe listOf("website")
     }
 
-    /**
-     * A deployment whose machine is gone from the environment is still active, so it is answered
-     * beside the ones that own no machine: a rollout the grouping cannot place is never dropped.
-     */
     @Test
     fun `answers a deployment whose machine the environment no longer lists`() {
         stub(servers = listOf(web), deployments = listOf(deployment("orders", db)))
@@ -127,7 +112,6 @@ class EnvironmentsControllerActiveDeploymentsTest {
         response.withoutServer.map { it.service.name } shouldBe listOf("orders")
     }
 
-    /** An environment the caller cannot see is an environment that is not there. */
     @Test
     fun `an environment the caller cannot see is not found`() {
         val unknown = UUID.randomUUID()
@@ -169,7 +153,6 @@ class EnvironmentsControllerActiveDeploymentsTest {
             health = HealthStatus.healthy,
         )
 
-    /** A rollout of [service], on [server] or on none at all, as a pages deployment is. */
     private fun deployment(
         service: String,
         server: EnvironmentServerEntity?,

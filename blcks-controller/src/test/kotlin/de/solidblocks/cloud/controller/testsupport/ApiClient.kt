@@ -16,14 +16,12 @@ data class ApiResponse(
 ) {
     fun json(): JsonNode = ObjectMapper().readTree(body)
 
-    /** Fails with the server's own message rather than a bare status, which is what a test needs. */
     fun successful(): ApiResponse {
         check(status in 200..299) { "expected a successful response but got $status: $body" }
         return this
     }
 }
 
-/** A response that is not text, read as the bytes it is rather than through a decoder. */
 class BinaryApiResponse(
     val status: Int,
     val bytes: ByteArray,
@@ -34,23 +32,10 @@ class BinaryApiResponse(
     }
 }
 
-/**
- * Calls the api the way a client does: over http, with an Authorization header the real filter
- * chain has to accept. Thin on purpose, with no generated client, so a test states the wire format
- * it expects.
- *
- * [authorization] is asked for the header per request, because a bearer token expires and a
- * deployment integration test polls for longer than one lives. A real client refreshes in the same
- * place.
- */
 class ApiClient(
     private val baseUrl: String,
     private val authorization: () -> String,
 ) {
-    /**
-     * For a header that never changes - the admin token, or a token a test minted itself to assert
-     * how the filter chain answers it.
-     */
     constructor(baseUrl: String, authorization: String) : this(baseUrl, { authorization })
 
     private val client: HttpClient = HttpClient.newHttpClient()
@@ -61,7 +46,6 @@ class ApiClient(
 
     fun delete(path: String): ApiResponse = send(request(path).DELETE())
 
-    /** For a download rather than a document: an archive read as a string would not survive it. */
     fun getBytes(path: String): BinaryApiResponse {
         val response = client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
         return BinaryApiResponse(response.statusCode(), response.body())
@@ -77,7 +61,6 @@ class ApiClient(
         body: Any,
     ): ApiResponse = send(request(path).header("Content-Type", "application/json").PUT(json(body)))
 
-    /** Multipart upload of [bytes] under the part name the artifact endpoint expects. */
     fun postFile(
         path: String,
         partName: String,
@@ -94,8 +77,6 @@ class ApiClient(
             ).toByteArray()
         val epilogue = "\r\n--$boundary--\r\n".toByteArray()
 
-        // one array, not `ofByteArrays`: a body of unknown length is sent chunked, and the
-        // artifact endpoint refuses an upload without a Content-Length
         return send(
             request(path)
                 .header("Content-Type", "multipart/form-data; boundary=$boundary")

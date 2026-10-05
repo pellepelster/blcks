@@ -3,70 +3,37 @@ package de.solidblocks.cloud.controller.testsupport
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.net.ServerSocket
 
-/**
- * What a libvirt integration test has to know about the machine it runs on and the local stack:
- * the addresses of the two sides of the log store, and the properties the controller needs.
- *
- * Here rather than in one test, because every libvirt test needs the same answers and two tests
- * deriving the gateway differently would ship to two addresses.
- */
 object LibVirtStack {
-    /** The provider such a test registers; `mise dev:seed` registers the same one. */
     const val PROVIDER = "libvirt-local"
 
-    /** The network `LibvirtVm` attaches a domain to unless it is told another one. */
     private const val NETWORK = "default"
 
     private const val DEFAULT_GATEWAY = "192.168.122.1"
 
-    /** The ports `environments/local/docker-compose.core.yml` publishes the log store on. */
     private const val VMAUTH_PORT = 9428
 
     private const val STORE_PORT = 9430
 
-    /** The metric store's own port, published on the loopback beside the log store's. */
     private const val METRICS_STORE_PORT = 8429
 
-    /**
-     * A port free now, claimed and released again. The server is told where to post its ansible
-     * events before the context exists, so the port cannot be discovered afterwards.
-     */
     fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
-    /**
-     * Where the machine ships to. `localhost` inside the domain is the domain itself, so the store
-     * is named by the address the host answers on for that network, read from libvirt.
-     */
     val ingestUrl: String by lazy {
         System.getenv("BLCKS_TEST_VICTORIALOGS_INGEST_URL") ?: "http://${gateway()}:$VMAUTH_PORT"
     }
 
-    /** Where the controller reads: the same vmauth, from this side of the bridge. */
     val queryUrl: String by lazy {
         System.getenv("BLCKS_TEST_VICTORIALOGS_QUERY_URL") ?: "http://localhost:$VMAUTH_PORT"
     }
 
-    /** Where a test reads: the store itself, which answers for any tenant it is asked for. */
     val storeUrl: String by lazy {
         System.getenv("BLCKS_TEST_VICTORIALOGS_STORE_URL") ?: "http://localhost:$STORE_PORT"
     }
 
-    /** Where a test reads a machine's series back: the metric store itself, past vmauth. */
     val metricsStoreUrl: String by lazy {
         System.getenv("BLCKS_TEST_VICTORIAMETRICS_STORE_URL") ?: "http://localhost:$METRICS_STORE_PORT"
     }
 
-    /**
-     * The properties the controller is started with for [serverPort]: where the api is reached, and
-     * the two sides of the log store - the controller reads over the host's loopback, the machine
-     * writes over the bridge. Pinned to the gateway libvirt reports rather than resolved.
-     *
-     * The api is named by the gateway, because both sides have to reach it: the machine posts its
-     * sbom over the bridge, and this host posts the ansible events.
-     *
-     * The signing key and password are the local stack's own, so vmauth verifies the machine's
-     * token and the records land in the deployment's tenant.
-     */
     fun properties(
         registry: DynamicPropertyRegistry,
         serverPort: Int,
@@ -77,14 +44,9 @@ object LibVirtStack {
         registry.add("victorialogs.ingest-url") { ingestUrl }
         registry.add("victorialogs.password") { LocalProfile["victorialogs.password"] }
         registry.add("victorialogs.signing-key") { LocalProfile["victorialogs.signing-key"] }
-        // the metric store is behind the same vmauth, so a machine reaches it over the bridge too
         registry.add("victorialogs.metrics-ingest-url") { ingestUrl }
     }
 
-    /**
-     * The gateway of the libvirt network the domains are attached to, which is this host. Falls
-     * back to libvirt's default for that network.
-     */
     private fun gateway(): String {
         val xml =
             runCatching {
@@ -100,7 +62,6 @@ object LibVirtStack {
         return Regex("<ip address='([^']+)'").find(xml)?.groupValues?.get(1) ?: DEFAULT_GATEWAY
     }
 
-    /** The libvirt server types `mise dev:seed` creates. */
     fun serverTypes(): List<Map<String, Any>> =
         listOf(
             serverType("small", cpus = 2, memory = 2048, diskSize = 8),

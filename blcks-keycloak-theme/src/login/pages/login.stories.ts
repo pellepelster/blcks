@@ -15,7 +15,6 @@ export default meta;
 type Story = StoryObj<KcPageStory>;
 export const Default: Story = {};
 
-/** Attacker markup in the message, the realm name and an identity provider name is sanitized. */
 export const MarkupInjection: Story = {
     globals: {
         kcContext: {

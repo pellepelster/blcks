@@ -108,18 +108,14 @@ class AnsiblePostgresStandaloneTest {
 
         Ansible().applyRoles(host, listOf(alpha.undeployed(), beta), notifyUrl)
 
-        // stopped now, and disabled so a reboot cannot bring it back: Debian starts a cluster
-        // from start.conf, not from a systemd enablement
         vm.ip shouldNot shouldBeListeningOn(5432)
         ssh(vm, "systemctl is-active postgresql@18-alpha.service || true") shouldBe "inactive"
         ssh(vm, "cat /etc/postgresql/18/alpha/start.conf") shouldBe "disabled"
 
-        // the instance beside it keeps running, and keeps its own start.conf
         vm.ip isListeningOn 5433
         vm.ip should acceptSuperuserLogin(5433, "beta-secret")
         ssh(vm, "cat /etc/postgresql/18/beta/start.conf") shouldBe "auto"
 
-        // told to be present again, from the data that stayed on disk
         Ansible().applyRoles(host, listOf(alpha, beta), notifyUrl)
 
         vm.ip isListeningOn 5432
@@ -195,7 +191,6 @@ class AnsiblePostgresStandaloneTest {
         val serverCertificate = CaUtils.generateCertificate(serverRootCa, "postgres", validUntil)
         val clientRootCa = CaUtils.generateRootCa("client root ca", validUntil)
         val clientCertificate = CaUtils.generateCertificate(clientRootCa, "rds", validUntil)
-        // Signed by the server CA, not the client CA, so it must be rejected.
         val wrongCaCertificate = CaUtils.generateCertificate(serverRootCa, "rds", validUntil)
 
         Ansible().applyRoles(
@@ -231,7 +226,6 @@ class AnsiblePostgresStandaloneTest {
         vm.ip should acceptSuperuserLogin(5432, "tls-secret", sslProperties = sslProperties(clientCertificate))
     }
 
-    // pgjdbc only reads client keys in PKCS#8 DER form, not the PEM from blcks-pki.
     private fun writePkcs8Key(
         dir: Path,
         name: String,
@@ -242,11 +236,6 @@ class AnsiblePostgresStandaloneTest {
         return dir.resolve(name).apply { writeBytes(privateKey.encoded) }
     }
 
-    /**
-     * The cluster's own log, which holds everything it says; the journal holds only what systemd
-     * says around a start. One json document per record, so a shipper reads a level, a database and
-     * a SQLSTATE rather than text, and readable by the postgres group.
-     */
     @Test
     fun `writes its own log as json where a shipper can read it`(vm: LibvirtWrapper.LibVirtVm) {
         val role = PostgresStandaloneRole(generateTestId(), "/data", "log-secret")
@@ -257,7 +246,6 @@ class AnsiblePostgresStandaloneTest {
             notifyUrl,
         )
 
-        // a login that cannot succeed, so the instance has something to complain about
         vm.ip shouldNot acceptSuperuserLogin(5432, "not-the-password")
 
         val records =
@@ -267,27 +255,19 @@ class AnsiblePostgresStandaloneTest {
                 .map { Json.parseToJsonElement(it).jsonObject }
 
         records.shouldNotBeEmpty()
-        // the start-up the collector wrote, at the severity postgres calls its ordinary one
         records.any {
             it.string("error_severity") == "LOG" &&
                 it.string("message")?.contains("ready to accept connections") == true
         } shouldBe true
-        // and the refused login, which is the record a reader goes looking for
         records.any {
             it.string("error_severity") == "FATAL" &&
                 it.string("message")?.contains("password authentication failed") == true
         } shouldBe true
 
-        // the log directory belongs to postgres and its group; the shipper joins that group
         ssh(vm, "sudo stat -c %U:%G:%a ${role.logDir}") shouldBe "postgres:postgres:750"
         ssh(vm, "sudo sh -c 'stat -c %U:%G:%a ${role.logDir}/*.json'") shouldBe "postgres:postgres:640"
     }
 
-    /**
-     * The exporter the role installs beside the instance. It is given no connection string: the
-     * role builds one from the superuser and the port it holds, so a working `/metrics` also says
-     * the secret reached it intact.
-     */
     @Test
     fun `runs an exporter that answers the instance's metrics on the loopback`(vm: LibvirtWrapper.LibVirtVm) {
         val role = PostgresStandaloneRole(generateTestId(), "/data", "metrics-secret", exporterPort = 9187)
@@ -298,18 +278,14 @@ class AnsiblePostgresStandaloneTest {
             notifyUrl,
         )
 
-        // it authenticated and read the instance, rather than only answering its own up metric
         val metrics = ssh(vm, "curl -sf http://localhost:9187/metrics")
         metrics shouldContain "pg_up 1"
         metrics shouldContain "pg_stat_database_numbackends"
 
-        // the loopback and nowhere else: the shipper that reads it runs on this machine
         ssh(vm, "curl -sf --max-time 5 http://${vm.ip}:9187/metrics >/dev/null 2>&1; echo ${'$'}?") shouldNotBe "0"
 
-        // the connection string is a credential, readable by the account the unit runs as only
         ssh(vm, "sudo stat -c %U:%G:%a /etc/default/prometheus-postgres-exporter") shouldBe "root:prometheus:640"
 
-        // an undeploy takes the exporter with the instance, credential included
         Ansible().applyRoles(
             Ansible.Host(vm.ip, vm.user, vm.sshPrivateKeyFile, vm.sshHostPublicKey),
             listOf(role.undeployed()),
@@ -320,7 +296,6 @@ class AnsiblePostgresStandaloneTest {
         ssh(vm, "test -e /etc/default/prometheus-postgres-exporter; echo ${'$'}?") shouldBe "1"
     }
 
-    /** One unit and one environment file ship with the package, so two instances cannot share it. */
     @Test
     fun `refuses to run an exporter for two instances of one host`(vm: LibvirtWrapper.LibVirtVm) {
         val roles =

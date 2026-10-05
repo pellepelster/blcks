@@ -71,14 +71,6 @@ class ServersController(
                 pageSize = Paging.pageSize(pageSize),
             ).toPagedResponse { it.toResponse() }
 
-    /**
-     * The packages one server has installed, as its newest SBOM reports it, which is what the
-     * server's own SBOM tab reads. An id that resolves to nothing is a 404, not an empty page,
-     * which would claim the server reported nothing.
-     *
-     * [search] keeps the packages whose name, version or package URL contain it, ignoring case.
-     * [page] is 0-based and [pageSize] is held to [ServerSbomService.MAX_PAGE_SIZE].
-     */
     @Operation(operationId = "listServerSbom")
     @GetMapping(value = ["/servers/{id}/sbom"])
     @ApiResponses(
@@ -114,11 +106,6 @@ class ServersController(
             ).toPagedResponse { it.toResponse() }
     }
 
-    /**
-     * What the last maintenance check found on the server: the running and the installed kernel,
-     * and whether a reboot is required. The state is in memory only, so a server not checked since
-     * the start of the controller answers `checked: false`.
-     */
     @Operation(operationId = "getServerMaintenance")
     @GetMapping(value = ["/servers/{id}/maintenance"])
     @ApiResponses(
@@ -132,12 +119,6 @@ class ServersController(
         serverService.maintenance(ServerId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    /**
-     * Asks for a restart of the server now. Only for a server that needs one and whose environment
-     * has no maintenance window, which would restart it on its own; see
-     * [ServerMaintenanceResponse.canTrigger]. The restart runs in the background, after a fresh
-     * check of the server.
-     */
     @Operation(operationId = "triggerServerMaintenance")
     @PostMapping(value = ["/servers/{id}/maintenance/trigger"])
     @ApiResponses(
@@ -186,10 +167,6 @@ class ServersController(
             .create(principal.tenant, request.name, ServerTypeId(request.serverType), principal.permissions())
             .toResponse()
 
-    /**
-     * Asks for the server to be destroyed, and answers it with the request recorded. A server still
-     * running a deployed service is refused as a validation error: the deployment goes first.
-     */
     @Operation(operationId = "requestServerDeletion")
     @DeleteMapping(value = ["/servers/{id}"])
     @ApiResponses(

@@ -54,8 +54,6 @@
   border: 1px solid currentColor;
 }
 
-/* a service type below its parent: indented, and its marker smaller so the
-   nesting reads even when the parent is not the active item */
 .nav-sub-item {
   padding-left: 26px;
   font-size: 0.8rem;
@@ -136,13 +134,11 @@
   white-space: nowrap;
 }
 
-/* docked: no top bar and no backdrop, the side bar is a column beside the content */
 .topbar,
 .sidebar-backdrop {
   display: none;
 }
 
-/* below bootstrap's lg breakpoint the side bar lies over the content, which keeps its width */
 @media (max-width: 991.98px) {
   .topbar {
     display: flex;
@@ -168,7 +164,6 @@
     padding: 0;
   }
 
-  /* three bars, drawn rather than typed: a glyph is read aloud and a font can lack it */
   .topbar-toggle-bars,
   .topbar-toggle-bars::before,
   .topbar-toggle-bars::after {
@@ -206,7 +201,6 @@
     background: rgba(0, 0, 0, 0.35);
   }
 
-  /* hidden and not only moved away, so a closed side bar takes no focus */
   .sidebar {
     position: fixed;
     top: 0;

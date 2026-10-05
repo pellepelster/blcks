@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test
 class PrivateNetworkTest {
     @Test
     fun `the subnet is clear of the gateway the provider keeps`() {
-        // the first address of the network, 10.0.0.1, is the gateway, and the subnet starts above
-        // it - thus no address inside the subnet is reserved
         PrivateNetwork.NETWORK shouldBe "10.0.0.0/16"
         PrivateNetwork.SUBNET shouldBe "10.0.1.0/24"
         PrivateNetwork.serverAddress(PrivateNetwork.FIRST_SERVER_INDEX) shouldBe "10.0.1.1"
@@ -24,7 +22,6 @@ class PrivateNetworkTest {
 
     @Test
     fun `serverAddress refuses the addresses that are not a server's`() {
-        // 0 is the network address of the subnet, and 255 is left alone
         shouldThrow<IllegalArgumentException> { PrivateNetwork.serverAddress(0) }
         shouldThrow<IllegalArgumentException> { PrivateNetwork.serverAddress(255) }
     }
@@ -41,7 +38,6 @@ class PrivateNetworkTest {
         PrivateNetwork.serverIndex("10.0.2.1").shouldBeNull()
         PrivateNetwork.serverIndex("192.168.1.1").shouldBeNull()
         PrivateNetwork.serverIndex("not an address").shouldBeNull()
-        // the network address of the subnet, and the one above the last server
         PrivateNetwork.serverIndex("10.0.1.0").shouldBeNull()
         PrivateNetwork.serverIndex("10.0.1.255").shouldBeNull()
     }
@@ -55,7 +51,6 @@ class PrivateNetworkTest {
     fun `the lowest free address is taken, and a gap is filled`() {
         PrivateNetwork.nextFreeAddress(listOf("10.0.1.1")) shouldBe "10.0.1.2"
         PrivateNetwork.nextFreeAddress(listOf("10.0.1.1", "10.0.1.2")) shouldBe "10.0.1.3"
-        // a destroyed server gave its address back, and the next server takes it again
         PrivateNetwork.nextFreeAddress(listOf("10.0.1.1", "10.0.1.3")) shouldBe "10.0.1.2"
     }
 

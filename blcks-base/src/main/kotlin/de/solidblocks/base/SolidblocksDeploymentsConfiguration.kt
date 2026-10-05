@@ -5,10 +5,6 @@ import de.solidblocks.base.JobConfiguration.Companion.DEFAULT_HEALTH_CHECK_FAILE
 import de.solidblocks.base.JobConfiguration.Companion.DEFAULT_HEALTH_CHECK_INTERVAL
 import org.springframework.boot.context.properties.ConfigurationProperties
 
-/**
- * Job cadences for deployments. A deployment of a service type that declares a health check gets one
- * scheduled, thus all three intervals are used; see `DeploymentHealthCheckJob`.
- */
 @ConfigurationProperties(prefix = "solidblocks.deployments")
 class SolidblocksDeploymentsConfiguration(
     diffCheckInterval: Int = DEFAULT_DIFF_CHECK_INTERVAL,

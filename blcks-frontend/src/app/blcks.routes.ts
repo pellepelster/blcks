@@ -20,8 +20,6 @@ export const routes: Routes = [
     data: pageTitle((t) => t.messages().register.title),
     loadComponent: () => import('./register/register').then((m) => m.Register),
   },
-  // Every service type lives under /services/<type>; the more specific paths come
-  // first, since routes are matched in order.
   {
     path: 'services/pages',
     canActivate: [authGuard],
@@ -84,14 +82,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./tutorial/tutorial').then((m) => m.Tutorial),
   },
-  // no guard: the imprint is for every visitor, signed in or not
   {
     path: 'imprint',
     data: pageTitle((t) => t.messages().imprint.title),
     loadComponent: () => import('./imprint/imprint').then((m) => m.Imprint),
   },
   ...storyRoutes,
-  // last: a URL no route above matches shows a page that says so, not an empty shell
   {
     path: '**',
     data: pageTitle((t) => t.messages().notFound.title),

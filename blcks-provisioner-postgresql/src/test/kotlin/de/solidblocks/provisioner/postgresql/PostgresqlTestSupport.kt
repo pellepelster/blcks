@@ -12,18 +12,12 @@ import java.sql.Connection
 import java.sql.DriverManager
 import kotlin.reflect.KClass
 
-/** Unwraps a provisioner diff in tests, failing loudly if the diff returned an error. */
 fun Result<ResourceDiff>.diffData(): ResourceDiff =
     when (this) {
         is Success<ResourceDiff> -> data
         is Error<ResourceDiff> -> throw AssertionError("expected diff to succeed but was error: $error")
     }
 
-/**
- * Connects straight to the cluster the test started. What the ssh implementation carries through
- * a tunnel arrives here on a port that is already open, so a test needs neither a machine nor a
- * key - and the resources under test are the same ones either way.
- */
 class DirectPostgresqlConnections(
     private val host: String,
     private val port: Int,
@@ -45,7 +39,6 @@ class DirectPostgresqlConnections(
         }
 }
 
-/** Stands in for the controller's secret store, answering the passwords the test set up. */
 class FakeSecretLookupProvider(
     private val secrets: Map<String, String>,
 ) : ResourceLookupProvider<SecretLookup<*>, SecretRuntime> {

@@ -12,12 +12,6 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/**
- * Takes down what a deployment provisions once its delete was asked for, and marks the deployment
- * deleted when everything that could go is gone. [DeploymentService.requestDeletion] schedules it
- * in place of the diff and apply jobs, and a restart schedules it again. It recurs until the
- * removal went through and then removes itself.
- */
 @Component
 class DeploymentDestroyJob(
     applicationContext: ApplicationContext,
@@ -33,17 +27,8 @@ class DeploymentDestroyJob(
     ) {
     override fun createResourceGroup(entity: DeploymentEntity) = service.createResourceGroup(entity)
 
-    /**
-     * The same lock [DeploymentApplyJob] takes - the machine, when there is one. An apply that was
-     * queued before the delete was asked for and outlived the stop must not run beside the
-     * destroy on one host; under one lock, shedlock runs one and skips the other.
-     */
     override fun lockName(entity: DeploymentEntity) = (entity.server?.id ?: entity.id).toString()
 
-    /**
-     * Not gated on the server: the records a deployment holds at a provider are removable whatever
-     * state its machine is in, and a machine in error must not hold the delete up.
-     */
     override fun parentEntity(entity: DeploymentEntity): ParentStatusReference<*>? = null
 
     override fun credentials(entity: DeploymentEntity) = service.credentials(entity)
@@ -52,10 +37,6 @@ class DeploymentDestroyJob(
 
     override fun entityId(uuid: UUID) = DeploymentId(uuid)
 
-    /**
-     * The service type's say before the deployment is marked deleted, which is what starts the
-     * destroy of its machine and volume; see [de.solidblocks.cloud.controller.service.ServiceManager.deletionHold].
-     */
     override fun holdAfterDestroy(entity: DeploymentEntity) = service.deletionHold(entity)
 
     override fun afterDestroy(

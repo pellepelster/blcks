@@ -1,11 +1,9 @@
 @if (open()) {
   @if (content(); as content) {
     <blcks-modal size="lg" [title]="content.title || t().welcome.dialog.title" (closed)="close()">
-      <!-- a link in the text closes the dialog: the reader goes on with what it points to -->
       <blcks-markdown-view [html]="content.html" (linkFollowed)="close()" />
 
       <ng-container ngProjectAs="[footer]">
-        <!-- close is what a reader does most, so it is the primary action -->
         <button type="button" class="btn btn-secondary" (click)="doNotShowAgain()">
           {{ t().welcome.dialog.doNotShowAgain }}
         </button>

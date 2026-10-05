@@ -5,28 +5,6 @@ import { Translations } from '../../i18n';
 import { ServiceEnvironmentChoice } from '../service-environments';
 import { EnvironmentPicker } from './environment-picker';
 
-/**
- * The environment a tab is scoped to, rendered: the control row with the {@link EnvironmentPicker},
- * or the sentence that says the service is deployed nowhere, and the tab's own content below.
- *
- * Every environment-dependent tab renders this and holds a {@link ServiceEnvironmentChoice}, so the
- * three states are decided in one place rather than by each tab:
- *
- * | The choice says | The reader sees |
- * | --------------- | --------------- |
- * | deployed nowhere | `common.notDeployedAnywhere`, and the content only where [keepsContent] says so |
- * | the host named the environment | the content alone; a deployment runs in one and says which |
- * | otherwise | the picker, then the content of the picked environment |
- *
- * The picker is rendered for a single environment too, because a reading that does not name its
- * environment is one the reader has to guess the origin of.
- *
- * A tab with a second control of its own, the metrics window, projects it into the same row with
- * `scopeControls`; see the control row rule in `doc/architecture/FRONTEND.md`.
- *
- * The "deployed nowhere" sentence is where a reader most needs to know what a deployment is, so
- * it carries the link that opens the help drawer, on a page that declared help.
- */
 @Component({
   selector: 'blcks-environment-scope',
   imports: [EnvironmentPicker],
@@ -66,26 +44,14 @@ export class EnvironmentScope {
   protected readonly t = inject(Translations).messages;
   protected readonly help = inject(HelpContext);
 
-  /** The state this renders; the tab holds it and reads which environment was chosen. */
   readonly choice = input.required<ServiceEnvironmentChoice>();
 
-  /**
-   * Whether the tab has a control of its own beside the picker. The row would otherwise take its
-   * margin while holding nothing, on a deployment's view where there is no picker.
-   */
   readonly hasControls = input(false);
 
-  /**
-   * Whether the content still stands when the service is deployed nowhere, with the sentence above
-   * it rather than in its place. For a tab that holds something either way: the exports a service
-   * took before it was undeployed, and the service's own activity log entries.
-   */
   readonly keepsContent = input(false);
 
-  /** The environment the reader moved to. The choice is already updated when this is emitted. */
   readonly environmentChange = output<string>();
 
-  /** No row for a host that named its environment and has no control of its own to put in it. */
   protected readonly showsRow = computed(
     () => (this.choice().picks() && this.choice().picked() !== null) || this.hasControls(),
   );

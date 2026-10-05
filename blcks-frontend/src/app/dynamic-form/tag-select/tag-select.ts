@@ -5,12 +5,6 @@ import { MenuKeyboard } from '../../shared/menu-keyboard';
 import { FieldShell } from '../field-shell/field-shell';
 import { MultiChoiceControl } from '../multi-choice-control';
 
-/**
- * Multi-select control rendered as removable tags plus a dropdown of checkable
- * choices. Its value is the list of selected choice `name`s, kept in the
- * choices' declared order; tags and checkboxes show the choice `label`. Used for
- * a choice option whose `display` is `tag`.
- */
 @Component({
   imports: [FieldShell, MenuKeyboard],
   selector: 'blcks-tag-select',
@@ -25,7 +19,6 @@ export class TagSelect extends MultiChoiceControl {
 
   protected readonly open = signal(false);
 
-  /** Selected choices in declared order, for rendering the tags. */
   protected readonly selectedChoices = computed(() =>
     this.choices().filter((choice) => this.selected().includes(choice.name)),
   );
@@ -57,7 +50,6 @@ export class TagSelect extends MultiChoiceControl {
   protected onDocumentClick(event: MouseEvent): void {
     if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
       this.open.set(false);
-      // closing by clicking away counts as leaving the control
       this.onTouched();
     }
   }

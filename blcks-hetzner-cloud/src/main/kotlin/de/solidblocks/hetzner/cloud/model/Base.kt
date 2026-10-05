@@ -57,11 +57,9 @@ open class BaseFilter(
     fun queryPart() = "$attribute=$value"
 }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class Architecture { x86, arm }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class HetznerLocation {
     fsn1,
@@ -72,7 +70,6 @@ enum class HetznerLocation {
     sin,
 }
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class HetznerServerType {
     cx23,

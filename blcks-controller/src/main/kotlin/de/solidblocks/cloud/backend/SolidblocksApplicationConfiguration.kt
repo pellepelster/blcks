@@ -17,8 +17,6 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.scheduling.annotation.EnableScheduling
 
-// scheduling drives the periodic caddy reconcile (quartz jobs are separate); only
-// the real application enables it, so tests never run the scheduled methods
 @Configuration
 @EnableScheduling
 @Import(
@@ -35,10 +33,6 @@ import org.springframework.scheduling.annotation.EnableScheduling
 @EnableConfigurationProperties
 @ConfigurationPropertiesScan(basePackageClasses = [SolidblocksApplicationConfiguration::class])
 class SolidblocksApplicationConfiguration {
-    /**
-     * The revision this controller runs. A bean rather than a component, so that what reads the
-     * manifest stays in one place and a test can hand its consumers any version.
-     */
     @Bean
     fun controllerVersion() = ControllerVersion.fromManifest()
 }

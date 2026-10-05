@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.UUID
 
-/** The brake on how often one tenant may upload artifacts. Refill is `RateLimiterTest`'s subject. */
 class ArtifactUploadRateLimiterTest {
     private fun limiter() = ArtifactUploadRateLimiter(RateLimit(capacity = 2, window = WINDOW))
 

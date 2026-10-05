@@ -14,13 +14,6 @@ interface EntityChoicesState {
   error?: boolean;
 }
 
-/**
- * Control for an `entitylist` option: a multi-select over another entity kind,
- * rendered by the shared {@link TagSelect} once the choices arrive from the
- * {@link EntitySource} registered for the option's `entity` key. The control is
- * generic - what is pickable comes entirely from the registered source, so a
- * missing registration renders a visible hint instead of an empty control.
- */
 @Component({
   selector: 'blcks-entity-list-select',
   imports: [ReactiveFormsModule, TagSelect],
@@ -58,16 +51,11 @@ export class EntityListSelect {
   readonly control = input.required<FormControl>();
   readonly errors = input<ErrorMessageResponse[]>([]);
 
-  /**
-   * A registration the frontend forgot. The reader is told that the list cannot be shown; which
-   * entity kind it was goes to the console, where a developer finds it.
-   */
   protected readonly noSource = computed(() => {
     console.error(`no entity source registered for '${this.entity()}'`);
     return this.t().dynamicForm.entityList.noSource;
   });
 
-  /** Names the entity kind that could not be read, the way every other error text does. */
   protected readonly loadFailed = computed(() =>
     this.translations.format(this.t().dynamicForm.entityList.loadFailed, { label: this.label() }),
   );

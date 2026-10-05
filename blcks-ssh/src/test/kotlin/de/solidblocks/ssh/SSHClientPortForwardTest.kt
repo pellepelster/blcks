@@ -16,19 +16,11 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * The local end of a forward, which the controller opens once per health check. Several of them
- * are opened at the same moment - every deployment of a tenant is checked on its own job - so the
- * local port each one lands on has to be its own.
- */
 class SSHClientPortForwardTest {
-    // rsa on both ends: the client restricts the host key algorithms to the kind of key it
-    // carries, and an in-process server signs an rsa host key without a security provider of its own
     private val keyPair = SSHKeyUtils.RSA.generate()
 
     private lateinit var sshd: SshServer
 
-    /** What the forwards point at: a listener that accepts and drops, which is enough to bind. */
     private lateinit var target: ServerSocket
 
     private val hostKey = SSHKeyUtils.RSA.generate()
@@ -62,13 +54,6 @@ class SSHClientPortForwardTest {
             hostVerification = HostVerification.Unverified,
         )
 
-    /**
-     * Forwards opened at the same moment each get a port of their own.
-     *
-     * A local port that is looked up before it is bound is only free until the probe socket is
-     * closed, so two forwards set up together were handed the same number and the second failed
-     * with `Address already in use`. The kernel picks the port as part of the bind now.
-     */
     @Test
     fun `forwards opened at the same time do not land on one port`() {
         client().use { ssh ->
@@ -82,8 +67,6 @@ class SSHClientPortForwardTest {
                             (1..FORWARDS).map {
                                 Callable {
                                     barrier.await(BARRIER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                                    // held open until every one of them is, so no port is
-                                    // given up while another forward is still being bound
                                     ssh.forwardPort(target.localPort) { port ->
                                         barrier.await(BARRIER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                                         port
@@ -99,12 +82,6 @@ class SSHClientPortForwardTest {
         }
     }
 
-    /**
-     * The port handed to the caller is read off the forward, not the number that was asked for.
-     *
-     * Asking for 0 is what makes the two tell apart: the kernel binds a port of its own, and a
-     * caller handed the 0 back could reach nothing.
-     */
     @Test
     fun `the port a forward reports is the one it listens on`() {
         client().use { ssh ->
@@ -116,7 +93,6 @@ class SSHClientPortForwardTest {
     }
 
     companion object {
-        /** Enough at once that two of them picking the same free port is more likely than not. */
         private const val FORWARDS = 16
 
         private const val BARRIER_TIMEOUT_SECONDS = 30L

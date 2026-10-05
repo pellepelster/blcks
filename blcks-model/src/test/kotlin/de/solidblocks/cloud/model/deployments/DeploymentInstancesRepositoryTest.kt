@@ -16,10 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataIntegrityViolationException
 
-/**
- * The machines a rollout reached. A deployment writes one instance for each placement slot of its
- * pair, and never writes one of its own choosing.
- */
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
 class DeploymentInstancesRepositoryTest
@@ -29,7 +25,6 @@ class DeploymentInstancesRepositoryTest
         private val deploymentsRepository: DeploymentsRepository,
         private val placement: ServiceEnvironmentServersRepository,
     ) {
-        /** The rollout follows the placement: one instance for the one slot the pair fills. */
         @Test
         fun `a deployment gets an instance for every slot of its pair`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -44,7 +39,6 @@ class DeploymentInstancesRepositoryTest
             instances.single().index shouldBe 0
         }
 
-        /** The placement decides how many machines a rollout reaches, and nothing else does. */
         @Test
         fun `a deployment reaches every machine the pair is placed on`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -64,7 +58,6 @@ class DeploymentInstancesRepositoryTest
                 setOf(fixture.server.id.uuid, replica.id.uuid)
         }
 
-        /** A pair with no machine deploys onto none, which is what a shared-infrastructure type does. */
         @Test
         fun `a deployment of an unplaced pair has no instances`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
@@ -76,7 +69,6 @@ class DeploymentInstancesRepositoryTest
             deployment.server shouldBe null
         }
 
-        /** The one machine shortcut every caller that assumes a single one reads. */
         @Test
         fun `the deployment reads its server from its instance`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -87,7 +79,6 @@ class DeploymentInstancesRepositoryTest
             deployment.server.shouldNotBeNull().id shouldBe fixture.server.id
         }
 
-        /** A superseded deployment keeps its instances, so the machine's history is not lost. */
         @Test
         fun `a superseded deployment keeps the instances it ran on`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -100,7 +91,6 @@ class DeploymentInstancesRepositoryTest
             repository.listByServer(fixture.server.id) shouldHaveSize 2
         }
 
-        /** A rollout lands on a machine once. */
         @Test
         fun `a deployment cannot reach one machine twice`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()

@@ -82,7 +82,6 @@ class KeycloakManagerIntegrationTest {
         user.isEmailVerified shouldBe false
         user.requiredActions shouldContain "UPDATE_PASSWORD"
 
-        // No password credential was set; the user completes it via email.
         val credentials =
             adminClient
                 .realm(REALM)

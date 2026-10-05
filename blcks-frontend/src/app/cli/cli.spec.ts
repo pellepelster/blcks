@@ -56,7 +56,6 @@ describe('Cli', () => {
     return element().querySelector('.terminal__body pre')!.textContent!;
   }
 
-  /** Reads something off each operating system's tab in turn, in tab order. */
   function acrossTabs<T>(read: () => T[]): T[] {
     return ['Linux', 'macOS', 'Windows'].flatMap((name) => {
       openTab(name);
@@ -64,7 +63,6 @@ describe('Cli', () => {
     });
   }
 
-  /** Reads something off both architectures of each tab: every binary the page can offer. */
   function acrossTabsAndArchs<T>(read: () => T): T[] {
     return acrossTabs(() =>
       ['amd64', 'arm64'].map((arch) => {
@@ -74,9 +72,6 @@ describe('Cli', () => {
     );
   }
 
-  // A tab offers one binary, so it takes both the tab and the architecture switch to reach
-  // all six `mise run dev:cli:build` builds. An unreachable one would leave a machine with
-  // nothing to download.
   it('offers every binary the build produces', () => {
     expect(acrossTabsAndArchs(() => downloadLink().textContent!.trim())).toEqual([
       'blcks-cli-linux-amd64',
@@ -88,8 +83,6 @@ describe('Cli', () => {
     ]);
   });
 
-  // The address is the static host's, and it comes from the environment config rather than
-  // from the API, so the deployed builds point at `static.<root domain>`.
   it('builds the addresses from the environment download base', () => {
     const base = environment.cliDownloadBaseUrl;
 
@@ -103,8 +96,6 @@ describe('Cli', () => {
     ]);
   });
 
-  // The commands are meant to be copied and run as they stand, so they carry the same address
-  // the links do, and they end with the binary on the path under the name it is called by.
   it('installs the binary under the name the CLI is called by', () => {
     const base = environment.cliDownloadBaseUrl;
     const [linux, macos, windows] = acrossTabs(() => [snippet()]);
@@ -116,15 +107,11 @@ describe('Cli', () => {
     expect(macos).toContain(`curl -fLO ${base}/cli/blcks-cli-darwin-amd64`);
     expect(macos).toContain('sudo mv blcks-cli-* /usr/local/bin/blcks-cli');
 
-    // windows does not run a file that has no .exe extension, and powershell is not a shell
-    // that has chmod
     expect(windows).toContain('Invoke-WebRequest');
     expect(windows).toContain(`${base}/cli/blcks-cli-windows-amd64.exe`);
     expect(windows).not.toContain('chmod');
   });
 
-  // The last step signs in, so the CLI is ready to use when the commands are through. The CLI
-  // goes to prod when told nothing, so a console for another backend names it.
   it('ends with the sign-in, naming the backend where it is not prod', () => {
     const binary = { arch: 'amd64' as const, file: 'blcks-cli-linux-amd64', url: '/x' };
     const exe = { arch: 'amd64' as const, file: 'blcks-cli-windows-amd64.exe', url: '/x' };
@@ -142,8 +129,6 @@ describe('Cli', () => {
     expect(installCommands('windows', exe, 'prod')).not.toContain('BLCKS_ENV');
   });
 
-  // A reader reads one machine's instructions. The other two are off the page rather than
-  // below it, so nothing that is not for this machine can be copied by accident.
   it('shows one operating system at a time', () => {
     openTab('macOS');
 
@@ -156,10 +141,6 @@ describe('Cli', () => {
     expect(snippet()).toContain('blcks-cli-darwin-amd64');
   });
 
-  // amd64 is offered first because most machines are amd64; an arm reader throws the switch
-  // and the link and the commands move together, so the file that is downloaded and the file
-  // the commands install cannot be two different ones. The choice is the machine's, not the
-  // tab's, so it holds when another tab is opened.
   it('moves the download link and the commands together, on every tab', () => {
     const base = environment.cliDownloadBaseUrl;
 
@@ -171,7 +152,6 @@ describe('Cli', () => {
     expect(snippet()).toContain('blcks-cli-linux-arm64');
     expect(snippet()).not.toContain('blcks-cli-linux-amd64');
 
-    // one binary per tab: the reader is not asked to pick their architecture twice
     expect(downloadLinks()).toHaveLength(1);
 
     openTab('Windows');
@@ -179,8 +159,6 @@ describe('Cli', () => {
     expect(snippet()).toContain('blcks-cli-windows-arm64.exe');
   });
 
-  // Only the open tab can be reached with the tab key, which is the tabs pattern; without the
-  // arrow keys the other two could not be reached from the keyboard at all.
   it('walks the tab bar with the arrow keys, and wraps round', () => {
     openTab('Linux');
     expect(tabs().map((tab) => tab.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
@@ -193,7 +171,6 @@ describe('Cli', () => {
     fixture.detectChanges();
     expect(openTabName()).toBe('Linux');
 
-    // the first tab's left is the last tab, so the bar has no dead end
     tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     fixture.detectChanges();
     expect(openTabName()).toBe('Windows');
@@ -203,7 +180,6 @@ describe('Cli', () => {
     expect(openTabName()).toBe('Linux');
   });
 
-  // The usual reader has nothing to select, because the page opened on their own machine.
   it('opens on the tab for the machine the browser runs on', () => {
     const headings: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows' };
     const expected = headings[detectPlatform(navigator) ?? 'linux'];
@@ -213,8 +189,6 @@ describe('Cli', () => {
 });
 
 describe('detectPlatform', () => {
-  // Chromium answers the client hint, and it is a stated platform rather than a string that
-  // has to be searched, so it is read before the two fields that are guesses.
   it('reads the user agent client hint first', () => {
     expect(
       detectPlatform({
@@ -225,7 +199,6 @@ describe('detectPlatform', () => {
     ).toBe('macos');
   });
 
-  // firefox and safari have no userAgentData, and both still answer navigator.platform
   it('falls back to the platform every engine answers', () => {
     expect(detectPlatform({ platform: 'Win32' })).toBe('windows');
     expect(detectPlatform({ platform: 'MacIntel' })).toBe('macos');
@@ -233,7 +206,6 @@ describe('detectPlatform', () => {
     expect(detectPlatform({ platform: 'Linux aarch64' })).toBe('linux');
   });
 
-  // last, because a user agent string is the field that gets rewritten
   it('falls back to the user agent string', () => {
     expect(detectPlatform({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })).toBe(
       'windows',
@@ -241,7 +213,6 @@ describe('detectPlatform', () => {
     expect(detectPlatform({ userAgent: 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64)' })).toBe('linux');
   });
 
-  // a mac says "like Mac OS X" and never says linux, but the X11 reading must not win first
   it('does not read a mac as linux', () => {
     expect(
       detectPlatform({
@@ -250,7 +221,6 @@ describe('detectPlatform', () => {
     ).toBe('macos');
   });
 
-  // the caller opens the default tab on null; guessing wrong would be worse than not guessing
   it('answers null where the machine cannot be read', () => {
     expect(detectPlatform(undefined)).toBeNull();
     expect(detectPlatform({})).toBeNull();

@@ -25,10 +25,6 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.serializer
 import org.junit.jupiter.api.Test
 
-/**
- * The types that keep a value out of a plain `String`, and the shapes that the two specifications
- * changed between versions.
- */
 class SbomTypesTest {
     private val json = SbomParser.json
 
@@ -89,7 +85,6 @@ class SbomTypesTest {
         decode<SpdxPackagePurpose>(""""OPERATING-SYSTEM"""") shouldBe SpdxPackagePurpose.OPERATING_SYSTEM
         decode<SpdxPackagePurpose>(""""OPERATING_SYSTEM"""") shouldBe SpdxPackagePurpose.OPERATING_SYSTEM
 
-        // The value is written back in the spelling of the newer specification.
         json.encodeToString(SpdxReferenceCategory.serializer(), SpdxReferenceCategory.PACKAGE_MANAGER) shouldBe
             """"PACKAGE-MANAGER""""
     }

@@ -10,13 +10,6 @@ import de.solidblocks.syft.spdx.SpdxReferenceType
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
-/**
- * What the two formats hold about the same package.
- *
- * The two fixtures are one Syft scan written twice, thus every difference between them is a
- * difference between the formats and not between two scans. These tests hold the numbers of the
- * comparison.
- */
 class FormatComparisonTest {
     private val spdx = Fixtures.spdx
     private val cycloneDx = Fixtures.cycloneDx
@@ -39,7 +32,6 @@ class FormatComparisonTest {
         val cpes = libraries.count { it.cpe != null }
         val cpeProperties = libraries.sumOf { component -> component.properties.count { it.name == "syft:cpe23" } }
 
-        // Every external reference of this scan is a CPE name.
         packages.flatMap { it.externalRefs }.all { it.referenceType == SpdxReferenceType.Cpe23 } shouldBe true
 
         externalRefs shouldBe 12846
@@ -53,7 +45,6 @@ class FormatComparisonTest {
         libraries.count { it.publisher != null } shouldBe 2206
         packages.count { it.originator != null } shouldBe 172
 
-        // Where SPDX has the maintainer, it is the same person as the CycloneDX publisher.
         val spdxPackage = packages.first { it.originator != null }
         val component = libraries.first { it.name == spdxPackage.name }
 
@@ -65,7 +56,6 @@ class FormatComparisonTest {
     fun `only CycloneDX holds free name and value pairs`() {
         libraries.sumOf { it.properties.size } shouldBe 28562
 
-        // SPDX has no place for them, thus Syft writes one string into sourceInfo.
         packages.all { it.sourceInfo != null } shouldBe true
     }
 
@@ -76,8 +66,6 @@ class FormatComparisonTest {
 
         fromSpdx.keys shouldBe fromCycloneDx.keys
 
-        // The format specific fields are dropped: the identifier has a different form in each
-        // format, and the kind, the supplier and the maintainer are in one of the two only.
         fun shared(value: SbomPackage) = value.copy(reference = null, kind = null, supplier = null, author = null)
 
         fromSpdx.keys.forEach { identity ->
@@ -90,8 +78,6 @@ class FormatComparisonTest {
         val fromSpdx = SbomSnapshot.of(spdx).packages.associateBy { it.identity }
         val fromCycloneDx = SbomSnapshot.of(cycloneDx).packages.associateBy { it.identity }
 
-        // SPDX writes 22 CPE names for this package. CycloneDX writes one into `cpe` and the other
-        // 21 into `syft:cpe23` properties, and the normalized package joins them again.
         val compiler = SbomPackageIdentity("cpp-13-x86-64-linux-gnu")
         fromSpdx.getValue(compiler).cpes.size shouldBe 22
         fromCycloneDx.getValue(compiler).cpes shouldBe fromSpdx.getValue(compiler).cpes
@@ -114,20 +100,16 @@ class FormatComparisonTest {
         val fromSpdx = SbomSnapshot.of(spdx).packages
         val fromCycloneDx = SbomSnapshot.of(cycloneDx).packages
 
-        // Syft writes the kind into CycloneDX only.
         fromCycloneDx.all { it.kind == SbomPackageKind.LIBRARY } shouldBe true
         fromSpdx.count { it.kind != null } shouldBe 0
 
-        // The maintainer is in the CycloneDX document for every package, and in SPDX for few.
         fromCycloneDx.count { it.author != null } shouldBe 2206
         fromSpdx.count { it.author != null } shouldBe 172
 
-        // Where both hold it, it is the same person, because SPDX writes the same name and email.
         val identity = fromSpdx.first { it.author != null }.identity
         fromSpdx.first { it.identity == identity }.author shouldBe "Michael Murphy <michael@mmurphy.dev>"
         fromCycloneDx.first { it.identity == identity }.author shouldBe "Michael Murphy <michael@mmurphy.dev>"
 
-        // SPDX carries the supplier of those packages, CycloneDX carries none.
         fromSpdx.count { it.supplier != null } shouldBe 172
         fromCycloneDx.count { it.supplier != null } shouldBe 0
     }
@@ -137,7 +119,6 @@ class FormatComparisonTest {
         val accountsservice =
             SbomSnapshot.of(spdx).packages.first { it.identity == SbomPackageIdentity("accountsservice") }
 
-        // The document holds NOASSERTION in all four fields.
         accountsservice.licenses shouldBe emptyList()
         accountsservice.copyright shouldBe null
         accountsservice.downloadLocation shouldBe null
@@ -148,7 +129,6 @@ class FormatComparisonTest {
     fun `only CycloneDX gives every package a kind`() {
         libraries.all { it.type == CycloneDxComponentType.LIBRARY } shouldBe true
 
-        // SPDX 2.3 has primaryPackagePurpose, but Syft writes it only for the scanned directory.
         packages.count { it.primaryPackagePurpose != null } shouldBe 0
     }
 }

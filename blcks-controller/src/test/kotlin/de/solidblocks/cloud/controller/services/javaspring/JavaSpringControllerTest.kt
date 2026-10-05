@@ -62,7 +62,6 @@ class JavaSpringControllerTest
                 .let { it!!.type shouldBe JavaSpringService.TYPE }
         }
 
-        // unlike a page, a java-spring service is not rolled out on create
         @Test
         fun `create does not deploy the service`() {
             val tenant = provisionTenant()
@@ -77,7 +76,6 @@ class JavaSpringControllerTest
         fun `create rejects a malformed name`() {
             val tenant = provisionTenant()
 
-            // the api's name rules, reported against the field, rather than the model's last-resort guard
             val exception =
                 shouldThrow<ValidationErrorsException> {
                     controller.create(tenantPrincipal(tenant), CreateJavaSpringRequest("Not A Name"))
@@ -150,11 +148,6 @@ class JavaSpringControllerTest
             updated.ports shouldBe listOf(JavaSpringPortResponse(8080, "http", public = true))
         }
 
-        /**
-         * The rules the editor declares, reached through the api rather than through the console.
-         * The form is one client of the update, not a gate in front of it, so each of these has to
-         * be refused by the server on its own (issue #134).
-         */
         @Test
         fun `update rejects a port outside the range a port can hold`() {
             val tenant = provisionTenant()
@@ -183,7 +176,6 @@ class JavaSpringControllerTest
 
             updateErrors(tenant, created.id, emptyList()).map { it.code to it.field } shouldBe listOf(ErrorCodes.MIN to "ports")
 
-            // a refused update leaves the stored port as it was
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).ports shouldBe
                 listOf(JavaSpringPortResponse(8080, "http", public = true))
         }
@@ -200,7 +192,6 @@ class JavaSpringControllerTest
             ).map { it.code to it.field } shouldBe listOf(ErrorCodes.MAX to "ports")
         }
 
-        /** Posts [ports] to [id] and hands back what the update refused them with. */
         private fun updateErrors(
             tenant: TenantEntity,
             id: String,
@@ -279,11 +270,6 @@ class JavaSpringControllerTest
             updated.structuredLogging shouldBe true
         }
 
-        /**
-         * The whole way through: the editor posts what it chose, the service stores it, and a read
-         * says it back. A field the request drops never reaches the machine, so this is what says
-         * the exporter can be turned on at all.
-         */
         @Test
         fun `update turns the exporter on, reads it back, and turns it off again`() {
             val tenant = provisionTenant()
@@ -308,7 +294,6 @@ class JavaSpringControllerTest
             on.metrics shouldBe JavaSpringServiceConfig.JMX_EXPORTER
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).metrics shouldBe JavaSpringServiceConfig.JMX_EXPORTER
 
-            // the empty string is a real answer, not "leave it alone": it has to turn the exporter off
             val off =
                 controller.update(
                     tenantPrincipal(tenant),
@@ -373,7 +358,6 @@ class JavaSpringControllerTest
             set.environment shouldBe variables
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).environment shouldBe variables
 
-            // an empty map is a real answer, not "leave it alone": it has to take the variables away
             controller.update(tenantPrincipal(tenant), UUID.fromString(created.id), environmentUpdate(emptyMap())).environment shouldBe
                 emptyMap()
         }
@@ -389,10 +373,6 @@ class JavaSpringControllerTest
             updated.environment shouldBe mapOf("A" to "1")
         }
 
-        /**
-         * What the environment file of the unit could not carry, refused by the server on its own
-         * and named after the option, so the console shows it beside the editor.
-         */
         @Test
         fun `update refuses a variable the unit could not carry`() {
             val tenant = provisionTenant()
@@ -406,12 +386,9 @@ class JavaSpringControllerTest
             refused(mapOf("1BAD" to "x")) shouldBe listOf(ErrorCodes.PATTERN to JavaSpringServiceConfig.ENVIRONMENT)
             refused(mapOf("WITH-DASH" to "x")) shouldBe listOf(ErrorCodes.PATTERN to JavaSpringServiceConfig.ENVIRONMENT)
             refused(mapOf("KEY" to "a\nb")) shouldBe listOf(ErrorCodes.INVALID_VALUE to JavaSpringServiceConfig.ENVIRONMENT)
-            // the role writes this one to attach the exporter
             refused(mapOf("JAVA_TOOL_OPTIONS" to "-Xmx1g")) shouldBe listOf(ErrorCodes.INVALID_VALUE to JavaSpringServiceConfig.ENVIRONMENT)
-            // the prefix of what links hand over
             refused(mapOf("BLCKS_DB_HOST" to "10.0.0.1")) shouldBe listOf(ErrorCodes.INVALID_VALUE to JavaSpringServiceConfig.ENVIRONMENT)
 
-            // one error per variable, and the good one is not reported
             refused(mapOf("OK" to "1", "1BAD" to "x", "JAVA_TOOL_OPTIONS" to "y")) shouldBe
                 listOf(
                     ErrorCodes.PATTERN to JavaSpringServiceConfig.ENVIRONMENT,
@@ -420,7 +397,6 @@ class JavaSpringControllerTest
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id)).environment shouldBe emptyMap()
         }
 
-        /** An update that posts [environment] and nothing else. */
         private fun environmentUpdate(environment: Map<String, String>?) =
             UpdateJavaSpringRequest(
                 artifact = null,
@@ -449,7 +425,6 @@ class JavaSpringControllerTest
                 ),
             )
 
-            // version 0 is what create seeded, version 1 what the update wrote
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id), 0).ports shouldBe
                 listOf(JavaSpringPortResponse(8080, "http", public = true))
             controller.get(tenantPrincipal(tenant), UUID.fromString(created.id), 1).ports shouldBe

@@ -32,11 +32,6 @@ import org.springframework.cache.CacheManager
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
-/**
- * The cache in front of the bucket walk, against services that count how often they were asked.
- * Only these beans: the question is what the proxy does with an answer, not what the database
- * holds, which [PagesServiceBucketNamesTest] covers.
- */
 @SpringBootTest(classes = [CacheConfiguration::class, PageBucketResolver::class])
 class PageBucketResolverTest
     @Autowired
@@ -53,19 +48,16 @@ class PageBucketResolverTest
         @MockitoBean
         val tenantService: TenantService = mock()
 
-        /** Tenant `acme`, environment `production`, page `web-site`: the bucket has three dashes. */
         private val tenant = TestEntities.TENANT
         private val environment = TestEntities.ENVIRONMENT
         private val page = TestEntities.SERVICE.copy(name = ServiceName("web-site"))
         private val bucket = PagesService.bucket("acme", "production", "web-site")
 
-        /** One context serves every test of the class, and an entry outlives the test that wrote it. */
         @BeforeEach
         fun emptyTheCache() {
             cacheManager.getCache(CacheConfiguration.PAGE_BUCKETS)?.clear()
         }
 
-        /** Makes [pages] what the lookups behind the walk find for [tenant]. */
         private fun host(
             tenant: TenantEntity,
             environment: EnvironmentEntity,
@@ -84,7 +76,6 @@ class PageBucketResolverTest
             resolver.resolve(bucket) shouldBe PageBucket(page, environment)
             resolver.resolve(bucket) shouldBe PageBucket(page, environment)
 
-            // what the three askers of one request, times the files of a publish, would otherwise cost
             verify(serviceService, times(1)).listByType(tenant.id, PagesService.TYPE, tenantPermissions(tenant.name))
         }
 
@@ -96,14 +87,11 @@ class PageBucketResolverTest
             resolver.resolve(unknown).shouldBeNull()
             resolver.resolve(unknown).shouldBeNull()
 
-            // a nothing becomes a page when one is created; a kept nothing would refuse its first publish
             verify(serviceService, times(2)).listByType(tenant.id, PagesService.TYPE, tenantPermissions(tenant.name))
         }
 
         @Test
         fun `asks the database again for a bucket two pages claim`() {
-            // 'acme-production-web-site' is tenant 'acme' + environment 'production' + page
-            // 'web-site' just as much as tenant 'acme-production' + environment 'web' + page 'site'
             host(tenant, environment, page)
             val other = tenant.copy(id = TenantId(UUID.randomUUID()), name = TenantName("acme-production"))
             host(
@@ -115,7 +103,6 @@ class PageBucketResolverTest
             resolver.resolve(bucket).shouldBeNull()
             resolver.resolve(bucket).shouldBeNull()
 
-            // neither page is answered, and neither is a refusal kept: it is a warning each time
             verify(serviceService, times(2)).listByType(tenant.id, PagesService.TYPE, tenantPermissions(tenant.name))
         }
 

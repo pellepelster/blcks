@@ -121,9 +121,6 @@ abstract class SSHKeyFactory {
         val privateKey = PrivateKeyFactory.createKey(privateKeyInfo)
         val opensshPrivateKey =
             when (privateKey) {
-                // BouncyCastle's OpenSSHPrivateKeyUtil only emits the openssh-key-v1 container for
-                // Ed25519 keys; for RSA it falls back to a raw PKCS#1 body that ssh tooling cannot
-                // read under an "OPENSSH PRIVATE KEY" header, so we encode the container ourselves.
                 is RSAPrivateCrtKeyParameters -> encodeRsaOpenSshV1(privateKey)
                 else -> OpenSSHPrivateKeyUtil.encodePrivateKey(privateKey)
             }
@@ -171,12 +168,8 @@ private fun ByteArrayOutputStream.writeSshString(bytes: ByteArray) {
 
 private fun ByteArrayOutputStream.writeSshString(value: String) = writeSshString(value.toByteArray(Charsets.UTF_8))
 
-// ssh mpint matches BigInteger's two's-complement big-endian encoding: a leading 0x00 is prepended
-// whenever the high bit of the top byte is set, which is exactly what BigInteger.toByteArray() produces.
 private fun ByteArrayOutputStream.writeSshMpint(value: BigInteger) = writeSshString(value.toByteArray())
 
-// Encodes an RSA private key into the openssh-key-v1 container (unencrypted, "none" cipher) as
-// specified by PROTOCOL.key, so the result is readable by OpenSSH tooling such as ssh-keygen.
 private fun encodeRsaOpenSshV1(key: RSAPrivateCrtKeyParameters): ByteArray {
     val publicBlob =
         ByteArrayOutputStream()
@@ -199,7 +192,7 @@ private fun encodeRsaOpenSshV1(key: RSAPrivateCrtKeyParameters): ByteArray {
                 writeSshMpint(key.qInv)
                 writeSshMpint(key.p)
                 writeSshMpint(key.q)
-                writeSshString("") // comment
+                writeSshString("")
                 var pad = 1
                 while (size() % 8 != 0) {
                     write(pad++)
@@ -210,10 +203,10 @@ private fun encodeRsaOpenSshV1(key: RSAPrivateCrtKeyParameters): ByteArray {
         .apply {
             write("openssh-key-v1".toByteArray(Charsets.US_ASCII))
             write(0)
-            writeSshString("none") // ciphername
-            writeSshString("none") // kdfname
-            writeSshString("") // kdfoptions
-            writeSshUInt32(1) // number of keys
+            writeSshString("none")
+            writeSshString("none")
+            writeSshString("")
+            writeSshUInt32(1)
             writeSshString(publicBlob)
             writeSshString(privateSection)
         }.toByteArray()

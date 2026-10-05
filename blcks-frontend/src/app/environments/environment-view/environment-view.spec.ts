@@ -13,7 +13,6 @@ describe('EnvironmentView', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       providers: [
-        // mirrors the app's router setup: tab children inherit :id from the parent
         provideRouter(
           [{ path: 'environments', children: environmentsRoutes }],
           withRouterConfig({ paramsInheritanceStrategy: 'always' }),
@@ -43,7 +42,6 @@ describe('EnvironmentView', () => {
       );
   }
 
-  /** The read the tab under the shell makes; answered empty unless a test cares about it. */
   function flushActiveDeployments(): void {
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/active-deployments'))
@@ -61,7 +59,6 @@ describe('EnvironmentView', () => {
     expect(el.querySelector('blcks-entity-overview-panel')).not.toBeNull();
   });
 
-  // the address of the environment alone opens the one tab it carries, rather than a bare shell
   it('opens on the active deployments tab', async () => {
     const harness = await RouterTestingHarness.create('/environments/1');
     flushEnvironment();
@@ -77,8 +74,6 @@ describe('EnvironmentView', () => {
     expect(el.querySelector('blcks-environment-active-deployments-tab')).not.toBeNull();
   });
 
-  // `ok` is the diff finding nothing to do, which the console paints quiet; the health beside it
-  // is the one that says the environment answers
   it('paints the provisioner status and the health', async () => {
     const harness = await RouterTestingHarness.create('/environments/1');
     flushEnvironment({ status: 'error', statusTone: 'error', health: 'unhealthy' });
@@ -95,8 +90,6 @@ describe('EnvironmentView', () => {
     expect(values.find((v) => v.text === 'unhealthy')?.className).toContain('status-text-failed');
   });
 
-  // an environment carries no updated date, so the panel is told to leave that cell out rather
-  // than render it empty
   it('shows the created date and no updated date', async () => {
     const harness = await RouterTestingHarness.create('/environments/1');
     flushEnvironment();
@@ -120,7 +113,6 @@ describe('EnvironmentView', () => {
     expect(el.querySelector('.alert-danger')?.textContent).toContain(
       'Could not load the environment.',
     );
-    // the header and the tabs stay, so the reader can still leave through them
     const chrome = harness.fixture.nativeElement as HTMLElement;
     expect(chrome.querySelector('.page-subtitle')?.textContent).toContain(
       'An environment, with its own servers',

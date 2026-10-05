@@ -1,8 +1,5 @@
 <div class="page page-full">
   <blcks-request-state [loading]="loading()" [error]="failed()" [errorText]="failureText()">
-    <!-- The configuration is read and stands below; what failed only decorates it, so the alert
-         goes over the sections rather than in their place. Both of these render `-`, which is
-         also what an option carrying no value reads as. -->
     @if (artifactsError()) {
       <div class="alert alert-danger" role="alert">{{ t().services.view.artifact.errorText }}</div>
     }

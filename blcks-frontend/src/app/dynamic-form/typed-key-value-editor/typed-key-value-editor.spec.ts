@@ -158,7 +158,6 @@ describe('TypedKeyValueEditor', () => {
       (button) => button.textContent?.trim() === '+ Add',
     ) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
-    // and says why, as list-option does
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Every key is set already.',
     );

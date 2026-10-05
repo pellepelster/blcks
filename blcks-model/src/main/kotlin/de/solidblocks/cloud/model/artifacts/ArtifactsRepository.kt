@@ -29,22 +29,10 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * Artifact rows. Unlike [de.solidblocks.cloud.model.secrets.SecretsRepository], artifacts are
- * listed and downloaded through the API, so every read carries [ResourcePermissions].
- */
 @Repository
 class ArtifactsRepository(
     dsl: DSLContext,
 ) : BaseRepository<ArtifactEntity, ArtifactId>(dsl) {
-    /**
-     * Inserts the next generation of [type] for [scope]. The generation is read and written in one
-     * transaction, with `idx_artifacts_scope_generation` as the backstop, so two concurrent uploads
-     * cannot share a generation and a blob path.
-     *
-     * [inspection] is what the bytes were found to be, or null for a caller that did not look; a
-     * reader then looks once and records it with [recordInspection].
-     */
     @Transactional
     fun <ID : EntityId> create(
         type: ArtifactType<ID>,
@@ -93,11 +81,6 @@ class ArtifactsRepository(
         }
     }
 
-    /**
-     * The one query; every accessor below narrows it with a filter. An artifact belongs to its
-     * scope entity's tenant, reached through the service's resource group, the path
-     * [de.solidblocks.cloud.model.services.ServicesRepository] reads a service under.
-     */
     override fun list(
         permissions: ResourcePermissions,
         filter: Condition?,
@@ -134,7 +117,6 @@ class ArtifactsRepository(
             ),
         )
 
-    /** One page of the generations of [type] for [scope], newest first. */
     fun <ID : EntityId> page(
         type: ArtifactType<ID>,
         scope: ID,
@@ -166,31 +148,20 @@ class ArtifactsRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, ARTIFACTS.ID.eq(id.uuid)).singleOrNull()
 
-    /** Every generation of [type] for [scope], newest first. */
     fun <ID : EntityId> list(
         type: ArtifactType<ID>,
         scope: ID,
         permissions: ResourcePermissions,
     ) = list(permissions, scopeCondition(type, scope))
 
-    /** The newest generation, or null when nothing was ever uploaded. */
     fun <ID : EntityId> latest(
         type: ArtifactType<ID>,
         scope: ID,
         permissions: ResourcePermissions,
     ) = list(type, scope, permissions).firstOrNull()
 
-    /**
-     * Whether a configuration version of its service still references [id], which refuses a delete.
-     * Answered from the link table, because which json key holds an artifact is a service type's
-     * business.
-     */
     fun isReferenced(id: ArtifactId) = dsl.fetchExists(SERVICE_ARTIFACTS, SERVICE_ARTIFACTS.ARTIFACT.eq(id.uuid))
 
-    /**
-     * Every artifact of [service] some configuration version references, in one query - so listing
-     * a service's artifacts does not ask per row.
-     */
     fun referencedArtifacts(service: ServiceId): Set<ArtifactId> =
         dsl
             .select(SERVICE_ARTIFACTS.ARTIFACT)
@@ -200,11 +171,6 @@ class ArtifactsRepository(
             .mapNotNull { it.value1()?.let(::ArtifactId) }
             .toSet()
 
-    /**
-     * Deletes the row outright. There is no soft delete, because the blob goes with it and a row
-     * pointing at bytes that are gone is worse than no row. Refuses while a configuration version
-     * references it; `fk_service_artifacts_artifact` would reject it anyway, this says why.
-     */
     @Transactional
     fun delete(id: ArtifactId): Boolean {
         check(!isReferenced(id)) {
@@ -213,11 +179,6 @@ class ArtifactsRepository(
         return dsl.deleteFrom(ARTIFACTS).where(ARTIFACTS.ID.eq(id.uuid)).execute() == 1
     }
 
-    /**
-     * Records [inspection] on a row that has none, the one write a row sees after its insert.
-     * Returns false when the row already carries an inspection, which is then left as it is: the
-     * bytes did not change, so neither can what was read from them.
-     */
     @Transactional
     fun recordInspection(
         id: ArtifactId,
@@ -247,10 +208,6 @@ class ArtifactsRepository(
         .value1()!! + 1
 
     companion object {
-        /**
-         * A total order over the generations, newest first. A generation is unique within one
-         * scope, so ordering by it alone is already total for a scoped read.
-         */
         private val ORDER = listOf(ARTIFACTS.GENERATION.desc())
     }
 }
@@ -289,7 +246,6 @@ fun org.jooq.Record.toArtifactEntity(): ArtifactEntity {
 
 private fun ArtifactType<*>.scopeIdOf(record: org.jooq.Record) = scopeId(record.get(tableField)!!)
 
-/** Both columns or neither: a format without an entry point is a row the write did not finish. */
 private fun org.jooq.Record.toArtifactInspection(): ArtifactInspection? {
     val format = get(ARTIFACTS.FORMAT) ?: return null
     val entryPoint = checkNotNull(get(ARTIFACTS.ENTRY_POINT)) { "artifact ${get(ARTIFACTS.ID)} has a format but no entry point" }

@@ -2,16 +2,6 @@ import { Component, inject, input } from '@angular/core';
 
 import { Translations } from '../../i18n';
 
-/**
- * The loading and the error state of one request, around whatever renders its answer: a muted
- * "Loading..." line and a danger alert naming what failed, so they read the same everywhere.
- *
- * The content is projected, and Angular creates projected content whether or not it is shown, so a
- * host still guards its own answer with `@if (x.value(); as v)` inside. This takes the two branches
- * before that off the host.
- *
- * The list counterpart is {@link ResourceListBody}, which adds the empty state and the table.
- */
 @Component({
   selector: 'blcks-request-state',
   template: `
@@ -29,6 +19,5 @@ export class RequestState {
 
   readonly loading = input(false);
   readonly error = input(false);
-  /** Names what failed; each feature has its own key (FRONTEND.md, "The error text names what failed"). */
   readonly errorText = input.required<string>();
 }

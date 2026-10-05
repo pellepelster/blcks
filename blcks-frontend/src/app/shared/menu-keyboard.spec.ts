@@ -50,8 +50,6 @@ describe('MenuKeyboard', () => {
     expect(focused()).toBe('prod');
   });
 
-  // the menus of the action bar read their entries on opening and show a loading line until
-  // they arrive, so the focus has to follow the entries rather than the opening
   it('gives the focus to entries that arrive after the menu opened', async () => {
     await open([]);
     expect(focused()).not.toBe('prod');

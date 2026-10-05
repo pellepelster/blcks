@@ -35,10 +35,6 @@ import org.springframework.context.annotation.Configuration
 )
 @ConfigurationPropertiesScan(basePackageClasses = [ModelConfiguration::class])
 class ModelConfiguration {
-    /**
-     * Built here rather than bound: it derives from two configurations at once, and is not a
-     * property source of its own.
-     */
     @Bean
     fun solidblocksApiAddresses(
         baseConfiguration: SolidblocksBaseConfiguration,

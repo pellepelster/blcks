@@ -79,8 +79,6 @@ describe('ServerList', () => {
     return fixture;
   }
 
-  // The read asks for the active rollouts alone, so a superseded one never reaches this column;
-  // a server with none of them reads as un-deployed.
   it('derives the deployment column from the active deployment targeting each server', () => {
     const el = boot(
       [server(), server({ id: 'srv2', resourceId: 'def456', name: 'web-2' })],
@@ -93,8 +91,6 @@ describe('ServerList', () => {
     expect(cells).toEqual(['alpha v2', '-']);
   });
 
-  // Painted by the tone the backend classified the status as, not by the value: `idle` means the
-  // diff found nothing to do, which is quiet rather than green - only the health beside it is.
   it('lists every active deployment that names a server, so a second one is seen', () => {
     const el = boot(
       [server()],
@@ -156,8 +152,6 @@ describe('ServerList', () => {
     expect(cells[1][1].className).toContain('status-text-failed');
   });
 
-  // the last column is read off the deployments, so a table rendered without them would
-  // show every server as un-deployed rather than say the page could not be loaded
   it('shows the error state when the deployments cannot be loaded', () => {
     const fixture = TestBed.createComponent(ServerList);
     httpTesting

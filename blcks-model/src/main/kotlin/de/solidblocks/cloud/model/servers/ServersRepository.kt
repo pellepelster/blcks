@@ -33,15 +33,6 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.ZoneOffset
 
-/**
- * A server is in one assignment state, from the mutually exclusive tenant and environment columns:
- * unassigned ([ServerEntity]), tenant-assigned ([TenantServerEntity]) or environment-assigned
- * ([EnvironmentServerEntity], whose tenant comes through the environment).
- *
- * Lookups apply the usual [ResourcePermissions] conditions: a tenant-scoped permission sees the
- * tenant's servers and those of its environments, so an unassigned server needs admin permissions.
- * Environment-server operations live in [EnvironmentServersRepository], which delegates here.
- */
 @Repository
 class ServersRepository(
     dsl: DSLContext,
@@ -183,7 +174,6 @@ class ServersRepository(
             }
         }
 
-    /** One page of the servers [filter] matches, oldest first, in the order [ORDER] fixes. */
     fun page(
         permissions: ResourcePermissions,
         filter: Condition?,
@@ -256,14 +246,6 @@ class ServersRepository(
         )
     }
 
-    /**
-     * Records that a tenant asked for the server to be destroyed; the reconcile loop sets `deleted`
-     * when it is done. Refused while a service is deployed on it, so the deployment goes first.
-     *
-     * The server row is taken `FOR UPDATE` until commit. A deployment landing on this server waits
-     * on that: `deployment_instances.server` references it, and the insert holds its target `FOR
-     * KEY SHARE`, which only `FOR UPDATE` conflicts with.
-     */
     @Transactional
     fun requestDeletion(
         id: ServerId,
@@ -274,14 +256,6 @@ class ServersRepository(
         return requestDeletion(id)
     }
 
-    /**
-     * [requestDeletion] without a visibility check, for a caller inside the model that reached the
-     * machine through a row it had already checked.
-     *
-     * [de.solidblocks.cloud.model.deployments.DeploymentsRepository.markDeleted] asks for the
-     * machines of a deployment whose undeploy is complete, and it reaches them through that
-     * deployment's own instances.
-     */
     @Transactional
     internal fun requestDeletion(id: ServerId): ServerDeletionResult {
         val row =
@@ -318,11 +292,6 @@ class ServersRepository(
         return ServerDeletionResult.Requested
     }
 
-    /**
-     * Records that the destroy went through and the row is history. Only a server with a deletion
-     * request that is not yet deleted takes it, so a second destroy run moves nothing. Returns
-     * whether the row was marked.
-     */
     fun markDeleted(id: ServerId): Boolean {
         val now = modelNow()
         return dsl
@@ -335,10 +304,6 @@ class ServersRepository(
             .execute() == 1
     }
 
-    /**
-     * The names of the services with an active deployment on the server [id], which keep it from
-     * being deleted ([requestDeletion]). For the refusal to name what has to go first.
-     */
     fun deployedServiceNames(id: ServerId): List<String> =
         dsl
             .selectDistinct(SERVICES.NAME)
@@ -354,14 +319,8 @@ class ServersRepository(
             .filterNotNull()
 
     companion object {
-        /** A server that still has its machine: not destroyed. One merely requested is still active. */
         val ACTIVE: Condition = SERVERS.DELETED.isNull
 
-        /**
-         * A total order over the servers, oldest first. `created` alone can tie at microsecond
-         * precision, so the id settles it; without a total order two reads of one page can answer
-         * different rows.
-         */
         private val ORDER = listOf(SERVERS.CREATED.asc(), SERVERS.ID.asc())
     }
 
@@ -385,10 +344,6 @@ class ServersRepository(
         return get(id, permissions)
     }
 
-    /**
-     * When the server last had a connect peer list applied, or null if it never has. Not a field on
-     * the entity, like the status: it is what the apply job wrote about a reconcile.
-     */
     fun wireguardPeersApplied(id: ServerId): Instant? =
         dsl
             .select(SERVERS.WIREGUARD_PEERS_APPLIED)
@@ -398,10 +353,6 @@ class ServersRepository(
             ?.value1()
             ?.toInstant()
 
-    /**
-     * Records that the peer list was applied. The apply job states when its run started, not when
-     * it finished: a device enrolled during a run may not be in what that run applied.
-     */
     @Transactional
     fun updateWireguardPeersApplied(
         id: ServerId,
@@ -422,13 +373,6 @@ class ServersRepository(
     fun get(
         name: ServerName,
         permissions: ResourcePermissions,
-        // A name is unique within its environment or tenant (idx_servers_environment_name,
-        // idx_servers_tenant_name), not across them, and an unassigned server's not at all - so
-        // a name-only lookup can match several, and that surfaces as an error rather than
-        // singleOrNull's silent null.
-        //
-        // Destroyed servers are left out, the way the indexes do: a name a destroyed server gave
-        // up is made again by the next server in its place, and the caller means that one.
     ) = list(permissions, SERVERS.NAME.eq(name.name).and(ACTIVE)).singleByName(name)
 
     fun get(
@@ -446,17 +390,11 @@ class ServersRepository(
         permissions: ResourcePermissions,
     ) = list(permissions, SERVERS.TENANT.eq(tenant.uuid)).filterIsInstance<TenantServerEntity>()
 
-    /** All servers under a tenant, assigned directly or via one of its environments. */
     fun listAll(
         tenant: TenantId,
         permissions: ResourcePermissions,
     ) = list(permissions, SERVERS.TENANT.eq(tenant.uuid).or(ENVIRONMENTS.TENANT.eq(tenant.uuid)))
 
-    /**
-     * One page of the servers a tenant still has a machine for, assigned directly or via one of
-     * its environments. Destroyed ones are left out here rather than by the reader, so a page is
-     * full whenever there is more to show.
-     */
     fun pageAll(
         tenant: TenantId,
         permissions: ResourcePermissions,

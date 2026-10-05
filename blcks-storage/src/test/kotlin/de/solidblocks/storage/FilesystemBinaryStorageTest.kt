@@ -46,11 +46,6 @@ class FilesystemBinaryStorageTest {
             .readText() shouldBe "pushed"
     }
 
-    /**
-     * Producers wrap the sink in their own closeable (a zip stream, a digest stream) and close
-     * it, which must not close the channel before the data is forced to disk - the write still
-     * has to fsync and publish after the producer is done.
-     */
     @Test
     fun `a producer closing the stream it was handed does not break the write`() {
         val path = path(segments = arrayOf("data", "archive.zip"))
@@ -64,7 +59,6 @@ class FilesystemBinaryStorageTest {
         storage.open(path)!!.use { String(it.readBytes()) } shouldBe "closed by the producer"
     }
 
-    /** A producer that fails halfway must not leave a partial blob for a reader to find. */
     @Test
     fun `a sink producer that throws leaves no blob and no staged file behind`() {
         val target = path(segments = arrayOf("data", "archive.zip"))
@@ -112,7 +106,6 @@ class FilesystemBinaryStorageTest {
         storage.openRange(path, 10, 5)!!.use { String(it.readBytes()) } shouldBe ""
     }
 
-    /** The InputStream contract: a zero length read returns 0, even once the range is spent. */
     @Test
     fun `a range stream answers a zero length read with 0 rather than end of stream`() {
         val path = path(segments = arrayOf("data", "archive.zip"))
@@ -262,10 +255,6 @@ class FilesystemBinaryStorageTest {
         staged.shouldContainExactly(emptyList())
     }
 
-    /**
-     * A deployment mounts the tenant tree, not necessarily the root, so a staging directory
-     * beside `tenants/` would put the rename across a mount - which an atomic move cannot do.
-     */
     @Test
     fun `a write stages below the tenants directory`() {
         var stagedIn: Path? = null
@@ -284,11 +273,9 @@ class FilesystemBinaryStorageTest {
         stagedIn shouldBe stagingDir
     }
 
-    /** A failing move must leave no more behind than a failing producer does. */
     @Test
     fun `a write onto a target that cannot be created leaves no staged file behind`() {
         val blocked = path(segments = arrayOf("data", "archive.zip"))
-        // a regular file where the target's parent directory has to go: the write cannot land
         storage.write(path(segments = arrayOf("data")), "in the way".byteInputStream())
 
         shouldThrow<Exception> { storage.write(blocked, "x".byteInputStream()) }

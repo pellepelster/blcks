@@ -6,7 +6,6 @@ import de.solidblocks.cloud.controller.service.model.EnvironmentEntityListConfig
 import de.solidblocks.cloud.controller.service.model.EnvironmentEntityListConfigurationOption.Companion.ENVIRONMENT
 import java.util.UUID
 
-/** One domain and the environment it is served in. */
 data class DomainAssignmentConfig(
     val domain: DomainId,
     val environment: EnvironmentId,

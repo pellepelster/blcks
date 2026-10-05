@@ -14,7 +14,6 @@ export default meta;
 type Story = StoryObj<KcPageStory>;
 export const Default: Story = {};
 
-/** What a code that keycloak does not know, or that has run out, comes back as. */
 export const InvalidCode: Story = {
     globals: {
         kcContext: {

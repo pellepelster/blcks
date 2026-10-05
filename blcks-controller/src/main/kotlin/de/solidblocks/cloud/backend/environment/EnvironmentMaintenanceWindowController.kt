@@ -25,21 +25,12 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
-/**
- * The maintenance window of an environment: when blcks may disrupt its machines. A controller of
- * its own, so its delete can be the `delete` the controller conventions ask for, beside the
- * environment's own `requestDeletion`.
- */
 @RestController
 @RequestMapping("/api/v1", produces = [MediaType.APPLICATION_JSON_VALUE])
 @Tag(name = "environments-controller")
 class EnvironmentMaintenanceWindowController(
     private val maintenanceWindowService: EnvironmentMaintenanceWindowService,
 ) {
-    /**
-     * The maintenance window of the environment, the bounds a window has to keep, and the next
-     * time it opens. An environment without a window answers `window: null`.
-     */
     @Operation(operationId = "getEnvironmentMaintenanceWindow")
     @GetMapping(value = ["/environments/{id}/maintenance-window"])
     @ApiResponses(
@@ -53,7 +44,6 @@ class EnvironmentMaintenanceWindowController(
         maintenanceWindowService.get(EnvironmentId(id), principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    /** Sets the maintenance window of the environment, replacing the one it had. */
     @Operation(operationId = "setEnvironmentMaintenanceWindow")
     @PutMapping(value = ["/environments/{id}/maintenance-window"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ApiResponses(
@@ -73,7 +63,6 @@ class EnvironmentMaintenanceWindowController(
         maintenanceWindowService.set(EnvironmentId(id), request, principal.permissions())
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    /** Removes the maintenance window of the environment. Removing a window it does not have is not an error. */
     @Operation(operationId = "removeEnvironmentMaintenanceWindow")
     @DeleteMapping(value = ["/environments/{id}/maintenance-window"])
     @ResponseStatus(HttpStatus.NO_CONTENT)

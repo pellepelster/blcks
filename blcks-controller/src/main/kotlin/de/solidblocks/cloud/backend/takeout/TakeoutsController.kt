@@ -44,11 +44,6 @@ import java.util.UUID
 class TakeoutsController(
     private val takeoutService: TakeoutService,
 ) {
-    /**
-     * Exports either a whole service - the deployment it runs in the named environment, or in its
-     * only one - or the deployment named, which a deployment page asks for. Exactly one of the
-     * two, and an environment beside a deployment is refused, because the deployment fixes it.
-     */
     @Operation(operationId = "createTakeout")
     @PostMapping(value = ["/takeouts"], consumes = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseStatus(HttpStatus.CREATED)
@@ -87,13 +82,6 @@ class TakeoutsController(
         return takeout.toResponse(takeoutService.expiresAt(takeout))
     }
 
-    /**
-     * Every takeout the caller may see, or those of one [service] or one [deployment]. A service's
-     * list spans all its deployments, so a redeploy hides no earlier export.
-     *
-     * [environment] narrows a service's list to the takeouts it holds in that one environment, and
-     * spans every deployment it had there for the same reason.
-     */
     @Operation(operationId = "listTakeouts")
     @GetMapping(value = ["/takeouts"])
     @ApiResponses(
@@ -126,10 +114,6 @@ class TakeoutsController(
                 environment = environment?.let { EnvironmentId(it) },
             ).toPagedResponse { it.toResponse(takeoutService.expiresAt(it)) }
 
-    /**
-     * The takeout itself; the archive is served from `/takeouts/{id}`, which is why this
-     * sits on a sub-path rather than sharing one url with two representations.
-     */
     @Operation(operationId = "getTakeout")
     @GetMapping(value = ["/takeouts/{id}/status"])
     fun status(
@@ -141,11 +125,6 @@ class TakeoutsController(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         ).let { it.toResponse(takeoutService.expiresAt(it)) }
 
-    /**
-     * Streams the archive out of the blob store, answering a `Range` request with the requested
-     * slice: a takeout is as large as the service's data, so an interrupted download is resumed
-     * rather than restarted (see blobDownload).
-     */
     @Operation(operationId = "downloadTakeout")
     @GetMapping(value = ["/takeouts/{id}"], produces = [MediaType.APPLICATION_OCTET_STREAM_VALUE])
     @ApiResponses(
@@ -170,8 +149,6 @@ class TakeoutsController(
         @PathVariable id: UUID,
         @RequestHeader(HttpHeaders.RANGE, required = false) range: String?,
     ): ResponseEntity<Resource> {
-        // the permission filter is part of this lookup, so another tenant's takeout is
-        // simply not found - takeout ids are time ordered and partly guessable
         val takeout =
             takeoutService.get(TakeoutId(id), principal.permissions())
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -189,18 +166,12 @@ class TakeoutsController(
         ) ?: throw ResponseStatusException(HttpStatus.GONE, "the archive is gone")
     }
 
-    /**
-     * Only reached when there is no archive to send. Not yet is a conflict the caller can retry out
-     * of; gone is permanent. A `finished` takeout lands here only when its file is missing, which
-     * reads as expired from the caller's side.
-     */
     private fun status(takeout: TakeoutEntity) =
         when (takeout.status.status) {
             TakeoutStatus.expired, TakeoutStatus.finished -> HttpStatus.GONE
             else -> HttpStatus.CONFLICT
         }
 
-    /** Constrained separately from the entity name rules: this lands in a response header. */
     private fun fileName(takeout: TakeoutEntity) =
         "takeout-${takeout.service.name.name.replace(FILE_NAME_UNSAFE, "-")}-${takeout.resourceId.id}.zip"
 

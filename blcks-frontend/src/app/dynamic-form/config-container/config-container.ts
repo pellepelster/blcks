@@ -5,11 +5,6 @@ import { ConfigurationOptionContainer, ErrorMessageResponse } from '../../api';
 import { ConfigOption } from '../config-option/config-option';
 import { displayTitle } from '../wizard-form';
 
-/**
- * Renders one configuration container: its options laid out horizontally or
- * vertically, then recurses into nested child containers. Each container binds
- * to its own group within the section (see {@link buildForm}).
- */
 @Component({
   selector: 'blcks-config-container',
   imports: [ConfigOption],
@@ -24,7 +19,6 @@ export class ConfigContainer {
   protected readonly horizontal = computed(() => this.container().type === 'horizontal');
 
   protected readonly title = computed(() => displayTitle(this.container()));
-  /** A container only shows a header when it carries an explicit title or description. */
   protected readonly showHeader = computed(
     () => !!(this.container().title || this.container().description),
   );

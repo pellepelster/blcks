@@ -37,13 +37,8 @@ class AnsibleDockerQuadletTest {
 
     val notifyUrl = "http://localhost:${wiremock.port()}/ansible/events"
 
-    // Quadlets need podman 4.4 and Debian 12 ships 4.3, so these need Debian 13.
     private fun quadletVm(testbed: LibVirtVmTestbed) = testbed.createVM(image = "debian-13")
 
-    // Listens on 8080 rather than its default 80: the role runs containers as an
-    // unprivileged account, and whether a privileged port can be bound without
-    // NET_BIND_SERVICE is then a property of the container runtime's default
-    // sysctls, which is not what these tests are about.
     private val whoami =
         DockerQuadletContainer(
             name = "whoami",
@@ -79,11 +74,9 @@ class AnsibleDockerQuadletTest {
         val response = get(vm.ip)
 
         response.statusCode() shouldBe 200
-        // whoami echoes the request and the name it was given via the environment
         response.body() shouldContain "Hostname:"
         response.body() shouldContain "hello-from-quadlet"
 
-        // the unit carries the environment, secrets included, so only root may read it
         ssh(vm, "sudo stat -c '%a %U' /etc/containers/systemd/whoami.container") shouldBe "600 root"
     }
 
@@ -97,11 +90,9 @@ class AnsibleDockerQuadletTest {
             notifyUrl,
         )
 
-        // it still answers, so the defaults did not cost it anything it needed
         get(vm.ip).statusCode() shouldBe 200
 
         ssh(vm, "sudo podman inspect -f '{{.Config.User}}' whoami") shouldBe "10000:10000"
-        // the effective set is what a compromised process could act with
         ssh(vm, "sudo podman inspect -f '{{.EffectiveCaps}}' whoami") shouldBe "[]"
         ssh(vm, "sudo podman inspect -f '{{.HostConfig.SecurityOpt}}' whoami") shouldContain
             "no-new-privileges"
@@ -111,8 +102,6 @@ class AnsibleDockerQuadletTest {
     fun `runs a container with the privileges it asks for`(testbed: LibVirtVmTestbed) {
         val vm = quadletVm(testbed)
 
-        // NET_BIND_SERVICE is what a container binding a privileged port needs; a
-        // read-only container is the other half of what the deployed stack asks for.
         val privileged =
             whoami.copy(
                 capabilities = listOf("NET_BIND_SERVICE"),
@@ -143,20 +132,11 @@ class AnsibleDockerQuadletTest {
         )
         get(vm.ip).statusCode() shouldBe 200
 
-        // The generated service only starts on boot through the quadlet's
-        // WantedBy=, since a generated unit can never be systemctl enabled.
         val rebooted = testbed.reboot(vm)
 
         awaitGet(rebooted.ip).statusCode() shouldBe 200
     }
 
-    /**
-     * [get], polled until the machine answers.
-     *
-     * `reboot` comes back when the machine takes an ssh connection again, which is before podman
-     * has started the container systemd generated the unit for. A single request there is a race
-     * with the boot rather than a test of what the role did.
-     */
     private fun awaitGet(ip: String): HttpResponse<String> {
         val deadline = Instant.now().plus(BOOT_TIMEOUT)
 
@@ -170,7 +150,6 @@ class AnsibleDockerQuadletTest {
             Thread.sleep(BOOT_POLL_MILLIS)
         }
 
-        // uncaught, so a machine that never answers fails with the reason rather than a timeout
         return get(ip)
     }
 
@@ -215,7 +194,6 @@ class AnsibleDockerQuadletTest {
     }
 
     companion object {
-        /** How long a machine has to answer after a boot; podman starts the container in it. */
         private val BOOT_TIMEOUT: Duration = Duration.ofMinutes(2)
 
         private const val BOOT_POLL_MILLIS = 2000L

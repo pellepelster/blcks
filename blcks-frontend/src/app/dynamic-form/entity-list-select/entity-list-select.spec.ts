@@ -57,8 +57,6 @@ describe('EntityListSelect', () => {
     expect(el.textContent).toContain('example.com');
   });
 
-  // as the custom control host does: the reader is told the list cannot be shown, and the
-  // entity kind nothing was registered for goes to the console
   it('shows a hint when no source is registered, and names the entity in the console', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 

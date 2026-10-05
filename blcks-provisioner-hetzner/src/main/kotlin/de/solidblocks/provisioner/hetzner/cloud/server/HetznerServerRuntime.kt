@@ -30,13 +30,10 @@ class HetznerServerRuntime(
 ) : BaseLabeledInfrastructureResourceRuntime(labels),
     EndpointResourceRuntime,
     ServerResourceRuntime {
-    /** The private address is only reachable from inside the network, so ssh uses the public one. */
     override val ipAddress: String? get() = publicIpv4
 
-    /** Hetzner installs the server's keys for root; its images create no other account. */
     override val sshUser = "root"
 
-    /** A machine is given one storage volume, so the first attached one is it. */
     override val dataVolumeDevice: String? get() = volumes.firstOrNull()?.device
 
     override fun logText() = "server '$name'"

@@ -11,26 +11,12 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 import java.time.Instant
 
-/**
- * Takes the SBOM a machine reports and keeps it against the server that made it. The server is the
- * one the request's api secret resolved to, so nothing in the body says which server it belongs to.
- */
 @Service
 class SyftReportsService(
     private val serverSyftReportsRepository: ServerSyftReportsRepository,
 ) {
     private val logger = KotlinLogging.logger {}
 
-    /**
-     * Stores the [sbom] that [server] reported, as the machine wrote it in [document].
-     *
-     * [document] itself is stored, because a later diff between two reports needs what the machine
-     * wrote. The parsed [sbom] gives the format, the moment of the scan and the count for the log.
-     *
-     * The row is timed by the document, not by the clock here, so a report that arrived late still
-     * belongs at the moment it was scanned. Only a CycloneDX BOM without a timestamp falls back to
-     * now.
-     */
     fun handle(
         server: ServerId,
         serverName: ServerName,
@@ -45,8 +31,6 @@ class SyftReportsService(
                 sbom.timestamp ?: Instant.now(),
             )
 
-        // the document itself is not logged: it names every package of the machine, which makes it
-        // long, and a log line is not where a reader looks for one
         logger.info {
             "syft ${stored.type.wireName} report ${stored.id} for server '${serverName.name}' " +
                 "(${server.uuid}): ${sbom.packageCount} packages"
@@ -55,7 +39,6 @@ class SyftReportsService(
         return stored
     }
 
-    /** How many packages the document names, whichever format it has. */
     private val Sbom.packageCount: Int
         get() =
             when (this) {

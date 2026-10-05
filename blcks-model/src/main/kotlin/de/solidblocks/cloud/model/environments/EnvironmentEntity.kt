@@ -25,13 +25,7 @@ data class EnvironmentEntity(
     val tenant: TenantEntityReference,
     val publicDefault: Boolean,
     val created: Instant,
-    /**
-     * When a tenant asked for the environment to be deleted; null while nobody did. The reconcile
-     * loop then destroys what it holds and sets [deleted]. An environment with a delete request is
-     * still active and holds its resources until the destroy is through.
-     */
     override val deletionRequested: Instant? = null,
-    /** When the destroy was complete; null before. An environment with it set is history. */
     override val deleted: Instant? = null,
 ) : NamedResourceEntity<EnvironmentId, EnvironmentResourceId, EnvironmentName>,
     DeletableEntity,
@@ -43,7 +37,6 @@ data class EnvironmentEntity(
     fun toReference() = EnvironmentEntityReference(this.id, this.resourceId, this.name, this.tenant, this.logsProjectId)
 }
 
-/** [tenant] defaults to the tenant columns of the same record, for a query joined to TENANTS. */
 fun org.jooq.Record.toEnvironmentEntityReference(tenant: TenantEntityReference = toTenantEntityReference()): EnvironmentEntityReference =
     EnvironmentEntityReference(
         EnvironmentId(get(ENVIRONMENTS.ID)!!),

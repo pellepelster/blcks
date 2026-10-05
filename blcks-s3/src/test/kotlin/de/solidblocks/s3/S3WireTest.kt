@@ -31,11 +31,6 @@ import java.io.File
 import java.net.URI
 import java.nio.file.Files
 
-/**
- * End to end over the real wire format: a booted application serving the S3 API, exercised with the
- * AWS SDK v2 client, the client family `hugo deploy` and gocloud.dev build on. The SDK's default
- * checksum behaviour drives the `aws-chunked` decoding path on a put.
- */
 @SpringBootTest(classes = [S3WireTest.TestApplication::class], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class S3WireTest {
@@ -73,7 +68,6 @@ class S3WireTest {
     @LocalServerPort
     var port: Int = 0
 
-    // explicit static credentials so the AWS_* env vars injected by the build conventions are never picked up
     private fun client(
         accessKeyId: String = ACCESS_KEY_ID,
         secretKey: String = SECRET_KEY,
@@ -100,14 +94,11 @@ class S3WireTest {
                 RequestBody.fromString("hello wire"),
             )
 
-        // md5("hello wire")
         response.eTag() shouldBe "\"3eeebf6b04a9821afe3b68830b7038f9\""
     }
 
     @Test
     fun `putObject on an already existing key overwrites the object`() {
-        // hugo deploy (gocloud.dev) re-uploads changed files to their existing keys,
-        // carrying the local file's md5 as user metadata
         fun put(content: String) =
             client().putObject(
                 {
@@ -123,7 +114,6 @@ class S3WireTest {
         put("first version")
         val overwrite = put("second version, a different length")
 
-        // md5("second version, a different length")
         overwrite.eTag() shouldBe "\"5f5cd9b5e3b15278ac57a49317bddc2a\""
 
         val stored = client().getObject { it.bucket("bucket1").key("redeployed/index.html") }
@@ -133,8 +123,6 @@ class S3WireTest {
 
     @Test
     fun `responses carry the object's cache headers, not the security filter's no-cache defaults`() {
-        // Spring Security's defaults include `Expires: 0`, which is not a valid http date
-        // and breaks aws-sdk-go-v2 based clients (hugo deploy) on existing objects
         client().putObject(
             { it.bucket("bucket1").key("cached.css").cacheControl("max-age=3600") },
             RequestBody.fromString("cached"),
@@ -257,7 +245,6 @@ class S3WireTest {
     fun `multipart upload assembles parts into the final object`() {
         val bucket = "multipartbucket"
         val key = "big/asset.bin"
-        // parts must be at least 5 MiB except the last
         val part1 = ByteArray(5 * 1024 * 1024) { (it % 251).toByte() }
         val part2 = "final short part".toByteArray()
 

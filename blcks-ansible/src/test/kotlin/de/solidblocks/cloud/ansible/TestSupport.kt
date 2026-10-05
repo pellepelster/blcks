@@ -8,7 +8,6 @@ import de.solidblocks.utils.runProcess
 import io.kotest.matchers.shouldBe
 import kotlin.io.path.absolutePathString
 
-/** Runs [command] on [vm] over ssh, asserting success and returning the trimmed stdout. */
 fun ssh(
     vm: LibvirtWrapper.LibVirtVm,
     command: String,
@@ -21,8 +20,6 @@ fun ssh(
                 vm.sshPrivateKeyFile.absolutePathString(),
                 "-o",
                 "BatchMode=yes",
-                // Only the key given here. An ssh agent on the developer machine offers its own
-                // keys first, and the vm stops the login on MaxAuthTries before this key is sent.
                 "-o",
                 "IdentitiesOnly=yes",
                 "-o",
@@ -37,20 +34,12 @@ fun ssh(
     return result.stdout.trim()
 }
 
-/**
- * The same role, told the instance must be absent - applied as a role of its own, the way a test
- * of one instance beside another needs it. What [Ansible.removeRoles] runs for a removal.
- */
 fun PostgresStandaloneRole.undeployed(): TypedRole =
     object : TypedRole {
         override val name = this@undeployed.name
         override val vars = this@undeployed.removalVars
     }
 
-/**
- * The same service, told it must be absent - applied as a role of its own, the way a test that
- * undeploys one service beside another needs it. What [Ansible.removeRoles] runs for a removal.
- */
 fun JavaServiceRole.undeployed(): TypedRole =
     object : TypedRole {
         override val name = this@undeployed.name

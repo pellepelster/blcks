@@ -28,7 +28,6 @@ class DeploymentDiffJobTest
         private val activityLogService: ActivityLogService,
         private val scheduler: Scheduler,
     ) {
-        /** [pinServer] false leaves the pair unpinned, so the deployment runs on no machine. */
         private fun deployment(
             modelTestbed: ModelTestbed,
             pinServer: Boolean = true,
@@ -61,10 +60,6 @@ class DeploymentDiffJobTest
             scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe true
         }
 
-        /**
-         * A deployment taken out of the wait has not been applied yet, so its first apply must not
-         * cost another diff interval.
-         */
         @Test
         fun `onDiff applies a deployment that was waiting for its server`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
@@ -85,7 +80,6 @@ class DeploymentDiffJobTest
             scheduler.hasJob("DeploymentApplyJob", deployment) shouldBe false
         }
 
-        /** A diff of a deployment being deleted would schedule the apply that puts everything back. */
         @Test
         fun `the diff is done with a deployment whose delete was asked for`(modelTestbed: ModelTestbed) {
             val deployment = deployment(modelTestbed)
@@ -101,7 +95,6 @@ class DeploymentDiffJobTest
             job.parentEntity(deployment(modelTestbed, pinServer = false)).shouldBeNull()
         }
 
-        /** What the parent gate of the base job records, so the console says why nothing happens. */
         @Test
         fun `a deployment whose server is not ready reads as waiting`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -116,7 +109,6 @@ class DeploymentDiffJobTest
             job.onParentNotReady(deployment, "waits for ${fixture.server.logText()}, whose provisioner status is 'pending'")
 
             entityStatusService.latest(deployment).shouldNotBeNull().status shouldBe DeploymentStatus.waiting
-            // the status alone does not say what is waited for, so the activity log names the machine
             activityLogService
                 .logs(adminPermissions(), deployment.id)
                 .items
@@ -124,7 +116,6 @@ class DeploymentDiffJobTest
                 .filter { it.contains("waits for") } shouldHaveSize 1
         }
 
-        /** The gate is read before the lock is taken, so a fire can land inside a running apply. */
         @Test
         fun `a deployment being applied keeps its status`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -142,7 +133,6 @@ class DeploymentDiffJobTest
             entityStatusService.latest(deployment).shouldNotBeNull().status shouldBe DeploymentStatus.working
         }
 
-        /** A wait that goes on says so once; the gate fires every few seconds. */
         @Test
         fun `a deployment that already waits is not recorded again`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -180,7 +170,6 @@ class DeploymentDiffJobTest
 
             val parent = job.parentEntity(deployment).shouldNotBeNull()
             parent.reference.id shouldBe fixture.server.id
-            // the gate reads the raw status timeline, so the binding to the server's vocabulary matters
             parent.statusOf("idle") shouldBe ServerStatus.idle
         }
     }

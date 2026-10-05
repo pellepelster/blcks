@@ -44,18 +44,12 @@ object SSHKeyUtils {
         val openSSHBytes = OpenSSHPublicKeyUtil.encodePublicKey(publicKeyParam)
 
         return when (val algorithm = publicKey.algorithm.lowercase()) {
-            // The jdk's own generator names an ed25519 key by its signature scheme; bouncy castle
-            // names it by its curve. Both are the one key type ssh calls ssh-ed25519.
             "ed25519", "eddsa" -> "ssh-ed25519 ${Base64.encode(openSSHBytes)}"
             "rsa" -> "ssh-rsa ${Base64.encode(openSSHBytes)}"
             else -> throw RuntimeException("unsupported algorithm '$algorithm'")
         }
     }
 
-    /**
-     * The public key an `ssh-ed25519 AAAA...` or `ssh-rsa AAAA...` line names - what a host
-     * identity is stored and passed around as, and what pinning it needs it turned into.
-     */
     fun publicKeyFromOpenSSH(key: String): PublicKey =
         PublicKeyEntry
             .parsePublicKeyEntry(key.trim())
@@ -69,7 +63,6 @@ object SSHKeyUtils {
             ?: throw RuntimeException("could not convert private key")
 }
 
-// Entry names double as the ssh key type identifiers, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class KeyType {
     rsa,

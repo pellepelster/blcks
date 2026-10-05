@@ -26,8 +26,6 @@ function inputs(overrides: Partial<ChartInputs> = {}): ChartInputs {
 }
 
 describe('bucketLabel', () => {
-  // the resolution follows the bucket width, not any named range, so a step nobody has
-  // used yet still gets a sensible label
   it('picks the resolution from the bucket width', () => {
     const hourly = bucketLabel('2026-08-10T14:00:00Z', 3600);
     const sixHourly = bucketLabel('2026-08-10T12:00:00Z', 21600);
@@ -50,7 +48,6 @@ describe('toChartData', () => {
   });
 
   it('draws a 2px surface coloured gap between stacked segments', () => {
-    // bar is the default, so these are the bar controller's own dataset options
     for (const dataset of toChartData(inputs()).datasets as ChartDataset<'bar'>[]) {
       expect(dataset.borderColor).toBe(CHART_SURFACE);
       expect(dataset.borderWidth).toEqual({ top: 2, right: 0, bottom: 0, left: 0 });
@@ -58,10 +55,6 @@ describe('toChartData', () => {
     }
   });
 
-  /**
-   * A level rather than a total per bucket: two filesystems at 40% are not one at 80%, so a
-   * line series is neither stacked nor filled, and a gap in the readings stays a gap.
-   */
   it('draws a line series unstacked, unfilled and without dots', () => {
     const data = toChartData({ ...inputs(), style: 'line' });
 
@@ -77,10 +70,6 @@ describe('toChartData', () => {
     expect(options.scales!['y']!.stacked).toBe(false);
   });
 
-  /**
-   * The modes of one cpu are shares of one whole, so unlike a line they stack - and each band is
-   * filled down to the axis, which under a stacked scale puts it on top of the one below.
-   */
   it('draws an area series filled and stacked', () => {
     const data = toChartData({ ...inputs(), style: 'area' });
 
@@ -88,7 +77,6 @@ describe('toChartData', () => {
       expect(dataset.fill).toBe('origin');
       expect(dataset.pointRadius).toBe(0);
     }
-    // the line keeps the caller's colour; the band under it is the same colour, softened
     expect(data.datasets.map((d) => d.borderColor)).toEqual(['#30c070', '#e0604f']);
     expect(data.datasets.map((d) => d.backgroundColor)).toEqual(['#30c070cc', '#e0604fcc']);
 
@@ -99,10 +87,8 @@ describe('toChartData', () => {
 });
 
 describe('toChartOptions', () => {
-  /** A stack of shares means nothing without the whole it is a share of. */
   it('bounds the value axis where the caller says what the whole is', () => {
     expect(toChartOptions(inputs({ style: 'area', max: 100 }))!.scales!['y']!.max).toBe(100);
-    // left off, the readings decide it, so a quiet window still fills its chart
     expect(toChartOptions(inputs())!.scales!['y']!.max).toBeUndefined();
   });
 
@@ -111,7 +97,6 @@ describe('toChartOptions', () => {
 
     expect(options.scales!['x']!.stacked).toBe(true);
     expect(options.scales!['y']!.stacked).toBe(true);
-    // the html legend replaces it; a canvas legend is invisible to screen readers
     expect(options.plugins!.legend!.display).toBe(false);
   });
 
@@ -160,23 +145,16 @@ function marker(at: string): TimeSeriesMarker {
 }
 
 describe('markerIndex', () => {
-  /**
-   * A column is centred on its index, so a moment at a bucket's start is half a column left of
-   * it, and one halfway through the bucket is on its centre.
-   */
   it('places a moment between the columns by how far into its bucket it fell', () => {
     expect(markerIndex(marker('2026-08-10T10:00:00Z'), BUCKETS, 3600)).toBe(-0.5);
     expect(markerIndex(marker('2026-08-10T10:30:00Z'), BUCKETS, 3600)).toBe(0);
     expect(markerIndex(marker('2026-08-10T11:45:00Z'), BUCKETS, 3600)).toBe(1.25);
   });
 
-  /** The last bucket ends a step after it starts; a moment up to then is still on the chart. */
   it('keeps a moment inside the last bucket', () => {
     expect(markerIndex(marker('2026-08-10T12:59:59Z'), BUCKETS, 3600)).toBeCloseTo(2.5, 2);
   });
 
-  // the category scale would clamp a moment outside the window onto the edge, which is a place
-  // the rollout did not happen
   it('drops a moment before the first bucket or after the last one ends', () => {
     expect(markerIndex(marker('2026-08-10T09:59:59Z'), BUCKETS, 3600)).toBeNull();
     expect(markerIndex(marker('2026-08-10T13:00:00Z'), BUCKETS, 3600)).toBeNull();
@@ -186,7 +164,6 @@ describe('markerIndex', () => {
 });
 
 describe('markersPlugin', () => {
-  /** A recording stand-in for the canvas: what was stroked, and where. */
   function fakeChart() {
     const lines: number[] = [];
     const captions: string[] = [];
@@ -210,7 +187,6 @@ describe('markersPlugin', () => {
     const chart = {
       ctx,
       chartArea: { left: 0, right: 300, top: 0, bottom: 100 },
-      // a column every 100px, centred on its index
       scales: { x: { getPixelForValue: (index: number) => 50 + index * 100 } },
     };
     return { chart, ctx, lines, captions };

@@ -27,7 +27,6 @@ import org.junit.jupiter.api.extension.ExtendWith
 class AnsibleHttpNotifyTest {
     private val wiremock = WireMockServer(options().dynamicPort())
 
-    /** Only known once the server picked its port, so read per use rather than at construction. */
     private val notifyUrl get() = "http://localhost:${wiremock.port()}/ansible/events"
 
     @BeforeEach
@@ -36,8 +35,6 @@ class AnsibleHttpNotifyTest {
         wiremock.stubFor(post(urlMatching(".*")).willReturn(aResponse().withStatus(200)))
     }
 
-    // Started per test and stopped again: the server holds a port and a jetty thread pool, and
-    // one left running outlives the test for the rest of the jvm.
     @AfterEach
     fun stopNotifyEndpoint() {
         wiremock.stop()

@@ -26,13 +26,6 @@ import org.springframework.test.context.TestPropertySource
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
-/**
- * The limit is pinned low rather than read from the test profile's raised number
- * (`application-test.yml`): a test of the limit has to reach it, and reaching a hundred would be
- * a hundred creates, each generating two root cas. The tests below count in
- * [SolidblocksLimitsConfiguration] all the same, so the number here is the only place it is
- * written.
- */
 @BackendServiceTestWithRotatedKeys
 @TestPropertySource(properties = ["solidblocks.limits.environments-per-tenant=3"])
 class EnvironmentServiceTest
@@ -157,7 +150,6 @@ class EnvironmentServiceTest
                 }
 
             exception.errors.single().code shouldBe ErrorCodes.NAME_TAKEN
-            // the same name in a second tenant is a different environment, so it is free there
             val other = modelTestbed.tenantsRepository.create(randomName("tenant"), adminPermissions())
             environmentService.create(other.id, name, publicDefault = false, permissions = adminPermissions())
         }
@@ -184,14 +176,10 @@ class EnvironmentServiceTest
                     )
                 }
 
-            // no field: the limit is not a property of the name, so the console renders it above
-            // the form rather than under the input
             exception.errors.single().code shouldBe ErrorCodes.LIMIT_REACHED
             exception.errors.single().field shouldBe ""
             environmentService.list(tenant.id, adminPermissions()) shouldHaveSize limits.environmentsPerTenant
 
-            // a full tenant takes no environment whatever it is called, so the limit is reported
-            // alone - a name error beside it would send the reader back to the input for nothing
             val invalidName =
                 shouldThrow<ValidationErrorsException> {
                     environmentService.create(
@@ -223,13 +211,10 @@ class EnvironmentServiceTest
             environmentService.requestDeletion(first.id, adminPermissions()).shouldNotBeNull()
             environmentService.markDeleted(first, emptyList())
 
-            // the tenant is back under its limit and the name is free, so the console can make the
-            // environment again under the name the tenant knows it by
             val second =
                 environmentService.create(tenant.id, name, publicDefault = false, permissions = adminPermissions())
             second.id shouldNotBe first.id
 
-            // and the deleted one is gone from what the console lists
             environmentService.list(tenant.id, adminPermissions()).let { listed ->
                 listed shouldHaveSize limits.environmentsPerTenant
                 listed.map { it.id } shouldNotContain first.id

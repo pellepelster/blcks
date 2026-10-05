@@ -8,16 +8,8 @@ import { type MarkdownDocument, MarkdownDocuments } from '../shared/markdown/mar
 import { MarkdownView } from '../shared/markdown/markdown-view';
 import { RequestState } from '../shared/request-state/request-state';
 
-/**
- * The imprint, per locale: `public/content/legal/imprint.<locale>.md`. The folder is `legal` and
- * not `imprint`, because a folder named like the route would hide the route on a reload.
- */
 export const IMPRINT_DOCUMENT = 'legal/imprint';
 
-/**
- * The imprint page at `/imprint`. It needs no sign-in: the landing page links to it, and the law
- * wants it reachable for every visitor. A locale without a file shows the English one.
- */
 @Component({
   selector: 'blcks-imprint',
   imports: [PageHeader, RequestState, MarkdownView, RouterLink],

@@ -14,20 +14,6 @@ import java.util.Base64
 import java.util.Collections
 import java.util.UUID
 
-/**
- * The S3 aspects - buckets, keys, etags, object metadata, multipart uploads and listings - on top of
- * a raw [BinaryStorage]. The [resolver] decides where a bucket lives; inside a bucket's path:
- *
- * ```
- * <bucket path>/data/<key…>        object bytes (keys with / become nested path segments)
- * <bucket path>/meta/<key…>.json   etag and client supplied metadata
- * <bucket path>/uploads/<id>/      multipart state (meta.json, part-00001…, part-00001.md5)
- * ```
- *
- * Content is streamed through an MD5 digest into the storage, which writes atomically, so a reader
- * never sees a partial object. The S3 corner case of `a` and `a/b` as keys at once is a non-goal
- * and impossible with this layout.
- */
 class BinaryStorageS3Backend(
     private val storage: BinaryStorage,
     private val resolver: S3BucketPathResolver,
@@ -215,7 +201,6 @@ class BinaryStorageS3Backend(
             partDigest.update(storedEtag.hexToBytes())
         }
 
-        // the parts are opened lazily one after another, so completing never holds a whole object
         val partStreams =
             Collections.enumeration(
                 parts.map { part ->
@@ -317,8 +302,6 @@ class BinaryStorageS3Backend(
     private fun String.hexToBytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     companion object {
-        // the names the whole system spells these directories with; caddy is rooted at the
-        // data one, so it must be the same string here and in the path ModelConstants renders
         private const val DATA = StorageConstants.S3_DATA_DIRECTORY
         private const val META = StorageConstants.S3_META_DIRECTORY
         private const val UPLOADS = StorageConstants.S3_UPLOADS_DIRECTORY

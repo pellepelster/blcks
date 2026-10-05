@@ -25,7 +25,6 @@ class ResticBackupRoleTest {
 
         role.name shouldBe "blcks.cloud.restic_backup"
         role.vars shouldContain ("restic_backup_name" to "documents")
-        // lists cross over as JSON, because a role variable is a string
         role.vars shouldContain ("restic_backup_paths" to """["/srv/documents","/srv/more"]""")
         role.vars shouldContain ("restic_backup_exclude" to """["*.tmp"]""")
         role.vars shouldContain ("restic_backup_s3_bucket" to "bucket")
@@ -33,7 +32,6 @@ class ResticBackupRoleTest {
         role.vars shouldContain ("restic_backup_s3_bucket_lookup" to "auto")
     }
 
-    /** Left unset, the role derives the path, which is what keeps a rotated password in a repository of its own. */
     @Test
     fun `states no repository path unless it is given one`() {
         val job = ResticBackupRole(jobName = "documents", paths = listOf("/srv/documents"), password = "pw", s3 = s3())
@@ -48,7 +46,6 @@ class ResticBackupRoleTest {
         val role = ResticBackupRole(jobName = "documents", paths = listOf("/srv/documents"), password = "pw", s3 = s3())
 
         role.vars shouldContain ("restic_backup_on_calendar" to "*-*-* 03:00:00 UTC")
-        // no hourly count for a job that runs once a day: the daily one keeps that run
         role.vars shouldContain ("restic_backup_keep_hourly" to "0")
         role.vars shouldContain ("restic_backup_keep_daily" to "7")
         role.vars shouldContain ("restic_backup_keep_weekly" to "4")
@@ -64,7 +61,6 @@ class ResticBackupRoleTest {
                 password = "pw",
                 s3 = s3(),
                 schedule = Schedule.Hourly(minute = 20),
-                // a job that runs every hour keeps its hours, or a day of them is one snapshot
                 keepHourly = 24,
                 keepDaily = 2,
                 keepWeekly = 1,
@@ -78,10 +74,6 @@ class ResticBackupRoleTest {
         role.vars shouldContain ("restic_backup_keep_monthly" to "0")
     }
 
-    /**
-     * Two jobs on one machine share nothing but the host: the name gives the units, the command and
-     * the repository path, so either one is backed up and restored without the other.
-     */
     @Test
     fun `two jobs on one machine name different units and commands`() {
         val documents = ResticBackupRole(jobName = "documents", paths = listOf("/srv/documents"), password = "pw", s3 = s3())
@@ -102,7 +94,6 @@ class ResticBackupRoleTest {
         documents.vars["restic_backup_on_calendar"] shouldNotBe pictures.vars["restic_backup_on_calendar"]
     }
 
-    /** Both jobs are applied in one run, so the marker of the role covers both occurrences. */
     @Test
     fun `a second job on the machine fingerprints differently`() {
         val documents = ResticBackupRole(jobName = "documents", paths = listOf("/srv/documents"), password = "pw", s3 = s3())
@@ -138,7 +129,6 @@ class ResticBackupRoleTest {
         }
     }
 
-    /** What the environment file cannot carry back to a restore is refused before the run. */
     @Test
     fun `refuses a secret the environment file cannot hold`() {
         shouldThrow<IllegalArgumentException> {
@@ -157,7 +147,6 @@ class ResticBackupRoleTest {
         }
     }
 
-    /** A count below zero is not a policy restic can apply, and the role would render it verbatim. */
     @Test
     fun `refuses a retention count below zero`() {
         shouldThrow<IllegalArgumentException> {

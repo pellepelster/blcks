@@ -8,8 +8,6 @@
   [blockFeedback]="true"
 >
   <div class="tag-select" [class.is-invalid]="fieldErrors().length > 0 || controlError()">
-    <!-- a div and not a button: the tags inside it carry buttons of their own, and a button
-         holds no button. Made a tab stop and given the keys a button would answer to instead. -->
     <div
       class="tag-control form-control d-flex flex-wrap align-items-center gap-1"
       [class.is-invalid]="fieldErrors().length > 0 || controlError()"

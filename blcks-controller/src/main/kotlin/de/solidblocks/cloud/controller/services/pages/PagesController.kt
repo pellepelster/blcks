@@ -83,8 +83,6 @@ class PagesController(
         @RequestParam(required = false) pageSize: Int? = null,
     ): PagedResponse<PageListResponse> {
         val permissions = principal.permissions()
-        // one read for the whole list rather than a lookup per row; the buckets and the addresses
-        // are read by [get] alone
         val environments = environmentStatusService.forTenant(principal.tenant, permissions)
 
         return serviceService
@@ -113,14 +111,6 @@ class PagesController(
         )
     }
 
-    /**
-     * The publish keys of the page, one pair per environment of the tenant. The only read that
-     * decrypts them, so a reader of the page itself never receives a secret. [environment] narrows
-     * the answer to one environment; left out, every environment is answered.
-     *
-     * The keys of an environment the page was never deployed into are empty: the first deployment
-     * mints them, together with the bucket.
-     */
     @Operation(operationId = "getPageCredentials")
     @GetMapping(value = ["/services/pages/{id}/credentials"])
     @ApiResponses(
@@ -139,8 +129,6 @@ class PagesController(
             serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // resolved with the caller's permissions, so an environment of another tenant is as
-        // unknown as one that does not exist; an admin may see it, but it holds no bucket of this page
         val environments =
             if (environment == null) {
                 environmentService.list(page.resourceGroup.tenant.id, permissions)
@@ -168,10 +156,6 @@ class PagesController(
         }
     }
 
-    /**
-     * What the page served over [range]. [environment] narrows that to one environment of the
-     * page; left out, every environment it serves is counted together.
-     */
     @Operation(operationId = "getPageMetrics")
     @GetMapping(value = ["/services/pages/{id}/metrics"])
     @ApiResponses(
@@ -195,8 +179,6 @@ class PagesController(
             MetricsRange.from(range)
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown range '$range'")
 
-        // resolved with the caller's permissions, so an environment of another tenant is as
-        // unknown as one that does not exist
         val selected =
             environment?.let {
                 environmentService.get(EnvironmentId(it), permissions)
@@ -228,8 +210,6 @@ class PagesController(
         @RequestBody request: CreatePageRequest,
     ): PageResponse {
         val permissions = principal.permissions()
-        // a page carries no configuration of its own on create: the domains it serves are
-        // connected through an update, and everything else about it is derived
         val created =
             serviceService.create(principal.tenant, PagesService.TYPE, request.name, emptyMap(), permissions)
 
@@ -255,8 +235,6 @@ class PagesController(
         serviceService.get(ServiceId(id), permissions)?.takeIf { it.type == PagesService.TYPE }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
-        // the option the domains are stored under is a list of {entity, environment} objects,
-        // and the configuration is persisted as json - the ids go over the boundary as strings
         val updated =
             serviceService.update(
                 ServiceId(id),
@@ -273,10 +251,6 @@ class PagesController(
         )
     }
 
-    /**
-     * Reads what the conversion cannot read for itself, then hands it over. It decrypts nothing: the
-     * publish keys are read by [credentials] alone.
-     */
     private fun pageResponse(
         page: ServiceEntity,
         tenantName: String,
@@ -301,15 +275,9 @@ class PagesController(
                 )
             }
 
-        // every environment the tenant has, whether or not the page runs there yet: the bucket
-        // is what a client publishes to, and publishing comes before the first rollout
         val deployed =
             deploymentService.listActive(page.id, permissions).map { it.environment.id }.toSet()
 
-        // The page's own host serves the tenant's default environment and no other; every other
-        // environment is reached through the domains connected to it. See CaddyProxyManager,
-        // which routes exactly this way - one flat list of addresses would say a name reaches
-        // the page, where what a visitor actually reaches is one environment's content.
         val pageUrl =
             "${baseConfiguration.scheme()}://${caddyProxyManager.pageHost(tenantName, page.name.name)}"
         val domainsByEnvironment = domains.groupBy { it.environment.id }

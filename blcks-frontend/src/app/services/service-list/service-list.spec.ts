@@ -45,8 +45,6 @@ describe('ServiceList', () => {
       .flush(pageOf(services));
   }
 
-  // the column names the environments each service runs in: the service entity's own status and
-  // health are written `ok` and `healthy` for every service whatever runs
   it('lists every service with its type and the environments it runs in', () => {
     const el = render(() =>
       flushList([
@@ -73,15 +71,12 @@ describe('ServiceList', () => {
 
     expect(el.textContent).toContain('site');
     expect(el.textContent).toContain('api');
-    // the type is named the way a reader knows it, not by the id that addresses its routes
     expect(el.textContent).toContain('Java Spring');
     expect(el.textContent).not.toContain('java-spring');
 
     const chips = [...el.querySelectorAll('.env-chips .status')];
     expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default']);
-    // a page takes no health readings and has nothing to do: grey, since green is health's alone
     expect(chips[0].className).toContain('status-stopped');
-    // the second service runs nowhere, which the row says rather than showing a green word
     expect(el.textContent).toContain('Not deployed anywhere yet');
   });
 

@@ -5,12 +5,6 @@ import { ConfigurationOptionContainerOptionsInner, DropdownChoice } from '../../
 import { buildForm, populateForm, type ConfigSection } from '../wizard-form';
 import { ConfigOption } from './config-option';
 
-/**
- * One story per backend `ConfigurationOption` type, each rendered through the
- * real {@link ConfigOption} renderer with a pre-populated value: text,
- * number, all four choice displays, list, keyvalue and an (unregistered)
- * custom option.
- */
 const meta: Meta<ConfigOption> = {
   title: 'dynamic-form/ConfigOption',
   component: ConfigOption,
@@ -24,11 +18,6 @@ const meta: Meta<ConfigOption> = {
 export default meta;
 type Story = StoryObj<ConfigOption>;
 
-/**
- * Builds a story whose form group is created and populated by the same
- * `buildForm`/`populateForm` helpers the wizard and editor use, so each
- * control renders exactly as it would in the app.
- */
 function optionStory(option: ConfigurationOptionContainerOptionsInner, value?: unknown): Story {
   const fb = new FormBuilder();
   const section: ConfigSection = {
@@ -197,7 +186,6 @@ export const TypedKeyValue: Story = optionStory(
         required: false,
         readonly: false,
       },
-      // no title: the raw key is shown in the dropdown
       { type: 'text', attribute: 'prefix', required: false, readonly: false },
       {
         type: 'choice',

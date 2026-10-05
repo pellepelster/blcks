@@ -30,7 +30,6 @@ class VolumeStatusFilter(
     status: VolumeStatus,
 ) : VolumeFilter("status", status.toString())
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class VolumeFormat {
     ext4,
@@ -58,7 +57,6 @@ data class VolumeResponseWrapper(
     @SerialName("volume") val volume: VolumeResponse,
 )
 
-// Entry names are the Hetzner API's wire values, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class VolumeStatus {
     available,

@@ -7,15 +7,6 @@ import de.solidblocks.s3.S3AccessResult
 import de.solidblocks.s3.S3Operation
 import org.springframework.stereotype.Component
 
-/**
- * Access control for the S3 API. A bucket is named
- * `<tenant name>-<environment name>-<page service name>` and exists as long as the page service
- * does: an unknown bucket answers `NoSuchBucket`, another page's `AccessDenied`.
- *
- * Every page carries its own key pair per environment, minted by that environment's first
- * deployment, so a key signs requests for one bucket and a staging key cannot write over
- * production.
- */
 @Component
 class PageBucketAccessCallback(
     private val pagesService: PagesService,

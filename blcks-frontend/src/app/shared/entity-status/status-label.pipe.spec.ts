@@ -43,8 +43,6 @@ describe('StatusLabelPipe / HealthLabelPipe', () => {
     expect(pipe.transform('something-new')).toBe('something-new');
   });
 
-  // Why the pipes are impure: a pure pipe memoizes on its argument, so a value that
-  // does not change across a locale switch would keep its previous translation.
   it('re-renders a value that did not change when the locale does', async () => {
     const fixture = TestBed.createComponent(LabelHost);
     fixture.detectChanges();

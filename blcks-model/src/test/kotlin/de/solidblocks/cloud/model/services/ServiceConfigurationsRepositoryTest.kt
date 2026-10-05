@@ -66,7 +66,6 @@ class ServiceConfigurationsRepositoryTest
             repository.write(service, 1, mapOf("a" to "1"))
             repository.write(service, 2, mapOf("a" to "2"))
 
-            // version 0 comes from the fixture service's creation
             repository.listVersions(service).map { it.version } shouldBe listOf(0, 1, 2)
             repository.listVersions(other).map { it.version } shouldBe listOf(0)
         }

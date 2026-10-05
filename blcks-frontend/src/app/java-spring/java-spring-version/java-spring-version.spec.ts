@@ -48,11 +48,6 @@ describe('JavaSpringVersion', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  /**
-   * Answers the page's three loads: the service at the version the route names - one read,
-   * which titles the page and feeds the view - the versions list, and the type's editor
-   * definition, which the view asks for only once the service is in.
-   */
   function flushCommon(harness: RouterTestingHarness, port: number, versions = VERSIONS): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
@@ -97,14 +92,12 @@ describe('JavaSpringVersion', () => {
     expect(panel?.textContent).toContain('Version');
     expect(panel?.querySelectorAll('.font-mono')[1].textContent).toContain('1');
     expect(panel?.textContent).toContain('Created');
-    // a stored version is written once, so it never carries an updated cell
     expect(panel?.textContent).not.toContain('Updated');
   });
 
   it('asks for the version in the route', async () => {
     await RouterTestingHarness.create('/services/java-spring/1/versions/1');
 
-    // the title load is unscoped, the view's is pinned to the version
     const scoped = httpTesting.match(
       (req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'),
     );
@@ -117,7 +110,6 @@ describe('JavaSpringVersion', () => {
     flushCommon(harness, 9090);
     harness.detectChanges();
 
-    // version 2 is the newest, which the service's own view renders
     expect(actionHrefs(harness.fixture.nativeElement as HTMLElement)).toEqual([
       '/services/java-spring/1/versions/0',
       '/services/java-spring/1',
@@ -154,8 +146,6 @@ describe('JavaSpringVersion', () => {
   it('redirects to the service when the newest version is asked for', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/2');
 
-    // only the versions list decides this, so the service and the editor definition are
-    // whatever the page had already asked for
     httpTesting
       .match((req) => req.method === 'GET' && req.url.endsWith('/java-spring/1'))
       .forEach((req) => req.flush({ id: '1', name: 'my-api', type: 'java-spring', port: 9090 }));
@@ -165,12 +155,9 @@ describe('JavaSpringVersion', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    // the newest configuration has one page, and it is the one with the summary panel
     expect(TestBed.inject(Router).url).toBe('/services/java-spring/1/configuration');
   });
 
-  // a history that could not be read says nothing about whether this version exists; calling
-  // it "does not exist" sends the reader looking for a version that is very likely there
   it('says the history could not be read rather than that the version is gone', async () => {
     const harness = await RouterTestingHarness.create('/services/java-spring/1/versions/1');
 

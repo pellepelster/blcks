@@ -85,7 +85,6 @@ class CycloneDxParserTest {
         accountsservice.publisher shouldBe "Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>"
         accountsservice.cpe.shouldNotBeNull().value shouldStartWith "cpe:2.3:a:accountsservice:accountsservice:"
 
-        // This scan read a dpkg directory, thus Syft wrote CPE names and no package URLs.
         accountsservice.purl shouldBe null
     }
 
@@ -131,7 +130,6 @@ class CycloneDxParserTest {
         first.ref shouldBe BomRef("0015bfec5ae4c4ad")
         first.dependsOn.size shouldBe 6
 
-        // Every identifier of a dependency entry points at a component of this BOM.
         bom.dependenciesOf(first.ref).size shouldBe first.dependsOn.size
     }
 

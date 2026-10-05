@@ -28,10 +28,6 @@ class KeycloakManager(
             }
         }
 
-    /**
-     * Refuses a taken tenant name. The name is part of every host name of the tenant and so is
-     * public, which is why an anonymous caller may learn that it is taken.
-     */
     fun validateNameAvailability(name: String): List<ErrorMessage> =
         buildList {
             if (findGroupId(name) != null) {
@@ -39,10 +35,6 @@ class KeycloakManager(
             }
         }
 
-    /**
-     * Refuses a taken email. Only for authenticated callers: an anonymous caller must not learn
-     * which addresses have an account (see `RegistrationService.register`).
-     */
     fun validateEmailAvailability(email: String): List<ErrorMessage> =
         buildList {
             if (findUserId(email) != null) {
@@ -50,11 +42,6 @@ class KeycloakManager(
             }
         }
 
-    /**
-     * The user is created without a password and with an unverified email, so they complete
-     * [REQUIRED_ACTIONS] through the link [sendRegistrationEmail] sends before they can log in.
-     * The login identity is [email]; [name] is the display name.
-     */
     fun createUser(
         name: String,
         email: String,
@@ -69,10 +56,6 @@ class KeycloakManager(
             )
         } ?: throw UserAlreadyExistsException()
 
-    /**
-     * Creates a user that can log in immediately - email verified, permanent password, no required
-     * actions - for local test seeding. Idempotent: an existing user is returned unchanged.
-     */
     fun createActiveUser(
         name: String,
         email: String,
@@ -97,7 +80,6 @@ class KeycloakManager(
         } ?: findUserId(email)
             ?: throw IllegalStateException("Keycloak user exists but could not be looked up")
 
-    /** The common shape of a realm user; the caller sets what differs between the two flows. */
     private fun userRepresentation(
         name: String,
         email: String,
@@ -111,11 +93,6 @@ class KeycloakManager(
         this.attributes = attributes.mapValues { listOf(it.value) }
     }
 
-    /**
-     * The id Keycloak assigned to what [create] created, or null on `409 Conflict`, which both
-     * callers handle themselves. Any other non-created status throws, naming [what]. The message
-     * reaches the log, so [what] names the operation and never PII such as the email.
-     */
     private fun createdId(
         what: String,
         create: () -> Response,
@@ -136,13 +113,6 @@ class KeycloakManager(
             .firstOrNull()
             ?.id
 
-    /**
-     * The subject of the user registered under [email] while they still have to activate, and null
-     * when there is no such user or they have activated. The email is the login identity.
-     *
-     * This makes a resent registration email safe to offer to anyone: an address that is not
-     * waiting for the link is never sent one, so the endpoint cannot mail a stranger.
-     */
     fun findPendingActivation(email: String): String? =
         keycloak
             .realm(properties.realm)
@@ -173,11 +143,6 @@ class KeycloakManager(
             .firstOrNull { it.name == name }
             ?.id
 
-    /**
-     * Compensates a registration that failed after the Keycloak objects were created. The database
-     * side rolls back, so without this the email and name would stay taken. Cleanup errors are
-     * logged, not thrown, so the original failure still reaches the caller.
-     */
     fun deleteUserAndGroup(
         userId: String,
         groupId: String?,
@@ -200,11 +165,6 @@ class KeycloakManager(
         }
     }
 
-    /**
-     * Idempotent. Failures are logged rather than thrown and every step is attempted, so a partial
-     * outage removes what it can. Returns whether nothing of the group is left behind, which the
-     * wipe checks before it deletes the rows a retry would need.
-     */
     fun deleteGroupWithMembers(name: String): Boolean {
         val groupId = findGroupId(name)
         if (groupId == null) {
@@ -222,7 +182,6 @@ class KeycloakManager(
                     .flatten()
                     .toList()
             }.getOrElse {
-                // members that cannot even be listed cannot be reported as deleted
                 log.warn(it) { "failed to list members of Keycloak group '$name'" }
                 complete = false
                 emptyList()
@@ -261,7 +220,6 @@ class KeycloakManager(
             .joinGroup(groupId)
     }
 
-    /** After completing [REQUIRED_ACTIONS] the user is redirected to the app via the configured client. */
     fun sendRegistrationEmail(userId: String) {
         keycloak.realm(properties.realm).users().get(userId).executeActionsEmail(
             properties.clientId,
@@ -270,15 +228,6 @@ class KeycloakManager(
         )
     }
 
-    /**
-     * Tells the user registered under [email] that a registration for their address came in, and
-     * answers false when there is no such user.
-     *
-     * A user still waiting to activate gets the activation email again. An activated user gets a
-     * link that only sets a new password; the email theme tells from the missing `VERIFY_EMAIL`
-     * that the account exists already. This link is what the public reset of a password on the
-     * login page sends too, so it gives a caller nothing new.
-     */
     fun sendAccountExistsEmail(email: String): Boolean {
         val user =
             keycloak
@@ -303,10 +252,6 @@ class KeycloakManager(
 
     override val stage = TenantDeletionStages.KEYCLOAK
 
-    /**
-     * Removes the tenant's group and its members. Answers 1 when there was a group to remove, so a
-     * run that found none reports nothing to do; [isDeleted] is what says the step is through.
-     */
     override fun requestDeletion(tenant: TenantDeletionTarget): Int {
         if (findGroupId(tenant.name.name) == null) {
             return 0
@@ -316,13 +261,11 @@ class KeycloakManager(
         return 1
     }
 
-    /** Whether no group of the tenant is left, members included: the group goes last. */
     override fun isDeleted(tenant: TenantDeletionTarget) = findGroupId(tenant.name.name) == null
 
     companion object {
         private val REQUIRED_ACTIONS = listOf("UPDATE_PASSWORD", "VERIFY_EMAIL")
 
-        /** Without `VERIFY_EMAIL`, which is how the email theme tells this email from the activation. */
         private val ACCOUNT_EXISTS_ACTIONS = listOf("UPDATE_PASSWORD")
         private val EMAIL_PATTERN = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
         private const val MEMBER_PAGE_SIZE = 100

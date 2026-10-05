@@ -18,13 +18,6 @@ import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.UUID
 
-/**
- * Runs one takeout: asks the service's manager to write the archive, then records where it landed.
- *
- * A status job rather than a sweeper, so
- * [de.solidblocks.cloud.backend.status.EntityStatusService] writes the activity log entry on a
- * status change and the job stops once the takeout is no longer pending.
- */
 @Component
 class TakeoutJob(
     applicationContext: ApplicationContext,
@@ -37,7 +30,6 @@ class TakeoutJob(
         takeouts,
         TakeoutJob::class,
         TakeoutStatus.failed,
-        // a takeout is exported once; finished and failed are terminal
         TakeoutStatus.PENDING,
     ) {
     override fun entityStatus(
@@ -45,8 +37,6 @@ class TakeoutJob(
         currentStatus: TakeoutStatus?,
         jobData: JobDataMap,
     ): TakeoutStatus {
-        // claim it: the row only leaves `created` once, so a second runner finds nothing
-        // to do even if it got past the lock
         if (!takeouts.markRunning(entity.id)) {
             logger.info { "${entity.logText()} is no longer waiting to run" }
             return TakeoutStatus.finished
@@ -63,8 +53,6 @@ class TakeoutJob(
         val path = takeoutBlobPath(entity)
 
         return try {
-            // the archive streams straight into the blob store, digested on its way through:
-            // nothing is written twice, and a manager that throws leaves no blob to clean up
             val digest = MessageDigest.getInstance("SHA-256")
             val info =
                 storage.write(path) { target ->
@@ -94,16 +82,10 @@ class TakeoutJob(
 
     private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
-    /**
-     * Exporting a service that is broken or still settling would archive a half-state, so the job
-     * waits for it. This gates on the service's condition; [lockName] keeps two exports apart.
-     */
     override fun parentEntity(entity: TakeoutEntity): ParentStatusReference<*> = entity.service.asStatusParent()
 
-    /** Per service, not per takeout: one export of a service's data at a time. */
     override fun lockName(entity: TakeoutEntity) = "takeout-${entity.service.id.uuid}"
 
-    /** Nothing left to do once the takeout reached a terminal state. */
     override fun onStatusChange(
         entity: TakeoutEntity,
         oldStatus: TakeoutStatus?,

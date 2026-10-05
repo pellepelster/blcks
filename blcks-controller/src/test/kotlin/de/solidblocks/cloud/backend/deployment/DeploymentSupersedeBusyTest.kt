@@ -16,10 +16,6 @@ import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
-/**
- * What happens to a supersede when the old deployment's jobs refuse to die. The job manager is
- * mocked so the drain's answer can be dictated; the drain itself is covered in JobManagerTest.
- */
 @BackendServiceTest
 class DeploymentSupersedeBusyTest
     @Autowired
@@ -37,17 +33,14 @@ class DeploymentSupersedeBusyTest
                 servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
 
             val first = deploymentService.create(service.id, fixture.environment.id, version = 0, adminPermissions())
-            // an environment refuses the version it already runs, so the supersede is of a newer one
             servicesRepository.update(service.id, mapOf("image" to "nginx:1.27"), adminPermissions())
 
-            // the run of the first deployment refuses to stop within the drain
             `when`(jobManager.stopAndDeleteAllJobsForEntity(anyArg<DeploymentEntity>(), anyArg())).thenReturn(false)
 
             shouldThrow<DeploymentBusyException> {
                 deploymentService.create(service.id, fixture.environment.id, version = 1, adminPermissions())
             }
 
-            // rolled back: the first deployment is still the active one, nothing superseded it
             val active = deploymentService.listActive(service.id, adminPermissions()).single()
             active.id shouldBe first.id
             active.supersededBy shouldBe null
@@ -60,7 +53,6 @@ class DeploymentSupersedeBusyTest
                 servicesRepository.create(fixture.resourceGroup.id, randomName("service"), "pages", adminPermissions())
 
             val first = deploymentService.create(service.id, fixture.environment.id, version = 0, adminPermissions())
-            // an environment refuses the version it already runs, so the supersede is of a newer one
             servicesRepository.update(service.id, mapOf("image" to "nginx:1.27"), adminPermissions())
 
             `when`(jobManager.stopAndDeleteAllJobsForEntity(anyArg<DeploymentEntity>(), anyArg())).thenReturn(true)

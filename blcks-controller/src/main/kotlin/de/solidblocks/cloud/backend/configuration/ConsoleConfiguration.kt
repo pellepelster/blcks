@@ -7,19 +7,8 @@ import org.springframework.web.servlet.config.annotation.ViewControllerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import org.springframework.web.servlet.resource.PathResourceResolver
 
-/**
- * Serves the console at `/console`: the Angular frontend the controller build bakes into the jar
- * under `static/console`. Browsers reach it through caddy at `console.<root domain>`, which
- * prefixes the path, because the app is built against the host root.
- *
- * A path without a matching file falls back to `index.html`, so the Angular router owns it. A jar
- * built without the console answers 404.
- */
 @Configuration
 class ConsoleConfiguration : WebMvcConfigurer {
-    // the console's entry points ("/console" and the "/console/" caddy produces
-    // for the host root) carry no file name, so they are forwarded to the index
-    // instead of relying on the resource handler's pattern matching them
     override fun addViewControllers(registry: ViewControllerRegistry) {
         registry.addViewController("/console").setViewName("forward:/console/index.html")
         registry.addViewController("/console/").setViewName("forward:/console/index.html")

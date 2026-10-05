@@ -16,11 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataIntegrityViolationException
 
-/**
- * The placement of a pair: which servers it runs on, and what part each plays. These tests are
- * about the rules the schema holds: a pair fills a slot once, a server fills one slot, and the
- * slots survive a deployment, which reads them and never writes them.
- */
 @SpringBootTest(classes = [ModelTestConfiguration::class])
 @ExtendWith(ModelTestbedExtension::class)
 class ServiceEnvironmentServersRepositoryTest
@@ -40,7 +35,6 @@ class ServiceEnvironmentServersRepositoryTest
             slots.single().index shouldBe 0
         }
 
-        /** The pair holds several machines, each one named by the part it plays. */
         @Test
         fun `a pair holds a slot for every machine it runs on`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -59,7 +53,6 @@ class ServiceEnvironmentServersRepositoryTest
             slots.map { it.role } shouldBe listOf(ServiceEnvironmentServersRepository.DEFAULT_ROLE, "replica")
         }
 
-        /** Counted from 0 within the role, so two machines of one part are told apart. */
         @Test
         fun `a role holds one machine for each index`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -76,7 +69,6 @@ class ServiceEnvironmentServersRepositoryTest
             repository.list(fixture.serviceEnvironment.id).map { it.index } shouldBe listOf(0, 1)
         }
 
-        /** Two machines cannot play the same part of the same service. */
         @Test
         fun `a pair cannot fill one slot twice`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -93,7 +85,6 @@ class ServiceEnvironmentServersRepositoryTest
             }
         }
 
-        /** What keeps a machine from holding two services. */
         @Test
         fun `a machine cannot fill a slot of two pairs`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -104,7 +95,6 @@ class ServiceEnvironmentServersRepositoryTest
             }
         }
 
-        /** What turns a machine-side caller back into the scope its wireguard identity is kept under. */
         @Test
         fun `getByServer resolves a machine back to its slot`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -114,7 +104,6 @@ class ServiceEnvironmentServersRepositoryTest
             slot.serviceEnvironment shouldBe fixture.serviceEnvironment.id
         }
 
-        /** A machine an environment owns rather than a deployment fills no slot and has no identity. */
         @Test
         fun `getByServer is null for a machine that fills no slot`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
@@ -122,10 +111,6 @@ class ServiceEnvironmentServersRepositoryTest
             repository.getByServer(fixture.server.id).shouldBeNull()
         }
 
-        /**
-         * An undeploy destroys the machine and leaves the slot behind, so the pair is not placed
-         * on it and the next deployment brings one.
-         */
         @Test
         fun `a slot whose machine was destroyed is vacant`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -140,10 +125,6 @@ class ServiceEnvironmentServersRepositoryTest
                 .shouldBeNull()
         }
 
-        /**
-         * The slot keeps its id, and with it the wireguard identity the connect devices of the pair
-         * are told to expect.
-         */
         @Test
         fun `the machine of the next deployment takes a vacant slot over`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -166,7 +147,6 @@ class ServiceEnvironmentServersRepositoryTest
             slots.single().vacant shouldBe false
         }
 
-        /** A machine that is still there holds its slot: a service stays on the servers it has. */
         @Test
         fun `a slot whose machine is still there cannot be taken over`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -183,7 +163,6 @@ class ServiceEnvironmentServersRepositoryTest
             }
         }
 
-        /** Destroys the machine the way the reconcile loop records it. */
         private fun destroy(
             modelTestbed: ModelTestbed,
             server: ServerId,

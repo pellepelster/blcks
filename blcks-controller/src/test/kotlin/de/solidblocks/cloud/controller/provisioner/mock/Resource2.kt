@@ -3,7 +3,6 @@ package de.solidblocks.cloud.controller.provisioner.mock
 import de.solidblocks.cloud.api.resources.BaseInfrastructureResource
 import de.solidblocks.cloud.api.resources.BaseResource
 
-// Entry names read as prose in the test names, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class DiffBehaviour {
     error_on_diff,
@@ -16,7 +15,6 @@ enum class DiffBehaviour {
     up_to_date_or_missing,
 }
 
-// Entry names read as prose in the test names, so they keep their lowercase casing.
 @Suppress("ktlint:standard:enum-entry-name-case")
 enum class ApplyBehaviour {
     succeed,

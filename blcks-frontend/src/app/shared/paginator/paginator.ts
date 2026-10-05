@@ -2,13 +2,8 @@ import { Component, computed, inject, input, output } from '@angular/core';
 
 import { Translations } from '../../i18n';
 
-/** How many numbered page buttons are shown at most, windowed around the current page. */
 const WINDOW_SIZE = 5;
 
-/**
- * Bootstrap pagination control for 0-based, offset-paged lists. Always visible;
- * on a single page it renders with Previous/Next disabled and page 1 active.
- */
 @Component({
   selector: 'blcks-paginator',
   templateUrl: './paginator.html',

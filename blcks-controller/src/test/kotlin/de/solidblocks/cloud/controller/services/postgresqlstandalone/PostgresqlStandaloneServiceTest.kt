@@ -32,11 +32,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
-/**
- * What a postgresql-standalone service is on create, and what stays that way: the version is chosen
- * once. The passwords are not part of it, because they belong to the service in one environment and
- * are minted by the deployment that puts it there.
- */
 @BackendServiceTest
 @DisableJobs
 class PostgresqlStandaloneServiceTest
@@ -50,10 +45,6 @@ class PostgresqlStandaloneServiceTest
         private val serviceEnvironmentsRepository: ServiceEnvironmentsRepository,
         private val secretService: SecretService,
     ) {
-        /**
-         * What the pair holds now, which is what minting is about. A reader of a deployment asks
-         * the manager for the generation that deployment was made with; these tests read the pair.
-         */
         private fun password(pair: ServiceEnvironmentEntity) = secretService.get(SecretType.ServicePostgresqlSuperuserPassword, pair.id)
 
         private fun rolePassword(
@@ -72,10 +63,6 @@ class PostgresqlStandaloneServiceTest
             configuration: Map<String, Any> = emptyMap(),
         ) = serviceService.create(tenant.id, PostgresqlStandaloneService.TYPE, randomName("db"), configuration, tenant.permissions)
 
-        /**
-         * The service in one environment, with the passwords its deployment mints. The hook is
-         * called directly, because the minting is under test and not what else a deployment does.
-         */
         private fun deploy(
             tenant: TenantEntity,
             service: ServiceEntity,
@@ -177,10 +164,6 @@ class PostgresqlStandaloneServiceTest
             )
         }
 
-        /**
-         * The lock holds whichever way a caller came in: the typed endpoint carries no version and
-         * the editor renders it readonly, but an update merges what is posted over the document.
-         */
         @Test
         fun `an update changing the version is refused`() {
             val tenant = provisionTenant()
@@ -192,7 +175,6 @@ class PostgresqlStandaloneServiceTest
                 }.errors
 
             errors.map { it.code } shouldBe listOf(ErrorCodes.IMMUTABLE)
-            // and nothing was written: the stored version is still the one it was created with
             serviceService.getConfiguration(service.id, tenant.permissions)!![PostgresqlStandaloneServiceConfig.VERSION] shouldBe "17"
         }
 
@@ -206,7 +188,6 @@ class PostgresqlStandaloneServiceTest
                 .shouldNotBeNull()
         }
 
-        /** A service that runs nowhere has no cluster, so there is no password to hold either. */
         @Test
         fun `a created service has no superuser password until it is deployed`() {
             val tenant = provisionTenant()
@@ -235,10 +216,6 @@ class PostgresqlStandaloneServiceTest
             (first == second) shouldBe false
         }
 
-        /**
-         * The point of scoping the passwords to the pair: two environments of one service are two
-         * clusters, and a credential handed out for one must not open the other.
-         */
         @Test
         fun `two environments of one service get passwords of their own`() {
             val tenant = provisionTenant()
@@ -257,7 +234,6 @@ class PostgresqlStandaloneServiceTest
                 rolePassword(other, "orders").shouldNotBeNull()
         }
 
-        /** A redeployment finds the password its clients already hold rather than minting a new one. */
         @Test
         fun `a second deployment of a pair leaves its passwords alone`() {
             val tenant = provisionTenant()
@@ -274,10 +250,6 @@ class PostgresqlStandaloneServiceTest
             rolePassword(serviceEnvironment, "orders") shouldBe role
         }
 
-        /**
-         * What the type declares is what a deployment mints, pins and rotates, so the list names
-         * every password the instance runs with: the superuser's, and one per login role.
-         */
         @Test
         fun `secrets names the superuser password and one per role`() {
             val tenant = provisionTenant()
@@ -321,7 +293,6 @@ class PostgresqlStandaloneServiceTest
             PostgresqlStandaloneServiceConfig.from(configuration).databases.map { it.name } shouldBe listOf("orders")
         }
 
-        /** The database's own role, which owns it, and the user that was given a grant on it. */
         @Test
         fun `every role the configuration names gets a password of its own`() {
             val tenant = provisionTenant()
@@ -338,10 +309,6 @@ class PostgresqlStandaloneServiceTest
             (owner == reporting) shouldBe false
         }
 
-        /**
-         * A password is what a client already holds, so the deployment that rolls out an added
-         * database must not mint a new one for the role that was already there.
-         */
         @Test
         fun `a deployment leaves the password of a role it already knows alone`() {
             val tenant = provisionTenant()
@@ -358,7 +325,6 @@ class PostgresqlStandaloneServiceTest
             rolePassword(serviceEnvironment, "invoices").shouldNotBeNull()
         }
 
-        /** One role with a grant on each, which is what a cluster-wide role can be. */
         @Test
         fun `the same user under two databases is accepted`() {
             val tenant = provisionTenant()
@@ -380,7 +346,6 @@ class PostgresqlStandaloneServiceTest
                 .flatMap { it.users }
                 .map { it.name } shouldBe
                 listOf("reporting", "reporting")
-            // and it is one role, so it has one password
             rolePassword(deploy(tenant, service), "reporting").shouldNotBeNull()
         }
 
@@ -418,10 +383,6 @@ class PostgresqlStandaloneServiceTest
             errors.map { it.code } shouldBe listOf(ErrorCodes.DUPLICATE_VALUE)
         }
 
-        /**
-         * The admin user comes with the database, so its password is minted with the rest - it is
-         * what a link hands over, and a link that resolved to nothing would fail the apply.
-         */
         @Test
         fun `a database is given an admin user with a password of its own`() {
             val tenant = provisionTenant()
@@ -437,7 +398,6 @@ class PostgresqlStandaloneServiceTest
             (owner == admin) shouldBe false
         }
 
-        /** The name is taken by the database's own admin user, so nothing else may claim it. */
         @Test
         fun `a user named after a database's admin user is refused`() {
             val tenant = provisionTenant()
@@ -481,7 +441,6 @@ class PostgresqlStandaloneServiceTest
             errors.map { it.code } shouldBe listOf(ErrorCodes.REJECTED)
         }
 
-        /** Every other name in blcks carries dashes, so a database named after one may too. */
         @Test
         fun `a database name with a dash is accepted`() {
             val tenant = provisionTenant()
@@ -547,7 +506,6 @@ class PostgresqlStandaloneServiceTest
             errors.single().field shouldBe PostgresqlStandaloneServiceConfig.DATABASES
         }
 
-        /** A configuration holding the named databases, none of them with users. */
         private fun databases(vararg names: String) = databases(*names.map { database(it) }.toTypedArray())
 
         private fun databases(vararg databases: Map<String, Any>) = mapOf(PostgresqlStandaloneServiceConfig.DATABASES to databases.toList())

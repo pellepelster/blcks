@@ -16,11 +16,6 @@ import { LOGIN_I18N } from '@keycloakify/angular/login/tokens/i18n';
 import { KC_LOGIN_CONTEXT } from '@keycloakify/angular/login/tokens/kc-context';
 import type { ClassKey } from 'keycloakify/login/lib/kcClsx';
 
-/**
- * Bootstrap-styled override of the `error.ftl` page - shown for expired or invalid
- * login-actions links: the error summary, and always a way forward - back to the client when
- * Keycloak knows one with a base URL, or else a link to the login.
- */
 @Component({
     selector: 'kc-error',
     templateUrl: 'error.component.html',

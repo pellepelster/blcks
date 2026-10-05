@@ -108,7 +108,6 @@ class CaddyProxyManagerTest {
 
     private fun routes(pages: List<Page>) = server(manager.config(pages))
 
-    /** The idp route that proxies to keycloak; the one that refuses the admin paths matches on a path. */
     private fun idpProxyRoute() =
         routes(emptyList()).routes.single {
             it.match?.single()?.host == listOf("idp.example.com") && it.match?.single()?.path == null
@@ -119,7 +118,6 @@ class CaddyProxyManagerTest {
             it.match?.single()?.host == listOf("idp.example.com") && it.match?.single()?.path != null
         }
 
-    /** The api route that proxies to the controller; the one that lands the bare host matches on a path. */
     private fun apiProxyRoute() =
         routes(emptyList()).routes.single {
             it.match?.single()?.host == listOf("api.example.com") && it.match?.single()?.path == null
@@ -162,15 +160,8 @@ class CaddyProxyManagerTest {
             .servers["blcks"]
             .shouldNotBeNull()
 
-    /** The host routes, i.e. everything but the leading http to https redirect. */
     private fun hostRoutes(pages: List<Page>) = routes(pages).routes.drop(1)
 
-    /**
-     * The platform's own host routes, which the page routes come after: the landing of the bare
-     * api host, the api proxy, the s3 host, the refusal of keycloak's admin surface, the idp
-     * proxy, the console, the static host and the root domain. A route added there moves the page
-     * routes, so the offset is written once here.
-     */
     private val platformRouteCount = 8
 
     @Test
@@ -188,11 +179,6 @@ class CaddyProxyManagerTest {
         proxy.upstreams.single().dial shouldBe "keycloak.example.internal:8081"
     }
 
-    /**
-     * The admin console and the master realm are refused rather than proxied: whoever holds the
-     * admin password would otherwise administer every realm from anywhere. The config stack
-     * reaches them through an ssh tunnel instead.
-     */
     @Test
     fun `the keycloak admin surface is refused on the idp host`() {
         val route = idpAdminRoute()
@@ -200,15 +186,12 @@ class CaddyProxyManagerTest {
         route.match!!.single().path shouldBe
             listOf("/admin", "/admin/*", "/realms/master", "/realms/master/*")
 
-        // an error rather than a response, so the themed forbidden page answers it
         val error = route.handle.filterIsInstance<CaddyError>().single()
         error.statusCode shouldBe CaddyProxyManager.FORBIDDEN
 
-        // nothing may reach the proxy behind it
         route.terminal shouldBe true
     }
 
-    /** The refusal has to be matched before the route that would proxy the same request. */
     @Test
     fun `the admin refusal comes before the idp proxy route`() {
         val routes = routes(emptyList()).routes
@@ -216,10 +199,6 @@ class CaddyProxyManagerTest {
         routes.indexOf(idpAdminRoute()) shouldBeLessThan routes.indexOf(idpProxyRoute())
     }
 
-    /**
-     * Only the master realm is refused. The console and the cli log in through the blcks realm,
-     * and the api validates its bearer tokens against that realm's jwks.
-     */
     @Test
     fun `the realm the platform serves is not refused`() {
         val paths = idpAdminRoute().match!!.single().path!!
@@ -269,8 +248,6 @@ class CaddyProxyManagerTest {
 
     @Test
     fun `a request arriving over http is redirected to the same address over https`() {
-        // the redirect has to come before the host routes, or they would answer the
-        // request over http themselves
         val route = routes(emptyList()).routes.first()
 
         route.match
@@ -280,7 +257,6 @@ class CaddyProxyManagerTest {
         route.terminal shouldBe true
 
         val response = route.handle.single().shouldBeInstanceOf<CaddyStaticResponse>()
-        // 308 keeps method and body, so a redirected upload is not turned into a GET
         response.statusCode shouldBe 308
         response.headers
             .shouldNotBeNull()
@@ -330,11 +306,8 @@ class CaddyProxyManagerTest {
     fun `only the keycloak route probes a health endpoint`() {
         val server = routes(emptyList())
 
-        // the application pushes this config, so its own routes carry no probe;
-        // dial failures still route into the maintenance error page
         val controllerHosts = listOf("api.example.com", "s3.example.com", "console.example.com")
         controllerHosts.forEach { host ->
-            // the proxying route of each host: the landing of the bare api host matches on a path
             val route =
                 server.routes.single {
                     it.match?.single()?.host == listOf(host) && it.match?.single()?.path == null
@@ -367,7 +340,6 @@ class CaddyProxyManagerTest {
         .routes
         .single { it.match?.singleOrNull()?.expression == expression }
 
-    /** A missing file and a refused path answer with a themed page, not an empty body. */
     @Test
     fun `a 404 and a 403 serve their themed pages with their own status`() {
         val server = routes(emptyList())
@@ -405,7 +377,6 @@ class CaddyProxyManagerTest {
     @Test
     fun `a page is served under its name, tenant and root domain from its own data directory`() {
         manager.pageHost("acme", "blog") shouldBe "blog.acme.example.com"
-        // the host is named, the directory is keyed by resource ids
         manager.pageRoot(
             TenantResourceId("tenant-1"),
             EnvironmentResourceId("environment-1"),
@@ -422,8 +393,6 @@ class CaddyProxyManagerTest {
         val route = apiProxyRoute()
         route.terminal shouldBe true
 
-        // no path matcher: every path reaches the controller, the openapi spec at /api-docs and
-        // the swagger ui that renders it included
         route.match
             .shouldNotBeNull()
             .single()
@@ -438,7 +407,6 @@ class CaddyProxyManagerTest {
         val route = apiRootRoute()
         route.terminal shouldBe true
 
-        // only the root, so nothing below it is redirected away from the controller
         route.match
             .shouldNotBeNull()
             .single()
@@ -446,7 +414,6 @@ class CaddyProxyManagerTest {
 
         val response = route.handle.filterIsInstance<CaddyStaticResponse>().single()
         response.headers?.get("Location") shouldBe listOf("https://api.example.com/swagger-ui.html")
-        // temporary, so it can be taken back without waiting out browser caches
         response.statusCode shouldBe 302
     }
 
@@ -455,7 +422,6 @@ class CaddyProxyManagerTest {
         val apiRoutes =
             hostRoutes(emptyList()).takeWhile { it.match?.single()?.host == listOf("api.example.com") }
 
-        // both are terminal, so the one matching the root has to come first to be reached at all
         apiRoutes.map { it.match?.single()?.path } shouldBe listOf(listOf("/"), null)
     }
 
@@ -469,7 +435,6 @@ class CaddyProxyManagerTest {
             .host shouldBe listOf("s3.example.com")
         route.terminal shouldBe true
 
-        // clients address buckets at the root of the s3 host; the path is prefixed on the way in
         val rewrite = route.handle.filterIsInstance<CaddyRewrite>().single()
         rewrite.uri shouldBe "/s3{http.request.uri}"
 
@@ -480,8 +445,6 @@ class CaddyProxyManagerTest {
     @Test
     fun `the s3 endpoint is the s3 host under the scheme it is served with`() {
         manager.s3Host shouldBe "s3.example.com"
-        // a signed upload is not replayed against a redirect, so the endpoint handed
-        // to clients has to be the address that answers it
         manager.s3Endpoint shouldBe "https://s3.example.com"
         manager(sslDisable = true).s3Endpoint shouldBe "http://s3.example.com"
     }
@@ -496,7 +459,6 @@ class CaddyProxyManagerTest {
             }
         route.terminal shouldBe true
 
-        // browsers address the console at the root of this host; the path is prefixed on the way in
         val rewrite = route.handle.filterIsInstance<CaddyRewrite>().single()
         rewrite.uri shouldBe "/console{http.request.uri}"
 
@@ -516,10 +478,7 @@ class CaddyProxyManagerTest {
 
         val fileServer = route.handle.filterIsInstance<CaddyFileServer>().single()
         fileServer.root shouldBe "/srv/static"
-        // files only: an empty list is not caddy's default (index.html, index.txt), so a
-        // directory is answered with a 404 rather than with an index document
         fileServer.indexNames shouldBe emptyList()
-        // nothing rewrites the request, and no `browse` handler lists the directory
         route.handle.filterIsInstance<CaddyRewrite>().shouldHaveSize(0)
     }
 
@@ -531,11 +490,9 @@ class CaddyProxyManagerTest {
 
         val response = route.handle.filterIsInstance<CaddyStaticResponse>().single()
         response.headers?.get("Location") shouldBe listOf("https://console.example.com")
-        // temporary, so a landing page put here later is not fighting browser caches
         response.statusCode shouldBe 302
     }
 
-    /** The headers a route sets, as name to value; a route sets each name once. */
     private fun responseHeaders(route: CaddyRoute) =
         route.handle
             .filterIsInstance<CaddyHeaders>()
@@ -559,15 +516,11 @@ class CaddyProxyManagerTest {
 
     @Test
     fun `the transport declaration asks for no preloading`() {
-        // a preloaded root domain is hard to take back, and it covers names this platform
-        // does not serve
         responseHeaders(apiProxyRoute())["Strict-Transport-Security"].shouldNotBeNull() shouldNotContain "preload"
     }
 
     @Test
     fun `ssl disabled sends no transport declaration`() {
-        // there is no https to point a browser at, and a browser ignores the header on a plain
-        // http response anyway
         val manager = manager(sslDisable = true)
 
         server(manager.config(emptyList())).routes.forEach { route ->
@@ -587,7 +540,6 @@ class CaddyProxyManagerTest {
 
     @Test
     fun `the api host sends no content security policy`() {
-        // the swagger ui the bare host lands on needs its own inline script and style
         responseHeaders(apiProxyRoute()) shouldNotContainKey "Content-Security-Policy"
         responseHeaders(apiRootRoute()) shouldNotContainKey "Content-Security-Policy"
     }
@@ -605,8 +557,6 @@ class CaddyProxyManagerTest {
 
     @Test
     fun `the idp host gets the transport declaration and nothing else`() {
-        // keycloak sends the other headers itself and means them: its `no-referrer` keeps an
-        // authorization code out of the referrer, and its policy is a setting of the realm
         listOf(idpProxyRoute(), idpAdminRoute()).forEach { route ->
             responseHeaders(route).keys shouldBe setOf("Strict-Transport-Security")
         }
@@ -614,8 +564,6 @@ class CaddyProxyManagerTest {
 
     @Test
     fun `the console is framed by itself alone`() {
-        // keycloak-js checks the session by loading the console's own silent-check-sso.html in a
-        // hidden iframe, which `DENY` and `frame-ancestors 'none'` refuse as well
         val headers = responseHeaders(hostRoute("console.example.com"))
 
         headers["X-Frame-Options"] shouldBe "SAMEORIGIN"
@@ -628,13 +576,11 @@ class CaddyProxyManagerTest {
 
         policy shouldContain
             "connect-src 'self' https://api.example.com https://idp.example.com https://static.example.com"
-        // the third party cookie probe of keycloak-js is an iframe on the realm
         policy shouldContain "frame-src 'self' https://idp.example.com"
         policy shouldContain "form-action 'self' https://idp.example.com"
         policy shouldContain "default-src 'self'"
         policy shouldContain "object-src 'none'"
         policy shouldContain "script-src 'self'"
-        // angular writes the styles of a component into the document as it renders it
         policy shouldContain "style-src 'self' 'unsafe-inline'"
     }
 
@@ -643,11 +589,9 @@ class CaddyProxyManagerTest {
         val policy = responseHeaders(hostRoute("console.example.com"))["Content-Security-Policy"].shouldNotBeNull()
 
         policy shouldContain "script-src 'self' https://*.tawk.to"
-        // the widget talks to a numbered host over a websocket
         policy shouldContain "wss://*.tawk.to"
         policy shouldContain "frame-src 'self' https://idp.example.com https://*.tawk.to"
         policy shouldContain "media-src 'self' https://*.tawk.to"
-        // the chat adds sources, never 'unsafe-inline' or 'unsafe-eval' for scripts
         policy.split("; ").first { it.startsWith("script-src") } shouldNotContain "unsafe"
     }
 
@@ -658,7 +602,6 @@ class CaddyProxyManagerTest {
                 hostRoute("console.example.com", manager(sslDisable = true)),
             )["Content-Security-Policy"].shouldNotBeNull()
 
-        // the local stack serves plain http, where an https source matches nothing
         policy shouldContain
             "connect-src 'self' http://api.example.com http://idp.example.com http://static.example.com"
     }
@@ -671,7 +614,6 @@ class CaddyProxyManagerTest {
 
     @Test
     fun `a page of a tenant gets no headers of the platform`() {
-        // the content is the tenant's, and a custom domain of theirs can be moved away
         val pageRoutes =
             hostRoutes(
                 listOf(
@@ -701,8 +643,6 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        // the api landing, api, s3, idp admin refusal, idp, console, static and root domain
-        // routes plus one per page
         routes shouldHaveSize 11
 
         val pageRoutes = routes.drop(platformRouteCount)
@@ -743,7 +683,6 @@ class CaddyProxyManagerTest {
                 ),
             )
 
-        // the page host and its domain for the default environment, the domain alone for staging
         val pageRoutes = routes.drop(platformRouteCount)
         pageRoutes.map {
             it.match!!
@@ -765,11 +704,6 @@ class CaddyProxyManagerTest {
             )
     }
 
-    /**
-     * DomainService refuses such a domain; this is the backstop for a row that predates the
-     * refusal. Without it the route would serve one tenant's content under another tenant's page
-     * host, or under a host of the platform.
-     */
     @Test
     fun `a domain below the root domain is never routed`() {
         val routes =
@@ -804,8 +738,6 @@ class CaddyProxyManagerTest {
         } shouldBe listOf("site.aaa-mallory.example.com", "mallory.org")
     }
 
-    // a domain is assigned before the first rollout: the host exists so its certificate is
-    // issued, and answers with the maintenance page until there is something to serve
     @Test
     fun `an environment without a deployment answers with the maintenance page`() {
         val routes =
@@ -871,7 +803,6 @@ class CaddyProxyManagerTest {
         fields.getValue("request>remote_ip").ipv4Cidr shouldBe 24
         fields.getValue("request>client_ip").ipv6Cidr shouldBe 56
 
-        // presigned s3 urls carry their credentials in the query string
         fields
             .getValue("request>uri")
             .actions
@@ -901,7 +832,6 @@ class CaddyProxyManagerTest {
                 CaddyLogAppend("tenant_resource_id", "tenant-1"),
                 CaddyLogAppend("service_resource_id", "service-1"),
             )
-        // the fields never reach the record unless they run before the response is written
         route.handle.first().shouldBeInstanceOf<CaddyLogAppend>()
     }
 
@@ -933,7 +863,6 @@ class CaddyProxyManagerTest {
         listOf(
             "api.example.com",
             "s3.example.com",
-            // both of them: the refusal of the admin surface is platform traffic too
             "idp.example.com",
             "console.example.com",
             "static.example.com",
@@ -1011,13 +940,6 @@ class CaddyProxyManagerTest {
         assignment = DomainAssignment(service.reference(), environment.reference()),
     )
 
-    /**
-     * pages() runs on every reconcile, so it reads the tenants, the environments, the pages, the
-     * domains and the deployments of the whole estate once each and indexes them, rather than
-     * reading per tenant and per page. The entries still come out per tenant, page and
-     * environment: the default environment always, another one once the page is deployed or a
-     * domain is assigned there, and one with neither not at all.
-     */
     @Test
     fun `pages reads the estate once and builds an entry per page and environment`() {
         val acme = TestEntities.TENANT
@@ -1062,11 +984,6 @@ class CaddyProxyManagerTest {
         verify(deploymentService, times(1)).listActive(anyArg())
     }
 
-    /**
-     * PagesService refuses to assign a pending domain; this is the backstop for a row assigned
-     * before verification existed. Nothing proves its tenant controls the name, so it gets no
-     * route and no certificate, and the environment it alone would have reached is not listed.
-     */
     @Test
     fun `pages leaves a pending domain out`() {
         val acme = TestEntities.TENANT

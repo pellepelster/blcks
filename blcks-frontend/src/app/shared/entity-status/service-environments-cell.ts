@@ -4,13 +4,10 @@ import { ServiceEnvironmentStatusResponse } from '../../api';
 import { Translations } from '../../i18n';
 import { healthTone, statusTone, StatusTone } from './status-tone';
 
-/** The health of a type that takes no readings; the backend reports it, see `reportedHealth`. */
 const NOT_CHECKED = 'not_checked';
 
-/** The status tone of nothing to do; it says nothing about the chip, see `TONE_COLORS`. */
 const QUIET_STATUS = 'ok';
 
-/** How bad a tone is, so a chip can take the worse of the two it carries. */
 const SEVERITY: Record<StatusTone, number> = {
   running: 0,
   stopped: 1,
@@ -19,7 +16,6 @@ const SEVERITY: Record<StatusTone, number> = {
   failed: 3,
 };
 
-/** One environment as the list draws it: its name, the tone of the chip, and what it stands for. */
 interface EnvironmentChip {
   key: string;
   name: string;
@@ -27,20 +23,6 @@ interface EnvironmentChip {
   title: string;
 }
 
-/**
- * The environments `<td>` of a service list row: one chip per environment the service runs in,
- * coloured by what the deployment there reports.
- *
- * It replaces the status and health columns, which showed the service entity's own pair, written
- * `ok` and `healthy` for every service (see `ServiceDiffJob` and `ServiceHealthCheckJob`), so a
- * broken service and one deployed nowhere read alike.
- *
- * A row has no space for the environment, version, status and health of every environment, so the
- * chip carries the worse of the two tones and its title says which values it stands for. The
- * service's own page lists them in full.
- *
- * An attribute selector, like the cells beside it, so bootstrap's cell rules reach the `<td>`.
- */
 @Component({
   selector: 'td[blcksServiceEnvironmentsCell]',
   template: `
@@ -62,9 +44,6 @@ export class ServiceEnvironmentsCell {
 
   protected readonly chips = computed<EnvironmentChip[]>(() =>
     this.environments().map((environment) => {
-      // A quiet status has nothing to weigh: the chip is the health's colour unless work is going
-      // on or failed. A type that takes no readings has no health to weigh either - counting it
-      // would paint every page grey for the wrong reason. With neither, grey is what is known.
       const status =
         environment.statusTone === QUIET_STATUS ? null : statusTone(environment.statusTone);
       const health = environment.health === NOT_CHECKED ? null : healthTone(environment.health);
@@ -86,7 +65,6 @@ export class ServiceEnvironmentsCell {
   );
 }
 
-/** The worse of the tones that are there; `stopped` when neither says anything. */
 function worseOf(...tones: (StatusTone | null)[]): StatusTone {
   const present = tones.filter((tone): tone is StatusTone => tone !== null);
   return present.reduce(

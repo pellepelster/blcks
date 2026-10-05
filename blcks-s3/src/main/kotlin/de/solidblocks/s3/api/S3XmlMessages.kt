@@ -12,10 +12,6 @@ import java.time.format.DateTimeFormatter
 
 const val S3_XMLNS = "http://s3.amazonaws.com/doc/2006-03-01/"
 
-/**
- * (De)serialization of the S3 XML wire format. Deliberately not registered as a Spring
- * `HttpMessageConverter` - that would change content negotiation for the whole application.
- */
 object S3Xml {
     private val mapper: XmlMapper =
         XmlMapper

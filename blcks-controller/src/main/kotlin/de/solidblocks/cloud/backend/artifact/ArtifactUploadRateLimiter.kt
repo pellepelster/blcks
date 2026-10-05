@@ -10,16 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Component
 import java.time.Duration
 
-/**
- * Limits how often one tenant may upload artifacts. One upload can be as large as the multipart
- * ceiling (512MB), so a tenant that loops uploads uses controller bandwidth and temp disk.
- *
- * Counted per tenant, for all services and artifact types together. Each attempt that passes the
- * service lookup counts, also an attempt that is refused later: the client sends the bytes all the
- * same.
- *
- * The key is the tenant id, which names a row and not a person (see `TakeoutRateLimiter`).
- */
 @Component
 class ArtifactUploadRateLimiter internal constructor(
     limit: RateLimit,
@@ -31,7 +21,6 @@ class ArtifactUploadRateLimiter internal constructor(
 
     private val limiter = RateLimiter(limit)
 
-    /** @throws RateLimitedException when the tenant has no uploads left in the window. */
     fun checkRequest(tenant: TenantId) {
         val decision = limiter.tryConsume(tenant.uuid.toString())
         if (decision !is RateLimitDecision.Refused) {
@@ -44,7 +33,6 @@ class ArtifactUploadRateLimiter internal constructor(
     }
 
     companion object {
-        /** Enough for a developer who deploys frequently. A loop of uploads stops after the burst. */
         val DEFAULT_LIMIT = RateLimit(capacity = 30, window = Duration.ofHours(1))
     }
 }

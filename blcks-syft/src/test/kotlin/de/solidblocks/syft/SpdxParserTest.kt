@@ -90,7 +90,6 @@ class SpdxParserTest {
         package1.name shouldBe "adw-gtk3"
         package1.originator shouldBe SpdxActor.Person("Michael Murphy", "michael@mmurphy.dev")
 
-        // Only a few packages of a dpkg scan name a person.
         document.packages.count { it.originator != null } shouldBe 172
     }
 
@@ -107,7 +106,6 @@ class SpdxParserTest {
         cpe.isFormattedString shouldBe true
         cpe.value shouldStartWith "cpe:2.3:a:accountsservice:accountsservice:23.13.9-2ubuntu6.1"
 
-        // This scan read a dpkg directory, thus Syft wrote CPE names and no package URLs.
         accountsservice.purl shouldBe null
     }
 

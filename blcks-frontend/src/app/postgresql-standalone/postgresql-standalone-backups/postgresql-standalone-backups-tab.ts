@@ -7,11 +7,6 @@ import { ServiceStore } from '../../services/service-store';
 import { WHOLE_LIST_PAGE_SIZE, loadOn } from '../../shared';
 import { PostgresqlStandaloneBackups } from './postgresql-standalone-backups';
 
-/**
- * The "Backups" tab of an instance's own view. The endpoint answers one entry per environment the
- * instance runs in - each is a server of its own with a repository of its own - and the reader
- * picks which of them to look at, the way the endpoints tab does.
- */
 @Component({
   selector: 'blcks-postgresql-standalone-backups-tab',
   imports: [PostgresqlStandaloneBackups],
@@ -33,7 +28,6 @@ export class PostgresqlStandaloneBackupsTab {
 
   protected readonly serviceId = computed(() => this.store.service()?.id ?? null);
 
-  /** The environments that answered are the ones to pick between; the endpoint gives one each. */
   protected readonly choice = new ServiceEnvironmentChoice();
 
   protected readonly selected = computed(
@@ -52,8 +46,6 @@ export class PostgresqlStandaloneBackupsTab {
       ),
     );
 
-    // One row per environment the service runs in, which the picker enumerates, so the whole
-    // list is read rather than a window of it; `solidblocks.limits` bounds how many there are.
     loadOn(
       this.serviceId,
       (id) =>

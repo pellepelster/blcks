@@ -41,10 +41,6 @@ class DnsValidatorTest {
         validator.pointsTo("example.com", v4, emptyList()) shouldBe false
     }
 
-    /**
-     * A name that does not exist is an answer: it points nowhere. A resolver that could not answer
-     * says nothing at all, and a caller that acts on it over and over has to tell the two apart.
-     */
     @Test
     fun `pointsToOrNull is null when the lookup could not be answered, false when the name does not resolve`() {
         val failing = DnsValidator({ throw DnsLookupException("no resolver") })
@@ -54,7 +50,6 @@ class DnsValidatorTest {
         missing.pointsToOrNull("does-not-exist.example.com", v4, v6) shouldBe false
     }
 
-    /** The plain answer keeps its meaning: a lookup that could not be answered is not a pass. */
     @Test
     fun `pointsTo is false when the lookup could not be answered`() {
         val failing = DnsValidator({ throw DnsLookupException("no resolver") })
@@ -62,7 +57,6 @@ class DnsValidatorTest {
         failing.pointsTo("example.com", v4, v6) shouldBe false
     }
 
-    /** The tab asks whether the records are there yet, so a failed lookup reads as missing. */
     @Test
     fun `check reports everything missing when the lookup could not be answered`() {
         val failing = DnsValidator({ throw DnsLookupException("no resolver") })
@@ -166,7 +160,6 @@ class DnsValidatorTest {
 
         checks.first() shouldBe
             DnsRecordCheck(DnsRecordType.A, "example.com", "192.0.2.1", DnsCheckStatus.MISMATCH, listOf("198.51.100.1"))
-        // the AAAA record is untouched by the wrong A record
         checks.last().status shouldBe DnsCheckStatus.OK
     }
 

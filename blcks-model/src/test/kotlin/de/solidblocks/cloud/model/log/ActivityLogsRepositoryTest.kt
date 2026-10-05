@@ -104,7 +104,6 @@ class ActivityLogsRepositoryTest
             entry.domain?.id shouldBe domain.id
             entry.resourceGroup.shouldBeNull()
 
-            // Filed under its tenant alone, a domain's own log came back empty.
             repository.list(adminPermissions(), domain.id, 0, 10).items.map { it.line } shouldBe listOf("domain created")
         }
 
@@ -188,10 +187,6 @@ class ActivityLogsRepositoryTest
                 ).items shouldHaveSize 0
         }
 
-        /**
-         * A service that runs in two environments has one log per environment, which is what a
-         * reader of one of them asks for.
-         */
         @Test
         fun `list narrows the entries to one environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -203,14 +198,12 @@ class ActivityLogsRepositoryTest
                         publicDefault = false,
                         permissions = adminPermissions(),
                     ).created()
-            // the pair is what a deployment targets, and the first deployment of one makes it
             modelTestbed.serviceEnvironmentsRepository.create(fixture.service.id, other.id, adminPermissions())
             val here = deploymentsRepository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             val there = deploymentsRepository.create(fixture.service.id, other.id, adminPermissions(), version = 0)
 
             repository.log(here, ActivityLogSeverity.info, "rolled out here", actor = null)
             repository.log(there, ActivityLogSeverity.info, "rolled out there", actor = null)
-            // the service's own line, which happened in no environment at all
             repository.log(fixture.service, ActivityLogSeverity.info, "service created", actor = null)
 
             repository.list(adminPermissions(), fixture.service.id, 0, 10).items.map { it.line } shouldBe
@@ -221,8 +214,6 @@ class ActivityLogsRepositoryTest
                 .items
                 .map { it.line } shouldBe listOf("rolled out here")
 
-            // narrowing and not replacing the id: the other service in the same environment is
-            // still not in this log
             val elsewhere = modelTestbed.serviceFixture()
             repository
                 .list(adminPermissions(), elsewhere.service.id, 0, 10, environment = fixture.environment.id)
@@ -330,8 +321,6 @@ class ActivityLogsRepositoryTest
                 .where(ACTIVITY_LOG.ID.eq(root.uuid))
                 .execute()
 
-            // A long running operation logs its start once and its steps for minutes afterwards, so
-            // a poller asking for "everything since" must still get the entry they nest under.
             repository.list(adminPermissions(), tenant.id, 0, 10, since = childTimestamp).items.map { it.line } shouldBe
                 listOf("creating server", "creating disk")
 
@@ -365,8 +354,6 @@ class ActivityLogsRepositoryTest
             val root = repository.log(fixture.environment, ActivityLogSeverity.info, "applying environment", actor = null)
             repository.log(server, ActivityLogSeverity.info, "creating disk", actor = null, parent = root)
 
-            // The sub-entry is the only one recorded against the server, so matching roots alone
-            // would drop it from the server's log entirely.
             repository.list(adminPermissions(), server.id, 0, 10).items.map { it.line } shouldBe
                 listOf("applying environment", "creating disk")
         }
@@ -388,8 +375,6 @@ class ActivityLogsRepositoryTest
             val root = repository.log(tenant, ActivityLogSeverity.info, "creating server", actor = null)
             val child = repository.log(tenant, ActivityLogSeverity.info, "creating disk", actor = null, parent = root)
 
-            // TenantPurgeRepository deletes by an or over the entity columns and the actor, which can
-            // match a root without matching its sub-entries - the cascade is what keeps that correct.
             repository.dsl
                 .deleteFrom(ACTIVITY_LOG)
                 .where(ACTIVITY_LOG.ID.eq(root.uuid))

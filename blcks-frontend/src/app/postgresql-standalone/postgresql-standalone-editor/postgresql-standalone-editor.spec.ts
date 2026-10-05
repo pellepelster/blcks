@@ -5,8 +5,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { PostgresqlStandaloneEditor } from './postgresql-standalone-editor';
 
-// the editor definition the backend serves for the type: the readonly name and version, the
-// lists that say what the instance holds, and the window its backups reach back over
 const POSTGRESQL_CONFIG = {
   type: 'postgresql-standalone',
   create: { title: 'PostgreSQL', steps: [] },
@@ -159,7 +157,6 @@ describe('PostgresqlStandaloneEditor', () => {
     expect(version.selectedOptions[0]?.textContent?.trim()).toBe('PostgreSQL 18');
   });
 
-  // the field names an item of a list, so no control renders it; the alert is where it lands
   it('shows an error naming a field inside a list', () => {
     const fixture = render([{ name: 'orders' }]);
     const el = fixture.nativeElement as HTMLElement;
@@ -185,7 +182,6 @@ describe('PostgresqlStandaloneEditor', () => {
 
     const alert = el.querySelector('.alert-danger');
     expect(alert?.textContent).toContain('a database name starts with a lowercase letter');
-    // and not against the service's own readonly name field, which carries the same attribute
     expect(el.querySelectorAll('.invalid-feedback')).toHaveLength(0);
   });
 
@@ -222,8 +218,6 @@ describe('PostgresqlStandaloneEditor', () => {
     expect(el.textContent).toContain('orders');
   });
 
-  // the option is named after the response field it is filled from; a name the response does not
-  // carry would render empty, and the required control would leave the whole editor unsaveable
   it('shows the recovery window the service stores', () => {
     const el = render([], 14).nativeElement as HTMLElement;
 
@@ -248,7 +242,6 @@ describe('PostgresqlStandaloneEditor', () => {
     const put = httpTesting.expectOne(
       (req) => req.method === 'PUT' && req.url.endsWith('/services/postgresql-standalone/1'),
     );
-    // a number, not the text the input holds: the endpoint takes it as one
     expect((put.request.body as { backupRetentionDays: number }).backupRetentionDays).toBe(21);
   });
 
@@ -258,7 +251,6 @@ describe('PostgresqlStandaloneEditor', () => {
     ]);
     const el = fixture.nativeElement as HTMLElement;
 
-    // the user is nested in the database's card, not listed beside it
     const card = el.querySelector('.card') as HTMLElement;
     expect(card.textContent).toContain('orders');
     expect(card.textContent).toContain('reporting');
@@ -268,12 +260,9 @@ describe('PostgresqlStandaloneEditor', () => {
     const fixture = render([{ name: 'orders' }]);
     const el = fixture.nativeElement as HTMLElement;
 
-    // the databases list's own Add stands under its cards, so it is the last one
     const adds = el.querySelectorAll<HTMLButtonElement>('.btn-outline-primary');
     adds[adds.length - 1].click();
     fixture.detectChanges();
-    // the dialog asks for the database's own fields only, so there is one input and no
-    // second dialog stacked on this one
     expect(el.querySelectorAll('.modal input')).toHaveLength(1);
     const name = el.querySelector('.modal input') as HTMLInputElement;
     name.value = 'invoices';
@@ -323,8 +312,6 @@ describe('PostgresqlStandaloneEditor', () => {
     const fixture = render([{ name: 'orders' }, { name: 'invoices' }]);
     const el = fixture.nativeElement as HTMLElement;
 
-    // Add buttons in document order: one under the users of each database card, then the
-    // databases list's own under the cards
     const adds = el.querySelectorAll('.btn-outline-primary');
     expect(adds).toHaveLength(3);
     (adds[0] as HTMLButtonElement).click();

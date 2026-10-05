@@ -8,11 +8,6 @@ private fun String.sha256Hash() =
         .digest(this.toByteArray())
         .joinToString("") { "%02x".format(it) }
 
-/**
- * Label map wrapper working around Hetzner's 63 character label value limit: overlong
- * values are stored chunked under indexed keys and reassembled on read, and values that
- * would still not fit (user data, ssh keys) are stored as hashes for change detection.
- */
 class HetznerLabels(
     hetznerLabels: Map<String, String> = HashMap(),
 ) {

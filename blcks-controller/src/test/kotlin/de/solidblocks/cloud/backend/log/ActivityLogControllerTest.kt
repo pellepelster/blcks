@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 
-/** Page and page size reach the query as its offset and its limit, so the endpoints bound them. */
 @BackendServiceTest
 @DisableJobs
 class ActivityLogControllerTest

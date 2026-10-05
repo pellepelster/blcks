@@ -23,7 +23,6 @@ class VictoriaLogsPropertiesTest {
     fun `a loopback url is replaced by the address another machine reaches this one at`() {
         val ingest = properties("http://localhost:9428").effectiveIngestUrl
 
-        // the port and scheme survive; only the host, which named this machine, is gone
         ingest shouldContain ":9428"
         ingest shouldContain "http://"
         ingest shouldNotContain "localhost"
@@ -45,7 +44,6 @@ class VictoriaLogsPropertiesTest {
         val properties = properties("http://localhost:9428", ingestUrl = "http://192.168.122.1:9428")
 
         properties.effectiveIngestUrl shouldBe "http://192.168.122.1:9428"
-        // what the controller itself reads is untouched by it
         properties.url shouldBe "http://localhost:9428"
     }
 
@@ -57,7 +55,6 @@ class VictoriaLogsPropertiesTest {
 
     @Test
     fun `a hostname that is not loopback is never resolved away`() {
-        // the deployed case: a name this test cannot resolve is still passed on as it is
         properties("https://logs.nonexistent.invalid:9428").effectiveIngestUrl shouldBe
             "https://logs.nonexistent.invalid:9428"
     }

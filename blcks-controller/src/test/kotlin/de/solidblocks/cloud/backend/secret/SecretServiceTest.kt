@@ -113,7 +113,6 @@ class SecretServiceTest
         fun `rotateSecretKeys skips a secret it cannot decrypt and still rotates the rest`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
             val provider = modelTestbed.providerFixture().provider
-            // Claims key version 1 but was encrypted with a different key, so decryption fails.
             val corrupt =
                 modelTestbed.secretsRepository.create(
                     SecretType.EnvironmentSshPrivateKey,
@@ -140,7 +139,6 @@ class SecretServiceTest
         fun `rotateSecretKeys skips a secret with an unconfigured key version and still rotates the rest`(modelTestbed: ModelTestbed) {
             val environment = modelTestbed.tenantFixture().environment
             val provider = modelTestbed.providerFixture().provider
-            // Key version 0 is below the active version but has no key configured.
             val orphaned =
                 modelTestbed.secretsRepository.create(
                     SecretType.EnvironmentSshPrivateKey,

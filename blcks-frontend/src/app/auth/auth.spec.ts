@@ -12,8 +12,6 @@ interface FakeKeycloak {
 }
 
 describe('Auth', () => {
-  // The adapter is constructed in a field initializer, so the fake is swapped in
-  // afterwards; `keycloak` is private to callers but not at runtime.
   function auth(keycloak: Partial<FakeKeycloak>) {
     const service = TestBed.inject(Auth);
     (service as unknown as { keycloak: Partial<FakeKeycloak> }).keycloak = keycloak;
@@ -65,8 +63,6 @@ describe('Auth', () => {
     expect(login).toHaveBeenCalledWith({ redirectUri: window.location.href, locale: 'en' });
   });
 
-  // Without this, a token the server keeps rejecting (a missing email claim, an
-  // unknown tenant) would bounce through Keycloak forever.
   it('stops re-authenticating when a fresh session is rejected again straight away', () => {
     const login = vi.fn().mockResolvedValue(undefined);
     const service = auth({ authenticated: true, login });
@@ -75,7 +71,6 @@ describe('Auth', () => {
     service.handleSessionExpired();
     expect(login).toHaveBeenCalledTimes(1);
 
-    // Keycloak sent the user back signed in, and the very next call 401s again.
     service.authenticated.set(true);
     service.handleSessionExpired();
 
@@ -83,8 +78,6 @@ describe('Auth', () => {
     expect(login).toHaveBeenCalledTimes(1);
   });
 
-  // The chrome is gone once `authenticated` flips, but guards only run on navigation, so the
-  // user would otherwise be left on a bare page with no way to sign in again.
   it('sends the user to the landing page when it stops re-authenticating', () => {
     const login = vi.fn().mockResolvedValue(undefined);
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

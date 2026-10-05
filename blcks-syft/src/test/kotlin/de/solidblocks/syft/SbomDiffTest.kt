@@ -11,10 +11,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
-/**
- * The three Debian 13.6 scans give a diff of every kind: the upgrade changes two versions, and the
- * install and the purge add three packages and remove one.
- */
 class SbomDiffTest {
     private val before = SbomSnapshot.of(Fixtures.spdxOf(Fixtures.DEBIAN13_BEFORE_SPDX))
     private val upgraded = SbomSnapshot.of(Fixtures.spdxOf(Fixtures.DEBIAN13_UPGRADED_SPDX))
@@ -53,7 +49,6 @@ class SbomDiffTest {
 
         diff.current.timestamp shouldBe Instant.parse("2026-09-04T18:29:09Z")
 
-        // The two scans are two documents, thus they do not share a namespace.
         (diff.previous.identifier == diff.current.identifier) shouldBe false
     }
 
@@ -92,7 +87,6 @@ class SbomDiffTest {
         jq.cpes.map { it.value } shouldContainExactly
             listOf("""cpe:2.3:a:jq:jq:1.7.1-6\+deb13u3:*:*:*:*:*:*:*""")
 
-        // The SPDX document holds NOASSERTION for all of these.
         jq.licenses shouldBe emptyList()
         jq.supplier shouldBe null
         jq.downloadLocation shouldBe null
@@ -111,7 +105,6 @@ class SbomDiffTest {
         jq.kind shouldBe SbomPackageKind.LIBRARY
         jq.reference shouldBe "9c1d79298a8e71e6"
 
-        // The same change as the SPDX documents give.
         diff.removed.map { it.name } shouldContainExactly listOf("tzdata")
         diff.changed.map { it.name } shouldContainExactly listOf("libssl3t64", "openssl-provider-legacy")
     }
@@ -167,7 +160,6 @@ class SbomDiffTest {
 
     @Test
     fun `names a package by its name where the document holds no package URL`() {
-        // Syft writes CPE names and no package URLs for a dpkg directory scan.
         before.packages.all { it.purl == null } shouldBe true
         before.packages.map { it.identity } shouldContain SbomPackageIdentity("tzdata")
     }

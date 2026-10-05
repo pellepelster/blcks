@@ -11,7 +11,6 @@ const ENVIRONMENTS = [
   { id: 'env-staging', resourceId: 'staging', name: 'staging', publicDefault: false },
 ];
 
-/** One deployment of the service under test, at [version] in [environment]. */
 function deployment(
   environment: string,
   version: number,
@@ -52,7 +51,6 @@ describe('ServiceRotateSecrets', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** Opens the environment menu and answers the two reads it makes. */
   function open(deployments: unknown[], serviceType = 'postgresql-standalone'): HTMLElement {
     const el = render(serviceType);
     button(el, 'Rotate secrets...').click();
@@ -89,10 +87,6 @@ describe('ServiceRotateSecrets', () => {
     )!;
   }
 
-  /**
-   * The confirm button of the dialog. Searched inside the modal, because the toggle that opens
-   * the menu carries almost the same words - "Rotate secrets..." - and comes first in the document.
-   */
   function confirm(el: HTMLElement): HTMLButtonElement {
     return el.querySelector<HTMLButtonElement>('.modal-footer .btn-danger')!;
   }
@@ -106,7 +100,6 @@ describe('ServiceRotateSecrets', () => {
     }[];
   }
 
-  // the button must not cost every reader of a service page two requests
   it('reads nothing until the menu is opened', () => {
     render();
 
@@ -119,17 +112,12 @@ describe('ServiceRotateSecrets', () => {
     expect(entries(el)).toEqual(['dev never deployed here', 'prod v3', 'staging v5']);
   });
 
-  // the secrets hang off the service/environment pair, which the first deployment makes
   it('withdraws an environment the service has never run in', () => {
     const el = open([deployment('prod', 3)]);
 
     expect(menuItems(el).map((item) => item.disabled)).toEqual([true, false, true]);
   });
 
-  /**
-   * The pair outlives every deployment of it, so a service that was taken down still holds its
-   * secrets and can still rotate them.
-   */
   it('offers an environment whose deployment is gone', () => {
     const el = open([deployment('prod', 3, { deleted: '2026-08-10T10:00:00Z' })]);
 
@@ -158,7 +146,6 @@ describe('ServiceRotateSecrets', () => {
     expect(rotation[0].request.url).toContain('/services/service-1/environments/env-staging/');
   });
 
-  /** The version is the whole point of the answer: nothing is rolled out until it is deployed. */
   it('names the version that carries the new secrets, and says to deploy it', () => {
     const el = open([deployment('prod', 3)]);
     choose(el, 'prod');
@@ -172,11 +159,6 @@ describe('ServiceRotateSecrets', () => {
     expect(el.querySelector('.modal-body')!.textContent).toContain('Deploy the new version');
   });
 
-  /**
-   * A type whose secrets live on its machine keeps running on what it was deployed with; a page
-   * publishes through blcks itself, so its old key stops at once. The dialog must not say the
-   * first about the second.
-   */
   it('says what rotating costs, per type', () => {
     const el = open([deployment('prod', 3)]);
     choose(el, 'prod');

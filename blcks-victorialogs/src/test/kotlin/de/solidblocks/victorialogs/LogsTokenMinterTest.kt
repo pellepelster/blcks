@@ -15,7 +15,6 @@ import java.util.Base64
 class LogsTokenMinterTest {
     private val tenant = LogsTenant(42, 7)
 
-    /** A key the way terraform hands it over: PKCS#8, P-256. */
     private fun pkcs8Pem(): String {
         val generator = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
         val encoded = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(generator.generateKeyPair().private.encoded)
@@ -34,18 +33,12 @@ class LogsTokenMinterTest {
         claims.getStringClaim("scope") shouldBe "logs:write"
         claims.getJSONObjectClaim("vm_access")["logs_account_id"] shouldBe 42L
         claims.getJSONObjectClaim("vm_access")["logs_project_id"] shouldBe 7L
-        // vmauth rejects a token without an expiry, so it is as far out as the environment's
-        // certificate authorities live
         claims.expirationTime.toInstant() shouldBe claims.issueTime.toInstant().plus(3650, ChronoUnit.DAYS)
         SignedJWT
             .parse(token)
             .header.algorithm.name shouldBe "ES256"
     }
 
-    /**
-     * The metric store has no tenants of its own, so the tenant travels as the label vmauth
-     * enforces on every series the machine writes - see the write route in the local auth.yml.
-     */
     @Test
     fun `a token carries the label the metric store separates tenants by`() {
         val minter = LogsTokenMinter(pkcs8Pem())

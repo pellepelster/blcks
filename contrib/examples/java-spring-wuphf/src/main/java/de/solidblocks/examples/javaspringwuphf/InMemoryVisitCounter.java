@@ -5,10 +5,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-/**
- * The count with no database behind it: per process, so restarting starts over and two instances
- * count separately. What the application does when it is not linked to a database.
- */
 @Component
 @Profile(ExampleApplication.MEMORY_PROFILE)
 public class InMemoryVisitCounter implements VisitCounter {

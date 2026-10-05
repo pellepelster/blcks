@@ -49,8 +49,6 @@ describe('EnvironmentScope', () => {
     fixture.detectChanges();
 
     const el = element(fixture);
-    // a single environment is offered too: a reading that does not name its environment is one
-    // the reader has to guess the origin of
     expect(el.querySelector('blcks-environment-picker')).not.toBeNull();
     expect(el.querySelector('.content')).not.toBeNull();
     expect(el.textContent).not.toContain(NOT_DEPLOYED);
@@ -67,7 +65,6 @@ describe('EnvironmentScope', () => {
     expect(el.querySelector('.content')).toBeNull();
   });
 
-  // a page carries every environment of the tenant, deployed or not, so an entry is not a rollout
   it('says so where no environment on the list is deployed', () => {
     const fixture = render();
     fixture.componentInstance.choice.set([environment('env-1', 'default', false)]);
@@ -87,7 +84,6 @@ describe('EnvironmentScope', () => {
     expect(el.querySelector('.content')).not.toBeNull();
   });
 
-  /** A read that did not answer says nothing about where the service runs. */
   it('does not read a failed environments read as deployed nowhere', () => {
     const fixture = render();
     fixture.componentInstance.choice.failed.set(true);
@@ -120,7 +116,6 @@ describe('EnvironmentScope', () => {
     expect(row?.querySelector('.own-control')).not.toBeNull();
   });
 
-  // a deployment names its environment, so the row holds the tab's own control alone
   it('keeps the row for a host that named its environment but has controls', () => {
     const fixture = render();
     fixture.componentInstance.hasControls.set(true);

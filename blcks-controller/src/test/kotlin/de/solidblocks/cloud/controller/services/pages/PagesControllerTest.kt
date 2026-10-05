@@ -84,7 +84,6 @@ class PagesControllerTest
                 environmentStatusService,
             )
 
-        /** A domain the tenant has proven, which is the only kind a page can serve. */
         private fun verifiedDomain(
             tenant: TenantId,
             name: String,
@@ -102,7 +101,6 @@ class PagesControllerTest
             val page = serviceService.create(tenant.id, "pages", "with-status", emptyMap(), tenant.permissions)
             serviceService.create(tenant.id, "pages", "without-status", emptyMap(), tenant.permissions)
             seedOkStatus(entityStatusService, entityHealthService, page, ServiceStatus.idle)
-            // the keys come with the deployment, so the page has to run somewhere to have any
             val serviceEnvironment =
                 deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
 
@@ -116,23 +114,16 @@ class PagesControllerTest
                 listOf(ModelConstants.DEFAULT_ENVIRONMENT_NAME)
             pages["without-status"]!!.status shouldBe ServiceStatus.unknown
             pages["without-status"]!!.health shouldBe "unknown"
-            // the publish keys are for the credentials endpoint alone: a list never carries a
-            // secret, checked on the wire format so a field added later cannot bring one back
             val credentials = pagesService.credentials(serviceEnvironment.id)!!
             val json = jacksonObjectMapper().findAndRegisterModules().writeValueAsString(response)
             json shouldNotContain credentials.accessKey
             json shouldNotContain credentials.secretKey
         }
 
-        /**
-         * The publish coordinates a client needs, one bucket per environment - and no keys: those
-         * come from the credentials endpoint alone, checked on the wire format.
-         */
         @Test
         fun `get returns the page with its publish coordinates and no keys`() {
             val tenant = provisionTenant()
             val page = serviceService.create(tenant.id, "pages", "published", emptyMap(), tenant.permissions)
-            // the keys come with the deployment, so the page has to run somewhere to have any
             val serviceEnvironment =
                 deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
 
@@ -176,7 +167,6 @@ class PagesControllerTest
             response.single().secretKey.shouldNotBeBlank()
         }
 
-        /** The keys are minted by the first deployment into an environment. */
         @Test
         fun `credentials of a page that was never deployed are empty`() {
             val tenant = provisionTenant()
@@ -231,8 +221,6 @@ class PagesControllerTest
             }.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
-        // create answers with the page's own response rather than the generic service one,
-        // so the publish coordinates come back without a second request
         @Test
         fun `create answers with the created page and its publish coordinates`() {
             val tenant = provisionTenant()
@@ -243,17 +231,13 @@ class PagesControllerTest
             response.type shouldBe PagesService.TYPE
             response.environments.map { it.bucket } shouldBe
                 listOf("${tenant.name.name}-${ModelConstants.DEFAULT_ENVIRONMENT_NAME}-fresh")
-            // nothing is rolled out until the page is deployed like any other service
             response.environments.map { it.deployed } shouldBe listOf(false)
-            // the page's own host, which serves the tenant's default environment and no other
             response.environments.single().endpoints shouldBe
                 listOf("http://${caddyProxyManager.pageHost(tenant.name.name, "fresh")}")
             response.domains.shouldBeEmpty()
             controller.list(tenantPrincipal(tenant)).items.map { it.name } shouldBe listOf("fresh")
         }
 
-        // the bucket a page publishes to is derived from its name, so the name has to stay
-        // unique within the tenant - validateOnCreate refuses the second one
         @Test
         fun `create refuses a name another page already claims`() {
             val tenant = provisionTenant()
@@ -267,9 +251,6 @@ class PagesControllerTest
             exception.errors.map { it.code } shouldBe listOf(ErrorCodes.NAME_TAKEN)
         }
 
-        // the request carries the domain and environment ids explicitly, and this is the only
-        // place that translates them into the configuration attribute the pages manager
-        // reconciles from
         @Test
         fun `update assigns the posted domains and answers with them`() {
             val tenant = provisionTenant()
@@ -286,8 +267,6 @@ class PagesControllerTest
 
             response.domains.map { it.domain.name } shouldBe listOf("posted.example.com")
             response.domains.map { it.environment.name } shouldBe listOf(environment.name.name)
-            // the domain answers for the environment it was connected to, beside the page's own
-            // host - which serves the tenant's default environment, and this is it
             response.environments.single().endpoints shouldContain "http://posted.example.com"
             domainService
                 .get(domain.id, adminPermissions())!!
@@ -295,7 +274,6 @@ class PagesControllerTest
                 .service.id shouldBe page.id
         }
 
-        // the list is the complete set, so an empty one is an unassign rather than a no-op
         @Test
         fun `update with an empty domain list unassigns the page's domains`() {
             val tenant = provisionTenant()
@@ -326,8 +304,6 @@ class PagesControllerTest
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
-        // the log store is mocked in BackendServiceTestConfiguration and answers with no
-        // series, which is exactly a page that has never served a request
         @Test
         fun `metrics answers a page without traffic with an all zero window`() {
             val tenant = provisionTenant()
@@ -387,7 +363,6 @@ class PagesControllerTest
             exception.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
-        /** The permissions filter is the authorization, so a foreign environment is unknown. */
         @Test
         fun `metrics rejects an environment of another tenant`() {
             val owner = provisionTenant()
@@ -414,8 +389,6 @@ class PagesControllerTest
             exception.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
-        // the same lookup also rejects a service that is not of type pages, but `pages` is
-        // the only type the wizard registry knows, so there is nothing else to create here
         @Test
         fun `metrics answers not found for a page that does not exist`() {
             val tenant = provisionTenant()
@@ -426,8 +399,6 @@ class PagesControllerTest
             exception.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
-        // there is no @PreAuthorize to assert on: the permissions filter in the repository
-        // is the authorization, so a foreign page is simply never returned to be queried
         @Test
         fun `metrics answers not found for a page of another tenant`() {
             val owner = provisionTenant()

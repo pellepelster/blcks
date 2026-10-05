@@ -7,22 +7,6 @@ import { ServiceEnvironmentChoice } from '../../services/service-environments';
 import { RequestState } from '../../shared';
 import { pageEnvironments } from '../page-environments';
 
-/**
- * Where the page is reachable, for the one environment the tab is about.
- *
- * One environment at a time rather than every one at once, because an address reaches one
- * environment's content: the page's own host serves the default environment, and every other one is
- * reached through its connected domains - see `CaddyProxyManager`. A mixed list would invite a
- * reader to try a staging address and be served production.
- *
- * Every environment of the tenant is offered, not only the ones the page runs in: the address of an
- * environment exists before the first rollout, and saying so tells the reader what is still missing
- * - a rollout, or a domain.
- *
- * Whoever hosts this reads the page and the state of that read, so the tab shows the same three
- * states either way. [environment] is the one environment this is about, for a host that already
- * chose it; left null, the reader picks.
- */
 @Component({
   selector: 'blcks-page-endpoints',
   imports: [EnvironmentScope, RequestState],
@@ -51,8 +35,6 @@ import { pageEnvironments } from '../page-environments';
                             }}</a>
                           </div>
                         }
-                        <!-- The address exists before the first rollout: it answers a maintenance
-                             page until there is something to serve. -->
                         @if (!environment.deployed) {
                           <div class="small text-secondary">
                             {{ t().pages.endpoints.notDeployedText }}
@@ -82,7 +64,6 @@ export class PageEndpoints {
   readonly loadError = input(false);
   readonly environment = input<string | null>(null);
 
-  /** Which environment's addresses are shown; every environment of the tenant is offered. */
   protected readonly choice = new ServiceEnvironmentChoice();
 
   protected readonly selected = computed<PageEnvironmentResponse | null>(

@@ -20,7 +20,6 @@ describe('CardSelect', () => {
   it('reflects a pre-populated value as the selected card', () => {
     const fixture = createFixture();
 
-    // a control value set before the first render (the editor case) must still be selected
     fixture.componentInstance.writeValue('mtls');
     fixture.detectChanges();
 

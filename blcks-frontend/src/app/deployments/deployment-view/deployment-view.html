@@ -1,15 +1,10 @@
 <div class="page page-full pb-0">
-  <!-- the header and the tabs render whatever the read answered, so a reader whose deployment did
-       not load can still leave through the tabs; the summary and the actions wait for it
-       (FRONTEND.md) -->
   <blcks-page-header
     [title]="title()"
     [subtitle]="t().deployments.view.subtitle"
     [help]="t().deployments.view.help"
   >
     @if (deployment.value(); as d) {
-      <!-- Once asked for, the removal is the reconcile loop's; the bar says so instead of
-           offering to ask again. A superseded or deleted deployment holds nothing to delete. -->
       @if (d.deleted) {
         <span class="status status-stopped">{{ t().deployments.delete.deleted }}</span>
       } @else if (d.deletionRequested) {
@@ -32,7 +27,6 @@
     [errorText]="t().deployments.view.errorText"
   >
     @if (deployment.value(); as d) {
-      <!-- a deployment is written once and never updated, thus the panel drops that cell -->
       <blcks-entity-overview-panel
         [name]="d.service.name"
         [version]="d.version"
@@ -54,7 +48,6 @@
     }
   </blcks-request-state>
 
-  <!-- what a deployment's view holds is stated once, in deployment-tabs.ts -->
   <blcks-tab-nav [tabs]="shownTabs()" />
 </div>
 

@@ -13,11 +13,6 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.time.Instant
 
-/**
- * The decision that gates the delete of a postgresql-standalone deployment, as a table: what the
- * server said about the cluster's data, when the delete was requested, and what the repository
- * holds. The ssh around it is not under test here.
- */
 class PostgresqlFinalBackupCheckTest {
     private val requestedAt = Instant.parse("2026-09-09T20:00:00Z")
 
@@ -50,7 +45,6 @@ class PostgresqlFinalBackupCheckTest {
     private val beforeRequest = backup("20260909-020000F", stoppedAt = requestedAt.minusSeconds(3600))
     private val finalBackup = backup("20260909-200500F", stoppedAt = requestedAt.plusSeconds(300))
 
-    /** An instance that never got as far as initdb wrote nothing worth a backup, whatever the repository says. */
     @Test
     fun `no cluster data means nothing to hold, whatever the repository says`() {
         PostgresqlFinalBackupCheck.decide(false, requestedAt, PgbackrestReadResult.NoMachine) shouldBe Proceed
@@ -61,7 +55,6 @@ class PostgresqlFinalBackupCheckTest {
     @Test
     fun `a full backup taken since the request lets the delete go on`() {
         PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(beforeRequest, finalBackup)) shouldBe Proceed
-        // exactly at the request is since the request
         PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(backup("x", stoppedAt = requestedAt))) shouldBe Proceed
     }
 
@@ -73,7 +66,6 @@ class PostgresqlFinalBackupCheckTest {
         hold.reason shouldContain "20260909-020000F"
     }
 
-    /** The final backup is a full one so it stands on its own; an incremental since the request is not it. */
     @Test
     fun `an incremental or a failed backup since the request is not the final backup`() {
         val incremental = backup("20260909-200500I", type = "incr", stoppedAt = requestedAt.plusSeconds(300))
@@ -97,7 +89,6 @@ class PostgresqlFinalBackupCheckTest {
         PostgresqlFinalBackupCheck.decide(true, requestedAt, PgbackrestReadResult.NotAnswered("down")).shouldBeInstanceOf<Hold>()
     }
 
-    /** A stanza that was never created, or holds nothing, over a cluster that is there is data without a backup. */
     @Test
     fun `a stanza without backups over cluster data holds the delete`() {
         PostgresqlFinalBackupCheck.decide(true, requestedAt, repository(code = 1)).shouldBeInstanceOf<Hold>()
@@ -113,7 +104,6 @@ class PostgresqlFinalBackupCheckTest {
             "find \"/storage/volume/data/pg/pg1\" -mindepth 2 -maxdepth 2 -name PG_VERSION -print -quit; fi'"
     }
 
-    /** The path is built from resource ids, but the shell line is quoted, so a quote in it is refused. */
     @Test
     fun `a directory that would break out of the shell quoting is refused`() {
         shouldThrow<IllegalArgumentException> { PostgresqlFinalBackupCheck.clusterPresentCommand("/a/b'c") }

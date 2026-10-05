@@ -3,11 +3,6 @@ package de.solidblocks.infra.test.output
 import java.text.DecimalFormat
 import kotlin.time.Duration
 
-/**
- * Console output for a test run: one line per event on stderr, tagged with its level, where it
- * came from and how long the run had been going. This is what makes a failing integration test
- * readable, so it deliberately prints rather than going through a logging framework.
- */
 private val durationFormatter = DecimalFormat("000.000")
 
 private enum class Color(

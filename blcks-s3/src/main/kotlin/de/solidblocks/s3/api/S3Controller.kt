@@ -25,11 +25,6 @@ import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
-/**
- * The S3 compatible REST API - the operation subset `hugo deploy` (gocloud.dev `s3blob`)
- * and comparable AWS SDK clients need. Operations are dispatched S3 style via query
- * parameters (`?uploads`, `?uploadId=…`) using `params` conditions on the mappings.
- */
 @RestController
 @RequestMapping("/s3")
 class S3Controller(
@@ -217,7 +212,6 @@ class S3Controller(
         }
     }
 
-    /** `{*key}` captures include the leading slash. */
     private fun objectKey(key: String) = key.removePrefix("/")
 
     private fun metadataFrom(request: HttpServletRequest) =

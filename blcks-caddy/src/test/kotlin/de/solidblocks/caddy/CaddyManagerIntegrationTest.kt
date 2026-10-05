@@ -19,8 +19,6 @@ import java.net.http.HttpResponse
 @Testcontainers
 class CaddyManagerIntegrationTest {
     companion object {
-        // Bind the admin endpoint to all interfaces and allow port-less localhost origins,
-        // so it is reachable through the randomly mapped testcontainers port.
         @Container
         @JvmStatic
         val caddy: GenericContainer<*> =
@@ -48,7 +46,6 @@ class CaddyManagerIntegrationTest {
             },
         )
 
-        // the admin endpoint is still reachable - /config/apps did not replace it
         val active = manager.config().shouldNotBeNull()
         active.apps
             ?.http
@@ -72,9 +69,6 @@ class CaddyManagerIntegrationTest {
             caddyConfig {
                 server("pages") {
                     listen(":80")
-                    // no certificates can be issued for the container, so https is not
-                    // served here; what is verified is that caddy accepts the matcher
-                    // and answers plain http with the redirect
                     disableAutomaticHttps()
                     route {
                         protocol("http")
@@ -100,8 +94,6 @@ class CaddyManagerIntegrationTest {
                 )
 
         response.statusCode() shouldBe 308
-        // {http.request.host} is the host without the port, so the redirect points at
-        // standard https - in production that is where the certificate is served
         response.headers().firstValue("Location").orElse(null) shouldBe
             "https://${caddy.host}/some/path?a=b"
     }
@@ -110,7 +102,6 @@ class CaddyManagerIntegrationTest {
     fun `an invalid config is rejected with caddy's error message`() {
         val exception =
             shouldThrow<CaddyException> {
-                // a listen address without a port is invalid
                 manager().updateApps(
                     caddyConfig {
                         server("broken") {
@@ -121,7 +112,6 @@ class CaddyManagerIntegrationTest {
                 )
             }
 
-        // caddy rejects the config at apply time; the exact status differs by failure mode
         exception.status shouldBeGreaterThanOrEqual 400
     }
 }

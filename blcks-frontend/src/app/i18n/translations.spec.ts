@@ -17,8 +17,6 @@ describe('Translations', () => {
     return TestBed.inject(Translations);
   }
 
-  // The catalogs load on demand, so the active one has to be in before a test reads it -
-  // in the app the initializer awaits this before the first render.
   beforeEach(() => translations().setLocale('en'));
   afterEach(() => translations().setLocale('en'));
 
@@ -63,8 +61,6 @@ describe('Translations', () => {
     localStorage.removeItem(LOCALE_STORAGE_KEY);
   });
 
-  // The regression this whole design exists to avoid: a pure pipe would memoize on
-  // its key and keep rendering the previous locale's text.
   it('re-renders a template when the locale changes, without recreating the component', async () => {
     const fixture = TestBed.createComponent(TranslationsHost);
     fixture.detectChanges();

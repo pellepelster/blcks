@@ -52,10 +52,6 @@ class PageBucketAccessCallbackTest
             page: ServiceEntity,
         ) = deployPage(deploymentService, environmentService, serviceEnvironmentsRepository, tenant, page)
 
-        /**
-         * The keys belong to the page in one environment, so they are minted by the deployment
-         * that puts it there - a page that was only created has no bucket to publish to yet.
-         */
         @Test
         fun `deploying a page stores a random access and secret key`() {
             val tenant = provisionTenant()
@@ -73,7 +69,6 @@ class PageBucketAccessCallbackTest
             }
         }
 
-        /** A page that was never deployed has no keys, because it has no bucket. */
         @Test
         fun `a page that was never deployed has no keys`() {
             val tenant = provisionTenant()

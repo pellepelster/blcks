@@ -4,8 +4,6 @@ import { PageMetricsResponse } from '../../api';
 import { BYTES_COLOR, STATUS_CLASS_COLORS, statusCodeLines } from './metrics-chart';
 
 describe('the status class palette', () => {
-  // guards the palette validated for contrast and colour-blind separation against the
-  // paper surface; 4xx is the darkened yellow, not the theme's #f0d030
   it('maps each class to its validated colour', () => {
     expect(STATUS_CLASS_COLORS).toEqual({
       '2xx': '#30c070',

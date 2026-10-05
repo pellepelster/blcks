@@ -11,7 +11,6 @@ import {
 } from '../../api';
 import { Translations } from '../../i18n';
 
-/** The grouping of the services under the machine each runs on, and what an empty answer says. */
 describe('EnvironmentActiveDeploymentsTab', () => {
   let httpTesting: HttpTestingController;
 
@@ -114,7 +113,6 @@ describe('EnvironmentActiveDeploymentsTab', () => {
     fixture.detectChanges();
 
     const [first, second] = rows(fixture);
-    // the machine's cell is drawn on the first row of its group and spans the second
     expect(first.querySelector('td')?.getAttribute('rowspan')).toBe('2');
     expect(first.textContent).toContain('web-1');
     expect(first.textContent).toContain('shop');
@@ -122,7 +120,6 @@ describe('EnvironmentActiveDeploymentsTab', () => {
     expect(second.textContent).toContain('v1');
   });
 
-  // an idle machine is part of the environment, so it keeps its row rather than dropping out
   it('keeps a machine that nothing is deployed on', () => {
     const fixture = create();
     answer({ servers: [{ server: server(), deployments: [] }], withoutServer: [] });
@@ -133,7 +130,6 @@ describe('EnvironmentActiveDeploymentsTab', () => {
     expect(rows(fixture)[0].textContent).toContain('Nothing deployed');
   });
 
-  // a pages service owns no machine; it is grouped at the end so that no rollout is left out
   it('groups the services that run on no machine at the end', () => {
     const fixture = create();
     answer({

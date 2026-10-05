@@ -26,23 +26,13 @@ import { FormErrors, toErrorMessages } from '../../form-errors/form-errors';
 import { Translations } from '../../i18n';
 import { loaded, LocalDateTimePipe, RequestState } from '../../shared';
 
-/** What a new window starts as: Sunday night, a quiet time for most services. */
 const NEW_WINDOW: { recurrence: RecurrenceValue; time: TimeWindowValue } = {
   recurrence: { recurrence: 'weekly', days: ['SUNDAY'], week: null, day: null },
   time: { start: '02:00', end: '04:00' },
 };
 
-/** The fields the form renders, so a field error of the backend is shown where it belongs. */
 const INLINE_FIELDS = ['recurrence', 'days', 'week', 'day', 'start', 'end'];
 
-/**
- * The "Maintenance window" tab of an environment's view: when blcks may disrupt the machines of
- * the environment, for example to reboot them into a new kernel. An environment has one window
- * or none; the tab shows it with the next time it opens, and edits, sets or removes it in place.
- *
- * The times are UTC, the way the backend stores them. The control shows them in the reader's own
- * time as a hint, and the next opening is shown in the reader's time.
- */
 @Component({
   selector: 'blcks-environment-maintenance-window-tab',
   imports: [
@@ -87,7 +77,6 @@ export class EnvironmentMaintenanceWindowTab {
   protected readonly errors = signal<ErrorMessageResponse[]>([]);
   protected readonly inlineFields = INLINE_FIELDS;
 
-  /** The window as one sentence, such as "Every Saturday and Sunday, 22:00 – 02:00 UTC". */
   protected readonly schedule = computed(() => {
     const window = this.state.value()?.window;
     return window ? this.describe(window) : '';
@@ -141,7 +130,6 @@ export class EnvironmentMaintenanceWindowTab {
     this.errors.set([]);
 
     this.environmentsService.removeEnvironmentMaintenanceWindow(this.environmentId).subscribe({
-      // the delete answers 204; the limits stay what they were, only the window goes
       next: () => {
         this.state.value.update((state) =>
           state ? { ...state, window: undefined, next: undefined } : state,

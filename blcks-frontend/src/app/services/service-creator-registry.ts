@@ -2,11 +2,6 @@ import { Injectable, Injector, inject } from '@angular/core';
 
 import { SERVICE_CREATOR, ServiceCreator } from './service-creator';
 
-/**
- * Resolves the {@link ServiceCreator} registered (via {@link provideServiceCreator})
- * for a service type. Collected once from the root injector's multi-provider; the
- * creator instance itself is created through DI so it can inject the API services.
- */
 @Injectable({ providedIn: 'root' })
 export class ServiceCreatorRegistry {
   private readonly injector = inject(Injector);

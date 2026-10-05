@@ -68,24 +68,17 @@ class DeploymentsRepositoryTest
             val requested = repository.get(deployment.id, adminPermissions()).shouldNotBeNull()
             requested.deletionRequested.shouldNotBeNull()
             requested.deleted.shouldBeNull()
-            // it still holds its resources, so it is still what the service runs there
             requested.isActive shouldBe true
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions())?.id shouldBe deployment.id
-            // asking again is not an error; the request stands
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.AlreadyRequested
         }
 
-        /**
-         * The window the server's diff and apply skip their fires for: open from the delete request
-         * until the row is marked deleted, which is exactly when the destroy job has work.
-         */
         @Test
         fun `destroyingDeployments names the deployments a destroy is taking off the server`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val server = fixture.server.id
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
-            // nothing asked for yet, so nothing is going
             repository.deploymentsToDestroy(server, adminPermissions()).shouldBeEmpty()
 
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
@@ -129,7 +122,6 @@ class DeploymentsRepositoryTest
                 .shouldBeNull()
         }
 
-        /** A second service of the fixture's group whose version 0 links to the fixture's service. */
         private fun linkingService(
             modelTestbed: ModelTestbed,
             fixture: ModelTestbed.ServiceFixture,
@@ -145,7 +137,6 @@ class DeploymentsRepositoryTest
             return source
         }
 
-        /** The linking service reads its variables from this deployment while it runs beside it. */
         @Test
         fun `requestDeletion refuses while a service that links to the service runs in the environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -163,7 +154,6 @@ class DeploymentsRepositoryTest
                 .shouldBeNull()
         }
 
-        /** A link that runs nowhere reads nothing; the service delete is what holds that one. */
         @Test
         fun `requestDeletion allows an undeploy while the linking service is not deployed`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -173,7 +163,6 @@ class DeploymentsRepositoryTest
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
         }
 
-        /** A link resolves in one environment, so a rollout elsewhere does not read this one. */
         @Test
         fun `requestDeletion allows an undeploy while the linking service runs only in another environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -189,7 +178,6 @@ class DeploymentsRepositoryTest
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
         }
 
-        /** The link belongs to a version; once the rollout that holds it is superseded, it holds nothing. */
         @Test
         fun `requestDeletion allows an undeploy once the linking rollout is superseded by a version without the link`(
             modelTestbed: ModelTestbed,
@@ -210,7 +198,6 @@ class DeploymentsRepositoryTest
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.Requested
         }
 
-        /** Superseding it would strand the request on a row nothing reconciles. */
         @Test
         fun `create refuses to supersede a deployment whose undeploy was requested`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -221,7 +208,6 @@ class DeploymentsRepositoryTest
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             }
 
-            // the request stands, on the deployment that is still the active one
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions())?.id shouldBe deployment.id
             repository
                 .get(deployment.id, adminPermissions())
@@ -230,7 +216,6 @@ class DeploymentsRepositoryTest
                 .shouldNotBeNull()
         }
 
-        /** The first deployment makes the pair before its row; `fk_deployments_service_environment` holds it. */
         @Test
         fun `create refuses a service that has no pair in the environment`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -247,7 +232,6 @@ class DeploymentsRepositoryTest
                 repository.create(fixture.service.id, other.id, adminPermissions(), version = 0)
             }
 
-            // the check says why; the foreign key holds even for a direct write
             shouldThrow<DataIntegrityViolationException> {
                 modelTestbed.dsl
                     .insertInto(DEPLOYMENTS)
@@ -263,12 +247,10 @@ class DeploymentsRepositoryTest
                     .execute()
             }
 
-            // with the pair there, an unpinned one deploys onto no machine
             modelTestbed.serviceEnvironmentsRepository.create(fixture.service.id, other.id, adminPermissions())
             repository.create(fixture.service.id, other.id, adminPermissions(), version = 0).server.shouldBeNull()
         }
 
-        /** The deferred foreign key alone would let a row point at itself. */
         @Test
         fun `a deployment cannot supersede itself`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -292,17 +274,11 @@ class DeploymentsRepositoryTest
             repository.requestDeletion(deployment.id, tenantPermissions(other.name)) shouldBe DeploymentDeletionResult.NotFound
         }
 
-        /**
-         * `deleted` is what the reconcile loop will set once the destroy is done; until it exists
-         * the column is written directly. A deleted deployment is history: it frees the pair for a
-         * first deployment, and it no longer counts as what the service runs.
-         */
         @Test
         fun `markDeleted closes a requested delete once, and only a requested one`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
-            // nobody asked: a destroy that fires on a deployment not being deleted marks nothing
             repository.markDeleted(deployment.id).marked shouldBe false
             repository
                 .get(deployment.id, adminPermissions())
@@ -319,7 +295,6 @@ class DeploymentsRepositoryTest
                     .deleted
                     .shouldNotBeNull()
 
-            // a second run after the first went through leaves the timestamp where it is
             repository.markDeleted(deployment.id).marked shouldBe false
             repository.get(deployment.id, adminPermissions()).shouldNotBeNull().deleted shouldBe deleted
         }
@@ -334,7 +309,6 @@ class DeploymentsRepositoryTest
             repository.get(deployment.id, adminPermissions()).shouldNotBeNull().isActive shouldBe false
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions()).shouldBeNull()
             repository.requestDeletion(deployment.id, adminPermissions()) shouldBe DeploymentDeletionResult.NotActive
-            // the service can be deleted once its machine is gone: nothing runs it any more
             modelTestbed.servicesRepository.markDeleted(fixture.service.id, adminPermissions()) shouldBe
                 ServiceDeleteResult.ServerDeleting
             modelTestbed.serversRepository.markDeleted(fixture.server.id) shouldBe true
@@ -348,10 +322,8 @@ class DeploymentsRepositoryTest
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             repository.requestDeletion(deployment.id, adminPermissions())
 
-            // the machine goes with the deployment it was the last one on
             repository.markDeleted(deployment.id).servers shouldContainExactly listOf(fixture.server.id)
 
-            // and the pair takes nothing while that machine is being destroyed
             shouldThrow<IllegalStateException> {
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             }
@@ -360,8 +332,6 @@ class DeploymentsRepositoryTest
 
             val next = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
-            // the deleted one is not superseded, and the slot the machine left is vacant, so the
-            // rollout after the undeploy runs on none until a machine is placed in it again
             repository
                 .get(deployment.id, adminPermissions())
                 .shouldNotBeNull()
@@ -371,7 +341,6 @@ class DeploymentsRepositoryTest
             repository.activeDeployment(fixture.environment.id, fixture.service.id, adminPermissions())?.id shouldBe next.id
         }
 
-        /** The undeploy is over when the machine is gone, not when the deployment says deleted. */
         @Test
         fun `create refuses while a machine of the pair is being destroyed`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -398,7 +367,6 @@ class DeploymentsRepositoryTest
         @Test
         fun `create persists the pinned configuration version`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
-            // versions 1..3; the composite foreign key only lets a deployment pin one that exists
             repeat(3) {
                 modelTestbed.servicesRepository.update(fixture.service.id, mapOf("round" to it), adminPermissions())
             }
@@ -416,7 +384,6 @@ class DeploymentsRepositoryTest
             repository.get(created.id, adminPermissions())!!.version shouldBe 3
         }
 
-        /** The composite foreign key, not application code, is what rejects an unknown version. */
         @Test
         fun `create refuses to pin a configuration version that does not exist`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -541,7 +508,6 @@ class DeploymentsRepositoryTest
             val deployment =
                 repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
-            // the service is updated in place, so it keeps its id
             modelTestbed.servicesRepository
                 .update(fixture.service.id, mapOf("image" to "nginx"), adminPermissions())
                 .shouldNotBeNull()
@@ -565,7 +531,6 @@ class DeploymentsRepositoryTest
             repository.runningDeployments(fixture.service.id, fixture.environment.id, ResourcePermissions()) shouldBe 0
         }
 
-        /** The machine is the pair's; the deployment records the one it was pinned to. */
         @Test
         fun `create puts the deployment on the machine its pair is pinned to`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -583,7 +548,6 @@ class DeploymentsRepositoryTest
             fetched.server!!.name shouldBe fixture.server.name
         }
 
-        /** A service stays on its server in an environment, which is what the pin says. */
         @Test
         fun `a redeployment lands on the machine the pair is pinned to`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture()
@@ -605,7 +569,6 @@ class DeploymentsRepositoryTest
                 .id shouldBe fixture.server.id
         }
 
-        /** Nothing is pinned, so there is no machine to land on - a page deploys like this. */
         @Test
         fun `a deployment of an unpinned pair runs on no machine`(modelTestbed: ModelTestbed) {
             val fixture = modelTestbed.serviceFixture(pinServer = false)
@@ -625,9 +588,7 @@ class DeploymentsRepositoryTest
                 adminPermissions(),
                 version = 0,
             )
-            // the redeploy lands on the same machine and supersedes the first deployment
             val second = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
-            // a serverless deployment elsewhere never surfaces through a server
             val other = modelTestbed.serviceFixture()
             repository.create(other.service.id, other.environment.id, adminPermissions(), version = 0)
 
@@ -666,7 +627,6 @@ class DeploymentsRepositoryTest
             val deployment = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
 
             repository.hasInstanceOn(deployment.resourceId, fixture.server.id) shouldBe true
-            // the machine of another tenant runs no instance of this deployment
             repository.hasInstanceOn(deployment.resourceId, other.server.id) shouldBe false
         }
 
@@ -679,8 +639,6 @@ class DeploymentsRepositoryTest
 
         @Test
         fun `hasInstanceOn holds for a superseded deployment`(modelTestbed: ModelTestbed) {
-            // a run that reports after its deployment was superseded still reports for its own
-            // machine, and a destroy job provisions the deployment it removes
             val fixture = modelTestbed.serviceFixture()
             val first = repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
             repository.create(fixture.service.id, fixture.environment.id, adminPermissions(), version = 0)
@@ -690,8 +648,6 @@ class DeploymentsRepositoryTest
 
         @Test
         fun `create refuses a deployment whose service and environment belong to different tenants`(modelTestbed: ModelTestbed) {
-            // the row would name two tenants, and reading it under one of them would hand that
-            // tenant the other's half (the service name, its resource group, its tenant)
             val fixture = modelTestbed.serviceFixture()
             val other = modelTestbed.tenantFixture()
 
@@ -704,8 +660,6 @@ class DeploymentsRepositoryTest
 
         @Test
         fun `the schema itself holds a deployment to one tenant`(modelTestbed: ModelTestbed) {
-            // the repository check above says why; the composite foreign keys are what make it
-            // impossible for anything writing the table directly
             val fixture = modelTestbed.serviceFixture()
             val other = modelTestbed.tenantFixture()
 

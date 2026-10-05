@@ -19,8 +19,6 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
 ) : BaseEntityJob<T, ID>(applicationContext, repository, loggerName) {
     protected val entityHealthService = applicationContext.getBean(EntityHealthService::class.java)
 
-    // Health checks only observe the entity; sharing the entity lock with the
-    // diff/apply jobs starves them when the triggers fire on the same tick.
     override fun lockName(entity: T) = "healthcheck-${entity.id}"
 
     override fun executeForEntity(
@@ -40,8 +38,6 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
 
         entityHealthService.updateStatus(entity, health)
 
-        // Not healthy (including unknown) checks run at the faster failed cadence so
-        // recovery is detected quickly; healthy entities back off to the normal one.
         val interval =
             if (health == HealthStatus.healthy) {
                 jobConfiguration.healthCheckInterval
@@ -53,12 +49,6 @@ abstract class BaseHealthCheckJob<T : Entity<ID>, ID : EntityId>(
         return true
     }
 
-    /**
-     * A health check waits for the parent's first healthy result rather than its current one: while
-     * the parent is first provisioned the entity cannot answer, and a check then would record an
-     * unhealthy that says nothing. After that first result the check keeps running, so a later
-     * parent outage still shows.
-     */
     override fun parentHealthAllowsRun(
         entity: T,
         parent: NamedResourceEntityReference<*, *, *>,

@@ -56,10 +56,8 @@ class DomainHealthCheckJobTest
             job.executeForEntity(domain, JobDataMap())
         }
 
-        /** The health the check leaves on [domain], which is what a reader of the console sees. */
         private fun healthOf(domain: DomainEntity) = domainService.get(domain.id, adminPermissions())!!.health.status
 
-        /** A domain that is verified, the way one is once its record was found. */
         private fun verified(
             modelTestbed: ModelTestbed,
             name: String,
@@ -69,7 +67,6 @@ class DomainHealthCheckJobTest
             return domainService.verifyAsAdmin(domain.id, adminPermissions())!!
         }
 
-        /** What the resolver says about the verification record of [domain]; null is a failed lookup. */
         private fun recordSays(
             domain: DomainEntity,
             status: DnsCheckStatus?,
@@ -90,10 +87,6 @@ class DomainHealthCheckJobTest
             healthOf(domain) shouldBe HealthStatus.healthy
         }
 
-        /**
-         * The record is what proves the tenant controls the name, so a verified domain that stopped
-         * publishing it proves nothing any more - even while it still points here.
-         */
         @Test
         fun `a verified domain that lost its record is unhealthy`(modelTestbed: ModelTestbed) {
             val domain = verified(modelTestbed, "lost.example.com")
@@ -104,7 +97,6 @@ class DomainHealthCheckJobTest
             healthOf(domain) shouldBe HealthStatus.unhealthy
         }
 
-        /** A record carrying another value proves control no more than an absent one does. */
         @Test
         fun `a verified domain whose record carries another value is unhealthy`(modelTestbed: ModelTestbed) {
             val domain = verified(modelTestbed, "other.example.com")
@@ -115,10 +107,6 @@ class DomainHealthCheckJobTest
             healthOf(domain) shouldBe HealthStatus.unhealthy
         }
 
-        /**
-         * A lookup the resolver could not answer says nothing about the record. Reading it as a
-         * missing one would report a domain that is set up correctly as broken.
-         */
         @Test
         fun `a verification lookup that could not be answered is unknown, not unhealthy`(modelTestbed: ModelTestbed) {
             val domain = verified(modelTestbed, "resolverdown.example.com")
@@ -129,10 +117,6 @@ class DomainHealthCheckJobTest
             healthOf(domain) shouldBe HealthStatus.unknown
         }
 
-        /**
-         * A name that does not exist points nowhere, which is unhealthy. A resolver that could not
-         * answer says nothing, and must not report a domain that is set up correctly as broken.
-         */
         @Test
         fun `an address lookup that could not be answered is unknown, not unhealthy`(modelTestbed: ModelTestbed) {
             val domain = verified(modelTestbed, "addressresolverdown.example.com")
@@ -140,14 +124,9 @@ class DomainHealthCheckJobTest
             runCheck(domain, pointsTo = null)
 
             healthOf(domain) shouldBe HealthStatus.unknown
-            // the record is not even asked for: the name has to be reachable first
             verify(dnsValidator, never()).checkTxtOrNull(anyString(), anyString())
         }
 
-        /**
-         * A pending domain has not published the record yet by definition, so it is not held to
-         * one; otherwise every domain would be unhealthy from the moment it is created.
-         */
         @Test
         fun `a domain that is not verified yet is not held to its record`(modelTestbed: ModelTestbed) {
             val tenant = modelTestbed.tenantFixture().tenant
@@ -159,7 +138,6 @@ class DomainHealthCheckJobTest
             verify(dnsValidator, never()).checkTxtOrNull(anyString(), anyString())
         }
 
-        /** A domain is verified once. Losing the record costs it its health, never its verification. */
         @Test
         fun `a lost record leaves the domain verified`(modelTestbed: ModelTestbed) {
             val domain = verified(modelTestbed, "stays.example.com")
@@ -178,7 +156,6 @@ class DomainHealthCheckJobTest
             val tenant = modelTestbed.tenantFixture().tenant
             val domain = domainService.create(tenant.id, "watched.example.com", adminPermissions())
 
-            // activity_log has no domain column, so the entries hang off the tenant's log
             fun healthChanges() =
                 activityLogService
                     .logs(adminPermissions(), tenant.id)

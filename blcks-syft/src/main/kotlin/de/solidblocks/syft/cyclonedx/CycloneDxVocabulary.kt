@@ -3,11 +3,6 @@ package de.solidblocks.syft.cyclonedx
 import de.solidblocks.syft.TolerantEnumSerializer
 import kotlinx.serialization.Serializable
 
-/**
- * What kind of thing a component is.
- *
- * Syft writes [LIBRARY] for a package and [FILE] for a file that it hashed.
- */
 @Serializable(with = CycloneDxComponentTypeSerializer::class)
 enum class CycloneDxComponentType(
     val raw: String,
@@ -33,18 +28,14 @@ internal object CycloneDxComponentTypeSerializer : TolerantEnumSerializer<Cyclon
     { it.raw },
 )
 
-/** How a component is used by the thing that the BOM is about. */
 @Serializable(with = CycloneDxComponentScopeSerializer::class)
 enum class CycloneDxComponentScope(
     val raw: String,
 ) {
-    /** The component is needed. This is the default when the field is missing. */
     REQUIRED("required"),
 
-    /** The component is not needed for the normal function. */
     OPTIONAL("optional"),
 
-    /** The component is present but is not used, for example a test dependency. */
     EXCLUDED("excluded"),
 }
 
@@ -54,11 +45,6 @@ internal object CycloneDxComponentScopeSerializer : TolerantEnumSerializer<Cyclo
     { it.raw },
 )
 
-/**
- * The hash algorithm of a [CycloneDxHash].
- *
- * CycloneDX writes the names with a `-`, thus `SHA-256`, where SPDX writes `SHA256`.
- */
 @Serializable(with = CycloneDxHashAlgorithmSerializer::class)
 enum class CycloneDxHashAlgorithm(
     val raw: String,
@@ -83,15 +69,12 @@ internal object CycloneDxHashAlgorithmSerializer : TolerantEnumSerializer<Cyclon
     { it.raw },
 )
 
-/** Whether a license was declared by the supplier, or concluded by the producer of the BOM. */
 @Serializable(with = CycloneDxLicenseAcknowledgementSerializer::class)
 enum class CycloneDxLicenseAcknowledgement(
     val raw: String,
 ) {
-    /** The supplier of the component named this license. */
     DECLARED("declared"),
 
-    /** The producer of the BOM decided on this license. */
     CONCLUDED("concluded"),
 }
 
@@ -101,7 +84,6 @@ internal object CycloneDxLicenseAcknowledgementSerializer : TolerantEnumSerializ
     { it.raw },
 )
 
-/** How complete a [CycloneDxComposition] is. */
 @Serializable(with = CycloneDxAggregateSerializer::class)
 enum class CycloneDxAggregate(
     val raw: String,
@@ -124,7 +106,6 @@ internal object CycloneDxAggregateSerializer : TolerantEnumSerializer<CycloneDxA
     { it.raw },
 )
 
-/** How bad a vulnerability is. */
 @Serializable(with = CycloneDxSeveritySerializer::class)
 enum class CycloneDxSeverity(
     val raw: String,
@@ -144,7 +125,6 @@ internal object CycloneDxSeveritySerializer : TolerantEnumSerializer<CycloneDxSe
     { it.raw },
 )
 
-/** The system that gave a [CycloneDxRating] its score. */
 @Serializable(with = CycloneDxScoringMethodSerializer::class)
 enum class CycloneDxScoringMethod(
     val raw: String,
@@ -164,7 +144,6 @@ internal object CycloneDxScoringMethodSerializer : TolerantEnumSerializer<Cyclon
     { it.raw },
 )
 
-/** Where the analysis of a vulnerability stands. */
 @Serializable(with = CycloneDxAnalysisStateSerializer::class)
 enum class CycloneDxAnalysisState(
     val raw: String,
@@ -183,7 +162,6 @@ internal object CycloneDxAnalysisStateSerializer : TolerantEnumSerializer<Cyclon
     { it.raw },
 )
 
-/** Why a component is not affected by a vulnerability. */
 @Serializable(with = CycloneDxAnalysisJustificationSerializer::class)
 enum class CycloneDxAnalysisJustification(
     val raw: String,
@@ -205,7 +183,6 @@ internal object CycloneDxAnalysisJustificationSerializer : TolerantEnumSerialize
     { it.raw },
 )
 
-/** What the supplier does about a vulnerability. */
 @Serializable(with = CycloneDxAnalysisResponseSerializer::class)
 enum class CycloneDxAnalysisResponse(
     val raw: String,
@@ -223,7 +200,6 @@ internal object CycloneDxAnalysisResponseSerializer : TolerantEnumSerializer<Cyc
     { it.raw },
 )
 
-/** Whether a version of a component is affected by a vulnerability. */
 @Serializable(with = CycloneDxAffectedStatusSerializer::class)
 enum class CycloneDxAffectedStatus(
     val raw: String,
@@ -239,13 +215,6 @@ internal object CycloneDxAffectedStatusSerializer : TolerantEnumSerializer<Cyclo
     { it.raw },
 )
 
-/**
- * What a [CycloneDxExternalReference] points to, for example `vcs` or `advisories`.
- *
- * CycloneDX adds types with every version, thus the type is a value class with constants and not an
- * enum: a BOM with a type that this module does not know still parses. Compare with the constants,
- * for example `reference.type == CycloneDxExternalReferenceType.VCS`.
- */
 @JvmInline
 @Serializable
 value class CycloneDxExternalReferenceType(
@@ -258,46 +227,32 @@ value class CycloneDxExternalReferenceType(
     override fun toString() = value
 
     companion object {
-        /** The version control system of the component. */
         val VCS = CycloneDxExternalReferenceType("vcs")
 
-        /** The issue tracker of the component. */
         val ISSUE_TRACKER = CycloneDxExternalReferenceType("issue-tracker")
 
-        /** The home page of the component. */
         val WEBSITE = CycloneDxExternalReferenceType("website")
 
-        /** Security advisories about the component. */
         val ADVISORIES = CycloneDxExternalReferenceType("advisories")
 
-        /** Another BOM about the component. */
         val BOM = CycloneDxExternalReferenceType("bom")
 
-        /** The documentation of the component. */
         val DOCUMENTATION = CycloneDxExternalReferenceType("documentation")
 
-        /** The place the component is distributed from. */
         val DISTRIBUTION = CycloneDxExternalReferenceType("distribution")
 
-        /** The place the source of the component is distributed from. */
         val SOURCE_DISTRIBUTION = CycloneDxExternalReferenceType("source-distribution")
 
-        /** The license of the component. */
         val LICENSE = CycloneDxExternalReferenceType("license")
 
-        /** The build system of the component. */
         val BUILD_SYSTEM = CycloneDxExternalReferenceType("build-system")
 
-        /** The build metadata of the component. */
         val BUILD_META = CycloneDxExternalReferenceType("build-meta")
 
-        /** The release notes of the component. */
         val RELEASE_NOTES = CycloneDxExternalReferenceType("release-notes")
 
-        /** Who to write to about a security problem. */
         val SECURITY_CONTACT = CycloneDxExternalReferenceType("security-contact")
 
-        /** Any other reference. */
         val OTHER = CycloneDxExternalReferenceType("other")
     }
 }

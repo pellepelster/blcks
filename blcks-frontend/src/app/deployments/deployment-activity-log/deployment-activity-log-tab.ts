@@ -4,13 +4,6 @@ import { ActivatedRoute } from '@angular/router';
 import { ActivityLog } from '../../activity-log/activity-log/activity-log';
 import { Translations } from '../../i18n';
 
-/**
- * The "Activity log" tab of a deployment's view: what blcks did to this one rollout - the steps
- * that put it there, and everything recorded against it since.
- *
- * All this adds to the shared {@link ActivityLog} is the route's deployment as the scope, which
- * is what narrows the log from the tenant to this rollout.
- */
 @Component({
   selector: 'blcks-deployment-activity-log-tab',
   imports: [ActivityLog],

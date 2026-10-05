@@ -67,12 +67,9 @@ class AwsIamUserProvisioner(
                             .getUserPolicy(
                                 GetUserPolicyRequest {
                                     userName = lookup.name
-                                    // the policy of a user carries the user's name
                                     policyName = lookup.name
                                 },
                             ).policyDocument
-                    // IAM returns the policy url encoded, the diff compares it to the one the
-                    // resource carries as plain json
                     URLDecoder.decode(encoded, Charsets.UTF_8)
                 } catch (e: NoSuchEntityException) {
                     ""
@@ -101,8 +98,6 @@ class AwsIamUserProvisioner(
                 )
             }
 
-        // A resource that declares no tags manages none, so what the user carries is somebody
-        // else's and is not drift. The apply leaves those alone for the same reason.
         val changes =
             policyChanges + if (resource.labels.isEmpty()) emptyList() else createLabelDiff(resource, runtime)
 
@@ -145,10 +140,6 @@ class AwsIamUserProvisioner(
                 sink.store(resource.name, accessKey.accessKeyId, accessKey.secretAccessKey)
             }
 
-            // Applied on every run like the policy below. The declared set is the whole set: a
-            // key the user carries that the resource does not declare is removed, so a tag can be
-            // taken back by taking it out of the declaration. A resource that declares nothing
-            // manages nothing and leaves the user's tags as they are.
             if (resource.labels.isNotEmpty()) {
                 val live = client.userTags(resource.name)
 
@@ -189,11 +180,6 @@ class AwsIamUserProvisioner(
                 ?: Error("error applying ${resource.logText()}")
         }
 
-    /**
-     * A user with a policy or an access key still on it cannot be deleted, so both go first.
-     * Every key is deleted, not only the one this provisioner created: a key added by hand is
-     * still a way into the account this user's policy opens.
-     */
     override suspend fun destroy(
         lookup: AwsIamUserLookup,
         context: ProvisionerDestroyContext,
@@ -240,7 +226,6 @@ class AwsIamUserProvisioner(
         return true
     }
 
-    /** The tags of a user, as a map. IAM answers with an empty list for a user that has none. */
     private suspend fun IamClient.userTags(name: String) =
         listUserTags(ListUserTagsRequest { userName = name })
             .tags

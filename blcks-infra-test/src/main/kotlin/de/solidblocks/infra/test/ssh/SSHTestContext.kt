@@ -33,8 +33,6 @@ class SSHTestContext(
     val port: Int = 22,
     testId: String? = null,
 ) : TestContext(testId) {
-    // The harness is pointed at a host, it does not create it, so there is no identity minted
-    // ahead of time to pin - unlike everything the controller connects to.
     private val commandManager: SshCommandManager =
         SshCommandManager(host, keyPair, HostVerification.Unverified, username, port)
 

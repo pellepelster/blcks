@@ -23,8 +23,6 @@ class LoopbackHostTest {
     fun `a routable host is not this machine`() {
         "api.example.com".isLoopbackHost() shouldBe false
         "192.168.122.1".isLoopbackHost() shouldBe false
-        // a name nothing resolves is still not loopback, and asking a name server for it is what
-        // this must not do while the application starts
         "api.nonexistent.invalid".isLoopbackHost() shouldBe false
     }
 
@@ -44,7 +42,6 @@ class LoopbackHostTest {
     fun `an authority that is not loopback is passed on as it is`() {
         "api.example.com".replaceLoopbackAuthority() shouldBe "api.example.com"
         "192.168.122.1:41234".replaceLoopbackAuthority() shouldBe "192.168.122.1:41234"
-        // a bare ipv6 literal carries no port, so none of it is read as one
         "2001:db8::1".replaceLoopbackAuthority() shouldBe "2001:db8::1"
     }
 

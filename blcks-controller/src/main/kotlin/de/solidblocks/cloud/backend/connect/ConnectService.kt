@@ -27,39 +27,25 @@ import de.solidblocks.pki.WireguardKeys
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
 
-/**
- * Everything a device needs to open a tunnel to one service, and whether it can yet.
- *
- * [ready] is false while the device is not in the peer list the server runs. Adding it is an
- * ansible run, so the caller asks again rather than wait on the response.
- */
 data class ConnectAccess(
     val device: ConnectDeviceEntity,
     val ready: Boolean,
     val serverName: String,
     val environmentName: String,
     val serviceType: String,
-    /** Where the server's wireguard listens, on the public internet. */
     val endpointHost: String,
     val endpointPort: Int,
     val serverPublicKey: String,
-    /** The device's own address inside the tunnel. */
     val clientAddress: String,
-    /** The server's address inside the tunnel; everything is dialed there. */
     val peerAddress: String,
     val ports: List<ServiceConnectPort>,
 )
 
-/** One environment a service is deployed in, as something to connect to. */
 data class ConnectEnvironment(
     val id: String,
     val name: String,
 )
 
-/**
- * What connecting to a service would involve, without doing any of it. A type that exports no
- * ports has none here, which the page says rather than reports as an error.
- */
 data class ConnectInfo(
     val serviceName: String,
     val serviceType: String,
@@ -67,10 +53,6 @@ data class ConnectInfo(
     val environments: List<ConnectEnvironment>,
 )
 
-/**
- * Owns the connect devices of a tenant. There is no enrolment step: [connect] enrols a device it
- * has not seen before and recognises one it has.
- */
 @Service
 class ConnectService(
     private val repository: ConnectDevicesRepository,
@@ -87,7 +69,6 @@ class ConnectService(
         permissions: ResourcePermissions,
     ): List<ConnectDeviceEntity> = repository.list(tenant, permissions)
 
-    /** One page of the devices of [tenant], newest enrolment last, as the console's list reads them. */
     fun page(
         tenant: TenantId,
         permissions: ResourcePermissions,
@@ -95,14 +76,6 @@ class ConnectService(
         pageSize: Int,
     ): Page<ConnectDeviceEntity> = repository.page(tenant, permissions, page, pageSize)
 
-    /**
-     * The devices of [tenant] as the wireguard role takes them, which is what every server of the
-     * tenant is configured with.
-     *
-     * A peer is named by the device's resource id, which is stable where a chosen name is not. The
-     * whole list is returned each time: the role writes what it is given, so a device left out
-     * here is gone from the server after the next run.
-     */
     fun wireguardPeers(
         tenant: TenantId,
         permissions: ResourcePermissions,
@@ -116,11 +89,6 @@ class ConnectService(
         permissions: ResourcePermissions,
     ): ConnectDeviceEntity? = repository.get(id, permissions)
 
-    /**
-     * What a person needs to know before connecting to [service]: the ports it exports and the
-     * environments it runs in. Read-only, unlike [connect]: the console has no device key, so
-     * calling [connect] would enrol a device that can never open a tunnel.
-     */
     fun info(
         service: ServiceId,
         permissions: ResourcePermissions,
@@ -145,18 +113,12 @@ class ConnectService(
         )
     }
 
-    /**
-     * Retires a device. The peer stays on every server until it is reconciled, so the device is
-     * revoked now and gone from the servers within the reconcile window.
-     */
     fun delete(
         id: ConnectDeviceId,
         permissions: ResourcePermissions,
     ): Boolean {
         val device = repository.get(id, permissions) ?: return false
 
-        // read before the row goes, so the entry can name them: the peer is on every server of
-        // the tenant, and each drops it at its next reconcile
         val servers = serverService.list(device.tenant.id, permissions).map { it.server.logText() }
 
         if (!repository.delete(id, permissions)) return false
@@ -173,11 +135,6 @@ class ConnectService(
         return true
     }
 
-    /**
-     * Access to [service] in one environment for the device holding [publicKey], enrolling it if
-     * the tenant has not seen it before. The environment may be left out when the service runs in
-     * exactly one; with several it is required.
-     */
     fun connect(
         tenant: TenantId,
         service: ServiceId,
@@ -186,26 +143,20 @@ class ConnectService(
         deviceName: String,
         permissions: ResourcePermissions,
     ): ConnectAccess {
-        // a malformed key would otherwise surface in wg-quick on the server, long after the
-        // request that carried it. The error does not repeat the key back.
         if (!WireguardKeys.isValidKey(publicKey)) {
             throw invalid(ErrorCodes.INVALID_VALUE, PUBLIC_KEY_FIELD, "'publicKey' is not a wireguard key")
         }
 
-        // the device names itself, so the name is checked here rather than by the repository
         validateEntityName(DEVICE_NAME_FIELD, deviceName).throwIfInvalid()
 
         val resolvedService =
             serviceService.get(service, permissions)
                 ?: throw EntityNotFoundException("unknown service '${service.uuid}'")
 
-        // the same answer [info] gives: no manager claims the type, so nothing can be said
         val manager =
             serviceManagerRegistry.byType(resolvedService.type)
                 ?: throw EntityNotFoundException("service type '${resolvedService.type}' is not known here")
 
-        // Before anything about servers: a type that exports nothing has no tunnel worth opening,
-        // and `pages` never owns a server to blame.
         val ports = manager.connectPorts(resolvedService, serviceService.getConfiguration(service, permissions).orEmpty())
         if (ports.isEmpty()) {
             throw invalid(
@@ -237,7 +188,6 @@ class ConnectService(
 
                 deployments.size == 1 -> deployments.single()
 
-                // optional only while there is one to pick; with several it is a missing field
                 else ->
                     throw invalid(
                         ErrorCodes.REQUIRED,
@@ -247,8 +197,6 @@ class ConnectService(
                     )
             }
 
-        // what follows is the deployment on its way up, not a bad request, so it reads as
-        // "not yet" and the same call succeeds once the server is there
         val serverReference =
             deployment.server
                 ?: throw invalid(
@@ -286,7 +234,6 @@ class ConnectService(
         val device = repository.ensure(tenant, deviceName, publicKey, permissions)
 
         if (known == null) {
-            // A device appears without anyone deliberately enrolling it, so the tenant is told.
             activityLogService.log(
                 device,
                 ActivityLogSeverity.info,
@@ -318,13 +265,6 @@ class ConnectService(
         )
     }
 
-    /**
-     * Whether [server] already runs a peer list that holds [device].
-     *
-     * Compared against when the apply started, not when it finished: a device enrolled during a
-     * run may not be in what that run applied. Being wrong this way costs one more apply; the
-     * other way hands out a tunnel that does not work.
-     */
     private fun isPeerInstalled(
         server: EnvironmentServerEntity,
         device: ConnectDeviceEntity,
@@ -334,7 +274,6 @@ class ConnectService(
         return !applied.isBefore(device.created)
     }
 
-    /** One unbound or field-bound validation error, which is how [connect] refuses a request. */
     private fun invalid(
         code: ErrorCodes,
         field: String,

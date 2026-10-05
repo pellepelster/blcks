@@ -17,15 +17,12 @@ class ProviderCreateHetznerCloudCommand :
 
     private val name by option("--name", help = "Provider name").required()
 
-    // Taken from the environment by default so the token never shows up in the process
-    // list of whoever runs this (the seed task pipes it in from `pass`).
     private val apiKey by option(
         "--api-key",
         envvar = "BLCKS_HCLOUD_API_TOKEN",
         help = "Hetzner Cloud API token (defaults to the BLCKS_HCLOUD_API_TOKEN environment variable)",
     ).required()
 
-    // Optional: a provider with none is labelled by its name alone in the console.
     private val description by option("--description", help = "What the console shows for this provider")
 
     override fun run() {

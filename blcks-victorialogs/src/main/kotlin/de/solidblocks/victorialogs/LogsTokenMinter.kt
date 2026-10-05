@@ -24,19 +24,6 @@ import java.time.temporal.ChronoUnit
 import java.util.Base64
 import java.util.Date
 
-/**
- * Mints the tokens a service machine ships its journal and host metrics with: one per server,
- * ES256, scoped to writing into the token's own tenant. vmauth verifies the signature with the
- * public half and files every record under the tenant the `vm_access` claim names.
- *
- * The expiry is [VALIDITY_DAYS] out, which is as close to none as vmauth allows, because it
- * rejects a token without `exp`. A machine gets a fresh one on every deployment, and the whole set
- * is revoked by replacing the key.
- *
- * The key is a PKCS#8 P-256 private key, the one the environment's terraform hands the controller
- * and the log store, as a pem or its base64 body on one line. The local stack keeps its own pair.
- * Without a key an ephemeral one is generated, and vmauth then refuses every record.
- */
 class LogsTokenMinter(
     privateKeyPem: String?,
 ) {
@@ -49,7 +36,6 @@ class LogsTokenMinter(
 
     private val signer = ECDSASigner(key)
 
-    /** The public half, as vmauth takes it in `public_keys`. */
     val publicKeyPem: String =
         "-----BEGIN PUBLIC KEY-----\n" +
             Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(key.toECPublicKey().encoded) +
@@ -76,9 +62,6 @@ class LogsTokenMinter(
                     mapOf(
                         ACCOUNT_ID_CLAIM to tenant.accountId,
                         PROJECT_ID_CLAIM to tenant.projectId,
-                        // What the metric store separates tenants by: it has no tenants of its own,
-                        // so vmauth turns this into the `extra_label` it applies to every series the
-                        // machine writes, overwriting the label the machine put there itself.
                         METRICS_EXTRA_LABELS_CLAIM to listOf("$TENANT_LABEL=${tenantResourceId.id}"),
                     ),
                 ).build()
@@ -88,13 +71,8 @@ class LogsTokenMinter(
             .serialize()
     }
 
-    /** Whether [token] was signed with this key - what vmauth checks - for the tests that mint. */
     fun verifies(token: String): Boolean = SignedJWT.parse(token).verify(ECDSAVerifier(key.toECPublicKey()))
 
-    /**
-     * A PKCS#8 pem carries the curve and the private scalar, and the public point is the scalar
-     * times the curve's generator - derived here, so the controller needs the one file only.
-     */
     private fun parse(pem: String): ECKey {
         val der =
             pem
@@ -117,7 +95,6 @@ class LogsTokenMinter(
     companion object {
         const val ISSUER = "blcks-controller"
 
-        /** As long as the environment's certificate authorities live; see the class comment. */
         const val VALIDITY_DAYS = 10L * 365
 
         const val SCOPE_CLAIM = "scope"
@@ -130,10 +107,8 @@ class LogsTokenMinter(
 
         const val PROJECT_ID_CLAIM = "logs_project_id"
 
-        /** vmauth renders this one as `{{.MetricsExtraLabels}}`; the entries are `label=value`. */
         const val METRICS_EXTRA_LABELS_CLAIM = "metrics_extra_labels"
 
-        /** The label every series of a tenant carries, and the one vmauth enforces. */
         const val TENANT_LABEL = "tenant_resource_id"
 
         private const val CURVE = "secp256r1"

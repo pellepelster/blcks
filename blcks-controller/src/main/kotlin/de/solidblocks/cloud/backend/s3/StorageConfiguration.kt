@@ -7,11 +7,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.nio.file.Path
 
-/**
- * The controller's blob store. Declaring it here is what makes the S3 API and everything else
- * that stores files (see `ArtifactService`) write through one instance below one root -
- * `S3Configuration` only builds its own when the embedding application provides none.
- */
 @Configuration
 class StorageConfiguration {
     @Bean

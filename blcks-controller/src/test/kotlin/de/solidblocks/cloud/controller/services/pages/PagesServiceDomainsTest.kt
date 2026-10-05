@@ -45,16 +45,11 @@ class PagesServiceDomainsTest
         private val domainsRepository: DomainsRepository,
         private val baseConfiguration: SolidblocksBaseConfiguration,
     ) {
-        /**
-         * A domain below the root domain cannot be made through the service any more; this is a row
-         * from before that refusal, written the way the repository alone would.
-         */
         @Test
         fun `a stored domain below the root domain is rejected when assigned`() {
             val tenant = provisionTenant()
             val environment = defaultEnvironment(tenant)
             val domain = domainsRepository.create(tenant.id, "blog.acme.${baseConfiguration.rootDomain}", adminPermissions())!!
-            // verified, so the refusal below is for the name alone
             domainsRepository.verify(domain.id, adminPermissions())
             val page = serviceService.create(tenant.id, "pages", "site", emptyMap(), tenant.permissions)
 
@@ -75,7 +70,6 @@ class PagesServiceDomainsTest
 
         private fun defaultEnvironment(tenant: TenantEntity) = environmentService.getDefault(tenant.id, adminPermissions())!!
 
-        /** A domain the tenant has proven, which is the only kind a page can serve. */
         private fun verifiedDomain(
             tenant: TenantId,
             name: String,
@@ -97,7 +91,6 @@ class PagesServiceDomainsTest
             domainService.get(domain.id, adminPermissions())!!.assignment.shouldBeNull()
         }
 
-        /** The configuration value the editor sends: one `{entity, environment}` per domain. */
         private fun domains(vararg assignments: Pair<DomainId, EnvironmentId>) =
             mapOf(
                 "domains" to
@@ -131,7 +124,6 @@ class PagesServiceDomainsTest
                 .service.id shouldBe page.id
             assignedIn(domain.id, environment)
             domainService.listForService(page.id, adminPermissions()).map { it.id } shouldBe listOf(domain.id)
-            // the assignment is overlaid on configuration reads, not stored in the config json
             serviceService.getConfiguration(page.id, tenant.permissions)!!["domains"] shouldBe
                 domains(domain.id to environment.id)["domains"]
 
@@ -141,7 +133,6 @@ class PagesServiceDomainsTest
             serviceService.getConfiguration(page.id, tenant.permissions)!!["domains"] shouldBe emptyList<String>()
         }
 
-        /** A domain is the tenant's; the page it served goes, the domain stays, unassigned. */
         @Test
         fun `deleting a page unassigns its domains`() {
             val tenant = provisionTenant()
@@ -211,8 +202,6 @@ class PagesServiceDomainsTest
             serviceService.update(page.id, domains(first.id to environment.id), tenant.permissions)
             serviceService.update(page.id, domains(second.id to environment.id), tenant.permissions)
 
-            // the page's log also holds the entries of the deployments each update triggers,
-            // so only the update trees are looked at here
             val entries = activityLogService.logs(adminPermissions(), page.id).items
             val subEntries = entries.filter { it.parent != null }.groupBy { it.parent }
 

@@ -114,14 +114,6 @@ import de.solidblocks.provisioner.libvirt.LibvirtVmLookup
 import java.time.Instant
 import java.util.UUID
 
-/**
- * One of everything the platform models, built once and shared: the entities, the references they
- * carry, the resources a provisioner takes and the lookups that address them.
- *
- * Every subject shares one uuid and one timestamp, so a test reading them side by side sees a
- * format rather than data, which is what [de.solidblocks.cloud.controller.LogTextTest] renders them
- * for. Anything asserting against a whole entity takes it from here.
- */
 object TestEntities {
     const val ENTITY_UUID = "0e6f7c2a-1b3d-4c5e-8f90-a1b2c3d4e5f6"
 
@@ -169,7 +161,6 @@ object TestEntities {
     val DOMAIN_REFERENCE =
         DomainEntityReference(DomainId(ID), DomainResourceId("domain-rid"), DomainName("site.example.com"))
 
-    /** What a takeout carries for its deployment: addressable, but with no name to show. */
     val DEPLOYMENT_REFERENCE =
         DeploymentEntityReference(DeploymentId(ID), DeploymentResourceId("deployment-rid"))
 

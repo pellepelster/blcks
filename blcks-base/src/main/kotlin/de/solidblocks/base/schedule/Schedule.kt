@@ -7,18 +7,6 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-/**
- * How often a repeating job runs, and at which moment of that period.
- *
- * The type holds the intent only. What a scheduler reads - a systemd `OnCalendar` expression, a
- * cron line - is rendered where that scheduler is configured, so only the renderer knows the
- * syntax. blcks-ansible has the systemd one, `Schedule.onCalendar()`.
- *
- * All times are UTC, so a machine keeps the moment it was given whatever its local timezone is.
- *
- * The cases are closed: a console shows one control for each, and a `when` on this type names
- * every place a new case has to be added to. Add a case rather than a raw expression in a field.
- */
 sealed interface Schedule {
     data class Hourly(
         val minute: Int = 0,
@@ -37,10 +25,6 @@ sealed interface Schedule {
         val at: LocalTime = LocalTime.MIDNIGHT,
     ) : Schedule
 
-    /**
-     * Every [minutes] minutes, counted from the top of the hour. The interval must divide an hour,
-     * or the last run of one hour and the first of the next are a different time apart.
-     */
     data class EveryMinutes(
         val minutes: Int,
     ) : Schedule {
@@ -50,13 +34,6 @@ sealed interface Schedule {
         }
     }
 
-    /**
-     * How much time passes between two runs.
-     *
-     * The moment within the period does not change the period, so only the case matters. A caller
-     * that has to size something against a schedule reads this rather than matching the cases
-     * again; see `PgbackrestRetention`, which turns a recovery window into a number of backups.
-     */
     val interval: Duration
         get() =
             when (this) {

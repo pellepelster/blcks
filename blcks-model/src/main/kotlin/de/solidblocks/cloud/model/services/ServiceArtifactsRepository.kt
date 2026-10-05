@@ -8,21 +8,10 @@ import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/**
- * Which artifacts a service's configuration version references.
- *
- * The reference lives in the configuration document; these rows carry the same fact in columns, so
- * a foreign key can stop an artifact being deleted while a version names it. Nothing constrains a
- * value inside jsonb, so the duplication is the price. `ServiceService` writes both in one
- * transaction.
- *
- * Rows are never updated, because a configuration version is immutable.
- */
 @Repository
 class ServiceArtifactsRepository(
     private val dsl: DSLContext,
 ) {
-    /** Records that [version] of [service] references [artifacts]; a version with none links none. */
     @Transactional
     fun link(
         service: ServiceId,
@@ -48,7 +37,6 @@ class ServiceArtifactsRepository(
             ).execute()
     }
 
-    /** The artifacts [version] of [service] references, empty when it references none. */
     fun artifacts(
         service: ServiceId,
         version: Int,

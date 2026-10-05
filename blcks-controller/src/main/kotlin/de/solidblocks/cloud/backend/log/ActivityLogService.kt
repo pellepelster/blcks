@@ -17,10 +17,6 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import java.time.Instant
 
-/**
- * The acting user is resolved from the current security context (via [UserService]) so callers need
- * not thread an actor through - background/seeder calls without a security context record a null actor.
- */
 @Service
 class ActivityLogService(
     private val activityLogsRepository: ActivityLogsRepository,
@@ -33,19 +29,6 @@ class ActivityLogService(
         parent: ActivityLogId? = null,
     ): ActivityLogId = activityLogsRepository.log(entity, severity, message, currentActor(), parent)
 
-    /**
-     * Records [message] and runs [block] with a scope whose entries hang under it, so a multi-step
-     * operation reads as one tree:
-     *
-     * ```
-     * creating server
-     *   creating disk
-     *   attaching disk
-     * ```
-     *
-     * A failing block is recorded as an error sub-entry and the exception rethrown, so the tree
-     * says how far the operation got.
-     */
     fun <T> scope(
         entity: Entity<*>,
         message: String,
@@ -62,13 +45,6 @@ class ActivityLogService(
         }
     }
 
-    /**
-     * [environment] narrows the log to one environment; see `ActivityLogsRepository.list`.
-     *
-     * [page] is 0-based and [pageSize] is held to [MAX_PAGE_SIZE], because both go to the query as
-     * its offset and limit. A value out of range raises [IllegalArgumentException], which the
-     * controller answers as 400.
-     */
     fun logs(
         permissions: ResourcePermissions,
         id: EntityId,
@@ -94,11 +70,6 @@ class ActivityLogService(
 
         const val DEFAULT_PAGE_SIZE = Paging.DEFAULT_PAGE_SIZE
 
-        /**
-         * The most root entries one page holds. The shared bound: a root entry brings its whole
-         * sub-entry tree with it, so a page is more rows than its size, and the deployment log
-         * raises its own bound above this one rather than this one being lowered.
-         */
         const val MAX_PAGE_SIZE = Paging.MAX_PAGE_SIZE
     }
 }

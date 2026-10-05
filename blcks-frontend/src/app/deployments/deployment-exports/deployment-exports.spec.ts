@@ -35,7 +35,6 @@ function takeout(overrides: Partial<TakeoutResponse> = {}): TakeoutResponse {
   };
 }
 
-/** The deployments list `serviceEnvironments` filters; only the fields it reads matter. */
 function deployment(id: string, environment: string, name: string): DeploymentResponse {
   return {
     id,
@@ -65,7 +64,6 @@ const ENVIRONMENTS = [
   deployment(STAGING_DEPLOYMENT, 'environment-staging', 'staging'),
 ];
 
-/** The environment entries of the button's menu, which are buttons rather than links. */
 function menuItems(el: HTMLElement): HTMLButtonElement[] {
   return [...el.querySelectorAll<HTMLButtonElement>('.dropdown-menu .dropdown-item')];
 }
@@ -87,7 +85,6 @@ describe('DeploymentExports', () => {
       .flush(pageOf(takeouts));
   }
 
-  /** The read a service source makes to fill the button's environment menu. */
   function flushEnvironments(deployments: DeploymentResponse[] = ENVIRONMENTS): void {
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/deployments'))
@@ -124,8 +121,6 @@ describe('DeploymentExports', () => {
     const fixture = render(service, () => {
       flushEnvironments();
       const request = httpTesting.expectOne((req) => req.url.endsWith('/takeouts'));
-      // the environment rather than its deployment: every deployment the service had there
-      // took archives, and a redeploy must not hide them
       expect(request.request.params.get('service')).toBe(SERVICE);
       expect(request.request.params.get('environment')).toBe('environment-production');
       expect(request.request.params.has('deployment')).toBe(false);
@@ -142,17 +137,14 @@ describe('DeploymentExports', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('tko-abc123');
-    // finished is an end state with nothing going on, quiet like every ok-toned status
     expect(el.querySelector('.status-text-stopped')?.textContent).toContain('finished');
     expect(el.textContent).toContain('3.6 MB');
     expect(el.textContent).toContain('Download');
 
-    // one environment at a time, so the picker names which one and the rows need no column
     expect(el.querySelector('blcks-environment-picker')).not.toBeNull();
     expect(el.querySelector('thead')?.textContent).not.toContain('Environment');
   });
 
-  /** The reader moves the list with the picker, and the archives of that environment answer. */
   it('reads the exports again when the reader picks another environment', () => {
     const fixture = render(service, () => {
       flushEnvironments();
@@ -180,22 +172,18 @@ describe('DeploymentExports', () => {
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    // closed until the button is pressed: the choice belongs to the action, not beside it
     expect(el.querySelector('.dropdown-menu.show')).toBeNull();
     el.querySelector<HTMLButtonElement>('.dropdown-toggle')!.click();
     fixture.detectChanges();
 
-    // sorted by name, so the first entry is production
     const items = menuItems(el).map((item) => item.textContent?.trim());
     expect(items).toEqual(['production', 'staging']);
 
     menuItems(el)[1].click();
     fixture.detectChanges();
 
-    // choosing is what exports, and it closes the menu behind itself
     expect(el.querySelector('.dropdown-menu.show')).toBeNull();
 
-    // the deployment running in the chosen environment, not whichever rolled out last
     const create = httpTesting.expectOne(
       (req) => req.method === 'POST' && req.url.endsWith('/takeouts'),
     );
@@ -216,8 +204,6 @@ describe('DeploymentExports', () => {
     });
     const el = fixture.nativeElement as HTMLElement;
 
-    // a deployment runs in exactly one environment, which its page already names, so
-    // there is nothing to pick and nothing to put in a column
     expect(el.querySelector('.dropdown-toggle')).toBeNull();
     expect(el.textContent).not.toContain('staging');
     expect(el.querySelector('tbody td:nth-child(2)')?.textContent).toContain('finished');
@@ -229,7 +215,6 @@ describe('DeploymentExports', () => {
   });
 
   it('withdraws only the entry of the environment that is already exporting', () => {
-    // staging is busy; production is not, and asking for one there must stay possible
     const fixture = render(service, () => {
       flushEnvironments();
       flushList([takeout({ status: 'running', statusTone: 'working', sizeBytes: undefined })]);
@@ -239,12 +224,10 @@ describe('DeploymentExports', () => {
     el.querySelector<HTMLButtonElement>('.dropdown-toggle')!.click();
     fixture.detectChanges();
 
-    // the button itself stays live: an export running in one environment blocks that one only
     expect(el.querySelector<HTMLButtonElement>('.dropdown-toggle')?.disabled).toBe(false);
     expect(menuItems(el).map((item) => item.disabled)).toEqual([false, true]);
   });
 
-  /** A click anywhere else is a click away from the menu, and closes it. */
   it('closes the environment menu on a click outside it', () => {
     const fixture = render(service, () => {
       flushEnvironments();
@@ -273,8 +256,6 @@ describe('DeploymentExports', () => {
     }).nativeElement as HTMLElement;
 
     expect(el.textContent).toContain('Not deployed anywhere yet');
-    // the archives of a service that has since been undeployed stay downloadable, so
-    // only the button goes
     expect(el.querySelector('.dropdown-toggle')).toBeNull();
     expect(el.querySelector('[data-testid="takeout-action"]')).toBeNull();
   });
@@ -291,14 +272,12 @@ describe('DeploymentExports', () => {
   });
 
   it('offers no download while an export is still running', () => {
-    // the backend sends the absent size as json null, not as an omitted field
     const el = serviceElement([
       { ...takeout({ status: 'running', statusTone: 'working' }), sizeBytes: null } as never,
     ]);
 
     expect(el.querySelector('.status-text-provisioning')?.textContent).toContain('running');
     expect(el.textContent).not.toContain('null');
-    // the size, one column earlier now that the rows name no environment of their own
     expect(el.querySelector('tbody td:nth-child(3)')?.textContent?.trim()).toBe('-');
     expect(el.textContent).not.toContain('Download');
   });
@@ -317,7 +296,6 @@ describe('DeploymentExports', () => {
       fixture.detectChanges();
       expect(el.querySelector('.alert-danger')).not.toBeNull();
 
-      // the next tick still asks, and a good answer clears the error and shows the result
       vi.advanceTimersByTime(5000);
       flushList([takeout()]);
       fixture.detectChanges();
@@ -352,8 +330,6 @@ describe('DeploymentExports', () => {
       .querySelector<HTMLButtonElement>('tbody .btn-outline-secondary')!
       .click();
 
-    // the archive expired between the list and the click; the body is a Blob, so only
-    // the status says what happened
     httpTesting
       .expectOne((req) => req.method === 'GET' && req.url.endsWith('/takeouts/takeout-1'))
       .flush(new Blob(['gone']), { status: 410, statusText: 'Gone' });

@@ -17,17 +17,11 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.time.DayOfWeek
 
-/**
- * The maintenance window of each environment, at most one per environment (see the
- * `maintenance-windows` changeset). Who may read or change it follows from the environment: a
- * caller that cannot see the environment cannot see its window.
- */
 @Repository
 class MaintenanceWindowsRepository(
     private val dsl: DSLContext,
     private val environmentsRepository: EnvironmentsRepository,
 ) {
-    /** The window of [environment], or null when it has none or [permissions] cannot see it. */
     fun get(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
@@ -40,7 +34,6 @@ class MaintenanceWindowsRepository(
             ?.toMaintenanceWindow()
     }
 
-    /** The windows of [environments] that have one, for a job that looks at many at once. */
     fun getForEnvironments(environments: Collection<EnvironmentId>): Map<EnvironmentId, MaintenanceWindow> =
         dsl
             .selectFrom(MAINTENANCE_WINDOWS)
@@ -48,13 +41,6 @@ class MaintenanceWindowsRepository(
             .fetch()
             .associate { EnvironmentId(it.environment!!) to it.toMaintenanceWindow() }
 
-    /**
-     * Sets the window of [environment], replacing the one it had.
-     *
-     * The environment row is taken `FOR NO KEY UPDATE` first, so the write cannot overtake a
-     * deletion request that is recorded at the same time (see [EnvironmentsRepository.create] for
-     * why not `FOR UPDATE`).
-     */
     @Transactional
     fun set(
         environment: EnvironmentId,
@@ -80,7 +66,6 @@ class MaintenanceWindowsRepository(
         return MaintenanceWindowWriteResult.Written
     }
 
-    /** Removes the window of [environment]. Removing a window that is not there is not an error. */
     @Transactional
     fun remove(
         environment: EnvironmentId,
@@ -92,7 +77,6 @@ class MaintenanceWindowsRepository(
         return MaintenanceWindowWriteResult.Written
     }
 
-    /** Locks the environment row until commit; a refusal when it cannot be written to. */
     private fun lockActive(
         environment: EnvironmentId,
         permissions: ResourcePermissions,
@@ -149,7 +133,6 @@ class MaintenanceWindowsRepository(
         const val WEEKLY = "weekly"
         const val MONTHLY = "monthly"
 
-        /** The `weekdays` column: bit 0 is Monday, bit 6 is Sunday. */
         fun Set<DayOfWeek>.toWeekdayMask(): Short = fold(0) { mask, day -> mask or (1 shl (day.value - 1)) }.toShort()
 
         fun weekdaysFromMask(mask: Short): Set<DayOfWeek> =

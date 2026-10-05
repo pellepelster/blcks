@@ -30,7 +30,6 @@ class DomainsControllerVerifyTest
     constructor(
         private val domainService: DomainService,
     ) {
-        // a fixed pair of addresses, so the checks do not depend on the test host's network
         private val configuration =
             SolidblocksAddressesConfiguration(
                 ipAddressesV4 = listOf("192.0.2.1"),
@@ -42,7 +41,6 @@ class DomainsControllerVerifyTest
             txt: (String) -> List<String> = { emptyList() },
         ) = DomainsController(domainService, configuration, DnsValidator(resolver, txt))
 
-        /** The one TXT string the domain's record has to carry. */
         private fun token(domain: DomainEntity) = "blcks-verification=${domain.verificationToken}"
 
         private fun txtEntry(
@@ -113,7 +111,6 @@ class DomainsControllerVerifyTest
 
             response.entries.first() shouldBe
                 txtEntry(domain, DnsEntryHealth.MISMATCH, listOf("blcks-verification=someone-elses", "v=spf1 -all"))
-            // a read changes nothing
             domainService.get(domain.id, adminPermissions())!!.isVerified shouldBe false
         }
 

@@ -28,10 +28,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
-/**
- * The service types that are offered in the wizard but take no new services yet: `php-fpm` and
- * `keycloak-standalone`. A create is refused through the api, and nothing is stored.
- */
 @BackendServiceTest
 @DisableJobs
 class UnavailableServiceTypesTest

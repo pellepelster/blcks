@@ -84,15 +84,6 @@ class HetznerSubnetProvisioner(
         )
     }
 
-    /**
-     * Removes the subnet from the network it belongs to. A subnet whose network is already gone
-     * reports as removed: deleting a network takes its subnets with it, thus nothing is left.
-     *
-     * A subnet no provisioner can destroy is not free of cost. The resource group of an environment
-     * holds the subnet, and [de.solidblocks.cloud.controller.provisioner.Provisioner] reports a
-     * resource it cannot destroy as left behind in the activity log of that environment - which the
-     * network delete would make untrue.
-     */
     override suspend fun destroy(
         lookup: HetznerSubnetLookup,
         context: ProvisionerDestroyContext,

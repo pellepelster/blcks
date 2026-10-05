@@ -5,11 +5,6 @@ import { Translations } from '../../i18n';
 import { FieldControl } from '../field-control';
 import { FieldShell } from '../field-shell/field-shell';
 
-/**
- * Dropdown form control that renders a label, a `<select>` built from
- * {@link choices} and any backend validation errors matching its {@link field}
- * name. The selected choice's `name` is the stored value; its `label` is shown.
- */
 @Component({
   imports: [FieldShell],
   selector: 'blcks-select',

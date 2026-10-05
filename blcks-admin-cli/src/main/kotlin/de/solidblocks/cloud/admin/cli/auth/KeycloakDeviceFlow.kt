@@ -35,7 +35,6 @@ class DeviceFlowException(
     message: String,
 ) : RuntimeException(message)
 
-/** OAuth 2.0 Device Authorization Grant (RFC 8628); [sleep] is injectable so tests poll without waiting. */
 class KeycloakDeviceFlow(
     private val serverUrl: String,
     private val realm: String,
@@ -45,11 +44,6 @@ class KeycloakDeviceFlow(
 ) {
     private val objectMapper = jacksonObjectMapper()
 
-    /**
-     * Asks for a device code. `offline_access` puts the refresh token into an offline session,
-     * which has lifetimes of its own and does not end with the browser's; without it the sign-in
-     * would last only as long as the console's.
-     */
     fun start(): DeviceAuthorization {
         val request =
             Request

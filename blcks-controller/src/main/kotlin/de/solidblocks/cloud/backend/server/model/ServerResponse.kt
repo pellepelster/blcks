@@ -18,15 +18,10 @@ data class ServerResponse(
     val diskType: String,
     val environment: String?,
     val environmentId: String?,
-    /** What the diff and apply jobs last recorded; `unknown` for a server in no environment. */
     val status: ServerStatus,
-    /** The color the console paints [status] in - see [StatusTone]. */
     val statusTone: StatusTone,
-    /** `healthy`, `unhealthy` or `unknown`. */
     val health: String,
-    /** When the tenant asked to destroy the machine; null while nobody did. */
     val deletionRequested: Instant?,
-    /** When the destroy was complete; a server with it set is history. */
     val deleted: Instant?,
 )
 

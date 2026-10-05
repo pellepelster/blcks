@@ -39,11 +39,6 @@ class WireguardKeysTest {
         WireguardKeys.publicKeyOf(pair.privateKey) shouldBe pair.publicKey
     }
 
-    /**
-     * The vector from RFC 7748 section 6.1: Alice's secret and the public key it produces. It pins
-     * the derivation to X25519 itself rather than to whatever this code happens to do, so a key
-     * that no wireguard would recognise cannot pass.
-     */
     @Test
     fun `publicKeyOf agrees with the RFC 7748 test vector`() {
         val alicePrivate = "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
@@ -64,9 +59,7 @@ class WireguardKeysTest {
 
     @Test
     fun `requireValidKey rejects what a peer list must never hold`() {
-        // not base64
         shouldThrow<IllegalArgumentException> { WireguardKeys.requireValidKey("not a key") }
-        // base64, but the wrong length
         shouldThrow<IllegalArgumentException> {
             WireguardKeys.requireValidKey(Base64.getEncoder().encodeToString("short".toByteArray()))
         }

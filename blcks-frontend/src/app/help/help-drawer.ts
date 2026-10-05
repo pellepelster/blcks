@@ -6,7 +6,6 @@ import { HelpContext } from './help-context';
 
 let nextId = 0;
 
-/** Whether a key pressed on [target] is typing, which a shortcut must not take. */
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -19,18 +18,6 @@ function isEditable(target: EventTarget | null): boolean {
   );
 }
 
-/**
- * The help drawer: the one place the console explains a page. It sits at the right edge of the
- * shell, closed until a reader asks, and shows what {@link HelpContext} holds - the view's help,
- * the active tab's section and the glossary terms both name.
- *
- * Wide screens dock it as a column beside the content, which shrinks to fit; narrow ones lay it
- * over the content with a backdrop. Either way the page stays usable, so there is no focus trap:
- * the drawer takes the focus when it opens and hands it back when it closes.
- *
- * Escape closes it. `?` toggles it from any page that declared help, unless the key was typed
- * into a field. A modal that is open keeps Escape to itself.
- */
 @Component({
   selector: 'blcks-help-drawer',
   imports: [MarkdownText],
@@ -46,7 +33,6 @@ export class HelpDrawer {
   protected readonly titleId = `blcks-help-title-${nextId++}`;
 
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
-  /** The element the reader was on when the drawer opened, which is where they go back to. */
   private opener: HTMLElement | null = null;
 
   protected readonly tabHeading = computed(() => {
@@ -56,7 +42,6 @@ export class HelpDrawer {
       : '';
   });
 
-  /** The terms the view and the tab name, each once, in the order they were named. */
   protected readonly terms = computed<(GlossaryEntry & { id: GlossaryTerm })[]>(() => {
     const glossary = this.t().common.glossary;
     const named = [...termsOf(this.help.view()), ...termsOf(this.help.tab()?.help ?? null)];

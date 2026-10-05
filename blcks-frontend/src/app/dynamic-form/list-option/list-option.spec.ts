@@ -5,11 +5,6 @@ import { ListConfigurationOption } from '../../api';
 import { ConfigOption } from '../config-option/config-option';
 import { buildListItemGroup } from '../wizard-form';
 
-/**
- * Rendered through {@link ConfigOption} rather than by importing `ListOption` itself: the two
- * reference each other, and entering the cycle from the inner one leaves the outer undefined
- * while TestBed compiles.
- */
 function option(bounds: { minItems?: number; maxItems?: number } = {}): ListConfigurationOption {
   return {
     type: 'list',
@@ -61,7 +56,6 @@ describe('ListOption', () => {
     expect(el.textContent).not.toContain('No more than');
   });
 
-  /** Adding could only be refused by the server, so it is not offered. */
   it('blocks the add button and says why once the list is full', () => {
     const { el } = render(option({ minItems: 1, maxItems: 1 }), ['8080']);
 
@@ -69,10 +63,6 @@ describe('ListOption', () => {
     expect(el.textContent).toContain('No more than 1 can be added.');
   });
 
-  /**
-   * The delete button stays live at the minimum: where the maximum is one, removing the item is
-   * the only way to replace it. The form says what it is short of instead.
-   */
   it('keeps the delete button at the minimum and warns about the short list', () => {
     const { fixture, el, array } = render(option({ minItems: 1, maxItems: 1 }), ['8080']);
 
@@ -84,7 +74,6 @@ describe('ListOption', () => {
 
     expect(array.length).toBe(0);
     expect(el.textContent).toContain('At least 1 must be in the list before this can be saved.');
-    // emptied, so the one item it takes can be added again
     expect(addButton(el).disabled).toBe(false);
   });
 

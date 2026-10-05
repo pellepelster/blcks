@@ -7,10 +7,6 @@ import { PageList } from './page-list';
 import { PageListResponse, ServiceEnvironmentStatusResponse } from '../../api';
 import { pageOf } from '../../shared/testing/paged';
 
-/**
- * What the one environment of a deployed page reports. A page takes no health readings, so the
- * backend reports `not_checked` rather than an `unknown` nobody will ever answer.
- */
 const ENVIRONMENT_STATUS: ServiceEnvironmentStatusResponse[] = [
   {
     deployment: 'dep-1',
@@ -24,10 +20,6 @@ const ENVIRONMENT_STATUS: ServiceEnvironmentStatusResponse[] = [
   },
 ];
 
-/**
- * The service attributes every row of the list carries. The publish coordinates and keys are not
- * among them: the list is what the console shows, the single-page read is what it publishes with.
- */
 function row() {
   return {
     type: 'pages',
@@ -60,8 +52,6 @@ describe('PageList', () => {
       .flush(pageOf(pages));
   }
 
-  // the column names the environments the page is deployed in; a page takes no health readings,
-  // which the backend reports as `not_checked` rather than as an unknown nobody will answer
   it('lists the pages returned by the API with the environments they run in', () => {
     const el = render(() =>
       flushList([
@@ -87,8 +77,6 @@ describe('PageList', () => {
     expect(el.textContent).toContain('docs');
     const chips = [...el.querySelectorAll('.env-chips .status')];
     expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['default', 'default']);
-    // a page takes no health readings and its rollout has nothing to do: the chip has nothing to
-    // say and is grey rather than green, and says so on hover
     expect(chips[0].className).toContain('status-stopped');
     expect(chips[0].getAttribute('title')).toBe('v1 · idle · not checked');
   });

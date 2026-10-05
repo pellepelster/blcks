@@ -53,7 +53,6 @@ data class ResourcePermission(
     companion object {
         const val WILDCARD_CHAR = "*"
 
-        /** Builds an srn permission string; omitted segments default to the wildcard. */
         fun srn(
             service: String = WILDCARD_CHAR,
             tenant: String = WILDCARD_CHAR,
@@ -92,11 +91,6 @@ data class ResourcePermission(
             val environment = segment(parts[4], ::EnvironmentPermission)
             val name = segment(parts[5], ::NamePermission)
 
-            // Resource groups, environments and resource names are children of a tenant and are only
-            // unique within that tenant. A wildcard tenant combined with a concrete child would
-            // therefore match that child name across every tenant, so it is rejected: a concrete
-            // child requires a concrete tenant. The service segment is an orthogonal namespace and
-            // combines freely.
             if (tenant.wildcard && (!resourceGroup.wildcard || !environment.wildcard || !name.wildcard)) {
                 throw RuntimeException(
                     "invalid permission '$permission': a wildcard tenant cannot be combined with a concrete resource group, environment or name",

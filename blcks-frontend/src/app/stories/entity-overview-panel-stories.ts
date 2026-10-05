@@ -2,13 +2,6 @@ import { Component } from '@angular/core';
 
 import { EntityOverviewPanel } from '../shared';
 
-/**
- * Visual story page for the {@link EntityOverviewPanel} summary card, exercised
- * by the Playwright spec: the fully loaded panel, a never-updated entity, one
- * stored version of something, and the partial states while metadata or
- * status/health are still loading. The panel colors by the tone the backend
- * sends and labels with the status value itself.
- */
 @Component({
   selector: 'blcks-entity-overview-panel-stories',
   imports: [EntityOverviewPanel],

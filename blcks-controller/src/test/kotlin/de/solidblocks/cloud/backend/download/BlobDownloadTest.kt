@@ -24,7 +24,6 @@ class BlobDownloadTest {
         val filename = "a.txt\"; filename*=UTF-8''evil.exe"
         val raw = contentDisposition(filename)
 
-        // `"` and `;` are encoded in both parameters, so neither ends the value early
         raw shouldBe
             "attachment; filename=\"=?UTF-8?Q?a.txt=22;_filename*=3DUTF-8''evil.exe?=\"; " +
             "filename*=UTF-8''a.txt%22%3B%20filename%2A%3DUTF-8%27%27evil.exe"
