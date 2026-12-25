@@ -4,7 +4,13 @@ import { Router } from '@angular/router';
 
 import { App } from './app';
 import { appConfig } from './app.config';
-import { ClusterModuleHealth, NetworkHealth, NodeHealth } from './health/network-health';
+import {
+  HealthReport,
+  HealthResponse,
+  NetworkHealth,
+  NodeHealth,
+  NodeStatus,
+} from './health/network-health';
 import { STORAGE_KEY } from './session/session';
 
 function node(number: number, overrides: Partial<NodeHealth> = {}): NodeHealth {
@@ -44,8 +50,18 @@ function health(overrides: Partial<NetworkHealth> = {}): NetworkHealth {
   };
 }
 
-function report(details: NetworkHealth): ClusterModuleHealth {
-  return { name: 'cluster', status: details.status, details };
+function healthReport(status: HealthReport['status'], details: unknown = null): HealthReport {
+  return {
+    status,
+    modules: {
+      api: { name: 'API', status: 'healthy', details: null },
+      cluster: { name: 'cluster', status, details },
+    },
+  };
+}
+
+function report(details: NetworkHealth, nodes: NodeStatus[] = []): HealthResponse {
+  return { ...healthReport(details.status, details), nodes };
 }
 
 describe('App', () => {
@@ -84,7 +100,7 @@ describe('App', () => {
     const element = fixture.nativeElement as HTMLElement;
     const navigation = () => element.querySelector('.nav-item')!;
     const page = () => element.querySelector('blcks-status')!;
-    const request = () => http.expectOne('/v1/health/cluster');
+    const request = () => http.expectOne('/v1/health');
     const login = () => element.querySelector('blcks-login');
     const logIn = (token: string) =>
       update(() => {
@@ -128,10 +144,53 @@ describe('App', () => {
 
     expect(navigation().querySelector('.status-failed')?.textContent).toBe('unavailable');
     expect(page().textContent).toContain('1 of 2');
-    expect(page().querySelector('tbody .status-failed')?.getAttribute('title')).toBe(
+    expect(page().querySelector('td:nth-child(4) .status-failed')?.getAttribute('title')).toBe(
       'not connected',
     );
     expect(page().querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('shows the health of each node', async () => {
+    const { page, request, update } = await open();
+    const status = (id: string, overrides: Partial<NodeStatus>): NodeStatus => ({
+      id,
+      report: healthReport('healthy'),
+      age_seconds: 4,
+      via: null,
+      error: null,
+      ...overrides,
+    });
+    const nodes = [
+      // Older than the check of the node itself, which is used instead.
+      status('node1', { report: healthReport('unavailable') }),
+      status('node2', { report: healthReport('degraded'), via: 'node3' }),
+      status('node3', { error: 'not connected' }),
+      status('node4', { report: null, age_seconds: null, error: 'not connected' }),
+    ];
+    const network = health({
+      nodes: [node(1, { reachability: 'self' }), node(2), node(3), node(4), node(5)],
+    });
+    await update(() => request().flush(report(network, nodes)));
+
+    const cells = [...page().querySelectorAll('tbody tr td:nth-child(2)')];
+    const pills = cells.map((cell) => cell.querySelector('.status')!);
+    expect(pills.map((pill) => pill.textContent.trim())).toEqual([
+      'healthy',
+      'degraded',
+      'unknown',
+      'unknown',
+      'unknown',
+    ]);
+    expect(pills[1].classList).toContain('status-degraded');
+    expect(pills.map((pill) => pill.getAttribute('title'))).toEqual([
+      'Reported 0 s ago',
+      'Reported 4 s ago, through node3',
+      'not connected. Last known: healthy, 4 s ago',
+      'not connected',
+      'not checked yet',
+    ]);
+    expect(cells[0].querySelector('.problem')).toBeNull();
+    expect(cells[1].querySelector('.problem')?.textContent.trim()).toBe('cluster: degraded');
   });
 
   it('refreshes, and keeps the last status while the node does not answer', async () => {
@@ -159,7 +218,7 @@ describe('App', () => {
     sessionStorage.clear();
     const { login, logIn, page, request, update } = await open();
     expect(page()).toBeNull();
-    http.expectNone('/v1/health/cluster');
+    http.expectNone('/v1/health');
 
     await logIn('wrong');
     const rejected = http.expectOne('/v1/status');
@@ -189,7 +248,7 @@ describe('App', () => {
     expect(login()!.querySelector('[role=alert]')?.textContent).toContain('no longer accepted');
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone('/v1/health/cluster');
+    http.expectNone('/v1/health');
   });
 
   it('forgets the token and the status on logout', async () => {
@@ -200,7 +259,7 @@ describe('App', () => {
     expect(login()!.querySelector('[role=alert]')).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone('/v1/health/cluster');
+    http.expectNone('/v1/health');
 
     await logIn('valid');
     await update(() => http.expectOne('/v1/status').flush({}));

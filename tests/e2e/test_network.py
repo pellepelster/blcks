@@ -65,6 +65,7 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     health = json.loads(content)
     assert health["status"] == "healthy"
     assert set(health["modules"]) == {"api", "cluster"}
+    assert [status["id"] for status in health["nodes"]] == [node.id]
     assert fetch(node, "/v1/health/unknown", *bearer(ADMIN_TOKEN))[0] == "404"
 
 
@@ -180,6 +181,17 @@ def test_nodes_behind_different_nats(cluster: Cluster) -> None:
         assert view["raft"] is None
     assert public.view_of(a)["reachability"] == "direct"
     assert public.view_of(b)["reachability"] == "direct"
+
+    def check_reports() -> None:
+        for node, other in ((a, b), (b, a)):
+            nodes = node.cluster_health()
+            assert set(nodes) == set(cluster.ids.values())
+            for status in nodes.values():
+                assert status["error"] is None, status
+                assert set(status["report"]["modules"]) == {"api", "cluster"}
+            assert nodes[cluster.ids[other.service]]["via"] == cluster.ids["node1"]
+
+    eventually(check_reports)
 
     write_eventually(a, "key", "value")
     eventually(lambda: cluster.assert_replicated("key", "value"))
@@ -320,10 +332,25 @@ def test_connection_between_two_nodes_is_broken(cluster: Cluster) -> None:
 def test_majority_is_lost(cluster: Cluster) -> None:
     node1, node2, node3 = cluster.start_healthy("node1", "node2", "node3")
 
+    def check_all_reported() -> None:
+        assert all(status["report"] for status in node1.cluster_health().values())
+
+    eventually(check_all_reported)
     node2.kill()
     node3.kill()
     health = eventually(lambda: assert_status(node1, "unavailable"))
     assert health["quorum"] == {"voters": 3, "reachable_voters": 1, "available": False}
+
+    def check_reports() -> None:
+        nodes = node1.cluster_health()
+        assert nodes[cluster.ids["node1"]]["error"] is None
+        assert nodes[cluster.ids["node1"]]["report"]["status"] == "unavailable"
+        for lost in ("node2", "node3"):
+            status = nodes[cluster.ids[lost]]
+            assert status["report"] is not None
+            assert status["error"] is not None
+
+    eventually(check_reports)
     assert node1.write("key", "lost") in (503, 504)
 
     node2.start()

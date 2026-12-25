@@ -9,6 +9,7 @@ blcks-core.workspace = true
 blcks-module-api.workspace = true
 blcks-module-cluster.workspace = true
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }
+serde.workspace = true
 serde_json.workspace = true
 subtle.workspace = true
 tokio = { workspace = true, features = ["net"] }

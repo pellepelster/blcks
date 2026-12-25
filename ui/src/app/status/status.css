@@ -1,4 +1,5 @@
-.connection {
+.connection,
+.problem {
   white-space: nowrap;
 }
 

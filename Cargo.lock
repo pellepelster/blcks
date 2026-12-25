@@ -238,6 +238,7 @@ dependencies = [
  "blcks-module-api",
  "blcks-module-cluster",
  "rust-embed",
+ "serde",
  "serde_json",
  "subtle",
  "tokio",

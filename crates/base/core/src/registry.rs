@@ -8,7 +8,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use blcks_module_api::{BoxError, Health, HealthStatus, Module, ModuleId};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
 
@@ -109,17 +109,17 @@ struct Entry {
     module: Weak<dyn AnyModule>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HealthReport {
     /// The worst one of all modules.
     pub status: HealthStatus,
     /// By the ID of the module.
-    pub modules: BTreeMap<&'static str, ModuleHealth>,
+    pub modules: BTreeMap<String, ModuleHealth>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ModuleHealth {
-    pub name: &'static str,
+    pub name: String,
     #[serde(flatten)]
     pub health: Health,
 }
@@ -137,7 +137,7 @@ impl NodeHealth {
         let entries = self.0.lock().unwrap().clone();
         let mut checks = JoinSet::new();
         for (id, entry) in entries {
-            checks.spawn(async move { (id, entry.check().await) });
+            checks.spawn(async move { (id.to_string(), entry.check().await) });
         }
         let modules: BTreeMap<_, _> = checks.join_all().await.into_iter().collect();
         let status = modules.values().map(|module| module.health.status).max();
@@ -165,7 +165,7 @@ impl Entry {
             None => unavailable("it does not exist anymore"),
         };
         ModuleHealth {
-            name: self.name,
+            name: self.name.to_string(),
             health,
         }
     }
@@ -357,7 +357,8 @@ mod tests {
     async fn module_6_reports_the_health_of_all_modules() {
         use HealthStatus::*;
         let (registry, _) = started(&[("a", Reports(Healthy)), ("b", Reports(Degraded))]).await;
-        let report = serde_json::to_value(registry.health().check().await).unwrap();
+        let original = registry.health().check().await;
+        let report = serde_json::to_value(&original).unwrap();
         let expected = serde_json::json!({
             "status": "degraded",
             "modules": {
@@ -366,6 +367,9 @@ mod tests {
             },
         });
         assert_eq!(report, expected);
+        // Other nodes get it as JSON.
+        let received: HealthReport = serde_json::from_value(report).unwrap();
+        assert_eq!(received, original);
 
         // All are asked at the same time.
         let modules = [

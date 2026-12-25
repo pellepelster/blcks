@@ -110,7 +110,7 @@ impl Controller {
             node_id: controller_id,
             address: advertise_address,
         };
-        let node = Node::start(storage, key, member, bootstrap).await?;
+        let node = Node::start(storage, key, member, bootstrap, registry.health()).await?;
         println!(
             "node {} listening on {}",
             node.node_id(),

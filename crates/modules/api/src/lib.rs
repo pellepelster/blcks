@@ -20,7 +20,8 @@ use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
 use blcks_core::secret::Secret;
 use blcks_module_api::{BoxError, Health, HealthStatus, Module, ModuleId};
 use blcks_module_cluster::model::Command;
-use blcks_module_cluster::{Node, WriteError};
+use blcks_module_cluster::{Node, NodeStatus, WriteError};
+use serde::Serialize;
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
@@ -76,14 +77,17 @@ impl Module for ApiModule {
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {
         let listener = (self.listener.lock().unwrap().take()).ok_or("it was already started")?;
         let health = Router::new()
-            .route("/v1/health", get(node_health))
             .route("/v1/health/{module}", get(module_health))
             .with_state(self.health.clone());
+        let all_health = Router::new()
+            .route("/v1/health", get(all_health))
+            .with_state(self.clone());
         let mut router = Router::new()
             .route("/v1/status", get(status))
             .route("/v1/kv/{key}", get(read).put(write).delete(delete))
             .with_state(self.node.clone())
             .merge(health)
+            .merge(all_health)
             .route_layer(middleware::from_fn_with_state(self.clone(), authorize));
         // Everything added from here on is accessible without the admin token.
         if self.with_ui {
@@ -133,10 +137,23 @@ async fn status(State(node): State<Arc<Node>>) -> Json<Value> {
     }))
 }
 
-/// Of all modules together.
-async fn node_health(State(health): State<NodeHealth>) -> (StatusCode, Json<HealthReport>) {
-    let report = health.check().await;
-    (status_code(report.status), Json(report))
+#[derive(Serialize)]
+struct AllHealth {
+    /// Of the modules of this node, checked right now.
+    #[serde(flatten)]
+    report: HealthReport,
+    /// All nodes of the cluster, as this one last heard of them.
+    nodes: Vec<NodeStatus>,
+}
+
+/// The status is the one of this node, also if other nodes do not work.
+async fn all_health(State(api): State<Arc<ApiModule>>) -> (StatusCode, Json<AllHealth>) {
+    let report = api.health.check().await;
+    let nodes = api.node.cluster_health();
+    (
+        status_code(report.status),
+        Json(AllHealth { report, nodes }),
+    )
 }
 
 async fn module_health(

@@ -43,6 +43,7 @@
           <thead>
             <tr>
               <th scope="col" class="label-mono">Node</th>
+              <th scope="col" class="label-mono">Health</th>
               <th scope="col" class="label-mono">Address</th>
               <th scope="col" class="label-mono">Reachability</th>
               <th scope="col" class="label-mono">Role</th>
@@ -57,6 +58,20 @@
             @for (node of cluster.nodes; track node.id) {
               <tr>
                 <td class="font-mono fw-semibold">{{ node.id }}</td>
+                <td>
+                  @if (nodeHealth().get(node.id); as health) {
+                    <span class="status status-{{ health.tone }}" [title]="health.hint">
+                      {{ health.label }}
+                    </span>
+                    @for (problem of health.problems; track problem.id) {
+                      <div class="problem font-mono status-text-{{ problem.tone }}">
+                        {{ problem.id }}: {{ problem.status }}
+                      </div>
+                    }
+                  } @else {
+                    <span class="status status-stopped" title="not checked yet">unknown</span>
+                  }
+                </td>
                 <td class="font-mono text-secondary">{{ node.address ?? 'outgoing only' }}</td>
                 <td>
                   <span class="status status-{{ tone(node) }}" [title]="reachabilityHint(node)">

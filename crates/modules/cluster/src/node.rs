@@ -5,6 +5,7 @@ use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use blcks_core::registry::NodeHealth;
 use blcks_module_api::BoxError;
 use openraft::async_runtime::WatchReceiver;
 use openraft::errors::{ClientWriteError, RaftError};
@@ -17,6 +18,7 @@ use uuid::Uuid;
 use crate::model::{Command, Member, PeerAddress, RaftId, TypeConfig};
 use crate::network::transport::PreSharedKey;
 use crate::network::{Peers, RaftState, Request, Response};
+use crate::status::StatusService;
 use crate::storage::Storage;
 
 pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -44,6 +46,8 @@ pub struct Node {
     pub(super) membership_change: AsyncMutex<()>,
     /// Addresses that are kept connected, and whether this is independent of the members.
     pub(super) dialed: Mutex<HashMap<PeerAddress, bool>>,
+    /// The health of all nodes.
+    pub(super) status: StatusService,
 }
 
 impl Node {
@@ -52,6 +56,7 @@ impl Node {
         key: PreSharedKey,
         member: Member,
         bootstrap: bool,
+        health: NodeHealth,
     ) -> Result<Arc<Self>, BoxError> {
         let config = Config {
             cluster_name: "blcks".to_string(),
@@ -89,6 +94,7 @@ impl Node {
             key,
             membership_change: AsyncMutex::default(),
             dialed: Mutex::default(),
+            status: StatusService::new(id, health),
         });
         tokio::spawn(node.clone().connect_to_members());
         Ok(node)
@@ -218,6 +224,7 @@ impl Node {
                     Err(error) => return Err(error.into()),
                 },
                 Request::Health => Response::Health(self.raft_state()),
+                Request::Status { nodes } => Response::Status(self.status.answer(&nodes)),
             })
         }
         .await;

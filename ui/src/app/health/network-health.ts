@@ -1,14 +1,41 @@
-/** Response of `/v1/health/cluster`, see `crates/base/core/src/registry.rs`. */
-export interface ClusterModuleHealth {
+export type HealthStatus = 'healthy' | 'degraded' | 'unavailable';
+
+/** Response of `/v1/health`, see `crates/modules/api/src/lib.rs`. */
+export interface HealthResponse extends HealthReport {
+  /** All nodes of the cluster, as the node that answers last heard of them. */
+  nodes: NodeStatus[];
+}
+
+/** The health of a single node, see `crates/base/core/src/registry.rs`. */
+export interface HealthReport {
+  /** The worst one of all modules. */
+  status: HealthStatus;
+  /** By the ID of the module. */
+  modules: Record<string, ModuleHealth>;
+}
+
+export interface ModuleHealth {
   name: string;
-  status: NetworkHealth['status'];
-  /** Not the network if the module could not report its health. */
-  details: NetworkHealth | string;
+  status: HealthStatus;
+  /** Different for each module, and a text if it could not report its health. */
+  details: unknown;
+}
+
+/** See `crates/modules/cluster/src/status.rs`. */
+export interface NodeStatus {
+  id: string;
+  /** Null if the node never answered. */
+  report: HealthReport | null;
+  age_seconds: number | null;
+  /** The node that passed on the report, if it did not come directly. */
+  via: string | null;
+  /** Why there is no newer report. */
+  error: string | null;
 }
 
 /** What the cluster module reports, see `crates/modules/cluster/src/health.rs`. */
 export interface NetworkHealth {
-  status: 'healthy' | 'degraded' | 'unavailable';
+  status: HealthStatus;
   node_id: string;
   cluster_id: string | null;
   leader: string | null;

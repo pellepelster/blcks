@@ -117,6 +117,13 @@ class Node(Container):
         assert health["details"]["status"] == health["status"]
         return health["details"]
 
+    def cluster_health(self) -> dict[str, dict]:
+        """The last known health of all nodes, by their ID."""
+        status, content = self.request("GET", "/v1/health")
+        health = json.loads(content)
+        assert status == (503 if health["status"] == "unavailable" else 200)
+        return {node["id"]: node for node in health["nodes"]}
+
     @property
     def id(self) -> str:
         return self.health()["node_id"]

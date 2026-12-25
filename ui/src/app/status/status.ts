@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
 import { Health } from '../health/health';
-import { NodeHealth, Tone } from '../health/network-health';
+import { HealthStatus, NodeHealth, NodeStatus, Tone } from '../health/network-health';
 import { PageHeader } from '../page-header/page-header';
 
 const SUMMARIES = {
@@ -10,6 +10,21 @@ const SUMMARIES = {
   degraded: 'The cluster works, but some nodes or connections are down.',
   unavailable: 'Changes are not possible, because there is no reachable leader or majority.',
 };
+
+const HEALTH_TONES: Record<HealthStatus, Tone> = {
+  healthy: 'running',
+  degraded: 'degraded',
+  unavailable: 'failed',
+};
+
+/** The health of a node, as it is shown in the table. */
+interface HealthView {
+  label: string;
+  tone: Tone;
+  hint: string;
+  /** Modules that do not work as expected. */
+  problems: { id: string; status: HealthStatus; tone: Tone }[];
+}
 
 @Component({
   selector: 'blcks-status',
@@ -23,6 +38,11 @@ export class Status {
   protected readonly summary = computed(() => {
     const health = this.health.current();
     return health ? SUMMARIES[health.status] : '';
+  });
+
+  protected readonly nodeHealth = computed(() => {
+    const nodes = [...this.health.nodes().values()];
+    return new Map(nodes.map((node) => [node.id, healthView(node)]));
   });
 
   protected tone(node: NodeHealth): Tone {
@@ -49,4 +69,27 @@ export class Status {
         return node.error ?? '';
     }
   }
+}
+
+function healthView({ report, age_seconds, via, error }: NodeStatus): HealthView {
+  const age = `${age_seconds ?? 0} s ago${via ? `, through ${via}` : ''}`;
+  // The last report of a node that does not answer says nothing about its health now.
+  if (!report || error) {
+    const last = report ? `. Last known: ${report.status}, ${age}` : '';
+    return {
+      label: 'unknown',
+      tone: 'stopped',
+      hint: `${error ?? 'no report'}${last}`,
+      problems: [],
+    };
+  }
+  const problems = Object.entries(report.modules)
+    .filter(([, module]) => module.status !== 'healthy')
+    .map(([id, { status }]) => ({ id, status, tone: HEALTH_TONES[status] }));
+  return {
+    label: report.status,
+    tone: HEALTH_TONES[report.status],
+    hint: `Reported ${age}`,
+    problems,
+  };
 }

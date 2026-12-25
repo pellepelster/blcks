@@ -10,6 +10,7 @@ pub mod model;
 mod network;
 mod node;
 mod options;
+mod status;
 pub mod storage;
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,7 @@ use tokio::net::TcpListener;
 pub use self::network::transport::PreSharedKey;
 pub use self::node::{Node, WriteError};
 pub use self::options::{ClusterOptions, NoCluster};
+pub use self::status::NodeStatus;
 
 pub const ID: ModuleId = ModuleId::new("cluster");
 
@@ -52,6 +54,7 @@ impl Module for RaftClusterModule {
             // Nothing works anymore, and only a restart can help.
             error = self.node.raft_stopped() => Err(format!("Raft has stopped: {error}").into()),
             () = self.node.clone().accept_connections(&self.listener) => Ok(()),
+            () = self.node.refresh_status(status::REFRESH_INTERVAL) => Ok(()),
         }
     }
 }

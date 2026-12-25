@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use blcks_core::registry::NodeHealth;
 use blcks_core::secret::Secret;
 use blcks_core::storage::StorageKey;
 use blcks_module_api::{ControllerDataDirectory, Module, Progress};
@@ -41,7 +42,7 @@ async fn start(directory: &Path) -> (Runtime, Arc<Node>) {
                 address: None,
             };
             let key = PreSharedKey::derive(&secret());
-            let node = Node::start(storage.unwrap(), key, member, true)
+            let node = Node::start(storage.unwrap(), key, member, true, NodeHealth::default())
                 .await
                 .unwrap();
             let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();

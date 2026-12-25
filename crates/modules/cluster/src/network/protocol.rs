@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::model::{Command, Data, Member, PeerAddress, RaftId, TypeConfig};
+use crate::status::StatusEntry;
 
 /// First message in both directions.
 #[derive(Serialize, Deserialize)]
@@ -43,6 +44,10 @@ pub enum Request {
     },
     Write(Command),
     Health,
+    /// Asks for the last known health of these nodes.
+    Status {
+        nodes: Vec<RaftId>,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -65,6 +70,8 @@ pub enum Response {
     /// The sender has to find out who the leader is, and send the change again.
     NoLeader,
     Health(RaftState),
+    /// Without the nodes that the sender knows nothing about.
+    Status(Vec<StatusEntry>),
     Error(String),
 }
 
