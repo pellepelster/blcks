@@ -1,0 +1,213 @@
+//! Requests and responses between nodes, over connections that either side may have opened.
+
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use tokio::sync::{mpsc, oneshot};
+use tokio::time::interval;
+
+use super::protocol::{Message, Request, Response};
+use super::transport::{Reader, TransportError, Writer};
+use crate::model::RaftId;
+
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+
+#[derive(Debug, thiserror::Error)]
+#[error("connection lost")]
+pub struct ConnectionLost;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    /// Opened by this node.
+    Outgoing,
+    /// Opened by the peer.
+    Incoming,
+}
+
+#[derive(Clone)]
+pub struct PeerInfo {
+    pub id: RaftId,
+    pub node_id: String,
+    pub direction: Direction,
+    /// Differs from the address of the peer if there is a NAT in between.
+    pub remote_address: SocketAddr,
+}
+
+/// Sends requests to a connected node.
+pub struct Peer {
+    pub info: PeerInfo,
+    pub connected_since: Instant,
+    outgoing: mpsc::Sender<Message>,
+    pending: Mutex<HashMap<u64, oneshot::Sender<Response>>>,
+    next_request: AtomicU64,
+}
+
+impl Peer {
+    pub async fn request(&self, request: Request) -> Result<Response, ConnectionLost> {
+        let id = self.next_request.fetch_add(1, Ordering::Relaxed);
+        let (sender, receiver) = oneshot::channel();
+        self.pending.lock().unwrap().insert(id, sender);
+        let _pending = Pending { peer: self, id };
+        let message = Message::Request { id, request };
+        (self.outgoing.send(message).await).map_err(|_| ConnectionLost)?;
+        receiver.await.map_err(|_| ConnectionLost)
+    }
+}
+
+/// Forgets a request once nothing waits for its response anymore, also if it is cancelled.
+struct Pending<'a> {
+    peer: &'a Peer,
+    id: u64,
+}
+
+impl Drop for Pending<'_> {
+    fn drop(&mut self) {
+        self.peer.pending.lock().unwrap().remove(&self.id);
+    }
+}
+
+/// All currently connected nodes.
+#[derive(Clone, Default)]
+pub struct Peers(Arc<Mutex<HashMap<RaftId, Vec<Arc<Peer>>>>>);
+
+impl Peers {
+    /// Two nodes can have more than one connection, if both of them opened one.
+    pub fn get(&self, id: RaftId) -> Option<Arc<Peer>> {
+        self.0.lock().unwrap().get(&id)?.last().cloned()
+    }
+
+    pub fn all(&self) -> Vec<Arc<Peer>> {
+        let peers = self.0.lock().unwrap();
+        peers.values().filter_map(|p| p.last().cloned()).collect()
+    }
+
+    /// All connections to a node, usually one or two.
+    pub fn connections(&self, id: RaftId) -> Vec<Arc<Peer>> {
+        let peers = self.0.lock().unwrap();
+        peers.get(&id).cloned().unwrap_or_default()
+    }
+
+    fn add(&self, peer: Arc<Peer>) {
+        let mut peers = self.0.lock().unwrap();
+        peers.entry(peer.info.id).or_default().push(peer);
+    }
+
+    fn remove(&self, peer: &Arc<Peer>) {
+        let mut peers = self.0.lock().unwrap();
+        if let Some(connections) = peers.get_mut(&peer.info.id) {
+            connections.retain(|other| !Arc::ptr_eq(other, peer));
+            if connections.is_empty() {
+                peers.remove(&peer.info.id);
+            }
+        }
+    }
+
+    /// Serves a connection until it is lost, and returns the reason.
+    pub async fn serve<H, F>(
+        &self,
+        info: PeerInfo,
+        mut reader: Reader,
+        mut writer: Writer,
+        handle: H,
+    ) -> TransportError
+    where
+        H: Fn(Request) -> F,
+        F: Future<Output = Response> + Send + 'static,
+    {
+        let (outgoing, mut messages) = mpsc::channel(64);
+        let peer = Arc::new(Peer {
+            info,
+            connected_since: Instant::now(),
+            outgoing: outgoing.clone(),
+            pending: Mutex::default(),
+            next_request: AtomicU64::new(0),
+        });
+        self.add(peer.clone());
+
+        let send = async {
+            let mut heartbeat = interval(HEARTBEAT_INTERVAL);
+            loop {
+                let message = tokio::select! {
+                    Some(message) = messages.recv() => message,
+                    _ = heartbeat.tick() => Message::Heartbeat,
+                };
+                let bytes = serde_json::to_vec(&message).expect("messages can be serialized");
+                if let Err(error) = writer.send(&bytes).await {
+                    return error;
+                }
+            }
+        };
+        let receive = async {
+            loop {
+                let bytes = match reader.receive().await {
+                    Ok(bytes) => bytes,
+                    Err(error) => return error,
+                };
+                match serde_json::from_slice(&bytes) {
+                    Ok(Message::Request { id, request }) => {
+                        let response = handle(request);
+                        let outgoing = outgoing.clone();
+                        // Not awaited, so that slow requests do not hold up others.
+                        tokio::spawn(async move {
+                            let response = response.await;
+                            let _ = outgoing.send(Message::Response { id, response }).await;
+                        });
+                    }
+                    Ok(Message::Response { id, response }) => {
+                        let sender = peer.pending.lock().unwrap().remove(&id);
+                        if let Some(sender) = sender {
+                            let _ = sender.send(response);
+                        }
+                    }
+                    Ok(Message::Heartbeat) => {}
+                    Err(error) => return std::io::Error::from(error).into(),
+                }
+            }
+        };
+        let reason = tokio::select! {
+            error = send => error,
+            error = receive => error,
+        };
+
+        self.remove(&peer);
+        // Closed before clearing, so that no request can be left waiting for a response.
+        messages.close();
+        peer.pending.lock().unwrap().clear();
+        reason
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::time::timeout;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn forgets_cancelled_requests() {
+        let (outgoing, _messages) = mpsc::channel(1);
+        let peer = Peer {
+            info: PeerInfo {
+                id: 1,
+                node_id: "a".to_string(),
+                direction: Direction::Outgoing,
+                remote_address: "127.0.0.1:1".parse().unwrap(),
+            },
+            connected_since: Instant::now(),
+            outgoing,
+            pending: Mutex::default(),
+            next_request: AtomicU64::new(0),
+        };
+        // The first one is sent, there is no space for the second one.
+        for _ in 0..2 {
+            let request = peer.request(Request::Health);
+            assert!(timeout(Duration::from_millis(10), request).await.is_err());
+            assert!(peer.pending.lock().unwrap().is_empty());
+        }
+    }
+}

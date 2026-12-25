@@ -1,0 +1,9 @@
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!ui
+ui/node_modules
+ui/dist
+ui/.angular
+!tests/e2e/container

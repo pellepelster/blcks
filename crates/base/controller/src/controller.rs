@@ -1,0 +1,270 @@
+//! Creates all parts of a node, and runs them.
+
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+
+use blcks_api::ApiModule;
+use blcks_core::progress;
+use blcks_core::registry::Registry;
+use blcks_core::secret::Secret;
+use blcks_core::storage::StorageKey;
+use blcks_module_api::{BoxError, ControllerDataDirectory, Module};
+use blcks_module_cluster::model::Member;
+use blcks_module_cluster::storage::Storage;
+use blcks_module_cluster::{ClusterOptions, NoCluster, Node, PreSharedKey, RaftClusterModule};
+use blcks_object_data::{FilesystemObjectStorage, RotationReport};
+use tokio::net::TcpListener;
+use tokio::sync::{Mutex as AsyncMutex, watch};
+
+use crate::rotation;
+
+/// The validated settings of a node.
+pub struct ControllerOptions {
+    pub controller_data_dir: PathBuf,
+    pub cluster: ClusterOptions,
+    /// Address of the HTTP API, and the token that gives access to it
+    pub api: Option<(SocketAddr, Secret)>,
+    pub ui: bool,
+}
+
+/// Can be used by several tasks at the same time, so that it can be stopped while it starts or runs.
+pub struct Controller {
+    /// Taken when it is started.
+    options: Mutex<Option<ControllerOptions>>,
+    /// Kept until the process ends, so that no other one uses the same files.
+    object_data: OnceLock<FilesystemObjectStorage>,
+    registry: AsyncMutex<Registry>,
+    stopped: watch::Sender<bool>,
+}
+
+impl Controller {
+    pub fn new(options: ControllerOptions) -> Self {
+        Self {
+            options: Mutex::new(Some(options)),
+            object_data: OnceLock::new(),
+            registry: AsyncMutex::default(),
+            stopped: watch::Sender::new(false),
+        }
+    }
+
+    /// Opens the data directory, and starts all modules, only possible once. Fails with `NoCluster` if
+    /// the node would have nothing to do. Ends early, and without an error, if it is stopped.
+    pub async fn start(&self) -> Result<(), BoxError> {
+        let options = self.options.lock().unwrap().take();
+        let ControllerOptions {
+            controller_data_dir,
+            cluster,
+            api,
+            ui,
+        } = options.ok_or("it was already started")?;
+        let ClusterOptions {
+            secret,
+            controller_id,
+            advertise_address,
+            listen,
+            bootstrap,
+            peers,
+        } = cluster;
+        let storage_key = StorageKey::derive(&secret);
+        let key = PreSharedKey::derive(&secret);
+        // Only the keys are needed from now on.
+        drop(secret);
+
+        let directory = ControllerDataDirectory::new(controller_data_dir);
+        let not_opened =
+            |error: BoxError| format!("could not open {}: {error}", directory.path().display());
+        let needs_cluster = !bootstrap && peers.is_empty();
+        // Before anything is stored, so that the next start can use a different secret.
+        if needs_cluster
+            && !Storage::exists(&directory).map_err(|error| not_opened(error.into()))?
+        {
+            return Err(NoCluster.into());
+        }
+        let storage = rotation::open_storage(&directory, &storage_key).map_err(not_opened)?;
+        if needs_cluster && !storage.has_joined().await? {
+            return Err(NoCluster.into());
+        }
+        let object_data = FilesystemObjectStorage::open(&directory.object_data(), &storage_key)
+            .map_err(|error| format!("could not open the storage of local objects: {error}"))?;
+
+        let mut registry = self.registry.lock().await;
+
+        // Before the node can be reached, because this can take some time.
+        let name = "local objects";
+        let started = progress::show(name, self.stopped(), |progress| object_data.start(progress));
+        let started = started.await;
+        if *self.stopped.borrow() {
+            return Ok(());
+        }
+        started.map_err(|error| format!("could not start {name}: {error}"))?;
+        self.object_data.get_or_init(|| object_data);
+
+        let listener = bind(listen).await?;
+        let api = match api {
+            Some((address, admin_token)) => Some((bind(address).await?, admin_token)),
+            None => None,
+        };
+
+        let member = Member {
+            node_id: controller_id,
+            address: advertise_address,
+        };
+        let node = Node::start(storage, key, member, bootstrap).await?;
+        println!(
+            "node {} listening on {}",
+            node.node_id(),
+            listener.local_addr()?
+        );
+        for peer in peers {
+            node.keep_connected(peer);
+        }
+        if let Some((listener, admin_token)) = api {
+            let address = listener.local_addr()?;
+            let api = ApiModule::new(node.clone(), registry.health(), admin_token, listener, ui);
+            println!("{} listening on http://{address}", api.name());
+            registry.start(api, self.stopped()).await?;
+        }
+        let cluster = RaftClusterModule { node, listener };
+        registry.start(cluster, self.stopped()).await?;
+        Ok(())
+    }
+
+    /// The main loop. Runs the started modules until it is stopped, or until one of them ends.
+    pub async fn run(&self) -> Result<(), BoxError> {
+        self.registry.lock().await.run(self.stopped()).await?;
+        println!("stopping");
+        Ok(())
+    }
+
+    /// Lets `start` and `run` end, also if they are only called later. Connections and files are
+    /// closed when the process ends, so it can not be started again.
+    pub fn stop(&self) {
+        self.stopped.send_replace(true);
+    }
+
+    async fn stopped(&self) {
+        // Only fails without a sender, which exists as long as this.
+        let _ = self.stopped.subscribe().wait_for(|stopped| *stopped).await;
+    }
+}
+
+async fn bind(address: SocketAddr) -> Result<TcpListener, BoxError> {
+    TcpListener::bind(address)
+        .await
+        .map_err(|error| format!("could not listen on {address}: {error}").into())
+}
+
+/// Changes the secret of the data directory. The node has to be stopped.
+pub async fn rotate_secret(
+    controller_data_dir: &Path,
+    cluster_secret: Secret,
+    new_cluster_secret: Secret,
+    stop: impl Future<Output = ()>,
+) -> Result<RotationReport, BoxError> {
+    let (old, new) = (
+        StorageKey::derive(&cluster_secret),
+        StorageKey::derive(&new_cluster_secret),
+    );
+    // Only the keys are needed from now on.
+    drop((cluster_secret, new_cluster_secret));
+    let directory = ControllerDataDirectory::new(controller_data_dir);
+    progress::show("rotation", stop, |progress| {
+        rotation::rotate_secret(&directory, &old, &new, progress)
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use tempfile::TempDir;
+    use tokio::time::{sleep, timeout};
+
+    use super::*;
+
+    fn options(directory: &TempDir, bootstrap: bool) -> ControllerOptions {
+        ControllerOptions {
+            controller_data_dir: directory.path().to_path_buf(),
+            cluster: ClusterOptions {
+                secret: Secret::new("0123456789abcdef".repeat(2)).unwrap(),
+                controller_id: "node".to_string(),
+                advertise_address: None,
+                listen: "127.0.0.1:0".parse().unwrap(),
+                bootstrap,
+                peers: Vec::new(),
+            },
+            api: None,
+            ui: false,
+        }
+    }
+
+    async fn ends(controller: &Controller) {
+        timeout(Duration::from_secs(10), controller.run())
+            .await
+            .expect("it did not stop")
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn runs_until_it_is_stopped() {
+        let directory = TempDir::new().unwrap();
+        let controller = Controller::new(options(&directory, true));
+        controller.start().await.unwrap();
+        assert!(controller.start().await.is_err());
+        let running = timeout(Duration::from_millis(200), controller.run()).await;
+        assert!(running.is_err());
+
+        // The files stay locked while it runs.
+        let key = StorageKey::derive(&options(&directory, true).cluster.secret);
+        let directory = ControllerDataDirectory::new(directory.path());
+        let error = FilesystemObjectStorage::open(&directory.object_data(), &key).err();
+        assert!(error.unwrap().to_string().contains("another process"));
+
+        let stop = async {
+            sleep(Duration::from_millis(50)).await;
+            controller.stop();
+        };
+        tokio::join!(ends(&controller), stop);
+    }
+
+    #[tokio::test]
+    async fn starts_no_node_if_it_was_stopped_before() {
+        let directory = TempDir::new().unwrap();
+        let controller = Controller::new(options(&directory, true));
+        controller.stop();
+        controller.start().await.unwrap();
+        ends(&controller).await;
+        drop(controller);
+        // It would belong to a cluster otherwise.
+        let error = Controller::new(options(&directory, false)).start().await;
+        assert!(error.unwrap_err().is::<NoCluster>());
+    }
+
+    #[tokio::test]
+    async fn stores_nothing_without_a_cluster() {
+        let directory = TempDir::new().unwrap();
+        let mut wrong = options(&directory, false);
+        wrong.cluster.secret = Secret::new("fedcba9876543210".repeat(2)).unwrap();
+        let error = Controller::new(wrong).start().await.unwrap_err();
+        assert!(error.is::<NoCluster>());
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
+        // So the secret can still be corrected.
+        let controller = Controller::new(options(&directory, true));
+        controller.start().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn needs_a_cluster_if_joining_was_interrupted() {
+        let directory = TempDir::new().unwrap();
+        let key = StorageKey::derive(&options(&directory, false).cluster.secret);
+        let data = ControllerDataDirectory::new(directory.path());
+        let storage = Storage::open(&data, &key).unwrap();
+        // Stored before the node becomes a member.
+        storage.set_cluster_id(uuid::Uuid::new_v4()).await.unwrap();
+        drop(storage);
+        let error = Controller::new(options(&directory, false)).start().await;
+        assert!(error.unwrap_err().is::<NoCluster>());
+    }
+}

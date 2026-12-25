@@ -1,0 +1,25 @@
+<main class="login">
+  <form class="card login-card" (submit)="logIn($event)">
+    <div class="card-body">
+      <h1 class="login-brand">
+        <span class="brand-dot"></span>
+        <span>solidblocks</span>
+      </h1>
+
+      @if (error()) {
+        <div class="alert alert-danger" role="alert">{{ error() }}</div>
+      }
+
+      <label class="form-label" for="blcks-admin-token">Admin token</label>
+      <input
+        #input
+        id="blcks-admin-token"
+        type="password"
+        class="form-control font-mono mb-3"
+        autocomplete="current-password"
+        required
+      />
+      <button type="submit" class="btn btn-primary w-100" [disabled]="checking()">Log in</button>
+    </div>
+  </form>
+</main>

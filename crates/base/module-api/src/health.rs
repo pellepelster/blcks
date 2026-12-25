@@ -1,0 +1,57 @@
+//! Whether a module works (MODULE-6).
+
+use serde::Serialize;
+use serde_json::Value;
+
+/// Ordered from the best to the worst.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HealthStatus {
+    Healthy,
+    /// It works, but with limits.
+    Degraded,
+    Unavailable,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Health {
+    pub status: HealthStatus,
+    /// Different for each module. Never contains secrets or stored content (MODULE-6).
+    pub details: Value,
+}
+
+impl Health {
+    pub fn new(status: HealthStatus, details: impl Serialize) -> Self {
+        let details = serde_json::to_value(details)
+            .unwrap_or_else(|error| Value::String(format!("no details: {error}")));
+        Self { status, details }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn module_6_details_can_have_any_structure() {
+        #[derive(Serialize)]
+        struct Details {
+            files: u64,
+        }
+        let health = Health::new(HealthStatus::Degraded, Details { files: 3 });
+        let expected = json!({ "status": "degraded", "details": { "files": 3 } });
+        assert_eq!(serde_json::to_value(health).unwrap(), expected);
+    }
+
+    #[test]
+    fn module_6_the_worst_status_is_the_highest() {
+        use HealthStatus::*;
+        assert_eq!(
+            [Healthy, Unavailable, Degraded].iter().max(),
+            Some(&Unavailable)
+        );
+        assert_eq!([Degraded, Healthy].iter().max(), Some(&Degraded));
+    }
+}

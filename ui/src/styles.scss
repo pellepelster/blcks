@@ -1,0 +1,27 @@
+// The theme is a copy of blcks-theme from the blcks repository, apply changes there first.
+@use 'theme/theme-lean';
+@use 'theme/components';
+
+.page {
+  max-width: 1240px;
+  padding: 24px 28px;
+}
+
+.page-header {
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  column-gap: 2rem;
+  row-gap: 0.75rem;
+}
+
+.page-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.page-subtitle {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+  max-width: 100ch;
+}

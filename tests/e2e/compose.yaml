@@ -1,0 +1,155 @@
+# All nodes and networks the e2e tests can use, every test only starts what it needs.
+#
+#   198.18.N.0/24    public      node1 .11   node2 .12   node3 .13   firewalled .14   intruder .15
+#                                duplicate .16
+#                                  router_a .21              router_b .22
+#   198.19.N.0/26    private_a   router_a .2     nat_a .10
+#   198.19.N.64/26   private_b                   router_b .66    nat_b .74
+#
+# These ranges are reserved for benchmarks, so they do not collide with real networks. N is
+# different for tests that run at the same time.
+#
+# The public nodes have fixed MAC addresses like real machines. Podman would assign a new one on
+# every start, and the routers would send packets to the old one until their ARP cache expires.
+
+x-node: &node
+  image: localhost/blcks-e2e
+  build:
+    context: ../..
+    target: e2e
+  cap_add: [NET_ADMIN]
+  entrypoint: [node.sh]
+  environment: &environment
+    SECRET: ${SECRET}
+    ADMIN_TOKEN: ${ADMIN_TOKEN}
+
+x-router: &router
+  image: localhost/blcks-e2e
+  cap_add: [NET_ADMIN]
+  entrypoint: [router.sh]
+  sysctls:
+    net.ipv4.ip_forward: "1"
+    # Forgets about connections like a real router, instead of picking up running ones again
+    net.netfilter.nf_conntrack_tcp_loose: "0"
+
+services:
+  node1:
+    <<: *node
+    hostname: node1
+    command: [--cluster-listen, "198.18.${N}.11:8080", --cluster-bootstrap]
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.11
+        mac_address: 02:00:00:00:00:11
+
+  node2:
+    <<: *node
+    hostname: node2
+    command: [--cluster-listen, "198.18.${N}.12:8080", --cluster-peer, "198.18.${N}.11:8080"]
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.12
+        mac_address: 02:00:00:00:00:12
+
+  node3:
+    <<: *node
+    hostname: node3
+    command: [--cluster-listen, "198.18.${N}.13:8080", --cluster-peer, "198.18.${N}.11:8080"]
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.13
+        mac_address: 02:00:00:00:00:13
+
+  # Announces an address, but a firewall rejects all connections to it
+  firewalled:
+    <<: *node
+    hostname: firewalled
+    environment:
+      <<: *environment
+      REJECT_INCOMING: "1"
+    command: [--cluster-listen, "198.18.${N}.14:8080", --cluster-peer, "198.18.${N}.11:8080"]
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.14
+        mac_address: 02:00:00:00:00:14
+
+  # Does not know the secret
+  intruder:
+    <<: *node
+    hostname: intruder
+    environment:
+      <<: *environment
+      SECRET: ${OTHER_SECRET}
+    command: [--cluster-listen, "198.18.${N}.15:8080", --cluster-peer, "198.18.${N}.11:8080"]
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.15
+        mac_address: 02:00:00:00:00:15
+
+  # Another machine with the hostname of node2
+  duplicate:
+    <<: *node
+    hostname: node2
+    command: [--cluster-listen, "198.18.${N}.16:8080", --cluster-peer, "198.18.${N}.11:8080"]
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.16
+
+  nat_a:
+    <<: *node
+    hostname: nat_a
+    environment:
+      <<: *environment
+      GATEWAY: 198.19.${N}.2
+    command: [--cluster-peer, "198.18.${N}.11:8080"]
+    networks:
+      private_a:
+        ipv4_address: 198.19.${N}.10
+
+  router_a:
+    <<: *router
+    environment:
+      PUBLIC_IP: 198.18.${N}.21
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.21
+      private_a:
+        ipv4_address: 198.19.${N}.2
+
+  nat_b:
+    <<: *node
+    hostname: nat_b
+    environment:
+      <<: *environment
+      GATEWAY: 198.19.${N}.66
+    command: [--cluster-peer, "198.18.${N}.11:8080"]
+    networks:
+      private_b:
+        ipv4_address: 198.19.${N}.74
+
+  router_b:
+    <<: *router
+    environment:
+      PUBLIC_IP: 198.18.${N}.22
+    networks:
+      public:
+        ipv4_address: 198.18.${N}.22
+      private_b:
+        ipv4_address: 198.19.${N}.66
+
+networks:
+  public:
+    internal: true
+    ipam:
+      config:
+        - subnet: 198.18.${N}.0/24
+  private_a:
+    internal: true
+    ipam:
+      config:
+        - subnet: 198.19.${N}.0/26
+  private_b:
+    internal: true
+    ipam:
+      config:
+        - subnet: 198.19.${N}.64/26

@@ -1,0 +1,14 @@
+[package]
+name = "blcks-database-sqlite"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blcks-core.workspace = true
+blcks-module-api.workspace = true
+rusqlite.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+fastrand.workspace = true
+tempfile.workspace = true

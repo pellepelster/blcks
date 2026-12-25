@@ -1,0 +1,13 @@
+# Data
+
+How a node stores its data. The rules of this document have the prefix `DATA`.
+
+- `DATA-1` **No content outside the data directory.** A node stores content only below its data directory. Content is
+  all that a node keeps on disk, e.g. the Raft log, the replicated data, snapshots, keys and temporary files. It never
+  writes content to another place, e.g. `/tmp`.
+- `DATA-2` **All stored data uses envelope encryption.** A node encrypts all content of its data directory with a
+  random data key. It stores the data key only encrypted, with a key that it derives from the secret of the cluster.
+  Thus a rotation of the secret encrypts only the data key again, not the data.
+- `DATA-3` **Two parts of a node use the disk.** The file storage reads and writes all files of a node, except for
+  databases. The database storage reads and writes all databases. No other part of a node uses the disk directly. Thus
+  the encryption and the safe writing of files are only in these two places.

@@ -1,0 +1,78 @@
+//! Where everything in the data directory of a node is stored.
+
+use std::path::{Path, PathBuf};
+
+use crate::ModuleId;
+use crate::identity::check_name;
+
+/// The data directory of a node (DATA-1). Only builds paths, and never uses the disk.
+#[derive(Clone, Debug)]
+pub struct ControllerDataDirectory(PathBuf);
+
+impl ControllerDataDirectory {
+    pub fn new(controller_data_dir: impl Into<PathBuf>) -> Self {
+        Self(controller_data_dir.into())
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
+    /// Contains everything that a module stores (MODULE-4).
+    pub fn module(&self, id: ModuleId) -> PathBuf {
+        self.0.join("modules").join(id.as_str())
+    }
+
+    /// Contains everything that the object storage of the node stores.
+    pub fn object_data(&self) -> PathBuf {
+        self.0.join("modules").join("node-object-data")
+    }
+
+    /// The name has the same form as the ID of a module. Panics if it has not, because it could lead to
+    /// another directory (MODULE-5).
+    pub fn database(&self, id: ModuleId, name: &str) -> PathBuf {
+        check_name(name);
+        self.module(id).join(format!("{name}.db"))
+    }
+
+    /// Belongs to no module.
+    pub fn rotation_marker(&self) -> PathBuf {
+        self.0.join("rotation")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::catch_unwind;
+
+    use super::*;
+
+    const MODULE: ModuleId = ModuleId::new("a");
+
+    #[test]
+    fn module_4_builds_paths_in_the_directory_of_a_module() {
+        let directory = ControllerDataDirectory::new("/data");
+        assert_eq!(directory.path(), Path::new("/data"));
+        assert_eq!(directory.module(MODULE), Path::new("/data/modules/a"));
+        assert_eq!(
+            directory.object_data(),
+            Path::new("/data/modules/node-object-data")
+        );
+        assert_eq!(
+            directory.database(MODULE, "b"),
+            Path::new("/data/modules/a/b.db")
+        );
+        assert_eq!(directory.rotation_marker(), Path::new("/data/rotation"));
+    }
+
+    #[test]
+    fn allows_only_plain_names() {
+        let directory = ControllerDataDirectory::new("/data");
+        for name in ["", ".", "..", "../b", "/b", "b/c", "b.db"] {
+            assert!(
+                catch_unwind(|| directory.database(MODULE, name)).is_err(),
+                "{name}"
+            );
+        }
+    }
+}

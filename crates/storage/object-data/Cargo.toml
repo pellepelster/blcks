@@ -1,0 +1,21 @@
+[package]
+name = "blcks-object-data"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blcks-core.workspace = true
+blcks-database-sqlite.workspace = true
+blcks-file-data.workspace = true
+blcks-module-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
+uuid = { workspace = true, features = ["serde"] }
+
+[dev-dependencies]
+fastrand.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

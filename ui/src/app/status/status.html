@@ -1,0 +1,98 @@
+<div class="page">
+  <blcks-page-header title="Status" [subtitle]="summary()">
+    <span class="status status-{{ health.tone() }}">{{ health.label() }}</span>
+  </blcks-page-header>
+
+  @if (health.offline()) {
+    <div class="alert alert-danger" role="alert">
+      This node does not answer.
+      @if (health.current()) {
+        The last known status is shown below.
+      }
+    </div>
+  }
+
+  @if (health.current(); as cluster) {
+    <div [class.outdated]="health.offline()">
+      <div class="card mb-3">
+        <div class="card-body d-flex align-items-center column-gap-5 row-gap-2 flex-wrap">
+          <div>
+            <div class="label-mono">Cluster</div>
+            <div class="font-mono fw-semibold">{{ cluster.cluster_id ?? 'not joined yet' }}</div>
+          </div>
+          <div>
+            <div class="label-mono">Leader</div>
+            <div class="font-mono fw-semibold" [class.status-text-failed]="!cluster.leader">
+              {{ cluster.leader ?? 'none' }}
+            </div>
+          </div>
+          <div>
+            <div class="label-mono">Reachable voters</div>
+            <div
+              class="font-mono fw-semibold"
+              [class.status-text-failed]="!cluster.quorum.available"
+            >
+              {{ cluster.quorum.reachable_voters }} of {{ cluster.quorum.voters }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col" class="label-mono">Node</th>
+              <th scope="col" class="label-mono">Address</th>
+              <th scope="col" class="label-mono">Reachability</th>
+              <th scope="col" class="label-mono">Role</th>
+              <th scope="col" class="label-mono text-end">Term</th>
+              <th scope="col" class="label-mono text-end">Applied</th>
+              <th scope="col" class="label-mono text-end">Behind</th>
+              <th scope="col" class="label-mono text-end">Round trip</th>
+              <th scope="col" class="label-mono">Connections</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (node of cluster.nodes; track node.id) {
+              <tr>
+                <td class="font-mono fw-semibold">{{ node.id }}</td>
+                <td class="font-mono text-secondary">{{ node.address ?? 'outgoing only' }}</td>
+                <td>
+                  <span class="status status-{{ tone(node) }}" [title]="reachabilityHint(node)">
+                    {{ node.reachability === 'self' ? 'this node' : node.reachability }}
+                  </span>
+                </td>
+                <td class="font-mono">
+                  {{ node.raft?.role ?? (node.voter ? 'voter' : 'learner') }}
+                </td>
+                <td class="font-mono text-end">{{ node.raft?.term ?? '-' }}</td>
+                <td class="font-mono text-end">{{ node.raft?.last_applied ?? '-' }}</td>
+                <td class="font-mono text-end">{{ node.entries_behind ?? '-' }}</td>
+                <td class="font-mono text-end text-nowrap">
+                  @if (node.round_trip_ms !== null) {
+                    {{ node.round_trip_ms | number: '1.1-1' }} ms
+                  } @else {
+                    -
+                  }
+                </td>
+                <td class="font-mono text-secondary">
+                  @for (connection of node.connections; track $index) {
+                    <div class="connection">
+                      {{ connection.direction === 'outgoing' ? 'to' : 'from' }}
+                      {{ connection.remote_address }}
+                    </div>
+                  } @empty {
+                    -
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else if (!health.offline()) {
+    <p class="text-muted">Loading…</p>
+  }
+</div>

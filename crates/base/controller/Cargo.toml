@@ -1,0 +1,28 @@
+[package]
+name = "blcks-controller"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "blcks"
+path = "src/main.rs"
+
+[dependencies]
+blcks-api.workspace = true
+blcks-core.workspace = true
+blcks-file-data.workspace = true
+blcks-module-api.workspace = true
+blcks-module-cluster.workspace = true
+blcks-object-data.workspace = true
+clap = { version = "4.6.10", features = ["derive"] }
+gethostname = "1.1.0"
+rustix = { workspace = true, features = ["process"] }
+serde.workspace = true
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+zeroize = { workspace = true, features = ["serde"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+uuid.workspace = true

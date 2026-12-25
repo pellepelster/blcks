@@ -1,0 +1,16 @@
+[package]
+name = "blcks-file-data"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blcks-core.workspace = true
+chacha20poly1305.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+uuid.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+fastrand.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

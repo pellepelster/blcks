@@ -1,0 +1,143 @@
+[tools]
+rust = { version = "1.100.1", components = "rustfmt,clippy" }
+uv = "0.14.0"
+node = "22.22.3"
+
+[tasks.build]
+description = "Build the project"
+depends = ["ui:build"]
+run = "cargo build"
+
+[tasks.run]
+description = "Run the application"
+depends = ["ui:build"]
+run = "cargo run --"
+
+[tasks.clean]
+description = "Delete all builds, installed dependencies, caches and the data of local nodes, which have to be stopped"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+if pgrep --full "^target/(debug|release)/blcks( |$)" >/dev/null; then
+    echo "a local node is still running, stop it first" >&2
+    exit 1
+fi
+rm -rf target ui/node_modules ui/dist ui/.angular ui/out-tsc tests/e2e/.venv tests/e2e/.pytest_cache blcks-data
+find tests/e2e -type d -name __pycache__ -prune -exec rm -rf {} +
+"""
+
+[tasks."local:run"]
+description = "Run a local cluster of three nodes, the first one serves the web app at http://127.0.0.1:9090"
+depends = ["build"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Always the same, so that the state can be decrypted, and logins and scripts keep working, after a
+# restart
+secret="local-cluster-secret-only-for-development"
+admin_token="local-admin-token-only-for-development"
+trap 'trap - EXIT; kill $(jobs -p) 2>/dev/null || true; wait' EXIT
+trap 'exit 0' INT TERM
+
+# The config files contain the secrets
+umask 077
+mkdir -p blcks-data/local
+
+start() {
+    local node="$1"
+    shift
+    local config="blcks-data/local/node$node.yaml"
+    printf 'cluster_secret: "%s"\\nadmin_token: "%s"\\n' "$secret" "$admin_token" >"$config"
+    chmod 600 "$config"
+    target/debug/blcks --config "$config" --controller-id "node$node" --controller-data-dir "blcks-data/local/$node" \\
+        --cluster-listen "127.0.0.1:808$node" --cluster-advertise-address "127.0.0.1:808$node" "$@" \\
+        > >(sed --unbuffered "s/^/[node$node] /") 2>&1 &
+}
+
+echo "web app: http://127.0.0.1:9090"
+echo "admin token for the web app and the API: $admin_token"
+start 1 --cluster-bootstrap --ui --api 127.0.0.1:9090
+start 2 --cluster-peer 127.0.0.1:8081
+start 3 --cluster-peer 127.0.0.1:8081
+
+# Stops everything if one of the nodes can not run, e.g. because its port is in use
+wait -n
+"""
+
+[tasks."local:run:clean"]
+description = "Delete the state of the local cluster, which has to be stopped"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+if pgrep --full "^target/debug/blcks .*--controller-data-dir blcks-data/local/" >/dev/null; then
+    echo "the local cluster is still running, stop it first" >&2
+    exit 1
+fi
+rm -rf blcks-data/local
+"""
+
+[tasks.test]
+description = "Run all tests"
+run = "cargo test"
+
+[tasks.format]
+description = "Format all sources"
+run = "cargo fmt --all"
+
+[tasks."format:check"]
+description = "Check source formatting"
+run = "cargo fmt --all -- --check"
+
+[tasks.lint]
+description = "Run clippy, treating warnings as errors"
+run = "cargo clippy --all-targets -- -D warnings"
+
+[tasks.check]
+description = "Run all checks (formatting, lints, tests)"
+depends = ["format:check", "lint", "test", "ui:format:check", "ui:test"]
+
+[tasks."tests:e2e"]
+description = "Run the e2e tests in simulated networks, requires podman"
+run = "uv run --project tests/e2e pytest tests/e2e"
+
+[tasks."ui:install"]
+description = "Install the dependencies of the web app"
+dir = "ui"
+run = "npm ci --no-audit --no-fund"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+
+[tasks."ui:build"]
+description = "Build the web app, which is included in the binary"
+depends = ["ui:install"]
+dir = "ui"
+run = "npm run build"
+sources = ["src/**/*", "public/**/*", "angular.json", "package-lock.json", "tsconfig*.json"]
+outputs = ["dist/index.html"]
+
+[tasks."ui:dev"]
+description = "Serve the web app with live reload, for a node with --api 127.0.0.1:9090"
+depends = ["ui:install"]
+dir = "ui"
+run = "npm start"
+
+[tasks."ui:test"]
+description = "Run the tests of the web app"
+depends = ["ui:install"]
+dir = "ui"
+run = "npm test"
+
+[tasks."ui:format"]
+description = "Format the sources of the web app"
+depends = ["ui:install"]
+dir = "ui"
+run = "npm run format"
+
+[tasks."ui:format:check"]
+description = "Check the formatting of the web app"
+depends = ["ui:install"]
+dir = "ui"
+run = "npm run format:check"

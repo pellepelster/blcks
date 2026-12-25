@@ -1,0 +1,19 @@
+.blcks-shell {
+  --app-topbar-height: 3rem;
+  display: flex;
+  align-items: stretch;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.blcks-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+@media (max-width: 991.98px) {
+  blcks-side-bar ~ .blcks-main {
+    padding-top: var(--app-topbar-height);
+  }
+}

@@ -1,0 +1,160 @@
+//! Checks what applies to all parts of a node together.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use blcks_core::secret::Secret;
+use blcks_core::storage::StorageKey;
+use blcks_module_api::{ControllerDataDirectory, Module, Progress};
+use blcks_module_cluster::model::{Command, Member};
+use blcks_module_cluster::storage::Storage;
+use blcks_module_cluster::{Node, PreSharedKey, RaftClusterModule};
+use blcks_object_data::{FilesystemObjectStorage, ObjectStorage};
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+use tokio::runtime::Runtime;
+use tokio::time::sleep;
+
+fn secret() -> Secret {
+    Secret::new("0123456789abcdef".repeat(2)).unwrap()
+}
+
+/// The node gets its own runtime, so that shutting it down stops the node like a crash would.
+async fn start(directory: &Path) -> (Runtime, Arc<Node>) {
+    let runtime = Runtime::new().unwrap();
+    let directory = ControllerDataDirectory::new(directory);
+    let node = runtime
+        .spawn(async move {
+            let key = StorageKey::derive(&secret());
+            // The database stays locked until a stopped node is gone completely.
+            let mut storage = Storage::open(&directory, &key);
+            for _ in 0..50 {
+                if storage.is_ok() {
+                    break;
+                }
+                sleep(Duration::from_millis(100)).await;
+                storage = Storage::open(&directory, &key);
+            }
+            let member = Member {
+                node_id: "node".to_string(),
+                address: None,
+            };
+            let key = PreSharedKey::derive(&secret());
+            let node = Node::start(storage.unwrap(), key, member, true)
+                .await
+                .unwrap();
+            let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let cluster = RaftClusterModule {
+                node: node.clone(),
+                listener,
+            };
+            tokio::spawn(Arc::new(cluster).start());
+            node
+        })
+        .await
+        .unwrap();
+    (runtime, node)
+}
+
+async fn eventually(what: &str, condition: impl AsyncFn() -> bool) {
+    for _ in 0..200 {
+        if condition().await {
+            return;
+        }
+        sleep(Duration::from_millis(100)).await;
+    }
+    panic!("timed out waiting until {what}");
+}
+
+/// Set for the process that is started by the test of DATA-1.
+const DATA_DIR_VARIABLE: &str = "BLCKS_TEST_DATA_DIR";
+
+/// Uses a process of its own, because the directories checked apply to a whole process.
+#[test]
+fn data_1_stores_nothing_outside_of_the_data_directory() {
+    let root = TempDir::new().unwrap();
+    let directory = |name: &str| {
+        let path = root.path().join(name);
+        std::fs::create_dir(&path).unwrap();
+        path
+    };
+    let data = directory("data");
+    let others = ["work", "temporary", "home"].map(directory);
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "tests::data_1_workload"])
+        .env(DATA_DIR_VARIABLE, &data)
+        .current_dir(&others[0])
+        .env("TMPDIR", &others[1])
+        .env("HOME", &others[2])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && text.contains("1 passed"),
+        "{text}"
+    );
+
+    // MODULE-4: only the directories of the modules.
+    assert_eq!(names(&data), ["modules"]);
+    assert_eq!(
+        names(&data.join("modules")),
+        ["cluster", "node-object-data"]
+    );
+    for other in others {
+        let files: Vec<_> = std::fs::read_dir(&other).unwrap().collect();
+        assert!(files.is_empty(), "{files:?}");
+    }
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 4);
+}
+
+fn names(directory: &Path) -> Vec<String> {
+    let mut names: Vec<_> = std::fs::read_dir(directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Everything that makes a node store something: a start, changes, a snapshot, a restart, and local
+/// data.
+#[tokio::test]
+#[ignore = "only started by the test of DATA-1"]
+async fn data_1_workload() {
+    let Some(data) = std::env::var_os(DATA_DIR_VARIABLE) else {
+        return;
+    };
+    let (runtime, node) = start(Path::new(&data)).await;
+    let command = Command::Set {
+        key: "a".to_string(),
+        value: "1".to_string(),
+    };
+    eventually("a write succeeds", async || {
+        node.write(command.clone()).await.is_ok()
+    })
+    .await;
+    node.create_snapshot().await.unwrap();
+    eventually("there is a snapshot", async || {
+        node.metrics().snapshot.is_some()
+    })
+    .await;
+    drop(node);
+    runtime.shutdown_background();
+
+    let (runtime, node) = start(Path::new(&data)).await;
+    eventually("the value is there again", async || {
+        node.get("a".to_string()).await.unwrap().as_deref() == Some("1")
+    })
+    .await;
+
+    let key = StorageKey::derive(&secret());
+    let object_data =
+        FilesystemObjectStorage::open(&ControllerDataDirectory::new(&data).object_data(), &key)
+            .unwrap();
+    let (progress, _steps) = Progress::new();
+    object_data.start(progress).await.unwrap();
+    let key = "a".parse().unwrap();
+    object_data.put_object(&key, &b"1"[..]).await.unwrap();
+    runtime.shutdown_background();
+}

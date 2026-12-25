@@ -1,0 +1,36 @@
+<header class="topbar">
+  <button
+    #toggle
+    type="button"
+    class="btn btn-sm btn-outline-secondary topbar-toggle"
+    [attr.aria-label]="open() ? 'Close the navigation' : 'Open the navigation'"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="panelId"
+    (click)="toggleOpen()"
+  >
+    <span class="topbar-toggle-bars" aria-hidden="true"></span>
+  </button>
+  <span class="brand-name">solidblocks</span>
+</header>
+@if (open()) {
+  <div class="sidebar-backdrop" (click)="close()"></div>
+}
+<aside #panel class="sidebar" [class.open]="open()" [id]="panelId" tabindex="-1">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="brand-name">solidblocks</span>
+  </div>
+
+  <nav class="nav-section" (click)="close()">
+    <div class="label-mono nav-section-label">Cluster</div>
+    <a class="nav-item" routerLink="/status" routerLinkActive="active">
+      <span class="nav-square"></span>
+      <span class="nav-text">Status</span>
+      <span class="nav-status status status-{{ health.tone() }}">{{ health.label() }}</span>
+    </a>
+  </nav>
+
+  <button type="button" class="btn btn-sm btn-outline-secondary log-out" (click)="session.end()">
+    Log out
+  </button>
+</aside>
