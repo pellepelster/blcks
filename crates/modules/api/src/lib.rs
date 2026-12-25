@@ -79,15 +79,15 @@ impl Module for ApiModule {
         let health = Router::new()
             .route("/v1/health/{module}", get(module_health))
             .with_state(self.health.clone());
-        let all_health = Router::new()
-            .route("/v1/health", get(all_health))
+        let cluster_health = Router::new()
+            .route("/v1/health", get(cluster_health))
             .with_state(self.clone());
         let mut router = Router::new()
             .route("/v1/status", get(status))
             .route("/v1/kv/{key}", get(read).put(write).delete(delete))
             .with_state(self.node.clone())
             .merge(health)
-            .merge(all_health)
+            .merge(cluster_health)
             .route_layer(middleware::from_fn_with_state(self.clone(), authorize));
         // Everything added from here on is accessible without the admin token.
         if self.with_ui {
@@ -138,22 +138,24 @@ async fn status(State(node): State<Arc<Node>>) -> Json<Value> {
 }
 
 #[derive(Serialize)]
-struct AllHealth {
-    /// Of the modules of this node, checked right now.
-    #[serde(flatten)]
-    report: HealthReport,
-    /// All nodes of the cluster, as this one last heard of them.
+struct ClusterHealth {
+    /// The one of the node that answers, which also depends on the nodes that it can reach.
+    status: HealthStatus,
+    /// All nodes of the cluster, as the node that answers last heard of them.
     nodes: Vec<NodeStatus>,
 }
 
-/// The status is the one of this node, also if other nodes do not work.
-async fn all_health(State(api): State<Arc<ApiModule>>) -> (StatusCode, Json<AllHealth>) {
-    let report = api.health.check().await;
-    let nodes = api.node.cluster_health();
-    (
-        status_code(report.status),
-        Json(AllHealth { report, nodes }),
-    )
+async fn cluster_health(State(api): State<Arc<ApiModule>>) -> (StatusCode, Json<ClusterHealth>) {
+    let HealthReport { status, modules } = api.health.check().await;
+    let mut nodes = api.node.cluster_health();
+    // Checked right now, so that it always fits to the status.
+    if let Some(own) = nodes.iter_mut().find(|node| node.is_self) {
+        own.status = Some(status);
+        own.modules = modules;
+        own.age_seconds = Some(0);
+        own.error = None;
+    }
+    (status_code(status), Json(ClusterHealth { status, nodes }))
 }
 
 async fn module_health(

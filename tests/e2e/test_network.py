@@ -64,8 +64,10 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     assert status == "200"
     health = json.loads(content)
     assert health["status"] == "healthy"
-    assert set(health["modules"]) == {"api", "cluster"}
-    assert [status["id"] for status in health["nodes"]] == [node.id]
+    assert set(health) == {"status", "nodes"}
+    [own] = health["nodes"]
+    assert (own["id"], own["self"], own["status"]) == (node.id, True, "healthy")
+    assert set(own["modules"]) == {"api", "cluster", "system-metrics"}
     assert fetch(node, "/v1/health/unknown", *bearer(ADMIN_TOKEN))[0] == "404"
 
 
@@ -188,7 +190,12 @@ def test_nodes_behind_different_nats(cluster: Cluster) -> None:
             assert set(nodes) == set(cluster.ids.values())
             for status in nodes.values():
                 assert status["error"] is None, status
-                assert set(status["report"]["modules"]) == {"api", "cluster"}
+                assert set(status["modules"]) == {"api", "cluster", "system-metrics"}
+                metrics = status["modules"]["system-metrics"]["details"]
+                assert 0 < metrics["disk_free_bytes"] <= metrics["disk_total_bytes"]
+                assert 0 < metrics["memory_used_bytes"] <= metrics["memory_total_bytes"]
+                assert metrics["cpu_usage_percent"] is not None
+                assert 0 <= metrics["cpu_usage_percent"] <= 100
             assert nodes[cluster.ids[other.service]]["via"] == cluster.ids["node1"]
 
     eventually(check_reports)
@@ -333,7 +340,7 @@ def test_majority_is_lost(cluster: Cluster) -> None:
     node1, node2, node3 = cluster.start_healthy("node1", "node2", "node3")
 
     def check_all_reported() -> None:
-        assert all(status["report"] for status in node1.cluster_health().values())
+        assert all(status["status"] for status in node1.cluster_health().values())
 
     eventually(check_all_reported)
     node2.kill()
@@ -344,10 +351,10 @@ def test_majority_is_lost(cluster: Cluster) -> None:
     def check_reports() -> None:
         nodes = node1.cluster_health()
         assert nodes[cluster.ids["node1"]]["error"] is None
-        assert nodes[cluster.ids["node1"]]["report"]["status"] == "unavailable"
+        assert nodes[cluster.ids["node1"]]["status"] == "unavailable"
         for lost in ("node2", "node3"):
             status = nodes[cluster.ids[lost]]
-            assert status["report"] is not None
+            assert status["status"] is not None
             assert status["error"] is not None
 
     eventually(check_reports)

@@ -77,16 +77,13 @@ export class Health {
         of(error.status === 503 ? (error.error as HealthResponse | null) : null),
       ),
       map((health) => {
-        const details = health?.modules?.['cluster']?.details;
+        const own = health?.nodes?.find((node) => node.self);
+        const details = own?.modules['cluster']?.details;
         if (!health || !details || typeof details !== 'object') {
           return null;
         }
         const network = details as NetworkHealth;
         const nodes = new Map(health.nodes.map((node) => [node.id, node]));
-        // The node that answers has just checked itself.
-        const report = { status: health.status, modules: health.modules };
-        const own = { id: network.node_id, report, age_seconds: 0, via: null, error: null };
-        nodes.set(network.node_id, own);
         return { network, nodes };
       }),
     );

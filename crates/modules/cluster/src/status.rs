@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use blcks_core::registry::{HealthReport, NodeHealth};
+use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
+use blcks_module_api::HealthStatus;
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use tokio::time::{MissedTickBehavior, interval, timeout};
@@ -35,8 +36,13 @@ pub struct StatusEntry {
 #[derive(Debug, Serialize)]
 pub struct NodeStatus {
     pub id: String,
-    /// `None` if the node never answered.
-    pub report: Option<HealthReport>,
+    /// Whether it is the node that tells this.
+    #[serde(rename = "self")]
+    pub is_self: bool,
+    /// The worst one of its modules, `None` if the node never answered.
+    pub status: Option<HealthStatus>,
+    /// By the ID of the module, empty if the node never answered.
+    pub modules: BTreeMap<String, ModuleHealth>,
     pub age_seconds: Option<u64>,
     /// The node that passed on the report, if it did not come directly.
     pub via: Option<String>,
@@ -160,7 +166,9 @@ impl StatusService {
             let held = entry.and_then(|entry| entry.held.as_ref());
             NodeStatus {
                 id: name(*id),
-                report: held.map(|held| held.report.clone()),
+                is_self: *id == self.own_id,
+                status: held.map(|held| held.report.status),
+                modules: held.map_or_else(BTreeMap::new, |held| held.report.modules.clone()),
                 age_seconds: held.map(|held| held.age().as_secs()),
                 via: held.and_then(|held| held.via).map(&name),
                 error: match entry {
@@ -250,8 +258,6 @@ impl Node {
 
 #[cfg(test)]
 mod tests {
-    use blcks_module_api::HealthStatus;
-
     use super::*;
 
     fn service() -> StatusService {
@@ -316,9 +322,9 @@ mod tests {
         service.update(&members, &answers);
         service.update(&members, &Answers::from([(2, Err("broken".to_string()))]));
         let nodes = list(&service, &[2, 3]);
-        assert!(nodes[0].report.is_some());
+        assert!(nodes[0].status.is_some());
         assert_eq!(nodes[0].error.as_deref(), Some("broken"));
-        assert!(nodes[1].report.is_none());
+        assert!(nodes[1].status.is_none());
         assert_eq!(nodes[1].error.as_deref(), Some("not connected"));
 
         service.update(&BTreeSet::from([1, 3]), &Answers::new());

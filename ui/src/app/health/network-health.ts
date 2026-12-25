@@ -1,17 +1,11 @@
 export type HealthStatus = 'healthy' | 'degraded' | 'unavailable';
 
 /** Response of `/v1/health`, see `crates/modules/api/src/lib.rs`. */
-export interface HealthResponse extends HealthReport {
+export interface HealthResponse {
+  /** The one of the node that answers. */
+  status: HealthStatus;
   /** All nodes of the cluster, as the node that answers last heard of them. */
   nodes: NodeStatus[];
-}
-
-/** The health of a single node, see `crates/base/core/src/registry.rs`. */
-export interface HealthReport {
-  /** The worst one of all modules. */
-  status: HealthStatus;
-  /** By the ID of the module. */
-  modules: Record<string, ModuleHealth>;
 }
 
 export interface ModuleHealth {
@@ -24,8 +18,12 @@ export interface ModuleHealth {
 /** See `crates/modules/cluster/src/status.rs`. */
 export interface NodeStatus {
   id: string;
-  /** Null if the node never answered. */
-  report: HealthReport | null;
+  /** Whether it is the node that answers, which has just checked itself. */
+  self: boolean;
+  /** The worst one of its modules, null if the node never answered. */
+  status: HealthStatus | null;
+  /** By the ID of the module, empty if the node never answered. */
+  modules: Record<string, ModuleHealth>;
   age_seconds: number | null;
   /** The node that passed on the report, if it did not come directly. */
   via: string | null;

@@ -13,6 +13,7 @@ use blcks_module_api::{BoxError, ControllerDataDirectory, Module};
 use blcks_module_cluster::model::Member;
 use blcks_module_cluster::storage::Storage;
 use blcks_module_cluster::{ClusterOptions, NoCluster, Node, PreSharedKey, RaftClusterModule};
+use blcks_module_system_metrics::SystemMetricsModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex as AsyncMutex, watch};
@@ -125,6 +126,8 @@ impl Controller {
             println!("{} listening on http://{address}", api.name());
             registry.start(api, self.stopped()).await?;
         }
+        let system_metrics = SystemMetricsModule::new(&directory);
+        registry.start(system_metrics, self.stopped()).await?;
         let cluster = RaftClusterModule { node, listener };
         registry.start(cluster, self.stopped()).await?;
         Ok(())

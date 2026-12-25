@@ -38,74 +38,54 @@
         </div>
       </div>
 
-      <div class="card table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th scope="col" class="label-mono">Node</th>
-              <th scope="col" class="label-mono">Health</th>
-              <th scope="col" class="label-mono">Address</th>
-              <th scope="col" class="label-mono">Reachability</th>
-              <th scope="col" class="label-mono">Role</th>
-              <th scope="col" class="label-mono text-end">Term</th>
-              <th scope="col" class="label-mono text-end">Applied</th>
-              <th scope="col" class="label-mono text-end">Behind</th>
-              <th scope="col" class="label-mono text-end">Round trip</th>
-              <th scope="col" class="label-mono">Connections</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (node of cluster.nodes; track node.id) {
-              <tr>
-                <td class="font-mono fw-semibold">{{ node.id }}</td>
-                <td>
-                  @if (nodeHealth().get(node.id); as health) {
-                    <span class="status status-{{ health.tone }}" [title]="health.hint">
-                      {{ health.label }}
-                    </span>
-                    @for (problem of health.problems; track problem.id) {
-                      <div class="problem font-mono status-text-{{ problem.tone }}">
-                        {{ problem.id }}: {{ problem.status }}
-                      </div>
-                    }
-                  } @else {
-                    <span class="status status-stopped" title="not checked yet">unknown</span>
-                  }
-                </td>
-                <td class="font-mono text-secondary">{{ node.address ?? 'outgoing only' }}</td>
-                <td>
-                  <span class="status status-{{ tone(node) }}" [title]="reachabilityHint(node)">
-                    {{ node.reachability === 'self' ? 'this node' : node.reachability }}
-                  </span>
-                </td>
-                <td class="font-mono">
-                  {{ node.raft?.role ?? (node.voter ? 'voter' : 'learner') }}
-                </td>
-                <td class="font-mono text-end">{{ node.raft?.term ?? '-' }}</td>
-                <td class="font-mono text-end">{{ node.raft?.last_applied ?? '-' }}</td>
-                <td class="font-mono text-end">{{ node.entries_behind ?? '-' }}</td>
-                <td class="font-mono text-end text-nowrap">
-                  @if (node.round_trip_ms !== null) {
-                    {{ node.round_trip_ms | number: '1.1-1' }} ms
-                  } @else {
-                    -
-                  }
-                </td>
-                <td class="font-mono text-secondary">
-                  @for (connection of node.connections; track $index) {
-                    <div class="connection">
-                      {{ connection.direction === 'outgoing' ? 'to' : 'from' }}
-                      {{ connection.remote_address }}
-                    </div>
-                  } @empty {
-                    -
-                  }
-                </td>
-              </tr>
+      @for (node of nodes(); track node.id) {
+        <details class="node card mb-3" open>
+          <summary class="card-header">
+            <span class="dot status-text-{{ node.tone }}" [title]="node.label">
+              <span class="visually-hidden">{{ node.label }}</span>
+            </span>
+            <span class="node-id font-mono fw-semibold">{{ node.id }}</span>
+            @if (node.tone !== 'running') {
+              <span class="status status-{{ node.tone }}">{{ node.label }}</span>
             }
-          </tbody>
-        </table>
-      </div>
+            @if (node.self) {
+              <span class="this-node label-mono">this node</span>
+            }
+            <span class="note text-secondary">{{ node.note }}</span>
+          </summary>
+          @for (module of node.modules; track module.id) {
+            <div class="module">
+              <span class="dot status-text-{{ module.tone }}" [title]="module.label">
+                <span class="visually-hidden">{{ module.label }}</span>
+              </span>
+              <span class="module-name">{{ module.name }}</span>
+              <div class="module-health">
+                @if (module.problem) {
+                  <span class="status status-{{ module.tone }}">{{ module.label }}</span>
+                }
+                <dl class="facts">
+                  @for (fact of module.facts; track fact.label) {
+                    <div>
+                      <dt class="label-mono">{{ fact.label }}</dt>
+                      @for (value of fact.values; track $index) {
+                        <dd class="font-mono">
+                          @if (fact.tone) {
+                            <span class="status status-{{ fact.tone }}" [title]="fact.hint ?? ''">{{
+                              value
+                            }}</span>
+                          } @else {
+                            {{ value }}
+                          }
+                        </dd>
+                      }
+                    </div>
+                  }
+                </dl>
+              </div>
+            </div>
+          }
+        </details>
+      }
     </div>
   } @else if (!health.offline()) {
     <p class="text-muted">Loading…</p>

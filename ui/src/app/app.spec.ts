@@ -5,8 +5,8 @@ import { Router } from '@angular/router';
 import { App } from './app';
 import { appConfig } from './app.config';
 import {
-  HealthReport,
   HealthResponse,
+  HealthStatus,
   NetworkHealth,
   NodeHealth,
   NodeStatus,
@@ -50,18 +50,30 @@ function health(overrides: Partial<NetworkHealth> = {}): NetworkHealth {
   };
 }
 
-function healthReport(status: HealthReport['status'], details: unknown = null): HealthReport {
+function status(
+  id: string,
+  health: HealthStatus,
+  overrides: Partial<NodeStatus> = {},
+  details: unknown = null,
+): NodeStatus {
   return {
-    status,
+    id,
+    self: false,
+    status: health,
     modules: {
-      api: { name: 'API', status: 'healthy', details: null },
-      cluster: { name: 'cluster', status, details },
+      api: { name: 'API', status: 'healthy', details: { web_app: true } },
+      cluster: { name: 'cluster', status: health, details },
     },
+    age_seconds: 4,
+    via: null,
+    error: null,
+    ...overrides,
   };
 }
 
-function report(details: NetworkHealth, nodes: NodeStatus[] = []): HealthResponse {
-  return { ...healthReport(details.status, details), nodes };
+function report(network: NetworkHealth, others: NodeStatus[] = []): HealthResponse {
+  const own = status(network.node_id, network.status, { self: true, age_seconds: 0 }, network);
+  return { status: network.status, nodes: [own, ...others] };
 }
 
 describe('App', () => {
@@ -119,12 +131,11 @@ describe('App', () => {
 
     expect(navigation().getAttribute('href')).toBe('/status');
     expect(navigation().querySelector('.status-running')?.textContent).toBe('healthy');
-    const rows = [...page().querySelectorAll('tbody tr')].map((row) => row.textContent);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toContain('node1');
-    expect(rows[0]).toContain('this node');
-    expect(rows[1]).toContain('1.2 ms');
-    expect(rows[1]).toContain('from 10.0.0.2:50000');
+    const nodes = [...page().querySelectorAll('.node')].map((node) => node.textContent);
+    expect(nodes).toHaveLength(2);
+    expect(nodes[0]).toContain('node1');
+    expect(nodes[0]).toContain('this node');
+    expect(nodes[1]).toContain('10.0.0.2:8080');
   });
 
   it('shows the details of an unavailable cluster, which come with an error response', async () => {
@@ -144,53 +155,106 @@ describe('App', () => {
 
     expect(navigation().querySelector('.status-failed')?.textContent).toBe('unavailable');
     expect(page().textContent).toContain('1 of 2');
-    expect(page().querySelector('td:nth-child(4) .status-failed')?.getAttribute('title')).toBe(
+    expect(page().querySelector('.facts .status-failed')?.getAttribute('title')).toBe(
       'not connected',
     );
     expect(page().querySelector('[role=alert]')).toBeNull();
   });
 
-  it('shows the health of each node', async () => {
+  it('shows the health of each module of each node', async () => {
     const { page, request, update } = await open();
-    const status = (id: string, overrides: Partial<NodeStatus>): NodeStatus => ({
-      id,
-      report: healthReport('healthy'),
-      age_seconds: 4,
-      via: null,
-      error: null,
-      ...overrides,
-    });
-    const nodes = [
-      // Older than the check of the node itself, which is used instead.
-      status('node1', { report: healthReport('unavailable') }),
-      status('node2', { report: healthReport('degraded'), via: 'node3' }),
-      status('node3', { error: 'not connected' }),
-      status('node4', { report: null, age_seconds: null, error: 'not connected' }),
+    const others = [
+      status('node2', 'degraded', { via: 'node3' }),
+      status('node3', 'healthy', { error: 'not connected' }),
+      status('node4', 'healthy', {
+        status: null,
+        modules: {},
+        age_seconds: null,
+        error: 'not connected',
+      }),
     ];
     const network = health({
       nodes: [node(1, { reachability: 'self' }), node(2), node(3), node(4), node(5)],
     });
-    await update(() => request().flush(report(network, nodes)));
+    await update(() => request().flush(report(network, others)));
 
-    const cells = [...page().querySelectorAll('tbody tr td:nth-child(2)')];
-    const pills = cells.map((cell) => cell.querySelector('.status')!);
-    expect(pills.map((pill) => pill.textContent.trim())).toEqual([
-      'healthy',
+    const text = (element: Element, selector: string) =>
+      [...element.querySelectorAll(selector)].map((found) => found.textContent.trim());
+    const cards = [...page().querySelectorAll('.node')];
+    const first = (selector: string) => cards.map((card) => text(card, selector)[0]);
+    expect(first('.node-id')).toEqual(['node1', 'node2', 'node3', 'node4', 'node5']);
+    expect(first('summary .dot')).toEqual(['healthy', 'degraded', 'unknown', 'unknown', 'unknown']);
+    expect(first('.note')).toEqual([
+      '0 s ago',
+      '4 s ago, through node3',
+      'not connected, last known: healthy, 4 s ago',
+      'not connected',
+      'not checked yet',
+    ]);
+
+    // Only problems have a label.
+    expect(first('summary .status')).toEqual([
+      undefined,
       'degraded',
       'unknown',
       'unknown',
       'unknown',
     ]);
-    expect(pills[1].classList).toContain('status-degraded');
-    expect(pills.map((pill) => pill.getAttribute('title'))).toEqual([
-      'Reported 0 s ago',
-      'Reported 4 s ago, through node3',
-      'not connected. Last known: healthy, 4 s ago',
-      'not connected',
-      'not checked yet',
+
+    const modules = [...cards[1].querySelectorAll('.module')];
+    expect(modules.map((module) => text(module, '.dot')[0])).toEqual(['healthy', 'degraded']);
+    expect(modules.map((module) => text(module, '.status'))).toEqual([[], ['degraded']]);
+    expect(text(modules[0], 'dt')).toEqual(['web app']);
+    expect(text(modules[0], 'dd')).toEqual(['true']);
+    expect(text(modules[1], 'dt')).toEqual([
+      'Reachability',
+      'Address',
+      'Role',
+      'Term',
+      'Applied',
+      'Behind',
+      'Round trip',
+      'Connections',
     ]);
-    expect(cells[0].querySelector('.problem')).toBeNull();
-    expect(cells[1].querySelector('.problem')?.textContent.trim()).toBe('cluster: degraded');
+    expect(text(modules[1], 'dd')).toContain('from 10.0.0.2:50000');
+    expect(text(modules[1], 'dd')).toContain('1.2 ms');
+    // Old statuses do not look like current ones.
+    expect(text(cards[2], '.module .dot.status-text-stopped')).toEqual([
+      'last known: healthy',
+      'last known: healthy',
+    ]);
+    expect(text(cards[2], '.module .status')).toEqual([]);
+    // Its reachability is current, and also known without a report.
+    expect(text(cards[2], '.module dd')).toContain('direct');
+    expect(text(cards[3], '.module .dot')).toEqual(['unknown']);
+    expect(text(cards[3], '.module dd')).toContain('10.0.0.4:8080');
+    expect(cards.map((card) => text(card, '.this-node').length)).toEqual([1, 0, 0, 0, 0]);
+  });
+
+  it('shows the details of modules with their units', async () => {
+    const { page, request, update } = await open();
+    const other = status('node2', 'healthy');
+    const details = {
+      cpu_usage_percent: 12.345,
+      disk_free_bytes: 512 * 1024 ** 3,
+      disk_total_bytes: 5 * 1024 ** 4,
+      memory_used_bytes: 1.5 * 1024 ** 3,
+      small_bytes: 1023,
+      error: null,
+    };
+    other.modules = { 'system-metrics': { name: 'system metrics', status: 'healthy', details } };
+    await update(() => request().flush(report(health(), [other])));
+
+    const facts = page().querySelectorAll('.node')[1].querySelectorAll('.module .facts');
+    const text = [...facts[0].children].map((fact) =>
+      [...fact.children].map((part) => part.textContent.trim()).join(': '),
+    );
+    expect(text).toEqual([
+      'cpu usage: 12.3 %',
+      'disk: 0.5 of 5.0 TiB free',
+      'memory used: 1.5 GiB',
+      'small: 1023 B',
+    ]);
   });
 
   it('refreshes, and keeps the last status while the node does not answer', async () => {
@@ -201,7 +265,7 @@ describe('App', () => {
     await update(() => request().error(new ProgressEvent('error')));
     expect(navigation().textContent).toContain('offline');
     expect(page().querySelector('[role=alert]')?.textContent).toContain('does not answer');
-    expect(page().querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(page().querySelectorAll('.node')).toHaveLength(2);
 
     await vi.advanceTimersByTimeAsync(5000);
     await update(() => request().flush(report(health({ status: 'degraded' }))));
@@ -238,7 +302,7 @@ describe('App', () => {
     const refresh = request();
     expect(refresh.request.headers.get('Authorization')).toBe('Bearer valid');
     await update(() => refresh.flush(report(health())));
-    expect(page().querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(page().querySelectorAll('.node')).toHaveLength(2);
   });
 
   it('asks for the token again when it is not accepted anymore', async () => {

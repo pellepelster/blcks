@@ -13,6 +13,7 @@ blcks-database-sqlite = { path = "crates/storage/database-sqlite" }
 blcks-file-data = { path = "crates/storage/file-data" }
 blcks-module-api = { path = "crates/base/module-api" }
 blcks-module-cluster = { path = "crates/modules/cluster" }
+blcks-module-system-metrics = { path = "crates/modules/system-metrics" }
 blcks-object-data = { path = "crates/storage/object-data" }
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
 fastrand = "2.5.0"

@@ -253,6 +253,7 @@ dependencies = [
  "blcks-file-data",
  "blcks-module-api",
  "blcks-module-cluster",
+ "blcks-module-system-metrics",
  "blcks-object-data",
  "clap",
  "gethostname",
@@ -303,6 +304,7 @@ dependencies = [
  "blcks-core",
  "chacha20poly1305",
  "fastrand",
+ "rustix",
  "tempfile",
  "tokio",
  "uuid",
@@ -339,6 +341,18 @@ dependencies = [
  "thiserror",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "blcks-module-system-metrics"
+version = "0.1.0"
+dependencies = [
+ "blcks-core",
+ "blcks-file-data",
+ "blcks-module-api",
+ "serde",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

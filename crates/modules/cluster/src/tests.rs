@@ -572,7 +572,7 @@ async fn all_nodes_know_the_health_of_all_others() {
 
     let knows = |node: &TestNode, other: &str, via: Option<&str>| {
         status_of(node, other).is_some_and(|status| {
-            status.report.is_some() && status.error.is_none() && status.via.as_deref() == via
+            status.status.is_some() && status.error.is_none() && status.via.as_deref() == via
         })
     };
     eventually("all nodes know each other", async || {
@@ -589,13 +589,13 @@ async fn all_nodes_know_the_health_of_all_others() {
         status_of(&second, "c").unwrap().error.is_some()
     })
     .await;
-    assert!(status_of(&second, "c").unwrap().report.is_some());
+    assert!(status_of(&second, "c").unwrap().status.is_some());
 
     // Without the only voter, there is no majority.
     drop(first);
     eventually("the last report gets old", async || {
         let status = status_of(&second, "a").unwrap();
-        status.report.is_some() && status.error.is_some() && status.age_seconds >= Some(2)
+        status.status.is_some() && status.error.is_some() && status.age_seconds >= Some(2)
     })
     .await;
     let own = status_of(&second, "b").unwrap();

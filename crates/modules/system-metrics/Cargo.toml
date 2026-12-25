@@ -1,0 +1,15 @@
+[package]
+name = "blcks-module-system-metrics"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blcks-core.workspace = true
+blcks-file-data.workspace = true
+blcks-module-api.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
