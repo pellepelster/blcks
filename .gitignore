@@ -1,0 +1,57 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Java
+*.class
+
+# Node / Angular
+node_modules/
+blcks-frontend/dist/
+blcks-frontend/.angular/
+
+# The connect CLI binaries `mise run dev:cli:build` publishes for the static host.
+# Build output, not tracked content: the console links to them under
+# static.<root domain>/cli, and the blcks_static ansible role installs them.
+/static/cli/
+
+# The java-spring example archive `mise run dev:examples:build` publishes for the
+# same host, served at static.<root domain>/java-spring-wuphf.zip. Build output of
+# contrib/examples/java-spring-wuphf, not tracked content.
+/static/java-spring-wuphf.zip
+
+# Generated OpenAPI clients (regenerated from the backend spec by `mise run dev:generate`)
+blcks-frontend/src/app/api/
+# Contents only, so the generator's own ignore file - which is what keeps the docs and
+# test stubs out - stays tracked. `go build` needs this generated first.
+blcks-cli/internal/api/*
+!blcks-cli/internal/api/.openapi-generator-ignore
+
+# IDE
+.idea/
+*.iml
+
+# Python / uv
+.venv/
+
+# OS
+.DS_Store
+
+
+.terraform
+.terraform.lock.hcl
+*.tfstate*
+
+# Python
+__pycache__/
+
+# Kotlin daemon state / crash logs
+.kotlin/
+*.log
+*.hprof
+
+# Generated environment output (ssh keys, ansible inventories)
+/output/
+
+storybook-static/
