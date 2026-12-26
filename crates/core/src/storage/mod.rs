@@ -1,13 +1,10 @@
-//! Files in the data directory, whose content is only readable with the secret.
+//! Access to the files in the data directory.
 
-pub mod envelope;
 pub mod private_files;
 
 use std::io;
 
 use blcks_module_api::BoxError;
-
-pub use self::envelope::StorageKey;
 
 /// Runs something that blocks the thread, e.g. because it uses files.
 pub async fn run_blocking<T: Send + 'static>(

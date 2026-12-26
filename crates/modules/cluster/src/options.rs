@@ -2,7 +2,7 @@
 
 use std::net::SocketAddr;
 
-use blcks_core::secret::Secret;
+use blcks_encryption::secret::Secret;
 
 use crate::model::PeerAddress;
 

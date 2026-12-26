@@ -4,8 +4,10 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 blcks-core.workspace = true
 blcks-database-sqlite.workspace = true
+blcks-encryption.workspace = true
 blcks-module-api.workspace = true
 fastrand.workspace = true
 futures-util = "0.3.34"

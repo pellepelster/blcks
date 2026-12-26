@@ -18,11 +18,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use blcks_core::key::Key;
-use blcks_core::storage::StorageKey;
 use blcks_core::storage::private_files::{
     create_file, create_parent, remove_file, remove_temporary,
 };
+use blcks_encryption::envelope::StorageKey;
+use blcks_encryption::key::Key;
 use blcks_module_api::BoxError;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
@@ -160,7 +160,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
     use std::process::{Command, Stdio};
 
-    use blcks_core::secret::Secret;
+    use blcks_encryption::secret::Secret;
     use rusqlite::OptionalExtension;
     use tempfile::TempDir;
 

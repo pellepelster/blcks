@@ -9,8 +9,8 @@ use std::ops::Range;
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
 
-use blcks_core::key::Key;
-use blcks_core::storage::envelope::{NONCE, TAG, cipher, invalid_data};
+use blcks_encryption::envelope::{NONCE, TAG, cipher, invalid_data};
+use blcks_encryption::key::Key;
 use chacha20poly1305::aead::AeadInOut;
 use chacha20poly1305::{Tag, XNonce};
 use tokio::fs::File;

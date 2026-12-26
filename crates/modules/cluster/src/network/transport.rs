@@ -7,8 +7,8 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use blcks_core::key::Key;
-use blcks_core::secret::Secret;
+use blcks_encryption::key::Key;
+use blcks_encryption::secret::Secret;
 use hkdf::Hkdf;
 use sha2::Sha256;
 use snow::{Builder, HandshakeState, StatelessTransportState};

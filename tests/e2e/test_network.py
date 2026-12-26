@@ -67,8 +67,29 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     assert set(health) == {"status", "nodes"}
     [own] = health["nodes"]
     assert (own["id"], own["self"], own["status"]) == (node.id, True, "healthy")
-    assert set(own["modules"]) == {"api", "cluster", "node-data"}
+    assert set(own["modules"]) == {"api", "cluster", "login-admin-token", "node-data"}
     assert fetch(node, "/v1/health/unknown", *bearer(ADMIN_TOKEN))[0] == "404"
+
+
+def test_login_with_the_admin_token(cluster: Cluster) -> None:
+    [node] = cluster.start("node1")
+    path = "/v1/logins/login-admin-token"
+
+    def log_in(token: str) -> tuple[str, str]:
+        content_type = ("--header", "Content-Type: application/json")
+        data = ("--data-raw", json.dumps({"token": token}))
+        return fetch(node, f"{path}/complete", *content_type, *data)
+
+    # The dummy user is not part of a release.
+    status, content = fetch(node, "/v1/logins")
+    assert (status, [login["id"] for login in json.loads(content)]) == ("200", ["login-admin-token"])
+    assert fetch(node, "/v1/logins/login-dummy-user/begin", "--request", "POST")[0] == "404"
+
+    status, content = fetch(node, f"{path}/begin", "--request", "POST")
+    assert (status, json.loads(content)["fields"][0]["name"]) == ("200", "token")
+    assert log_in(SECRET) == ("401", "")
+    status, content = log_in(ADMIN_TOKEN)
+    assert (status, json.loads(content)["token"]) == ("200", ADMIN_TOKEN)
 
 
 def run_with_config(
@@ -96,6 +117,8 @@ def test_rejects_unsuitable_config_files(cluster: Cluster) -> None:
     assert "`admin_token` is too weak" in weak
     assert "hunter2" not in weak
     assert "printable ASCII" in start(secret + f'admin_token: "{ADMIN_TOKEN} "', "--ui")
+    jwt = start(secret + f"admin_token: eyJ{ADMIN_TOKEN}.e30.{ADMIN_TOKEN}", "--ui")
+    assert "`admin_token` must not be a JWT" in jwt
     same = start(secret + f"admin_token: {SECRET}\nui: true")
     assert "must be different from `cluster_secret`" in same
 
@@ -140,7 +163,8 @@ def test_web_app(cluster: Cluster) -> None:
     assert "<blcks-root>" in page
     # Pages of the app can be opened directly, but typos in API paths are not hidden.
     assert fetch(node, "/status") == ("200", page)
-    assert fetch(node, "/v1/unknown")[0] == "404"
+    assert fetch(node, "/v1/unknown")[0] == "401"
+    assert node.request("GET", "/v1/unknown")[0] == 404
 
     scripts = re.findall(r'src="(main-[^"]+\.js)"', page)
     assert scripts
@@ -190,7 +214,7 @@ def test_nodes_behind_different_nats(cluster: Cluster) -> None:
             assert set(nodes) == set(cluster.ids.values())
             for status in nodes.values():
                 assert status["error"] is None, status
-                assert set(status["modules"]) == {"api", "cluster", "node-data"}
+                assert set(status["modules"]) == {"api", "cluster", "login-admin-token", "node-data"}
                 details = status["modules"]["node-data"]["details"]
                 assert details["files"] and details["used_bytes"] and details["free_bytes"]
             assert nodes[cluster.ids[other.service]]["via"] == cluster.ids["node1"]

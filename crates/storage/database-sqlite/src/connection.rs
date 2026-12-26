@@ -6,8 +6,8 @@ use std::path::Path;
 use std::sync::Once;
 use std::time::Duration;
 
-use blcks_core::key::{KEY, Key};
-use blcks_core::storage::envelope::invalid_data;
+use blcks_encryption::envelope::invalid_data;
+use blcks_encryption::key::{KEY, Key};
 use blcks_module_api::BoxError;
 use rusqlite::{Connection, OpenFlags};
 use zeroize::Zeroizing;

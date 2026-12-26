@@ -4,11 +4,11 @@ use std::fs;
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use blcks_core::key::Key;
-use blcks_core::storage::envelope::{
+use blcks_core::storage::private_files::{create_file, replace_file, sync_parent};
+use blcks_encryption::envelope::{
     SEALED_KEY, StorageKey, invalid_data, open_data_key, seal_data_key,
 };
-use blcks_core::storage::private_files::{create_file, replace_file, sync_parent};
+use blcks_encryption::key::Key;
 use blcks_module_api::BoxError;
 
 /// Prevents that the encrypted data key is used for something else.

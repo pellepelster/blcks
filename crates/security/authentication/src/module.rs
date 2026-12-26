@@ -1,0 +1,73 @@
+//! What a module has to provide to authenticate the sender of requests.
+
+use std::collections::BTreeMap;
+
+use async_trait::async_trait;
+use blcks_module_api::Module;
+use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
+
+use crate::principal::Principal;
+use crate::token::Token;
+
+/// Authenticates users in one way. It lets them log in and creates their tokens, and it knows who a token
+/// belongs to when it is used. Nothing else knows what a token means. Its name is shown to those who can
+/// choose between several ways.
+///
+/// Everybody who reaches the node can call all of this, and at the same time.
+#[async_trait]
+pub trait AuthenticationModule: Module {
+    /// Tells what is needed to log in.
+    async fn begin_login(&self) -> Result<LoginStep, LoginError>;
+
+    /// Checks the answer to what `begin_login` asked for, and returns a token.
+    async fn complete_login(&self, answer: LoginAnswer) -> Result<Token, LoginError>;
+
+    /// Tells who a token belongs to. Called for each request, also with tokens of other modules. So it
+    /// has to be fast, and must not reveal through its duration how much of a token is correct.
+    async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError>;
+}
+
+/// What has to be done to log in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum LoginStep {
+    /// Fill in all fields. The answer has their values by their names.
+    Form { fields: Vec<LoginField> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LoginField {
+    pub name: String,
+    /// Shown to the user.
+    pub label: String,
+    /// Must not be visible while it is entered.
+    pub secret: bool,
+}
+
+/// The values are erased when they are dropped.
+#[derive(Deserialize)]
+#[serde(transparent)]
+pub struct LoginAnswer(BTreeMap<String, Zeroizing<String>>);
+
+impl LoginAnswer {
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.0.get(name).map(|value| value.as_str())
+    }
+}
+
+impl<const N: usize> From<[(&str, &str); N]> for LoginAnswer {
+    fn from(values: [(&str, &str); N]) -> Self {
+        let values = values.map(|(name, value)| (name.to_string(), value.to_string().into()));
+        Self(values.into())
+    }
+}
+
+/// Never tells more, because it could help an attacker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginError {
+    /// The answer is wrong or incomplete, or the token is not accepted.
+    Rejected,
+    /// It can not be checked right now.
+    Unavailable,
+}

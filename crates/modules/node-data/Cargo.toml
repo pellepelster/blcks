@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 blcks-core.workspace = true
 blcks-file-data.workspace = true
 blcks-module-api.workspace = true

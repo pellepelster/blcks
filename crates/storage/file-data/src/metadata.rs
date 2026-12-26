@@ -6,10 +6,10 @@
 
 use std::io;
 
-use blcks_core::key::Key;
-use blcks_core::storage::envelope::{
+use blcks_encryption::envelope::{
     SEALED_KEY, StorageKey, cipher, invalid_data, open_data_key, open_sealed, seal, seal_data_key,
 };
+use blcks_encryption::key::Key;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 

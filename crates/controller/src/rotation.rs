@@ -3,7 +3,7 @@
 //! Only the data keys are encrypted again (DATA-2). This can be interrupted at any time, and is
 //! continued by starting it again with the same secrets.
 
-use blcks_core::storage::StorageKey;
+use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::rotation_marker;
 use blcks_module_api::{BoxError, ControllerDataDirectory, Progress};
 use blcks_module_cluster::storage::Storage;
@@ -70,7 +70,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use blcks_core::secret::Secret;
+    use blcks_encryption::secret::Secret;
     use tempfile::TempDir;
     use uuid::Uuid;
 

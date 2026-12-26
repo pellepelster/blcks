@@ -1,5 +1,14 @@
 [workspace]
-members = ["crates/*/*"]
+members = [
+    "crates/controller",
+    "crates/core",
+    "crates/module-api",
+    "crates/modules/*",
+    "crates/security/authentication",
+    "crates/security/encryption",
+    "crates/security/login/*",
+    "crates/storage/*",
+]
 resolver = "3"
 
 [workspace.package]
@@ -7,12 +16,17 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
+async-trait = "0.1.95"
 blcks-api = { path = "crates/modules/api" }
-blcks-core = { path = "crates/base/core" }
+blcks-authentication = { path = "crates/security/authentication" }
+blcks-core = { path = "crates/core" }
 blcks-database-sqlite = { path = "crates/storage/database-sqlite" }
+blcks-encryption = { path = "crates/security/encryption" }
 blcks-file-data = { path = "crates/storage/file-data" }
-blcks-module-api = { path = "crates/base/module-api" }
+blcks-module-api = { path = "crates/module-api" }
 blcks-module-cluster = { path = "crates/modules/cluster" }
+blcks-module-login-admin-token = { path = "crates/security/login/admin-token" }
+blcks-module-login-dummy-user = { path = "crates/security/login/dummy-user" }
 blcks-module-node-data = { path = "crates/modules/node-data" }
 blcks-object-data = { path = "crates/storage/object-data" }
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }

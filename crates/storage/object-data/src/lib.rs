@@ -13,7 +13,7 @@ mod storage_key_rotation;
 
 use std::io;
 
-use blcks_core::storage::StorageKey;
+use blcks_encryption::envelope::StorageKey;
 use blcks_module_api::Progress;
 use tokio::io::AsyncRead;
 

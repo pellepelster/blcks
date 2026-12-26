@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::SystemTime;
 
-use blcks_core::storage::envelope::StorageKey;
 use blcks_database_sqlite::EncryptedDatabase;
+use blcks_encryption::envelope::StorageKey;
 use blcks_module_api::BoxError;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

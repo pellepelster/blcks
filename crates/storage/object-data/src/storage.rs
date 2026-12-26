@@ -15,9 +15,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::SystemTime;
 
-use blcks_core::storage::envelope::{StorageKey, invalid_data};
 use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
+use blcks_encryption::envelope::{StorageKey, invalid_data};
 use blcks_file_data::{DecryptingReader, EncryptedFiles};
 use blcks_module_api::{BoxError, Progress};
 use tokio::io::AsyncRead;
@@ -298,8 +298,8 @@ mod tests {
     use std::task::{Context, Poll};
     use std::time::Duration;
 
-    use blcks_core::secret::Secret;
     use blcks_core::storage::private_files::TEMPORARY;
+    use blcks_encryption::secret::Secret;
     use blcks_module_api::Step;
     use tempfile::TempDir;
     use tokio::io::{AsyncReadExt, ReadBuf};

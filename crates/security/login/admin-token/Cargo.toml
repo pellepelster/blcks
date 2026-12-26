@@ -1,0 +1,14 @@
+[package]
+name = "blcks-module-login-admin-token"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+blcks-authentication.workspace = true
+blcks-encryption.workspace = true
+blcks-module-api.workspace = true
+subtle.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }

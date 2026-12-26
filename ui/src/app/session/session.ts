@@ -1,8 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
-export const STORAGE_KEY = 'blcks-admin-token';
+export const STORAGE_KEY = 'blcks-token';
 
-/** Keeps the admin token until the tab is closed, or the node does not accept it anymore. */
+/** Keeps the token of the login until the tab is closed, or the node does not accept it anymore. */
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly currentToken = signal(sessionStorage.getItem(STORAGE_KEY));

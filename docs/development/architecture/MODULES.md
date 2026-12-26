@@ -17,3 +17,8 @@ What the modules of a node have in common. The rules of this document have the p
 - `MODULE-6` **Each module reports its health.** The value is `healthy`, `degraded` or `unavailable`. A module can add
   details in any structure, but never a secret or stored content. The health of a node is the worst value of its
   modules.
+- `MODULE-7` **Each API endpoint needs a permission.** The API accepts a request only with a valid token that has the
+  permission of the endpoint. Only the files of the web app and the endpoints to log in are available without a token.
+- `MODULE-8` **All HTTP endpoints use axum.** No part of a node serves HTTP with another library.
+- `MODULE-9` **Only the API module serves HTTP.** No other part of a node has its own HTTP server. Thus each endpoint is
+  protected in the same place (`MODULE-7`).

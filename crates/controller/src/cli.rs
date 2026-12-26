@@ -4,7 +4,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
 use blcks_api::ui;
-use blcks_core::secret::Secret;
+use blcks_authentication::is_jwt;
+use blcks_encryption::secret::Secret;
 use blcks_module_cluster::ClusterOptions;
 use blcks_module_cluster::model::{PeerAddress, parse_node_id};
 use clap::error::ErrorKind;
@@ -105,6 +106,9 @@ fn parse_admin_token(value: Option<Zeroizing<String>>, cluster_secret: &Secret) 
             "`admin_token` must only consist of printable ASCII characters without spaces, \
              because it is sent in an HTTP header",
         );
+    }
+    if is_jwt(token.as_bytes()) {
+        invalid("`admin_token` must not be a JWT, because these are only created by a login");
     }
     if token.as_bytes() == cluster_secret.as_bytes() {
         invalid(

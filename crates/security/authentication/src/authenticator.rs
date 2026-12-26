@@ -1,0 +1,285 @@
+//! Logs in with all modules of a node, and checks their tokens.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+
+use crate::module::{AuthenticationModule, LoginAnswer, LoginError, LoginStep};
+use crate::principal::Principal;
+use crate::token::Token;
+
+/// How many logins can fail within the window, for each way to log in. Not counted for each client,
+/// because all of them have the same address as long as the API is only reachable locally.
+const MAX_FAILURES: usize = 10;
+const WINDOW: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LoginInfo {
+    /// The one of the module (MODULE-1).
+    pub id: &'static str,
+    /// Shown to those who can choose between several ways to log in.
+    pub name: &'static str,
+}
+
+struct Login {
+    info: LoginInfo,
+    module: Arc<dyn AuthenticationModule>,
+    failures: Failures,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginFailure {
+    /// There is no such way to log in.
+    Unknown,
+    TooManyFailures {
+        retry_after: Duration,
+    },
+    Failed(LoginError),
+}
+
+/// All ways to log in to a node.
+pub struct Authenticator(Vec<Login>);
+
+impl Authenticator {
+    /// The modules are offered in this order. Without one, nothing is accepted. The registry already
+    /// checks that their IDs are unique (MODULE-1).
+    pub fn new(modules: Vec<Arc<dyn AuthenticationModule>>) -> Self {
+        let logins = modules.into_iter().map(|module| Login {
+            info: LoginInfo {
+                id: module.id().as_str(),
+                name: module.name(),
+            },
+            module,
+            failures: Failures::default(),
+        });
+        Self(logins.collect())
+    }
+
+    pub fn list(&self) -> Vec<LoginInfo> {
+        self.0.iter().map(|login| login.info.clone()).collect()
+    }
+
+    pub async fn begin_login(&self, id: &str) -> Result<LoginStep, LoginFailure> {
+        let step = self.find(id)?.module.begin_login().await;
+        step.map_err(LoginFailure::Failed)
+    }
+
+    pub async fn complete_login(
+        &self,
+        id: &str,
+        answer: LoginAnswer,
+    ) -> Result<Token, LoginFailure> {
+        let login = self.find(id)?;
+        // Counted before the check, so that many at the same time are limited too.
+        let now = Instant::now();
+        login.failures.add(now)?;
+        let result = login.module.complete_login(answer).await;
+        if !matches!(result, Err(LoginError::Rejected)) {
+            login.failures.remove(now);
+        }
+        result.map_err(LoginFailure::Failed)
+    }
+
+    /// Asks one module after the other, until one accepts the token.
+    pub async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
+        let mut error = LoginError::Rejected;
+        for login in &self.0 {
+            match login.module.authenticate(token).await {
+                Ok(principal) => return Ok(principal),
+                // It could belong to this one, so it is not known whether the token is wrong.
+                Err(LoginError::Unavailable) => error = LoginError::Unavailable,
+                Err(LoginError::Rejected) => {}
+            }
+        }
+        Err(error)
+    }
+
+    fn find(&self, id: &str) -> Result<&Login, LoginFailure> {
+        let login = self.0.iter().find(|login| login.info.id == id);
+        login.ok_or(LoginFailure::Unknown)
+    }
+}
+
+/// When the last logins failed, the oldest one first.
+#[derive(Default)]
+struct Failures(Mutex<VecDeque<Instant>>);
+
+impl Failures {
+    fn add(&self, now: Instant) -> Result<(), LoginFailure> {
+        let mut failures = self.0.lock().unwrap();
+        failures.retain(|failure| now.saturating_duration_since(*failure) < WINDOW);
+        if let Some(oldest) = failures.front()
+            && failures.len() >= MAX_FAILURES
+        {
+            let retry_after = WINDOW - now.saturating_duration_since(*oldest);
+            return Err(LoginFailure::TooManyFailures { retry_after });
+        }
+        failures.push_back(now);
+        Ok(())
+    }
+
+    fn remove(&self, time: Instant) {
+        let mut failures = self.0.lock().unwrap();
+        if let Some(index) = failures.iter().position(|failure| *failure == time) {
+            failures.remove(index);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use async_trait::async_trait;
+    use blcks_module_api::{Health, HealthStatus, Module, ModuleId};
+    use serde_json::json;
+
+    use super::*;
+    use crate::module::LoginField;
+    use crate::principal::Role;
+
+    /// Its password and its token are its ID.
+    struct TestModule(&'static str);
+
+    #[async_trait]
+    impl Module for TestModule {
+        fn id(&self) -> ModuleId {
+            ModuleId::new(self.0)
+        }
+
+        fn name(&self) -> &'static str {
+            "test"
+        }
+
+        async fn health(&self) -> Health {
+            Health::new(HealthStatus::Healthy, ())
+        }
+    }
+
+    #[async_trait]
+    impl AuthenticationModule for TestModule {
+        async fn begin_login(&self) -> Result<LoginStep, LoginError> {
+            let fields = vec![LoginField {
+                name: "password".to_string(),
+                label: "Password".to_string(),
+                secret: true,
+            }];
+            Ok(LoginStep::Form { fields })
+        }
+
+        async fn complete_login(&self, answer: LoginAnswer) -> Result<Token, LoginError> {
+            let password = answer.get("password").ok_or(LoginError::Rejected)?;
+            self.authenticate(password.as_bytes()).await?;
+            Ok(Token {
+                value: password.to_string().into(),
+                expires_in: None,
+            })
+        }
+
+        async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
+            match token {
+                b"unavailable" => Err(LoginError::Unavailable),
+                _ if token == self.0.as_bytes() => Ok(Principal {
+                    id: self.0.to_string(),
+                    role: Role::Admin,
+                }),
+                _ => Err(LoginError::Rejected),
+            }
+        }
+    }
+
+    fn authenticator() -> Authenticator {
+        Authenticator::new(vec![Arc::new(TestModule("a")), Arc::new(TestModule("b"))])
+    }
+
+    const REJECTED: LoginFailure = LoginFailure::Failed(LoginError::Rejected);
+
+    async fn log_in(
+        authenticator: &Authenticator,
+        id: &str,
+        password: &str,
+    ) -> Result<String, LoginFailure> {
+        let token = authenticator
+            .complete_login(id, [("password", password)].into())
+            .await?;
+        Ok(token.value.to_string())
+    }
+
+    #[tokio::test]
+    async fn each_module_accepts_its_own_tokens() {
+        let authenticator = authenticator();
+        let list = serde_json::to_value(authenticator.list()).unwrap();
+        let expected = json!([{ "id": "a", "name": "test" }, { "id": "b", "name": "test" }]);
+        assert_eq!(list, expected);
+        let step = serde_json::to_value(authenticator.begin_login("a").await.unwrap()).unwrap();
+        let fields = json!([{ "name": "password", "label": "Password", "secret": true }]);
+        assert_eq!(step, json!({ "type": "form", "fields": fields }));
+
+        for id in ["a", "b"] {
+            let token = log_in(&authenticator, id, id).await.unwrap();
+            let principal = authenticator.authenticate(token.as_bytes()).await;
+            assert_eq!(principal.unwrap().id, id);
+        }
+        assert_eq!(log_in(&authenticator, "a", "b").await, Err(REJECTED));
+        assert_eq!(
+            authenticator.complete_login("a", [].into()).await.err(),
+            Some(REJECTED)
+        );
+        for (token, error) in [
+            ("", LoginError::Rejected),
+            ("c", LoginError::Rejected),
+            ("unavailable", LoginError::Unavailable),
+        ] {
+            assert_eq!(
+                authenticator.authenticate(token.as_bytes()).await,
+                Err(error)
+            );
+        }
+        let nothing = Authenticator::new(Vec::new()).authenticate(b"").await;
+        assert_eq!(nothing, Err(LoginError::Rejected));
+    }
+
+    #[tokio::test]
+    async fn does_not_know_other_logins() {
+        let authenticator = authenticator();
+        assert_eq!(
+            authenticator.begin_login("other").await,
+            Err(LoginFailure::Unknown)
+        );
+        let result = log_in(&authenticator, "other", "a").await;
+        assert_eq!(result, Err(LoginFailure::Unknown));
+    }
+
+    #[tokio::test]
+    async fn limits_only_failed_logins() {
+        let authenticator = authenticator();
+        for _ in 0..2 * MAX_FAILURES {
+            log_in(&authenticator, "a", "a").await.unwrap();
+            let unavailable = LoginFailure::Failed(LoginError::Unavailable);
+            let result = log_in(&authenticator, "a", "unavailable").await;
+            assert_eq!(result, Err(unavailable));
+        }
+        for _ in 0..MAX_FAILURES {
+            assert_eq!(log_in(&authenticator, "a", "wrong").await, Err(REJECTED));
+        }
+        // Otherwise the right one could still be found by trying.
+        let result = log_in(&authenticator, "a", "a").await;
+        assert!(matches!(result, Err(LoginFailure::TooManyFailures { .. })));
+        // Others are not affected, and neither are tokens.
+        assert!(log_in(&authenticator, "b", "b").await.is_ok());
+        assert!(authenticator.authenticate(b"a").await.is_ok());
+    }
+
+    #[test]
+    fn failures_are_forgotten_after_some_time() {
+        let failures = Failures::default();
+        let start = Instant::now();
+        for _ in 0..MAX_FAILURES {
+            failures.add(start).unwrap();
+        }
+        let retry_after = Duration::from_secs(1);
+        let result = failures.add(start + WINDOW - retry_after);
+        assert_eq!(result, Err(LoginFailure::TooManyFailures { retry_after }));
+        failures.add(start + WINDOW).unwrap();
+    }
+}

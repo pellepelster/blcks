@@ -19,22 +19,11 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 
 type Running = Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>;
 
-/// Allows to have different modules in one list.
-trait AnyModule: Send + Sync {
-    fn health_boxed(self: Arc<Self>) -> Pin<Box<dyn Future<Output = Health> + Send>>;
-}
-
-impl<M: Module> AnyModule for M {
-    fn health_boxed(self: Arc<Self>) -> Pin<Box<dyn Future<Output = Health> + Send>> {
-        Box::pin(async move { self.health().await })
-    }
-}
-
 /// All modules are kept until this is dropped, also if they ended before.
 #[derive(Default)]
 pub struct Registry {
     ids: Vec<ModuleId>,
-    modules: Vec<Arc<dyn AnyModule>>,
+    modules: Vec<Arc<dyn Module>>,
     /// The work of all modules that did not end yet.
     running: Vec<Running>,
     health: NodeHealth,
@@ -106,7 +95,7 @@ pub struct NodeHealth(Arc<Mutex<BTreeMap<&'static str, Entry>>>);
 #[derive(Clone)]
 struct Entry {
     name: &'static str,
-    module: Weak<dyn AnyModule>,
+    module: Weak<dyn Module>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -126,7 +115,7 @@ pub struct ModuleHealth {
 
 impl NodeHealth {
     fn add<M: Module>(&self, id: ModuleId, name: &'static str, module: Arc<M>) {
-        let module: Arc<dyn AnyModule> = module;
+        let module: Arc<dyn Module> = module;
         let module = Arc::downgrade(&module);
         let entry = Entry { name, module };
         self.0.lock().unwrap().insert(id.as_str(), entry);
@@ -159,7 +148,7 @@ impl Entry {
     async fn check(self) -> ModuleHealth {
         let unavailable = |reason| Health::new(HealthStatus::Unavailable, reason);
         let health = match self.module.upgrade() {
-            Some(module) => timeout(HEALTH_TIMEOUT, module.health_boxed())
+            Some(module) => timeout(HEALTH_TIMEOUT, module.health())
                 .await
                 .unwrap_or_else(|_| unavailable("it did not report its health in time")),
             None => unavailable("it does not exist anymore"),
@@ -177,6 +166,7 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    use async_trait::async_trait;
     use blcks_module_api::Progress;
     use tokio::time::timeout;
 
@@ -203,6 +193,7 @@ mod tests {
         events: Events,
     }
 
+    #[async_trait]
     impl Module for TestModule {
         fn id(&self) -> ModuleId {
             ModuleId::new(self.name)

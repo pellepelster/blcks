@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 blcks-core.workspace = true
+blcks-encryption.workspace = true
 blcks-module-api.workspace = true
 rusqlite.workspace = true
 zeroize.workspace = true

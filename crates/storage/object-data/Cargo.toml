@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 blcks-core.workspace = true
 blcks-database-sqlite.workspace = true
+blcks-encryption.workspace = true
 blcks-file-data.workspace = true
 blcks-module-api.workspace = true
 serde.workspace = true

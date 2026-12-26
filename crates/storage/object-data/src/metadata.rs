@@ -3,7 +3,7 @@
 use std::io;
 use std::time::SystemTime;
 
-use blcks_core::storage::envelope::invalid_data;
+use blcks_encryption::envelope::invalid_data;
 use serde::{Deserialize, Serialize};
 
 const FORMAT: u32 = 1;

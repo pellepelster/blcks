@@ -4,12 +4,20 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+async-trait.workspace = true
+# Serves all HTTP endpoints (MODULE-8)
 axum = "0.8.9"
+blcks-authentication.workspace = true
 blcks-core.workspace = true
+blcks-encryption.workspace = true
 blcks-module-api.workspace = true
 blcks-module-cluster.workspace = true
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }
 serde.workspace = true
 serde_json.workspace = true
-subtle.workspace = true
 tokio = { workspace = true, features = ["net"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tower = { version = "0.5.3", features = ["util"] }

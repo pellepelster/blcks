@@ -1,30 +1,35 @@
-//! Local HTTP API to read and change the replicated data, and the web app.
+//! Local HTTP API to read and change the replicated data, and the web app. The only HTTP server of a
+//! node (MODULE-9).
 //!
-//! It is not encrypted, so it must only be reachable from the same machine. All requests need the
-//! admin token, except for the files of the web app.
+//! It is not encrypted, so it must only be reachable from the same machine. All requests need a
+//! token with the permission of the endpoint, except for the files of the web app and the endpoints
+//! to log in.
 
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod gate;
+mod login;
+#[cfg(test)]
+mod tests;
 pub mod ui;
 
 use std::sync::{Arc, Mutex};
 
-use axum::extract::{Path, Request, State};
-use axum::http::{StatusCode, header};
-use axum::middleware::{self, Next};
-use axum::response::Response;
-use axum::routing::get;
+use async_trait::async_trait;
+use axum::extract::{Path, State};
+use axum::http::{Method, StatusCode};
 use axum::{Json, Router};
+use blcks_authentication::{Authenticator, Permission};
 use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
-use blcks_core::secret::Secret;
 use blcks_module_api::{BoxError, Health, HealthStatus, Module, ModuleId};
 use blcks_module_cluster::model::Command;
 use blcks_module_cluster::{Node, NodeStatus, WriteError};
 use serde::Serialize;
 use serde_json::{Value, json};
-use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
+
+use crate::gate::{Endpoint, LoginEndpoint};
 
 type ApiError = (StatusCode, String);
 
@@ -33,7 +38,7 @@ pub const ID: ModuleId = ModuleId::new("api");
 pub struct ApiModule {
     node: Arc<Node>,
     health: NodeHealth,
-    admin_token: Secret,
+    authenticator: Arc<Authenticator>,
     /// Taken when the module is started.
     listener: Mutex<Option<TcpListener>>,
     with_ui: bool,
@@ -43,20 +48,21 @@ impl ApiModule {
     pub fn new(
         node: Arc<Node>,
         health: NodeHealth,
-        admin_token: Secret,
+        authenticator: Authenticator,
         listener: TcpListener,
         with_ui: bool,
     ) -> Self {
         Self {
             node,
             health,
-            admin_token,
+            authenticator: Arc::new(authenticator),
             listener: Mutex::new(Some(listener)),
             with_ui,
         }
     }
 }
 
+#[async_trait]
 impl Module for ApiModule {
     fn id(&self) -> ModuleId {
         ID
@@ -76,45 +82,44 @@ impl Module for ApiModule {
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {
         let listener = (self.listener.lock().unwrap().take()).ok_or("it was already started")?;
-        let health = Router::new()
-            .route("/v1/health/{module}", get(module_health))
-            .with_state(self.health.clone());
-        let cluster_health = Router::new()
-            .route("/v1/health", get(cluster_health))
-            .with_state(self.clone());
-        let mut router = Router::new()
-            .route("/v1/status", get(status))
-            .route("/v1/kv/{key}", get(read).put(write).delete(delete))
-            .with_state(self.node.clone())
-            .merge(health)
-            .merge(cluster_health)
-            .route_layer(middleware::from_fn_with_state(self.clone(), authorize));
-        // Everything added from here on is accessible without the admin token.
-        if self.with_ui {
-            router = router.fallback(ui::serve);
-        }
-        Ok(axum::serve(listener, router).await?)
+        Ok(axum::serve(listener, router(self)).await?)
     }
 }
 
-async fn authorize(
-    State(api): State<Arc<ApiModule>>,
-    request: Request,
-    next: Next,
-) -> Result<Response, StatusCode> {
-    let token = request
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.as_bytes().strip_prefix(b"Bearer "));
-    match token {
-        Some(token) if token.ct_eq(api.admin_token.as_bytes()).into() => {
-            Ok(next.run(request).await)
-        }
-        _ => Err(StatusCode::UNAUTHORIZED),
-    }
+/// All endpoints of the API that need a token, below `/v1`.
+fn endpoints() -> Vec<Endpoint<Arc<ApiModule>>> {
+    use Permission::{DataRead, DataWrite, HealthRead};
+    vec![
+        Endpoint::new(Method::GET, "/status", HealthRead, status),
+        Endpoint::new(Method::GET, "/health", HealthRead, cluster_health),
+        Endpoint::new(Method::GET, "/health/{module}", HealthRead, module_health),
+        Endpoint::new(Method::GET, "/kv/{key}", DataRead, read),
+        Endpoint::new(Method::PUT, "/kv/{key}", DataWrite, write),
+        Endpoint::new(Method::DELETE, "/kv/{key}", DataWrite, delete),
+    ]
 }
 
-async fn status(State(node): State<Arc<Node>>) -> Json<Value> {
+/// The only endpoints that can be used without a token (MODULE-7), below `/v1`.
+fn login_endpoints() -> Vec<LoginEndpoint<Arc<ApiModule>>> {
+    vec![
+        LoginEndpoint::new(Method::GET, "/logins", login::list),
+        LoginEndpoint::new(Method::POST, "/logins/{id}/begin", login::begin),
+        LoginEndpoint::new(Method::POST, "/logins/{id}/complete", login::complete),
+    ]
+}
+
+/// Nothing else may be added here, because it would be accessible without a token (MODULE-7).
+fn router(api: Arc<ApiModule>) -> Router {
+    let protected = gate::protect(endpoints(), login_endpoints(), api.authenticator.clone());
+    let mut router = Router::new().nest("/v1", protected);
+    if api.with_ui {
+        router = router.fallback(ui::serve);
+    }
+    router.with_state(api)
+}
+
+async fn status(State(api): State<Arc<ApiModule>>) -> Json<Value> {
+    let node = &api.node;
     let metrics = node.metrics();
     let membership = &metrics.membership_config;
     let members: Vec<_> = membership
@@ -159,10 +164,10 @@ async fn cluster_health(State(api): State<Arc<ApiModule>>) -> (StatusCode, Json<
 }
 
 async fn module_health(
-    State(health): State<NodeHealth>,
+    State(api): State<Arc<ApiModule>>,
     Path(id): Path<String>,
 ) -> Result<(StatusCode, Json<ModuleHealth>), ApiError> {
-    let module = (health.check_module(&id).await)
+    let module = (api.health.check_module(&id).await)
         .ok_or((StatusCode::NOT_FOUND, "module not found".to_string()))?;
     Ok((status_code(module.health.status), Json(module)))
 }
@@ -175,26 +180,30 @@ fn status_code(status: HealthStatus) -> StatusCode {
 }
 
 /// Reads the data of this node, which can lag behind the leader.
-async fn read(State(node): State<Arc<Node>>, Path(key): Path<String>) -> Result<String, ApiError> {
-    node.get(key)
+async fn read(
+    State(api): State<Arc<ApiModule>>,
+    Path(key): Path<String>,
+) -> Result<String, ApiError> {
+    api.node
+        .get(key)
         .await
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
         .ok_or((StatusCode::NOT_FOUND, "key not found".to_string()))
 }
 
 async fn write(
-    State(node): State<Arc<Node>>,
+    State(api): State<Arc<ApiModule>>,
     Path(key): Path<String>,
     value: String,
 ) -> Result<StatusCode, ApiError> {
-    change(&node, Command::Set { key, value }).await
+    change(&api.node, Command::Set { key, value }).await
 }
 
 async fn delete(
-    State(node): State<Arc<Node>>,
+    State(api): State<Arc<ApiModule>>,
     Path(key): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    change(&node, Command::Delete { key }).await
+    change(&api.node, Command::Delete { key }).await
 }
 
 async fn change(node: &Node, command: Command) -> Result<StatusCode, ApiError> {

@@ -114,6 +114,12 @@ describe('App', () => {
     const page = () => element.querySelector('blcks-status')!;
     const request = () => http.expectOne('/v1/health');
     const login = () => element.querySelector('blcks-login');
+    const offerLogins = async (logins = [{ id: 'admin', name: 'admin token' }]) => {
+      await update(() => http.expectOne('/v1/logins').flush(logins));
+      await offerForm(logins[0].id, [{ name: 'token', label: 'Admin token', secret: true }]);
+    };
+    const offerForm = (id: string, fields: object[]) =>
+      update(() => http.expectOne(`/v1/logins/${id}/begin`).flush({ type: 'form', fields }));
     const logIn = (token: string) =>
       update(() => {
         login()!.querySelector('input')!.value = token;
@@ -121,7 +127,7 @@ describe('App', () => {
           .querySelector('form')!
           .dispatchEvent(new Event('submit', { cancelable: true }));
       });
-    return { element, login, logIn, navigation, page, request, update };
+    return { element, login, logIn, offerForm, offerLogins, navigation, page, request, update };
   }
 
   it('opens the status page, and shows the status in the navigation', async () => {
@@ -271,45 +277,89 @@ describe('App', () => {
     expect(request().request.headers.get('Authorization')).toBe('Bearer token');
   });
 
-  it('requires a valid token, and shows the opened page after the login', async () => {
+  it('requires a login, and shows the opened page after it', async () => {
     sessionStorage.clear();
-    const { login, logIn, page, request, update } = await open();
+    const { login, logIn, offerLogins, page, request, update } = await open();
     expect(page()).toBeNull();
     http.expectNone('/v1/health');
+    await offerLogins();
+    expect(login()!.querySelector('label')?.textContent).toBe('Admin token');
+    expect(login()!.querySelector('input')?.type).toBe('password');
+    const complete = () => http.expectOne('/v1/logins/admin/complete');
+    const alert = () => login()!.querySelector('[role=alert]')?.textContent;
 
     await logIn('wrong');
-    const rejected = http.expectOne('/v1/status');
-    expect(rejected.request.headers.get('Authorization')).toBe('Bearer wrong');
+    const rejected = complete();
+    expect(rejected.request.body).toEqual({ token: 'wrong' });
+    expect(rejected.request.headers.has('Authorization')).toBe(false);
     await update(() => rejected.flush('', { status: 401, statusText: 'Unauthorized' }));
-    expect(login()!.querySelector('[role=alert]')?.textContent).toContain('not correct');
+    expect(alert()).toContain('not correct');
+
+    await logIn('wrong');
+    await update(() => complete().flush('', { status: 429, statusText: 'Too Many Requests' }));
+    expect(alert()).toContain('Too many');
 
     await logIn('valid');
-    await update(() => http.expectOne('/v1/status').error(new ProgressEvent('error')));
-    expect(login()!.querySelector('[role=alert]')?.textContent).toContain('does not answer');
+    await update(() => complete().error(new ProgressEvent('error')));
+    expect(alert()).toContain('does not answer');
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
 
-    await logIn(' valid ');
-    await update(() => http.expectOne('/v1/status').flush({}));
+    await logIn('valid');
+    await update(() => complete().flush({ token: 'session' }));
     expect(login()).toBeNull();
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBe('valid');
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBe('session');
     const refresh = request();
-    expect(refresh.request.headers.get('Authorization')).toBe('Bearer valid');
+    expect(refresh.request.headers.get('Authorization')).toBe('Bearer session');
     await update(() => refresh.flush(report(health())));
     expect(page().querySelectorAll('.node')).toHaveLength(2);
   });
 
-  it('asks for the token again when it is not accepted anymore', async () => {
+  it('offers all ways to log in', async () => {
+    sessionStorage.clear();
+    const { login, offerForm, offerLogins, update } = await open();
+    await offerLogins([
+      { id: 'admin', name: 'admin token' },
+      { id: 'password', name: 'password' },
+    ]);
+    const buttons = () => [...login()!.querySelectorAll<HTMLElement>('.btn-group button')];
+    expect(buttons().map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+    ]);
+    await update(() => buttons()[1].click());
+    await offerForm('password', [
+      { name: 'user', label: 'User', secret: false },
+      { name: 'password', label: 'Password', secret: true },
+    ]);
+    expect([...login()!.querySelectorAll('input')].map((input) => input.type)).toEqual([
+      'text',
+      'password',
+    ]);
+  });
+
+  it('can try again if the node does not answer before the login', async () => {
+    sessionStorage.clear();
+    const { login, offerLogins, update } = await open();
+    await update(() => http.expectOne('/v1/logins').error(new ProgressEvent('error')));
+    expect(login()!.querySelector('[role=alert]')?.textContent).toContain('does not answer');
+    await update(() => login()!.querySelector('button')!.click());
+    await offerLogins();
+    expect(login()!.querySelector('input')).not.toBeNull();
+    expect(login()!.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('asks for a login again when the session is not accepted anymore', async () => {
     const { login, request, update } = await open();
     await update(() => request().flush('', { status: 401, statusText: 'Unauthorized' }));
 
-    expect(login()!.querySelector('[role=alert]')?.textContent).toContain('no longer accepted');
+    expect(login()!.querySelector('[role=alert]')?.textContent).toContain('has ended');
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
     http.expectNone('/v1/health');
   });
 
-  it('forgets the token and the status on logout', async () => {
-    const { element, login, logIn, navigation, request, update } = await open();
+  it('ends the session and forgets the status on logout', async () => {
+    const { element, login, logIn, offerLogins, navigation, request, update } = await open();
     await update(() => request().flush(report(health())));
     await update(() => element.querySelector<HTMLElement>('.log-out')!.click());
 
@@ -318,8 +368,9 @@ describe('App', () => {
     await vi.advanceTimersByTimeAsync(5000);
     http.expectNone('/v1/health');
 
+    await offerLogins();
     await logIn('valid');
-    await update(() => http.expectOne('/v1/status').flush({}));
+    await update(() => http.expectOne('/v1/logins/admin/complete').flush({ token: 'session' }));
     expect(navigation().textContent).toContain('loading');
   });
 });

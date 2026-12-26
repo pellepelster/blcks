@@ -17,6 +17,7 @@ mod tests;
 
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use blcks_module_api::{BoxError, Health, Module, ModuleId};
 use tokio::net::TcpListener;
 
@@ -33,6 +34,7 @@ pub struct RaftClusterModule {
     pub listener: TcpListener,
 }
 
+#[async_trait]
 impl Module for RaftClusterModule {
     fn id(&self) -> ModuleId {
         ID

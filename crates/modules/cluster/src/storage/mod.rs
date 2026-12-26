@@ -6,8 +6,9 @@ mod state_machine;
 use std::io;
 use std::sync::Arc;
 
-use blcks_core::storage::{StorageKey, run_blocking};
+use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
+use blcks_encryption::envelope::StorageKey;
 use blcks_module_api::{BoxError, ControllerDataDirectory};
 use rusqlite::{Connection, OptionalExtension, Transaction};
 use serde::Serialize;
@@ -161,7 +162,7 @@ fn set_meta(transaction: &Transaction, key: &str, value: &impl Serialize) -> Res
 
 #[cfg(test)]
 mod tests {
-    use blcks_core::secret::Secret;
+    use blcks_encryption::secret::Secret;
     use openraft::StorageError;
     use openraft::testing::log::{StoreBuilder, Suite};
     use tempfile::TempDir;

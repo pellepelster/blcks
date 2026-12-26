@@ -2,17 +2,20 @@
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use blcks_api::ApiModule;
+use blcks_authentication::{AuthenticationModule, Authenticator};
 use blcks_core::progress;
 use blcks_core::registry::Registry;
-use blcks_core::secret::Secret;
-use blcks_core::storage::StorageKey;
+use blcks_encryption::envelope::StorageKey;
+use blcks_encryption::secret::Secret;
 use blcks_module_api::{BoxError, ControllerDataDirectory, Module};
 use blcks_module_cluster::model::Member;
 use blcks_module_cluster::storage::Storage;
 use blcks_module_cluster::{ClusterOptions, NoCluster, Node, PreSharedKey, RaftClusterModule};
+use blcks_module_login_admin_token::AdminTokenAuthenticationModule;
+use blcks_module_login_dummy_user::DummyUserAuthenticationModule;
 use blcks_module_node_data::NodeDataModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
 use tokio::net::TcpListener;
@@ -124,7 +127,17 @@ impl Controller {
         }
         if let Some((listener, admin_token)) = api {
             let address = listener.local_addr()?;
-            let api = ApiModule::new(node.clone(), registry.health(), admin_token, listener, ui);
+            let login = AdminTokenAuthenticationModule::new(admin_token);
+            let mut modules: Vec<Arc<dyn AuthenticationModule>> =
+                vec![registry.start(login, self.stopped()).await?];
+            // Everybody knows its credentials, so it must never be part of a release.
+            if cfg!(debug_assertions) {
+                println!("this is a debug build, which accepts the credentials of the dummy user");
+                let login = DummyUserAuthenticationModule::new();
+                modules.push(registry.start(login, self.stopped()).await?);
+            }
+            let authenticator = Authenticator::new(modules);
+            let api = ApiModule::new(node.clone(), registry.health(), authenticator, listener, ui);
             println!("{} listening on http://{address}", api.name());
             registry.start(api, self.stopped()).await?;
         }

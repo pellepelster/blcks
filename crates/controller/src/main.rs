@@ -11,7 +11,7 @@ mod tests;
 
 use std::path::Path;
 
-use blcks_core::secret::Secret;
+use blcks_encryption::secret::Secret;
 use blcks_module_api::BoxError;
 use blcks_module_cluster::NoCluster;
 use blcks_object_data::RotationReport;
