@@ -11,8 +11,9 @@ What the modules of a node have in common. The rules of this document have the p
   `<controller data directory>/modules/<module id>/`, e.g. `modules/cluster/`. The name of the directory is the id of
   the module (`MODULE-1`), never its display name.
 - `MODULE-5` **A module uses only its own directory.** It never reads or writes the directory of another module. It
-  gets the data of another module only through that module. Thus a module can change how it stores its data without
-  a change to other modules.
+  gets the data of another module only through that module. Only the module that manages the data directory counts the
+  files of other modules and their sizes, but it never opens these files. Thus a module can change how it stores its
+  data without a change to other modules.
 - `MODULE-6` **Each module reports its health.** The value is `healthy`, `degraded` or `unavailable`. A module can add
   details in any structure, but never a secret or stored content. The health of a node is the worst value of its
   modules.

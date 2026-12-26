@@ -67,7 +67,7 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     assert set(health) == {"status", "nodes"}
     [own] = health["nodes"]
     assert (own["id"], own["self"], own["status"]) == (node.id, True, "healthy")
-    assert set(own["modules"]) == {"api", "cluster", "system-metrics"}
+    assert set(own["modules"]) == {"api", "cluster", "node-data"}
     assert fetch(node, "/v1/health/unknown", *bearer(ADMIN_TOKEN))[0] == "404"
 
 
@@ -190,12 +190,9 @@ def test_nodes_behind_different_nats(cluster: Cluster) -> None:
             assert set(nodes) == set(cluster.ids.values())
             for status in nodes.values():
                 assert status["error"] is None, status
-                assert set(status["modules"]) == {"api", "cluster", "system-metrics"}
-                metrics = status["modules"]["system-metrics"]["details"]
-                assert 0 < metrics["disk_free_bytes"] <= metrics["disk_total_bytes"]
-                assert 0 < metrics["memory_used_bytes"] <= metrics["memory_total_bytes"]
-                assert metrics["cpu_usage_percent"] is not None
-                assert 0 <= metrics["cpu_usage_percent"] <= 100
+                assert set(status["modules"]) == {"api", "cluster", "node-data"}
+                details = status["modules"]["node-data"]["details"]
+                assert details["files"] and details["used_bytes"] and details["free_bytes"]
             assert nodes[cluster.ids[other.service]]["via"] == cluster.ids["node1"]
 
     eventually(check_reports)

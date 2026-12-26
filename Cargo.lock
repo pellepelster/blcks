@@ -253,7 +253,7 @@ dependencies = [
  "blcks-file-data",
  "blcks-module-api",
  "blcks-module-cluster",
- "blcks-module-system-metrics",
+ "blcks-module-node-data",
  "blcks-object-data",
  "clap",
  "gethostname",
@@ -344,7 +344,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "blcks-module-system-metrics"
+name = "blcks-module-node-data"
 version = "0.1.0"
 dependencies = [
  "blcks-core",

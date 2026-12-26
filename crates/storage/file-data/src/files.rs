@@ -88,16 +88,22 @@ pub enum KeyChange {
 /// Uses only files in its directory.
 pub struct EncryptedFiles {
     directory: PathBuf,
-    /// New files use the first one.
+    /// New files use the first one. Never empty.
     keys: RwLock<Vec<StorageKey>>,
     /// So that no other process uses the same files.
     _lock: DirectoryLock,
 }
 
 impl EncryptedFiles {
-    /// Creates the directory if it is missing. Fails if another process uses it. Several keys are
-    /// needed if a rotation was interrupted.
+    /// Creates the directory if it is missing. Fails if another process uses it, or without a key.
+    /// Several keys are needed if a rotation was interrupted.
     pub fn open(directory: &Path, keys: &[StorageKey]) -> io::Result<Self> {
+        if keys.is_empty() {
+            return Err(io::Error::new(
+                ErrorKind::InvalidInput,
+                "at least one key is needed",
+            ));
+        }
         create_directory(directory)?;
         let files = Self {
             directory: directory.to_path_buf(),
@@ -494,6 +500,15 @@ mod tests {
         fs::create_dir(&temporary).unwrap();
         let files = open(&directory);
         assert_eq!(read(&files, id, CONTENT.len()).await.unwrap(), CONTENT);
+    }
+
+    #[test]
+    fn can_not_be_opened_without_a_key() {
+        let root = TempDir::new().unwrap();
+        let directory = root.path().join("a");
+        let error = EncryptedFiles::open(&directory, &[]).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::InvalidInput);
+        assert!(!directory.exists());
     }
 
     #[test]

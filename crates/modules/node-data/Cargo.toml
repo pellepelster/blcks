@@ -1,5 +1,5 @@
 [package]
-name = "blcks-module-system-metrics"
+name = "blcks-module-node-data"
 version.workspace = true
 edition.workspace = true
 

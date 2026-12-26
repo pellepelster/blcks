@@ -140,61 +140,29 @@ function detailFacts(details: unknown): Fact[] {
   const entries = Object.entries(details).filter(([, value]) =>
     ['string', 'number', 'boolean'].includes(typeof value),
   );
-  const values = new Map<string, unknown>(entries);
-  return entries.flatMap(([key, value]) => detailFact(key, value, values) ?? []);
+  return entries.map(([key, value]) => detailFact(key, value));
 }
 
-/**
- * The names of details end with their unit, if they have one. A free or used part is shown together
- * with its total, e.g. `disk_free_bytes` and `disk_total_bytes`. Null if another one includes it.
- */
-function detailFact(key: string, value: unknown, all: Map<string, unknown>): Fact | null {
-  const fact = (name: string, text: string) => ({
-    label: name.replaceAll('_', ' '),
-    values: [text],
-  });
+/** The names of details end with their unit, if they have one. */
+function detailFact(key: string, value: unknown): Fact {
   if (typeof value === 'number' && key.endsWith('_bytes')) {
-    const name = key.slice(0, -'_bytes'.length);
-    const part = /^(.+)_(free|used)$/.exec(name);
-    const total = part && all.get(`${part[1]}_total_bytes`);
-    if (part && typeof total === 'number') {
-      const unit = byteUnit(total);
-      return fact(part[1], `${inUnit(value, unit)} of ${formatBytes(total)} ${part[2]}`);
-    }
-    const whole = /^(.+)_total$/.exec(name);
-    if (
-      whole &&
-      ['free', 'used'].some((kind) => typeof all.get(`${whole[1]}_${kind}_bytes`) === 'number')
-    ) {
-      return null;
-    }
-    return fact(name, formatBytes(value));
+    return { label: detailLabel(key.slice(0, -'_bytes'.length)), values: [formatBytes(value)] };
   }
-  if (typeof value === 'number' && key.endsWith('_percent')) {
-    return fact(key.slice(0, -'_percent'.length), `${value.toFixed(1)} %`);
-  }
-  return fact(key, String(value));
+  return { label: detailLabel(key), values: [String(value)] };
 }
 
-const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
-
-/** Index of the largest unit that is not larger than the value. */
-function byteUnit(bytes: number): number {
-  let unit = 0;
-  while (bytes >= 1024 && unit < BYTE_UNITS.length - 1) {
-    bytes /= 1024;
-    unit++;
-  }
-  return unit;
-}
-
-function inUnit(bytes: number, unit: number): string {
-  return unit ? (bytes / 1024 ** unit).toFixed(1) : String(bytes);
+function detailLabel(name: string): string {
+  return name.replaceAll('_', ' ');
 }
 
 function formatBytes(bytes: number): string {
-  const unit = byteUnit(bytes);
-  return `${inUnit(bytes, unit)} ${BYTE_UNITS[unit]}`;
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+  let unit = 0;
+  while (bytes >= 1024 && unit < units.length - 1) {
+    bytes /= 1024;
+    unit++;
+  }
+  return `${unit ? bytes.toFixed(1) : bytes} ${units[unit]}`;
 }
 
 function networkFacts(node: NodeHealth): Fact[] {

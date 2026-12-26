@@ -235,26 +235,19 @@ describe('App', () => {
     const { page, request, update } = await open();
     const other = status('node2', 'healthy');
     const details = {
-      cpu_usage_percent: 12.345,
-      disk_free_bytes: 512 * 1024 ** 3,
-      disk_total_bytes: 5 * 1024 ** 4,
-      memory_used_bytes: 1.5 * 1024 ** 3,
+      files: 12,
+      free_bytes: 5 * 1024 ** 4,
       small_bytes: 1023,
       error: null,
     };
-    other.modules = { 'system-metrics': { name: 'system metrics', status: 'healthy', details } };
+    other.modules = { 'node-data': { name: 'node data', status: 'healthy', details } };
     await update(() => request().flush(report(health(), [other])));
 
     const facts = page().querySelectorAll('.node')[1].querySelectorAll('.module .facts');
     const text = [...facts[0].children].map((fact) =>
       [...fact.children].map((part) => part.textContent.trim()).join(': '),
     );
-    expect(text).toEqual([
-      'cpu usage: 12.3 %',
-      'disk: 0.5 of 5.0 TiB free',
-      'memory used: 1.5 GiB',
-      'small: 1023 B',
-    ]);
+    expect(text).toEqual(['files: 12', 'free: 5.0 TiB', 'small: 1023 B']);
   });
 
   it('refreshes, and keeps the last status while the node does not answer', async () => {
