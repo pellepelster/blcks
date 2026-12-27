@@ -13,9 +13,9 @@ use blcks_authentication::{
 use blcks_encryption::envelope::StorageKey;
 use blcks_encryption::secret::Secret;
 use blcks_module::ControllerDataDirectory;
-use blcks_module_cluster::PreSharedKey;
-use blcks_module_cluster::model::Member;
-use blcks_module_cluster::storage::Storage;
+use blcks_module_cluster::storage;
+use blcks_raft::PreSharedKey;
+use blcks_raft::model::Member;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -26,7 +26,7 @@ const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 async fn api(directory: &TempDir, with_ui: bool) -> Arc<ApiModule> {
     let secret = Secret::new("fedcba9876543210".repeat(2)).unwrap();
     let directory = ControllerDataDirectory::new(directory.path());
-    let storage = Storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
+    let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
     let member = Member {
         node_id: "node".to_string(),
         address: None,

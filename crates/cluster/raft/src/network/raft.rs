@@ -12,7 +12,8 @@ use openraft::{EntryPayload, OptionalSend, RaftNetworkFactory, RaftNetworkV2};
 use tokio::time::timeout;
 
 use super::{Peers, Request, Response};
-use crate::model::{Command, Data, Member, RaftId, TypeConfig};
+use crate::Payload;
+use crate::model::{Member, RaftId, TypeConfig};
 
 /// Entries that are sent at once, so that slow connections are not blocked for long. A single entry
 /// can be larger.
@@ -60,8 +61,7 @@ fn count_to_send(entries: &[EntryOf<TypeConfig>]) -> usize {
     let mut size = 0;
     let fits = |entry: &&EntryOf<TypeConfig>| {
         size += match &entry.payload {
-            EntryPayload::Normal(Command::Set { key, value }) => key.len() + value.len(),
-            EntryPayload::Normal(Command::Delete { key }) => key.len(),
+            EntryPayload::Normal(change) => change.size(),
             EntryPayload::Blank | EntryPayload::Membership(_) => 0,
         };
         size <= MAX_ENTRIES_SIZE
@@ -74,7 +74,7 @@ fn unexpected_response() -> RpcError {
 }
 
 impl RaftNetworkV2<TypeConfig> for PeerNetwork {
-    type SnapshotData = Data;
+    type SnapshotData = Payload;
 
     async fn append_entries(
         &mut self,
@@ -126,7 +126,7 @@ impl RaftNetworkV2<TypeConfig> for PeerNetwork {
     async fn full_snapshot(
         &mut self,
         vote: VoteOf<TypeConfig>,
-        snapshot: SnapshotOf<TypeConfig, Data>,
+        snapshot: SnapshotOf<TypeConfig, Payload>,
         cancel: impl Future<Output = ReplicationClosed> + OptionalSend + 'static,
         option: RPCOption,
     ) -> Result<SnapshotResponse<TypeConfig>, StreamingError<TypeConfig>> {
@@ -157,19 +157,17 @@ mod tests {
     fn limits_the_size_of_entries_that_are_sent_at_once() {
         let count = |sizes: &[usize]| {
             let entry = |(index, size): (usize, &usize)| {
-                let command = Command::Set {
-                    key: String::new(),
-                    value: "x".repeat(*size),
-                };
-                EntryOf::<TypeConfig>::new_normal(log_id::<TypeConfig>(1, 1, index as u64), command)
+                // The quotes are included.
+                let change = Payload::new(&"x".repeat(size - 2)).unwrap();
+                EntryOf::<TypeConfig>::new_normal(log_id::<TypeConfig>(1, 1, index as u64), change)
             };
             let entries: Vec<_> = sizes.iter().enumerate().map(entry).collect();
             count_to_send(&entries)
         };
-        assert_eq!(count(&[1, 1, 1]), 3);
-        assert_eq!(count(&[MAX_ENTRIES_SIZE, 1]), 1);
-        assert_eq!(count(&[MAX_ENTRIES_SIZE / 2, MAX_ENTRIES_SIZE / 2, 1]), 2);
-        assert_eq!(count(&[MAX_ENTRIES_SIZE + 1, 1]), 1);
-        assert_eq!(count(&[1, MAX_ENTRIES_SIZE]), 1);
+        assert_eq!(count(&[2, 2, 2]), 3);
+        assert_eq!(count(&[MAX_ENTRIES_SIZE, 2]), 1);
+        assert_eq!(count(&[MAX_ENTRIES_SIZE / 2, MAX_ENTRIES_SIZE / 2, 2]), 2);
+        assert_eq!(count(&[MAX_ENTRIES_SIZE + 1, 2]), 1);
+        assert_eq!(count(&[2, MAX_ENTRIES_SIZE]), 1);
     }
 }

@@ -22,9 +22,9 @@ use axum::http::{Method, StatusCode};
 use axum::{Json, Router};
 use blcks_authentication::{Authenticator, Permission};
 use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
+use blcks_key_value::KeyValueStore;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId};
-use blcks_module_cluster::model::Command;
-use blcks_module_cluster::{Node, NodeStatus, WriteError};
+use blcks_raft::{Node, NodeStatus, WriteError};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -37,6 +37,7 @@ pub const ID: ModuleId = ModuleId::new("api");
 
 pub struct ApiModule {
     node: Arc<Node>,
+    key_value: KeyValueStore,
     health: NodeHealth,
     authenticator: Arc<Authenticator>,
     /// Taken when the module is started.
@@ -53,6 +54,7 @@ impl ApiModule {
         with_ui: bool,
     ) -> Self {
         Self {
+            key_value: KeyValueStore::new(node.clone()),
             node,
             health,
             authenticator: Arc::new(authenticator),
@@ -184,7 +186,7 @@ async fn read(
     State(api): State<Arc<ApiModule>>,
     Path(key): Path<String>,
 ) -> Result<String, ApiError> {
-    api.node
+    api.key_value
         .get(key)
         .await
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
@@ -196,18 +198,18 @@ async fn write(
     Path(key): Path<String>,
     value: String,
 ) -> Result<StatusCode, ApiError> {
-    change(&api.node, Command::Set { key, value }).await
+    changed(api.key_value.set(key, value).await)
 }
 
 async fn delete(
     State(api): State<Arc<ApiModule>>,
     Path(key): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    change(&api.node, Command::Delete { key }).await
+    changed(api.key_value.delete(key).await)
 }
 
-async fn change(node: &Node, command: Command) -> Result<StatusCode, ApiError> {
-    match node.write(command).await {
+fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiError> {
+    match result {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(error) => {
             let status = match error {

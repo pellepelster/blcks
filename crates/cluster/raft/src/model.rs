@@ -1,41 +1,24 @@
 //! Types that are shared by all parts of a node.
 
-use std::collections::BTreeMap;
 use std::fmt;
 use std::net::Ipv6Addr;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
+use crate::Payload;
+
 /// Identifies a node within Raft. Random and never shown, because it has to stay unique even if two
 /// nodes are started with the same node ID.
 pub type RaftId = u64;
-/// The replicated key-value pairs.
-pub type Data = BTreeMap<String, String>;
 
 openraft::declare_raft_types!(
     pub TypeConfig:
-        D = Command,
+        D = Payload,
         R = (),
         NodeId = RaftId,
         Node = Member,
 );
-
-/// A change of the replicated data. Applying the same change twice has no further effect.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub enum Command {
-    Set { key: String, value: String },
-    Delete { key: String },
-}
-
-impl fmt::Display for Command {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Set { key, .. } => write!(f, "set {key}"),
-            Self::Delete { key } => write!(f, "delete {key}"),
-        }
-    }
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Member {

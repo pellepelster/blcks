@@ -7,7 +7,8 @@ use openraft::raft::{AppendEntriesRequest, SnapshotResponse, VoteRequest, VoteRe
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::model::{Command, Data, Member, PeerAddress, RaftId, TypeConfig};
+use crate::Payload;
+use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
 use crate::status::StatusEntry;
 
 /// First message in both directions.
@@ -34,7 +35,7 @@ pub enum Request {
     InstallSnapshot {
         vote: VoteOf<TypeConfig>,
         meta: SnapshotMetaOf<TypeConfig>,
-        data: Data,
+        data: Payload,
     },
     Join {
         id: RaftId,
@@ -42,7 +43,7 @@ pub enum Request {
         cluster_id: Option<Uuid>,
         member: Member,
     },
-    Write(Command),
+    Write(Payload),
     Health,
     /// Asks for the last known health of these nodes.
     Status {

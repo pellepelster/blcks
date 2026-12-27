@@ -4,31 +4,28 @@ mod log;
 mod state_machine;
 
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 
 use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::{BoxError, ControllerDataDirectory};
-use rusqlite::{Connection, OptionalExtension, Transaction};
+use blcks_module::BoxError;
+use rusqlite::{Connection, Transaction};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
-use crate::ID;
+use crate::ReplicatedState;
 use crate::model::RaftId;
-
-/// The name of the database.
-const DATABASE: &str = "blcks";
 
 const SCHEMA: &str = "
     CREATE TABLE log (id INTEGER PRIMARY KEY, entry BLOB NOT NULL) STRICT;
-    CREATE TABLE data (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;
     CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL) STRICT;
 ";
 
 // Keys of the meta table
-const RAFT_ID: &str = "node_id";
+const RAFT_ID: &str = "raft_id";
 const CLUSTER_ID: &str = "cluster_id";
 const VOTE: &str = "vote";
 const LAST_PURGED: &str = "last_purged";
@@ -37,30 +34,33 @@ const LAST_MEMBERSHIP: &str = "last_membership";
 const SNAPSHOT: &str = "snapshot";
 
 #[derive(Clone)]
-pub struct Storage(Arc<EncryptedDatabase>);
+pub struct Storage {
+    database: Arc<EncryptedDatabase>,
+    state: Arc<dyn ReplicatedState>,
+}
 
 impl Storage {
-    pub fn open(directory: &ControllerDataDirectory, key: &StorageKey) -> Result<Self, BoxError> {
-        Self::open_with(directory, std::slice::from_ref(key))
-    }
-
     /// The first key is used for a new database, all others only to open an existing one.
-    pub fn open_with(
-        directory: &ControllerDataDirectory,
+    pub fn open(
+        path: &Path,
         keys: &[StorageKey],
+        state: impl ReplicatedState,
     ) -> Result<Self, BoxError> {
-        let path = directory.database(ID, DATABASE);
-        let database = EncryptedDatabase::open(&path, keys, SCHEMA)?;
-        Ok(Self(Arc::new(database)))
+        let schema = format!("{SCHEMA}{}", state.schema());
+        let database = EncryptedDatabase::open(path, keys, &schema)?;
+        Ok(Self {
+            database: Arc::new(database),
+            state: Arc::new(state),
+        })
     }
 
-    pub fn exists(directory: &ControllerDataDirectory) -> io::Result<bool> {
-        EncryptedDatabase::exists(&directory.database(ID, DATABASE))
+    pub fn exists(path: &Path) -> io::Result<bool> {
+        EncryptedDatabase::exists(path)
     }
 
     /// Uses the first key from now on, the others are only used to decrypt the data key.
     pub async fn change_storage_key(&self, keys: &[StorageKey]) -> io::Result<()> {
-        let (database, keys) = (self.0.clone(), keys.to_vec());
+        let (database, keys) = (self.database.clone(), keys.to_vec());
         run_blocking(move || Ok(database.change_key(&keys)?)).await
     }
 
@@ -99,14 +99,6 @@ impl Storage {
             .await
     }
 
-    pub async fn get(&self, key: String) -> io::Result<Option<String>> {
-        self.read(move |connection| {
-            let mut select = connection.prepare_cached("SELECT value FROM data WHERE key = ?1")?;
-            Ok(select.query_row([key], |row| row.get(0)).optional()?)
-        })
-        .await
-    }
-
     /// To damage it.
     #[cfg(test)]
     pub(crate) async fn execute(&self, sql: &'static str) {
@@ -122,11 +114,11 @@ impl Storage {
         self.read(move |connection| get_meta(connection, key)).await
     }
 
-    async fn read<T: Send + 'static>(
+    pub(crate) async fn read<T: Send + 'static>(
         &self,
         action: impl FnOnce(&Connection) -> Result<T, BoxError> + Send + 'static,
     ) -> io::Result<T> {
-        let database = self.0.clone();
+        let database = self.database.clone();
         run_blocking(move || database.read(action)).await
     }
 
@@ -135,7 +127,7 @@ impl Storage {
         &self,
         action: impl FnOnce(&Transaction) -> Result<T, BoxError> + Send + 'static,
     ) -> io::Result<T> {
-        let database = self.0.clone();
+        let database = self.database.clone();
         run_blocking(move || database.write(action)).await
     }
 }
@@ -169,29 +161,12 @@ mod tests {
 
     use super::*;
     use crate::model::TypeConfig;
+    use crate::test_state::TestState;
 
-    fn key() -> StorageKey {
-        StorageKey::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap())
-    }
-
-    #[tokio::test]
-    async fn module_4_uses_the_directory_of_the_module() {
-        let root = TempDir::new().unwrap();
-        let directory = ControllerDataDirectory::new(root.path().join("data"));
-        assert!(!Storage::exists(&directory).unwrap());
-        let storage = Storage::open(&directory, &key()).unwrap();
-        assert!(Storage::exists(&directory).unwrap());
-        assert!(root.path().join("data/modules/cluster/blcks.db").is_file());
-        let id = storage.raft_id().await.unwrap();
-
-        let new = StorageKey::derive(&Secret::new("fedcba9876543210".repeat(2)).unwrap());
-        let keys = [new.clone(), key()];
-        storage.change_storage_key(&keys).await.unwrap();
-        assert_eq!(storage.raft_id().await.unwrap(), id);
-        drop(storage);
-        assert!(Storage::open(&directory, &key()).is_err());
-        let storage = Storage::open(&directory, &new).unwrap();
-        assert_eq!(storage.raft_id().await.unwrap(), id);
+    fn open(directory: &TempDir) -> Storage {
+        let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
+        let path = directory.path().join("a.db");
+        Storage::open(&path, &[StorageKey::derive(&secret)], TestState).unwrap()
     }
 
     #[tokio::test]
@@ -201,8 +176,7 @@ mod tests {
             "INSERT INTO meta (key, value) VALUES ('last_applied', x'00')",
         ] {
             let directory = TempDir::new().unwrap();
-            let directory = ControllerDataDirectory::new(directory.path());
-            let storage = Storage::open(&directory, &key()).unwrap();
+            let storage = open(&directory);
             storage.raft_id().await.unwrap();
             storage.set_cluster_id(Uuid::new_v4()).await.unwrap();
             assert!(!storage.has_joined().await.unwrap());
@@ -216,8 +190,7 @@ mod tests {
     impl StoreBuilder<TypeConfig, Storage, Storage, TempDir> for Builder {
         async fn build(&self) -> Result<(TempDir, Storage, Storage), StorageError<TypeConfig>> {
             let directory = TempDir::new().unwrap();
-            let storage =
-                Storage::open(&ControllerDataDirectory::new(directory.path()), &key()).unwrap();
+            let storage = open(&directory);
             Ok((directory, storage.clone(), storage))
         }
     }
@@ -230,19 +203,7 @@ mod tests {
     #[tokio::test]
     async fn keeps_the_raft_id() {
         let directory = TempDir::new().unwrap();
-        let id = Storage::open(&ControllerDataDirectory::new(directory.path()), &key())
-            .unwrap()
-            .raft_id()
-            .await
-            .unwrap();
-        let reopened =
-            Storage::open(&ControllerDataDirectory::new(directory.path()), &key()).unwrap();
-        assert_eq!(reopened.raft_id().await.unwrap(), id);
-
-        let files: Vec<_> = std::fs::read_dir(directory.path())
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name())
-            .collect();
-        assert_eq!(files, ["modules"]);
+        let id = open(&directory).raft_id().await.unwrap();
+        assert_eq!(open(&directory).raft_id().await.unwrap(), id);
     }
 }

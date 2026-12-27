@@ -11,14 +11,17 @@ use openraft::async_runtime::WatchReceiver;
 use openraft::errors::{ClientWriteError, RaftError};
 use openraft::raft::AppendError;
 use openraft::{Config, Raft, RaftMetrics, Snapshot};
+use rusqlite::Connection;
+use tokio::net::TcpListener;
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use crate::model::{Command, Member, PeerAddress, RaftId, TypeConfig};
+use crate::Payload;
+use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
 use crate::network::transport::PreSharedKey;
 use crate::network::{Peers, RaftState, Request, Response};
-use crate::status::StatusService;
+use crate::status::{self, StatusService};
 use crate::storage::Storage;
 
 pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -109,12 +112,27 @@ impl Node {
         self.id == id || self.peers.get(id).is_some()
     }
 
-    /// The replicated value as this node knows it, which can lag behind the leader.
-    pub async fn get(&self, key: String) -> io::Result<Option<String>> {
-        self.storage.get(key).await
+    /// Joins the cluster, and accepts connections from other nodes. Ends only if something failed.
+    pub async fn run(self: &Arc<Self>, listener: &TcpListener) -> Result<(), BoxError> {
+        tokio::select! {
+            // As text, because the program prints the debug output of the error when it ends.
+            Err(error) = self.clone().join_cluster() => Err(error.to_string().into()),
+            // Nothing works anymore, and only a restart can help.
+            error = self.raft_stopped() => Err(format!("Raft has stopped: {error}").into()),
+            () = self.clone().accept_connections(listener) => Ok(()),
+            () = self.refresh_status(status::REFRESH_INTERVAL) => Ok(()),
+        }
     }
 
-    /// Begins to store a snapshot of the replicated data. Usually this happens by itself.
+    /// Reads the replicated state as this node knows it, which can lag behind the leader.
+    pub async fn read<T: Send + 'static>(
+        &self,
+        action: impl FnOnce(&Connection) -> Result<T, BoxError> + Send + 'static,
+    ) -> io::Result<T> {
+        self.storage.read(action).await
+    }
+
+    /// Begins to store a snapshot of the replicated state. Usually this happens by itself.
     pub async fn create_snapshot(&self) -> Result<(), BoxError> {
         Ok(self.raft.trigger().snapshot().await?)
     }
@@ -168,9 +186,9 @@ impl Node {
     }
 
     /// Applies a change on all nodes, returns once a majority has stored it.
-    pub async fn write(&self, command: Command) -> Result<(), WriteError> {
+    pub async fn write(&self, change: Payload) -> Result<(), WriteError> {
         let write = async {
-            let leader = match self.raft.client_write(command.clone()).await {
+            let leader = match self.raft.client_write(change.clone()).await {
                 Ok(_) => return Ok(()),
                 Err(RaftError::APIError(ClientWriteError::ForwardToLeader(forward))) => {
                     forward.leader_id
@@ -180,7 +198,7 @@ impl Node {
             let leader = leader
                 .and_then(|id| self.peers.get(id))
                 .ok_or(WriteError::NoLeader)?;
-            match leader.request(Request::Write(command)).await {
+            match leader.request(Request::Write(change)).await {
                 Ok(Response::Written) => Ok(()),
                 Ok(Response::NoLeader) => Err(WriteError::NoLeader),
                 Ok(Response::Error(error)) => Err(WriteError::Failed(error)),
@@ -216,7 +234,7 @@ impl Node {
                     cluster_id,
                     member,
                 } => timeout(JOIN_TIMEOUT, self.add_member(id, cluster_id, member)).await??,
-                Request::Write(command) => match self.raft.client_write(command).await {
+                Request::Write(change) => match self.raft.client_write(change).await {
                     Ok(_) => Response::Written,
                     Err(RaftError::APIError(ClientWriteError::ForwardToLeader(_))) => {
                         Response::NoLeader

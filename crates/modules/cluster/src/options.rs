@@ -3,8 +3,7 @@
 use std::net::SocketAddr;
 
 use blcks_encryption::secret::Secret;
-
-use crate::model::PeerAddress;
+use blcks_raft::model::PeerAddress;
 
 /// How the node takes part in its cluster.
 pub struct ClusterOptions {

@@ -6,8 +6,9 @@
 use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::rotation_marker;
 use blcks_module::{BoxError, ControllerDataDirectory, Progress};
-use blcks_module_cluster::storage::Storage;
+use blcks_module_cluster::storage;
 use blcks_object_data::{FilesystemObjectStorage, ObjectStorage, RotationError, RotationReport};
+use blcks_raft::Storage;
 
 /// Opens the state of the node. Fails if the rotation of the secret was interrupted, because then the
 /// files need different secrets.
@@ -15,7 +16,7 @@ pub fn open_storage(
     directory: &ControllerDataDirectory,
     key: &StorageKey,
 ) -> Result<Storage, BoxError> {
-    let storage = Storage::open(directory, key);
+    let storage = storage::open(directory, key);
     // Explains why it could not be opened, and is only reliable while the database is locked.
     if rotation_marker::exists(&directory.rotation_marker())? {
         return Err(
@@ -34,13 +35,13 @@ pub async fn rotate_secret(
     new: &StorageKey,
     progress: Progress,
 ) -> Result<RotationReport, BoxError> {
-    if !Storage::exists(directory)? {
+    if !storage::exists(directory)? {
         return Err("it does not contain the state of a node".into());
     }
     // Everything is opened first, so that nothing is changed if a secret is wrong, or if the node
     // is running. It also prevents that the node is started now.
     let keys = [old.clone(), new.clone()];
-    let storage = Storage::open_with(directory, &keys)?;
+    let storage = storage::open_with(directory, &keys)?;
     let objects = if FilesystemObjectStorage::exists(&directory.object_data())? {
         let objects = FilesystemObjectStorage::open_with(&directory.object_data(), &keys)?;
         objects.start(progress.clone()).await?;
@@ -110,7 +111,7 @@ mod tests {
 
     async fn create(directory: &TempDir) {
         let storage =
-            Storage::open(&ControllerDataDirectory::new(directory.path()), &old()).unwrap();
+            storage::open(&ControllerDataDirectory::new(directory.path()), &old()).unwrap();
         storage.set_cluster_id(CLUSTER_ID).await.unwrap();
         let objects = open_objects(directory, &[old()]).await.unwrap();
         for index in 0..OBJECTS {
@@ -120,13 +121,13 @@ mod tests {
     }
 
     async fn assert_uses_only(directory: &TempDir, key: &StorageKey, not: &StorageKey) {
-        assert!(Storage::open(&ControllerDataDirectory::new(directory.path()), not).is_err());
+        assert!(storage::open(&ControllerDataDirectory::new(directory.path()), not).is_err());
         assert!(
             open_objects(directory, std::slice::from_ref(not))
                 .await
                 .is_err()
         );
-        let storage = Storage::open(&ControllerDataDirectory::new(directory.path()), key).unwrap();
+        let storage = storage::open(&ControllerDataDirectory::new(directory.path()), key).unwrap();
         assert_eq!(storage.cluster_id().await.unwrap(), Some(CLUSTER_ID));
         let objects = open_objects(directory, std::slice::from_ref(key))
             .await
@@ -196,9 +197,9 @@ mod tests {
     #[tokio::test]
     async fn works_without_objects() {
         let directory = TempDir::new().unwrap();
-        drop(Storage::open(&ControllerDataDirectory::new(directory.path()), &old()).unwrap());
+        drop(storage::open(&ControllerDataDirectory::new(directory.path()), &old()).unwrap());
         rotate(&directory).await.unwrap();
-        Storage::open(&ControllerDataDirectory::new(directory.path()), &new()).unwrap();
+        storage::open(&ControllerDataDirectory::new(directory.path()), &new()).unwrap();
         assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
 
         let empty = TempDir::new().unwrap();
@@ -232,7 +233,7 @@ mod tests {
             }
             if database {
                 let directory = ControllerDataDirectory::new(directory.path());
-                let storage = Storage::open_with(&directory, &keys).unwrap();
+                let storage = storage::open_with(&directory, &keys).unwrap();
                 storage.change_storage_key(&[new(), old()]).await.unwrap();
             }
             rotation_marker::create(
@@ -303,7 +304,7 @@ mod tests {
         assert_eq!(content(directory.path()).len(), before.len());
         assert_uses_only(&directory, &old(), &new()).await;
 
-        let _node = Storage::open(&ControllerDataDirectory::new(directory.path()), &old()).unwrap();
+        let _node = storage::open(&ControllerDataDirectory::new(directory.path()), &old()).unwrap();
         let error = rotate(&directory).await.unwrap_err();
         assert!(error.to_string().contains("another process"), "{error}");
         assert!(
@@ -328,7 +329,7 @@ mod tests {
         let name = damaged.file_name().unwrap().to_str().unwrap();
         assert!(error.contains(name), "{error}");
         assert_eq!(fs::read(&damaged).unwrap(), b"damaged");
-        Storage::open(&ControllerDataDirectory::new(directory.path()), &new()).unwrap();
+        storage::open(&ControllerDataDirectory::new(directory.path()), &new()).unwrap();
         let objects = open_objects(&directory, &[new()]).await.unwrap();
         let mut readable = 0;
         for index in 0..OBJECTS {

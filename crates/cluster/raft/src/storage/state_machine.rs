@@ -1,4 +1,4 @@
-//! The replicated data, and its snapshots.
+//! Applies changes to the replicated state, and keeps its last snapshot.
 
 use std::io;
 
@@ -11,35 +11,29 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use super::{LAST_APPLIED, LAST_MEMBERSHIP, SNAPSHOT, Storage, get_meta, set_meta};
-use crate::model::{Command, Data, TypeConfig};
-
-const SET: &str = "INSERT OR REPLACE INTO data (key, value) VALUES (?1, ?2)";
+use crate::Payload;
+use crate::model::TypeConfig;
 
 #[derive(Serialize, Deserialize)]
 struct StoredSnapshot {
     meta: SnapshotMetaOf<TypeConfig>,
-    data: Data,
+    data: Payload,
 }
 
 impl RaftSnapshotBuilder<TypeConfig> for Storage {
-    type SnapshotData = Data;
+    type SnapshotData = Payload;
 
-    async fn build_snapshot(&mut self) -> io::Result<SnapshotOf<TypeConfig, Data>> {
+    async fn build_snapshot(&mut self) -> io::Result<SnapshotOf<TypeConfig, Payload>> {
+        let state = self.state.clone();
         let stored = self
-            .write(|transaction| {
+            .write(move |transaction| {
                 let (last_log_id, last_membership) = applied_state(transaction)?;
-                let mut data = Data::new();
-                let mut select = transaction.prepare_cached("SELECT key, value FROM data")?;
-                let mut rows = select.query([])?;
-                while let Some(row) = rows.next()? {
-                    data.insert(row.get(0)?, row.get(1)?);
-                }
                 let stored = StoredSnapshot {
                     meta: SnapshotMetaOf::<TypeConfig> {
                         last_log_id,
                         last_membership,
                     },
-                    data,
+                    data: state.snapshot(transaction)?,
                 };
                 set_meta(transaction, SNAPSHOT, &stored)?;
                 Ok(stored)
@@ -49,7 +43,7 @@ impl RaftSnapshotBuilder<TypeConfig> for Storage {
     }
 }
 
-impl From<StoredSnapshot> for SnapshotOf<TypeConfig, Data> {
+impl From<StoredSnapshot> for SnapshotOf<TypeConfig, Payload> {
     fn from(stored: StoredSnapshot) -> Self {
         Snapshot {
             meta: stored.meta,
@@ -68,7 +62,7 @@ fn applied_state(connection: &Connection) -> Result<AppliedState, BoxError> {
 }
 
 impl RaftStateMachine<TypeConfig> for Storage {
-    type SnapshotData = Data;
+    type SnapshotData = Payload;
     type SnapshotBuilder = Self;
 
     async fn applied_state(&mut self) -> io::Result<AppliedState> {
@@ -81,18 +75,12 @@ impl RaftStateMachine<TypeConfig> for Storage {
     {
         let entries: Vec<_> = entries.try_collect().await?;
         let (entries, responders): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
+        let state = self.state.clone();
         self.write(move |transaction| {
-            let mut set = transaction.prepare_cached(SET)?;
-            let mut delete = transaction.prepare_cached("DELETE FROM data WHERE key = ?1")?;
             for entry in &entries {
                 match &entry.payload {
                     EntryPayload::Blank => {}
-                    EntryPayload::Normal(Command::Set { key, value }) => {
-                        set.execute((key, value))?;
-                    }
-                    EntryPayload::Normal(Command::Delete { key }) => {
-                        delete.execute([key])?;
-                    }
+                    EntryPayload::Normal(change) => state.apply(transaction, change)?,
                     EntryPayload::Membership(membership) => {
                         let membership =
                             StoredMembership::new(Some(entry.log_id), membership.clone());
@@ -121,18 +109,15 @@ impl RaftStateMachine<TypeConfig> for Storage {
     async fn install_snapshot(
         &mut self,
         meta: &SnapshotMetaOf<TypeConfig>,
-        data: Data,
+        data: Payload,
     ) -> io::Result<()> {
+        let state = self.state.clone();
         let stored = StoredSnapshot {
             meta: meta.clone(),
             data,
         };
         self.write(move |transaction| {
-            transaction.execute("DELETE FROM data", [])?;
-            let mut set = transaction.prepare_cached(SET)?;
-            for (key, value) in &stored.data {
-                set.execute((key, value))?;
-            }
+            state.restore(transaction, &stored.data)?;
             set_meta(transaction, LAST_APPLIED, &stored.meta.last_log_id)?;
             set_meta(transaction, LAST_MEMBERSHIP, &stored.meta.last_membership)?;
             set_meta(transaction, SNAPSHOT, &stored)
@@ -140,7 +125,9 @@ impl RaftStateMachine<TypeConfig> for Storage {
         .await
     }
 
-    async fn get_current_snapshot(&mut self) -> io::Result<Option<SnapshotOf<TypeConfig, Data>>> {
+    async fn get_current_snapshot(
+        &mut self,
+    ) -> io::Result<Option<SnapshotOf<TypeConfig, Payload>>> {
         let stored: Option<StoredSnapshot> = self.read_meta(SNAPSHOT).await?;
         Ok(stored.map(Into::into))
     }

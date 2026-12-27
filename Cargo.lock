@@ -266,6 +266,7 @@ dependencies = [
  "blcks-core",
  "blcks-encryption",
  "blcks-file-data",
+ "blcks-key-value",
  "blcks-module",
  "blcks-module-authentication-admin-token",
  "blcks-module-authentication-dummy-user",
@@ -273,6 +274,7 @@ dependencies = [
  "blcks-module-http-api",
  "blcks-module-node-data",
  "blcks-object-data",
+ "blcks-raft",
  "clap",
  "gethostname",
  "rustix",
@@ -339,6 +341,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "blcks-key-value"
+version = "0.1.0"
+dependencies = [
+ "blcks-core",
+ "blcks-encryption",
+ "blcks-module",
+ "blcks-raft",
+ "rusqlite",
+ "serde",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "blcks-module"
 version = "0.1.0"
 dependencies = [
@@ -380,23 +396,13 @@ name = "blcks-module-cluster"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "blcks-core",
- "blcks-database-sqlite",
  "blcks-encryption",
+ "blcks-key-value",
  "blcks-module",
- "fastrand",
- "futures-util",
- "hkdf",
- "openraft",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "snow",
+ "blcks-raft",
  "tempfile",
  "thiserror",
  "tokio",
- "uuid",
 ]
 
 [[package]]
@@ -408,8 +414,10 @@ dependencies = [
  "blcks-authentication",
  "blcks-core",
  "blcks-encryption",
+ "blcks-key-value",
  "blcks-module",
  "blcks-module-cluster",
+ "blcks-raft",
  "rust-embed",
  "serde",
  "serde_json",
@@ -444,6 +452,29 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "blcks-raft"
+version = "0.1.0"
+dependencies = [
+ "blcks-core",
+ "blcks-database-sqlite",
+ "blcks-encryption",
+ "blcks-module",
+ "fastrand",
+ "futures-util",
+ "hkdf",
+ "openraft",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "snow",
  "tempfile",
  "thiserror",
  "tokio",

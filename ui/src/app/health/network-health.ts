@@ -15,7 +15,7 @@ export interface ModuleHealth {
   details: unknown;
 }
 
-/** See `crates/modules/cluster/src/status.rs`. */
+/** See `crates/cluster/raft/src/status.rs`. */
 export interface NodeStatus {
   id: string;
   /** Whether it is the node that answers, which has just checked itself. */
@@ -31,7 +31,7 @@ export interface NodeStatus {
   error: string | null;
 }
 
-/** What the cluster module reports, see `crates/modules/cluster/src/health.rs`. */
+/** What the cluster module reports, see `crates/cluster/raft/src/health.rs`. */
 export interface NetworkHealth {
   status: HealthStatus;
   node_id: string;

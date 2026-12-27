@@ -12,12 +12,12 @@ use blcks_encryption::secret::Secret;
 use blcks_module::{BoxError, ControllerDataDirectory, Module};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
-use blcks_module_cluster::model::Member;
-use blcks_module_cluster::storage::Storage;
-use blcks_module_cluster::{ClusterOptions, NoCluster, Node, PreSharedKey, RaftClusterModule};
+use blcks_module_cluster::{ClusterOptions, NoCluster, RaftClusterModule, storage};
 use blcks_module_http_api::ApiModule;
 use blcks_module_node_data::NodeDataModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
+use blcks_raft::model::Member;
+use blcks_raft::{Node, PreSharedKey};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
@@ -81,7 +81,7 @@ impl Controller {
         let needs_cluster = !bootstrap && peers.is_empty();
         // Before anything is stored, so that the next start can use a different secret.
         if needs_cluster
-            && !Storage::exists(&directory).map_err(|error| not_opened(error.into()))?
+            && !storage::exists(&directory).map_err(|error| not_opened(error.into()))?
         {
             return Err(NoCluster.into());
         }
@@ -277,7 +277,7 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let key = StorageKey::derive(&options(&directory, false).cluster.secret);
         let data = ControllerDataDirectory::new(directory.path());
-        let storage = Storage::open(&data, &key).unwrap();
+        let storage = storage::open(&data, &key).unwrap();
         // Stored before the node becomes a member.
         storage.set_cluster_id(uuid::Uuid::new_v4()).await.unwrap();
         drop(storage);

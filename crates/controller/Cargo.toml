@@ -19,6 +19,7 @@ blcks-module-cluster.workspace = true
 blcks-module-http-api.workspace = true
 blcks-module-node-data.workspace = true
 blcks-object-data.workspace = true
+blcks-raft.workspace = true
 clap = { version = "4.6.10", features = ["derive"] }
 gethostname = "1.1.0"
 rustix = { workspace = true, features = ["process"] }
@@ -29,5 +30,6 @@ tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sig
 zeroize = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
+blcks-key-value.workspace = true
 tempfile.workspace = true
 uuid.workspace = true

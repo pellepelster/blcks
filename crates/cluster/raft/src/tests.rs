@@ -7,7 +7,7 @@ use std::time::Duration;
 use blcks_core::registry::NodeHealth;
 use blcks_encryption::envelope::StorageKey;
 use blcks_encryption::secret::Secret;
-use blcks_module::{ControllerDataDirectory, HealthStatus, Module};
+use blcks_module::HealthStatus;
 use openraft::storage::RaftStateMachine;
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -16,11 +16,13 @@ use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
 use super::membership::DuplicateNodeId;
-use super::{Node, NodeStatus, RaftClusterModule, WriteError};
-use crate::model::{Command, Member, PeerAddress};
+use super::{Node, NodeStatus, WriteError};
+use crate::health::{Reachability, check_network};
+use crate::model::{Member, PeerAddress};
 use crate::network::transport::PreSharedKey;
 use crate::network::{Request, Response};
 use crate::storage::Storage;
+use crate::test_state::{self, TestState};
 
 thread_local! {
     /// Different for each test, because all of them run at the same time. A node could get the port of
@@ -74,7 +76,7 @@ async fn start(directory: &Path, options: Options<'_>) -> TestNode {
     let secret = Secret::new(secret).unwrap();
     let key = PreSharedKey::derive(&secret);
     let storage_key = StorageKey::derive(&secret);
-    let directory = ControllerDataDirectory::new(directory);
+    let path = directory.join("a.db");
     let peers: Vec<PeerAddress> = options.peers.iter().map(|p| (*p).clone()).collect();
     let (port, reachable) = (options.port, options.reachable);
     let advertised = options.advertised.map(|address| address.parse().unwrap());
@@ -86,13 +88,13 @@ async fn start(directory: &Path, options: Options<'_>) -> TestNode {
             let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
             let address: PeerAddress = listener.local_addr().unwrap().to_string().parse().unwrap();
             // The database stays locked until a stopped node is gone completely.
-            let mut storage = Storage::open(&directory, &storage_key);
+            let mut storage = Storage::open(&path, std::slice::from_ref(&storage_key), TestState);
             for _ in 0..50 {
                 if storage.is_ok() {
                     break;
                 }
                 sleep(Duration::from_millis(100)).await;
-                storage = Storage::open(&directory, &storage_key);
+                storage = Storage::open(&path, std::slice::from_ref(&storage_key), TestState);
             }
             let member = Member {
                 node_id,
@@ -138,19 +140,16 @@ fn voters(node: &TestNode) -> usize {
 }
 
 async fn write(node: &TestNode, key: &str, value: &str) {
-    let command = Command::Set {
-        key: key.to_string(),
-        value: value.to_string(),
-    };
+    let change = test_state::change(key, value);
     eventually("a write succeeds", async || {
-        node.node.write(command.clone()).await.is_ok()
+        node.node.write(change.clone()).await.is_ok()
     })
     .await;
 }
 
-async fn wait_for(node: &TestNode, key: &str, value: &str) {
+async fn wait_for(node: &TestNode, key: &'static str, value: &str) {
     eventually("data is replicated", async || {
-        let current = node.node.storage.get(key.to_string()).await.unwrap();
+        let current = test_state::get(&node.node, key).await.unwrap();
         current.as_deref() == Some(value)
     })
     .await;
@@ -317,25 +316,23 @@ async fn ends_if_the_storage_fails() {
     let directory = TempDir::new().unwrap();
     let first = start(directory.path(), DEFAULTS).await;
     write(&first, "a", "1").await;
-    let module = Arc::new(RaftClusterModule {
-        node: first.node.clone(),
-        listener: TcpListener::bind(("127.0.0.1", 0)).await.unwrap(),
-    });
-    assert_eq!(module.health().await.status, HealthStatus::Healthy);
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    assert_eq!(
+        check_network(&first.node).await.status,
+        HealthStatus::Healthy
+    );
 
     first.node.storage.execute("DROP TABLE log;").await;
-    let command = Command::Delete {
-        key: "a".to_string(),
-    };
-    assert!(first.node.write(command).await.is_err());
-    let ended = timeout(Duration::from_secs(10), module.clone().start()).await;
+    let change = test_state::change("a", "");
+    assert!(first.node.write(change).await.is_err());
+    let ended = timeout(Duration::from_secs(10), first.node.run(&listener)).await;
     let error = ended.expect("it did not end").unwrap_err().to_string();
     assert!(error.contains("Raft has stopped"), "{error}");
-    let health = module.health().await;
+    let health = check_network(&first.node).await;
     assert_eq!(health.status, HealthStatus::Unavailable);
-    let node = &health.details["nodes"][0];
-    assert_eq!(node["reachability"], "self");
-    let error = node["error"].as_str().unwrap();
+    let node = &health.nodes[0];
+    assert_eq!(node.reachability, Reachability::Local);
+    let error = node.error.as_ref().unwrap();
     assert!(error.contains("Raft has stopped"), "{error}");
 }
 
@@ -426,16 +423,14 @@ async fn only_the_leader_accepts_changes() {
     let mut second = start(dirs[1].path(), options).await;
     joined(&mut second).await;
     // Like a leader that lost its role while the change was on its way.
-    let command = Command::Delete {
-        key: "a".to_string(),
-    };
-    let response = second.node.handle(Request::Write(command.clone())).await;
+    let change = test_state::change("a", "");
+    let response = second.node.handle(Request::Write(change.clone())).await;
     assert!(matches!(response, Response::NoLeader));
 
     drop(first);
     eventually("there is no leader", async || {
         matches!(
-            second.node.write(command.clone()).await,
+            second.node.write(change.clone()).await,
             Err(WriteError::NoLeader)
         )
     })
@@ -538,15 +533,13 @@ async fn slow_nodes_only_vote_once_they_have_all_data() {
 
     eventually("it can vote", async || {
         // Changes are possible all the time.
-        let command = Command::Delete {
-            key: "none".to_string(),
-        };
-        first.node.write(command).await.unwrap();
+        let change = test_state::change("none", "");
+        first.node.write(change).await.unwrap();
         voters(&first) == 2
     })
     .await;
     // The metrics show the new voter only after it got everything from before.
-    let current = second.node.get("c".to_string()).await.unwrap();
+    let current = test_state::get(&second.node, "c").await.unwrap();
     assert!(current == Some(value), "it can vote without all data");
 }
 

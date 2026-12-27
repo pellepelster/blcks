@@ -7,11 +7,12 @@ use std::time::Duration;
 use blcks_core::registry::NodeHealth;
 use blcks_encryption::envelope::StorageKey;
 use blcks_encryption::secret::Secret;
+use blcks_key_value::KeyValueStore;
 use blcks_module::{ControllerDataDirectory, Module, Progress};
-use blcks_module_cluster::model::{Command, Member};
-use blcks_module_cluster::storage::Storage;
-use blcks_module_cluster::{Node, PreSharedKey, RaftClusterModule};
+use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_object_data::{FilesystemObjectStorage, ObjectStorage};
+use blcks_raft::model::Member;
+use blcks_raft::{Node, PreSharedKey};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
@@ -29,13 +30,13 @@ async fn start(directory: &Path) -> (Runtime, Arc<Node>) {
         .spawn(async move {
             let key = StorageKey::derive(&secret());
             // The database stays locked until a stopped node is gone completely.
-            let mut storage = Storage::open(&directory, &key);
+            let mut storage = storage::open(&directory, &key);
             for _ in 0..50 {
                 if storage.is_ok() {
                     break;
                 }
                 sleep(Duration::from_millis(100)).await;
-                storage = Storage::open(&directory, &key);
+                storage = storage::open(&directory, &key);
             }
             let member = Member {
                 node_id: "node".to_string(),
@@ -127,12 +128,9 @@ async fn data_1_workload() {
         return;
     };
     let (runtime, node) = start(Path::new(&data)).await;
-    let command = Command::Set {
-        key: "a".to_string(),
-        value: "1".to_string(),
-    };
+    let store = KeyValueStore::new(node.clone());
     eventually("a write succeeds", async || {
-        node.write(command.clone()).await.is_ok()
+        (store.set("a".to_string(), "1".to_string()).await).is_ok()
     })
     .await;
     node.create_snapshot().await.unwrap();
@@ -140,12 +138,13 @@ async fn data_1_workload() {
         node.metrics().snapshot.is_some()
     })
     .await;
-    drop(node);
+    drop((store, node));
     runtime.shutdown_background();
 
     let (runtime, node) = start(Path::new(&data)).await;
+    let store = KeyValueStore::new(node);
     eventually("the value is there again", async || {
-        node.get("a".to_string()).await.unwrap().as_deref() == Some("1")
+        store.get("a".to_string()).await.unwrap().as_deref() == Some("1")
     })
     .await;
 
