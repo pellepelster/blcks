@@ -3,6 +3,7 @@ WORKDIR /ui
 COPY ui/package.json ui/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY ui ./
+COPY openapi.json /openapi.json
 RUN npm run build
 
 FROM docker.io/library/rust:1.100.1-slim-trixie AS build

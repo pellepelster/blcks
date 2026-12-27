@@ -3,11 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "openapi": "cp ../openapi.json public/swagger/",
+    "prestart": "npm run openapi",
     "start": "ng serve",
+    "prebuild": "npm run openapi",
     "build": "ng build",
     "test": "ng test --watch false",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
+  },
+  "scarfSettings": {
+    "enabled": false
   },
   "dependencies": {
     "@angular/common": "^21.2.23",
@@ -19,6 +25,7 @@
     "@fontsource/ibm-plex-sans": "^5.2.8",
     "bootstrap": "^5.3.8",
     "rxjs": "~7.8.0",
+    "swagger-ui-dist": "^5.36.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {

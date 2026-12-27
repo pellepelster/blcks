@@ -119,7 +119,7 @@ description = "Build the web app, which is included in the binary"
 depends = ["ui:install"]
 dir = "ui"
 run = "npm run build"
-sources = ["src/**/*", "public/**/*", "angular.json", "package-lock.json", "tsconfig*.json"]
+sources = ["src/**/*", "public/**/*", "angular.json", "package-lock.json", "tsconfig*.json", "../openapi.json"]
 outputs = ["dist/index.html"]
 
 [tasks."ui:dev"]

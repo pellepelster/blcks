@@ -3,6 +3,7 @@
 !Cargo.lock
 !crates
 !ui
+!openapi.json
 ui/node_modules
 ui/dist
 ui/.angular

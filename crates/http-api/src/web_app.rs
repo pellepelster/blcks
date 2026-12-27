@@ -46,16 +46,24 @@ pub(crate) async fn serve(uri: Uri) -> Response {
         return page(&String::from_utf8_lossy(&file.data));
     }
 
-    // Names of scripts, styles and fonts contain a hash of their content.
-    let cache = match path.rsplit('.').next() {
-        Some("js" | "css" | "woff" | "woff2") => "public, max-age=31536000, immutable",
-        _ => "no-cache",
+    let cache = if has_hash(path) {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
     };
     let headers = [
         (header::CONTENT_TYPE, file.metadata.mimetype().to_string()),
         (header::CACHE_CONTROL, cache.to_string()),
     ];
     (headers, file.data).into_response()
+}
+
+/// Whether the name contains a hash of the content, e.g. `main-1A2B3C4D.js`. Such a file never changes.
+fn has_hash(path: &str) -> bool {
+    let name = path.rsplit_once('.').map_or(path, |(name, _)| name);
+    let hash = name.rsplit_once('-').map_or("", |(_, hash)| hash);
+    let is_part = |byte: u8| byte.is_ascii_uppercase() || byte.is_ascii_digit();
+    hash.len() == 8 && hash.bytes().all(is_part)
 }
 
 fn page(content: &str) -> Response {
@@ -76,6 +84,24 @@ mod tests {
     use axum::body::to_bytes;
 
     use super::*;
+
+    #[test]
+    fn only_files_with_a_hash_never_change() {
+        for path in [
+            "main-1A2B3C4D.js",
+            "media/ibm-plex-sans-latin-400-normal-ABCDEFGH.woff2",
+        ] {
+            assert!(has_hash(path), "{path}");
+        }
+        for path in [
+            "swagger/swagger-ui-bundle.js",
+            "swagger/swagger-ui.css",
+            "swagger/fonts/ibm-plex-sans-latin-400-normal.woff2",
+            "favicon.ico",
+        ] {
+            assert!(!has_hash(path), "{path}");
+        }
+    }
 
     #[tokio::test]
     async fn each_page_has_its_own_nonce() {

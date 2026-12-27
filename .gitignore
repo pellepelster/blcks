@@ -1,4 +1,5 @@
 /target
+/ui/public/swagger/openapi.json
 /blcks-data
 __pycache__/
 .pytest_cache/

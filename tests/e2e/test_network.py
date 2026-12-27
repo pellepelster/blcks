@@ -188,6 +188,27 @@ def test_web_app(cluster: Cluster) -> None:
     assert fetch(node, "/main-outdated.js")[0] == "404"
 
 
+def test_api_description(cluster: Cluster) -> None:
+    [node] = cluster.start("node1")
+    status, page = fetch(node, "/swagger/index.html")
+    assert status == "200"
+    files = re.findall(r'(?:src|href)="([\w-]+\.(?:js|css))"', page)
+    assert "swagger-ui-bundle.js" in files and "swagger-initializer.js" in files
+    for file in files:
+        status, content = fetch(node, f"/swagger/{file}")
+        assert status == "200" and content, file
+        for font in re.findall(r"url\('(fonts/[^']+)'\)", content):
+            # Not a text, so only its status can be read.
+            assert fetch(node, f"/swagger/{font}", "--output", "/dev/null")[0] == "200", font
+    # Without a hash in the name, it can change with a new version.
+    headers = fetch(node, "/swagger/swagger-ui.css", "--head")[1].lower()
+    assert "cache-control: no-cache" in headers
+
+    status, description = fetch(node, "/swagger/openapi.json")
+    assert status == "200"
+    assert description.strip() == (Path(__file__).parents[2] / "openapi.json").read_text().strip()
+
+
 def test_node_behind_nat(cluster: Cluster) -> None:
     public, private = cluster.start_healthy("node1", "nat_a")
 

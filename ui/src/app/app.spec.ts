@@ -274,6 +274,13 @@ describe('App', () => {
     expect(page().querySelector('[role=alert]')).toBeNull();
   });
 
+  it('links to the description of the API', async () => {
+    const { element } = await open();
+    const links = [...element.querySelectorAll('.nav-item')];
+    const link = links.find((link) => link.textContent.trim() === 'API');
+    expect(link?.getAttribute('href')).toBe('/swagger/index.html');
+  });
+
   it('sends the token', async () => {
     const { request } = await open();
     expect(request().request.headers.get('Authorization')).toBe('Bearer token');
