@@ -358,3 +358,33 @@ fn module_8_module_9_only_this_crate_serves_http_and_uses_axum() {
     }
     assert_eq!(found, [("blcks-module-http-api", "axum")]);
 }
+
+#[tokio::test]
+async fn all_responses_have_protective_headers() {
+    let accepted = format!("Bearer {TOKEN}");
+    for with_ui in [false, true] {
+        let directory = TempDir::new().unwrap();
+        let router = router(api(&directory, with_ui).await);
+        for (method, path, header) in [
+            (Method::GET, "/", None),
+            (Method::GET, "/status", None),
+            (Method::GET, "/missing.js", None),
+            (Method::GET, "/v1/logins", None),
+            (Method::GET, "/v1/status", None),
+            (Method::GET, "/v1/status", Some(accepted.as_str())),
+            (Method::POST, "/v1/status", Some(accepted.as_str())),
+            (Method::GET, "/v1/unknown", Some(accepted.as_str())),
+        ] {
+            let response = send(&router, &method, path, header).await;
+            let value = |name: &str| response.headers()[name].to_str().unwrap();
+            let policy = value("content-security-policy");
+            for part in ["default-src 'none'", "frame-ancestors 'none'"] {
+                assert!(policy.contains(part), "{path}: {policy}");
+            }
+            assert!(!policy.contains("unsafe"), "{policy}");
+            assert_eq!(value("x-frame-options"), "DENY", "{path}");
+            assert_eq!(value("x-content-type-options"), "nosniff", "{path}");
+            assert_eq!(value("referrer-policy"), "no-referrer", "{path}");
+        }
+    }
+}

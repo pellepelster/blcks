@@ -6,8 +6,13 @@
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use rust_embed::Embed;
+use uuid::Uuid;
+
+use crate::headers::policy_with_style_nonce;
 
 const INDEX: &str = "index.html";
+/// Angular adds the styles of its components to the page while it runs, with the nonce at this place.
+const NONCE_PLACEHOLDER: &str = "CSP_NONCE";
 
 /// Release builds include the files, debug builds read them from disk.
 #[derive(Embed)]
@@ -37,6 +42,9 @@ pub async fn serve(uri: Uri) -> Response {
     let Some(file) = Files::get(path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    if path == INDEX {
+        return page(&String::from_utf8_lossy(&file.data));
+    }
 
     // Names of scripts, styles and fonts contain a hash of their content.
     let cache = match path.rsplit('.').next() {
@@ -48,4 +56,44 @@ pub async fn serve(uri: Uri) -> Response {
         (header::CACHE_CONTROL, cache.to_string()),
     ];
     (headers, file.data).into_response()
+}
+
+fn page(content: &str) -> Response {
+    let nonce = Uuid::new_v4().simple().to_string();
+    let headers = [
+        (header::CONTENT_TYPE, "text/html; charset=utf-8".to_string()),
+        (header::CACHE_CONTROL, "no-cache".to_string()),
+        (
+            header::CONTENT_SECURITY_POLICY,
+            policy_with_style_nonce(&nonce),
+        ),
+    ];
+    (headers, content.replace(NONCE_PLACEHOLDER, &nonce)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::to_bytes;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn each_page_has_its_own_nonce() {
+        let source = include_str!("../../../../ui/src/index.html");
+        let mut nonces = Vec::new();
+        for _ in 0..2 {
+            let response = page(source);
+            let policy = &response.headers()[header::CONTENT_SECURITY_POLICY];
+            let policy = policy.to_str().unwrap().to_string();
+            let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            let content = String::from_utf8(content.to_vec()).unwrap();
+            let (_, rest) = content.split_once("ngCspNonce=\"").unwrap();
+            let nonce = rest.split_once('"').unwrap().0.to_string();
+            assert_eq!(nonce.len(), 32);
+            assert!(policy.contains(&format!("style-src 'self' 'nonce-{nonce}';")));
+            assert!(policy.contains("script-src 'self';"), "{policy}");
+            nonces.push(nonce);
+        }
+        assert_ne!(nonces[0], nonces[1]);
+    }
 }

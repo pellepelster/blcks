@@ -160,9 +160,21 @@ def test_web_app(cluster: Cluster) -> None:
     [node] = cluster.start("node1")
     status, page = fetch(node, "/")
     assert status == "200"
-    assert "<blcks-root>" in page
+    # The browser only accepts the styles of the app if the nonce is the one from the header.
+    nonces = re.findall(r'<blcks-root ngcspnonce="([0-9a-f]{32})">', page)
+    assert len(nonces) == 1
+    headers = fetch(node, "/", "--dump-header", "-", "--output", "/dev/null")[1].lower()
+    assert "x-frame-options: deny" in headers
+    assert re.search(r"content-security-policy: .*style-src 'self' 'nonce-[0-9a-f]{32}';", headers)
+    assert nonces[0] not in headers
+
+    def without_nonce(content: str) -> str:
+        return re.sub(r'nonce="[0-9a-f]{32}"', "", content)
+
     # Pages of the app can be opened directly, but typos in API paths are not hidden.
-    assert fetch(node, "/status") == ("200", page)
+    status, other_page = fetch(node, "/status")
+    assert status == "200"
+    assert without_nonce(other_page) == without_nonce(page)
     assert fetch(node, "/v1/unknown")[0] == "401"
     assert node.request("GET", "/v1/unknown")[0] == 404
 

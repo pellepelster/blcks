@@ -9,6 +9,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod gate;
+mod headers;
 mod login;
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use axum::extract::{Path, State};
 use axum::http::{Method, StatusCode};
+use axum::middleware;
 use axum::{Json, Router};
 use blcks_authentication::{Authenticator, Permission};
 use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
@@ -117,7 +119,9 @@ fn router(api: Arc<ApiModule>) -> Router {
     if api.with_ui {
         router = router.fallback(ui::serve);
     }
-    router.with_state(api)
+    router
+        .layer(middleware::map_response(headers::protect))
+        .with_state(api)
 }
 
 async fn status(State(api): State<Arc<ApiModule>>) -> Json<Value> {
