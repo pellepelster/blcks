@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::SystemTime;
 
-use blcks_database_sqlite::EncryptedDatabase;
+use blcks_database_sqlite::{EncryptedDatabase, Schema};
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::BoxError;
 use serde::{Deserialize, Serialize};
@@ -15,10 +15,14 @@ use uuid::Uuid;
 use super::metadata::StoredMetadata;
 use super::{ObjectKey, ObjectList, ObjectMetadata};
 
-/// Without row IDs, everything is part of the table. So damages are found by reading it.
-const SCHEMA: &str = "
-    CREATE TABLE objects (key TEXT PRIMARY KEY, entry BLOB NOT NULL) STRICT, WITHOUT ROWID;
-";
+/// An index with another version is generated again.
+const SCHEMA: Schema = Schema {
+    version: 1,
+    // Without row IDs, everything is part of the table. So damages are found by reading it.
+    tables: "
+        CREATE TABLE objects (key TEXT PRIMARY KEY, entry BLOB NOT NULL) STRICT, WITHOUT ROWID;
+    ",
+};
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct IndexEntry {
@@ -53,7 +57,7 @@ pub struct ObjectIndex(EncryptedDatabase);
 impl ObjectIndex {
     /// Opens the index, or creates an empty one.
     pub fn open(path: &Path, storage_keys: &[StorageKey]) -> Result<Self, BoxError> {
-        let database = EncryptedDatabase::open(path, storage_keys, SCHEMA)?;
+        let database = EncryptedDatabase::open(path, storage_keys, &SCHEMA)?;
         Ok(Self(database))
     }
 

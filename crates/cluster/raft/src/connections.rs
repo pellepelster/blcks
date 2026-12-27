@@ -13,7 +13,7 @@ use super::Node;
 use crate::handshakes::Handshakes;
 use crate::model::PeerAddress;
 use crate::network::transport::{self, Reader, TransportError, Writer};
-use crate::network::{Direction, Hello, PeerInfo};
+use crate::network::{Direction, Hello, HelloError, PeerInfo, Versions};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const MIN_RETRY_DELAY: Duration = Duration::from_millis(250);
@@ -32,8 +32,8 @@ enum ConnectError {
     ConnectedToSelf,
     #[error("peer belongs to a different cluster")]
     DifferentCluster,
-    #[error("invalid greeting")]
-    InvalidHello,
+    #[error(transparent)]
+    Hello(#[from] HelloError),
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error(transparent)]
@@ -137,6 +137,7 @@ impl Node {
                         if matches!(
                             error,
                             ConnectError::DifferentCluster
+                                | ConnectError::Hello(HelloError::IncompatibleVersion(_))
                                 | ConnectError::Transport(TransportError::HandshakeRejected)
                         ) {
                             let since = *rejected_since.get_or_insert_with(Instant::now);
@@ -174,14 +175,14 @@ impl Node {
             let (mut reader, mut writer) = handshake.await?;
             let cluster_id = self.storage.cluster_id().await?;
             let hello = Hello {
+                versions: Versions::SUPPORTED,
                 raft_id: self.id,
                 node_id: self.member.node_id.clone(),
                 cluster_id,
             };
             let hello = serde_json::to_vec(&hello).map_err(io::Error::from)?;
             writer.send(&hello).await?;
-            let peer: Hello = serde_json::from_slice(&reader.receive().await?)
-                .map_err(|_| ConnectError::InvalidHello)?;
+            let peer = Hello::parse(&reader.receive().await?)?;
 
             if peer.raft_id == self.id {
                 return Err(ConnectError::ConnectedToSelf);

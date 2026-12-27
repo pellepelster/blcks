@@ -31,6 +31,18 @@ use self::connection::{check_pages, connect, damaged, describe, describe_any, op
 /// The size of the smallest database.
 const PAGE: u64 = 4096;
 
+/// Where SQLite stores the version of the schema.
+const VERSION: &str = "user_version";
+
+/// What a database contains.
+pub struct Schema<'a> {
+    /// Has to be increased whenever the tables, or the format of their content, change. 0 is a database
+    /// without a version.
+    pub version: i32,
+    /// Creates the tables of a new database.
+    pub tables: &'a str,
+}
+
 /// Its files are locked until it is dropped.
 pub struct EncryptedDatabase {
     path: PathBuf,
@@ -40,9 +52,9 @@ pub struct EncryptedDatabase {
 
 impl EncryptedDatabase {
     /// Opens the database, or creates it with the first key and the tables of the schema. Creates its
-    /// directory if it is missing. Fails if another process uses it, if it has other tables, or if only
-    /// its key is left.
-    pub fn open(path: &Path, keys: &[StorageKey], schema: &str) -> Result<Self, BoxError> {
+    /// directory if it is missing. Fails if another process uses it, if it has another version or
+    /// other tables, or if only its key is left.
+    pub fn open(path: &Path, keys: &[StorageKey], schema: &Schema) -> Result<Self, BoxError> {
         create_parent(path)?;
         let data_key = if path.try_exists()? {
             // SQLite would use some of them as a new database.
@@ -75,11 +87,18 @@ impl EncryptedDatabase {
         Ok(path.try_exists()? || key_file::path_of(path).try_exists()?)
     }
 
-    /// Different tables would only lead to errors later, when they are used.
-    fn check_schema(&self, schema: &str) -> Result<(), BoxError> {
+    /// Anything else would only lead to errors later, when it is used.
+    fn check_schema(&self, schema: &Schema) -> Result<(), BoxError> {
+        let version = self.read(|connection| {
+            Ok(connection.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))?)
+        })?;
+        if version > schema.version {
+            return Err("the database was created by a newer version of blcks".into());
+        }
+        // Finds tables that were changed without a new version.
         let expected = Connection::open_in_memory()?;
-        expected.execute_batch(schema)?;
-        if self.read(tables)? != tables(&expected)? {
+        expected.execute_batch(schema.tables)?;
+        if version < schema.version || self.read(tables)? != tables(&expected)? {
             return Err("the database was created by an incompatible version".into());
         }
         Ok(())
@@ -146,7 +165,7 @@ fn log_path(path: &Path) -> PathBuf {
 }
 
 /// The database only appears at the path once it is complete, and never without its key.
-fn create(path: &Path, keys: &[StorageKey], schema: &str) -> Result<Key, BoxError> {
+fn create(path: &Path, keys: &[StorageKey], schema: &Schema) -> Result<Key, BoxError> {
     if log_path(path).try_exists()? {
         return Err("the database is missing, but not its log".into());
     }
@@ -166,7 +185,8 @@ fn create(path: &Path, keys: &[StorageKey], schema: &str) -> Result<Key, BoxErro
         connection.execute_batch(
             "PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA auto_vacuum = NONE;",
         )?;
-        connection.execute_batch(schema)?;
+        connection.execute_batch(schema.tables)?;
+        connection.pragma_update(None, VERSION, schema.version)?;
         connection.close().map_err(|(_, error)| error)?;
         Ok(())
     })?;
@@ -193,7 +213,11 @@ mod tests {
 
     use super::*;
 
-    const SCHEMA: &str = "CREATE TABLE items (id INTEGER PRIMARY KEY, value TEXT NOT NULL) STRICT;";
+    const TABLES: &str = "CREATE TABLE items (id INTEGER PRIMARY KEY, value TEXT NOT NULL) STRICT;";
+    const SCHEMA: Schema = Schema {
+        version: 2,
+        tables: TABLES,
+    };
     const VALUE: &str = "a-value-that-must-not-be-readable";
     const PAGE: usize = super::PAGE as usize;
 
@@ -206,7 +230,7 @@ mod tests {
     }
 
     fn open_with(path: &Path, key: &StorageKey) -> Result<EncryptedDatabase, BoxError> {
-        EncryptedDatabase::open(path, std::slice::from_ref(key), SCHEMA)
+        EncryptedDatabase::open(path, std::slice::from_ref(key), &SCHEMA)
     }
 
     fn open(path: &Path) -> Result<EncryptedDatabase, BoxError> {
@@ -379,7 +403,7 @@ mod tests {
             // Again, as if it was interrupted before the rest of a rotation.
             for _ in 0..2 {
                 let keys = [new.clone(), old.clone()];
-                let database = EncryptedDatabase::open(&path, &keys, SCHEMA).unwrap();
+                let database = EncryptedDatabase::open(&path, &keys, &SCHEMA).unwrap();
                 database.change_key(&keys).unwrap();
                 assert_eq!(get(&database, 1).as_deref(), Some(VALUE));
                 drop(database);
@@ -488,7 +512,7 @@ mod tests {
         drop(open(&path).unwrap());
         fs::remove_file(&path).unwrap();
         let unencrypted = Connection::open(&path).unwrap();
-        unencrypted.execute_batch(SCHEMA).unwrap();
+        unencrypted.execute_batch(TABLES).unwrap();
         drop(unencrypted);
         let before = files(&directory);
         assert!(error_of(open(&path)).contains("damaged"));
@@ -532,13 +556,37 @@ mod tests {
     }
 
     #[test]
+    fn rejects_other_versions() {
+        let directory = TempDir::new().unwrap();
+        let path = database_path(&directory);
+        insert(&open(&path).unwrap(), 1, VALUE);
+        let content = fs::read(&path).unwrap();
+        for (version, expected) in [(1, "newer version"), (3, "incompatible version")] {
+            let schema = Schema { version, ..SCHEMA };
+            let other = EncryptedDatabase::open(&path, &[test_key()], &schema);
+            assert!(error_of(other).contains(expected));
+            assert!(fs::read(&path).unwrap() == content, "it was changed");
+        }
+        let database = open(&path).unwrap();
+        assert_eq!(get(&database, 1).as_deref(), Some(VALUE));
+
+        // Like all databases that were created before there were versions.
+        database
+            .write(|t| Ok(t.pragma_update(None, VERSION, 0)?))
+            .unwrap();
+        drop(database);
+        assert!(error_of(open(&path)).contains("incompatible version"));
+    }
+
+    #[test]
     fn rejects_other_tables() {
         let directory = TempDir::new().unwrap();
         let path = database_path(&directory);
         insert(&open(&path).unwrap(), 1, VALUE);
-        let more = format!("{SCHEMA} CREATE TABLE more (id INTEGER PRIMARY KEY) STRICT;");
-        for schema in ["", &SCHEMA.replace("value", "content"), &more] {
-            let other = EncryptedDatabase::open(&path, &[test_key()], schema);
+        let more = format!("{TABLES} CREATE TABLE more (id INTEGER PRIMARY KEY) STRICT;");
+        for tables in ["", &TABLES.replace("value", "content"), &more] {
+            let schema = Schema { tables, ..SCHEMA };
+            let other = EncryptedDatabase::open(&path, &[test_key()], &schema);
             assert!(error_of(other).contains("incompatible version"));
         }
         assert_eq!(get(&open(&path).unwrap(), 1).as_deref(), Some(VALUE));

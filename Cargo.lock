@@ -350,6 +350,7 @@ dependencies = [
  "blcks-raft",
  "rusqlite",
  "serde",
+ "serde_json",
  "tempfile",
  "tokio",
 ]

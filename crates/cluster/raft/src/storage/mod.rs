@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use blcks_core::storage::run_blocking;
-use blcks_database_sqlite::EncryptedDatabase;
+use blcks_database_sqlite::{EncryptedDatabase, Schema};
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::BoxError;
 use rusqlite::{Connection, Transaction};
@@ -19,7 +19,7 @@ use uuid::Uuid;
 use crate::ReplicatedState;
 use crate::model::RaftId;
 
-const SCHEMA: &str = "
+const TABLES: &str = "
     CREATE TABLE log (id INTEGER PRIMARY KEY, entry BLOB NOT NULL) STRICT;
     CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL) STRICT;
 ";
@@ -40,14 +40,17 @@ pub struct Storage {
 }
 
 impl Storage {
-    /// The first key is used for a new database, all others only to open an existing one.
+    /// The first key is used for a new database, all others only to open an existing one. The version
+    /// has to be increased whenever the format of anything in the database changes, also of the state.
     pub fn open(
         path: &Path,
         keys: &[StorageKey],
+        version: i32,
         state: impl ReplicatedState,
     ) -> Result<Self, BoxError> {
-        let schema = format!("{SCHEMA}{}", state.schema());
-        let database = EncryptedDatabase::open(path, keys, &schema)?;
+        let tables = format!("{TABLES}{}", state.schema());
+        let tables = tables.as_str();
+        let database = EncryptedDatabase::open(path, keys, &Schema { version, tables })?;
         Ok(Self {
             database: Arc::new(database),
             state: Arc::new(state),
@@ -156,9 +159,11 @@ fn set_meta(transaction: &Transaction, key: &str, value: &impl Serialize) -> Res
 mod tests {
     use blcks_encryption::secret::Secret;
     use openraft::StorageError;
+    use openraft::alias::{EntryOf, LogIdOf, StoredMembershipOf, VoteOf};
     use openraft::testing::log::{StoreBuilder, Suite};
     use tempfile::TempDir;
 
+    use super::state_machine::StoredSnapshot;
     use super::*;
     use crate::model::TypeConfig;
     use crate::test_state::TestState;
@@ -166,7 +171,7 @@ mod tests {
     fn open(directory: &TempDir) -> Storage {
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         let path = directory.path().join("a.db");
-        Storage::open(&path, &[StorageKey::derive(&secret)], TestState).unwrap()
+        Storage::open(&path, &[StorageKey::derive(&secret)], 1, TestState).unwrap()
     }
 
     #[tokio::test]
@@ -183,6 +188,42 @@ mod tests {
             storage.execute(sql).await;
             assert!(storage.has_joined().await.unwrap());
         }
+    }
+
+    fn assert_format<T: Serialize + DeserializeOwned>(json: &str) {
+        let parsed: T = serde_json::from_str(json).unwrap();
+        assert_eq!(serde_json::to_string(&parsed).unwrap(), json);
+    }
+
+    /// If this fails, possibly after an update of Openraft, the database needs a new version. The
+    /// messages between nodes contain the same types, so they need one too.
+    #[test]
+    fn everything_stored_has_a_fixed_format() {
+        let log_id = r#"{"leader_id":{"term":1,"node_id":7},"index":3}"#;
+        let members = concat!(
+            r#"{"configs":[[7,8]],"nodes":{"7":{"node_id":"a","address":"127.0.0.1:8080"},"#,
+            r#""8":{"node_id":"b","address":null}}}"#
+        );
+        let membership = format!(r#"{{"log_id":{log_id},"membership":{members}}}"#);
+        for payload in [
+            r#""Blank""#,
+            r#"{"Normal":["a","1"]}"#,
+            &format!(r#"{{"Membership":{members}}}"#),
+        ] {
+            let entry = format!(r#"{{"log_id":{log_id},"payload":{payload}}}"#);
+            assert_format::<EntryOf<TypeConfig>>(&entry);
+        }
+        let vote = r#"{"leader_id":{"term":1,"node_id":7},"committed":true}"#;
+        assert_format::<VoteOf<TypeConfig>>(vote);
+        // The one that was applied last, and the last one that was deleted.
+        assert_format::<LogIdOf<TypeConfig>>(log_id);
+        assert_format::<StoredMembershipOf<TypeConfig>>(&membership);
+        let meta = format!(
+            r#"{{"last_log_id":{log_id},"last_membership":{membership},"snapshot_id":""}}"#
+        );
+        assert_format::<StoredSnapshot>(&format!(r#"{{"meta":{meta},"data":{{"a":"1"}}}}"#));
+        assert_format::<RaftId>("7");
+        assert_format::<Uuid>(r#""67e55044-10b1-426f-9247-bb680e5fe0c8""#);
     }
 
     struct Builder;

@@ -19,7 +19,7 @@ use super::membership::DuplicateNodeId;
 use super::{Node, NodeStatus, WriteError};
 use crate::health::{Reachability, check_network};
 use crate::model::{Member, PeerAddress};
-use crate::network::transport::PreSharedKey;
+use crate::network::transport::{self, PreSharedKey};
 use crate::network::{Request, Response};
 use crate::storage::Storage;
 use crate::test_state::{self, TestState};
@@ -88,13 +88,14 @@ async fn start(directory: &Path, options: Options<'_>) -> TestNode {
             let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
             let address: PeerAddress = listener.local_addr().unwrap().to_string().parse().unwrap();
             // The database stays locked until a stopped node is gone completely.
-            let mut storage = Storage::open(&path, std::slice::from_ref(&storage_key), TestState);
+            let mut storage =
+                Storage::open(&path, std::slice::from_ref(&storage_key), 1, TestState);
             for _ in 0..50 {
                 if storage.is_ok() {
                     break;
                 }
                 sleep(Duration::from_millis(100)).await;
-                storage = Storage::open(&path, std::slice::from_ref(&storage_key), TestState);
+                storage = Storage::open(&path, std::slice::from_ref(&storage_key), 1, TestState);
             }
             let member = Member {
                 node_id,
@@ -294,6 +295,29 @@ async fn node_ids_are_unique() {
     let mut conflicting = start(directory, options("a", peers)).await;
     let result = timeout(limit, &mut conflicting.joined).await.unwrap();
     assert!(result.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn only_accepts_nodes_with_a_common_version() {
+    let directory = TempDir::new().unwrap();
+    let first = start(directory.path(), DEFAULTS).await;
+    let key = PreSharedKey::derive(&Secret::new(SECRET.with(String::clone)).unwrap());
+    for (versions, accepted) in [
+        (r#""versions":{"min":1,"max":2},"#, true),
+        (r#""versions":{"min":2,"max":3},"#, false),
+        // A node from before there were versions.
+        ("", false),
+    ] {
+        let stream = TcpStream::connect(first.address.as_str()).await.unwrap();
+        let (mut reader, mut writer) = transport::initiate(stream, &key).await.unwrap();
+        let hello = format!(r#"{{{versions}"raft_id":7,"node_id":"other","cluster_id":null}}"#);
+        writer.send(hello.as_bytes()).await.unwrap();
+        // It always tells its own versions, so that the other node can explain the problem too.
+        let answer = reader.receive().await.unwrap();
+        assert!(answer.starts_with(br#"{"versions":{"min":1,"max":1},"#));
+        let next = timeout(Duration::from_secs(5), reader.receive()).await;
+        assert_eq!(matches!(next, Ok(Ok(_))), accepted, "{hello}");
+    }
 }
 
 #[tokio::test]

@@ -59,7 +59,8 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         let path = directory.path().join("a.db");
-        let storage = Storage::open(&path, &[StorageKey::derive(&secret)], KeyValueState).unwrap();
+        let storage =
+            Storage::open(&path, &[StorageKey::derive(&secret)], 1, KeyValueState).unwrap();
         let member = Member {
             node_id: "node".to_string(),
             address: None,

@@ -15,8 +15,20 @@ pub enum Command {
     Delete { key: String },
 }
 
-/// A snapshot consists of all pairs.
-type Pairs = BTreeMap<String, String>;
+/// The only one that this node can read, and the one that it writes.
+const SNAPSHOT_VERSION: u32 = 1;
+
+/// The only part of a snapshot that must never change.
+#[derive(Deserialize)]
+struct AnySnapshot {
+    version: u32,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Snapshot {
+    version: u32,
+    pairs: BTreeMap<String, String>,
+}
 
 pub struct KeyValueState;
 
@@ -42,12 +54,18 @@ impl ReplicatedState for KeyValueState {
     fn snapshot(&self, transaction: &Transaction) -> Result<Payload, BoxError> {
         let mut select = transaction.prepare_cached("SELECT key, value FROM key_value")?;
         let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        let pairs: Pairs = rows.collect::<Result<_, _>>()?;
-        Payload::new(&pairs)
+        Payload::new(&Snapshot {
+            version: SNAPSHOT_VERSION,
+            pairs: rows.collect::<Result<_, _>>()?,
+        })
     }
 
     fn restore(&self, transaction: &Transaction, snapshot: &Payload) -> Result<(), BoxError> {
-        let pairs: Pairs = snapshot.parse()?;
+        let AnySnapshot { version } = snapshot.parse()?;
+        if version != SNAPSHOT_VERSION {
+            return Err(format!("the snapshot has the unknown version {version}").into());
+        }
+        let Snapshot { pairs, .. } = snapshot.parse()?;
         transaction.execute("DELETE FROM key_value", [])?;
         let mut set = transaction.prepare_cached(SET)?;
         for pair in pairs {
@@ -115,6 +133,47 @@ mod tests {
         assert_eq!(get(&to, "a").unwrap().unwrap(), "1");
         assert_eq!(get(&to, "ä \"\n").unwrap().unwrap(), "");
         assert_eq!(get(&to, "b").unwrap(), None);
+    }
+
+    #[test]
+    fn rejects_unknown_snapshots() {
+        let mut database = database();
+        let transaction = database.transaction().unwrap();
+        set(&transaction, "a", "1");
+        let snapshot = |text: &str| serde_json::from_str::<Payload>(text).unwrap();
+        // Everything else can be different in another version.
+        let newer = snapshot(r#"{"version":2,"other":1}"#);
+        let error = KeyValueState.restore(&transaction, &newer).unwrap_err();
+        assert!(error.to_string().contains("unknown version 2"), "{error}");
+        let without_version = snapshot(r#"{"b":"2"}"#);
+        assert!(
+            KeyValueState
+                .restore(&transaction, &without_version)
+                .is_err()
+        );
+        assert_eq!(get(&transaction, "a").unwrap().unwrap(), "1");
+        assert_eq!(get(&transaction, "b").unwrap(), None);
+    }
+
+    /// If this fails, the database and the snapshot possibly need a new version.
+    #[test]
+    fn changes_and_snapshots_have_a_fixed_format() {
+        let mut database = database();
+        let transaction = database.transaction().unwrap();
+        for (change, snapshot) in [
+            (
+                r#"{"Set":{"key":"a","value":"1"}}"#,
+                r#"{"version":1,"pairs":{"a":"1"}}"#,
+            ),
+            (r#"{"Delete":{"key":"a"}}"#, r#"{"version":1,"pairs":{}}"#),
+        ] {
+            let payload = serde_json::from_str::<Payload>(change).unwrap();
+            let command: Command = payload.parse().unwrap();
+            assert_eq!(serde_json::to_string(&command).unwrap(), change);
+            KeyValueState.apply(&transaction, &payload).unwrap();
+            let created = KeyValueState.snapshot(&transaction).unwrap();
+            assert_eq!(serde_json::to_string(&created).unwrap(), snapshot);
+        }
     }
 
     #[test]

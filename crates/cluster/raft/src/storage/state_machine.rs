@@ -15,7 +15,7 @@ use crate::Payload;
 use crate::model::TypeConfig;
 
 #[derive(Serialize, Deserialize)]
-struct StoredSnapshot {
+pub(super) struct StoredSnapshot {
     meta: SnapshotMetaOf<TypeConfig>,
     data: Payload,
 }
