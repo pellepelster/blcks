@@ -13,7 +13,7 @@ mod headers;
 mod login;
 #[cfg(test)]
 mod tests;
-pub mod ui;
+mod ui;
 
 use std::sync::{Arc, Mutex};
 
@@ -23,7 +23,7 @@ use axum::http::{Method, StatusCode};
 use axum::middleware;
 use axum::{Json, Router};
 use blcks_authentication::{Authenticator, Permission};
-use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
+use blcks_core::{HealthReport, ModuleHealth, NodeHealth};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId};
 use blcks_raft::{KeyValueStore, Node, NodeStatus, WriteError};
 use serde::Serialize;
@@ -34,7 +34,7 @@ use crate::gate::{Endpoint, LoginEndpoint};
 
 type ApiError = (StatusCode, String);
 
-pub const ID: ModuleId = ModuleId::new("api");
+const ID: ModuleId = ModuleId::new("api");
 
 pub struct ApiModule {
     node: Arc<Node>,
@@ -47,6 +47,11 @@ pub struct ApiModule {
 }
 
 impl ApiModule {
+    /// Whether this binary contains the web app.
+    pub fn has_ui() -> bool {
+        ui::is_included()
+    }
+
     pub fn new(
         node: Arc<Node>,
         health: NodeHealth,
@@ -124,27 +129,7 @@ fn router(api: Arc<ApiModule>) -> Router {
 }
 
 async fn status(State(api): State<Arc<ApiModule>>) -> Json<Value> {
-    let node = &api.node;
-    let metrics = node.metrics();
-    let membership = &metrics.membership_config;
-    let members: Vec<_> = membership
-        .nodes()
-        .map(|(id, member)| {
-            json!({
-                "id": node.node_id_of(*id),
-                "address": member.address,
-                "voter": membership.voter_ids().any(|voter| voter == *id),
-                "connected": node.is_connected(*id),
-            })
-        })
-        .collect();
-    Json(json!({
-        "id": node.node_id(),
-        "leader": metrics.current_leader.map(|id| node.node_id_of(id)),
-        "term": metrics.current_term,
-        "last_applied": metrics.last_applied.map(|log_id| log_id.index()),
-        "members": members,
-    }))
+    Json(api.node.status())
 }
 
 #[derive(Serialize)]

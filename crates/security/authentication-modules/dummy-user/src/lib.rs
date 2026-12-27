@@ -7,14 +7,14 @@ use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role, Token,
 };
-use blcks_encryption::key::Key;
+use blcks_encryption::Key;
 use blcks_module::{Health, HealthStatus, Module, ModuleId};
 use jsonwebtoken::{
     Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode, get_current_timestamp,
 };
 use serde::{Deserialize, Serialize};
 
-pub const ID: ModuleId = ModuleId::new("login-dummy-user");
+const ID: ModuleId = ModuleId::new("login-dummy-user");
 
 const USER: &str = "user1";
 const PASSWORD: &str = "password1";

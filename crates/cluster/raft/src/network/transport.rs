@@ -7,8 +7,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use blcks_encryption::key::Key;
-use blcks_encryption::secret::Secret;
+use blcks_encryption::{Key, Secret};
 use hkdf::Hkdf;
 use sha2::Sha256;
 use snow::{Builder, HandshakeState, StatelessTransportState};
@@ -32,7 +31,7 @@ const MORE_CHUNKS: u8 = 1;
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, thiserror::Error)]
-pub enum TransportError {
+pub(crate) enum TransportError {
     #[error("peer uses a different secret, is not a blcks node, or has too many new connections")]
     HandshakeRejected,
     #[error("no data received for {} seconds", SILENCE_TIMEOUT.as_secs())]
@@ -65,7 +64,7 @@ impl PreSharedKey {
 }
 
 /// Authenticates the peer: only a node that knows the secret can complete the handshake.
-pub async fn initiate(
+pub(crate) async fn initiate(
     mut stream: TcpStream,
     key: &PreSharedKey,
 ) -> Result<(Reader, Writer), TransportError> {
@@ -77,7 +76,7 @@ pub async fn initiate(
 
 /// The peer is only authenticated once a first message was received from it, because its part of
 /// the handshake could be a replay.
-pub async fn respond(
+pub(crate) async fn respond(
     mut stream: TcpStream,
     key: &PreSharedKey,
 ) -> Result<(Reader, Writer), TransportError> {
@@ -145,7 +144,7 @@ fn split(stream: TcpStream, handshake: HandshakeState) -> Result<(Reader, Writer
     ))
 }
 
-pub struct Reader {
+pub(crate) struct Reader {
     stream: BufReader<OwnedReadHalf>,
     cipher: Arc<StatelessTransportState>,
     nonce: u64,
@@ -155,7 +154,7 @@ pub struct Reader {
 }
 
 impl Reader {
-    pub async fn receive(&mut self) -> Result<Vec<u8>, TransportError> {
+    pub(crate) async fn receive(&mut self) -> Result<Vec<u8>, TransportError> {
         let mut message = Vec::new();
         loop {
             timeout(SILENCE_TIMEOUT, self.read_frame())
@@ -185,7 +184,7 @@ impl Reader {
     }
 }
 
-pub struct Writer {
+pub(crate) struct Writer {
     stream: BufWriter<OwnedWriteHalf>,
     cipher: Arc<StatelessTransportState>,
     nonce: u64,
@@ -195,7 +194,7 @@ pub struct Writer {
 }
 
 impl Writer {
-    pub async fn send(&mut self, message: &[u8]) -> Result<(), TransportError> {
+    pub(crate) async fn send(&mut self, message: &[u8]) -> Result<(), TransportError> {
         let mut chunks = message.chunks(MAX_CHUNK).peekable();
         while let Some(data) = chunks.next() {
             let kind = match chunks.peek() {

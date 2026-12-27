@@ -18,11 +18,11 @@ const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 #[error("connection lost")]
-pub struct ConnectionLost;
+pub(crate) struct ConnectionLost;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Direction {
+pub(crate) enum Direction {
     /// Opened by this node.
     Outgoing,
     /// Opened by the peer.
@@ -30,25 +30,25 @@ pub enum Direction {
 }
 
 #[derive(Clone)]
-pub struct PeerInfo {
-    pub id: RaftId,
-    pub node_id: String,
-    pub direction: Direction,
+pub(crate) struct PeerInfo {
+    pub(crate) id: RaftId,
+    pub(crate) node_id: String,
+    pub(crate) direction: Direction,
     /// Differs from the address of the peer if there is a NAT in between.
-    pub remote_address: SocketAddr,
+    pub(crate) remote_address: SocketAddr,
 }
 
 /// Sends requests to a connected node.
-pub struct Peer {
-    pub info: PeerInfo,
-    pub connected_since: Instant,
+pub(crate) struct Peer {
+    pub(crate) info: PeerInfo,
+    pub(crate) connected_since: Instant,
     outgoing: mpsc::Sender<Message>,
     pending: Mutex<HashMap<u64, oneshot::Sender<Response>>>,
     next_request: AtomicU64,
 }
 
 impl Peer {
-    pub async fn request(&self, request: Request) -> Result<Response, ConnectionLost> {
+    pub(crate) async fn request(&self, request: Request) -> Result<Response, ConnectionLost> {
         let id = self.next_request.fetch_add(1, Ordering::Relaxed);
         let (sender, receiver) = oneshot::channel();
         self.pending.lock().unwrap().insert(id, sender);
@@ -73,21 +73,21 @@ impl Drop for Pending<'_> {
 
 /// All currently connected nodes.
 #[derive(Clone, Default)]
-pub struct Peers(Arc<Mutex<HashMap<RaftId, Vec<Arc<Peer>>>>>);
+pub(crate) struct Peers(Arc<Mutex<HashMap<RaftId, Vec<Arc<Peer>>>>>);
 
 impl Peers {
     /// Two nodes can have more than one connection, if both of them opened one.
-    pub fn get(&self, id: RaftId) -> Option<Arc<Peer>> {
+    pub(crate) fn get(&self, id: RaftId) -> Option<Arc<Peer>> {
         self.0.lock().unwrap().get(&id)?.last().cloned()
     }
 
-    pub fn all(&self) -> Vec<Arc<Peer>> {
+    pub(crate) fn all(&self) -> Vec<Arc<Peer>> {
         let peers = self.0.lock().unwrap();
         peers.values().filter_map(|p| p.last().cloned()).collect()
     }
 
     /// All connections to a node, usually one or two.
-    pub fn connections(&self, id: RaftId) -> Vec<Arc<Peer>> {
+    pub(crate) fn connections(&self, id: RaftId) -> Vec<Arc<Peer>> {
         let peers = self.0.lock().unwrap();
         peers.get(&id).cloned().unwrap_or_default()
     }
@@ -108,7 +108,7 @@ impl Peers {
     }
 
     /// Serves a connection until it is lost, and returns the reason.
-    pub async fn serve<H, F>(
+    pub(crate) async fn serve<H, F>(
         &self,
         info: PeerInfo,
         mut reader: Reader,

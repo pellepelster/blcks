@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use blcks_module::HealthStatus;
+use blcks_module::{Health, HealthStatus};
 use futures_util::future::join_all;
 use serde::Serialize;
 use tokio::time::timeout;
@@ -18,7 +18,7 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Reachability {
+pub(crate) enum Reachability {
     /// The node that answers the request.
     #[serde(rename = "self")]
     Local,
@@ -30,59 +30,59 @@ pub enum Reachability {
 }
 
 #[derive(Debug, Serialize)]
-pub struct NetworkHealth {
+pub(crate) struct NetworkHealth {
     /// Healthy if everything is connected as expected, degraded if the cluster works, but some nodes
     /// or connections are down. If it is unavailable, changes are not possible, because there is no
     /// reachable leader or majority.
-    pub status: HealthStatus,
-    pub node_id: String,
-    pub cluster_id: Option<Uuid>,
-    pub leader: Option<String>,
-    pub quorum: Quorum,
-    pub nodes: Vec<NodeHealth>,
+    pub(crate) status: HealthStatus,
+    pub(crate) node_id: String,
+    pub(crate) cluster_id: Option<Uuid>,
+    pub(crate) leader: Option<String>,
+    pub(crate) quorum: Quorum,
+    pub(crate) nodes: Vec<NodeHealth>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
-pub struct Quorum {
-    pub voters: usize,
-    pub reachable_voters: usize,
+pub(crate) struct Quorum {
+    pub(crate) voters: usize,
+    pub(crate) reachable_voters: usize,
     /// Whether the reachable voters are a majority.
-    pub available: bool,
+    pub(crate) available: bool,
 }
 
 #[derive(Debug, Serialize)]
-pub struct NodeHealth {
-    pub id: String,
-    pub address: Option<PeerAddress>,
-    pub voter: bool,
-    pub reachability: Reachability,
+pub(crate) struct NodeHealth {
+    pub(crate) id: String,
+    pub(crate) address: Option<PeerAddress>,
+    pub(crate) voter: bool,
+    pub(crate) reachability: Reachability,
     /// Nodes that are connected to this one, if it is only reachable indirectly.
-    pub reachable_via: Vec<String>,
-    pub connections: Vec<ConnectionHealth>,
-    pub round_trip_ms: Option<f64>,
-    pub error: Option<String>,
+    pub(crate) reachable_via: Vec<String>,
+    pub(crate) connections: Vec<ConnectionHealth>,
+    pub(crate) round_trip_ms: Option<f64>,
+    pub(crate) error: Option<String>,
     /// Only known for nodes that have answered.
-    pub raft: Option<RaftHealth>,
+    pub(crate) raft: Option<RaftHealth>,
     /// How many log entries the node still has to apply, compared to the most recent node.
-    pub entries_behind: Option<u64>,
+    pub(crate) entries_behind: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct ConnectionHealth {
-    pub direction: Direction,
-    pub remote_address: String,
-    pub connected_seconds: u64,
+pub(crate) struct ConnectionHealth {
+    pub(crate) direction: Direction,
+    pub(crate) remote_address: String,
+    pub(crate) connected_seconds: u64,
 }
 
 /// The state of Raft as a node reports it, with the names of the nodes.
 #[derive(Debug, Serialize)]
-pub struct RaftHealth {
-    pub role: String,
-    pub term: u64,
-    pub leader: Option<String>,
-    pub last_log_index: Option<u64>,
-    pub last_applied: Option<u64>,
-    pub connected_to: BTreeSet<String>,
+pub(crate) struct RaftHealth {
+    pub(crate) role: String,
+    pub(crate) term: u64,
+    pub(crate) leader: Option<String>,
+    pub(crate) last_log_index: Option<u64>,
+    pub(crate) last_applied: Option<u64>,
+    pub(crate) connected_to: BTreeSet<String>,
 }
 
 impl RaftHealth {
@@ -103,8 +103,16 @@ struct Answer {
     round_trip: Option<Duration>,
 }
 
+impl Node {
+    /// Whether the cluster works. Asks all connected nodes for their state.
+    pub async fn health(&self) -> Health {
+        let health = check_network(self).await;
+        Health::new(health.status, health)
+    }
+}
+
 /// Asks all connected nodes for their state.
-pub async fn check_network(node: &Node) -> NetworkHealth {
+pub(crate) async fn check_network(node: &Node) -> NetworkHealth {
     let metrics = node.metrics();
     let membership = metrics.membership_config.membership();
     let ask_all = membership

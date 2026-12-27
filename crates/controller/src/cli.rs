@@ -4,16 +4,16 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
 use blcks_authentication::is_jwt;
-use blcks_encryption::secret::Secret;
-use blcks_module_cluster::ClusterOptions;
-use blcks_module_http_api::ui;
-use blcks_raft::model::{PeerAddress, parse_node_id};
+use blcks_encryption::Secret;
+use blcks_module_http_api::ApiModule;
+use blcks_raft::{PeerAddress, parse_node_id};
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
 use zeroize::Zeroizing;
 
 use crate::config::{Config, ConfigError, ConfigFile};
 use crate::controller::ControllerOptions;
+use crate::options::ClusterOptions;
 use crate::process::protect_memory;
 
 const DEFAULT_LISTEN_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
@@ -77,7 +77,7 @@ enum ArgsCommand {
     RotateSecret,
 }
 
-pub fn exit_with_usage(kind: ErrorKind, message: impl std::fmt::Display) -> ! {
+pub(crate) fn exit_with_usage(kind: ErrorKind, message: impl std::fmt::Display) -> ! {
     Args::command().error(kind, message).exit()
 }
 
@@ -161,7 +161,7 @@ fn default_advertised_address(listen: SocketAddr) -> Option<PeerAddress> {
     Some(address.unwrap_or_else(|error: &str| invalid(error)))
 }
 
-pub enum Command {
+pub(crate) enum Command {
     Run(ControllerOptions),
     RotateSecret {
         controller_data_dir: PathBuf,
@@ -171,7 +171,7 @@ pub enum Command {
 }
 
 /// Exits if the arguments, or the config file, are not valid.
-pub fn parse() -> Command {
+pub(crate) fn parse() -> Command {
     let args = Args::parse();
     let Some(path) = &args.config else {
         missing(
@@ -258,7 +258,7 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
     };
 
     let ui = args.ui || config.ui;
-    if ui && !ui::is_included() {
+    if ui && !ApiModule::has_ui() {
         invalid(
             "this binary was built without the web app, run `mise run ui:build` before building it",
         );

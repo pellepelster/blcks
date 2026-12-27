@@ -18,7 +18,7 @@ macro_rules! policy {
 }
 
 /// Also allows the styles with this nonce, which must be a different one for each response.
-pub fn policy_with_style_nonce(nonce: &str) -> String {
+pub(crate) fn policy_with_style_nonce(nonce: &str) -> String {
     format!(policy!(" 'nonce-{}'"), nonce)
 }
 
@@ -40,7 +40,7 @@ const HEADERS: [(HeaderName, &str); 6] = [
 ];
 
 /// Applies to all responses, also to those of the API and to errors. Keeps headers that are already set.
-pub async fn protect(mut response: Response) -> Response {
+pub(crate) async fn protect(mut response: Response) -> Response {
     for (name, value) in HEADERS {
         let headers = response.headers_mut();
         headers

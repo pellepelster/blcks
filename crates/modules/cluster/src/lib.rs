@@ -3,19 +3,16 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
-mod options;
 pub mod storage;
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, Module, ModuleId};
-use blcks_raft::{Node, health};
+use blcks_raft::Node;
 use tokio::net::TcpListener;
 
-pub use self::options::{ClusterOptions, NoCluster};
-
-pub const ID: ModuleId = ModuleId::new("cluster");
+const ID: ModuleId = ModuleId::new("cluster");
 
 /// Joins the cluster, and accepts connections from other nodes.
 pub struct RaftClusterModule {
@@ -34,8 +31,7 @@ impl Module for RaftClusterModule {
     }
 
     async fn health(&self) -> Health {
-        let health = health::check_network(&self.node).await;
-        Health::new(health.status, health)
+        self.node.health().await
     }
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {

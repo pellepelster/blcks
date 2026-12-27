@@ -7,12 +7,12 @@ use std::sync::Once;
 use std::time::Duration;
 
 use blcks_encryption::envelope::invalid_data;
-use blcks_encryption::key::{KEY, Key};
+use blcks_encryption::{KEY, Key};
 use blcks_module::BoxError;
 use rusqlite::{Connection, OpenFlags};
 use zeroize::Zeroizing;
 
-pub fn connect(path: &Path, key: &Key) -> rusqlite::Result<Connection> {
+pub(crate) fn connect(path: &Path, key: &Key) -> rusqlite::Result<Connection> {
     let connection = open_file(path, key)?;
     // Before the first access, so that no file for sharing the database is created. That one would
     // not be encrypted.
@@ -29,7 +29,7 @@ pub fn connect(path: &Path, key: &Key) -> rusqlite::Result<Connection> {
 }
 
 /// Does not read anything yet.
-pub fn open_file(path: &Path, key: &Key) -> rusqlite::Result<Connection> {
+pub(crate) fn open_file(path: &Path, key: &Key) -> rusqlite::Result<Connection> {
     // SQLite can already be used by other threads while SQLCipher is still being initialized, and then
     // it rejects every key. So the first connection has to be complete before all others.
     static INITIALIZED: Once = Once::new();
@@ -59,7 +59,7 @@ pub fn open_file(path: &Path, key: &Key) -> rusqlite::Result<Connection> {
 
 /// Has to be called before everything that uses the connection. Undoes what the last use has not
 /// finished.
-pub fn prepare(connection: &Connection, read_only: bool) -> rusqlite::Result<()> {
+pub(crate) fn prepare(connection: &Connection, read_only: bool) -> rusqlite::Result<()> {
     if !connection.is_autocommit() {
         connection.execute_batch("ROLLBACK")?;
     }
@@ -68,7 +68,7 @@ pub fn prepare(connection: &Connection, read_only: bool) -> rusqlite::Result<()>
 
 /// Has to be called after everything that reads. If a page is damaged, SQLCipher returns zeros instead
 /// of its content, and an error only when the next page is read. Fails from then on.
-pub fn check_pages(connection: &Connection) -> Result<(), BoxError> {
+pub(crate) fn check_pages(connection: &Connection) -> Result<(), BoxError> {
     // The result is part of the prepared statement, so it must not be cached.
     let is_valid = connection
         .query_row("PRAGMA cipher_status", [], |row| {
@@ -78,18 +78,18 @@ pub fn check_pages(connection: &Connection) -> Result<(), BoxError> {
     if is_valid { Ok(()) } else { Err(damaged()) }
 }
 
-pub fn damaged() -> BoxError {
+pub(crate) fn damaged() -> BoxError {
     invalid_data("the database is damaged, or was modified").into()
 }
 
-pub fn describe_any(error: BoxError) -> BoxError {
+pub(crate) fn describe_any(error: BoxError) -> BoxError {
     match error.downcast::<rusqlite::Error>() {
         Ok(error) => describe(*error),
         Err(error) => error,
     }
 }
 
-pub fn describe(error: rusqlite::Error) -> BoxError {
+pub(crate) fn describe(error: rusqlite::Error) -> BoxError {
     use rusqlite::ErrorCode::{DatabaseBusy, DatabaseCorrupt, DatabaseLocked, NotADatabase};
     match error.sqlite_error_code() {
         Some(DatabaseBusy | DatabaseLocked) => {

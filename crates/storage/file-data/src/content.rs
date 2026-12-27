@@ -9,20 +9,24 @@ use std::ops::Range;
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
 
+use blcks_encryption::Key;
 use blcks_encryption::envelope::{NONCE, TAG, cipher, invalid_data};
-use blcks_encryption::key::Key;
 use chacha20poly1305::aead::AeadInOut;
 use chacha20poly1305::{Tag, XNonce};
 use tokio::fs::File;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, ReadBuf};
 use zeroize::Zeroizing;
 
-pub const CHUNK: usize = 64 * 1024;
-pub const SEALED_CHUNK: usize = CHUNK + TAG;
+pub(crate) const CHUNK: usize = 64 * 1024;
+pub(crate) const SEALED_CHUNK: usize = CHUNK + TAG;
 
 /// Writes everything up to the end of the stream, and returns its size. The key must not be used for
 /// any other file.
-pub async fn encrypt(content: impl AsyncRead, file: &mut File, data_key: &Key) -> io::Result<u64> {
+pub(crate) async fn encrypt(
+    content: impl AsyncRead,
+    file: &mut File,
+    data_key: &Key,
+) -> io::Result<u64> {
     tokio::pin!(content);
     // Reading needs some space left, otherwise the content is copied to a larger buffer, and the old
     // one is not erased.
@@ -67,7 +71,7 @@ pub struct DecryptingReader {
 
 impl DecryptingReader {
     /// The size is the one of the content, without the overhead of the encryption.
-    pub async fn new(file: File, data_key: Key, size: u64) -> io::Result<Self> {
+    pub(crate) async fn new(file: File, data_key: Key, size: u64) -> io::Result<Self> {
         let length = file.metadata().await?.len();
         if length != size + (size / CHUNK as u64 + 1) * TAG as u64 {
             return Err(corrupted());

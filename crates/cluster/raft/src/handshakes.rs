@@ -16,26 +16,26 @@ const MAX_PER_ADDRESS: usize = 16;
 /// The number of handshakes by address. Contains only addresses that have some.
 type Counts = Arc<Mutex<HashMap<IpAddr, usize>>>;
 
-pub struct Handshakes {
+pub(crate) struct Handshakes {
     all: Arc<Semaphore>,
     counts: Counts,
 }
 
 /// Space for one more handshake.
-pub struct Slot {
+pub(crate) struct Slot {
     permit: OwnedSemaphorePermit,
     counts: Counts,
 }
 
 /// Has to be dropped once the connection is authenticated, or closed.
-pub struct Handshake {
+pub(crate) struct Handshake {
     _permit: OwnedSemaphorePermit,
     counts: Counts,
     address: IpAddr,
 }
 
 impl Handshakes {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             all: Arc::new(Semaphore::new(MAX)),
             counts: Counts::default(),
@@ -43,7 +43,7 @@ impl Handshakes {
     }
 
     /// Waits until there is space. Has to be called before a connection is accepted.
-    pub async fn slot(&self) -> Slot {
+    pub(crate) async fn slot(&self) -> Slot {
         let permit = self.all.clone().acquire_owned().await;
         Slot {
             permit: permit.expect("the semaphore is never closed"),
@@ -54,7 +54,7 @@ impl Handshakes {
 
 impl Slot {
     /// `None` if the address already has too many handshakes.
-    pub fn begin(self, address: IpAddr) -> Option<Handshake> {
+    pub(crate) fn begin(self, address: IpAddr) -> Option<Handshake> {
         let address = group(address);
         let mut counts = self.counts.lock().unwrap();
         let count = counts.entry(address).or_default();

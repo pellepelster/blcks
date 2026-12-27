@@ -4,6 +4,7 @@
 mod cli;
 mod config;
 mod controller;
+mod options;
 mod process;
 mod rotation;
 #[cfg(test)]
@@ -11,15 +12,15 @@ mod tests;
 
 use std::path::Path;
 
-use blcks_encryption::secret::Secret;
+use blcks_encryption::Secret;
 use blcks_module::BoxError;
-use blcks_module_cluster::NoCluster;
 use blcks_object_data::RotationReport;
 use clap::error::ErrorKind;
 use tokio::sync::Notify;
 
 use crate::cli::Command;
 use crate::controller::{Controller, ControllerOptions};
+use crate::options::NoCluster;
 use crate::process::StopSignal;
 
 #[tokio::main]

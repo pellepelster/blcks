@@ -18,9 +18,9 @@ const WINDOW: Duration = Duration::from_secs(60);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct LoginInfo {
     /// The one of the module (MODULE-1).
-    pub id: &'static str,
+    pub(crate) id: &'static str,
     /// Shown to those who can choose between several ways to log in.
-    pub name: &'static str,
+    pub(crate) name: &'static str,
 }
 
 struct Login {

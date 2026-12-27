@@ -21,7 +21,7 @@ const JOIN_INTERVAL: Duration = Duration::from_millis(500);
 #[error(
     "another node of the cluster already has the ID {0}, use --controller-id to choose a different one"
 )]
-pub struct DuplicateNodeId(String);
+pub(crate) struct DuplicateNodeId(String);
 
 impl Node {
     /// Nodes that others can connect to get a vote. All others only receive the data, because

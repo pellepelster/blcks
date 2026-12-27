@@ -5,11 +5,11 @@ use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role, Token,
 };
-use blcks_encryption::secret::Secret;
+use blcks_encryption::Secret;
 use blcks_module::{Health, HealthStatus, Module, ModuleId};
 use subtle::ConstantTimeEq;
 
-pub const ID: ModuleId = ModuleId::new("login-admin-token");
+const ID: ModuleId = ModuleId::new("login-admin-token");
 
 const TOKEN: &str = "token";
 

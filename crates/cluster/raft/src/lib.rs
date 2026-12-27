@@ -5,10 +5,10 @@
 
 mod connections;
 mod handshakes;
-pub mod health;
+mod health;
 mod key_value;
 mod membership;
-pub mod model;
+mod model;
 mod network;
 mod node;
 mod payload;
@@ -18,6 +18,7 @@ mod storage;
 mod tests;
 
 pub use self::key_value::KeyValueStore;
+pub use self::model::{Member, PeerAddress, parse_node_id};
 pub use self::network::transport::PreSharedKey;
 pub use self::node::{Node, WriteError};
 pub use self::status::NodeStatus;

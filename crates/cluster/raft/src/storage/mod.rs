@@ -148,7 +148,7 @@ fn set_meta(transaction: &Transaction, key: &str, value: &impl Serialize) -> Res
 
 #[cfg(test)]
 mod tests {
-    use blcks_encryption::secret::Secret;
+    use blcks_encryption::Secret;
     use openraft::StorageError;
     use openraft::alias::{EntryOf, LogIdOf, StoredMembershipOf, VoteOf};
     use openraft::testing::log::{StoreBuilder, Suite};

@@ -19,7 +19,7 @@ impl ControllerDataDirectory {
     }
 
     /// Contains everything that a module stores (MODULE-4).
-    pub fn module(&self, id: ModuleId) -> PathBuf {
+    pub(crate) fn module(&self, id: ModuleId) -> PathBuf {
         self.0.join("modules").join(id.as_str())
     }
 

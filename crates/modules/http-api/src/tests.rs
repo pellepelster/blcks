@@ -10,12 +10,11 @@ use axum::response::Response;
 use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginStep, Principal, Role, Token,
 };
+use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_encryption::secret::Secret;
 use blcks_module::ControllerDataDirectory;
 use blcks_module_cluster::storage;
-use blcks_raft::PreSharedKey;
-use blcks_raft::model::Member;
+use blcks_raft::{Member, PreSharedKey};
 use tempfile::TempDir;
 use tower::ServiceExt;
 

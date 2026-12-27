@@ -29,7 +29,7 @@ pub fn exists(directory: &ControllerDataDirectory) -> io::Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use blcks_encryption::secret::Secret;
+    use blcks_encryption::Secret;
     use tempfile::TempDir;
 
     use super::*;

@@ -299,7 +299,7 @@ mod tests {
     use std::time::Duration;
 
     use blcks_core::storage::private_files::TEMPORARY;
-    use blcks_encryption::secret::Secret;
+    use blcks_encryption::Secret;
     use blcks_module::Step;
     use tempfile::TempDir;
     use tokio::io::{AsyncReadExt, ReadBuf};

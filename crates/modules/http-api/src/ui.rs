@@ -21,11 +21,11 @@ const NONCE_PLACEHOLDER: &str = "CSP_NONCE";
 #[allow_missing = true]
 struct Files;
 
-pub fn is_included() -> bool {
+pub(crate) fn is_included() -> bool {
     Files::get(INDEX).is_some()
 }
 
-pub async fn serve(uri: Uri) -> Response {
+pub(crate) async fn serve(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
     let is_file = path
         .rsplit('/')

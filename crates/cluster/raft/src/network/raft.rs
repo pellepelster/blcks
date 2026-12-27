@@ -35,7 +35,7 @@ impl RaftNetworkFactory<TypeConfig> for Peers {
     }
 }
 
-pub struct PeerNetwork {
+pub(crate) struct PeerNetwork {
     peers: Peers,
     target: RaftId,
 }

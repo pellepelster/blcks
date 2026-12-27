@@ -14,7 +14,7 @@ const SAME_SIGNAL: Duration = Duration::from_secs(1);
 /// Prevents core dumps, and that other processes of the same user can read the memory. Files in
 /// `/proc/self` can not be opened anymore after this. Not done in debug builds, so that debuggers
 /// work.
-pub fn protect_memory() -> io::Result<()> {
+pub(crate) fn protect_memory() -> io::Result<()> {
     if cfg!(debug_assertions) {
         return Ok(());
     }
@@ -28,7 +28,7 @@ pub fn protect_memory() -> io::Result<()> {
 }
 
 /// Tells when the process should stop.
-pub struct StopSignal {
+pub(crate) struct StopSignal {
     terminate: Signal,
     interrupt: Signal,
 }
@@ -36,7 +36,7 @@ pub struct StopSignal {
 impl StopSignal {
     /// Without this, signals are ignored when running as the first process of a container. From now on
     /// they do not end the process anymore.
-    pub fn new() -> io::Result<Self> {
+    pub(crate) fn new() -> io::Result<Self> {
         Ok(Self {
             terminate: signal(SignalKind::terminate())?,
             interrupt: signal(SignalKind::interrupt())?,
@@ -45,7 +45,7 @@ impl StopSignal {
 
     /// Runs the work, and calls `stop` once a signal is received. The work should end then. If it does
     /// not, another signal ends the process at once, which is as safe as a crash.
-    pub async fn run<T>(mut self, stop: impl FnOnce(), work: impl Future<Output = T>) -> T {
+    pub(crate) async fn run<T>(mut self, stop: impl FnOnce(), work: impl Future<Output = T>) -> T {
         let mut work = pin!(work);
         tokio::select! {
             result = &mut work => return result,

@@ -396,7 +396,6 @@ dependencies = [
  "blcks-module",
  "blcks-raft",
  "tempfile",
- "thiserror",
  "tokio",
 ]
 

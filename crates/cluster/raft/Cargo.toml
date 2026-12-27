@@ -24,3 +24,6 @@ uuid = { workspace = true, features = ["serde"] }
 [dev-dependencies]
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

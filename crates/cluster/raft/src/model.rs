@@ -10,7 +10,7 @@ use crate::payload::Payload;
 
 /// Identifies a node within Raft. Random and never shown, because it has to stay unique even if two
 /// nodes are started with the same node ID.
-pub type RaftId = u64;
+pub(crate) type RaftId = u64;
 
 openraft::declare_raft_types!(
     pub TypeConfig:
@@ -46,7 +46,7 @@ pub fn parse_node_id(value: &str) -> Result<String, &'static str> {
 pub struct PeerAddress(String);
 
 impl PeerAddress {
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }

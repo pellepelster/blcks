@@ -10,3 +10,6 @@ rustix = { workspace = true, features = ["mm", "param"] }
 sha2.workspace = true
 subtle.workspace = true
 zeroize.workspace = true
+
+[lints]
+workspace = true

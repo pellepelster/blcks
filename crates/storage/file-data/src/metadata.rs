@@ -6,15 +6,20 @@
 
 use std::io;
 
+use blcks_encryption::Key;
 use blcks_encryption::envelope::{
     SEALED_KEY, StorageKey, cipher, invalid_data, open_data_key, open_sealed, seal, seal_data_key,
 };
-use blcks_encryption::key::Key;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
 /// The ID is part of the encryption, so that the metadata can not be used for another file.
-pub fn encrypt(id: Uuid, metadata: &[u8], data_key: &Key, key: &StorageKey) -> io::Result<Vec<u8>> {
+pub(crate) fn encrypt(
+    id: Uuid,
+    metadata: &[u8],
+    data_key: &Key,
+    key: &StorageKey,
+) -> io::Result<Vec<u8>> {
     let sealed_key = seal_data_key(data_key, key, &context(id))?;
     let mut metadata = Zeroizing::new(metadata.to_vec());
     // The content is encrypted with the same key, but its nonces are not random, so they are never
@@ -24,7 +29,7 @@ pub fn encrypt(id: Uuid, metadata: &[u8], data_key: &Key, key: &StorageKey) -> i
 }
 
 /// The metadata is erased from memory when it is dropped.
-pub fn decrypt(
+pub(crate) fn decrypt(
     id: Uuid,
     file: Vec<u8>,
     keys: &[StorageKey],
@@ -42,7 +47,11 @@ pub fn decrypt(
 
 /// Encrypts the data key with the first key, the others are only used to decrypt it. Returns the new
 /// content of the file, or `None` if the first key was already used.
-pub fn change_key(id: Uuid, mut file: Vec<u8>, keys: &[StorageKey]) -> io::Result<Option<Vec<u8>>> {
+pub(crate) fn change_key(
+    id: Uuid,
+    mut file: Vec<u8>,
+    keys: &[StorageKey],
+) -> io::Result<Option<Vec<u8>>> {
     let sealed_key = file
         .first_chunk_mut::<SEALED_KEY>()
         .ok_or_else(unreadable)?;

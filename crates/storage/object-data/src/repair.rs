@@ -13,13 +13,16 @@ use super::storage::Changes;
 
 const DELETING: &str = "deleting unused files";
 
-pub fn read_metadata(files: &EncryptedFiles, id: Uuid) -> io::Result<(StoredMetadata, FileKey)> {
+pub(crate) fn read_metadata(
+    files: &EncryptedFiles,
+    id: Uuid,
+) -> io::Result<(StoredMetadata, FileKey)> {
     let (metadata, key) = files.read_metadata(id)?;
     Ok((StoredMetadata::decode(&metadata)?, key))
 }
 
 /// A different secret must not be mistaken for a damaged index.
-pub fn check_secret(files: &EncryptedFiles, found: &FoundFiles) -> Result<(), BoxError> {
+pub(crate) fn check_secret(files: &EncryptedFiles, found: &FoundFiles) -> Result<(), BoxError> {
     if (found.metadata.iter()).any(|id| read_metadata(files, *id).is_ok()) {
         return Ok(());
     }
@@ -31,7 +34,7 @@ pub fn check_secret(files: &EncryptedFiles, found: &FoundFiles) -> Result<(), Bo
 }
 
 /// Adds objects that are missing in the index, and deletes files that are not needed.
-pub fn update_index(
+pub(crate) fn update_index(
     files: &EncryptedFiles,
     index: &ObjectIndex,
     mut entries: BTreeMap<String, IndexEntry>,

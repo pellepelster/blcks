@@ -3,7 +3,7 @@
 mod peer;
 mod protocol;
 mod raft;
-pub mod transport;
+pub(crate) mod transport;
 
-pub use self::peer::{Direction, Peer, PeerInfo, Peers};
-pub use self::protocol::{Hello, HelloError, RaftState, Request, Response, Versions};
+pub(crate) use self::peer::{Direction, Peer, PeerInfo, Peers};
+pub(crate) use self::protocol::{Hello, HelloError, RaftState, Request, Response, Versions};

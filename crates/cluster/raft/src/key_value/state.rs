@@ -11,7 +11,7 @@ use crate::payload::Payload;
 const SET: &str = "INSERT OR REPLACE INTO key_value (key, value) VALUES (?1, ?2)";
 
 #[derive(Serialize, Deserialize)]
-pub enum Command {
+pub(crate) enum Command {
     Set { key: String, value: String },
     Delete { key: String },
 }
@@ -32,7 +32,7 @@ struct Snapshot {
 }
 
 /// Applying the same change twice has no further effect. Raft can not continue after an error.
-pub fn apply(transaction: &Transaction, change: &Payload) -> Result<(), BoxError> {
+pub(crate) fn apply(transaction: &Transaction, change: &Payload) -> Result<(), BoxError> {
     match change.parse()? {
         Command::Set { key, value } => {
             transaction.prepare_cached(SET)?.execute((key, value))?;
@@ -47,7 +47,7 @@ pub fn apply(transaction: &Transaction, change: &Payload) -> Result<(), BoxError
 }
 
 /// All pairs, in the form that `restore` needs.
-pub fn snapshot(transaction: &Transaction) -> Result<Payload, BoxError> {
+pub(crate) fn snapshot(transaction: &Transaction) -> Result<Payload, BoxError> {
     let mut select = transaction.prepare_cached("SELECT key, value FROM key_value")?;
     let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Payload::new(&Snapshot {
@@ -57,7 +57,7 @@ pub fn snapshot(transaction: &Transaction) -> Result<Payload, BoxError> {
 }
 
 /// Replaces all pairs.
-pub fn restore(transaction: &Transaction, snapshot: &Payload) -> Result<(), BoxError> {
+pub(crate) fn restore(transaction: &Transaction, snapshot: &Payload) -> Result<(), BoxError> {
     let AnySnapshot { version } = snapshot.parse()?;
     if version != SNAPSHOT_VERSION {
         return Err(format!("the snapshot has the unknown version {version}").into());
@@ -71,7 +71,7 @@ pub fn restore(transaction: &Transaction, snapshot: &Payload) -> Result<(), BoxE
     Ok(())
 }
 
-pub fn get(connection: &Connection, key: &str) -> Result<Option<String>, BoxError> {
+pub(crate) fn get(connection: &Connection, key: &str) -> Result<Option<String>, BoxError> {
     let mut select = connection.prepare_cached("SELECT value FROM key_value WHERE key = ?1")?;
     Ok(select.query_row([key], |row| row.get(0)).optional()?)
 }

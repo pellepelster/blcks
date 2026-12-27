@@ -5,17 +5,17 @@ use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use blcks_core::storage::private_files::{create_file, remove_file, replace_file, sync_parent};
+use blcks_encryption::Key;
 use blcks_encryption::envelope::{
     SEALED_KEY, StorageKey, invalid_data, open_data_key, seal_data_key,
 };
-use blcks_encryption::key::Key;
 use blcks_module::BoxError;
 
 /// Prevents that the encrypted data key is used for something else.
 const CONTEXT: &[u8] = b"blcks-database1";
 
 /// All functions get the path of the database.
-pub fn path_of(database: &Path) -> PathBuf {
+pub(crate) fn path_of(database: &Path) -> PathBuf {
     database.with_extension("key")
 }
 
@@ -26,7 +26,7 @@ fn new_path_of(database: &Path) -> PathBuf {
 }
 
 /// Creates a random data key for a new database, or returns the one from the last attempt.
-pub fn create(path: &Path, keys: &[StorageKey]) -> Result<Key, BoxError> {
+pub(crate) fn create(path: &Path, keys: &[StorageKey]) -> Result<Key, BoxError> {
     let path = new_path_of(path);
     if path.try_exists()? {
         return Ok(read_file(&path, keys)?.0);
@@ -38,7 +38,7 @@ pub fn create(path: &Path, keys: &[StorageKey]) -> Result<Key, BoxError> {
 }
 
 /// Has to be called once the database exists. Has no further effect the second time.
-pub fn finish_creation(path: &Path) -> io::Result<()> {
+pub(crate) fn finish_creation(path: &Path) -> io::Result<()> {
     let (new, path) = (new_path_of(path), path_of(path));
     if path.try_exists()? {
         return Ok(());
@@ -50,13 +50,13 @@ pub fn finish_creation(path: &Path) -> io::Result<()> {
     }
 }
 
-pub fn remove(path: &Path) -> io::Result<()> {
+pub(crate) fn remove(path: &Path) -> io::Result<()> {
     remove_file(&path_of(path))?;
     remove_file(&new_path_of(path))
 }
 
 /// Returns the data key, and the index of the key it is encrypted with.
-pub fn read(path: &Path, keys: &[StorageKey]) -> io::Result<(Key, usize)> {
+pub(crate) fn read(path: &Path, keys: &[StorageKey]) -> io::Result<(Key, usize)> {
     read_file(&path_of(path), keys)
 }
 
@@ -76,7 +76,7 @@ fn read_file(path: &Path, keys: &[StorageKey]) -> io::Result<(Key, usize)> {
 /// Encrypts the data key with the first key, the others are only used to decrypt it. One of the keys
 /// works at any time, also if this is interrupted. Must not be called for the same database at the
 /// same time.
-pub fn change_key(path: &Path, keys: &[StorageKey]) -> io::Result<()> {
+pub(crate) fn change_key(path: &Path, keys: &[StorageKey]) -> io::Result<()> {
     let (data_key, used) = read(path, keys)?;
     let path = path_of(path);
     if used != 0 {

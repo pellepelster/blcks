@@ -11,8 +11,8 @@ use blcks_core::storage::private_files::{
     self, DeleteOnDrop, DirectoryLock, TEMPORARY, create_directory, remove_file, replace_file,
 };
 use blcks_core::storage::run_blocking;
+use blcks_encryption::Key;
 use blcks_encryption::envelope::StorageKey;
-use blcks_encryption::key::Key;
 use tokio::fs::File;
 use tokio::io::AsyncRead;
 use uuid::Uuid;
@@ -284,7 +284,7 @@ mod tests {
     use std::task::Poll;
     use std::time::Duration;
 
-    use blcks_encryption::secret::Secret;
+    use blcks_encryption::Secret;
     use tempfile::TempDir;
     use tokio::io::AsyncReadExt;
 

@@ -13,11 +13,11 @@ use serde_json::value::RawValue;
 pub struct Payload(Box<RawValue>);
 
 impl Payload {
-    pub fn new(content: &impl Serialize) -> Result<Self, BoxError> {
+    pub(crate) fn new(content: &impl Serialize) -> Result<Self, BoxError> {
         Ok(Self(serde_json::value::to_raw_value(content)?))
     }
 
-    pub fn parse<T: DeserializeOwned>(&self) -> Result<T, BoxError> {
+    pub(crate) fn parse<T: DeserializeOwned>(&self) -> Result<T, BoxError> {
         Ok(serde_json::from_str(self.0.get())?)
     }
 

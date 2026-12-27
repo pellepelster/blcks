@@ -12,7 +12,7 @@ use blcks_raft::Storage;
 
 /// Opens the state of the node. Fails if the rotation of the secret was interrupted, because then the
 /// files need different secrets.
-pub fn open_storage(
+pub(crate) fn open_storage(
     directory: &ControllerDataDirectory,
     key: &StorageKey,
 ) -> Result<Storage, BoxError> {
@@ -29,7 +29,7 @@ pub fn open_storage(
 }
 
 /// The node has to be stopped.
-pub async fn rotate_secret(
+pub(crate) async fn rotate_secret(
     directory: &ControllerDataDirectory,
     old: &StorageKey,
     new: &StorageKey,
@@ -71,7 +71,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use blcks_encryption::secret::Secret;
+    use blcks_encryption::Secret;
     use tempfile::TempDir;
     use uuid::Uuid;
 

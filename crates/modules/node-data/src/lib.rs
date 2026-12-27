@@ -15,7 +15,7 @@ use blcks_module::{BoxError, ControllerDataDirectory, Health, HealthStatus, Modu
 use serde::Serialize;
 use tokio::time::sleep;
 
-pub const ID: ModuleId = ModuleId::new("node-data");
+const ID: ModuleId = ModuleId::new("node-data");
 
 /// Not done for each check of the health, because it takes some time if there are many files.
 const COUNT_INTERVAL: Duration = Duration::from_secs(30);

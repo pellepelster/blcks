@@ -5,35 +5,34 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use blcks_authentication::{AuthenticationModule, Authenticator};
-use blcks_core::progress;
-use blcks_core::registry::Registry;
+use blcks_core::{Registry, show_progress};
+use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_encryption::secret::Secret;
 use blcks_module::{BoxError, ControllerDataDirectory, Module};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
-use blcks_module_cluster::{ClusterOptions, NoCluster, RaftClusterModule, storage};
+use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_http_api::ApiModule;
 use blcks_module_node_data::NodeDataModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
-use blcks_raft::model::Member;
-use blcks_raft::{Node, PreSharedKey};
+use blcks_raft::{Member, Node, PreSharedKey};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
+use crate::options::{ClusterOptions, NoCluster};
 use crate::rotation;
 
 /// The validated settings of a node.
-pub struct ControllerOptions {
-    pub controller_data_dir: PathBuf,
-    pub cluster: ClusterOptions,
+pub(crate) struct ControllerOptions {
+    pub(crate) controller_data_dir: PathBuf,
+    pub(crate) cluster: ClusterOptions,
     /// Address of the HTTP API, and the token that gives access to it
-    pub api: Option<(SocketAddr, Secret)>,
-    pub ui: bool,
+    pub(crate) api: Option<(SocketAddr, Secret)>,
+    pub(crate) ui: bool,
 }
 
 /// Can be used by several tasks at the same time, so that it can be stopped while it starts or runs.
-pub struct Controller {
+pub(crate) struct Controller {
     /// Taken when it is started.
     options: Mutex<Option<ControllerOptions>>,
     /// Kept until the process ends, so that no other one uses the same files.
@@ -43,7 +42,7 @@ pub struct Controller {
 }
 
 impl Controller {
-    pub fn new(options: ControllerOptions) -> Self {
+    pub(crate) fn new(options: ControllerOptions) -> Self {
         Self {
             options: Mutex::new(Some(options)),
             object_data: OnceLock::new(),
@@ -54,7 +53,7 @@ impl Controller {
 
     /// Opens the data directory, and starts all modules, only possible once. Fails with `NoCluster` if
     /// the node would have nothing to do. Ends early, and without an error, if it is stopped.
-    pub async fn start(&self) -> Result<(), BoxError> {
+    pub(crate) async fn start(&self) -> Result<(), BoxError> {
         let options = self.options.lock().unwrap().take();
         let ControllerOptions {
             controller_data_dir,
@@ -98,7 +97,7 @@ impl Controller {
 
         // Before the node can be reached, because this can take some time.
         let name = "local objects";
-        let started = progress::show(name, self.stopped(), |progress| object_data.start(progress));
+        let started = show_progress(name, self.stopped(), |progress| object_data.start(progress));
         let started = started.await;
         if *self.stopped.borrow() {
             return Ok(());
@@ -148,7 +147,7 @@ impl Controller {
     }
 
     /// The main loop. Runs the started modules until it is stopped, or until one of them ends.
-    pub async fn run(&self) -> Result<(), BoxError> {
+    pub(crate) async fn run(&self) -> Result<(), BoxError> {
         self.registry.lock().await.run(self.stopped()).await?;
         println!("stopping");
         Ok(())
@@ -156,7 +155,7 @@ impl Controller {
 
     /// Lets `start` and `run` end, also if they are only called later. Connections and files are
     /// closed when the process ends, so it can not be started again.
-    pub fn stop(&self) {
+    pub(crate) fn stop(&self) {
         self.stopped.send_replace(true);
     }
 
@@ -173,7 +172,7 @@ async fn bind(address: SocketAddr) -> Result<TcpListener, BoxError> {
 }
 
 /// Changes the secret of the data directory. The node has to be stopped.
-pub async fn rotate_secret(
+pub(crate) async fn rotate_secret(
     controller_data_dir: &Path,
     cluster_secret: Secret,
     new_cluster_secret: Secret,
@@ -186,7 +185,7 @@ pub async fn rotate_secret(
     // Only the keys are needed from now on.
     drop((cluster_secret, new_cluster_secret));
     let directory = ControllerDataDirectory::new(controller_data_dir);
-    progress::show("rotation", stop, |progress| {
+    show_progress("rotation", stop, |progress| {
         rotation::rotate_secret(&directory, &old, &new, progress)
     })
     .await

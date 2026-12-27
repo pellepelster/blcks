@@ -5,13 +5,14 @@ use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use blcks_core::registry::NodeHealth;
+use blcks_core::NodeHealth;
 use blcks_module::BoxError;
 use openraft::async_runtime::WatchReceiver;
 use openraft::errors::{ClientWriteError, RaftError};
 use openraft::raft::AppendError;
 use openraft::{Config, Raft, RaftMetrics, Snapshot};
 use rusqlite::Connection;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::timeout;
@@ -108,7 +109,7 @@ impl Node {
     }
 
     /// Also true for this node itself.
-    pub fn is_connected(&self, id: RaftId) -> bool {
+    pub(crate) fn is_connected(&self, id: RaftId) -> bool {
         self.id == id || self.peers.get(id).is_some()
     }
 
@@ -132,9 +133,15 @@ impl Node {
         self.storage.read(action).await
     }
 
-    /// Begins to store a snapshot of the key-value pairs. Usually this happens by itself.
+    /// Stores a snapshot of all key-value pairs that were applied. Usually this happens by itself.
     pub async fn create_snapshot(&self) -> Result<(), BoxError> {
-        Ok(self.raft.trigger().snapshot().await?)
+        let mut metrics = self.raft.metrics();
+        let applied = self.metrics().last_applied;
+        self.raft.trigger().snapshot().await?;
+        while self.metrics().snapshot < applied {
+            metrics.changed().await?;
+        }
+        Ok(())
     }
 
     /// Why Raft does not work anymore, e.g. because the storage failed.
@@ -157,7 +164,7 @@ impl Node {
     }
 
     /// The node ID that belongs to an ID used by Raft.
-    pub fn node_id_of(&self, id: RaftId) -> String {
+    pub(crate) fn node_id_of(&self, id: RaftId) -> String {
         let membership = self.metrics().membership_config;
         match membership.get_node(&id) {
             Some(member) => member.node_id.clone(),
@@ -168,8 +175,32 @@ impl Node {
         }
     }
 
-    pub fn metrics(&self) -> RaftMetrics<TypeConfig> {
+    pub(crate) fn metrics(&self) -> RaftMetrics<TypeConfig> {
         self.raft.metrics().borrow_watched().clone()
+    }
+
+    /// The cluster as this node sees it, without asking others.
+    pub fn status(&self) -> Value {
+        let metrics = self.metrics();
+        let membership = &metrics.membership_config;
+        let members: Vec<_> = membership
+            .nodes()
+            .map(|(id, member)| {
+                json!({
+                    "id": self.node_id_of(*id),
+                    "address": member.address,
+                    "voter": membership.voter_ids().any(|voter| voter == *id),
+                    "connected": self.is_connected(*id),
+                })
+            })
+            .collect();
+        json!({
+            "id": self.node_id(),
+            "leader": metrics.current_leader.map(|id| self.node_id_of(id)),
+            "term": metrics.current_term,
+            "last_applied": metrics.last_applied.map(|log_id| log_id.index()),
+            "members": members,
+        })
     }
 
     /// The state of this node as it sees it, without asking others.

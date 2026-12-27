@@ -16,18 +16,18 @@ use blcks_authentication::{Authenticator, LoginError, Permission, Principal};
 const MAX_LOGIN_SIZE: usize = 16 * 1024;
 
 /// Can not be created without the permission it needs.
-pub struct Endpoint<S> {
+pub(crate) struct Endpoint<S> {
     /// Only the tests need it, the handler already contains it.
     #[cfg(test)]
-    pub method: Method,
-    pub path: &'static str,
-    pub permission: Permission,
+    pub(crate) method: Method,
+    pub(crate) path: &'static str,
+    pub(crate) permission: Permission,
     handler: MethodRouter<S>,
 }
 
 impl<S: Clone + Send + Sync + 'static> Endpoint<S> {
     /// Panics if the method can not be used for endpoints.
-    pub fn new<T: 'static>(
+    pub(crate) fn new<T: 'static>(
         method: Method,
         path: &'static str,
         permission: Permission,
@@ -44,17 +44,17 @@ impl<S: Clone + Send + Sync + 'static> Endpoint<S> {
 }
 
 /// Can be used without a token, so it must only be used to log in (MODULE-7).
-pub struct LoginEndpoint<S> {
+pub(crate) struct LoginEndpoint<S> {
     /// Only the tests need it, the handler already contains it.
     #[cfg(test)]
-    pub method: Method,
-    pub path: &'static str,
+    pub(crate) method: Method,
+    pub(crate) path: &'static str,
     handler: MethodRouter<S>,
 }
 
 impl<S: Clone + Send + Sync + 'static> LoginEndpoint<S> {
     /// Panics if the method can not be used for endpoints.
-    pub fn new<T: 'static>(
+    pub(crate) fn new<T: 'static>(
         method: Method,
         path: &'static str,
         handler: impl Handler<T, S>,
@@ -78,7 +78,7 @@ fn handle<T: 'static, S: Clone + Send + Sync + 'static>(
 
 /// Everything else that this router answers needs an accepted token, also if there is no such
 /// endpoint.
-pub fn protect<S: Clone + Send + Sync + 'static>(
+pub(crate) fn protect<S: Clone + Send + Sync + 'static>(
     endpoints: Vec<Endpoint<S>>,
     login_endpoints: Vec<LoginEndpoint<S>>,
     authenticator: Arc<Authenticator>,
@@ -97,7 +97,7 @@ pub fn protect<S: Clone + Send + Sync + 'static>(
 }
 
 /// Does not authenticate requests, and rejects all that are not.
-pub fn check_permissions<S: Clone + Send + Sync + 'static>(
+pub(crate) fn check_permissions<S: Clone + Send + Sync + 'static>(
     endpoints: Vec<Endpoint<S>>,
 ) -> Router<S> {
     endpoints
@@ -137,7 +137,7 @@ async fn authorize(State(permission): State<Permission>, request: Request, next:
     }
 }
 
-pub fn unauthorized() -> Response {
+pub(crate) fn unauthorized() -> Response {
     let scheme = HeaderValue::from_static("Bearer");
     let headers = [(header::WWW_AUTHENTICATE, scheme)];
     (StatusCode::UNAUTHORIZED, headers).into_response()

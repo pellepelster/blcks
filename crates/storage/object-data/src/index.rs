@@ -20,16 +20,16 @@ use super::{ObjectKey, ObjectList, ObjectMetadata};
 const MIGRATIONS: &[Migration] = &[migration!("V1__create_objects")];
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
-pub struct IndexEntry {
+pub(crate) struct IndexEntry {
     /// The name of the files.
-    pub id: Uuid,
-    pub size: u64,
-    pub last_modified: SystemTime,
-    pub version: u64,
+    pub(crate) id: Uuid,
+    pub(crate) size: u64,
+    pub(crate) last_modified: SystemTime,
+    pub(crate) version: u64,
 }
 
 impl IndexEntry {
-    pub fn new(id: Uuid, metadata: &StoredMetadata) -> Self {
+    pub(crate) fn new(id: Uuid, metadata: &StoredMetadata) -> Self {
         Self {
             id,
             size: metadata.size,
@@ -38,7 +38,7 @@ impl IndexEntry {
         }
     }
 
-    pub fn metadata(&self, key: ObjectKey) -> ObjectMetadata {
+    pub(crate) fn metadata(&self, key: ObjectKey) -> ObjectMetadata {
         ObjectMetadata {
             key,
             size: self.size,
@@ -47,21 +47,21 @@ impl IndexEntry {
     }
 }
 
-pub struct ObjectIndex(EncryptedDatabase);
+pub(crate) struct ObjectIndex(EncryptedDatabase);
 
 impl ObjectIndex {
     /// Opens the index, or creates an empty one.
-    pub fn open(path: &Path, storage_keys: &[StorageKey]) -> Result<Self, BoxError> {
+    pub(crate) fn open(path: &Path, storage_keys: &[StorageKey]) -> Result<Self, BoxError> {
         let database = EncryptedDatabase::open(path, storage_keys, MIGRATIONS)?;
         Ok(Self(database))
     }
 
     /// Uses the first storage key from now on, the others are only used to decrypt the data key.
-    pub fn change_storage_key(&self, storage_keys: &[StorageKey]) -> Result<(), BoxError> {
+    pub(crate) fn change_storage_key(&self, storage_keys: &[StorageKey]) -> Result<(), BoxError> {
         Ok(self.0.change_key(storage_keys)?)
     }
 
-    pub fn all(&self) -> Result<BTreeMap<String, IndexEntry>, BoxError> {
+    pub(crate) fn all(&self) -> Result<BTreeMap<String, IndexEntry>, BoxError> {
         self.0.read(|connection| {
             let mut select = connection.prepare_cached("SELECT key, entry FROM objects")?;
             let mut rows = select.query([])?;
@@ -73,7 +73,7 @@ impl ObjectIndex {
         })
     }
 
-    pub fn get(&self, key: &ObjectKey) -> Result<Option<IndexEntry>, BoxError> {
+    pub(crate) fn get(&self, key: &ObjectKey) -> Result<Option<IndexEntry>, BoxError> {
         self.0.read(|connection| {
             let mut select =
                 connection.prepare_cached("SELECT entry FROM objects WHERE key = ?1")?;
@@ -86,7 +86,7 @@ impl ObjectIndex {
     }
 
     /// Applies all changes at once, `None` removes an entry.
-    pub fn change<'a>(
+    pub(crate) fn change<'a>(
         &self,
         changes: impl IntoIterator<Item = (&'a str, Option<IndexEntry>)>,
     ) -> Result<(), BoxError> {
@@ -104,7 +104,7 @@ impl ObjectIndex {
         })
     }
 
-    pub fn list(
+    pub(crate) fn list(
         &self,
         prefix: &str,
         start_after: Option<&ObjectKey>,
@@ -155,7 +155,7 @@ fn decode(entry: &[u8]) -> Result<IndexEntry, BoxError> {
 
 #[cfg(test)]
 mod tests {
-    use blcks_encryption::secret::Secret;
+    use blcks_encryption::Secret;
     use tempfile::TempDir;
 
     use super::*;

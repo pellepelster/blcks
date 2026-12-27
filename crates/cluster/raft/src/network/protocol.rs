@@ -15,13 +15,13 @@ use crate::status::StatusEntry;
 /// The versions of the messages between nodes that a node supports. A new one is needed whenever other
 /// nodes would not understand a message, or would apply a change in another way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Versions {
+pub(crate) struct Versions {
     min: u32,
     max: u32,
 }
 
 impl Versions {
-    pub const SUPPORTED: Self = Self { min: 1, max: 1 };
+    pub(crate) const SUPPORTED: Self = Self { min: 1, max: 1 };
 
     fn have_common(self, other: Self) -> bool {
         self.min.max(other.min) <= self.max.min(other.max)
@@ -43,7 +43,7 @@ struct AnyHello {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum HelloError {
+pub(crate) enum HelloError {
     #[error("invalid greeting")]
     Invalid,
     #[error(
@@ -56,16 +56,16 @@ pub enum HelloError {
 
 /// First message in both directions.
 #[derive(Serialize, Deserialize)]
-pub struct Hello {
-    pub versions: Versions,
-    pub raft_id: RaftId,
-    pub node_id: String,
+pub(crate) struct Hello {
+    pub(crate) versions: Versions,
+    pub(crate) raft_id: RaftId,
+    pub(crate) node_id: String,
     /// Not known yet by nodes that never joined a cluster.
-    pub cluster_id: Option<Uuid>,
+    pub(crate) cluster_id: Option<Uuid>,
 }
 
 impl Hello {
-    pub fn parse(message: &[u8]) -> Result<Self, HelloError> {
+    pub(crate) fn parse(message: &[u8]) -> Result<Self, HelloError> {
         let any: AnyHello = serde_json::from_slice(message).map_err(|_| HelloError::Invalid)?;
         if !Versions::SUPPORTED.have_common(any.versions) {
             return Err(HelloError::IncompatibleVersion(any.versions));
@@ -75,14 +75,14 @@ impl Hello {
 }
 
 #[derive(Serialize, Deserialize)]
-pub enum Message {
+pub(crate) enum Message {
     Request { id: u64, request: Request },
     Response { id: u64, response: Response },
     Heartbeat,
 }
 
 #[derive(Serialize, Deserialize)]
-pub enum Request {
+pub(crate) enum Request {
     Append(AppendEntriesRequest<TypeConfig>),
     Vote(VoteRequest<TypeConfig>),
     PreVote(VoteRequest<TypeConfig>),
@@ -106,7 +106,7 @@ pub enum Request {
 }
 
 #[derive(Serialize, Deserialize)]
-pub enum Response {
+pub(crate) enum Response {
     Appended(Option<LogIdOf<TypeConfig>>),
     AppendConflict(LogIdOf<TypeConfig>),
     HigherVote(VoteOf<TypeConfig>),
@@ -134,14 +134,14 @@ pub enum Response {
 
 /// The state of a single node, as reported by itself.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct RaftState {
-    pub role: String,
-    pub term: u64,
-    pub leader: Option<RaftId>,
-    pub last_log_index: Option<u64>,
-    pub last_applied: Option<u64>,
+pub(crate) struct RaftState {
+    pub(crate) role: String,
+    pub(crate) term: u64,
+    pub(crate) leader: Option<RaftId>,
+    pub(crate) last_log_index: Option<u64>,
+    pub(crate) last_applied: Option<u64>,
     /// Connections that were lost silently are listed for up to 15 seconds.
-    pub connected_to: BTreeSet<RaftId>,
+    pub(crate) connected_to: BTreeSet<RaftId>,
 }
 
 #[cfg(test)]

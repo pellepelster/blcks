@@ -38,7 +38,7 @@ macro_rules! migration {
 
 /// Applies the missing migrations to an existing database. In case of an error, the transaction must
 /// not be committed.
-pub fn update(transaction: &Transaction, migrations: &[Migration]) -> Result<(), BoxError> {
+pub(crate) fn update(transaction: &Transaction, migrations: &[Migration]) -> Result<(), BoxError> {
     // Refinery would treat it as a new database.
     if !transaction.table_exists(None, HISTORY)? {
         return Err(incompatible());
@@ -47,7 +47,7 @@ pub fn update(transaction: &Transaction, migrations: &[Migration]) -> Result<(),
 }
 
 /// Applies the missing migrations, which are all of them if the database is new.
-pub fn apply(transaction: &Transaction, migrations: &[Migration]) -> Result<(), BoxError> {
+pub(crate) fn apply(transaction: &Transaction, migrations: &[Migration]) -> Result<(), BoxError> {
     let steps = migrations.iter().map(|m| Step::unapplied(m.name, m.sql));
     let steps: Vec<_> = steps.collect::<Result<_, _>>()?;
     let mut runner = Runner::new(&steps).set_grouped(true);

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
+use blcks_core::{HealthReport, ModuleHealth, NodeHealth};
 use blcks_module::HealthStatus;
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
@@ -23,19 +23,19 @@ const STATUS_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// What a node knows about the health of a node, as it is sent to others.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct StatusEntry {
-    pub id: RaftId,
-    pub report: HealthReport,
+pub(crate) struct StatusEntry {
+    pub(crate) id: RaftId,
+    pub(crate) report: HealthReport,
     /// Not a time of day, because the clocks of two nodes can differ.
-    pub age_ms: u64,
+    pub(crate) age_ms: u64,
     /// Why there is no newer report.
-    pub error: Option<String>,
+    pub(crate) error: Option<String>,
 }
 
 /// The last known health of a node.
 #[derive(Debug, Serialize)]
 pub struct NodeStatus {
-    pub id: String,
+    pub(crate) id: String,
     /// Whether it is the node that tells this.
     #[serde(rename = "self")]
     pub is_self: bool,
@@ -45,7 +45,7 @@ pub struct NodeStatus {
     pub modules: BTreeMap<String, ModuleHealth>,
     pub age_seconds: Option<u64>,
     /// The node that passed on the report, if it did not come directly.
-    pub via: Option<String>,
+    pub(crate) via: Option<String>,
     /// Why there is no newer report.
     pub error: Option<String>,
 }

@@ -30,10 +30,6 @@ pub struct Registry {
 }
 
 impl Registry {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// Prepares a module, and prints its progress if it takes some time. It is stopped when `stop`
     /// ends. Its ongoing work begins with `run`. The module is only kept if it could be started.
     pub async fn start<M: Module>(
@@ -108,7 +104,7 @@ pub struct HealthReport {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ModuleHealth {
-    pub name: String,
+    pub(crate) name: String,
     #[serde(flatten)]
     pub health: Health,
 }
@@ -242,7 +238,7 @@ mod tests {
 
     async fn started(modules: &[(&'static str, Behavior)]) -> (Registry, Events) {
         let events = Events::default();
-        let mut registry = Registry::new();
+        let mut registry = Registry::default();
         for (name, behavior) in modules.iter().copied() {
             let events = events.clone();
             let module = TestModule {
@@ -323,7 +319,7 @@ mod tests {
             (FailsToStart, "could not start a: broken"),
             (WaitsForStop, "could not start a: it was stopped"),
         ] {
-            let mut registry = Registry::new();
+            let mut registry = Registry::default();
             let events = Events::default();
             let module = TestModule {
                 name: "a",
@@ -384,7 +380,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_health_does_not_keep_modules() {
-        let mut registry = Registry::new();
+        let mut registry = Registry::default();
         // Taken before the module is started, like the API does.
         let health = registry.health();
         let module = TestModule {

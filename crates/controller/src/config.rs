@@ -18,24 +18,24 @@ const MAX_SIZE: usize = 64 * 1024;
 /// Everything is optional here, because parameters can replace it.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Config {
-    pub cluster_secret: Option<Zeroizing<String>>,
-    pub new_cluster_secret: Option<Zeroizing<String>>,
-    pub admin_token: Option<Zeroizing<String>>,
-    pub controller_id: Option<String>,
-    pub controller_data_dir: Option<PathBuf>,
-    pub cluster_listen: Option<String>,
-    pub cluster_advertise_address: Option<String>,
+pub(crate) struct Config {
+    pub(crate) cluster_secret: Option<Zeroizing<String>>,
+    pub(crate) new_cluster_secret: Option<Zeroizing<String>>,
+    pub(crate) admin_token: Option<Zeroizing<String>>,
+    pub(crate) controller_id: Option<String>,
+    pub(crate) controller_data_dir: Option<PathBuf>,
+    pub(crate) cluster_listen: Option<String>,
+    pub(crate) cluster_advertise_address: Option<String>,
     #[serde(default)]
-    pub cluster_peers: Vec<String>,
-    pub api: Option<String>,
+    pub(crate) cluster_peers: Vec<String>,
+    pub(crate) api: Option<String>,
     #[serde(default)]
-    pub ui: bool,
+    pub(crate) ui: bool,
 }
 
 /// The messages never contain anything from the file.
 #[derive(Debug, thiserror::Error)]
-pub enum ConfigError {
+pub(crate) enum ConfigError {
     #[error("{0}")]
     Io(#[from] io::Error),
     #[error("other users can access it, use e.g. `chmod 600`")]
@@ -57,7 +57,7 @@ pub enum ConfigError {
 }
 
 /// An open config file that was not read yet.
-pub struct ConfigFile {
+pub(crate) struct ConfigFile {
     file: File,
     /// Without symbolic links, `None` if it is not a regular file, e.g. a pipe.
     path: Option<PathBuf>,
@@ -65,7 +65,7 @@ pub struct ConfigFile {
 
 impl ConfigFile {
     /// Uses the standard input if the path is `-`.
-    pub fn open(path: &Path) -> Result<Self, ConfigError> {
+    pub(crate) fn open(path: &Path) -> Result<Self, ConfigError> {
         if path == Path::new("-") {
             // Without the buffer of the standard library, which can not be erased.
             let file = io::stdin().as_fd().try_clone_to_owned()?.into();
@@ -87,7 +87,7 @@ impl ConfigFile {
         })
     }
 
-    pub fn read(&mut self) -> Result<Config, ConfigError> {
+    pub(crate) fn read(&mut self) -> Result<Config, ConfigError> {
         // Has its final size, because growing it would leave copies behind.
         let mut content = Zeroizing::new(vec![0; MAX_SIZE + 1]);
         let mut length = 0;
@@ -105,7 +105,7 @@ impl ConfigFile {
         parse(str::from_utf8(&content[..length]).map_err(|_| ConfigError::NotUtf8)?)
     }
 
-    pub fn check_not_in(&self, data_dir: &Path) -> Result<(), ConfigError> {
+    pub(crate) fn check_not_in(&self, data_dir: &Path) -> Result<(), ConfigError> {
         let Some(path) = &self.path else {
             return Ok(());
         };

@@ -5,5 +5,8 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 pub mod envelope;
-pub mod key;
-pub mod secret;
+mod key;
+mod secret;
+
+pub use self::key::{KEY, Key};
+pub use self::secret::{Secret, WeakSecret};

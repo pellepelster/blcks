@@ -8,9 +8,11 @@ async-trait.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
 blcks-raft.workspace = true
-thiserror.workspace = true
 tokio = { workspace = true, features = ["net"] }
 
 [dev-dependencies]
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

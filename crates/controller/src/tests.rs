@@ -4,14 +4,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use blcks_core::registry::NodeHealth;
+use blcks_core::NodeHealth;
+use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_encryption::secret::Secret;
 use blcks_module::{ControllerDataDirectory, Module, Progress};
 use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_object_data::{FilesystemObjectStorage, ObjectStorage};
-use blcks_raft::model::Member;
-use blcks_raft::{KeyValueStore, Node, PreSharedKey};
+use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
@@ -133,10 +132,6 @@ async fn data_1_workload() {
     })
     .await;
     node.create_snapshot().await.unwrap();
-    eventually("there is a snapshot", async || {
-        node.metrics().snapshot.is_some()
-    })
-    .await;
     drop((store, node));
     runtime.shutdown_background();
 
