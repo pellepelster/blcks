@@ -7,9 +7,9 @@ use openraft::raft::{AppendEntriesRequest, SnapshotResponse, VoteRequest, VoteRe
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::Payload;
 use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
 use crate::status::StatusEntry;
+use crate::{Outcome, Payload};
 
 /// First message in both directions.
 #[derive(Serialize, Deserialize)]
@@ -67,7 +67,7 @@ pub enum Response {
     NotLeader {
         members: Vec<PeerAddress>,
     },
-    Written,
+    Written(Outcome),
     /// The sender has to find out who the leader is, and send the change again.
     NoLeader,
     /// The change may or may not be applied later.

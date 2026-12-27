@@ -15,14 +15,25 @@ pub trait ReplicatedState: Send + Sync + 'static {
     /// Creates the tables of a new database. The names `log` and `meta` are already in use.
     fn schema(&self) -> &'static str;
 
-    /// Applying the same change twice must have no further effect.
-    fn apply(&self, transaction: &Transaction, change: &Payload) -> Result<(), BoxError>;
+    /// Applying the same change twice must have no further effect. If there is no space for it, it must
+    /// change nothing.
+    fn apply(&self, transaction: &Transaction, change: &Payload) -> Result<Outcome, BoxError>;
 
     /// All data, in the form that `restore` needs.
     fn snapshot(&self, transaction: &Transaction) -> Result<Payload, BoxError>;
 
     /// Replaces all data.
     fn restore(&self, transaction: &Transaction, snapshot: &Payload) -> Result<(), BoxError>;
+}
+
+/// What became of a change. The same on all nodes, because they apply it to the same data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Outcome {
+    Applied,
+    /// The data would have become larger than this limit, in bytes.
+    Full {
+        limit: u64,
+    },
 }
 
 /// A change or a snapshot. It is JSON, but only the replicated state knows its content.

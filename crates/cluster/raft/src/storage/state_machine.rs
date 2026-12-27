@@ -11,8 +11,8 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use super::{LAST_APPLIED, LAST_MEMBERSHIP, SNAPSHOT, Storage, get_meta, set_meta};
-use crate::Payload;
 use crate::model::TypeConfig;
+use crate::{Outcome, Payload};
 
 #[derive(Serialize, Deserialize)]
 struct StoredSnapshot {
@@ -76,28 +76,36 @@ impl RaftStateMachine<TypeConfig> for Storage {
         let entries: Vec<_> = entries.try_collect().await?;
         let (entries, responders): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
         let state = self.state.clone();
-        self.write(move |transaction| {
-            for entry in &entries {
-                match &entry.payload {
-                    EntryPayload::Blank => {}
-                    EntryPayload::Normal(change) => state.apply(transaction, change)?,
-                    EntryPayload::Membership(membership) => {
-                        let membership =
-                            StoredMembership::new(Some(entry.log_id), membership.clone());
-                        set_meta(transaction, LAST_MEMBERSHIP, &membership)?;
+        let outcomes = self
+            .write(move |transaction| {
+                let mut outcomes = Vec::with_capacity(entries.len());
+                for entry in &entries {
+                    let mut outcome = Outcome::Applied;
+                    match &entry.payload {
+                        EntryPayload::Blank => {}
+                        EntryPayload::Normal(change) => {
+                            outcome = state.apply(transaction, change)?
+                        }
+                        EntryPayload::Membership(membership) => {
+                            let membership =
+                                StoredMembership::new(Some(entry.log_id), membership.clone());
+                            set_meta(transaction, LAST_MEMBERSHIP, &membership)?;
+                        }
                     }
+                    outcomes.push(outcome);
                 }
-            }
-            if let Some(entry) = entries.last() {
-                set_meta(transaction, LAST_APPLIED, &entry.log_id)?;
-            }
-            Ok(())
-        })
-        .await?;
+                if let Some(entry) = entries.last() {
+                    set_meta(transaction, LAST_APPLIED, &entry.log_id)?;
+                }
+                Ok(outcomes)
+            })
+            .await?;
 
         // Only confirmed once the changes are on disk.
-        for responder in responders.into_iter().flatten() {
-            responder.send(());
+        for (responder, outcome) in responders.into_iter().zip(outcomes) {
+            if let Some(responder) = responder {
+                responder.send(outcome);
+            }
         }
         Ok(())
     }
