@@ -215,7 +215,6 @@ fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiError> {
             let status = match error {
                 WriteError::NoLeader => StatusCode::SERVICE_UNAVAILABLE,
                 WriteError::Unconfirmed => StatusCode::GATEWAY_TIMEOUT,
-                WriteError::Full { .. } => StatusCode::INSUFFICIENT_STORAGE,
                 WriteError::Failed(_) => StatusCode::INTERNAL_SERVER_ERROR,
             };
             Err((status, error.to_string()))

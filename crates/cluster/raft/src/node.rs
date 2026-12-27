@@ -17,12 +17,12 @@ use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::timeout;
 use uuid::Uuid;
 
+use crate::Payload;
 use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
 use crate::network::transport::PreSharedKey;
 use crate::network::{Peers, RaftState, Request, Response};
 use crate::status::{self, StatusService};
 use crate::storage::Storage;
-use crate::{Outcome, Payload};
 
 pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(30);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -33,8 +33,6 @@ pub enum WriteError {
     NoLeader,
     #[error("no majority confirmed the change, it may or may not be applied later")]
     Unconfirmed,
-    #[error("the replicated data would get larger than {limit} bytes")]
-    Full { limit: u64 },
     #[error("{0}")]
     Failed(String),
 }
@@ -187,12 +185,11 @@ impl Node {
         }
     }
 
-    /// Applies a change on all nodes, returns once a majority has stored it. If there is no space for it,
-    /// nothing is changed.
+    /// Applies a change on all nodes, returns once a majority has stored it.
     pub async fn write(&self, change: Payload) -> Result<(), WriteError> {
         let write = async {
             let leader = match self.raft.client_write(change.clone()).await {
-                Ok(response) => return written(response.data),
+                Ok(_) => return Ok(()),
                 Err(RaftError::APIError(ClientWriteError::ForwardToLeader(forward))) => {
                     forward.leader_id
                 }
@@ -202,7 +199,7 @@ impl Node {
                 .and_then(|id| self.peers.get(id))
                 .ok_or(WriteError::NoLeader)?;
             match leader.request(Request::Write(change)).await {
-                Ok(Response::Written(outcome)) => written(outcome),
+                Ok(Response::Written) => Ok(()),
                 Ok(Response::NoLeader) => Err(WriteError::NoLeader),
                 Ok(Response::Unconfirmed) => Err(WriteError::Unconfirmed),
                 Ok(Response::Error(error)) => Err(WriteError::Failed(error)),
@@ -241,10 +238,10 @@ impl Node {
                 Request::Write(change) => {
                     let result = self.raft.client_write(change).await;
                     match result.map_err(write_error) {
-                        Ok(response) => Response::Written(response.data),
+                        Ok(_) => Response::Written,
                         Err(WriteError::NoLeader) => Response::NoLeader,
                         Err(WriteError::Unconfirmed) => Response::Unconfirmed,
-                        Err(error) => Response::Error(error.to_string()),
+                        Err(WriteError::Failed(error)) => Response::Error(error),
                     }
                 }
                 Request::Health => Response::Health(self.raft_state()),
@@ -253,13 +250,6 @@ impl Node {
         }
         .await;
         result.unwrap_or_else(|error| Response::Error(error.to_string()))
-    }
-}
-
-fn written(outcome: Outcome) -> Result<(), WriteError> {
-    match outcome {
-        Outcome::Applied => Ok(()),
-        Outcome::Full { limit } => Err(WriteError::Full { limit }),
     }
 }
 

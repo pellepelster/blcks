@@ -412,37 +412,6 @@ async fn the_only_voter_keeps_its_vote_without_an_address() {
 }
 
 #[tokio::test]
-async fn all_nodes_tell_that_there_is_no_space_for_a_change() {
-    let dirs = [(); 2].map(|()| TempDir::new().unwrap());
-    let first = start(dirs[0].path(), DEFAULTS).await;
-    let options = Options {
-        peers: &[&first.address],
-        ..DEFAULTS
-    };
-    let mut second = start(dirs[1].path(), options).await;
-    joined(&mut second).await;
-    write(&first, "a", "1").await;
-    let too_large = test_state::change("a", test_state::TOO_LARGE);
-    for node in [&first, &second] {
-        eventually("it is rejected", async || {
-            match node.node.write(too_large.clone()).await {
-                Err(WriteError::Full { limit }) => limit == 1,
-                // The leader can change when a node gets a vote.
-                Err(WriteError::NoLeader | WriteError::Unconfirmed) => false,
-                other => panic!("{other:?}"),
-            }
-        })
-        .await;
-    }
-    // Raft continues, and nothing was changed.
-    write(&second, "b", "2").await;
-    for node in [&first, &second] {
-        wait_for(node, "b", "2").await;
-        wait_for(node, "a", "1").await;
-    }
-}
-
-#[tokio::test]
 async fn only_the_leader_accepts_changes() {
     let dirs = [(); 2].map(|()| TempDir::new().unwrap());
     let first = start(dirs[0].path(), DEFAULTS).await;

@@ -6,10 +6,7 @@ use std::io;
 use blcks_module::BoxError;
 use rusqlite::{OptionalExtension, Transaction};
 
-use crate::{Node, Outcome, Payload, ReplicatedState};
-
-/// There is never space for this value.
-pub const TOO_LARGE: &str = "too large";
+use crate::{Node, Payload, ReplicatedState};
 
 pub struct TestState;
 
@@ -39,13 +36,9 @@ impl ReplicatedState for TestState {
         "CREATE TABLE test (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;"
     }
 
-    fn apply(&self, transaction: &Transaction, change: &Payload) -> Result<Outcome, BoxError> {
+    fn apply(&self, transaction: &Transaction, change: &Payload) -> Result<(), BoxError> {
         let (key, value): (String, String) = change.parse()?;
-        if value == TOO_LARGE {
-            return Ok(Outcome::Full { limit: 1 });
-        }
-        set(transaction, &key, &value)?;
-        Ok(Outcome::Applied)
+        set(transaction, &key, &value)
     }
 
     fn snapshot(&self, transaction: &Transaction) -> Result<Payload, BoxError> {

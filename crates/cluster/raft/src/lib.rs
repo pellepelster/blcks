@@ -20,6 +20,6 @@ mod tests;
 
 pub use self::network::transport::PreSharedKey;
 pub use self::node::{Node, WriteError};
-pub use self::state::{Outcome, Payload, ReplicatedState};
+pub use self::state::{Payload, ReplicatedState};
 pub use self::status::NodeStatus;
 pub use self::storage::Storage;

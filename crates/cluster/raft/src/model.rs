@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Outcome, Payload};
+use crate::Payload;
 
 /// Identifies a node within Raft. Random and never shown, because it has to stay unique even if two
 /// nodes are started with the same node ID.
@@ -15,7 +15,7 @@ pub type RaftId = u64;
 openraft::declare_raft_types!(
     pub TypeConfig:
         D = Payload,
-        R = Outcome,
+        R = (),
         NodeId = RaftId,
         Node = Member,
 );

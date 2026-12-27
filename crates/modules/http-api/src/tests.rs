@@ -317,10 +317,6 @@ fn tells_why_a_change_was_not_confirmed() {
         (WriteError::NoLeader, StatusCode::SERVICE_UNAVAILABLE),
         (WriteError::Unconfirmed, StatusCode::GATEWAY_TIMEOUT),
         (
-            WriteError::Full { limit: 1 },
-            StatusCode::INSUFFICIENT_STORAGE,
-        ),
-        (
             WriteError::Failed("reason".to_string()),
             StatusCode::INTERNAL_SERVER_ERROR,
         ),

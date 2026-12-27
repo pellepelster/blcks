@@ -15,11 +15,11 @@ Problems of blcks that are known and not solved. Delete an entry when its proble
 
 - **Problem:** A node sends a snapshot as one JSON message. The other node must receive and store it in less than 60
   seconds. If it does not, the transfer starts again from the beginning. The snapshot must also fit into memory, and
-  the database is blocked while a node makes the snapshot. All keys and values together have a limit of
-  32 MiB, but as JSON they can use up to six times as much.
-- **Effect:** With a slow connection, a node that needs a snapshot possibly never gets the current data.
+  the database is blocked while a node makes the snapshot. The size of the replicated data has no limit.
+- **Effect:** With much data or a slow connection, a node that needs a snapshot possibly never gets the current data.
   This was found in the code and was not reproduced.
-- **Possible solution:** Send the snapshot in parts and continue an interrupted transfer.
+- **Possible solution:** Send the snapshot in parts and continue an interrupted transfer, or limit the size of the
+  replicated data.
 
 ## A wrong secret at the first start stays in use
 
