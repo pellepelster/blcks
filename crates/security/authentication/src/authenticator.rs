@@ -4,10 +4,10 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use blcks_module::module_key;
+use blcks_module::{BoxError, module_key, module_path};
 use serde::Serialize;
 
-use crate::module::{AuthenticationModule, LoginAnswer, LoginError, LoginStep};
+use crate::module::{AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginStep};
 use crate::principal::Principal;
 use crate::token::Token;
 
@@ -19,7 +19,9 @@ const WINDOW: Duration = Duration::from_secs(60);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct LoginInfo {
     /// The key of the module, see [`module_key`].
-    pub(crate) id: String,
+    pub id: String,
+    /// Where the API offers it, below the version, see [`module_path`].
+    pub(crate) path: String,
     /// Shown to those who can choose between several ways to log in.
     pub(crate) name: &'static str,
 }
@@ -45,17 +47,23 @@ pub struct Authenticator(Vec<Login>);
 
 impl Authenticator {
     /// The modules are offered in this order. Without one, nothing is accepted. The registry already
-    /// checks that their keys are different (MODULE-2).
-    pub fn new(modules: Vec<Arc<dyn AuthenticationModule>>) -> Self {
+    /// checks that their keys are different (MODULE-2). Fails if one has not the group
+    /// [`LOGIN`] (MODULE-11).
+    pub fn new(modules: Vec<Arc<dyn AuthenticationModule>>) -> Result<Self, BoxError> {
+        if let Some(module) = modules.iter().find(|module| module.group() != Some(LOGIN)) {
+            let key = module_key(&**module);
+            return Err(format!("the module {key} needs the group {LOGIN}").into());
+        }
         let logins = modules.into_iter().map(|module| Login {
             info: LoginInfo {
                 id: module_key(&*module),
+                path: module_path(&*module),
                 name: module.name(),
             },
             module,
             failures: Failures::default(),
         });
-        Self(logins.collect())
+        Ok(Self(logins.collect()))
     }
 
     pub fn list(&self) -> Vec<LoginInfo> {
@@ -132,7 +140,7 @@ impl Failures {
 #[cfg(test)]
 mod tests {
     use async_trait::async_trait;
-    use blcks_module::{Health, HealthStatus, Module, ModuleType};
+    use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
     use serde_json::json;
 
     use super::*;
@@ -146,6 +154,10 @@ mod tests {
     impl Module for TestModule {
         fn module_type(&self) -> ModuleType {
             ModuleType::new(self.0)
+        }
+
+        fn group(&self) -> Option<ModuleGroup> {
+            (self.0 != "no-group").then_some(LOGIN)
         }
 
         fn name(&self) -> &'static str {
@@ -190,7 +202,7 @@ mod tests {
     }
 
     fn authenticator() -> Authenticator {
-        Authenticator::new(vec![Arc::new(TestModule("a")), Arc::new(TestModule("b"))])
+        Authenticator::new(vec![Arc::new(TestModule("a")), Arc::new(TestModule("b"))]).unwrap()
     }
 
     const REJECTED: LoginFailure = LoginFailure::Failed(LoginError::Rejected);
@@ -210,7 +222,10 @@ mod tests {
     async fn each_module_accepts_its_own_tokens() {
         let authenticator = authenticator();
         let list = serde_json::to_value(authenticator.list()).unwrap();
-        let expected = json!([{ "id": "a", "name": "test" }, { "id": "b", "name": "test" }]);
+        let expected = json!([
+            { "id": "a", "path": "login/a", "name": "test" },
+            { "id": "b", "path": "login/b", "name": "test" },
+        ]);
         assert_eq!(list, expected);
         let step = serde_json::to_value(authenticator.begin_login("a").await.unwrap()).unwrap();
         let fields = json!([{ "name": "password", "label": "Password", "secret": true }]);
@@ -236,8 +251,19 @@ mod tests {
                 Err(error)
             );
         }
-        let nothing = Authenticator::new(Vec::new()).authenticate(b"").await;
+        let nothing = Authenticator::new(Vec::new())
+            .unwrap()
+            .authenticate(b"")
+            .await;
         assert_eq!(nothing, Err(LoginError::Rejected));
+    }
+
+    #[test]
+    fn module_11_all_logins_have_the_same_group() {
+        let modules: Vec<Arc<dyn AuthenticationModule>> =
+            vec![Arc::new(TestModule("a")), Arc::new(TestModule("no-group"))];
+        let error = Authenticator::new(modules).err().unwrap().to_string();
+        assert_eq!(error, "the module no-group needs the group login");
     }
 
     #[tokio::test]

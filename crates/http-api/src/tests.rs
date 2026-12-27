@@ -1,5 +1,6 @@
 //! Checks the protection of all endpoints, also of those that are added later.
 
+use std::future::pending;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -10,9 +11,12 @@ use axum::response::Response;
 use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginStep, Principal, Role, Token,
 };
+use blcks_core::Registry;
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::{ControllerDataDirectory, Health, HealthStatus, Module, ModuleType};
+use blcks_module::{
+    ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType,
+};
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
 use serde_json::{Value, json};
@@ -23,7 +27,30 @@ use super::*;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
-async fn api(directory: &TempDir, with_ui: bool) -> Arc<Api> {
+const LOGIN: Option<ModuleGroup> = Some(blcks_authentication::LOGIN);
+
+/// Accepts only one token, which is also its password.
+#[derive(Clone, Copy)]
+struct TestModule {
+    module_type: &'static str,
+    id: &'static str,
+    group: Option<ModuleGroup>,
+    token: &'static str,
+}
+
+const TEST: TestModule = TestModule {
+    module_type: "test",
+    id: "default",
+    group: LOGIN,
+    token: TOKEN,
+};
+
+/// The health only works as long as the registry exists.
+async fn api_with(
+    directory: &TempDir,
+    with_ui: bool,
+    modules: &[TestModule],
+) -> Result<(Api, Registry), BoxError> {
     let secret = Secret::new("fedcba9876543210".repeat(2)).unwrap();
     let directory = ControllerDataDirectory::new(directory.path());
     let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
@@ -31,23 +58,51 @@ async fn api(directory: &TempDir, with_ui: bool) -> Arc<Api> {
         node_id: "node".to_string(),
         address: None,
     };
-    let (key, health) = (PreSharedKey::derive(&secret), NodeHealth::default());
-    let node = (Node::start(storage, key, member, true, health.clone()).await).unwrap();
-    let authenticator = Authenticator::new(vec![Arc::new(TestModule)]);
-    Arc::new(Api::new(node, health, authenticator, with_ui))
+    let mut registry = Registry::default();
+    let key = PreSharedKey::derive(&secret);
+    let node = (Node::start(storage, key, member, true, registry.health()).await).unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let cluster = RaftClusterModule { node, listener };
+    let cluster = registry.start(cluster, pending()).await.unwrap();
+    let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
+    for module in modules {
+        let started = registry.start(*module, pending()).await.unwrap();
+        if module.group == LOGIN {
+            logins.push(started);
+        }
+    }
+    let logins = Authenticator::new(logins).unwrap();
+    let api = Api::new(
+        &cluster,
+        registry.modules(),
+        registry.health(),
+        logins,
+        with_ui,
+    )?;
+    Ok((api, registry))
 }
 
-/// Accepts only one token, which is also its password.
-struct TestModule;
+async fn api(directory: &TempDir, with_ui: bool) -> Api {
+    let api = api_with(directory, with_ui, &[TEST]).await;
+    api.unwrap().0
+}
 
 #[async_trait]
 impl Module for TestModule {
     fn module_type(&self) -> ModuleType {
-        ModuleType::new("test")
+        ModuleType::new(self.module_type)
+    }
+
+    fn id(&self) -> ModuleId {
+        ModuleId::new(self.id)
+    }
+
+    fn group(&self) -> Option<ModuleGroup> {
+        self.group
     }
 
     fn name(&self) -> &'static str {
-        "test"
+        self.id
     }
 
     async fn health(&self) -> Health {
@@ -73,7 +128,7 @@ impl AuthenticationModule for TestModule {
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
         match token {
             b"unavailable" => Err(LoginError::Unavailable),
-            _ if token == TOKEN.as_bytes() => Ok(principal()),
+            _ if token == self.token.as_bytes() => Ok(principal()),
             _ => Err(LoginError::Rejected),
         }
     }
@@ -87,7 +142,11 @@ fn principal() -> Principal {
 }
 
 async fn log_in(router: &Router, password: &str) -> Response {
-    let request = Request::post("/v1/logins/test/complete")
+    log_in_at(router, "/v1/login/test/complete", password).await
+}
+
+async fn log_in_at(router: &Router, path: &str, password: &str) -> Response {
+    let request = Request::post(path)
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "password": password }).to_string()));
     router.clone().oneshot(request.unwrap()).await.unwrap()
@@ -116,22 +175,23 @@ fn example(path: &str) -> String {
 async fn everything_below_v1_needs_a_token() {
     for with_ui in [false, true] {
         let directory = TempDir::new().unwrap();
-        let router = router(api(&directory, with_ui).await);
-        let mut requests: Vec<_> = endpoints()
+        let api = api(&directory, with_ui).await;
+        let mut requests: Vec<_> = (api.endpoints.protected)
             .iter()
             .map(|endpoint| {
                 (
                     endpoint.method.clone(),
-                    format!("/v1{}", example(endpoint.path)),
+                    format!("/v1{}", example(&endpoint.path)),
                 )
             })
             .collect();
+        let router = router(api);
         // No endpoints, or not with this method.
-        for path in ["/v1", "/v1/unknown", "/v1/unknown.js", "/v1/kv/a/b"] {
+        for path in ["/v1", "/v1/unknown", "/v1/unknown.js", "/v1/cluster/kv/a/b"] {
             requests.push((Method::GET, path.to_string()));
         }
-        requests.push((Method::HEAD, "/v1/status".to_string()));
-        requests.push((Method::POST, "/v1/status".to_string()));
+        requests.push((Method::HEAD, "/v1/cluster/status".to_string()));
+        requests.push((Method::POST, "/v1/cluster/status".to_string()));
 
         // Not part of the protected router, but there is nothing to protect.
         let status = send(&router, &Method::GET, "/v1/", None).await.status();
@@ -165,13 +225,16 @@ async fn everything_below_v1_needs_a_token() {
         }
         let status =
             async |method, path| send(&router, &method, path, Some(&accepted)).await.status();
-        assert_eq!(status(Method::GET, "/v1/status").await, StatusCode::OK);
+        assert_eq!(
+            status(Method::GET, "/v1/cluster/status").await,
+            StatusCode::OK
+        );
         assert_eq!(
             status(Method::GET, "/v1/unknown").await,
             StatusCode::NOT_FOUND
         );
         assert_eq!(
-            status(Method::POST, "/v1/status").await,
+            status(Method::POST, "/v1/cluster/status").await,
             StatusCode::METHOD_NOT_ALLOWED
         );
     }
@@ -182,10 +245,11 @@ async fn everything_below_v1_needs_a_token() {
 async fn each_endpoint_needs_a_principal() {
     let directory = TempDir::new().unwrap();
     let api = api(&directory, false).await;
-    let unauthenticated = gate::check_permissions(endpoints()).with_state(api.clone());
+    let endpoints = api.endpoints.protected;
+    let unauthenticated = gate::check_permissions(endpoints.clone()).with_state(api.state);
     let authenticated = unauthenticated.clone().layer(Extension(principal()));
-    for endpoint in endpoints() {
-        let (method, path) = (&endpoint.method, example(endpoint.path));
+    for endpoint in endpoints {
+        let (method, path) = (&endpoint.method, example(&endpoint.path));
         let status = send(&unauthenticated, method, &path, None).await.status();
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
         let status = send(&authenticated, method, &path, None).await.status();
@@ -196,25 +260,126 @@ async fn each_endpoint_needs_a_principal() {
 
 #[tokio::test]
 async fn only_logins_need_no_token() {
-    let paths = login_endpoints()
-        .iter()
-        .map(|endpoint| endpoint.path)
-        .collect::<Vec<_>>();
+    let directory = TempDir::new().unwrap();
+    let api = api(&directory, false).await;
+    let public = api.endpoints.public.clone();
+    let paths: Vec<_> = public.iter().map(|endpoint| &endpoint.path).collect();
     assert_eq!(
         paths,
-        ["/logins", "/logins/{id}/begin", "/logins/{id}/complete"]
+        ["/logins", "/login/test/begin", "/login/test/complete"]
     );
 
-    let directory = TempDir::new().unwrap();
-    let router = router(api(&directory, false).await);
-    for endpoint in login_endpoints() {
-        let path = format!("/v1{}", example(endpoint.path));
+    let router = router(api);
+    for endpoint in &public {
+        let path = format!("/v1{}", endpoint.path);
         let status = send(&router, &endpoint.method, &path, None).await.status();
         assert_ne!(status, StatusCode::UNAUTHORIZED, "{path}");
     }
-    for path in ["/v1/logins/", "/v1/logins/test", "/v1/logins/test/other"] {
+    for path in [
+        "/v1/logins/",
+        "/v1/login",
+        "/v1/login/test",
+        "/v1/login/test/other",
+        "/v1/login/other/begin",
+    ] {
         let status = send(&router, &Method::GET, path, None).await.status();
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+    }
+}
+
+const SECOND: TestModule = TestModule {
+    id: "second",
+    token: "second-token",
+    ..TEST
+};
+
+#[tokio::test]
+async fn module_10_module_11_all_paths_name_their_module() {
+    let directory = TempDir::new().unwrap();
+    let other = TestModule {
+        module_type: "other",
+        group: None,
+        ..SECOND
+    };
+    let (api, _registry) = (api_with(&directory, false, &[TEST, SECOND, other]).await).unwrap();
+    let endpoints = &api.endpoints;
+    let protected = endpoints.protected.iter().map(|endpoint| &endpoint.path);
+    let public = endpoints.public.iter().map(|endpoint| &endpoint.path);
+    let mut paths: Vec<_> = protected.chain(public).cloned().collect();
+    paths.sort();
+    paths.dedup();
+    let expected = [
+        "/cluster/health",
+        "/cluster/kv/{key}",
+        "/cluster/status",
+        // The only ones without a module.
+        "/health",
+        "/login/test/begin",
+        "/login/test/complete",
+        "/login/test/health",
+        "/login/test/second/begin",
+        "/login/test/second/complete",
+        "/login/test/second/health",
+        "/logins",
+        "/other/second/health",
+    ];
+    assert_eq!(paths, expected);
+
+    let router = router(api);
+    let accepted = format!("Bearer {TOKEN}");
+    let get = async |path: &str| send(&router, &Method::GET, path, Some(&accepted)).await;
+    let list = content(get("/v1/logins").await).await;
+    assert_eq!(list[1]["path"], "login/test/second");
+    // Each module answers at its own path.
+    for (path, module) in [("login/test", TEST), ("login/test/second", SECOND)] {
+        let health = content(get(&format!("/v1/{path}/health")).await).await;
+        assert_eq!(health["name"], module.id);
+        for token in [TEST.token, SECOND.token] {
+            let response = log_in_at(&router, &format!("/v1/{path}/complete"), token).await;
+            let accepted = response.status() == StatusCode::OK;
+            assert_eq!(accepted, token == module.token, "{path} {token}");
+        }
+    }
+    for path in [
+        "/v1/status",
+        "/v1/kv/a",
+        "/v1/health/cluster",
+        "/v1/logins/test/begin",
+        "/v1/test/health",
+        "/v1/cluster/default/status",
+    ] {
+        assert_eq!(get(path).await.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn module_10_module_11_rejects_names_that_the_api_uses() {
+    let plain = TestModule {
+        group: None,
+        ..TEST
+    };
+    let of_type = |module_type| TestModule {
+        module_type,
+        ..plain
+    };
+    let in_group = |group| TestModule {
+        group: Some(ModuleGroup::new(group)),
+        ..plain
+    };
+    let with_id = |id| TestModule { id, ..TEST };
+    for (modules, message) in [
+        (vec![of_type("health")], "the type of the module health"),
+        (vec![of_type("logins")], "the type of the module logins"),
+        (vec![of_type("login"), TEST], "the type of the module login"),
+        (vec![in_group("health")], "the group of the module test"),
+        (vec![in_group("cluster")], "the type of the module cluster"),
+        (vec![with_id("health")], "the ID of the module test.health"),
+        (vec![with_id("begin")], "the ID of the module test.begin"),
+    ] {
+        let directory = TempDir::new().unwrap();
+        let error = api_with(&directory, false, &modules).await.err();
+        let error = error.expect(message).to_string();
+        assert!(error.starts_with(message), "{error}");
     }
 }
 
@@ -223,9 +388,9 @@ async fn a_login_returns_a_token() {
     let directory = TempDir::new().unwrap();
     let router = router(api(&directory, false).await);
     let response = send(&router, &Method::GET, "/v1/logins", None).await;
-    let expected = json!([{ "id": "test", "name": "test" }]);
+    let expected = json!([{ "id": "test", "path": "login/test", "name": "default" }]);
     assert_eq!(content(response).await, expected);
-    let response = send(&router, &Method::POST, "/v1/logins/test/begin", None).await;
+    let response = send(&router, &Method::POST, "/v1/login/test/begin", None).await;
     let expected = json!({ "type": "form", "fields": [] });
     assert_eq!(content(response).await, expected);
 
@@ -244,8 +409,6 @@ async fn failed_logins_get_no_token() {
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     let status = log_in(&router, &"a".repeat(20_000)).await.status();
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
-    let unknown = send(&router, &Method::POST, "/v1/logins/other/begin", None).await;
-    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     let limited = loop {
         let response = log_in(&router, "wrong").await;
         if response.status() != StatusCode::UNAUTHORIZED {
@@ -267,7 +430,7 @@ async fn is_unavailable_if_the_token_can_not_be_checked() {
     let directory = TempDir::new().unwrap();
     let router = router(api(&directory, false).await);
     let header = Some("Bearer unavailable");
-    let response = send(&router, &Method::GET, "/v1/status", header).await;
+    let response = send(&router, &Method::GET, "/v1/cluster/status", header).await;
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
 
@@ -278,7 +441,7 @@ async fn values_can_be_changed_and_read() {
     let request = async |method: Method, value: &'static str| {
         let request = Request::builder()
             .method(method)
-            .uri("/v1/kv/a%2Fb")
+            .uri("/v1/cluster/kv/a%2Fb")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
             .body(Body::from(value));
         let response = router.clone().oneshot(request.unwrap()).await.unwrap();
@@ -348,9 +511,9 @@ async fn all_responses_have_protective_headers() {
             (Method::GET, "/status", None),
             (Method::GET, "/missing.js", None),
             (Method::GET, "/v1/logins", None),
-            (Method::GET, "/v1/status", None),
-            (Method::GET, "/v1/status", Some(accepted.as_str())),
-            (Method::POST, "/v1/status", Some(accepted.as_str())),
+            (Method::GET, "/v1/cluster/status", None),
+            (Method::GET, "/v1/cluster/status", Some(accepted.as_str())),
+            (Method::POST, "/v1/cluster/status", Some(accepted.as_str())),
             (Method::GET, "/v1/unknown", Some(accepted.as_str())),
         ] {
             let response = send(&router, &method, path, header).await;

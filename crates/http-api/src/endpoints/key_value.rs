@@ -7,11 +7,11 @@ use axum::http::StatusCode;
 use blcks_raft::WriteError;
 
 use super::ApiError;
-use crate::Api;
+use crate::ApiState;
 
 /// Reads the data of this node, which can lag behind the leader.
 pub(super) async fn read(
-    State(api): State<Arc<Api>>,
+    State(api): State<Arc<ApiState>>,
     Path(key): Path<String>,
 ) -> Result<String, ApiError> {
     api.key_value
@@ -22,7 +22,7 @@ pub(super) async fn read(
 }
 
 pub(super) async fn write(
-    State(api): State<Arc<Api>>,
+    State(api): State<Arc<ApiState>>,
     Path(key): Path<String>,
     value: String,
 ) -> Result<StatusCode, ApiError> {
@@ -30,7 +30,7 @@ pub(super) async fn write(
 }
 
 pub(super) async fn delete(
-    State(api): State<Arc<Api>>,
+    State(api): State<Arc<ApiState>>,
     Path(key): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     changed(api.key_value.delete(key).await)

@@ -111,7 +111,7 @@ class Node(Container):
         return int(status), content
 
     def health(self) -> dict:
-        status, content = self.request("GET", "/v1/health/cluster")
+        status, content = self.request("GET", "/v1/cluster/health")
         health = json.loads(content)
         assert status == (503 if health["status"] == "unavailable" else 200)
         assert health["details"]["status"] == health["status"]
@@ -137,10 +137,10 @@ class Node(Container):
         return views[0]
 
     def write(self, key: str, value: str) -> int:
-        return self.request("PUT", f"/v1/kv/{key}", value)[0]
+        return self.request("PUT", f"/v1/cluster/kv/{key}", value)[0]
 
     def read(self, key: str) -> str | None:
-        status, content = self.request("GET", f"/v1/kv/{key}")
+        status, content = self.request("GET", f"/v1/cluster/kv/{key}")
         return content if status == 200 else None
 
     def block(self, *others: str) -> None:

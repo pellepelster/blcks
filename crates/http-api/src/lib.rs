@@ -21,19 +21,26 @@ use axum::Router;
 use axum::middleware;
 use blcks_authentication::Authenticator;
 use blcks_core::NodeHealth;
-use blcks_module::BoxError;
+use blcks_module::{BoxError, Module};
+use blcks_module_cluster::RaftClusterModule;
 use blcks_raft::{KeyValueStore, Node};
 use tokio::net::TcpListener;
 
-use crate::endpoints::{endpoints, login_endpoints};
+use crate::endpoints::Endpoints;
 
 /// Shows the modules of a node to the outside, but is none itself.
 pub struct Api {
+    state: Arc<ApiState>,
+    endpoints: Endpoints,
+    with_ui: bool,
+}
+
+/// What the endpoints need.
+struct ApiState {
     node: Arc<Node>,
     key_value: KeyValueStore,
     health: NodeHealth,
     authenticator: Arc<Authenticator>,
-    with_ui: bool,
 }
 
 impl Api {
@@ -42,35 +49,41 @@ impl Api {
         web_app::is_included()
     }
 
+    /// Has endpoints for all `modules`, which include the one of the cluster and those to log in. Fails
+    /// if the name of a module can not be used in a path (MODULE-10, MODULE-11).
     pub fn new(
-        node: Arc<Node>,
+        cluster: &RaftClusterModule,
+        modules: &[Arc<dyn Module>],
         health: NodeHealth,
         authenticator: Authenticator,
         with_ui: bool,
-    ) -> Self {
-        Self {
-            key_value: KeyValueStore::new(node.clone()),
-            node,
-            health,
-            authenticator: Arc::new(authenticator),
+    ) -> Result<Self, BoxError> {
+        Ok(Self {
+            endpoints: Endpoints::new(cluster, modules, &authenticator.list())?,
+            state: Arc::new(ApiState {
+                key_value: KeyValueStore::new(cluster.node.clone()),
+                node: cluster.node.clone(),
+                health,
+                authenticator: Arc::new(authenticator),
+            }),
             with_ui,
-        }
+        })
     }
 
     /// Answers requests, and only ends if that fails.
     pub async fn serve(self, listener: TcpListener) -> Result<(), BoxError> {
-        Ok(axum::serve(listener, router(Arc::new(self))).await?)
+        Ok(axum::serve(listener, router(self)).await?)
     }
 }
 
 /// Nothing else may be added here, because it would be accessible without a token.
-fn router(api: Arc<Api>) -> Router {
-    let protected = gate::protect(endpoints(), login_endpoints(), api.authenticator.clone());
+fn router(api: Api) -> Router {
+    let protected = gate::protect(api.endpoints, api.state.authenticator.clone());
     let mut router = Router::new().nest("/v1", protected);
     if api.with_ui {
         router = router.fallback(web_app::serve);
     }
     router
         .layer(middleware::map_response(headers::protect))
-        .with_state(api)
+        .with_state(api.state)
 }

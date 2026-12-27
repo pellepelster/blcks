@@ -3,10 +3,11 @@
 
 use async_trait::async_trait;
 use blcks_authentication::{
-    AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role, Token,
+    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role,
+    Token,
 };
 use blcks_encryption::Secret;
-use blcks_module::{Health, HealthStatus, Module, ModuleType};
+use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use subtle::ConstantTimeEq;
 
 const TYPE: ModuleType = ModuleType::new("admin-token");
@@ -27,6 +28,10 @@ impl AdminTokenAuthenticationModule {
 impl Module for AdminTokenAuthenticationModule {
     fn module_type(&self) -> ModuleType {
         TYPE
+    }
+
+    fn group(&self) -> Option<ModuleGroup> {
+        Some(LOGIN)
     }
 
     fn name(&self) -> &'static str {

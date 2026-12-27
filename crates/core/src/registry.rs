@@ -65,6 +65,11 @@ impl Registry {
         Ok(module)
     }
 
+    /// All that were started so far.
+    pub fn modules(&self) -> &[Arc<dyn Module>] {
+        &self.modules
+    }
+
     /// Also includes modules that are started later.
     pub fn health(&self) -> NodeHealth {
         self.health.clone()

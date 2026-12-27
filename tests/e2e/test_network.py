@@ -57,7 +57,7 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     def bearer(token: str) -> list[str]:
         return ["--header", f"Authorization: Bearer {token}"]
 
-    for path in ("/v1/status", "/v1/kv/key", "/v1/health", "/v1/health/cluster"):
+    for path in ("/v1/cluster/status", "/v1/cluster/kv/key", "/v1/health", "/v1/cluster/health"):
         for header in ([], bearer("wrong"), bearer(SECRET)):
             assert fetch(node, path, *header) == ("401", "")
     status, content = fetch(node, "/v1/health", *bearer(ADMIN_TOKEN))
@@ -68,22 +68,22 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     [own] = health["nodes"]
     assert (own["id"], own["self"], own["status"]) == (node.id, True, "healthy")
     assert set(own["modules"]) == {"cluster", "admin-token", "node-data"}
-    assert fetch(node, "/v1/health/unknown", *bearer(ADMIN_TOKEN))[0] == "404"
+    assert fetch(node, "/v1/unknown/health", *bearer(ADMIN_TOKEN))[0] == "404"
 
 
 def test_login_with_the_admin_token(cluster: Cluster) -> None:
     [node] = cluster.start("node1")
-    path = "/v1/logins/admin-token"
+    path = "/v1/login/admin-token"
 
     def log_in(token: str) -> tuple[str, str]:
         content_type = ("--header", "Content-Type: application/json")
         data = ("--data-raw", json.dumps({"token": token}))
         return fetch(node, f"{path}/complete", *content_type, *data)
 
-    # The dummy user is not part of a release.
+    # The dummy user is not part of a release, so its login is not known, and needs a token.
     status, content = fetch(node, "/v1/logins")
     assert (status, [login["id"] for login in json.loads(content)]) == ("200", ["admin-token"])
-    assert fetch(node, "/v1/logins/dummy-user/begin", "--request", "POST")[0] == "404"
+    assert fetch(node, "/v1/login/dummy-user/begin", "--request", "POST")[0] == "401"
 
     status, content = fetch(node, f"{path}/begin", "--request", "POST")
     assert (status, json.loads(content)["fields"][0]["name"]) == ("200", "token")

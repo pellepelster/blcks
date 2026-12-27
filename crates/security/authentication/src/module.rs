@@ -3,12 +3,15 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use blcks_module::Module;
+use blcks_module::{Module, ModuleGroup};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::principal::Principal;
 use crate::token::Token;
+
+/// The group of all authentication modules (MODULE-11).
+pub const LOGIN: ModuleGroup = ModuleGroup::new("login");
 
 /// Authenticates users in one way. It lets them log in and creates their tokens, and it knows who a token
 /// belongs to when it is used. Nothing else knows what a token means. Its name is shown to those who can

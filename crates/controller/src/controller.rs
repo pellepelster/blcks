@@ -148,8 +148,8 @@ impl Controller {
         let cluster = RaftClusterModule { node, listener };
         let cluster = registry.start(cluster, self.stopped()).await?;
         if let Some(listener) = api_listener {
-            let node = cluster.node.clone();
-            let api = Api::new(node, registry.health(), Authenticator::new(logins), ui);
+            let logins = Authenticator::new(logins)?;
+            let api = Api::new(&cluster, registry.modules(), registry.health(), logins, ui)?;
             let name = if ui { "API and web app" } else { "API" };
             println!("{name} listening on http://{}", listener.local_addr()?);
             // Does nothing before it is polled.

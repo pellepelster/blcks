@@ -114,12 +114,14 @@ describe('App', () => {
     const page = () => element.querySelector('blcks-status')!;
     const request = () => http.expectOne('/v1/health');
     const login = () => element.querySelector('blcks-login');
-    const offerLogins = async (logins = [{ id: 'admin', name: 'admin token' }]) => {
+    const offerLogins = async (
+      logins = [{ id: 'admin', path: 'login/admin', name: 'admin token' }],
+    ) => {
       await update(() => http.expectOne('/v1/logins').flush(logins));
       await offerForm(logins[0].id, [{ name: 'token', label: 'Admin token', secret: true }]);
     };
     const offerForm = (id: string, fields: object[]) =>
-      update(() => http.expectOne(`/v1/logins/${id}/begin`).flush({ type: 'form', fields }));
+      update(() => http.expectOne(`/v1/login/${id}/begin`).flush({ type: 'form', fields }));
     const logIn = (token: string) =>
       update(() => {
         login()!.querySelector('input')!.value = token;
@@ -285,7 +287,7 @@ describe('App', () => {
     await offerLogins();
     expect(login()!.querySelector('label')?.textContent).toBe('Admin token');
     expect(login()!.querySelector('input')?.type).toBe('password');
-    const complete = () => http.expectOne('/v1/logins/admin/complete');
+    const complete = () => http.expectOne('/v1/login/admin/complete');
     const alert = () => login()!.querySelector('[role=alert]')?.textContent;
 
     await logIn('wrong');
@@ -318,8 +320,8 @@ describe('App', () => {
     sessionStorage.clear();
     const { login, offerForm, offerLogins, update } = await open();
     await offerLogins([
-      { id: 'admin', name: 'admin token' },
-      { id: 'password', name: 'password' },
+      { id: 'admin', path: 'login/admin', name: 'admin token' },
+      { id: 'password', path: 'login/password', name: 'password' },
     ]);
     const buttons = () => [...login()!.querySelectorAll<HTMLElement>('.btn-group button')];
     expect(buttons().map((button) => button.getAttribute('aria-pressed'))).toEqual([
@@ -370,7 +372,7 @@ describe('App', () => {
 
     await offerLogins();
     await logIn('valid');
-    await update(() => http.expectOne('/v1/logins/admin/complete').flush({ token: 'session' }));
+    await update(() => http.expectOne('/v1/login/admin/complete').flush({ token: 'session' }));
     expect(navigation().textContent).toContain('loading');
   });
 });

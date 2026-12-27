@@ -15,6 +15,8 @@ import { Session } from '../session/session';
 /** A way to log in, see `crates/security/authentication/src/authenticator.rs`. */
 interface LoginInfo {
   id: string;
+  /** Where its endpoints are, below `/v1/`. */
+  path: string;
   name: string;
 }
 
@@ -71,7 +73,7 @@ export class Login {
   protected select(login: LoginInfo): void {
     this.selected.set(login);
     this.fields.set(undefined);
-    this.request<LoginStep>('POST', `/v1/logins/${login.id}/begin`, null, (step) =>
+    this.request<LoginStep>('POST', `/v1/${login.path}/begin`, null, (step) =>
       this.fields.set(step.fields),
     );
   }
@@ -84,7 +86,7 @@ export class Login {
     }
     const answer = Object.fromEntries(new FormData(event.target as HTMLFormElement));
     this.error.set('');
-    this.request<{ token: string }>('POST', `/v1/logins/${login.id}/complete`, answer, (response) =>
+    this.request<{ token: string }>('POST', `/v1/${login.path}/complete`, answer, (response) =>
       this.session.start(response.token),
     );
   }

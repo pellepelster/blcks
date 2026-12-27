@@ -16,7 +16,7 @@ use async_trait::async_trait;
 
 pub use self::directory::ControllerDataDirectory;
 pub use self::health::{Health, HealthStatus};
-pub use self::identity::{ModuleId, ModuleType, module_key};
+pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_path};
 pub use self::progress::{Progress, Step, Stopped};
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
@@ -31,6 +31,11 @@ pub trait Module: Send + Sync + 'static {
     /// be implemented if a node can have more than one of them.
     fn id(&self) -> ModuleId {
         ModuleId::DEFAULT
+    }
+
+    /// Comes before the type in the paths of the API (MODULE-11).
+    fn group(&self) -> Option<ModuleGroup> {
+        None
     }
 
     /// Shown in the output of the program.

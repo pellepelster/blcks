@@ -10,8 +10,7 @@ What the modules of a node have in common. The rules of this document have the p
 - `MODULE-3` **The type and id never change.** They stay the same when the module gets a new display name, because the
   stored data of the module is found by them (`MODULE-4`). The type of a deleted kind of module is never used again.
 - `MODULE-4` **Each module has its own directory.** A module stores all its data below
-  `<controller data directory>/modules/<type>/<id>/`, e.g. `modules/cluster/default/`. The name of the directory never
-  contains the display name.
+  `<controller data directory>/modules/<type>/<id>/`, e.g. `modules/cluster/default/`.
 - `MODULE-5` **A module uses only its own directory.** It never reads or writes the directory of another module. It gets
   the data of another module only through that module. Only the module that manages the data directory counts the files
   of other modules and their sizes, but it never opens these files. Thus a module can change how it stores its data
@@ -19,3 +18,12 @@ What the modules of a node have in common. The rules of this document have the p
 - `MODULE-6` **Each module reports its health.** The value is `healthy`, `degraded` or `unavailable`. A module can add
   details in any structure, but never a secret or stored content. The health of a node is the worst value of its
   modules.
+- `MODULE-10` **The API path names the module.** The path of each API endpoint of a module starts with `/v1/<type>/`,
+  e.g. `/v1/cluster/status`. If the id of the module is not `default`, the path starts with `/v1/<type>/<id>/`, e.g.
+  `/v1/cluster/second/status`. If the module has a group, the group comes before the type (`MODULE-11`). An id is never
+  equal to the first part of an endpoint that comes after the type, e.g. `status`. A type is never equal to the first
+  part of a path that belongs to no module, e.g. `health`. Thus each path belongs to only one module.
+- `MODULE-11` **A module can have a group.** Modules that do the same task in different ways have the same group, e.g.
+  `login`. The API paths of such a module start with `/v1/<group>/<type>/`, e.g. `/v1/login/admin-token/begin`. A group
+  has the form of an id (`SYSTEM-1`). It is never equal to a type, or to the first part of a path that belongs to no
+  module. A group changes only the API paths, not the directory of the module (`MODULE-4`).

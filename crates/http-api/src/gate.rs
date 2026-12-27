@@ -12,15 +12,19 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodFilter, MethodRouter, on};
 use blcks_authentication::{Authenticator, LoginError, Permission, Principal};
 
+use crate::ApiState;
+use crate::endpoints::Endpoints;
+
 /// Everybody can send answers to a login, so they are smaller than what is usually allowed.
 const MAX_LOGIN_SIZE: usize = 16 * 1024;
 
 /// Can not be created without the permission it needs.
+#[derive(Clone)]
 pub(crate) struct Endpoint<S> {
     /// Only the tests need it, the handler already contains it.
     #[cfg(test)]
     pub(crate) method: Method,
-    pub(crate) path: &'static str,
+    pub(crate) path: String,
     pub(crate) permission: Permission,
     handler: MethodRouter<S>,
 }
@@ -29,7 +33,7 @@ impl<S: Clone + Send + Sync + 'static> Endpoint<S> {
     /// Panics if the method can not be used for endpoints.
     pub(crate) fn new<T: 'static>(
         method: Method,
-        path: &'static str,
+        path: &str,
         permission: Permission,
         handler: impl Handler<T, S>,
     ) -> Self {
@@ -37,33 +41,30 @@ impl<S: Clone + Send + Sync + 'static> Endpoint<S> {
             handler: handle(&method, handler),
             #[cfg(test)]
             method,
-            path,
+            path: path.to_string(),
             permission,
         }
     }
 }
 
 /// Can be used without a token, so it must only be used to log in.
+#[derive(Clone)]
 pub(crate) struct LoginEndpoint<S> {
     /// Only the tests need it, the handler already contains it.
     #[cfg(test)]
     pub(crate) method: Method,
-    pub(crate) path: &'static str,
+    pub(crate) path: String,
     handler: MethodRouter<S>,
 }
 
 impl<S: Clone + Send + Sync + 'static> LoginEndpoint<S> {
     /// Panics if the method can not be used for endpoints.
-    pub(crate) fn new<T: 'static>(
-        method: Method,
-        path: &'static str,
-        handler: impl Handler<T, S>,
-    ) -> Self {
+    pub(crate) fn new<T: 'static>(method: Method, path: &str, handler: impl Handler<T, S>) -> Self {
         Self {
             handler: handle(&method, handler),
             #[cfg(test)]
             method,
-            path,
+            path: path.to_string(),
         }
     }
 }
@@ -78,18 +79,18 @@ fn handle<T: 'static, S: Clone + Send + Sync + 'static>(
 
 /// Everything else that this router answers needs an accepted token, also if there is no such
 /// endpoint.
-pub(crate) fn protect<S: Clone + Send + Sync + 'static>(
-    endpoints: Vec<Endpoint<S>>,
-    login_endpoints: Vec<LoginEndpoint<S>>,
+pub(crate) fn protect(
+    endpoints: Endpoints,
     authenticator: Arc<Authenticator>,
-) -> Router<S> {
-    let public = login_endpoints
+) -> Router<Arc<ApiState>> {
+    let public = endpoints
+        .public
         .into_iter()
         .fold(Router::new(), |router, endpoint| {
-            router.route(endpoint.path, endpoint.handler)
+            router.route(&endpoint.path, endpoint.handler)
         })
         .layer(DefaultBodyLimit::max(MAX_LOGIN_SIZE));
-    check_permissions(endpoints)
+    check_permissions(endpoints.protected)
         .fallback(async || StatusCode::NOT_FOUND)
         // Does not apply to what is added after it, so nothing else may follow.
         .layer(middleware::from_fn_with_state(authenticator, authenticate))
@@ -104,7 +105,7 @@ pub(crate) fn check_permissions<S: Clone + Send + Sync + 'static>(
         .into_iter()
         .fold(Router::new(), |router, endpoint| {
             let check = middleware::from_fn_with_state(endpoint.permission, authorize);
-            router.route(endpoint.path, endpoint.handler.route_layer(check))
+            router.route(&endpoint.path, endpoint.handler.route_layer(check))
         })
 }
 

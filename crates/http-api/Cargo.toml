@@ -9,6 +9,7 @@ axum = "0.8.9"
 blcks-authentication.workspace = true
 blcks-core.workspace = true
 blcks-module.workspace = true
+blcks-module-cluster.workspace = true
 blcks-raft.workspace = true
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }
 serde.workspace = true
@@ -19,7 +20,6 @@ uuid.workspace = true
 [dev-dependencies]
 async-trait.workspace = true
 blcks-encryption.workspace = true
-blcks-module-cluster.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5.3", features = ["util"] }

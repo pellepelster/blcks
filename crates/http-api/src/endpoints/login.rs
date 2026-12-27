@@ -4,34 +4,31 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use blcks_authentication::{LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginStep};
 use serde_json::json;
 
-use crate::Api;
+use crate::ApiState;
 use crate::gate::unauthorized;
 
 /// All ways to log in.
-pub(super) async fn list(State(api): State<Arc<Api>>) -> Json<Vec<LoginInfo>> {
+pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<LoginInfo>> {
     Json(api.authenticator.list())
 }
 
 /// Tells what is needed to log in.
-pub(super) async fn begin(
-    State(api): State<Arc<Api>>,
-    Path(id): Path<String>,
-) -> Result<Json<LoginStep>, Response> {
+pub(super) async fn begin(api: Arc<ApiState>, id: String) -> Result<Json<LoginStep>, Response> {
     let step = api.authenticator.begin_login(&id).await;
     step.map(Json).map_err(failed)
 }
 
 /// Returns a new token.
 pub(super) async fn complete(
-    State(api): State<Arc<Api>>,
-    Path(id): Path<String>,
-    Json(answer): Json<LoginAnswer>,
+    api: Arc<ApiState>,
+    id: String,
+    answer: LoginAnswer,
 ) -> Result<Response, Response> {
     let token = api
         .authenticator

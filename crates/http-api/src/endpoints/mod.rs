@@ -6,37 +6,141 @@ mod login;
 
 use std::sync::Arc;
 
+use axum::Json;
+use axum::extract::State;
 use axum::http::{Method, StatusCode};
-use blcks_authentication::Permission;
+use blcks_authentication::{LoginInfo, Permission};
+use blcks_module::{BoxError, Module, module_key, module_path};
+use blcks_module_cluster::RaftClusterModule;
 
-use crate::Api;
+use crate::ApiState;
 use crate::gate::{Endpoint, LoginEndpoint};
 
 type ApiError = (StatusCode, String);
 
-/// All endpoints of the API that need a token, below `/v1`.
-pub(crate) fn endpoints() -> Vec<Endpoint<Arc<Api>>> {
-    use Permission::{DataRead, DataWrite, HealthRead};
-    vec![
-        Endpoint::new(Method::GET, "/status", HealthRead, health::status),
-        Endpoint::new(Method::GET, "/health", HealthRead, health::cluster_health),
-        Endpoint::new(
-            Method::GET,
-            "/health/{module}",
-            HealthRead,
-            health::module_health,
-        ),
-        Endpoint::new(Method::GET, "/kv/{key}", DataRead, key_value::read),
-        Endpoint::new(Method::PUT, "/kv/{key}", DataWrite, key_value::write),
-        Endpoint::new(Method::DELETE, "/kv/{key}", DataWrite, key_value::delete),
-    ]
+#[derive(Clone)]
+pub(crate) struct Endpoints {
+    /// Need a token.
+    pub(crate) protected: Vec<Endpoint<Arc<ApiState>>>,
+    /// The only ones that can be used without a token.
+    pub(crate) public: Vec<LoginEndpoint<Arc<ApiState>>>,
 }
 
-/// The only endpoints that can be used without a token, below `/v1`.
-pub(crate) fn login_endpoints() -> Vec<LoginEndpoint<Arc<Api>>> {
-    vec![
-        LoginEndpoint::new(Method::GET, "/logins", login::list),
-        LoginEndpoint::new(Method::POST, "/logins/{id}/begin", login::begin),
-        LoginEndpoint::new(Method::POST, "/logins/{id}/complete", login::complete),
-    ]
+impl Endpoints {
+    /// Fails if a path could belong to different modules, or to none (MODULE-10, MODULE-11).
+    pub(crate) fn new(
+        cluster: &RaftClusterModule,
+        modules: &[Arc<dyn Module>],
+        logins: &[LoginInfo],
+    ) -> Result<Self, BoxError> {
+        let mut all = Self::without_module();
+        let reserved = all.first_parts();
+        for module in modules {
+            let key = module_key(&**module);
+            let mut endpoints = Self::of_all_modules(&key);
+            if key == module_key(cluster) {
+                endpoints.add(Self::of_the_cluster());
+            }
+            if logins.iter().any(|login| login.id == key) {
+                endpoints.add(Self::of_a_login(&key));
+            }
+
+            let module_type = module.module_type().to_string();
+            let is_group = |name: &str| {
+                let mut groups = modules.iter().filter_map(|module| module.group());
+                groups.any(|group| group.to_string() == name)
+            };
+            let group = module.group().map(|group| group.to_string());
+            let error = if reserved.contains(&module_type) || is_group(&module_type) {
+                format!("the type of the module {key} is already used by the API")
+            } else if group.is_some_and(|group| reserved.contains(&group)) {
+                format!("the group of the module {key} is already used by the API")
+            } else if endpoints.first_parts().contains(&module.id().to_string()) {
+                format!("the ID of the module {key} is already used by one of its endpoints")
+            } else {
+                all.add(endpoints.below(&module_path(&**module)));
+                continue;
+            };
+            return Err(error.into());
+        }
+        Ok(all)
+    }
+
+    /// Everything else belongs to a module.
+    fn without_module() -> Self {
+        let health = health::cluster_health;
+        Self {
+            protected: vec![Endpoint::new(
+                Method::GET,
+                "/health",
+                Permission::HealthRead,
+                health,
+            )],
+            public: vec![LoginEndpoint::new(Method::GET, "/logins", login::list)],
+        }
+    }
+
+    fn of_all_modules(key: &str) -> Self {
+        let key = key.to_string();
+        let health = move |State(api)| health::module_health(api, key);
+        Self {
+            protected: vec![Endpoint::new(
+                Method::GET,
+                "/health",
+                Permission::HealthRead,
+                health,
+            )],
+            public: Vec::new(),
+        }
+    }
+
+    fn of_the_cluster() -> Self {
+        use Permission::{DataRead, DataWrite, HealthRead};
+        Self {
+            protected: vec![
+                Endpoint::new(Method::GET, "/status", HealthRead, health::status),
+                Endpoint::new(Method::GET, "/kv/{key}", DataRead, key_value::read),
+                Endpoint::new(Method::PUT, "/kv/{key}", DataWrite, key_value::write),
+                Endpoint::new(Method::DELETE, "/kv/{key}", DataWrite, key_value::delete),
+            ],
+            public: Vec::new(),
+        }
+    }
+
+    fn of_a_login(key: &str) -> Self {
+        let (first, second) = (key.to_string(), key.to_string());
+        let begin = move |State(api)| login::begin(api, first);
+        let complete = move |State(api), Json(answer)| login::complete(api, second, answer);
+        Self {
+            protected: Vec::new(),
+            public: vec![
+                LoginEndpoint::new(Method::POST, "/begin", begin),
+                LoginEndpoint::new(Method::POST, "/complete", complete),
+            ],
+        }
+    }
+
+    fn add(&mut self, other: Self) {
+        self.protected.extend(other.protected);
+        self.public.extend(other.public);
+    }
+
+    /// So no endpoint can leave out its module.
+    fn below(mut self, module: &str) -> Self {
+        for path in self.paths_mut() {
+            *path = format!("/{module}{path}");
+        }
+        self
+    }
+
+    fn first_parts(&mut self) -> Vec<String> {
+        let first = |path: &mut String| path.split('/').nth(1).map(str::to_string);
+        self.paths_mut().filter_map(first).collect()
+    }
+
+    fn paths_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        let protected = self.protected.iter_mut().map(|endpoint| &mut endpoint.path);
+        let public = self.public.iter_mut().map(|endpoint| &mut endpoint.path);
+        protected.chain(public)
+    }
 }
