@@ -8,9 +8,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::payload::Payload;
 
-pub const TABLE: &str =
-    "CREATE TABLE key_value (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;";
-
 const SET: &str = "INSERT OR REPLACE INTO key_value (key, value) VALUES (?1, ?2)";
 
 #[derive(Serialize, Deserialize)]
@@ -82,10 +79,13 @@ pub fn get(connection: &Connection, key: &str) -> Result<Option<String>, BoxErro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::MIGRATIONS;
 
     fn database() -> Connection {
         let connection = Connection::open_in_memory().unwrap();
-        connection.execute_batch(TABLE).unwrap();
+        for migration in MIGRATIONS {
+            connection.execute_batch(migration.sql).unwrap();
+        }
         connection
     }
 
@@ -150,7 +150,7 @@ mod tests {
         assert_eq!(get(&transaction, "b").unwrap(), None);
     }
 
-    /// If this fails, the database and the snapshot possibly need a new version.
+    /// If this fails, the database possibly needs a migration, and the snapshot a new version.
     #[test]
     fn changes_and_snapshots_have_a_fixed_format() {
         let mut database = database();

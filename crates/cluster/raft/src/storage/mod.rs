@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use blcks_core::storage::run_blocking;
-use blcks_database_sqlite::{EncryptedDatabase, Schema};
+use blcks_database_sqlite::{EncryptedDatabase, Migration, migration};
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::BoxError;
 use rusqlite::{Connection, Transaction};
@@ -16,19 +16,14 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
-use crate::key_value;
 use crate::model::RaftId;
 
-/// Has to be increased whenever the format of anything in the database changes: the tables of Raft and
-/// of the key-value pairs, and the JSON that they contain.
-const VERSION: i32 = 1;
-
-/// Without the one of the key-value pairs. It is in the same database, so that a change is stored
-/// together with the information that it was applied.
-const TABLES: &str = "
-    CREATE TABLE log (id INTEGER PRIMARY KEY, entry BLOB NOT NULL) STRICT;
-    CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL) STRICT;
-";
+/// The log and the key-value pairs are in the same database, so that a change is stored together with the
+/// information that it was applied.
+///
+/// A new one is also needed if the format of the JSON in the tables changes. Each node applies it at
+/// another time, so it can change how something is stored, but not what it means.
+pub(crate) const MIGRATIONS: &[Migration] = &[migration!("V1__create_tables")];
 
 // Keys of the meta table
 const RAFT_ID: &str = "raft_id";
@@ -47,11 +42,7 @@ pub struct Storage {
 impl Storage {
     /// The first key is used for a new database, all others only to open an existing one.
     pub fn open(path: &Path, keys: &[StorageKey]) -> Result<Self, BoxError> {
-        let schema = Schema {
-            version: VERSION,
-            tables: &format!("{TABLES}{}", key_value::state::TABLE),
-        };
-        let database = EncryptedDatabase::open(path, keys, &schema)?;
+        let database = EncryptedDatabase::open(path, keys, MIGRATIONS)?;
         Ok(Self {
             database: Arc::new(database),
         })
@@ -189,13 +180,41 @@ mod tests {
         }
     }
 
+    /// Migrations that were released must never change, because they are not applied again. So only new
+    /// ones can be added here.
+    #[tokio::test]
+    async fn migrations_never_change() {
+        let directory = TempDir::new().unwrap();
+        let storage = open(&directory);
+        let applied: Vec<(String, String)> = storage
+            .read(|connection| {
+                let mut select = connection.prepare(
+                    "SELECT 'V' || version || '__' || name, checksum FROM refinery_schema_history
+                     ORDER BY version",
+                )?;
+                let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+                Ok(rows.collect::<Result<_, _>>()?)
+            })
+            .await
+            .unwrap();
+        let expected = [("V1__create_tables", "16005783050466112113")];
+        assert_eq!(
+            applied,
+            expected.map(|(n, c)| (n.to_string(), c.to_string()))
+        );
+
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/migrations");
+        let files = std::fs::read_dir(directory).unwrap().count();
+        assert_eq!(files, MIGRATIONS.len(), "a file is not used");
+    }
+
     fn assert_format<T: Serialize + DeserializeOwned>(json: &str) {
         let parsed: T = serde_json::from_str(json).unwrap();
         assert_eq!(serde_json::to_string(&parsed).unwrap(), json);
     }
 
-    /// If this fails, possibly after an update of Openraft, the database needs a new version. The
-    /// messages between nodes contain the same types, so they need one too.
+    /// If this fails, possibly after an update of Openraft, the database needs a migration. The messages
+    /// between nodes contain the same types, so they need a new version.
     #[test]
     fn everything_stored_has_a_fixed_format() {
         let log_id = r#"{"leader_id":{"term":1,"node_id":7},"index":3}"#;

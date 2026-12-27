@@ -11,6 +11,7 @@
 
 mod connection;
 mod key_file;
+mod migrations;
 
 use std::ffi::OsString;
 use std::fs;
@@ -27,21 +28,10 @@ use blcks_module::BoxError;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use self::connection::{check_pages, connect, damaged, describe, describe_any, open_file, prepare};
+pub use self::migrations::Migration;
 
 /// The size of the smallest database.
 const PAGE: u64 = 4096;
-
-/// Where SQLite stores the version of the schema.
-const VERSION: &str = "user_version";
-
-/// What a database contains.
-pub struct Schema<'a> {
-    /// Has to be increased whenever the tables, or the format of their content, change. 0 is a database
-    /// without a version.
-    pub version: i32,
-    /// Creates the tables of a new database.
-    pub tables: &'a str,
-}
 
 /// Its files are locked until it is dropped.
 pub struct EncryptedDatabase {
@@ -51,10 +41,14 @@ pub struct EncryptedDatabase {
 }
 
 impl EncryptedDatabase {
-    /// Opens the database, or creates it with the first key and the tables of the schema. Creates its
-    /// directory if it is missing. Fails if another process uses it, if it has another version or
-    /// other tables, or if only its key is left.
-    pub fn open(path: &Path, keys: &[StorageKey], schema: &Schema) -> Result<Self, BoxError> {
+    /// Opens the database and applies the missing migrations, or creates it with the first key and all
+    /// migrations. Creates its directory if it is missing. Fails if another process uses it, if it
+    /// contains unknown or changed migrations, or if only its key is left.
+    pub fn open(
+        path: &Path,
+        keys: &[StorageKey],
+        migrations: &[Migration],
+    ) -> Result<Self, BoxError> {
         create_parent(path)?;
         let data_key = if path.try_exists()? {
             // SQLite would use some of them as a new database.
@@ -65,7 +59,7 @@ impl EncryptedDatabase {
             key_file::finish_creation(path)?;
             key_file::read(path, keys)?.0
         } else {
-            create(path, keys, schema)?
+            create(path, keys, migrations)?
         };
         let connection = connect(path, &data_key).map_err(describe)?;
         let database = Self {
@@ -73,8 +67,7 @@ impl EncryptedDatabase {
             connection: Mutex::new(connection),
         };
         // Locks the files, and fails now if the content can not be decrypted.
-        database.write(|_| Ok(()))?;
-        database.check_schema(schema)?;
+        database.write(|transaction| migrations::update(transaction, migrations))?;
         // No other process can create it anymore, so nothing uses them.
         if let Err(error) = remove_temporary(path) {
             eprintln!("could not delete temporary files of a database: {error}");
@@ -85,23 +78,6 @@ impl EncryptedDatabase {
     /// Also true if the database was lost, and only its key is left.
     pub fn exists(path: &Path) -> io::Result<bool> {
         Ok(path.try_exists()? || key_file::path_of(path).try_exists()?)
-    }
-
-    /// Anything else would only lead to errors later, when it is used.
-    fn check_schema(&self, schema: &Schema) -> Result<(), BoxError> {
-        let version = self.read(|connection| {
-            Ok(connection.pragma_query_value(None, VERSION, |row| row.get::<_, i32>(0))?)
-        })?;
-        if version > schema.version {
-            return Err("the database was created by a newer version of blcks".into());
-        }
-        // Finds tables that were changed without a new version.
-        let expected = Connection::open_in_memory()?;
-        expected.execute_batch(schema.tables)?;
-        if version < schema.version || self.read(tables)? != tables(&expected)? {
-            return Err("the database was created by an incompatible version".into());
-        }
-        Ok(())
     }
 
     /// Deletes all files of a database that is not open.
@@ -165,7 +141,7 @@ fn log_path(path: &Path) -> PathBuf {
 }
 
 /// The database only appears at the path once it is complete, and never without its key.
-fn create(path: &Path, keys: &[StorageKey], schema: &Schema) -> Result<Key, BoxError> {
+fn create(path: &Path, keys: &[StorageKey], migrations: &[Migration]) -> Result<Key, BoxError> {
     if log_path(path).try_exists()? {
         return Err("the database is missing, but not its log".into());
     }
@@ -180,13 +156,14 @@ fn create(path: &Path, keys: &[StorageKey], schema: &Schema) -> Result<Key, BoxE
     }
     let data_key = key_file::create(path, keys)?;
     create_file(path, |_, temporary| {
-        let connection = open_file(temporary, &data_key)?;
+        let mut connection = open_file(temporary, &data_key)?;
         // The file is not used if this is interrupted, so no other files are needed.
         connection.execute_batch(
             "PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA auto_vacuum = NONE;",
         )?;
-        connection.execute_batch(schema.tables)?;
-        connection.pragma_update(None, VERSION, schema.version)?;
+        let transaction = connection.transaction()?;
+        migrations::apply(&transaction, migrations)?;
+        transaction.commit()?;
         connection.close().map_err(|(_, error)| error)?;
         Ok(())
     })?;
@@ -194,18 +171,12 @@ fn create(path: &Path, keys: &[StorageKey], schema: &Schema) -> Result<Key, BoxE
     Ok(data_key)
 }
 
-/// The names of all tables and indexes, and how they were created.
-fn tables(connection: &Connection) -> Result<Vec<(String, Option<String>)>, BoxError> {
-    let mut select = connection.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name")?;
-    let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader};
     use std::os::unix::fs::PermissionsExt;
     use std::process::{Command, Stdio};
+    use std::time::Duration;
 
     use blcks_encryption::secret::Secret;
     use rusqlite::OptionalExtension;
@@ -214,9 +185,13 @@ mod tests {
     use super::*;
 
     const TABLES: &str = "CREATE TABLE items (id INTEGER PRIMARY KEY, value TEXT NOT NULL) STRICT;";
-    const SCHEMA: Schema = Schema {
-        version: 2,
-        tables: TABLES,
+    const CREATE: Migration = Migration {
+        name: "V1__create_items",
+        sql: TABLES,
+    };
+    const ADD: Migration = Migration {
+        name: "V2__add_more",
+        sql: "UPDATE items SET value = value || '!'; CREATE TABLE more (id INTEGER) STRICT;",
     };
     const VALUE: &str = "a-value-that-must-not-be-readable";
     const PAGE: usize = super::PAGE as usize;
@@ -230,7 +205,7 @@ mod tests {
     }
 
     fn open_with(path: &Path, key: &StorageKey) -> Result<EncryptedDatabase, BoxError> {
-        EncryptedDatabase::open(path, std::slice::from_ref(key), &SCHEMA)
+        EncryptedDatabase::open(path, std::slice::from_ref(key), &[CREATE])
     }
 
     fn open(path: &Path) -> Result<EncryptedDatabase, BoxError> {
@@ -403,7 +378,7 @@ mod tests {
             // Again, as if it was interrupted before the rest of a rotation.
             for _ in 0..2 {
                 let keys = [new.clone(), old.clone()];
-                let database = EncryptedDatabase::open(&path, &keys, &SCHEMA).unwrap();
+                let database = EncryptedDatabase::open(&path, &keys, &[CREATE]).unwrap();
                 database.change_key(&keys).unwrap();
                 assert_eq!(get(&database, 1).as_deref(), Some(VALUE));
                 drop(database);
@@ -555,41 +530,146 @@ mod tests {
         assert_eq!(get(&open(&path).unwrap(), 1).as_deref(), Some(VALUE));
     }
 
-    #[test]
-    fn rejects_other_versions() {
-        let directory = TempDir::new().unwrap();
-        let path = database_path(&directory);
-        insert(&open(&path).unwrap(), 1, VALUE);
-        let content = fs::read(&path).unwrap();
-        for (version, expected) in [(1, "newer version"), (3, "incompatible version")] {
-            let schema = Schema { version, ..SCHEMA };
-            let other = EncryptedDatabase::open(&path, &[test_key()], &schema);
-            assert!(error_of(other).contains(expected));
-            assert!(fs::read(&path).unwrap() == content, "it was changed");
-        }
-        let database = open(&path).unwrap();
-        assert_eq!(get(&database, 1).as_deref(), Some(VALUE));
+    fn migrate(path: &Path, migrations: &[Migration]) -> Result<EncryptedDatabase, BoxError> {
+        EncryptedDatabase::open(path, &[test_key()], migrations)
+    }
 
-        // Like all databases that were created before there were versions.
-        database
-            .write(|t| Ok(t.pragma_update(None, VERSION, 0)?))
-            .unwrap();
-        drop(database);
-        assert!(error_of(open(&path)).contains("incompatible version"));
+    fn has_table(database: &EncryptedDatabase, name: &str) -> bool {
+        database.read(|c| Ok(c.table_exists(None, name)?)).unwrap()
     }
 
     #[test]
-    fn rejects_other_tables() {
+    fn applies_each_migration_once() {
         let directory = TempDir::new().unwrap();
         let path = database_path(&directory);
-        insert(&open(&path).unwrap(), 1, VALUE);
-        let more = format!("{TABLES} CREATE TABLE more (id INTEGER PRIMARY KEY) STRICT;");
-        for tables in ["", &TABLES.replace("value", "content"), &more] {
-            let schema = Schema { tables, ..SCHEMA };
-            let other = EncryptedDatabase::open(&path, &[test_key()], &schema);
-            assert!(error_of(other).contains("incompatible version"));
+        insert(&migrate(&path, &[CREATE]).unwrap(), 1, "a");
+        for _ in 0..2 {
+            // The order in the list does not matter.
+            let database = migrate(&path, &[ADD, CREATE]).unwrap();
+            assert_eq!(get(&database, 1).as_deref(), Some("a!"));
+            assert!(has_table(&database, "more"));
         }
-        assert_eq!(get(&open(&path).unwrap(), 1).as_deref(), Some(VALUE));
+        let new = directory.path().join("new.db");
+        let database = migrate(&new, &[CREATE, ADD]).unwrap();
+        assert!(has_table(&database, "items") && has_table(&database, "more"));
+    }
+
+    #[test]
+    fn rejects_unknown_and_changed_migrations() {
+        let directory = TempDir::new().unwrap();
+        let path = database_path(&directory);
+        insert(&migrate(&path, &[CREATE, ADD]).unwrap(), 1, "a");
+        let content = fs::read(&path).unwrap();
+        let sql = format!("{TABLES} -- changed");
+        let changed = Migration {
+            sql: &sql,
+            ..CREATE
+        };
+        let renamed = Migration {
+            name: "V1__create",
+            ..CREATE
+        };
+        // Has to be applied before one that was already applied.
+        let added = Migration {
+            name: "V0__added",
+            sql: "",
+        };
+        for (migrations, expected) in [
+            (&[CREATE][..], "newer version"),
+            (&[], "newer version"),
+            (&[changed, ADD], "incompatible version"),
+            (&[renamed, ADD], "incompatible version"),
+            (&[added, CREATE, ADD], "incompatible version"),
+        ] {
+            let error = error_of(migrate(&path, migrations));
+            assert!(error.contains(expected), "{error}");
+            assert!(fs::read(&path).unwrap() == content, "it was changed");
+        }
+        let database = migrate(&path, &[CREATE, ADD]).unwrap();
+        assert_eq!(get(&database, 1).as_deref(), Some("a"));
+
+        // Like all databases that were created before there were migrations.
+        let delete = "DROP TABLE refinery_schema_history";
+        database.write(|t| Ok(t.execute_batch(delete)?)).unwrap();
+        drop(database);
+        let content = fs::read(&path).unwrap();
+        let error = error_of(migrate(&path, &[CREATE, ADD]));
+        assert!(error.contains("incompatible version"), "{error}");
+        assert!(fs::read(&path).unwrap() == content, "it was changed");
+    }
+
+    #[test]
+    fn a_failed_migration_changes_nothing() {
+        let directory = TempDir::new().unwrap();
+        let path = database_path(&directory);
+        insert(&migrate(&path, &[CREATE]).unwrap(), 1, "a");
+        let failing = Migration {
+            name: "V3__fails",
+            sql: "CREATE TABLE half (id INTEGER) STRICT; INSERT INTO missing VALUES (1);",
+        };
+        let error = error_of(migrate(&path, &[CREATE, ADD, failing]));
+        assert!(error.contains("no such table: missing"), "{error}");
+        let database = migrate(&path, &[CREATE]).unwrap();
+        assert_eq!(get(&database, 1).as_deref(), Some("a"));
+        assert!(!has_table(&database, "more") && !has_table(&database, "half"));
+
+        // Can be created once the migration is corrected.
+        let new = directory.path().join("new.db");
+        assert!(migrate(&new, &[CREATE, failing]).is_err());
+        assert!(!EncryptedDatabase::exists(&new).unwrap());
+        assert!(migrate(&new, &[CREATE]).is_ok());
+    }
+
+    const KILLED_MIGRATION: &str = "BLCKS_TEST_KILLED_MIGRATION";
+
+    #[test]
+    fn a_killed_migration_changes_nothing() {
+        let directory = TempDir::new().unwrap();
+        let path = database_path(&directory);
+        insert(&migrate(&path, &[CREATE]).unwrap(), 1, "a");
+        let mut process = Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "tests::migrates_until_it_is_killed"])
+            .env(KILLED_MIGRATION, &path)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        // A part of the changes is already on disk.
+        let is_on_disk = || fs::metadata(log_path(&path)).is_ok_and(|m| m.len() > 4 << 20);
+        while !is_on_disk() {
+            assert!(process.try_wait().unwrap().is_none(), "it ended");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        process.kill().unwrap();
+        process.wait().unwrap();
+
+        let database = migrate(&path, &[CREATE]).unwrap();
+        assert_eq!(get(&database, 1).as_deref(), Some("a"));
+        let count = "SELECT count(*) FROM items";
+        let count: i64 = database
+            .read(|c| Ok(c.query_row(count, [], |row| row.get(0))?))
+            .unwrap();
+        assert_eq!(count, 1);
+        drop(database);
+        let database = migrate(&path, &[CREATE, ADD]).unwrap();
+        assert_eq!(get(&database, 1).as_deref(), Some("a!"));
+    }
+
+    #[test]
+    #[ignore = "started by a_killed_migration_changes_nothing"]
+    fn migrates_until_it_is_killed() {
+        let Some(path) = std::env::var_os(KILLED_MIGRATION) else {
+            return;
+        };
+        // Ends by itself after about 1 GB, in case nothing kills it.
+        let endless = Migration {
+            name: "V2__endless",
+            sql: "
+                UPDATE items SET value = 'b';
+                WITH RECURSIVE ids(id) AS (SELECT 2 UNION ALL SELECT id + 1 FROM ids)
+                INSERT INTO items SELECT id, hex(randomblob(500)) FROM ids LIMIT 1000000;
+            ",
+        };
+        let _ = migrate(Path::new(&path), &[CREATE, endless]);
     }
 
     #[test]

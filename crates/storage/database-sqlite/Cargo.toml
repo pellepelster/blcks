@@ -7,7 +7,11 @@ edition.workspace = true
 blcks-core.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
+# Without its driver, which does not support the current version of rusqlite. The exact version, because
+# this part of refinery can change with any release.
+refinery-core = { version = "=0.10.2", default-features = false }
 rusqlite.workspace = true
+time = { version = "0.3.55", features = ["parsing"] }
 zeroize.workspace = true
 
 [dev-dependencies]

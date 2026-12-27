@@ -624,6 +624,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_index_of_another_version_is_generated_again() {
+        let directory = TempDir::new().unwrap();
+        let storage = open(&directory);
+        put(&storage, KEY, VALUE).await;
+        let expected = list(&storage).await;
+        drop(storage);
+        remove_index(&directory);
+        let other = blcks_database_sqlite::Migration {
+            name: "V1__other",
+            sql: "CREATE TABLE other (id INTEGER) STRICT;",
+        };
+        let path = directory.path().join("index.db");
+        let key = storage_key("0123456789abcdef");
+        drop(EncryptedDatabase::open(&path, &[key], &[other]).unwrap());
+        let storage = open(&directory);
+        assert_eq!(list(&storage).await, expected);
+        assert_eq!(get(&storage, KEY).await.unwrap().unwrap(), VALUE);
+    }
+
+    #[tokio::test]
     async fn a_lost_object_is_not_forgotten() {
         let directory = TempDir::new().unwrap();
         let storage = open(&directory);

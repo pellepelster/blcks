@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::SystemTime;
 
-use blcks_database_sqlite::{EncryptedDatabase, Schema};
+use blcks_database_sqlite::{EncryptedDatabase, Migration, migration};
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::BoxError;
 use serde::{Deserialize, Serialize};
@@ -15,14 +15,9 @@ use uuid::Uuid;
 use super::metadata::StoredMetadata;
 use super::{ObjectKey, ObjectList, ObjectMetadata};
 
-/// An index with another version is generated again.
-const SCHEMA: Schema = Schema {
-    version: 1,
-    // Without row IDs, everything is part of the table. So damages are found by reading it.
-    tables: "
-        CREATE TABLE objects (key TEXT PRIMARY KEY, entry BLOB NOT NULL) STRICT, WITHOUT ROWID;
-    ",
-};
+/// A new one is also needed if the format of an entry changes. It can just delete all entries, because
+/// missing ones are added again. An index that can not be migrated is generated again too.
+const MIGRATIONS: &[Migration] = &[migration!("V1__create_objects")];
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct IndexEntry {
@@ -57,7 +52,7 @@ pub struct ObjectIndex(EncryptedDatabase);
 impl ObjectIndex {
     /// Opens the index, or creates an empty one.
     pub fn open(path: &Path, storage_keys: &[StorageKey]) -> Result<Self, BoxError> {
-        let database = EncryptedDatabase::open(path, storage_keys, &SCHEMA)?;
+        let database = EncryptedDatabase::open(path, storage_keys, MIGRATIONS)?;
         Ok(Self(database))
     }
 
@@ -156,4 +151,36 @@ impl ObjectIndex {
 
 fn decode(entry: &[u8]) -> Result<IndexEntry, BoxError> {
     Ok(serde_json::from_slice(entry)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use blcks_encryption::secret::Secret;
+    use tempfile::TempDir;
+
+    use super::*;
+
+    /// Migrations that were released must never change, because they are not applied again. So only new
+    /// ones can be added here.
+    #[test]
+    fn migrations_never_change() {
+        let directory = TempDir::new().unwrap();
+        let key = StorageKey::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap());
+        let index = ObjectIndex::open(&directory.path().join("index.db"), &[key]).unwrap();
+        let applied = index.0.read(|connection| {
+            let mut select = connection.prepare(
+                "SELECT 'V' || version || '__' || name, checksum FROM refinery_schema_history
+                 ORDER BY version",
+            )?;
+            let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            Ok(rows.collect::<Result<Vec<(String, String)>, _>>()?)
+        });
+        let expected = [("V1__create_objects", "336895420114186948")];
+        let expected = expected.map(|(name, checksum)| (name.to_string(), checksum.to_string()));
+        assert_eq!(applied.unwrap(), expected);
+
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/migrations");
+        let files = std::fs::read_dir(directory).unwrap().count();
+        assert_eq!(files, MIGRATIONS.len(), "a file is not used");
+    }
 }
