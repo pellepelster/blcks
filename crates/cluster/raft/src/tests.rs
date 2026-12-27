@@ -11,7 +11,7 @@ use blcks_module::HealthStatus;
 use openraft::storage::RaftStateMachine;
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
@@ -509,6 +509,31 @@ async fn unauthenticated_connections_do_not_block_others_forever() {
     let second = start(dirs[1].path(), Options { peers, ..DEFAULTS }).await;
     write(&first, "a", "1").await;
     wait_for(&second, "a", "1").await;
+}
+
+#[tokio::test]
+async fn unauthenticated_connections_do_not_block_other_addresses() {
+    let dirs = [(); 2].map(|()| TempDir::new().unwrap());
+    let first = start(dirs[0].path(), DEFAULTS).await;
+    let mut silent = Vec::new();
+    for _ in 0..300 {
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.bind("127.0.0.2:0".parse().unwrap()).unwrap();
+        let address = first.address.as_str().parse().unwrap();
+        silent.push(socket.connect(address).await.unwrap());
+    }
+    // Closed at once, unlike those that are within the limit.
+    let mut last = silent.pop().unwrap();
+    let closed = timeout(Duration::from_secs(2), last.read(&mut [0])).await;
+    assert!(matches!(closed, Ok(Ok(0) | Err(_))), "{closed:?}");
+    let open = timeout(Duration::from_millis(100), silent[0].read(&mut [0])).await;
+    assert!(open.is_err(), "{open:?}");
+
+    let peers = &[&first.address];
+    let mut second = start(dirs[1].path(), Options { peers, ..DEFAULTS }).await;
+    // Less than it takes until the others are closed.
+    let joined = timeout(Duration::from_secs(5), &mut second.joined).await;
+    joined.expect("it was blocked").unwrap().unwrap();
 }
 
 /// Forwards connections, but only sends about 10 Mbit/s back.

@@ -4,6 +4,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod connections;
+mod handshakes;
 pub mod health;
 mod membership;
 pub mod model;

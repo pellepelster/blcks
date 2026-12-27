@@ -4,13 +4,13 @@ use std::collections::hash_map::Entry;
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::Semaphore;
 use tokio::time::{sleep, timeout};
 
 use super::Node;
+use crate::handshakes::Handshakes;
 use crate::model::PeerAddress;
 use crate::network::transport::{self, Reader, TransportError, Writer};
 use crate::network::{Direction, Hello, PeerInfo};
@@ -21,10 +21,8 @@ const MIN_RETRY_DELAY: Duration = Duration::from_millis(250);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(5);
 /// For problems that do not go away by themselves, like a different secret.
 const MISCONFIGURED_RETRY_DELAY: Duration = Duration::from_secs(30);
-
-/// Connections that are not authenticated yet. All others have to wait, so that they can not use up
-/// all files or the memory.
-const MAX_HANDSHAKES: usize = 256;
+/// Before that, the peer could also have closed the connection because it had too many handshakes.
+const MISCONFIGURED_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Debug, thiserror::Error)]
 enum ConnectError {
@@ -44,16 +42,20 @@ enum ConnectError {
 
 impl Node {
     pub(super) async fn accept_connections(self: Arc<Self>, listener: &TcpListener) {
-        let handshakes = Arc::new(Semaphore::new(MAX_HANDSHAKES));
+        let handshakes = Handshakes::new();
         loop {
-            let handshake_permit = handshakes.clone().acquire_owned().await;
+            let slot = handshakes.slot().await;
             match listener.accept().await {
                 Ok((stream, address)) => {
+                    // Not printed, because there can be very many of them.
+                    let Some(counted) = slot.begin(address.ip()) else {
+                        continue;
+                    };
                     let node = self.clone();
                     tokio::spawn(async move {
                         let handshake = transport::respond(stream, &node.key);
                         let greeted = node.greet(handshake, Direction::Incoming, address).await;
-                        drop(handshake_permit);
+                        drop(counted);
                         match greeted {
                             Ok((peer, reader, writer)) => node.serve(peer, reader, writer).await,
                             Err(error) => {
@@ -112,6 +114,7 @@ impl Node {
         tokio::spawn(async move {
             let mut delay = MIN_RETRY_DELAY;
             let mut last_error = String::new();
+            let mut rejected_since = None;
             loop {
                 let connect = async {
                     let stream = timeout(CONNECT_TIMEOUT, TcpStream::connect(address.as_str()))
@@ -125,6 +128,7 @@ impl Node {
                 match connect.await {
                     Ok((peer, reader, writer)) => {
                         delay = MIN_RETRY_DELAY;
+                        rejected_since = None;
                         last_error.clear();
                         node.serve(peer, reader, writer).await;
                     }
@@ -135,7 +139,12 @@ impl Node {
                             ConnectError::DifferentCluster
                                 | ConnectError::Transport(TransportError::HandshakeRejected)
                         ) {
-                            delay = MISCONFIGURED_RETRY_DELAY;
+                            let since = *rejected_since.get_or_insert_with(Instant::now);
+                            if since.elapsed() >= MISCONFIGURED_AFTER {
+                                delay = MISCONFIGURED_RETRY_DELAY;
+                            }
+                        } else {
+                            rejected_since = None;
                         }
                         // Peers can be offline for long, so the same error is only logged once.
                         let error = error.to_string();

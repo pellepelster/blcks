@@ -33,7 +33,7 @@ const SILENCE_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, thiserror::Error)]
 pub enum TransportError {
-    #[error("peer uses a different secret, or is not a blcks node")]
+    #[error("peer uses a different secret, is not a blcks node, or has too many new connections")]
     HandshakeRejected,
     #[error("no data received for {} seconds", SILENCE_TIMEOUT.as_secs())]
     Silent,
