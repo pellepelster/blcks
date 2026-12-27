@@ -53,7 +53,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth"
+                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
                 }
               }
             }
@@ -69,7 +69,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth"
+                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
                 }
               }
             }
@@ -91,7 +91,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth"
+                  "$ref": "#/components/schemas/ModuleHealth.node-data"
                 }
               }
             }
@@ -107,7 +107,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth"
+                  "$ref": "#/components/schemas/ModuleHealth.node-data"
                 }
               }
             }
@@ -129,7 +129,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth"
+                  "$ref": "#/components/schemas/ModuleHealth.cluster"
                 }
               }
             }
@@ -145,7 +145,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth"
+                  "$ref": "#/components/schemas/ModuleHealth.cluster"
                 }
               }
             }
@@ -618,6 +618,41 @@
           "members"
         ]
       },
+      "ConnectionHealth": {
+        "type": "object",
+        "properties": {
+          "connected_seconds": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "remote_address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "remote_address",
+          "connected_seconds"
+        ]
+      },
+      "Direction": {
+        "oneOf": [
+          {
+            "description": "Opened by this node.",
+            "type": "string",
+            "const": "outgoing"
+          },
+          {
+            "description": "Opened by the peer.",
+            "type": "string",
+            "const": "incoming"
+          }
+        ]
+      },
       "HealthStatus": {
         "description": "Ordered from the best to the worst.",
         "oneOf": [
@@ -752,6 +787,130 @@
           "details"
         ]
       },
+      "ModuleHealth.admin-token": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "details"
+        ]
+      },
+      "ModuleHealth.cluster": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkHealth"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "details"
+        ]
+      },
+      "ModuleHealth.node-data": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeDataDetails"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "details"
+        ]
+      },
+      "NetworkHealth": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "description": "Null until the cluster was created.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "leader": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeHealth"
+            }
+          },
+          "quorum": {
+            "$ref": "#/components/schemas/Quorum"
+          },
+          "status": {
+            "description": "Healthy if everything is connected as expected, degraded if the cluster works, but some nodes\n or connections are down. If it is unavailable, changes are not possible, because there is no\n reachable leader or majority.",
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "status",
+          "node_id",
+          "cluster_id",
+          "leader",
+          "quorum",
+          "nodes"
+        ]
+      },
       "NewToken": {
         "type": "object",
         "properties": {
@@ -772,6 +931,132 @@
         "required": [
           "token",
           "expires_in_seconds"
+        ]
+      },
+      "NodeDataDetails": {
+        "description": "Null if it is not known (yet).",
+        "type": "object",
+        "properties": {
+          "error": {
+            "description": "What could not be measured.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "description": "In the data directory and all directories below it.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "free_bytes": {
+            "description": "Left on the file system of the data directory.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "used_bytes": {
+            "description": "What these files take up on the disk.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "files",
+          "used_bytes",
+          "free_bytes",
+          "error"
+        ]
+      },
+      "NodeHealth": {
+        "description": "What the node that answers knows about another one, or about itself.",
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionHealth"
+            }
+          },
+          "entries_behind": {
+            "description": "How many log entries the node still has to apply, compared to the most recent node.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "raft": {
+            "description": "Only known for nodes that have answered.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaftHealth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reachability": {
+            "$ref": "#/components/schemas/Reachability"
+          },
+          "reachable_via": {
+            "description": "Nodes that are connected to this one, if it is only reachable indirectly.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "round_trip_ms": {
+            "description": "Only known for direct connections.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "voter": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "voter",
+          "reachability",
+          "reachable_via",
+          "connections",
+          "round_trip_ms",
+          "error",
+          "raft",
+          "entries_behind"
         ]
       },
       "NodeStatus": {
@@ -799,6 +1084,17 @@
           "modules": {
             "description": "By the key of the module, e.g. its type, empty if the node never answered.",
             "type": "object",
+            "properties": {
+              "admin-token": {
+                "$ref": "#/components/schemas/ModuleHealth.admin-token"
+              },
+              "cluster": {
+                "$ref": "#/components/schemas/ModuleHealth.cluster"
+              },
+              "node-data": {
+                "$ref": "#/components/schemas/ModuleHealth.node-data"
+              }
+            },
             "additionalProperties": {
               "$ref": "#/components/schemas/ModuleHealth"
             }
@@ -834,6 +1130,106 @@
           "age_seconds",
           "via",
           "error"
+        ]
+      },
+      "Quorum": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "description": "Whether the reachable voters are a majority.",
+            "type": "boolean"
+          },
+          "reachable_voters": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          },
+          "voters": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "voters",
+          "reachable_voters",
+          "available"
+        ]
+      },
+      "RaftHealth": {
+        "description": "The state of Raft as a node reports it, with the names of the nodes.",
+        "type": "object",
+        "properties": {
+          "connected_to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "last_applied": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "last_log_index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "leader": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          },
+          "term": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "role",
+          "term",
+          "leader",
+          "last_log_index",
+          "last_applied",
+          "connected_to"
+        ]
+      },
+      "Reachability": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "unreachable"
+            ]
+          },
+          {
+            "description": "The node that answers the request.",
+            "type": "string",
+            "const": "self"
+          },
+          {
+            "description": "Has answered over a direct connection.",
+            "type": "string",
+            "const": "direct"
+          },
+          {
+            "description": "Has no working connection to this node, but to one that this node can reach.",
+            "type": "string",
+            "const": "indirect"
+          }
         ]
       }
     }

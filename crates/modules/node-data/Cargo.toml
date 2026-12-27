@@ -8,6 +8,7 @@ async-trait.workspace = true
 blcks-core.workspace = true
 blcks-file-data.workspace = true
 blcks-module.workspace = true
+schemars.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["time"] }
 

@@ -12,7 +12,7 @@ mod storage;
 #[cfg(test)]
 mod tests;
 
-pub use self::health::NodeStatus;
+pub use self::health::{NetworkHealth, NodeStatus};
 pub use self::key_value::KeyValueStore;
 pub use self::model::{Member, PeerAddress, parse_node_id};
 pub use self::network::transport::PreSharedKey;

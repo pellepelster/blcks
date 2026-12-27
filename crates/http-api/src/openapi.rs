@@ -1,5 +1,7 @@
 //! Describes all endpoints as OpenAPI.
 
+use std::sync::Arc;
+
 use aide::axum::ApiRouter;
 use aide::generate::in_context;
 use aide::openapi::{
@@ -7,8 +9,12 @@ use aide::openapi::{
     ReferenceOr, SchemaObject, SecurityScheme, StatusCode,
 };
 use aide::transform::TransformOperation;
+use axum::Json;
+use blcks_core::ModuleHealth;
+use blcks_module::{HealthStatus, Module, module_key};
 use schemars::generate::SchemaSettings;
 use schemars::{Schema, json_schema};
+use serde_json::Value;
 
 use crate::endpoints::Endpoints;
 
@@ -26,7 +32,7 @@ pub(crate) fn begin() {
     in_context(|context| context.schema = generator);
 }
 
-pub(crate) fn finish(endpoints: Endpoints) -> OpenApi {
+pub(crate) fn finish(endpoints: Endpoints, modules: &[Arc<dyn Module>]) -> OpenApi {
     let protected =
         (endpoints.protected.into_iter()).map(|endpoint| (endpoint.path, endpoint.handler));
     let public = (endpoints.public.into_iter()).map(|endpoint| (endpoint.path, endpoint.handler));
@@ -50,6 +56,8 @@ pub(crate) fn finish(endpoints: Endpoints) -> OpenApi {
                 .version("v1")
                 .security_scheme(TOKEN, scheme)
         });
+    let keys: Vec<_> = modules.iter().map(|module| module_key(&**module)).collect();
+    describe_known_modules(&mut openapi, &keys);
     let paths = openapi
         .paths
         .iter_mut()
@@ -64,6 +72,70 @@ pub(crate) fn finish(endpoints: Endpoints) -> OpenApi {
         operations.into_iter().flatten().for_each(complete);
     }
     openapi
+}
+
+/// Collects the description of the health of a module, whose details are different for each one.
+pub(crate) fn add_module_health(module: &dyn Module) {
+    in_context(|context| {
+        let generator = &mut context.schema;
+        let details = module.details_schema(generator);
+        let status = generator.subschema_for::<HealthStatus>();
+        let schema = json_schema!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string" },
+                "status": status,
+                "details": {
+                    "anyOf": [
+                        details,
+                        { "type": "string", "description": "Why the module did not tell its health." },
+                    ],
+                },
+            },
+            "required": ["name", "status", "details"],
+        });
+        let name = module_health_name(&module_key(module));
+        generator.definitions_mut().insert(name, schema.to_value());
+    });
+}
+
+fn module_health_name(key: &str) -> String {
+    format!("ModuleHealth.{key}")
+}
+
+fn module_health(key: &str) -> Schema {
+    Schema::new_ref(format!("#/components/schemas/{}", module_health_name(key)))
+}
+
+/// The health of a module, which `add_module_health` was called for.
+pub(crate) fn module_health_response<'a, const STATUS: u16>(
+    operation: TransformOperation<'a>,
+    key: &str,
+    description: &str,
+) -> TransformOperation<'a> {
+    operation.response_with::<STATUS, Json<ModuleHealth>, _>(|mut response| {
+        for content in response.inner().content.values_mut() {
+            content.schema = Some(object(module_health(key)));
+        }
+        response.description(description)
+    })
+}
+
+/// Other nodes can have modules that this one does not know, so these can have any details.
+fn describe_known_modules(openapi: &mut OpenApi, keys: &[String]) {
+    let schemas = &mut openapi.components.get_or_insert_default().schemas;
+    let node = schemas
+        .get_mut("NodeStatus")
+        .expect("it is part of the health");
+    let properties = node.json_schema.ensure_object().get_mut("properties");
+    let modules = properties.and_then(|properties| properties.get_mut("modules"));
+    let modules = modules
+        .and_then(Value::as_object_mut)
+        .expect("it has modules");
+    let known = keys
+        .iter()
+        .map(|key| (key.clone(), module_health(key).to_value()));
+    modules.insert("properties".to_string(), Value::Object(known.collect()));
 }
 
 /// Adds what `aide` leaves out.

@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, Module, ModuleType};
-use blcks_raft::Node;
+use blcks_raft::{NetworkHealth, Node};
+use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
 const TYPE: ModuleType = ModuleType::new("cluster");
@@ -32,6 +33,10 @@ impl Module for RaftClusterModule {
 
     async fn health(&self) -> Health {
         self.node.health().await
+    }
+
+    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        generator.subschema_for::<NetworkHealth>()
     }
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {

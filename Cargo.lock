@@ -416,6 +416,7 @@ dependencies = [
  "blcks-authentication",
  "blcks-encryption",
  "blcks-module",
+ "schemars",
  "subtle",
  "tokio",
 ]
@@ -429,6 +430,7 @@ dependencies = [
  "blcks-encryption",
  "blcks-module",
  "jsonwebtoken",
+ "schemars",
  "serde",
  "serde_json",
  "tokio",
@@ -442,6 +444,7 @@ dependencies = [
  "blcks-encryption",
  "blcks-module",
  "blcks-raft",
+ "schemars",
  "tempfile",
  "tokio",
 ]
@@ -454,6 +457,7 @@ dependencies = [
  "blcks-core",
  "blcks-file-data",
  "blcks-module",
+ "schemars",
  "serde",
  "tempfile",
  "tokio",
@@ -1990,6 +1994,7 @@ dependencies = [
  "schemars_derive",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]

@@ -14,6 +14,10 @@ use serde::Serialize;
 
 use super::ApiError;
 use crate::ApiState;
+use crate::openapi::module_health_response;
+
+const WORKS: &str = "Healthy or degraded.";
+const UNAVAILABLE: &str = "Unavailable. Without content if the token can not be checked right now.";
 
 pub(super) async fn status(State(api): State<Arc<ApiState>>) -> Json<ClusterStatus> {
     Json(api.node.status())
@@ -48,7 +52,10 @@ pub(super) async fn cluster_health(
 
 pub(super) fn describe_cluster_health(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let summary = "The health of all nodes, as this node last heard of them";
-    health_responses::<ClusterHealth>(operation.summary(summary))
+    operation
+        .summary(summary)
+        .response_with::<200, Json<ClusterHealth>, _>(|response| response.description(WORKS))
+        .response_with::<503, Json<ClusterHealth>, _>(|response| response.description(UNAVAILABLE))
 }
 
 pub(super) async fn module_health(
@@ -60,20 +67,13 @@ pub(super) async fn module_health(
     Ok((status_code(module.health.status), Json(module)))
 }
 
-pub(super) fn describe_module_health(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    health_responses::<ModuleHealth>(operation.summary("The health of the module on this node"))
-}
-
-fn health_responses<T: Serialize + JsonSchema>(
-    operation: TransformOperation<'_>,
-) -> TransformOperation<'_> {
-    operation
-        .response_with::<200, Json<T>, _>(|response| response.description("Healthy or degraded."))
-        .response_with::<503, Json<T>, _>(|response| {
-            response.description(
-                "Unavailable. Without content if the token can not be checked right now.",
-            )
-        })
+pub(super) fn describe_module_health<'a>(
+    operation: TransformOperation<'a>,
+    key: &str,
+) -> TransformOperation<'a> {
+    let operation = operation.summary("The health of the module on this node");
+    let operation = module_health_response::<200>(operation, key, WORKS);
+    module_health_response::<503>(operation, key, UNAVAILABLE)
 }
 
 fn status_code(status: HealthStatus) -> StatusCode {

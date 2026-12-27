@@ -8,6 +8,7 @@ async-trait.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
 blcks-raft.workspace = true
+schemars.workspace = true
 tokio = { workspace = true, features = ["net"] }
 
 [dev-dependencies]

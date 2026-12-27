@@ -3,6 +3,7 @@
 mod network;
 mod nodes;
 
+pub use self::network::NetworkHealth;
 #[cfg(test)]
 pub(crate) use self::network::{Reachability, check_network};
 pub use self::nodes::NodeStatus;

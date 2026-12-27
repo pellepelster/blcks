@@ -64,7 +64,7 @@ impl Api {
         openapi::begin();
         let endpoints = Endpoints::new(cluster, modules, &authenticator.list())?;
         Ok(Self {
-            openapi: openapi::finish(endpoints.clone()),
+            openapi: openapi::finish(endpoints.clone(), modules),
             endpoints,
             state: Arc::new(ApiState {
                 key_value: KeyValueStore::new(cluster.node.clone()),

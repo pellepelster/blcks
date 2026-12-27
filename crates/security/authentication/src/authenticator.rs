@@ -147,6 +147,7 @@ mod tests {
     use super::*;
     use crate::module::LoginField;
     use crate::principal::Role;
+    use schemars::{Schema, SchemaGenerator};
 
     /// Its password and its token are its type.
     struct TestModule(&'static str);
@@ -167,6 +168,10 @@ mod tests {
 
         async fn health(&self) -> Health {
             Health::new(HealthStatus::Healthy, ())
+        }
+
+        fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+            generator.subschema_for::<()>()
         }
     }
 

@@ -199,6 +199,7 @@ mod tests {
 
     use async_trait::async_trait;
     use blcks_module::Progress;
+    use schemars::{Schema, SchemaGenerator};
     use tokio::time::timeout;
 
     use super::*;
@@ -260,6 +261,10 @@ mod tests {
                 NeverReports => pending().await,
                 _ => Health::new(HealthStatus::Healthy, ()),
             }
+        }
+
+        fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+            generator.subschema_for::<String>()
         }
 
         async fn start(self: Arc<Self>) -> Result<(), BoxError> {
@@ -372,6 +377,10 @@ mod tests {
 
             async fn health(&self) -> Health {
                 Health::new(HealthStatus::Healthy, ())
+            }
+
+            fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+                generator.subschema_for::<()>()
             }
         }
 

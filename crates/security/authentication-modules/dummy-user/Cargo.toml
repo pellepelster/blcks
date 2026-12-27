@@ -11,6 +11,7 @@ blcks-module.workspace = true
 # Without support for key files, which are not needed
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 serde.workspace = true
+schemars.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

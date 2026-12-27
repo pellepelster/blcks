@@ -8,6 +8,7 @@ async-trait.workspace = true
 blcks-authentication.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
+schemars.workspace = true
 subtle.workspace = true
 
 [dev-dependencies]

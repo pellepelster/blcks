@@ -6,7 +6,22 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-OPENAPI = json.loads((Path(__file__).parents[2] / "openapi.json").read_text())
+
+def _only_described_properties(value: object) -> object:
+    """Unknown properties are allowed by default, which would hide that some are missing."""
+    if isinstance(value, list):
+        return [_only_described_properties(part) for part in value]
+    if not isinstance(value, dict):
+        return value
+    value = {key: _only_described_properties(part) for key, part in value.items()}
+    if value.get("type") == "object" and "properties" in value:
+        value.setdefault("additionalProperties", False)
+    return value
+
+
+OPENAPI = _only_described_properties(
+    json.loads((Path(__file__).parents[2] / "openapi.json").read_text())
+)
 
 
 def assert_described(method: str, path: str, status: int, content: str) -> None:

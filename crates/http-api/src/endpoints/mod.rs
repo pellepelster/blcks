@@ -15,6 +15,7 @@ use blcks_module_cluster::RaftClusterModule;
 
 use crate::ApiState;
 use crate::gate::{Endpoint, LoginEndpoint};
+use crate::openapi;
 
 type ApiError = (StatusCode, String);
 
@@ -37,6 +38,7 @@ impl Endpoints {
         let reserved = all.first_parts();
         for module in modules {
             let key = module_key(&**module);
+            openapi::add_module_health(&**module);
             let mut endpoints = Self::of_all_modules(&key);
             if key == module_key(cluster) {
                 endpoints.add(Self::of_the_cluster());
@@ -85,16 +87,17 @@ impl Endpoints {
 
     fn of_all_modules(key: &str) -> Self {
         let (path, permission) = ("/health", Permission::HealthRead);
-        let key = key.to_string();
-        let handler = move |State(api)| health::module_health(api, key);
-        let describe = health::describe_module_health;
+        let handler = {
+            let key = key.to_string();
+            move |State(api)| health::module_health(api, key)
+        };
         Self {
             protected: vec![Endpoint::new(
                 Method::GET,
                 path,
                 permission,
                 handler,
-                describe,
+                |operation| health::describe_module_health(operation, key),
             )],
             public: Vec::new(),
         }

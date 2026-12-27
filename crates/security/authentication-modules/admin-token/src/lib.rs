@@ -8,6 +8,7 @@ use blcks_authentication::{
 };
 use blcks_encryption::Secret;
 use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
+use schemars::{Schema, SchemaGenerator};
 use subtle::ConstantTimeEq;
 
 const TYPE: ModuleType = ModuleType::new("admin-token");
@@ -41,6 +42,10 @@ impl Module for AdminTokenAuthenticationModule {
     /// Depends on nothing that could fail.
     async fn health(&self) -> Health {
         Health::new(HealthStatus::Healthy, ())
+    }
+
+    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        generator.subschema_for::<()>()
     }
 }
 

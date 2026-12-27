@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use blcks_core::storage::run_blocking;
 use blcks_file_data::{DataDirectory, Usage};
 use blcks_module::{BoxError, ControllerDataDirectory, Health, HealthStatus, Module, ModuleType};
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use tokio::time::sleep;
 
@@ -20,8 +21,10 @@ const TYPE: ModuleType = ModuleType::new("node-data");
 /// Not done for each check of the health, because it takes some time if there are many files.
 const COUNT_INTERVAL: Duration = Duration::from_secs(30);
 
-/// `None` if it is not known (yet). The web app shows the units that the names end with.
-#[derive(Debug, Default, Serialize)]
+// The web app shows the units that the names end with.
+/// Null if it is not known (yet).
+#[derive(Debug, Default, Serialize, JsonSchema)]
+#[schemars(rename = "NodeDataDetails")]
 struct Details {
     /// In the data directory and all directories below it.
     files: Option<u64>,
@@ -98,6 +101,10 @@ impl Module for NodeDataModule {
             HealthStatus::Degraded
         };
         Health::new(status, details)
+    }
+
+    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        generator.subschema_for::<Details>()
     }
 }
 

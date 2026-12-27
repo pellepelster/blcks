@@ -13,6 +13,7 @@ use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use jsonwebtoken::{
     Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode, get_current_timestamp,
 };
+use schemars::{Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 
 const TYPE: ModuleType = ModuleType::new("dummy-user");
@@ -95,6 +96,10 @@ impl Module for DummyUserAuthenticationModule {
     /// Depends on nothing that could fail.
     async fn health(&self) -> Health {
         Health::new(HealthStatus::Healthy, ())
+    }
+
+    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        generator.subschema_for::<()>()
     }
 }
 

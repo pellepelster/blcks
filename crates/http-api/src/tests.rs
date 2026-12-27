@@ -19,6 +19,7 @@ use blcks_module::{
 };
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
+use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -107,6 +108,10 @@ impl Module for TestModule {
 
     async fn health(&self) -> Health {
         Health::new(HealthStatus::Healthy, ())
+    }
+
+    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        generator.subschema_for::<()>()
     }
 }
 
@@ -554,4 +559,36 @@ async fn openapi_describes_all_endpoints_and_their_tokens() {
     described.sort();
     expected.sort();
     assert_eq!(described, expected);
+}
+
+#[tokio::test]
+async fn openapi_describes_the_health_of_each_module() {
+    let directory = TempDir::new().unwrap();
+    let openapi: Value = serde_json::from_str(&api(&directory, true).await.openapi()).unwrap();
+    let schemas = &openapi["components"]["schemas"];
+    let modules = &schemas["NodeStatus"]["properties"]["modules"];
+    // Other nodes can have modules that this one does not know.
+    let any = json!({ "$ref": "#/components/schemas/ModuleHealth" });
+    assert_eq!(modules["additionalProperties"], any);
+    assert_eq!(modules["properties"].as_object().unwrap().len(), 2);
+
+    let network = json!({ "$ref": "#/components/schemas/NetworkHealth" });
+    let nothing = json!({ "type": "null" });
+    for (key, path, details) in [
+        ("cluster", "/v1/cluster/health", network),
+        ("test", "/v1/login/test/health", nothing),
+    ] {
+        let name = format!("ModuleHealth.{key}");
+        let reference = json!({ "$ref": format!("#/components/schemas/{name}") });
+        assert_eq!(modules["properties"][key], reference);
+        for status in ["200", "503"] {
+            let response = &openapi["paths"][path]["get"]["responses"][status];
+            let schema = &response["content"]["application/json"]["schema"];
+            assert_eq!(*schema, reference, "{path} {status}");
+        }
+        assert_eq!(schemas[&name]["properties"]["details"]["anyOf"][0], details);
+    }
+    // Always sent, also if it is null.
+    let required = schemas["NetworkHealth"]["required"].as_array().unwrap();
+    assert!(required.contains(&json!("leader")));
 }

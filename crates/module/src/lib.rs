@@ -13,6 +13,7 @@ use std::future::pending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use schemars::{Schema, SchemaGenerator};
 
 pub use self::directory::ControllerDataDirectory;
 pub use self::health::{Health, HealthStatus};
@@ -58,4 +59,7 @@ pub trait Module: Send + Sync + 'static {
     /// Whether this part works right now (MODULE-6). Only called after `pre_start`, and also while
     /// `start` runs. It counts as unavailable if it takes too long.
     async fn health(&self) -> Health;
+
+    /// Describes the details of `health` for the API, which is `()` for a module without any.
+    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema;
 }
