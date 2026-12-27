@@ -6,7 +6,7 @@ use blcks_module::BoxError;
 use rusqlite::{Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 
-use crate::payload::Payload;
+use crate::key_value::Payload;
 
 const SET: &str = "INSERT OR REPLACE INTO key_value (key, value) VALUES (?1, ?2)";
 

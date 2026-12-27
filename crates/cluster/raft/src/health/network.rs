@@ -10,9 +10,9 @@ use serde::Serialize;
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::Node;
 use crate::model::{Member, PeerAddress, RaftId};
 use crate::network::{Direction, Peer, RaftState, Request, Response};
+use crate::node::Node;
 
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(2);
 

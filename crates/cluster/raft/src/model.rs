@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::payload::Payload;
+use crate::key_value::Payload;
 
 /// Identifies a node within Raft. Random and never shown, because it has to stay unique even if two
 /// nodes are started with the same node ID.

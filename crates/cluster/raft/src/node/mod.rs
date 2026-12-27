@@ -1,5 +1,9 @@
 //! A member of the cluster.
 
+mod changes;
+mod connections;
+mod membership;
+
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -8,35 +12,23 @@ use std::time::Duration;
 use blcks_core::NodeHealth;
 use blcks_module::BoxError;
 use openraft::async_runtime::WatchReceiver;
-use openraft::errors::{ClientWriteError, RaftError};
-use openraft::raft::AppendError;
-use openraft::{Config, Raft, RaftMetrics, Snapshot};
+use openraft::{Config, Raft, RaftMetrics};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::Mutex as AsyncMutex;
-use tokio::time::timeout;
 use uuid::Uuid;
 
+pub use self::changes::WriteError;
+#[cfg(test)]
+pub(crate) use self::membership::DuplicateNodeId;
+use crate::health::{REFRESH_INTERVAL, StatusService};
 use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
 use crate::network::transport::PreSharedKey;
-use crate::network::{Peers, RaftState, Request, Response};
-use crate::payload::Payload;
-use crate::status::{self, StatusService};
+use crate::network::{Peers, RaftState};
 use crate::storage::Storage;
 
 pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(30);
-const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
-
-#[derive(Debug, thiserror::Error)]
-pub enum WriteError {
-    #[error("there is currently no reachable leader")]
-    NoLeader,
-    #[error("no majority confirmed the change, it may or may not be applied later")]
-    Unconfirmed,
-    #[error("{0}")]
-    Failed(String),
-}
 
 pub struct Node {
     pub(super) id: RaftId,
@@ -121,7 +113,7 @@ impl Node {
             // Nothing works anymore, and only a restart can help.
             error = self.raft_stopped() => Err(format!("Raft has stopped: {error}").into()),
             () = self.clone().accept_connections(listener) => Ok(()),
-            () = self.refresh_status(status::REFRESH_INTERVAL) => Ok(()),
+            () = self.refresh_status(REFRESH_INTERVAL) => Ok(()),
         }
     }
 
@@ -214,107 +206,5 @@ impl Node {
             last_applied: metrics.last_applied.map(|log_id| log_id.index()),
             connected_to: self.peers.all().iter().map(|peer| peer.info.id).collect(),
         }
-    }
-
-    /// Applies a change on all nodes, returns once a majority has stored it.
-    pub(crate) async fn write(&self, change: Payload) -> Result<(), WriteError> {
-        let write = async {
-            let leader = match self.raft.client_write(change.clone()).await {
-                Ok(_) => return Ok(()),
-                Err(RaftError::APIError(ClientWriteError::ForwardToLeader(forward))) => {
-                    forward.leader_id
-                }
-                Err(error) => return Err(write_error(error)),
-            };
-            let leader = leader
-                .and_then(|id| self.peers.get(id))
-                .ok_or(WriteError::NoLeader)?;
-            match leader.request(Request::Write(change)).await {
-                Ok(Response::Written) => Ok(()),
-                Ok(Response::NoLeader) => Err(WriteError::NoLeader),
-                Ok(Response::Unconfirmed) => Err(WriteError::Unconfirmed),
-                Ok(Response::Error(error)) => Err(WriteError::Failed(error)),
-                Ok(_) => Err(WriteError::Failed("unexpected response".to_string())),
-                Err(_) => Err(WriteError::Unconfirmed),
-            }
-        };
-        timeout(WRITE_TIMEOUT, write)
-            .await
-            .unwrap_or(Err(WriteError::Unconfirmed))
-    }
-
-    pub(super) async fn handle(&self, request: Request) -> Response {
-        let result: Result<Response, BoxError> = async {
-            Ok(match request {
-                Request::Append(rpc) => match self.raft.append_entries(rpc).await? {
-                    Ok(log_id) => Response::Appended(log_id),
-                    Err(AppendError::Conflict { log_id, .. }) => Response::AppendConflict(log_id),
-                    Err(AppendError::HigherVote(vote)) => Response::HigherVote(vote),
-                },
-                Request::Vote(rpc) => Response::Vote(self.raft.vote(rpc).await?),
-                Request::PreVote(rpc) => Response::Vote(self.raft.pre_vote(rpc).await?),
-                Request::InstallSnapshot { vote, meta, data } => {
-                    let snapshot = Snapshot {
-                        meta,
-                        snapshot: data,
-                    };
-                    let response = self.raft.install_full_snapshot(vote, snapshot).await?;
-                    Response::SnapshotInstalled(response)
-                }
-                Request::Join {
-                    id,
-                    cluster_id,
-                    member,
-                } => timeout(JOIN_TIMEOUT, self.add_member(id, cluster_id, member)).await??,
-                Request::Write(change) => {
-                    let result = self.raft.client_write(change).await;
-                    match result.map_err(write_error) {
-                        Ok(_) => Response::Written,
-                        Err(WriteError::NoLeader) => Response::NoLeader,
-                        Err(WriteError::Unconfirmed) => Response::Unconfirmed,
-                        Err(WriteError::Failed(error)) => Response::Error(error),
-                    }
-                }
-                Request::Health => Response::Health(self.raft_state()),
-                Request::Status { nodes } => Response::Status(self.status.answer(&nodes)),
-            })
-        }
-        .await;
-        result.unwrap_or_else(|error| Response::Error(error.to_string()))
-    }
-}
-
-/// Only tells that a change failed if it is certain that it is never applied.
-fn write_error(error: RaftError<TypeConfig, ClientWriteError<TypeConfig>>) -> WriteError {
-    match error {
-        RaftError::APIError(ClientWriteError::ForwardToLeader(_)) => WriteError::NoLeader,
-        // The change was already in the log. Another leader could have it too, and confirm it.
-        RaftError::APIError(ClientWriteError::LogEntryDiscarded(_)) | RaftError::Fatal(_) => {
-            WriteError::Unconfirmed
-        }
-        RaftError::APIError(error) => WriteError::Failed(error.to_string()),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use openraft::errors::{EmptyMembership, Fatal, ForwardToLeader};
-
-    use super::*;
-
-    #[test]
-    fn a_change_that_could_still_be_applied_has_not_failed() {
-        let error = |error| write_error(RaftError::APIError(error));
-        let forward = ForwardToLeader::empty;
-        let not_written = error(ClientWriteError::ForwardToLeader(forward()));
-        assert!(matches!(not_written, WriteError::NoLeader));
-        let discarded = error(ClientWriteError::LogEntryDiscarded(forward()));
-        assert!(matches!(discarded, WriteError::Unconfirmed));
-        let stopped = write_error(RaftError::Fatal(Fatal::Stopped));
-        assert!(matches!(stopped, WriteError::Unconfirmed));
-        let rejected = error(ClientWriteError::ChangeMembershipError(
-            EmptyMembership {}.into(),
-        ));
-        assert!(matches!(rejected, WriteError::Failed(_)));
     }
 }

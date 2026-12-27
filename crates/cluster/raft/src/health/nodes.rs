@@ -13,11 +13,11 @@ use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
-use super::Node;
 use crate::model::RaftId;
 use crate::network::{Request, Response};
+use crate::node::Node;
 
-pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
+pub(crate) const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
 /// Nodes answer from memory, so they do not need long.
 const STATUS_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -83,7 +83,7 @@ struct Entry {
 /// The answers of all connected members.
 type Answers = BTreeMap<RaftId, Result<Vec<StatusEntry>, String>>;
 
-pub(super) struct StatusService {
+pub(crate) struct StatusService {
     own_id: RaftId,
     /// Of the modules of this node.
     health: NodeHealth,
@@ -91,7 +91,7 @@ pub(super) struct StatusService {
 }
 
 impl StatusService {
-    pub(super) fn new(own_id: RaftId, health: NodeHealth) -> Self {
+    pub(crate) fn new(own_id: RaftId, health: NodeHealth) -> Self {
         Self {
             own_id,
             health,
@@ -101,7 +101,7 @@ impl StatusService {
 
     /// The reports of these nodes, as far as they are known. Only contains what this node got directly,
     /// so that old reports are not passed around forever.
-    pub(super) fn answer(&self, nodes: &[RaftId]) -> Vec<StatusEntry> {
+    pub(crate) fn answer(&self, nodes: &[RaftId]) -> Vec<StatusEntry> {
         let entries = self.entries.lock().unwrap();
         let answer = |id: &RaftId| {
             let entry = entries.get(id)?;
@@ -210,7 +210,7 @@ impl Node {
     }
 
     /// Never ends. If a refresh takes longer than the interval, the next one is delayed.
-    pub(super) async fn refresh_status(&self, every: Duration) {
+    pub(crate) async fn refresh_status(&self, every: Duration) {
         let mut interval = interval(every);
         interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {

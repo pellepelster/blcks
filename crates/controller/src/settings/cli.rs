@@ -11,9 +11,9 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
 use zeroize::Zeroizing;
 
-use crate::config::{Config, ConfigError, ConfigFile};
+use super::ClusterOptions;
+use super::config::{Config, ConfigError, ConfigFile};
 use crate::controller::ControllerOptions;
-use crate::options::ClusterOptions;
 use crate::process::protect_memory;
 
 const DEFAULT_LISTEN_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);

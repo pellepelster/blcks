@@ -19,8 +19,8 @@ use blcks_raft::{Member, Node, PreSharedKey};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
-use crate::options::{ClusterOptions, NoCluster};
 use crate::rotation;
+use crate::settings::{ClusterOptions, NoCluster};
 
 /// The validated settings of a node.
 pub(crate) struct ControllerOptions {

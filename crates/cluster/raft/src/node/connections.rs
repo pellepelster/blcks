@@ -10,8 +10,8 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{sleep, timeout};
 
 use super::Node;
-use crate::handshakes::Handshakes;
 use crate::model::PeerAddress;
+use crate::network::handshakes::Handshakes;
 use crate::network::transport::{self, Reader, TransportError, Writer};
 use crate::network::{Direction, Hello, HelloError, PeerInfo, Versions};
 
@@ -41,7 +41,7 @@ enum ConnectError {
 }
 
 impl Node {
-    pub(super) async fn accept_connections(self: Arc<Self>, listener: &TcpListener) {
+    pub(crate) async fn accept_connections(self: Arc<Self>, listener: &TcpListener) {
         let handshakes = Handshakes::new();
         loop {
             let slot = handshakes.slot().await;
@@ -78,7 +78,7 @@ impl Node {
     }
 
     /// Like `keep_connected`, but only as long as a member has this address.
-    pub(super) fn connect_to_member(self: &Arc<Self>, address: PeerAddress) {
+    pub(crate) fn connect_to_member(self: &Arc<Self>, address: PeerAddress) {
         self.dial(address, false);
     }
 

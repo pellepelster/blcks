@@ -12,8 +12,8 @@ use openraft::{EntryPayload, OptionalSend, RaftNetworkFactory, RaftNetworkV2};
 use tokio::time::timeout;
 
 use super::{Peers, Request, Response};
+use crate::key_value::Payload;
 use crate::model::{Member, RaftId, TypeConfig};
-use crate::payload::Payload;
 
 /// Entries that are sent at once, so that slow connections are not blocked for long. A single entry
 /// can be larger.

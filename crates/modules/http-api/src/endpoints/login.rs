@@ -14,12 +14,12 @@ use crate::ApiModule;
 use crate::gate::unauthorized;
 
 /// All ways to log in.
-pub(crate) async fn list(State(api): State<Arc<ApiModule>>) -> Json<Vec<LoginInfo>> {
+pub(super) async fn list(State(api): State<Arc<ApiModule>>) -> Json<Vec<LoginInfo>> {
     Json(api.authenticator.list())
 }
 
 /// Tells what is needed to log in.
-pub(crate) async fn begin(
+pub(super) async fn begin(
     State(api): State<Arc<ApiModule>>,
     Path(id): Path<String>,
 ) -> Result<Json<LoginStep>, Response> {
@@ -28,7 +28,7 @@ pub(crate) async fn begin(
 }
 
 /// Returns a new token.
-pub(crate) async fn complete(
+pub(super) async fn complete(
     State(api): State<Arc<ApiModule>>,
     Path(id): Path<String>,
     Json(answer): Json<LoginAnswer>,

@@ -4,7 +4,7 @@ use std::io;
 use std::sync::Arc;
 
 use super::state::{self, Command};
-use crate::payload::Payload;
+use crate::key_value::Payload;
 use crate::{Node, WriteError};
 
 pub struct KeyValueStore(Arc<Node>);

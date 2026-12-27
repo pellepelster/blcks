@@ -1,6 +1,6 @@
 export type HealthStatus = 'healthy' | 'degraded' | 'unavailable';
 
-/** Response of `/v1/health`, see `crates/modules/http-api/src/lib.rs`. */
+/** Response of `/v1/health`, see `crates/modules/http-api/src/endpoints/health.rs`. */
 export interface HealthResponse {
   /** The one of the node that answers. */
   status: HealthStatus;
@@ -15,7 +15,7 @@ export interface ModuleHealth {
   details: unknown;
 }
 
-/** See `crates/cluster/raft/src/status.rs`. */
+/** See `crates/cluster/raft/src/health/nodes.rs`. */
 export interface NodeStatus {
   id: string;
   /** Whether it is the node that answers, which has just checked itself. */
@@ -31,7 +31,7 @@ export interface NodeStatus {
   error: string | null;
 }
 
-/** What the cluster module reports, see `crates/cluster/raft/src/health.rs`. */
+/** What the cluster module reports, see `crates/cluster/raft/src/health/network.rs`. */
 export interface NetworkHealth {
   status: HealthStatus;
   node_id: string;

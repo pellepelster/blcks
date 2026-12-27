@@ -5,7 +5,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use axum::Extension;
 use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
+use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginStep, Principal, Role, Token,
@@ -15,6 +15,7 @@ use blcks_encryption::envelope::StorageKey;
 use blcks_module::ControllerDataDirectory;
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
+use serde_json::Value;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -307,21 +308,6 @@ async fn values_can_be_changed_and_read() {
         let status = request(Method::DELETE, "").await.0;
         assert_eq!(status, StatusCode::NO_CONTENT);
         assert_eq!(request(Method::GET, "").await.0, StatusCode::NOT_FOUND);
-    }
-}
-
-#[test]
-fn tells_why_a_change_was_not_confirmed() {
-    for (error, expected) in [
-        (WriteError::NoLeader, StatusCode::SERVICE_UNAVAILABLE),
-        (WriteError::Unconfirmed, StatusCode::GATEWAY_TIMEOUT),
-        (
-            WriteError::Failed("reason".to_string()),
-            StatusCode::INTERNAL_SERVER_ERROR,
-        ),
-    ] {
-        let text = error.to_string();
-        assert_eq!(changed(Err(error)), Err((expected, text)));
     }
 }
 

@@ -8,31 +8,26 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod endpoints;
 mod gate;
 mod headers;
-mod login;
 #[cfg(test)]
 mod tests;
-mod ui;
+mod web_app;
 
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use axum::extract::{Path, State};
-use axum::http::{Method, StatusCode};
+use axum::Router;
 use axum::middleware;
-use axum::{Json, Router};
-use blcks_authentication::{Authenticator, Permission};
-use blcks_core::{HealthReport, ModuleHealth, NodeHealth};
+use blcks_authentication::Authenticator;
+use blcks_core::NodeHealth;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId};
-use blcks_raft::{KeyValueStore, Node, NodeStatus, WriteError};
-use serde::Serialize;
-use serde_json::{Value, json};
+use blcks_raft::{KeyValueStore, Node};
+use serde_json::json;
 use tokio::net::TcpListener;
 
-use crate::gate::{Endpoint, LoginEndpoint};
-
-type ApiError = (StatusCode, String);
+use crate::endpoints::{endpoints, login_endpoints};
 
 const ID: ModuleId = ModuleId::new("api");
 
@@ -49,7 +44,7 @@ pub struct ApiModule {
 impl ApiModule {
     /// Whether this binary contains the web app.
     pub fn has_ui() -> bool {
-        ui::is_included()
+        web_app::is_included()
     }
 
     pub fn new(
@@ -94,118 +89,14 @@ impl Module for ApiModule {
     }
 }
 
-/// All endpoints of the API that need a token, below `/v1`.
-fn endpoints() -> Vec<Endpoint<Arc<ApiModule>>> {
-    use Permission::{DataRead, DataWrite, HealthRead};
-    vec![
-        Endpoint::new(Method::GET, "/status", HealthRead, status),
-        Endpoint::new(Method::GET, "/health", HealthRead, cluster_health),
-        Endpoint::new(Method::GET, "/health/{module}", HealthRead, module_health),
-        Endpoint::new(Method::GET, "/kv/{key}", DataRead, read),
-        Endpoint::new(Method::PUT, "/kv/{key}", DataWrite, write),
-        Endpoint::new(Method::DELETE, "/kv/{key}", DataWrite, delete),
-    ]
-}
-
-/// The only endpoints that can be used without a token (MODULE-7), below `/v1`.
-fn login_endpoints() -> Vec<LoginEndpoint<Arc<ApiModule>>> {
-    vec![
-        LoginEndpoint::new(Method::GET, "/logins", login::list),
-        LoginEndpoint::new(Method::POST, "/logins/{id}/begin", login::begin),
-        LoginEndpoint::new(Method::POST, "/logins/{id}/complete", login::complete),
-    ]
-}
-
 /// Nothing else may be added here, because it would be accessible without a token (MODULE-7).
 fn router(api: Arc<ApiModule>) -> Router {
     let protected = gate::protect(endpoints(), login_endpoints(), api.authenticator.clone());
     let mut router = Router::new().nest("/v1", protected);
     if api.with_ui {
-        router = router.fallback(ui::serve);
+        router = router.fallback(web_app::serve);
     }
     router
         .layer(middleware::map_response(headers::protect))
         .with_state(api)
-}
-
-async fn status(State(api): State<Arc<ApiModule>>) -> Json<Value> {
-    Json(api.node.status())
-}
-
-#[derive(Serialize)]
-struct ClusterHealth {
-    /// The one of the node that answers, which also depends on the nodes that it can reach.
-    status: HealthStatus,
-    /// All nodes of the cluster, as the node that answers last heard of them.
-    nodes: Vec<NodeStatus>,
-}
-
-async fn cluster_health(State(api): State<Arc<ApiModule>>) -> (StatusCode, Json<ClusterHealth>) {
-    let HealthReport { status, modules } = api.health.check().await;
-    let mut nodes = api.node.cluster_health();
-    // Checked right now, so that it always fits to the status.
-    if let Some(own) = nodes.iter_mut().find(|node| node.is_self) {
-        own.status = Some(status);
-        own.modules = modules;
-        own.age_seconds = Some(0);
-        own.error = None;
-    }
-    (status_code(status), Json(ClusterHealth { status, nodes }))
-}
-
-async fn module_health(
-    State(api): State<Arc<ApiModule>>,
-    Path(id): Path<String>,
-) -> Result<(StatusCode, Json<ModuleHealth>), ApiError> {
-    let module = (api.health.check_module(&id).await)
-        .ok_or((StatusCode::NOT_FOUND, "module not found".to_string()))?;
-    Ok((status_code(module.health.status), Json(module)))
-}
-
-fn status_code(status: HealthStatus) -> StatusCode {
-    match status {
-        HealthStatus::Healthy | HealthStatus::Degraded => StatusCode::OK,
-        HealthStatus::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
-    }
-}
-
-/// Reads the data of this node, which can lag behind the leader.
-async fn read(
-    State(api): State<Arc<ApiModule>>,
-    Path(key): Path<String>,
-) -> Result<String, ApiError> {
-    api.key_value
-        .get(key)
-        .await
-        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
-        .ok_or((StatusCode::NOT_FOUND, "key not found".to_string()))
-}
-
-async fn write(
-    State(api): State<Arc<ApiModule>>,
-    Path(key): Path<String>,
-    value: String,
-) -> Result<StatusCode, ApiError> {
-    changed(api.key_value.set(key, value).await)
-}
-
-async fn delete(
-    State(api): State<Arc<ApiModule>>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, ApiError> {
-    changed(api.key_value.delete(key).await)
-}
-
-fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiError> {
-    match result {
-        Ok(()) => Ok(StatusCode::NO_CONTENT),
-        Err(error) => {
-            let status = match error {
-                WriteError::NoLeader => StatusCode::SERVICE_UNAVAILABLE,
-                WriteError::Unconfirmed => StatusCode::GATEWAY_TIMEOUT,
-                WriteError::Failed(_) => StatusCode::INTERNAL_SERVER_ERROR,
-            };
-            Err((status, error.to_string()))
-        }
-    }
 }

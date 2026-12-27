@@ -10,8 +10,7 @@ use openraft::{ChangeMembers, Membership};
 use tokio::time::sleep;
 use uuid::Uuid;
 
-use super::Node;
-use super::node::JOIN_TIMEOUT;
+use super::{JOIN_TIMEOUT, Node};
 use crate::model::{Member, RaftId};
 use crate::network::{Request, Response};
 
@@ -26,7 +25,7 @@ pub(crate) struct DuplicateNodeId(String);
 impl Node {
     /// Nodes that others can connect to get a vote. All others only receive the data, because
     /// they could not reach each other to elect a leader.
-    pub(super) async fn add_member(
+    pub(crate) async fn add_member(
         &self,
         id: RaftId,
         cluster_id: Option<Uuid>,
@@ -124,7 +123,7 @@ impl Node {
     }
 
     /// Returns once the cluster has accepted this node.
-    pub(super) async fn join_cluster(self: Arc<Self>) -> Result<(), DuplicateNodeId> {
+    pub(crate) async fn join_cluster(self: Arc<Self>) -> Result<(), DuplicateNodeId> {
         let mut last_error = String::new();
         loop {
             let mut errors = Vec::new();
@@ -190,7 +189,7 @@ impl Node {
     }
 
     /// Any member can become the leader, so all of them need to be connected.
-    pub(super) async fn connect_to_members(self: Arc<Self>) {
+    pub(crate) async fn connect_to_members(self: Arc<Self>) {
         let mut metrics = self.raft.metrics();
         let mut last_leader = None;
         loop {

@@ -1,12 +1,10 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
-mod cli;
-mod config;
 mod controller;
-mod options;
 mod process;
 mod rotation;
+mod settings;
 #[cfg(test)]
 mod tests;
 
@@ -18,10 +16,10 @@ use blcks_object_data::RotationReport;
 use clap::error::ErrorKind;
 use tokio::sync::Notify;
 
-use crate::cli::Command;
 use crate::controller::{Controller, ControllerOptions};
-use crate::options::NoCluster;
 use crate::process::StopSignal;
+use crate::settings::NoCluster;
+use crate::settings::cli::{self, Command};
 
 #[tokio::main]
 async fn main() -> Result<(), BoxError> {
