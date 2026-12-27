@@ -49,8 +49,8 @@ struct TestModule;
 
 #[async_trait]
 impl Module for TestModule {
-    fn id(&self) -> ModuleId {
-        ModuleId::new("test")
+    fn module_type(&self) -> ModuleType {
+        ModuleType::new("test")
     }
 
     fn name(&self) -> &'static str {
@@ -120,7 +120,7 @@ fn example(path: &str) -> String {
 }
 
 #[tokio::test]
-async fn module_7_everything_below_v1_needs_a_token() {
+async fn everything_below_v1_needs_a_token() {
     for with_ui in [false, true] {
         let directory = TempDir::new().unwrap();
         let router = router(api(&directory, with_ui).await);
@@ -186,7 +186,7 @@ async fn module_7_everything_below_v1_needs_a_token() {
 
 /// So nothing is accessible if the authentication is missing by mistake.
 #[tokio::test]
-async fn module_7_each_endpoint_needs_a_principal() {
+async fn each_endpoint_needs_a_principal() {
     let directory = TempDir::new().unwrap();
     let api = api(&directory, false).await;
     let unauthenticated = gate::check_permissions(endpoints()).with_state(api.clone());
@@ -202,7 +202,7 @@ async fn module_7_each_endpoint_needs_a_principal() {
 }
 
 #[tokio::test]
-async fn module_7_only_logins_need_no_token() {
+async fn only_logins_need_no_token() {
     let paths = login_endpoints()
         .iter()
         .map(|endpoint| endpoint.path)
@@ -313,7 +313,7 @@ async fn values_can_be_changed_and_read() {
 
 /// Looks at the dependencies of all crates, because a library is needed to serve HTTP.
 #[test]
-fn module_8_module_9_only_this_crate_serves_http_and_uses_axum() {
+fn only_this_crate_serves_http_and_uses_axum() {
     let lock = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Cargo.lock");
     let lock = std::fs::read_to_string(lock).unwrap();
     let servers = [

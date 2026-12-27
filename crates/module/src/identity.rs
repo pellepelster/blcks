@@ -2,24 +2,56 @@
 
 use std::fmt;
 
-/// Unique for each instance of a module on a node (MODULE-1). The stored data of a module is found by it, so it must never
-/// change (MODULE-2).
+use crate::Module;
+
+/// The kind of a module, never the same for different kinds (MODULE-1). The stored data of a module is
+/// found by it, so it must never change (MODULE-3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ModuleType(&'static str);
+
+impl ModuleType {
+    /// Panics if the type is not valid, so it does not compile if it is used for a constant.
+    pub const fn new(module_type: &'static str) -> Self {
+        check_name(module_type);
+        Self(module_type)
+    }
+
+    pub(crate) const fn as_str(&self) -> &'static str {
+        self.0
+    }
+}
+
+/// Different for all modules of the same type on a node (MODULE-2), and never changes (MODULE-3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ModuleId(&'static str);
 
 impl ModuleId {
+    /// Used by all modules that do not set a different one.
+    pub const DEFAULT: Self = Self::new("default");
+
     /// Panics if the ID is not valid, so it does not compile if it is used for a constant.
     pub const fn new(id: &'static str) -> Self {
         check_name(id);
         Self(id)
     }
 
-    pub const fn as_str(&self) -> &'static str {
+    pub(crate) const fn as_str(&self) -> &'static str {
         self.0
     }
 }
 
-/// Panics if the name can not be the ID of a module (MODULE-1).
+/// What a module is called in the API, different for each module of a node: its type, followed by a dot
+/// and its ID if that is not the default one.
+pub fn module_key(module: &(impl Module + ?Sized)) -> String {
+    let (module_type, id) = (module.module_type(), module.id());
+    if id == ModuleId::DEFAULT {
+        return module_type.to_string();
+    }
+    // Neither can contain a dot.
+    format!("{module_type}.{}", id.as_str())
+}
+
+/// Panics if the name can not be the type or the ID of a module (SYSTEM-1).
 pub(crate) const fn check_name(name: &str) {
     let bytes = name.as_bytes();
     assert!(
@@ -36,7 +68,7 @@ pub(crate) const fn check_name(name: &str) {
     }
 }
 
-impl fmt::Display for ModuleId {
+impl fmt::Display for ModuleType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
     }
@@ -49,12 +81,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn module_1_allows_only_valid_ids() {
-        for id in ["a", "cluster", "node-object-data", "s3"] {
-            assert_eq!(ModuleId::new(id).to_string(), id);
+    fn module_1_module_2_system_1_allow_only_valid_types_and_ids() {
+        for name in ["a", "cluster", "node-object-data", "s3"] {
+            assert_eq!(ModuleType::new(name).to_string(), name);
+            assert_eq!(ModuleId::new(name).as_str(), name);
         }
-        for id in ["", "3s", "-a", "Cluster", "a_b", "a/b", "..", "a.b", "ä"] {
-            assert!(catch_unwind(|| ModuleId::new(id)).is_err(), "{id}");
+        for name in ["", "3s", "-a", "Cluster", "a_b", "a/b", "..", "a.b", "ä"] {
+            assert!(catch_unwind(|| ModuleType::new(name)).is_err(), "{name}");
+            assert!(catch_unwind(|| ModuleId::new(name)).is_err(), "{name}");
         }
     }
 }

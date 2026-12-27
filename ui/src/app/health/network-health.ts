@@ -22,7 +22,7 @@ export interface NodeStatus {
   self: boolean;
   /** The worst one of its modules, null if the node never answered. */
   status: HealthStatus | null;
-  /** By the ID of the module, empty if the node never answered. */
+  /** By the key of the module, e.g. `cluster`, empty if the node never answered. */
   modules: Record<string, ModuleHealth>;
   age_seconds: number | null;
   /** The node that passed on the report, if it did not come directly. */

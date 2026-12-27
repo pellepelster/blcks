@@ -1,4 +1,4 @@
-//! Protects all endpoints of the API (MODULE-7). A request first has to be authenticated, and then
+//! Protects all endpoints of the API. A request first has to be authenticated, and then
 //! needs the permission of the endpoint. Only the endpoints to log in are an exception.
 
 use std::sync::Arc;
@@ -43,7 +43,7 @@ impl<S: Clone + Send + Sync + 'static> Endpoint<S> {
     }
 }
 
-/// Can be used without a token, so it must only be used to log in (MODULE-7).
+/// Can be used without a token, so it must only be used to log in.
 pub(crate) struct LoginEndpoint<S> {
     /// Only the tests need it, the handler already contains it.
     #[cfg(test)]

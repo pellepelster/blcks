@@ -1,5 +1,5 @@
 //! Local HTTP API to read and change the replicated data, and the web app. The only HTTP server of a
-//! node (MODULE-9).
+//! node.
 //!
 //! It is not encrypted, so it must only be reachable from the same machine. All requests need a
 //! token with the permission of the endpoint, except for the files of the web app and the endpoints
@@ -22,14 +22,14 @@ use axum::Router;
 use axum::middleware;
 use blcks_authentication::Authenticator;
 use blcks_core::NodeHealth;
-use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId};
+use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_raft::{KeyValueStore, Node};
 use serde_json::json;
 use tokio::net::TcpListener;
 
 use crate::endpoints::{endpoints, login_endpoints};
 
-const ID: ModuleId = ModuleId::new("api");
+const TYPE: ModuleType = ModuleType::new("api");
 
 pub struct ApiModule {
     node: Arc<Node>,
@@ -67,8 +67,8 @@ impl ApiModule {
 
 #[async_trait]
 impl Module for ApiModule {
-    fn id(&self) -> ModuleId {
-        ID
+    fn module_type(&self) -> ModuleType {
+        TYPE
     }
 
     fn name(&self) -> &'static str {
@@ -89,7 +89,7 @@ impl Module for ApiModule {
     }
 }
 
-/// Nothing else may be added here, because it would be accessible without a token (MODULE-7).
+/// Nothing else may be added here, because it would be accessible without a token.
 fn router(api: Arc<ApiModule>) -> Router {
     let protected = gate::protect(endpoints(), login_endpoints(), api.authenticator.clone());
     let mut router = Router::new().nest("/v1", protected);

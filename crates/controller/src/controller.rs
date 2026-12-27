@@ -245,6 +245,23 @@ mod tests {
         tokio::join!(ends(&controller), stop);
     }
 
+    /// Has to be extended for each new module. The types never change (MODULE-3).
+    #[tokio::test]
+    async fn module_1_all_modules_of_a_node_have_their_own_type() {
+        let directory = TempDir::new().unwrap();
+        let mut options = options(&directory, true);
+        let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
+        options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
+        let controller = Controller::new(options);
+        controller.start().await.unwrap();
+        let health = controller.registry.lock().await.health();
+        let mut expected = vec!["admin-token", "api", "cluster", "node-data"];
+        if cfg!(debug_assertions) {
+            expected.insert(3, "dummy-user");
+        }
+        assert!(health.check().await.modules.into_keys().eq(expected));
+    }
+
     #[tokio::test]
     async fn starts_no_node_if_it_was_stopped_before() {
         let directory = TempDir::new().unwrap();

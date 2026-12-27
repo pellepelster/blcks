@@ -11,11 +11,11 @@ use std::time::Duration;
 use async_trait::async_trait;
 use blcks_core::storage::run_blocking;
 use blcks_file_data::{DataDirectory, Usage};
-use blcks_module::{BoxError, ControllerDataDirectory, Health, HealthStatus, Module, ModuleId};
+use blcks_module::{BoxError, ControllerDataDirectory, Health, HealthStatus, Module, ModuleType};
 use serde::Serialize;
 use tokio::time::sleep;
 
-const ID: ModuleId = ModuleId::new("node-data");
+const TYPE: ModuleType = ModuleType::new("node-data");
 
 /// Not done for each check of the health, because it takes some time if there are many files.
 const COUNT_INTERVAL: Duration = Duration::from_secs(30);
@@ -59,8 +59,8 @@ impl NodeDataModule {
 
 #[async_trait]
 impl Module for NodeDataModule {
-    fn id(&self) -> ModuleId {
-        ID
+    fn module_type(&self) -> ModuleType {
+        TYPE
     }
 
     fn name(&self) -> &'static str {

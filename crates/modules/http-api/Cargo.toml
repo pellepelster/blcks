@@ -5,7 +5,7 @@ edition.workspace = true
 
 [dependencies]
 async-trait.workspace = true
-# Serves all HTTP endpoints (MODULE-8)
+# Serves all HTTP endpoints
 axum = "0.8.9"
 blcks-authentication.workspace = true
 blcks-core.workspace = true

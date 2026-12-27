@@ -1,5 +1,6 @@
 //! Holds, starts and runs all modules of a node.
 
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::future::poll_fn;
 use std::pin::{Pin, pin};
@@ -7,7 +8,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::task::Poll;
 use std::time::Duration;
 
-use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId};
+use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, module_key};
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
@@ -19,10 +20,17 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 
 type Running = Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>;
 
+/// What must be different for each module (MODULE-1, MODULE-2).
+struct Identity {
+    kind: TypeId,
+    module_type: ModuleType,
+    id: ModuleId,
+}
+
 /// All modules are kept until this is dropped, also if they ended before.
 #[derive(Default)]
 pub struct Registry {
-    ids: Vec<ModuleId>,
+    identities: Vec<Identity>,
     modules: Vec<Arc<dyn Module>>,
     /// The work of all modules that did not end yet.
     running: Vec<Running>,
@@ -38,18 +46,22 @@ impl Registry {
         stop: impl Future<Output = ()>,
     ) -> Result<Arc<M>, BoxError> {
         let name = module.name();
-        self.check(module.id())?;
+        self.check(&module)?;
         progress::show(name, stop, |progress| module.pre_start(progress))
             .await
             .map_err(|error| format!("could not start {name}: {error}"))?;
-        self.ids.push(module.id());
+        self.identities.push(Identity {
+            kind: TypeId::of::<M>(),
+            module_type: module.module_type(),
+            id: module.id(),
+        });
         let module = Arc::new(module);
         // Does nothing before it is polled.
         let running = module.clone();
         self.running
             .push(Box::pin(async move { running.start().await }));
         self.modules.push(module.clone());
-        self.health.add(module.id(), name, module.clone());
+        self.health.add(module_key(&*module), name, module.clone());
         Ok(module)
     }
 
@@ -58,10 +70,27 @@ impl Registry {
         self.health.clone()
     }
 
-    /// Two instances with the same ID would use the same directory (MODULE-1, MODULE-4).
-    fn check(&self, id: ModuleId) -> Result<(), BoxError> {
-        if self.ids.contains(&id) {
-            return Err(format!("there is already a module with the ID {id}").into());
+    fn check<M: Module>(&self, new: &M) -> Result<(), BoxError> {
+        let (module_type, id) = (new.module_type(), new.id());
+        for old in self
+            .identities
+            .iter()
+            .filter(|old| old.module_type == module_type)
+        {
+            if old.kind != TypeId::of::<M>() {
+                let error = format!(
+                    "there is already a different kind of module with the type {module_type}"
+                );
+                return Err(error.into());
+            }
+            // Both would use the same directory (MODULE-4).
+            if old.id == id {
+                let error = format!(
+                    "there is already a module {}, another one needs a different ID",
+                    module_key(new)
+                );
+                return Err(error.into());
+            }
         }
         Ok(())
     }
@@ -86,7 +115,7 @@ impl Registry {
 
 /// Asks modules for their health (MODULE-6). Does not keep them, because a module can have this too.
 #[derive(Clone, Default)]
-pub struct NodeHealth(Arc<Mutex<BTreeMap<&'static str, Entry>>>);
+pub struct NodeHealth(Arc<Mutex<BTreeMap<String, Entry>>>);
 
 #[derive(Clone)]
 struct Entry {
@@ -98,7 +127,7 @@ struct Entry {
 pub struct HealthReport {
     /// The worst one of all modules.
     pub status: HealthStatus,
-    /// By the ID of the module.
+    /// By the key of the module, see [`module_key`].
     pub modules: BTreeMap<String, ModuleHealth>,
 }
 
@@ -110,19 +139,19 @@ pub struct ModuleHealth {
 }
 
 impl NodeHealth {
-    fn add<M: Module>(&self, id: ModuleId, name: &'static str, module: Arc<M>) {
+    fn add<M: Module>(&self, key: String, name: &'static str, module: Arc<M>) {
         let module: Arc<dyn Module> = module;
         let module = Arc::downgrade(&module);
         let entry = Entry { name, module };
-        self.0.lock().unwrap().insert(id.as_str(), entry);
+        self.0.lock().unwrap().insert(key, entry);
     }
 
     /// Asks all modules at the same time.
     pub async fn check(&self) -> HealthReport {
         let entries = self.0.lock().unwrap().clone();
         let mut checks = JoinSet::new();
-        for (id, entry) in entries {
-            checks.spawn(async move { (id.to_string(), entry.check().await) });
+        for (key, entry) in entries {
+            checks.spawn(async move { (key, entry.check().await) });
         }
         let modules: BTreeMap<_, _> = checks.join_all().await.into_iter().collect();
         let status = modules.values().map(|module| module.health.status).max();
@@ -133,9 +162,9 @@ impl NodeHealth {
         }
     }
 
-    /// `None` if there is no module with this ID.
-    pub async fn check_module(&self, id: &str) -> Option<ModuleHealth> {
-        let entry = self.0.lock().unwrap().get(id).cloned();
+    /// `None` if there is no module with this key.
+    pub async fn check_module(&self, key: &str) -> Option<ModuleHealth> {
+        let entry = self.0.lock().unwrap().get(key).cloned();
         Some(entry?.check().await)
     }
 }
@@ -191,8 +220,13 @@ mod tests {
 
     #[async_trait]
     impl Module for TestModule {
+        fn module_type(&self) -> ModuleType {
+            ModuleType::new(self.name.split('.').next().unwrap())
+        }
+
         fn id(&self) -> ModuleId {
-            ModuleId::new(self.name)
+            let id = self.name.split_once('.').map(|(_, id)| ModuleId::new(id));
+            id.unwrap_or(ModuleId::DEFAULT)
         }
 
         fn name(&self) -> &'static str {
@@ -280,21 +314,73 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn module_1_each_instance_has_a_unique_id() {
-        // Two instances of the same module.
-        let (mut registry, events) = started(&[("a", Runs), ("b", Runs)]).await;
-        let module = TestModule {
-            name: "a",
-            behavior: Runs,
-            events: events.clone(),
-        };
-        let error = registry.start(module, pending()).await.err().unwrap();
-        let message = "already a module with the ID a";
-        assert!(error.to_string().contains(message), "{error}");
-        // The rejected one was not started.
-        assert_eq!(*events.lock().unwrap(), ["pre_start a", "pre_start b"]);
-        let health = registry.health().check().await;
-        assert!(health.modules.into_keys().eq(["a", "b"]));
+    async fn module_2_modules_of_the_same_type_have_unique_ids() {
+        let (mut registry, events) = started(&[("a", Runs), ("a.x", Runs), ("b.x", Runs)]).await;
+        for (name, key) in [
+            ("a", "a"),
+            ("a.default", "a"),
+            ("a.x", "a.x"),
+            ("b.x", "b.x"),
+        ] {
+            let module = TestModule {
+                name,
+                behavior: Runs,
+                events: events.clone(),
+            };
+            let error = registry.start(module, pending()).await.err().unwrap();
+            let message = format!("already a module {key},");
+            assert!(error.to_string().contains(&message), "{error}");
+        }
+        // The rejected ones were not started.
+        let expected = ["pre_start a", "pre_start a.x", "pre_start b.x"];
+        assert_eq!(*events.lock().unwrap(), expected);
+        let health = registry.health();
+        let modules = health.check().await.modules;
+        assert!(modules.into_keys().eq(["a", "a.x", "b.x"]));
+        assert_eq!(health.check_module("a.x").await.unwrap().name, "a.x");
+        assert!(health.check_module("b").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn module_1_different_kinds_never_have_the_same_type() {
+        struct Other(ModuleId, Events);
+
+        #[async_trait]
+        impl Module for Other {
+            fn module_type(&self) -> ModuleType {
+                ModuleType::new("a")
+            }
+
+            fn id(&self) -> ModuleId {
+                self.0
+            }
+
+            fn name(&self) -> &'static str {
+                "other"
+            }
+
+            async fn pre_start(&self, _progress: Progress) -> Result<(), BoxError> {
+                self.1.lock().unwrap().push("pre_start other".to_string());
+                Ok(())
+            }
+
+            async fn health(&self) -> Health {
+                Health::new(HealthStatus::Healthy, ())
+            }
+        }
+
+        let (mut registry, events) = started(&[("a", Runs)]).await;
+        // A different ID does not help.
+        for id in [ModuleId::DEFAULT, ModuleId::new("x")] {
+            let started = registry.start(Other(id, events.clone()), pending()).await;
+            let error = started.err().unwrap().to_string();
+            let message = "already a different kind of module with the type a";
+            assert!(error.contains(message), "{error}");
+        }
+        assert_eq!(*events.lock().unwrap(), ["pre_start a"]);
+        // The first one was not replaced.
+        let health = registry.health().check_module("a").await.unwrap();
+        assert_eq!(health.name, "a");
     }
 
     #[tokio::test]

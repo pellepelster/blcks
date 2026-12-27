@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::ModuleId;
 use crate::identity::check_name;
+use crate::{ModuleId, ModuleType};
 
 /// The data directory of a node (DATA-1). Only builds paths, and never uses the disk.
 #[derive(Clone, Debug)]
@@ -19,8 +19,11 @@ impl ControllerDataDirectory {
     }
 
     /// Contains everything that a module stores (MODULE-4).
-    pub(crate) fn module(&self, id: ModuleId) -> PathBuf {
-        self.0.join("modules").join(id.as_str())
+    pub(crate) fn module(&self, module_type: ModuleType, id: ModuleId) -> PathBuf {
+        self.0
+            .join("modules")
+            .join(module_type.as_str())
+            .join(id.as_str())
     }
 
     /// Contains everything that the object storage of the node stores.
@@ -30,9 +33,9 @@ impl ControllerDataDirectory {
 
     /// The name has the same form as the ID of a module. Panics if it has not, because it could lead to
     /// another directory (MODULE-5).
-    pub fn database(&self, id: ModuleId, name: &str) -> PathBuf {
+    pub fn database(&self, module_type: ModuleType, id: ModuleId, name: &str) -> PathBuf {
         check_name(name);
-        self.module(id).join(format!("{name}.db"))
+        self.module(module_type, id).join(format!("{name}.db"))
     }
 
     /// Belongs to no module.
@@ -47,20 +50,23 @@ mod tests {
 
     use super::*;
 
-    const MODULE: ModuleId = ModuleId::new("a");
+    const MODULE: ModuleType = ModuleType::new("a");
 
     #[test]
     fn module_4_builds_paths_in_the_directory_of_a_module() {
         let directory = ControllerDataDirectory::new("/data");
         assert_eq!(directory.path(), Path::new("/data"));
-        assert_eq!(directory.module(MODULE), Path::new("/data/modules/a"));
+        assert_eq!(
+            directory.module(MODULE, ModuleId::DEFAULT),
+            Path::new("/data/modules/a/default")
+        );
         assert_eq!(
             directory.object_data(),
             Path::new("/data/modules/node-object-data")
         );
         assert_eq!(
-            directory.database(MODULE, "b"),
-            Path::new("/data/modules/a/b.db")
+            directory.database(MODULE, ModuleId::new("c"), "b"),
+            Path::new("/data/modules/a/c/b.db")
         );
         assert_eq!(directory.rotation_marker(), Path::new("/data/rotation"));
     }
@@ -70,7 +76,7 @@ mod tests {
         let directory = ControllerDataDirectory::new("/data");
         for name in ["", ".", "..", "../b", "/b", "b/c", "b.db"] {
             assert!(
-                catch_unwind(|| directory.database(MODULE, name)).is_err(),
+                catch_unwind(|| directory.database(MODULE, ModuleId::DEFAULT, name)).is_err(),
                 "{name}"
             );
         }

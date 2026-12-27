@@ -41,7 +41,7 @@ pub struct NodeStatus {
     pub is_self: bool,
     /// The worst one of its modules, `None` if the node never answered.
     pub status: Option<HealthStatus>,
-    /// By the ID of the module, empty if the node never answered.
+    /// By the key of the module, e.g. its type, empty if the node never answered.
     pub modules: BTreeMap<String, ModuleHealth>,
     pub age_seconds: Option<u64>,
     /// The node that passed on the report, if it did not come directly.

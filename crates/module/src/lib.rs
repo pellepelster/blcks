@@ -16,7 +16,7 @@ use async_trait::async_trait;
 
 pub use self::directory::ControllerDataDirectory;
 pub use self::health::{Health, HealthStatus};
-pub use self::identity::ModuleId;
+pub use self::identity::{ModuleId, ModuleType, module_key};
 pub use self::progress::{Progress, Step, Stopped};
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
@@ -24,8 +24,14 @@ pub type BoxError = Box<dyn Error + Send + Sync>;
 /// A part of a node. The program ends as soon as one of them does.
 #[async_trait]
 pub trait Module: Send + Sync + 'static {
-    /// Different for each instance of a module (MODULE-1), and never changes (MODULE-2).
-    fn id(&self) -> ModuleId;
+    /// Never the same for different kinds of modules (MODULE-1), and never changes (MODULE-3).
+    fn module_type(&self) -> ModuleType;
+
+    /// Different for each module of the same type (MODULE-2), and never changes (MODULE-3). Only has to
+    /// be implemented if a node can have more than one of them.
+    fn id(&self) -> ModuleId {
+        ModuleId::DEFAULT
+    }
 
     /// Shown in the output of the program.
     fn name(&self) -> &'static str;

@@ -8,13 +8,13 @@ use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role, Token,
 };
 use blcks_encryption::Key;
-use blcks_module::{Health, HealthStatus, Module, ModuleId};
+use blcks_module::{Health, HealthStatus, Module, ModuleType};
 use jsonwebtoken::{
     Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode, get_current_timestamp,
 };
 use serde::{Deserialize, Serialize};
 
-const ID: ModuleId = ModuleId::new("login-dummy-user");
+const TYPE: ModuleType = ModuleType::new("dummy-user");
 
 const USER: &str = "user1";
 const PASSWORD: &str = "password1";
@@ -51,7 +51,7 @@ impl DummyUserAuthenticationModule {
         let not_empty = "the key is not empty";
         let mut validation = Validation::new(ALGORITHM);
         validation.set_required_spec_claims(&["exp", "iss", "sub"]);
-        validation.set_issuer(&[ID]);
+        validation.set_issuer(&[TYPE]);
         validation.sub = Some(USER.to_string());
         // Only needed if the clock of another computer is used.
         validation.leeway = 0;
@@ -70,7 +70,7 @@ impl DummyUserAuthenticationModule {
 
 fn claims(now: u64) -> Claims {
     Claims {
-        iss: ID.to_string(),
+        iss: TYPE.to_string(),
         sub: USER.to_string(),
         iat: now,
         exp: now + TOKEN_DURATION.as_secs(),
@@ -79,8 +79,8 @@ fn claims(now: u64) -> Claims {
 
 #[async_trait]
 impl Module for DummyUserAuthenticationModule {
-    fn id(&self) -> ModuleId {
-        ID
+    fn module_type(&self) -> ModuleType {
+        TYPE
     }
 
     fn name(&self) -> &'static str {
@@ -186,8 +186,8 @@ mod tests {
         };
         // {"alg":"none"}
         let none = "eyJhbGciOiJub25lIn0";
-        // {"iss":"login-dummy-user","sub":"user1","exp":9999999999}
-        let other = "eyJpc3MiOiJsb2dpbi1kdW1teS11c2VyIiwic3ViIjoidXNlcjEiLCJleHAiOjk5OTk5OTk5OTl9";
+        // {"iss":"dummy-user","sub":"user1","exp":9999999999}
+        let other = "eyJpc3MiOiJkdW1teS11c2VyIiwic3ViIjoidXNlcjEiLCJleHAiOjk5OTk5OTk5OTl9";
         for wrong in [
             format!("{header}.{other}.{signature}"),
             format!("{header}.{claims}."),

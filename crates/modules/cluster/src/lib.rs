@@ -8,11 +8,11 @@ pub mod storage;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_module::{BoxError, Health, Module, ModuleId};
+use blcks_module::{BoxError, Health, Module, ModuleType};
 use blcks_raft::Node;
 use tokio::net::TcpListener;
 
-const ID: ModuleId = ModuleId::new("cluster");
+const TYPE: ModuleType = ModuleType::new("cluster");
 
 /// Joins the cluster, and accepts connections from other nodes.
 pub struct RaftClusterModule {
@@ -22,8 +22,8 @@ pub struct RaftClusterModule {
 
 #[async_trait]
 impl Module for RaftClusterModule {
-    fn id(&self) -> ModuleId {
-        ID
+    fn module_type(&self) -> ModuleType {
+        TYPE
     }
 
     fn name(&self) -> &'static str {

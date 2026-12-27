@@ -67,13 +67,13 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     assert set(health) == {"status", "nodes"}
     [own] = health["nodes"]
     assert (own["id"], own["self"], own["status"]) == (node.id, True, "healthy")
-    assert set(own["modules"]) == {"api", "cluster", "login-admin-token", "node-data"}
+    assert set(own["modules"]) == {"api", "cluster", "admin-token", "node-data"}
     assert fetch(node, "/v1/health/unknown", *bearer(ADMIN_TOKEN))[0] == "404"
 
 
 def test_login_with_the_admin_token(cluster: Cluster) -> None:
     [node] = cluster.start("node1")
-    path = "/v1/logins/login-admin-token"
+    path = "/v1/logins/admin-token"
 
     def log_in(token: str) -> tuple[str, str]:
         content_type = ("--header", "Content-Type: application/json")
@@ -82,8 +82,8 @@ def test_login_with_the_admin_token(cluster: Cluster) -> None:
 
     # The dummy user is not part of a release.
     status, content = fetch(node, "/v1/logins")
-    assert (status, [login["id"] for login in json.loads(content)]) == ("200", ["login-admin-token"])
-    assert fetch(node, "/v1/logins/login-dummy-user/begin", "--request", "POST")[0] == "404"
+    assert (status, [login["id"] for login in json.loads(content)]) == ("200", ["admin-token"])
+    assert fetch(node, "/v1/logins/dummy-user/begin", "--request", "POST")[0] == "404"
 
     status, content = fetch(node, f"{path}/begin", "--request", "POST")
     assert (status, json.loads(content)["fields"][0]["name"]) == ("200", "token")
@@ -226,7 +226,7 @@ def test_nodes_behind_different_nats(cluster: Cluster) -> None:
             assert set(nodes) == set(cluster.ids.values())
             for status in nodes.values():
                 assert status["error"] is None, status
-                assert set(status["modules"]) == {"api", "cluster", "login-admin-token", "node-data"}
+                assert set(status["modules"]) == {"api", "cluster", "admin-token", "node-data"}
                 details = status["modules"]["node-data"]["details"]
                 assert details["files"] and details["used_bytes"] and details["free_bytes"]
             assert nodes[cluster.ids[other.service]]["via"] == cluster.ids["node1"]

@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use blcks_module::module_key;
 use serde::Serialize;
 
 use crate::module::{AuthenticationModule, LoginAnswer, LoginError, LoginStep};
@@ -17,8 +18,8 @@ const WINDOW: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct LoginInfo {
-    /// The one of the module (MODULE-1).
-    pub(crate) id: &'static str,
+    /// The key of the module, see [`module_key`].
+    pub(crate) id: String,
     /// Shown to those who can choose between several ways to log in.
     pub(crate) name: &'static str,
 }
@@ -44,11 +45,11 @@ pub struct Authenticator(Vec<Login>);
 
 impl Authenticator {
     /// The modules are offered in this order. Without one, nothing is accepted. The registry already
-    /// checks that their IDs are unique (MODULE-1).
+    /// checks that their keys are different (MODULE-2).
     pub fn new(modules: Vec<Arc<dyn AuthenticationModule>>) -> Self {
         let logins = modules.into_iter().map(|module| Login {
             info: LoginInfo {
-                id: module.id().as_str(),
+                id: module_key(&*module),
                 name: module.name(),
             },
             module,
@@ -131,20 +132,20 @@ impl Failures {
 #[cfg(test)]
 mod tests {
     use async_trait::async_trait;
-    use blcks_module::{Health, HealthStatus, Module, ModuleId};
+    use blcks_module::{Health, HealthStatus, Module, ModuleType};
     use serde_json::json;
 
     use super::*;
     use crate::module::LoginField;
     use crate::principal::Role;
 
-    /// Its password and its token are its ID.
+    /// Its password and its token are its type.
     struct TestModule(&'static str);
 
     #[async_trait]
     impl Module for TestModule {
-        fn id(&self) -> ModuleId {
-            ModuleId::new(self.0)
+        fn module_type(&self) -> ModuleType {
+            ModuleType::new(self.0)
         }
 
         fn name(&self) -> &'static str {

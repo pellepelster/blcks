@@ -32,7 +32,7 @@ pub(crate) fn endpoints() -> Vec<Endpoint<Arc<ApiModule>>> {
     ]
 }
 
-/// The only endpoints that can be used without a token (MODULE-7), below `/v1`.
+/// The only endpoints that can be used without a token, below `/v1`.
 pub(crate) fn login_endpoints() -> Vec<LoginEndpoint<Arc<ApiModule>>> {
     vec![
         LoginEndpoint::new(Method::GET, "/logins", login::list),
