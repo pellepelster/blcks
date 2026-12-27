@@ -17,10 +17,10 @@ use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use crate::Payload;
 use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
 use crate::network::transport::PreSharedKey;
 use crate::network::{Peers, RaftState, Request, Response};
+use crate::payload::Payload;
 use crate::status::{self, StatusService};
 use crate::storage::Storage;
 
@@ -124,15 +124,15 @@ impl Node {
         }
     }
 
-    /// Reads the replicated state as this node knows it, which can lag behind the leader.
-    pub async fn read<T: Send + 'static>(
+    /// Reads the key-value pairs as this node knows it, which can lag behind the leader.
+    pub(crate) async fn read<T: Send + 'static>(
         &self,
         action: impl FnOnce(&Connection) -> Result<T, BoxError> + Send + 'static,
     ) -> io::Result<T> {
         self.storage.read(action).await
     }
 
-    /// Begins to store a snapshot of the replicated state. Usually this happens by itself.
+    /// Begins to store a snapshot of the key-value pairs. Usually this happens by itself.
     pub async fn create_snapshot(&self) -> Result<(), BoxError> {
         Ok(self.raft.trigger().snapshot().await?)
     }
@@ -186,7 +186,7 @@ impl Node {
     }
 
     /// Applies a change on all nodes, returns once a majority has stored it.
-    pub async fn write(&self, change: Payload) -> Result<(), WriteError> {
+    pub(crate) async fn write(&self, change: Payload) -> Result<(), WriteError> {
         let write = async {
             let leader = match self.raft.client_write(change.clone()).await {
                 Ok(_) => return Ok(()),

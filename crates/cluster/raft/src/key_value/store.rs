@@ -3,11 +3,10 @@
 use std::io;
 use std::sync::Arc;
 
-use blcks_raft::{Node, Payload, WriteError};
+use super::state::{self, Command};
+use crate::payload::Payload;
+use crate::{Node, WriteError};
 
-use crate::state::{self, Command};
-
-/// The storage of the node must have been opened with `KeyValueState`.
 pub struct KeyValueStore(Arc<Node>);
 
 impl KeyValueStore {
@@ -46,21 +45,19 @@ mod tests {
     use blcks_core::registry::NodeHealth;
     use blcks_encryption::envelope::StorageKey;
     use blcks_encryption::secret::Secret;
-    use blcks_raft::model::Member;
-    use blcks_raft::{PreSharedKey, Storage};
     use tempfile::TempDir;
     use tokio::time::sleep;
 
     use super::*;
-    use crate::KeyValueState;
+    use crate::model::Member;
+    use crate::{PreSharedKey, Storage};
 
     #[tokio::test]
     async fn changes_are_visible_once_they_are_confirmed() {
         let directory = TempDir::new().unwrap();
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         let path = directory.path().join("a.db");
-        let storage =
-            Storage::open(&path, &[StorageKey::derive(&secret)], 1, KeyValueState).unwrap();
+        let storage = Storage::open(&path, &[StorageKey::derive(&secret)]).unwrap();
         let member = Member {
             node_id: "node".to_string(),
             address: None,

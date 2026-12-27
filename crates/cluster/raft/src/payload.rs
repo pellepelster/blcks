@@ -1,31 +1,13 @@
-//! What is replicated.
+//! How changes and snapshots are passed on.
 
 use std::fmt;
 
 use blcks_module::BoxError;
-use rusqlite::Transaction;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
-/// The data that is the same on all nodes, in the same database as the Raft log.
-///
-/// Raft can not continue after an error. The same changes have to lead to the same data on each node.
-pub trait ReplicatedState: Send + Sync + 'static {
-    /// Creates the tables of a new database. The names `log` and `meta` are already in use.
-    fn schema(&self) -> &'static str;
-
-    /// Applying the same change twice must have no further effect.
-    fn apply(&self, transaction: &Transaction, change: &Payload) -> Result<(), BoxError>;
-
-    /// All data, in the form that `restore` needs.
-    fn snapshot(&self, transaction: &Transaction) -> Result<Payload, BoxError>;
-
-    /// Replaces all data.
-    fn restore(&self, transaction: &Transaction, snapshot: &Payload) -> Result<(), BoxError>;
-}
-
-/// A change or a snapshot. It is JSON, but only the replicated state knows its content.
+/// A change or a snapshot. It is JSON, but only the key-value pairs know its content.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Payload(Box<RawValue>);

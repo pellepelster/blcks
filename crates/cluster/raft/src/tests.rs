@@ -18,11 +18,12 @@ use uuid::Uuid;
 use super::membership::DuplicateNodeId;
 use super::{Node, NodeStatus, WriteError};
 use crate::health::{Reachability, check_network};
+use crate::key_value::state::{self, Command};
 use crate::model::{Member, PeerAddress};
 use crate::network::transport::{self, PreSharedKey};
 use crate::network::{Request, Response};
+use crate::payload::Payload;
 use crate::storage::Storage;
-use crate::test_state::{self, TestState};
 
 thread_local! {
     /// Different for each test, because all of them run at the same time. A node could get the port of
@@ -88,14 +89,13 @@ async fn start(directory: &Path, options: Options<'_>) -> TestNode {
             let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
             let address: PeerAddress = listener.local_addr().unwrap().to_string().parse().unwrap();
             // The database stays locked until a stopped node is gone completely.
-            let mut storage =
-                Storage::open(&path, std::slice::from_ref(&storage_key), 1, TestState);
+            let mut storage = Storage::open(&path, std::slice::from_ref(&storage_key));
             for _ in 0..50 {
                 if storage.is_ok() {
                     break;
                 }
                 sleep(Duration::from_millis(100)).await;
-                storage = Storage::open(&path, std::slice::from_ref(&storage_key), 1, TestState);
+                storage = Storage::open(&path, std::slice::from_ref(&storage_key));
             }
             let member = Member {
                 node_id,
@@ -126,6 +126,16 @@ async fn start(directory: &Path, options: Options<'_>) -> TestNode {
     }
 }
 
+/// Sets the value of a key.
+fn change(key: &str, value: &str) -> Payload {
+    let (key, value) = (key.to_string(), value.to_string());
+    Payload::new(&Command::Set { key, value }).unwrap()
+}
+
+async fn get(node: &Node, key: &'static str) -> std::io::Result<Option<String>> {
+    node.read(|connection| state::get(connection, key)).await
+}
+
 async fn eventually(what: &str, condition: impl AsyncFn() -> bool) {
     for _ in 0..200 {
         if condition().await {
@@ -141,7 +151,7 @@ fn voters(node: &TestNode) -> usize {
 }
 
 async fn write(node: &TestNode, key: &str, value: &str) {
-    let change = test_state::change(key, value);
+    let change = change(key, value);
     eventually("a write succeeds", async || {
         node.node.write(change.clone()).await.is_ok()
     })
@@ -150,7 +160,7 @@ async fn write(node: &TestNode, key: &str, value: &str) {
 
 async fn wait_for(node: &TestNode, key: &'static str, value: &str) {
     eventually("data is replicated", async || {
-        let current = test_state::get(&node.node, key).await.unwrap();
+        let current = get(&node.node, key).await.unwrap();
         current.as_deref() == Some(value)
     })
     .await;
@@ -347,7 +357,7 @@ async fn ends_if_the_storage_fails() {
     );
 
     first.node.storage.execute("DROP TABLE log;").await;
-    let change = test_state::change("a", "");
+    let change = change("a", "");
     assert!(first.node.write(change).await.is_err());
     let ended = timeout(Duration::from_secs(10), first.node.run(&listener)).await;
     let error = ended.expect("it did not end").unwrap_err().to_string();
@@ -447,7 +457,7 @@ async fn only_the_leader_accepts_changes() {
     let mut second = start(dirs[1].path(), options).await;
     joined(&mut second).await;
     // Like a leader that lost its role while the change was on its way.
-    let change = test_state::change("a", "");
+    let change = change("a", "");
     let response = second.node.handle(Request::Write(change.clone())).await;
     assert!(matches!(response, Response::NoLeader));
 
@@ -582,13 +592,13 @@ async fn slow_nodes_only_vote_once_they_have_all_data() {
 
     eventually("it can vote", async || {
         // Changes are possible all the time.
-        let change = test_state::change("none", "");
+        let change = change("none", "");
         first.node.write(change).await.unwrap();
         voters(&first) == 2
     })
     .await;
     // The metrics show the new voter only after it got everything from before.
-    let current = test_state::get(&second.node, "c").await.unwrap();
+    let current = get(&second.node, "c").await.unwrap();
     assert!(current == Some(value), "it can vote without all data");
 }
 

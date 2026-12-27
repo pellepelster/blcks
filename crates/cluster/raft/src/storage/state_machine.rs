@@ -1,4 +1,4 @@
-//! Applies changes to the replicated state, and keeps its last snapshot.
+//! Applies changes to the key-value pairs, and keeps their last snapshot.
 
 use std::io;
 
@@ -11,8 +11,9 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use super::{LAST_APPLIED, LAST_MEMBERSHIP, SNAPSHOT, Storage, get_meta, set_meta};
-use crate::Payload;
+use crate::key_value::state;
 use crate::model::TypeConfig;
+use crate::payload::Payload;
 
 #[derive(Serialize, Deserialize)]
 pub(super) struct StoredSnapshot {
@@ -24,7 +25,6 @@ impl RaftSnapshotBuilder<TypeConfig> for Storage {
     type SnapshotData = Payload;
 
     async fn build_snapshot(&mut self) -> io::Result<SnapshotOf<TypeConfig, Payload>> {
-        let state = self.state.clone();
         let stored = self
             .write(move |transaction| {
                 let (last_log_id, last_membership) = applied_state(transaction)?;
@@ -33,7 +33,7 @@ impl RaftSnapshotBuilder<TypeConfig> for Storage {
                         last_log_id,
                         last_membership,
                     },
-                    data: state.snapshot(transaction)?,
+                    data: state::snapshot(transaction)?,
                 };
                 set_meta(transaction, SNAPSHOT, &stored)?;
                 Ok(stored)
@@ -75,12 +75,11 @@ impl RaftStateMachine<TypeConfig> for Storage {
     {
         let entries: Vec<_> = entries.try_collect().await?;
         let (entries, responders): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
-        let state = self.state.clone();
         self.write(move |transaction| {
             for entry in &entries {
                 match &entry.payload {
                     EntryPayload::Blank => {}
-                    EntryPayload::Normal(change) => state.apply(transaction, change)?,
+                    EntryPayload::Normal(change) => state::apply(transaction, change)?,
                     EntryPayload::Membership(membership) => {
                         let membership =
                             StoredMembership::new(Some(entry.log_id), membership.clone());
@@ -111,13 +110,12 @@ impl RaftStateMachine<TypeConfig> for Storage {
         meta: &SnapshotMetaOf<TypeConfig>,
         data: Payload,
     ) -> io::Result<()> {
-        let state = self.state.clone();
         let stored = StoredSnapshot {
             meta: meta.clone(),
             data,
         };
         self.write(move |transaction| {
-            state.restore(transaction, &stored.data)?;
+            state::restore(transaction, &stored.data)?;
             set_meta(transaction, LAST_APPLIED, &stored.meta.last_log_id)?;
             set_meta(transaction, LAST_MEMBERSHIP, &stored.meta.last_membership)?;
             set_meta(transaction, SNAPSHOT, &stored)

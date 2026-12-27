@@ -266,7 +266,6 @@ dependencies = [
  "blcks-core",
  "blcks-encryption",
  "blcks-file-data",
- "blcks-key-value",
  "blcks-module",
  "blcks-module-authentication-admin-token",
  "blcks-module-authentication-dummy-user",
@@ -341,21 +340,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "blcks-key-value"
-version = "0.1.0"
-dependencies = [
- "blcks-core",
- "blcks-encryption",
- "blcks-module",
- "blcks-raft",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
 name = "blcks-module"
 version = "0.1.0"
 dependencies = [
@@ -398,7 +382,6 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "blcks-encryption",
- "blcks-key-value",
  "blcks-module",
  "blcks-raft",
  "tempfile",
@@ -415,7 +398,6 @@ dependencies = [
  "blcks-authentication",
  "blcks-core",
  "blcks-encryption",
- "blcks-key-value",
  "blcks-module",
  "blcks-module-cluster",
  "blcks-raft",

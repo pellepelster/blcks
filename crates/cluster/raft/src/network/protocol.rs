@@ -8,8 +8,8 @@ use openraft::raft::{AppendEntriesRequest, SnapshotResponse, VoteRequest, VoteRe
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::Payload;
 use crate::model::{Member, PeerAddress, RaftId, TypeConfig};
+use crate::payload::Payload;
 use crate::status::StatusEntry;
 
 /// The versions of the messages between nodes that a node supports. A new one is needed whenever other

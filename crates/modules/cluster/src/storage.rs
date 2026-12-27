@@ -3,7 +3,6 @@
 use std::io;
 
 use blcks_encryption::envelope::StorageKey;
-use blcks_key_value::KeyValueState;
 use blcks_module::{BoxError, ControllerDataDirectory};
 use blcks_raft::Storage;
 
@@ -11,10 +10,6 @@ use crate::ID;
 
 /// The name of the database.
 const DATABASE: &str = "blcks";
-
-/// Has to be increased whenever the format of anything in the database changes: the tables of Raft and
-/// of the key-value pairs, and the JSON that they contain.
-const VERSION: i32 = 1;
 
 pub fn open(directory: &ControllerDataDirectory, key: &StorageKey) -> Result<Storage, BoxError> {
     open_with(directory, std::slice::from_ref(key))
@@ -25,8 +20,7 @@ pub fn open_with(
     directory: &ControllerDataDirectory,
     keys: &[StorageKey],
 ) -> Result<Storage, BoxError> {
-    let path = directory.database(ID, DATABASE);
-    Storage::open(&path, keys, VERSION, KeyValueState)
+    Storage::open(&directory.database(ID, DATABASE), keys)
 }
 
 pub fn exists(directory: &ControllerDataDirectory) -> io::Result<bool> {

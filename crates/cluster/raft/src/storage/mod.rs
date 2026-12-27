@@ -16,9 +16,15 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
-use crate::ReplicatedState;
+use crate::key_value;
 use crate::model::RaftId;
 
+/// Has to be increased whenever the format of anything in the database changes: the tables of Raft and
+/// of the key-value pairs, and the JSON that they contain.
+const VERSION: i32 = 1;
+
+/// Without the one of the key-value pairs. It is in the same database, so that a change is stored
+/// together with the information that it was applied.
 const TABLES: &str = "
     CREATE TABLE log (id INTEGER PRIMARY KEY, entry BLOB NOT NULL) STRICT;
     CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL) STRICT;
@@ -36,24 +42,18 @@ const SNAPSHOT: &str = "snapshot";
 #[derive(Clone)]
 pub struct Storage {
     database: Arc<EncryptedDatabase>,
-    state: Arc<dyn ReplicatedState>,
 }
 
 impl Storage {
-    /// The first key is used for a new database, all others only to open an existing one. The version
-    /// has to be increased whenever the format of anything in the database changes, also of the state.
-    pub fn open(
-        path: &Path,
-        keys: &[StorageKey],
-        version: i32,
-        state: impl ReplicatedState,
-    ) -> Result<Self, BoxError> {
-        let tables = format!("{TABLES}{}", state.schema());
-        let tables = tables.as_str();
-        let database = EncryptedDatabase::open(path, keys, &Schema { version, tables })?;
+    /// The first key is used for a new database, all others only to open an existing one.
+    pub fn open(path: &Path, keys: &[StorageKey]) -> Result<Self, BoxError> {
+        let schema = Schema {
+            version: VERSION,
+            tables: &format!("{TABLES}{}", key_value::state::TABLE),
+        };
+        let database = EncryptedDatabase::open(path, keys, &schema)?;
         Ok(Self {
             database: Arc::new(database),
-            state: Arc::new(state),
         })
     }
 
@@ -166,12 +166,11 @@ mod tests {
     use super::state_machine::StoredSnapshot;
     use super::*;
     use crate::model::TypeConfig;
-    use crate::test_state::TestState;
 
     fn open(directory: &TempDir) -> Storage {
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         let path = directory.path().join("a.db");
-        Storage::open(&path, &[StorageKey::derive(&secret)], 1, TestState).unwrap()
+        Storage::open(&path, &[StorageKey::derive(&secret)]).unwrap()
     }
 
     #[tokio::test]
@@ -207,7 +206,7 @@ mod tests {
         let membership = format!(r#"{{"log_id":{log_id},"membership":{members}}}"#);
         for payload in [
             r#""Blank""#,
-            r#"{"Normal":["a","1"]}"#,
+            r#"{"Normal":{"Set":{"key":"a","value":"1"}}}"#,
             &format!(r#"{{"Membership":{members}}}"#),
         ] {
             let entry = format!(r#"{{"log_id":{log_id},"payload":{payload}}}"#);
@@ -221,7 +220,9 @@ mod tests {
         let meta = format!(
             r#"{{"last_log_id":{log_id},"last_membership":{membership},"snapshot_id":""}}"#
         );
-        assert_format::<StoredSnapshot>(&format!(r#"{{"meta":{meta},"data":{{"a":"1"}}}}"#));
+        assert_format::<StoredSnapshot>(&format!(
+            r#"{{"meta":{meta},"data":{{"version":1,"pairs":{{"a":"1"}}}}}}"#
+        ));
         assert_format::<RaftId>("7");
         assert_format::<Uuid>(r#""67e55044-10b1-426f-9247-bb680e5fe0c8""#);
     }

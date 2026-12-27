@@ -6,7 +6,6 @@ edition.workspace = true
 [dependencies]
 async-trait.workspace = true
 blcks-encryption.workspace = true
-blcks-key-value.workspace = true
 blcks-module.workspace = true
 blcks-raft.workspace = true
 thiserror.workspace = true

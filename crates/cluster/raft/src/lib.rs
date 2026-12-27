@@ -1,4 +1,4 @@
-//! Replicates changes to all nodes of a cluster, without knowing what they mean.
+//! Replicates key-value pairs to all nodes of a cluster.
 
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
@@ -6,20 +6,19 @@
 mod connections;
 mod handshakes;
 pub mod health;
+mod key_value;
 mod membership;
 pub mod model;
 mod network;
 mod node;
-mod state;
+mod payload;
 mod status;
 mod storage;
 #[cfg(test)]
-mod test_state;
-#[cfg(test)]
 mod tests;
 
+pub use self::key_value::KeyValueStore;
 pub use self::network::transport::PreSharedKey;
 pub use self::node::{Node, WriteError};
-pub use self::state::{Payload, ReplicatedState};
 pub use self::status::NodeStatus;
 pub use self::storage::Storage;

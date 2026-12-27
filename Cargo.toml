@@ -23,7 +23,6 @@ blcks-core = { path = "crates/core" }
 blcks-database-sqlite = { path = "crates/storage/database-sqlite" }
 blcks-encryption = { path = "crates/security/encryption" }
 blcks-file-data = { path = "crates/storage/file-data" }
-blcks-key-value = { path = "crates/cluster/key-value" }
 blcks-module = { path = "crates/module" }
 blcks-module-authentication-admin-token = { path = "crates/security/authentication-modules/admin-token" }
 blcks-module-authentication-dummy-user = { path = "crates/security/authentication-modules/dummy-user" }
