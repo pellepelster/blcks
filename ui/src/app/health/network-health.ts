@@ -1,6 +1,6 @@
 export type HealthStatus = 'healthy' | 'degraded' | 'unavailable';
 
-/** Response of `/v1/health`, see `crates/modules/api/src/lib.rs`. */
+/** Response of `/v1/health`, see `crates/modules/http-api/src/lib.rs`. */
 export interface HealthResponse {
   /** The one of the node that answers. */
   status: HealthStatus;

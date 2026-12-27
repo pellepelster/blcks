@@ -4,7 +4,7 @@ pub mod private_files;
 
 use std::io;
 
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 
 /// Runs something that blocks the thread, e.g. because it uses files.
 pub async fn run_blocking<T: Send + 'static>(

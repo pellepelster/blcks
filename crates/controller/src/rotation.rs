@@ -5,7 +5,7 @@
 
 use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::rotation_marker;
-use blcks_module_api::{BoxError, ControllerDataDirectory, Progress};
+use blcks_module::{BoxError, ControllerDataDirectory, Progress};
 use blcks_module_cluster::storage::Storage;
 use blcks_object_data::{FilesystemObjectStorage, ObjectStorage, RotationError, RotationReport};
 

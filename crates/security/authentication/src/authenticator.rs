@@ -131,7 +131,7 @@ impl Failures {
 #[cfg(test)]
 mod tests {
     use async_trait::async_trait;
-    use blcks_module_api::{Health, HealthStatus, Module, ModuleId};
+    use blcks_module::{Health, HealthStatus, Module, ModuleId};
     use serde_json::json;
 
     use super::*;

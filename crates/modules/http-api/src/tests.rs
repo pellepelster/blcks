@@ -12,7 +12,7 @@ use blcks_authentication::{
 };
 use blcks_encryption::envelope::StorageKey;
 use blcks_encryption::secret::Secret;
-use blcks_module_api::ControllerDataDirectory;
+use blcks_module::ControllerDataDirectory;
 use blcks_module_cluster::PreSharedKey;
 use blcks_module_cluster::model::Member;
 use blcks_module_cluster::storage::Storage;

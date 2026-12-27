@@ -3,7 +3,7 @@
 use std::pin::pin;
 use std::time::Duration;
 
-use blcks_module_api::{Progress, Step};
+use blcks_module::{Progress, Step};
 use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
 /// How often the progress is printed. Nothing is printed for work that takes less time.
@@ -45,7 +45,7 @@ async fn watch<F: Future>(
 mod tests {
     use std::future::pending;
 
-    use blcks_module_api::Stopped;
+    use blcks_module::Stopped;
     use tokio::time::sleep;
 
     use super::*;

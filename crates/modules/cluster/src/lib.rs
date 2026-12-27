@@ -18,7 +18,7 @@ mod tests;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_module_api::{BoxError, Health, Module, ModuleId};
+use blcks_module::{BoxError, Health, Module, ModuleId};
 use tokio::net::TcpListener;
 
 pub use self::network::transport::PreSharedKey;

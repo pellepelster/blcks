@@ -23,7 +23,7 @@ use blcks_core::storage::private_files::{
 };
 use blcks_encryption::envelope::StorageKey;
 use blcks_encryption::key::Key;
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use self::connection::{check_pages, connect, damaged, describe, describe_any, open_file, prepare};

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 use openraft::async_runtime::WatchReceiver;
 use openraft::{ChangeMembers, Membership};
 use tokio::time::sleep;

@@ -14,7 +14,7 @@ mod storage_key_rotation;
 use std::io;
 
 use blcks_encryption::envelope::StorageKey;
-use blcks_module_api::Progress;
+use blcks_module::Progress;
 use tokio::io::AsyncRead;
 
 pub use self::object::{Object, ObjectKey, ObjectList, ObjectMetadata};

@@ -8,7 +8,7 @@ use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role, Token,
 };
 use blcks_encryption::key::Key;
-use blcks_module_api::{Health, HealthStatus, Module, ModuleId};
+use blcks_module::{Health, HealthStatus, Module, ModuleId};
 use jsonwebtoken::{
     Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode, get_current_timestamp,
 };

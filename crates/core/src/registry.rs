@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::task::Poll;
 use std::time::Duration;
 
-use blcks_module_api::{BoxError, Health, HealthStatus, Module, ModuleId};
+use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId};
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
@@ -167,7 +167,7 @@ mod tests {
     use std::time::Duration;
 
     use async_trait::async_trait;
-    use blcks_module_api::Progress;
+    use blcks_module::Progress;
     use tokio::time::timeout;
 
     use super::*;

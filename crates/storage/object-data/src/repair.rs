@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::io;
 
 use blcks_file_data::{EncryptedFiles, FileKey, FoundFiles, Part};
-use blcks_module_api::{BoxError, Progress};
+use blcks_module::{BoxError, Progress};
 use uuid::Uuid;
 
 use super::index::{IndexEntry, ObjectIndex};

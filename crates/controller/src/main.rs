@@ -12,7 +12,7 @@ mod tests;
 use std::path::Path;
 
 use blcks_encryption::secret::Secret;
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 use blcks_module_cluster::NoCluster;
 use blcks_object_data::RotationReport;
 use clap::error::ErrorKind;

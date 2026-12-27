@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
-use blcks_module_api::HealthStatus;
+use blcks_module::HealthStatus;
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use tokio::time::{MissedTickBehavior, interval, timeout};

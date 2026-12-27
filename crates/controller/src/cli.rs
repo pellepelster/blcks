@@ -3,11 +3,11 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
-use blcks_api::ui;
 use blcks_authentication::is_jwt;
 use blcks_encryption::secret::Secret;
 use blcks_module_cluster::ClusterOptions;
 use blcks_module_cluster::model::{PeerAddress, parse_node_id};
+use blcks_module_http_api::ui;
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
 use zeroize::Zeroizing;

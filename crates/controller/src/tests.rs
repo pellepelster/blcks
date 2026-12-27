@@ -7,7 +7,7 @@ use std::time::Duration;
 use blcks_core::registry::NodeHealth;
 use blcks_encryption::envelope::StorageKey;
 use blcks_encryption::secret::Secret;
-use blcks_module_api::{ControllerDataDirectory, Module, Progress};
+use blcks_module::{ControllerDataDirectory, Module, Progress};
 use blcks_module_cluster::model::{Command, Member};
 use blcks_module_cluster::storage::Storage;
 use blcks_module_cluster::{Node, PreSharedKey, RaftClusterModule};

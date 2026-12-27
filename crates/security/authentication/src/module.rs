@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use blcks_module_api::Module;
+use blcks_module::Module;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 

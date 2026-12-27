@@ -4,7 +4,7 @@ use std::io;
 
 use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::{EncryptedFiles, KeyChange, Part};
-use blcks_module_api::Progress;
+use blcks_module::Progress;
 use uuid::Uuid;
 
 use super::storage::FilesystemObjectStorage;

@@ -11,7 +11,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use blcks_core::storage::run_blocking;
 use blcks_file_data::{DataDirectory, Usage};
-use blcks_module_api::{BoxError, ControllerDataDirectory, Health, HealthStatus, Module, ModuleId};
+use blcks_module::{BoxError, ControllerDataDirectory, Health, HealthStatus, Module, ModuleId};
 use serde::Serialize;
 use tokio::time::sleep;
 

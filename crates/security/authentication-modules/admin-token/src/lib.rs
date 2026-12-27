@@ -6,7 +6,7 @@ use blcks_authentication::{
     AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role, Token,
 };
 use blcks_encryption::secret::Secret;
-use blcks_module_api::{Health, HealthStatus, Module, ModuleId};
+use blcks_module::{Health, HealthStatus, Module, ModuleId};
 use subtle::ConstantTimeEq;
 
 pub const ID: ModuleId = ModuleId::new("login-admin-token");

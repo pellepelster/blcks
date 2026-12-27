@@ -7,7 +7,7 @@ edition.workspace = true
 async-trait.workspace = true
 blcks-core.workspace = true
 blcks-file-data.workspace = true
-blcks-module-api.workspace = true
+blcks-module.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["time"] }
 

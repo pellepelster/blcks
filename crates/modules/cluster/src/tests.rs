@@ -7,7 +7,7 @@ use std::time::Duration;
 use blcks_core::registry::NodeHealth;
 use blcks_encryption::envelope::StorageKey;
 use blcks_encryption::secret::Secret;
-use blcks_module_api::{ControllerDataDirectory, HealthStatus, Module};
+use blcks_module::{ControllerDataDirectory, HealthStatus, Module};
 use openraft::storage::RaftStateMachine;
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};

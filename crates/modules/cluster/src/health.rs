@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use blcks_module_api::HealthStatus;
+use blcks_module::HealthStatus;
 use futures_util::future::join_all;
 use serde::Serialize;
 use tokio::time::timeout;

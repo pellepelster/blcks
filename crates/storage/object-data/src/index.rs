@@ -8,7 +8,7 @@ use std::time::SystemTime;
 
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

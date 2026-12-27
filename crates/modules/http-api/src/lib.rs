@@ -22,7 +22,7 @@ use axum::http::{Method, StatusCode};
 use axum::{Json, Router};
 use blcks_authentication::{Authenticator, Permission};
 use blcks_core::registry::{HealthReport, ModuleHealth, NodeHealth};
-use blcks_module_api::{BoxError, Health, HealthStatus, Module, ModuleId};
+use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId};
 use blcks_module_cluster::model::Command;
 use blcks_module_cluster::{Node, NodeStatus, WriteError};
 use serde::Serialize;

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use blcks_encryption::envelope::invalid_data;
 use blcks_encryption::key::{KEY, Key};
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 use rusqlite::{Connection, OpenFlags};
 use zeroize::Zeroizing;
 

@@ -1,5 +1,5 @@
 [package]
-name = "blcks-module-login-admin-token"
+name = "blcks-module-authentication-admin-token"
 version.workspace = true
 edition.workspace = true
 
@@ -7,7 +7,7 @@ edition.workspace = true
 async-trait.workspace = true
 blcks-authentication.workspace = true
 blcks-encryption.workspace = true
-blcks-module-api.workspace = true
+blcks-module.workspace = true
 subtle.workspace = true
 
 [dev-dependencies]

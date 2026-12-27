@@ -9,7 +9,7 @@ use blcks_encryption::envelope::{
     SEALED_KEY, StorageKey, invalid_data, open_data_key, seal_data_key,
 };
 use blcks_encryption::key::Key;
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 
 /// Prevents that the encrypted data key is used for something else.
 const CONTEXT: &[u8] = b"blcks-database1";

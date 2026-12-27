@@ -1,5 +1,5 @@
 [package]
-name = "blcks-api"
+name = "blcks-module-http-api"
 version.workspace = true
 edition.workspace = true
 
@@ -10,7 +10,7 @@ axum = "0.8.9"
 blcks-authentication.workspace = true
 blcks-core.workspace = true
 blcks-encryption.workspace = true
-blcks-module-api.workspace = true
+blcks-module.workspace = true
 blcks-module-cluster.workspace = true
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }
 serde.workspace = true

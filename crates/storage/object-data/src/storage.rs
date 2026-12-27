@@ -19,7 +19,7 @@ use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::{StorageKey, invalid_data};
 use blcks_file_data::{DecryptingReader, EncryptedFiles};
-use blcks_module_api::{BoxError, Progress};
+use blcks_module::{BoxError, Progress};
 use tokio::io::AsyncRead;
 use uuid::Uuid;
 
@@ -300,7 +300,7 @@ mod tests {
 
     use blcks_core::storage::private_files::TEMPORARY;
     use blcks_encryption::secret::Secret;
-    use blcks_module_api::Step;
+    use blcks_module::Step;
     use tempfile::TempDir;
     use tokio::io::{AsyncReadExt, ReadBuf};
 

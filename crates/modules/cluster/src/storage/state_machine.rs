@@ -2,7 +2,7 @@
 
 use std::io;
 
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 use futures_util::{Stream, TryStreamExt};
 use openraft::alias::{LogIdOf, SnapshotMetaOf, SnapshotOf, StoredMembershipOf};
 use openraft::storage::{EntryResponder, RaftStateMachine};

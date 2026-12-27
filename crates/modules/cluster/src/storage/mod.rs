@@ -9,7 +9,7 @@ use std::sync::Arc;
 use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module_api::{BoxError, ControllerDataDirectory};
+use blcks_module::{BoxError, ControllerDataDirectory};
 use rusqlite::{Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 use serde::de::DeserializeOwned;

@@ -8,7 +8,7 @@ use std::io::{self, ErrorKind, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use blcks_module_api::BoxError;
+use blcks_module::BoxError;
 use uuid::Uuid;
 
 /// Extension of files that are not complete yet.

@@ -247,30 +247,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "blcks-api"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "axum",
- "blcks-authentication",
- "blcks-core",
- "blcks-encryption",
- "blcks-module-api",
- "blcks-module-cluster",
- "rust-embed",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tower",
-]
-
-[[package]]
 name = "blcks-authentication"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "blcks-module-api",
+ "blcks-module",
  "serde",
  "serde_json",
  "tokio",
@@ -281,15 +262,15 @@ dependencies = [
 name = "blcks-controller"
 version = "0.1.0"
 dependencies = [
- "blcks-api",
  "blcks-authentication",
  "blcks-core",
  "blcks-encryption",
  "blcks-file-data",
- "blcks-module-api",
+ "blcks-module",
+ "blcks-module-authentication-admin-token",
+ "blcks-module-authentication-dummy-user",
  "blcks-module-cluster",
- "blcks-module-login-admin-token",
- "blcks-module-login-dummy-user",
+ "blcks-module-http-api",
  "blcks-module-node-data",
  "blcks-object-data",
  "clap",
@@ -309,7 +290,7 @@ name = "blcks-core"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "blcks-module-api",
+ "blcks-module",
  "serde",
  "serde_json",
  "tempfile",
@@ -323,7 +304,7 @@ version = "0.1.0"
 dependencies = [
  "blcks-core",
  "blcks-encryption",
- "blcks-module-api",
+ "blcks-module",
  "fastrand",
  "rusqlite",
  "tempfile",
@@ -358,13 +339,39 @@ dependencies = [
 ]
 
 [[package]]
-name = "blcks-module-api"
+name = "blcks-module"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "serde",
  "serde_json",
  "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "blcks-module-authentication-admin-token"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "blcks-authentication",
+ "blcks-encryption",
+ "blcks-module",
+ "subtle",
+ "tokio",
+]
+
+[[package]]
+name = "blcks-module-authentication-dummy-user"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "blcks-authentication",
+ "blcks-encryption",
+ "blcks-module",
+ "jsonwebtoken",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
@@ -376,7 +383,7 @@ dependencies = [
  "blcks-core",
  "blcks-database-sqlite",
  "blcks-encryption",
- "blcks-module-api",
+ "blcks-module",
  "fastrand",
  "futures-util",
  "hkdf",
@@ -393,29 +400,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "blcks-module-login-admin-token"
+name = "blcks-module-http-api"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
  "blcks-authentication",
+ "blcks-core",
  "blcks-encryption",
- "blcks-module-api",
- "subtle",
- "tokio",
-]
-
-[[package]]
-name = "blcks-module-login-dummy-user"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "blcks-authentication",
- "blcks-encryption",
- "blcks-module-api",
- "jsonwebtoken",
+ "blcks-module",
+ "blcks-module-cluster",
+ "rust-embed",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
+ "tower",
 ]
 
 [[package]]
@@ -425,7 +425,7 @@ dependencies = [
  "async-trait",
  "blcks-core",
  "blcks-file-data",
- "blcks-module-api",
+ "blcks-module",
  "serde",
  "tempfile",
  "tokio",
@@ -439,7 +439,7 @@ dependencies = [
  "blcks-database-sqlite",
  "blcks-encryption",
  "blcks-file-data",
- "blcks-module-api",
+ "blcks-module",
  "fastrand",
  "rusqlite",
  "serde",
