@@ -70,6 +70,8 @@ pub enum Response {
     Written,
     /// The sender has to find out who the leader is, and send the change again.
     NoLeader,
+    /// The change may or may not be applied later.
+    Unconfirmed,
     Health(RaftState),
     /// Without the nodes that the sender knows nothing about.
     Status(Vec<StatusEntry>),

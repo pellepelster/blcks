@@ -40,7 +40,8 @@ pub struct EncryptedDatabase {
 
 impl EncryptedDatabase {
     /// Opens the database, or creates it with the first key and the tables of the schema. Creates its
-    /// directory if it is missing. Fails if another process uses it.
+    /// directory if it is missing. Fails if another process uses it, if it has other tables, or if only
+    /// its key is left.
     pub fn open(path: &Path, keys: &[StorageKey], schema: &str) -> Result<Self, BoxError> {
         create_parent(path)?;
         let data_key = if path.try_exists()? {
@@ -48,6 +49,8 @@ impl EncryptedDatabase {
             if fs::metadata(path)?.len() < PAGE {
                 return Err(damaged());
             }
+            // Creating it could have been interrupted.
+            key_file::finish_creation(path)?;
             key_file::read(path, keys)?.0
         } else {
             create(path, keys, schema)?
@@ -59,6 +62,7 @@ impl EncryptedDatabase {
         };
         // Locks the files, and fails now if the content can not be decrypted.
         database.write(|_| Ok(()))?;
+        database.check_schema(schema)?;
         // No other process can create it anymore, so nothing uses them.
         if let Err(error) = remove_temporary(path) {
             eprintln!("could not delete temporary files of a database: {error}");
@@ -66,8 +70,19 @@ impl EncryptedDatabase {
         Ok(database)
     }
 
+    /// Also true if the database was lost, and only its key is left.
     pub fn exists(path: &Path) -> io::Result<bool> {
-        path.try_exists()
+        Ok(path.try_exists()? || key_file::path_of(path).try_exists()?)
+    }
+
+    /// Different tables would only lead to errors later, when they are used.
+    fn check_schema(&self, schema: &str) -> Result<(), BoxError> {
+        let expected = Connection::open_in_memory()?;
+        expected.execute_batch(schema)?;
+        if self.read(tables)? != tables(&expected)? {
+            return Err("the database was created by an incompatible version".into());
+        }
+        Ok(())
     }
 
     /// Deletes all files of a database that is not open.
@@ -75,7 +90,7 @@ impl EncryptedDatabase {
         // SQLite would add a log that is left over to a new database.
         remove_file(&log_path(path))?;
         remove_file(path)?;
-        remove_file(&key_file::path_of(path))?;
+        key_file::remove(path)?;
         remove_temporary(path)
     }
 
@@ -135,12 +150,16 @@ fn create(path: &Path, keys: &[StorageKey], schema: &str) -> Result<Key, BoxErro
     if log_path(path).try_exists()? {
         return Err("the database is missing, but not its log".into());
     }
-    let data_key = if key_file::path_of(path).try_exists()? {
-        // Creating it was interrupted.
-        key_file::read(path, keys)?.0
-    } else {
-        key_file::create(path, &keys[0])?
-    };
+    let key_path = key_file::path_of(path);
+    if key_path.try_exists()? {
+        return Err(format!(
+            "the database is missing, but not its key. Restore the database, or delete {} to start \
+             without its data",
+            key_path.display()
+        )
+        .into());
+    }
+    let data_key = key_file::create(path, keys)?;
     create_file(path, |_, temporary| {
         let connection = open_file(temporary, &data_key)?;
         // The file is not used if this is interrupted, so no other files are needed.
@@ -151,7 +170,15 @@ fn create(path: &Path, keys: &[StorageKey], schema: &str) -> Result<Key, BoxErro
         connection.close().map_err(|(_, error)| error)?;
         Ok(())
     })?;
+    key_file::finish_creation(path)?;
     Ok(data_key)
+}
+
+/// The names of all tables and indexes, and how they were created.
+fn tables(connection: &Connection) -> Result<Vec<(String, Option<String>)>, BoxError> {
+    let mut select = connection.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name")?;
+    let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 #[cfg(test)]
@@ -475,8 +502,45 @@ mod tests {
         drop(open(&path).unwrap());
         // Only the key was created.
         fs::remove_file(&path).unwrap();
+        let (key_path, new_key_path) = (path.with_extension("key"), path.with_extension("new-key"));
+        fs::rename(&key_path, &new_key_path).unwrap();
+        assert!(!EncryptedDatabase::exists(&path).unwrap());
         assert!(error_of(open_with(&path, &key("fedcba9876543210"))).contains("different secret"));
         insert(&open(&path).unwrap(), 1, VALUE);
+        assert_eq!(names(&directory), ["test.db", "test.key"]);
+
+        // The database was created too.
+        fs::rename(&key_path, &new_key_path).unwrap();
+        assert_eq!(get(&open(&path).unwrap(), 1).as_deref(), Some(VALUE));
+        assert_eq!(names(&directory), ["test.db", "test.key"]);
+    }
+
+    #[test]
+    fn does_not_replace_a_lost_database() {
+        let directory = TempDir::new().unwrap();
+        let path = database_path(&directory);
+        insert(&open(&path).unwrap(), 1, VALUE);
+        let content = fs::read(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        for _ in 0..2 {
+            assert!(EncryptedDatabase::exists(&path).unwrap());
+            assert!(error_of(open(&path)).contains("the database is missing"));
+            assert_eq!(names(&directory), ["test.key"]);
+        }
+        fs::write(&path, content).unwrap();
+        assert_eq!(get(&open(&path).unwrap(), 1).as_deref(), Some(VALUE));
+    }
+
+    #[test]
+    fn rejects_other_tables() {
+        let directory = TempDir::new().unwrap();
+        let path = database_path(&directory);
+        insert(&open(&path).unwrap(), 1, VALUE);
+        let more = format!("{SCHEMA} CREATE TABLE more (id INTEGER PRIMARY KEY) STRICT;");
+        for schema in ["", &SCHEMA.replace("value", "content"), &more] {
+            let other = EncryptedDatabase::open(&path, &[test_key()], schema);
+            assert!(error_of(other).contains("incompatible version"));
+        }
         assert_eq!(get(&open(&path).unwrap(), 1).as_deref(), Some(VALUE));
     }
 

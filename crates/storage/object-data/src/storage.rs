@@ -624,6 +624,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_lost_object_is_not_forgotten() {
+        let directory = TempDir::new().unwrap();
+        let storage = open(&directory);
+        put(&storage, KEY, VALUE).await;
+        let expected = list(&storage).await;
+        drop(storage);
+        let content_directory = directory.path().join("content");
+        let content = backup(&content_directory);
+        restore(&content_directory, &[]);
+        for _ in 0..2 {
+            let storage = open(&directory);
+            assert_eq!(list(&storage).await, expected);
+            let error = get(&storage, KEY).await.unwrap_err().to_string();
+            assert!(error.contains("missing"), "{error}");
+        }
+        restore(&content_directory, &content);
+        assert_eq!(get(&open(&directory), KEY).await.unwrap().unwrap(), VALUE);
+
+        restore(&content_directory, &[]);
+        let storage = open(&directory);
+        storage.delete_object(&key(KEY)).await.unwrap();
+        assert!(get(&storage, KEY).await.unwrap().is_none());
+        put(&storage, KEY, VALUE).await;
+        assert_eq!(get(&storage, KEY).await.unwrap().unwrap(), VALUE);
+    }
+
+    #[tokio::test]
     async fn only_opens_objects_with_the_right_secret() {
         let directory = TempDir::new().unwrap();
         let objects = directory.path();

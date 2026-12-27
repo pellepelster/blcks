@@ -30,7 +30,8 @@ impl DataDirectory {
     }
 
     /// Of all files in the directory, and in all directories below it. Never opens a file, and does not
-    /// follow links. Files that are deleted in the meantime are ignored.
+    /// follow links. Files that are deleted in the meantime are ignored, and also directories that can
+    /// not be read, e.g. `lost+found` of a volume. They can not contain files of this node.
     pub fn usage(&self) -> io::Result<Usage> {
         let mut usage = Usage::default();
         let mut directories = Vec::new();
@@ -52,8 +53,11 @@ impl DataDirectory {
                 let Some(directory) = directories.pop() else {
                     return Ok(usage);
                 };
-                if let Some(entries) = existing(fs::read_dir(directory))? {
-                    break entries;
+                match existing(fs::read_dir(directory)) {
+                    Ok(Some(entries)) => break entries,
+                    Ok(None) => {}
+                    Err(error) if error.kind() == ErrorKind::PermissionDenied => {}
+                    Err(error) => return Err(error),
                 }
             };
         }
@@ -131,5 +135,10 @@ mod tests {
         assert_eq!(usage.files, 3);
         assert_eq!(usage.bytes, expected);
         assert!(directory.free_space().unwrap() > 0);
+
+        let unreadable = path.join("lost+found");
+        fs::create_dir(&unreadable).unwrap();
+        fs::set_permissions(&unreadable, Permissions::from_mode(0o000)).unwrap();
+        assert_eq!(directory.usage().unwrap(), usage);
     }
 }

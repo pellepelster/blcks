@@ -31,7 +31,7 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 pub enum WriteError {
     #[error("there is currently no reachable leader")]
     NoLeader,
-    #[error("no majority confirmed the change in time, it may or may not be applied later")]
+    #[error("no majority confirmed the change, it may or may not be applied later")]
     Unconfirmed,
     #[error("{0}")]
     Failed(String),
@@ -193,7 +193,7 @@ impl Node {
                 Err(RaftError::APIError(ClientWriteError::ForwardToLeader(forward))) => {
                     forward.leader_id
                 }
-                Err(error) => return Err(WriteError::Failed(error.to_string())),
+                Err(error) => return Err(write_error(error)),
             };
             let leader = leader
                 .and_then(|id| self.peers.get(id))
@@ -201,6 +201,7 @@ impl Node {
             match leader.request(Request::Write(change)).await {
                 Ok(Response::Written) => Ok(()),
                 Ok(Response::NoLeader) => Err(WriteError::NoLeader),
+                Ok(Response::Unconfirmed) => Err(WriteError::Unconfirmed),
                 Ok(Response::Error(error)) => Err(WriteError::Failed(error)),
                 Ok(_) => Err(WriteError::Failed("unexpected response".to_string())),
                 Err(_) => Err(WriteError::Unconfirmed),
@@ -234,18 +235,55 @@ impl Node {
                     cluster_id,
                     member,
                 } => timeout(JOIN_TIMEOUT, self.add_member(id, cluster_id, member)).await??,
-                Request::Write(change) => match self.raft.client_write(change).await {
-                    Ok(_) => Response::Written,
-                    Err(RaftError::APIError(ClientWriteError::ForwardToLeader(_))) => {
-                        Response::NoLeader
+                Request::Write(change) => {
+                    let result = self.raft.client_write(change).await;
+                    match result.map_err(write_error) {
+                        Ok(_) => Response::Written,
+                        Err(WriteError::NoLeader) => Response::NoLeader,
+                        Err(WriteError::Unconfirmed) => Response::Unconfirmed,
+                        Err(WriteError::Failed(error)) => Response::Error(error),
                     }
-                    Err(error) => return Err(error.into()),
-                },
+                }
                 Request::Health => Response::Health(self.raft_state()),
                 Request::Status { nodes } => Response::Status(self.status.answer(&nodes)),
             })
         }
         .await;
         result.unwrap_or_else(|error| Response::Error(error.to_string()))
+    }
+}
+
+/// Only tells that a change failed if it is certain that it is never applied.
+fn write_error(error: RaftError<TypeConfig, ClientWriteError<TypeConfig>>) -> WriteError {
+    match error {
+        RaftError::APIError(ClientWriteError::ForwardToLeader(_)) => WriteError::NoLeader,
+        // The change was already in the log. Another leader could have it too, and confirm it.
+        RaftError::APIError(ClientWriteError::LogEntryDiscarded(_)) | RaftError::Fatal(_) => {
+            WriteError::Unconfirmed
+        }
+        RaftError::APIError(error) => WriteError::Failed(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use openraft::errors::{EmptyMembership, Fatal, ForwardToLeader};
+
+    use super::*;
+
+    #[test]
+    fn a_change_that_could_still_be_applied_has_not_failed() {
+        let error = |error| write_error(RaftError::APIError(error));
+        let forward = ForwardToLeader::empty;
+        let not_written = error(ClientWriteError::ForwardToLeader(forward()));
+        assert!(matches!(not_written, WriteError::NoLeader));
+        let discarded = error(ClientWriteError::LogEntryDiscarded(forward()));
+        assert!(matches!(discarded, WriteError::Unconfirmed));
+        let stopped = write_error(RaftError::Fatal(Fatal::Stopped));
+        assert!(matches!(stopped, WriteError::Unconfirmed));
+        let rejected = error(ClientWriteError::ChangeMembershipError(
+            EmptyMembership {}.into(),
+        ));
+        assert!(matches!(rejected, WriteError::Failed(_)));
     }
 }

@@ -277,3 +277,84 @@ async fn is_unavailable_if_the_token_can_not_be_checked() {
     let response = send(&router, &Method::GET, "/v1/status", header).await;
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
+
+#[tokio::test]
+async fn values_can_be_changed_and_read() {
+    let directory = TempDir::new().unwrap();
+    let router = router(api(&directory, false).await);
+    let request = async |method: Method, value: &'static str| {
+        let request = Request::builder()
+            .method(method)
+            .uri("/v1/kv/a%2Fb")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .body(Body::from(value));
+        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+        let status = response.status();
+        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(content.to_vec()).unwrap())
+    };
+    assert_eq!(request(Method::GET, "").await.0, StatusCode::NOT_FOUND);
+    let mut attempts = 0;
+    // There is no leader at first.
+    while request(Method::PUT, "1").await.0 != StatusCode::NO_CONTENT {
+        attempts += 1;
+        assert!(attempts < 100);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let found = (StatusCode::OK, "1".to_string());
+    assert_eq!(request(Method::GET, "").await, found);
+    // The second time, there is nothing to delete.
+    for _ in 0..2 {
+        let status = request(Method::DELETE, "").await.0;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(request(Method::GET, "").await.0, StatusCode::NOT_FOUND);
+    }
+}
+
+#[test]
+fn tells_why_a_change_was_not_confirmed() {
+    for (error, expected) in [
+        (WriteError::NoLeader, StatusCode::SERVICE_UNAVAILABLE),
+        (WriteError::Unconfirmed, StatusCode::GATEWAY_TIMEOUT),
+        (
+            WriteError::Failed("reason".to_string()),
+            StatusCode::INTERNAL_SERVER_ERROR,
+        ),
+    ] {
+        let text = error.to_string();
+        assert_eq!(changed(Err(error)), Err((expected, text)));
+    }
+}
+
+/// Looks at the dependencies of all crates, because a library is needed to serve HTTP.
+#[test]
+fn module_8_module_9_only_this_crate_serves_http_and_uses_axum() {
+    let lock = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Cargo.lock");
+    let lock = std::fs::read_to_string(lock).unwrap();
+    let servers = [
+        "axum",
+        "actix-web",
+        "hyper",
+        "hyper-util",
+        "poem",
+        "rocket",
+        "salvo",
+        "tide",
+        "tiny_http",
+        "warp",
+    ];
+    let mut found = Vec::new();
+    for package in lock.split("[[package]]") {
+        let name = package.split('"').nth(1).unwrap_or_default();
+        let Some((_, dependencies)) = package.split_once("dependencies = [") else {
+            continue;
+        };
+        // The version follows if there are several ones.
+        let dependencies = dependencies.split('"').filter_map(|d| d.split(' ').next());
+        for dependency in dependencies.filter(|d| name.starts_with("blcks-") && servers.contains(d))
+        {
+            found.push((name, dependency));
+        }
+    }
+    assert_eq!(found, [("blcks-module-http-api", "axum")]);
+}

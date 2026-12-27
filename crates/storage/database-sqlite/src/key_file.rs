@@ -4,7 +4,7 @@ use std::fs;
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use blcks_core::storage::private_files::{create_file, replace_file, sync_parent};
+use blcks_core::storage::private_files::{create_file, remove_file, replace_file, sync_parent};
 use blcks_encryption::envelope::{
     SEALED_KEY, StorageKey, invalid_data, open_data_key, seal_data_key,
 };
@@ -19,17 +19,49 @@ pub fn path_of(database: &Path) -> PathBuf {
     database.with_extension("key")
 }
 
-/// Creates a random data key. Fails if there is already one.
-pub fn create(path: &Path, key: &StorageKey) -> Result<Key, BoxError> {
+/// Where the key is until its database exists. So a database that was lost can be told apart from one
+/// that was not created completely.
+fn new_path_of(database: &Path) -> PathBuf {
+    database.with_extension("new-key")
+}
+
+/// Creates a random data key for a new database, or returns the one from the last attempt.
+pub fn create(path: &Path, keys: &[StorageKey]) -> Result<Key, BoxError> {
+    let path = new_path_of(path);
+    if path.try_exists()? {
+        return Ok(read_file(&path, keys)?.0);
+    }
     let data_key = Key::generate();
-    let sealed = seal_data_key(&data_key, key, CONTEXT)?;
-    create_file(&path_of(path), |mut file, _| Ok(file.write_all(&sealed)?))?;
+    let sealed = seal_data_key(&data_key, &keys[0], CONTEXT)?;
+    create_file(&path, |mut file, _| Ok(file.write_all(&sealed)?))?;
     Ok(data_key)
+}
+
+/// Has to be called once the database exists. Has no further effect the second time.
+pub fn finish_creation(path: &Path) -> io::Result<()> {
+    let (new, path) = (new_path_of(path), path_of(path));
+    if path.try_exists()? {
+        return Ok(());
+    }
+    match fs::rename(new, &path) {
+        // Reading it tells that it is missing, unless another process was faster.
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        result => result.and_then(|()| sync_parent(&path)),
+    }
+}
+
+pub fn remove(path: &Path) -> io::Result<()> {
+    remove_file(&path_of(path))?;
+    remove_file(&new_path_of(path))
 }
 
 /// Returns the data key, and the index of the key it is encrypted with.
 pub fn read(path: &Path, keys: &[StorageKey]) -> io::Result<(Key, usize)> {
-    let sealed = match fs::read(path_of(path)) {
+    read_file(&path_of(path), keys)
+}
+
+fn read_file(path: &Path, keys: &[StorageKey]) -> io::Result<(Key, usize)> {
+    let sealed = match fs::read(path) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return Err(invalid_data("the key file of the database is missing"));
         }

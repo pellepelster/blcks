@@ -30,8 +30,7 @@ pub fn check_secret(files: &EncryptedFiles, found: &FoundFiles) -> Result<(), Bo
     )
 }
 
-/// Adds objects that are missing in the index, removes those that do not exist anymore, and
-/// deletes files that are not needed.
+/// Adds objects that are missing in the index, and deletes files that are not needed.
 pub fn update_index(
     files: &EncryptedFiles,
     index: &ObjectIndex,
@@ -40,27 +39,18 @@ pub fn update_index(
     progress: &Progress,
 ) -> Result<Changes, BoxError> {
     let mut changes = BTreeMap::new();
-    entries.retain(|key, entry| {
-        let (has_meta, has_data) = (
-            found.metadata.contains(&entry.id),
-            found.content.contains(&entry.id),
-        );
-        if !has_meta && !has_data {
-            changes.insert(key.clone(), None);
-            return false;
+    for entry in entries.values() {
+        // They stay in the index, so that a loss is noticed, and the files can still be restored.
+        for (part, ids) in [
+            (Part::Content, &found.content),
+            (Part::Metadata, &found.metadata),
+        ] {
+            if !ids.contains(&entry.id) {
+                let name = EncryptedFiles::file_name(entry.id, part);
+                eprintln!("the file {name} of a local object is missing");
+            }
         }
-        if !has_meta || !has_data {
-            let missing = if has_meta {
-                Part::Content
-            } else {
-                Part::Metadata
-            };
-            let name = EncryptedFiles::file_name(entry.id, missing);
-            eprintln!("the file {name} is missing");
-        }
-        true
-    });
-
+    }
     let known: HashSet<_> = entries.values().map(|entry| entry.id).collect();
     let mut last_version = entries.values().map(|entry| entry.version).max();
     let mut outdated = Vec::new();
@@ -98,11 +88,15 @@ pub fn update_index(
                 continue;
             }
         }
-        changes.insert(metadata.key.clone(), Some(entry.clone()));
+        changes.insert(metadata.key.clone(), entry.clone());
         entries.insert(metadata.key, entry);
     }
     if !changes.is_empty() {
-        index.change(changes.iter().map(|(key, e)| (key.as_str(), e.clone())))?;
+        index.change(
+            changes
+                .iter()
+                .map(|(key, e)| (key.as_str(), Some(e.clone()))),
+        )?;
     }
 
     let unused = found.content.difference(&found.metadata);
