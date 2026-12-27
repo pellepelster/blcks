@@ -9,6 +9,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, module_key};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
@@ -136,7 +137,7 @@ pub struct HealthReport {
     pub modules: BTreeMap<String, ModuleHealth>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ModuleHealth {
     pub(crate) name: String,
     #[serde(flatten)]

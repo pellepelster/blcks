@@ -8,6 +8,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from openapi import assert_described
+
 DIRECTORY = Path(__file__).parent
 PODMAN_COMPOSE = Path(sys.executable).parent / "podman-compose"
 SECRET = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
@@ -108,6 +110,7 @@ class Node(Container):
         if result.returncode != 0:
             raise ApiUnavailable(f"{self.service}: curl failed with {result.returncode}")
         content, _, status = result.stdout.rpartition("\n")
+        assert_described(method, path, int(status), content)
         return int(status), content
 
     def health(self) -> dict:

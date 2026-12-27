@@ -68,27 +68,33 @@ impl Endpoints {
 
     /// Everything else belongs to a module.
     fn without_module() -> Self {
-        let health = health::cluster_health;
+        let (path, permission) = ("/health", Permission::HealthRead);
+        let health = Endpoint::new(
+            Method::GET,
+            path,
+            permission,
+            health::cluster_health,
+            health::describe_cluster_health,
+        );
+        let logins = LoginEndpoint::new(Method::GET, "/logins", login::list, login::describe_list);
         Self {
-            protected: vec![Endpoint::new(
-                Method::GET,
-                "/health",
-                Permission::HealthRead,
-                health,
-            )],
-            public: vec![LoginEndpoint::new(Method::GET, "/logins", login::list)],
+            protected: vec![health],
+            public: vec![logins],
         }
     }
 
     fn of_all_modules(key: &str) -> Self {
+        let (path, permission) = ("/health", Permission::HealthRead);
         let key = key.to_string();
-        let health = move |State(api)| health::module_health(api, key);
+        let handler = move |State(api)| health::module_health(api, key);
+        let describe = health::describe_module_health;
         Self {
             protected: vec![Endpoint::new(
                 Method::GET,
-                "/health",
-                Permission::HealthRead,
-                health,
+                path,
+                permission,
+                handler,
+                describe,
             )],
             public: Vec::new(),
         }
@@ -96,26 +102,30 @@ impl Endpoints {
 
     fn of_the_cluster() -> Self {
         use Permission::{DataRead, DataWrite, HealthRead};
+        use health::{describe_status, status};
+        use key_value::{delete, describe_delete, describe_read, describe_write, read, write};
+        const KEY: &str = "/kv/{key}";
         Self {
             protected: vec![
-                Endpoint::new(Method::GET, "/status", HealthRead, health::status),
-                Endpoint::new(Method::GET, "/kv/{key}", DataRead, key_value::read),
-                Endpoint::new(Method::PUT, "/kv/{key}", DataWrite, key_value::write),
-                Endpoint::new(Method::DELETE, "/kv/{key}", DataWrite, key_value::delete),
+                Endpoint::new(Method::GET, "/status", HealthRead, status, describe_status),
+                Endpoint::new(Method::GET, KEY, DataRead, read, describe_read),
+                Endpoint::new(Method::PUT, KEY, DataWrite, write, describe_write),
+                Endpoint::new(Method::DELETE, KEY, DataWrite, delete, describe_delete),
             ],
             public: Vec::new(),
         }
     }
 
     fn of_a_login(key: &str) -> Self {
+        use login::{describe_begin, describe_complete};
         let (first, second) = (key.to_string(), key.to_string());
         let begin = move |State(api)| login::begin(api, first);
         let complete = move |State(api), Json(answer)| login::complete(api, second, answer);
         Self {
             protected: Vec::new(),
             public: vec![
-                LoginEndpoint::new(Method::POST, "/begin", begin),
-                LoginEndpoint::new(Method::POST, "/complete", complete),
+                LoginEndpoint::new(Method::POST, "/begin", begin, describe_begin),
+                LoginEndpoint::new(Method::POST, "/complete", complete, describe_complete),
             ],
         }
     }

@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use blcks_module::{BoxError, module_key, module_path};
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::module::{AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginStep};
@@ -16,11 +17,11 @@ use crate::token::Token;
 const MAX_FAILURES: usize = 10;
 const WINDOW: Duration = Duration::from_secs(60);
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LoginInfo {
-    /// The key of the module, see [`module_key`].
+    /// Unique among all logins.
     pub id: String,
-    /// Where the API offers it, below the version, see [`module_path`].
+    /// Where the API offers it, below the version, e.g. `login/admin-token`.
     pub(crate) path: String,
     /// Shown to those who can choose between several ways to log in.
     pub(crate) name: &'static str,

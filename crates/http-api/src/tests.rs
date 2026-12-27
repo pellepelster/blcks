@@ -529,3 +529,29 @@ async fn all_responses_have_protective_headers() {
         }
     }
 }
+
+#[tokio::test]
+async fn openapi_describes_all_endpoints_and_their_tokens() {
+    let directory = TempDir::new().unwrap();
+    let api = api(&directory, true).await;
+    let openapi: Value = serde_json::from_str(&api.openapi()).unwrap();
+    let mut described = Vec::new();
+    for (path, methods) in openapi["paths"].as_object().unwrap() {
+        for (method, operation) in methods.as_object().unwrap() {
+            let what = format!("{} {path}", method.to_uppercase());
+            assert!(operation["summary"].is_string(), "{what}");
+            let parameters = operation["parameters"].as_array().map_or(0, Vec::len);
+            assert_eq!(parameters, path.matches('{').count(), "{what}");
+            let needs_token = operation.get("security") == Some(&json!([{ "token": [] }]));
+            described.push((what, needs_token));
+        }
+    }
+    let protected = (api.endpoints.protected.iter())
+        .map(|endpoint| (format!("{} /v1{}", endpoint.method, endpoint.path), true));
+    let public = (api.endpoints.public.iter())
+        .map(|endpoint| (format!("{} /v1{}", endpoint.method, endpoint.path), false));
+    let mut expected: Vec<_> = protected.chain(public).collect();
+    described.sort();
+    expected.sort();
+    assert_eq!(described, expected);
+}

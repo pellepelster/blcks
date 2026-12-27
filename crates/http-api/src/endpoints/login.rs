@@ -3,25 +3,51 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use blcks_authentication::{LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginStep};
-use serde_json::json;
+use schemars::JsonSchema;
+use serde::Serialize;
 
 use crate::ApiState;
 use crate::gate::unauthorized;
+use crate::openapi::{empty, text};
+
+const UNAVAILABLE: &str = "This login is not available right now.";
 
 /// All ways to log in.
 pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<LoginInfo>> {
     Json(api.authenticator.list())
 }
 
+pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+    operation
+        .summary("All ways to log in")
+        .response_with::<200, Json<Vec<LoginInfo>>, _>(|response| {
+            response.description("In the order in which they should be offered.")
+        })
+}
+
 /// Tells what is needed to log in.
 pub(super) async fn begin(api: Arc<ApiState>, id: String) -> Result<Json<LoginStep>, Response> {
     let step = api.authenticator.begin_login(&id).await;
     step.map(Json).map_err(failed)
+}
+
+pub(super) fn describe_begin(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+    let operation = operation.summary("What is needed to log in");
+    empty::<503>(operation, UNAVAILABLE)
+}
+
+#[derive(Serialize, JsonSchema)]
+struct NewToken<'a> {
+    /// Has to be sent with all other requests, as `Authorization: Bearer <token>`.
+    token: &'a str,
+    /// Null if it does not expire.
+    expires_in_seconds: Option<u64>,
 }
 
 /// Returns a new token.
@@ -35,11 +61,27 @@ pub(super) async fn complete(
         .complete_login(&id, answer)
         .await
         .map_err(failed)?;
-    let content = json!({
-        "token": *token.value,
-        "expires_in_seconds": token.expires_in.map(|duration| duration.as_secs()),
-    });
+    let content = NewToken {
+        token: &token.value,
+        expires_in_seconds: token.expires_in.map(|duration| duration.as_secs()),
+    };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(content)).into_response())
+}
+
+pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+    let mut operation = operation
+        .summary("Logs in with the values of all fields, by their names")
+        .response_with::<200, Json<NewToken<'_>>, _>(|response| response.description("Logged in."));
+    operation = text::<400>(operation, "The content is no JSON.");
+    operation = empty::<401>(operation, "The answer is wrong or incomplete.");
+    operation = text::<413>(operation, "The content is too large.");
+    operation = text::<415>(operation, "The type of the content is not JSON.");
+    operation = text::<422>(operation, "The JSON does not contain texts by their names.");
+    operation = empty::<429>(
+        operation,
+        "Too many logins failed. The header `Retry-After` has the seconds to wait.",
+    );
+    empty::<503>(operation, UNAVAILABLE)
 }
 
 fn failed(failure: LoginFailure) -> Response {

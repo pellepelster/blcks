@@ -16,5 +16,5 @@ pub use self::health::NodeStatus;
 pub use self::key_value::KeyValueStore;
 pub use self::model::{Member, PeerAddress, parse_node_id};
 pub use self::network::transport::PreSharedKey;
-pub use self::node::{Node, WriteError};
+pub use self::node::{ClusterStatus, Node, WriteError};
 pub use self::storage::Storage;

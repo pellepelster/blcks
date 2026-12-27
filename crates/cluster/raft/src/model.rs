@@ -4,6 +4,7 @@ use std::fmt;
 use std::net::Ipv6Addr;
 use std::str::FromStr;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::key_value::Payload;
@@ -41,7 +42,7 @@ pub fn parse_node_id(value: &str) -> Result<String, &'static str> {
 }
 
 /// A `host:port` pair. The host is resolved on every connection attempt.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct PeerAddress(String);
 

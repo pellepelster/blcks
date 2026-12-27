@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 from cluster import ADMIN_TOKEN, OTHER_SECRET, SECRET, Cluster, Container, Node, eventually
+from openapi import assert_described
 
 
 def write_eventually(node: Node, key: str, value: str) -> None:
@@ -16,8 +17,10 @@ def write_eventually(node: Node, key: str, value: str) -> None:
 def fetch(node: Node, path: str, *options: str) -> tuple[str, str]:
     """Requests a path of the HTTP API without the admin token."""
     url = f"http://127.0.0.1:9090{path}"
-    result = node.execute("curl", "--silent", "--write-out", "\n%{http_code}", *options, url)
-    content, _, status = result.stdout.rpartition("\n")
+    result = node.execute("curl", "--silent", "--write-out", "\n%{method} %{http_code}", *options, url)
+    content, _, end = result.stdout.rpartition("\n")
+    method, status = end.split()
+    assert_described(method, path, int(status), content)
     return status, content
 
 

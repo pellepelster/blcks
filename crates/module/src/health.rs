@@ -1,10 +1,13 @@
 //! Whether a module works (MODULE-6).
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Ordered from the best to the worst.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum HealthStatus {
     Healthy,
@@ -13,10 +16,11 @@ pub enum HealthStatus {
     Unavailable,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Health {
     pub status: HealthStatus,
-    /// Different for each module. Never contains secrets or stored content (MODULE-6).
+    // MODULE-6
+    /// Different for each module. Never contains secrets or stored content.
     pub details: Value,
 }
 

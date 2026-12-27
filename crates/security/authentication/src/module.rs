@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use blcks_module::{Module, ModuleGroup};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -32,14 +33,14 @@ pub trait AuthenticationModule: Module {
 }
 
 /// What has to be done to log in.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum LoginStep {
     /// Fill in all fields. The answer has their values by their names.
     Form { fields: Vec<LoginField> },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LoginField {
     pub name: String,
     /// Shown to the user.
@@ -49,9 +50,11 @@ pub struct LoginField {
 }
 
 /// The values are erased when they are dropped.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(transparent)]
-pub struct LoginAnswer(BTreeMap<String, Zeroizing<String>>);
+pub struct LoginAnswer(
+    #[schemars(with = "BTreeMap<String, String>")] BTreeMap<String, Zeroizing<String>>,
+);
 
 impl LoginAnswer {
     pub fn get(&self, name: &str) -> Option<&str> {

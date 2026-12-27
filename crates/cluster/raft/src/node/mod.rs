@@ -14,7 +14,8 @@ use blcks_module::BoxError;
 use openraft::async_runtime::WatchReceiver;
 use openraft::{Config, Raft, RaftMetrics};
 use rusqlite::Connection;
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::Serialize;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex as AsyncMutex;
 use uuid::Uuid;
@@ -29,6 +30,32 @@ use crate::network::{Peers, RaftState};
 use crate::storage::Storage;
 
 pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The cluster as a node sees it.
+#[derive(Serialize, JsonSchema)]
+pub struct ClusterStatus {
+    /// The node that answers.
+    id: String,
+    /// The node that all changes go through, null if there is none right now.
+    leader: Option<String>,
+    /// Increases with each election of a leader.
+    term: u64,
+    /// The last log entry that this node has applied.
+    last_applied: Option<u64>,
+    members: Vec<MemberStatus>,
+}
+
+/// A node of the cluster.
+#[derive(Serialize, JsonSchema)]
+struct MemberStatus {
+    id: String,
+    /// Where other nodes can connect to, null if they can not.
+    address: Option<PeerAddress>,
+    /// Whether its vote counts for elections and changes.
+    voter: bool,
+    /// Whether the node that answers is connected to it.
+    connected: bool,
+}
 
 pub struct Node {
     pub(super) id: RaftId,
@@ -172,27 +199,22 @@ impl Node {
     }
 
     /// The cluster as this node sees it, without asking others.
-    pub fn status(&self) -> Value {
+    pub fn status(&self) -> ClusterStatus {
         let metrics = self.metrics();
         let membership = &metrics.membership_config;
-        let members: Vec<_> = membership
-            .nodes()
-            .map(|(id, member)| {
-                json!({
-                    "id": self.node_id_of(*id),
-                    "address": member.address,
-                    "voter": membership.voter_ids().any(|voter| voter == *id),
-                    "connected": self.is_connected(*id),
-                })
-            })
-            .collect();
-        json!({
-            "id": self.node_id(),
-            "leader": metrics.current_leader.map(|id| self.node_id_of(id)),
-            "term": metrics.current_term,
-            "last_applied": metrics.last_applied.map(|log_id| log_id.index()),
-            "members": members,
-        })
+        let members = membership.nodes().map(|(id, member)| MemberStatus {
+            id: self.node_id_of(*id),
+            address: member.address.clone(),
+            voter: membership.voter_ids().any(|voter| voter == *id),
+            connected: self.is_connected(*id),
+        });
+        ClusterStatus {
+            id: self.node_id().to_string(),
+            leader: metrics.current_leader.map(|id| self.node_id_of(id)),
+            term: metrics.current_term,
+            last_applied: metrics.last_applied.map(|log_id| log_id.index()),
+            members: members.collect(),
+        }
     }
 
     /// The state of this node as it sees it, without asking others.

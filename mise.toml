@@ -99,6 +99,10 @@ run = "cargo clippy --all-targets -- -D warnings"
 description = "Run all checks (formatting, lints, tests)"
 depends = ["format:check", "lint", "test", "ui:format:check", "ui:test"]
 
+[tasks.openapi]
+description = "Write openapi.json, the description of the API"
+run = "BLCKS_WRITE_OPENAPI=1 cargo test -p blcks-controller openapi_json"
+
 [tasks."tests:e2e"]
 description = "Run the e2e tests in simulated networks, requires podman"
 run = "uv run --project tests/e2e pytest tests/e2e"

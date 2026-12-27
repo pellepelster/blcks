@@ -1,0 +1,841 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "blcks",
+    "description": "The API of a node. It can only be reached from the same machine.",
+    "version": "v1"
+  },
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "summary": "The health of all nodes, as this node last heard of them",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterHealth"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/login/admin-token/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/node-data/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/cluster/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/cluster/status": {
+      "get": {
+        "summary": "The cluster as this node sees it, without asking others",
+        "responses": {
+          "200": {
+            "description": "The cluster as a node sees it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/cluster/kv/{key}": {
+      "get": {
+        "summary": "The value of a key. It can be older than the one of other nodes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "description": "Encoded for URLs, e.g. `a%2Fb` for `a/b`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The value.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid UTF-8.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "There is no such key.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Sets the value of a key on all nodes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "description": "Encoded for URLs, e.g. `a%2Fb` for `a/b`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/plain; charset=utf-8": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "A majority of the voting nodes has stored the change."
+          },
+          "400": {
+            "description": "The request is not valid UTF-8.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "413": {
+            "description": "The value is too large.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The change was not confirmed in time. It can still be applied later.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Deletes a key on all nodes. Also succeeds if there is no such key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "description": "Encoded for URLs, e.g. `a%2Fb` for `a/b`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "A majority of the voting nodes has stored the change."
+          },
+          "400": {
+            "description": "The request is not valid UTF-8.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The change was not confirmed in time. It can still be applied later.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/logins": {
+      "get": {
+        "summary": "All ways to log in",
+        "responses": {
+          "200": {
+            "description": "In the order in which they should be offered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LoginInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/login/admin-token/begin": {
+      "post": {
+        "summary": "What is needed to log in",
+        "responses": {
+          "200": {
+            "description": "What has to be done to log in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStep"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This login is not available right now."
+          }
+        }
+      }
+    },
+    "/v1/login/admin-token/complete": {
+      "post": {
+        "summary": "Logs in with the values of all fields, by their names",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The content is no JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The answer is wrong or incomplete."
+          },
+          "413": {
+            "description": "The content is too large.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The type of the content is not JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The JSON does not contain texts by their names.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many logins failed. The header `Retry-After` has the seconds to wait."
+          },
+          "503": {
+            "description": "This login is not available right now."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "From one of the logins, or the admin token itself."
+      }
+    },
+    "schemas": {
+      "ClusterHealth": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "description": "All nodes of the cluster, as the node that answers last heard of them.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeStatus"
+            }
+          },
+          "status": {
+            "description": "The one of the node that answers, which also depends on the nodes that it can reach.",
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "status",
+          "nodes"
+        ]
+      },
+      "ClusterStatus": {
+        "description": "The cluster as a node sees it.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "The node that answers.",
+            "type": "string"
+          },
+          "last_applied": {
+            "description": "The last log entry that this node has applied.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "leader": {
+            "description": "The node that all changes go through, null if there is none right now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberStatus"
+            }
+          },
+          "term": {
+            "description": "Increases with each election of a leader.",
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "leader",
+          "term",
+          "last_applied",
+          "members"
+        ]
+      },
+      "HealthStatus": {
+        "description": "Ordered from the best to the worst.",
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "unavailable"
+            ]
+          },
+          {
+            "description": "It works, but with limits.",
+            "type": "string",
+            "const": "degraded"
+          }
+        ]
+      },
+      "LoginField": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "description": "Shown to the user.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "secret": {
+            "description": "Must not be visible while it is entered.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "secret"
+        ]
+      },
+      "LoginInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Unique among all logins.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Shown to those who can choose between several ways to log in.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Where the API offers it, below the version, e.g. `login/admin-token`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "name"
+        ]
+      },
+      "LoginStep": {
+        "description": "What has to be done to log in.",
+        "oneOf": [
+          {
+            "description": "Fill in all fields. The answer has their values by their names.",
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "form"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LoginField"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "fields"
+            ]
+          }
+        ]
+      },
+      "MemberStatus": {
+        "description": "A node of the cluster.",
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "Where other nodes can connect to, null if they can not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connected": {
+            "description": "Whether the node that answers is connected to it.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "voter": {
+            "description": "Whether its vote counts for elections and changes.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "voter",
+          "connected"
+        ]
+      },
+      "ModuleHealth": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "description": "Different for each module. Never contains secrets or stored content."
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "details"
+        ]
+      },
+      "NewToken": {
+        "type": "object",
+        "properties": {
+          "expires_in_seconds": {
+            "description": "Null if it does not expire.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "token": {
+            "description": "Has to be sent with all other requests, as `Authorization: Bearer <token>`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_in_seconds"
+        ]
+      },
+      "NodeStatus": {
+        "description": "The last known health of a node.",
+        "type": "object",
+        "properties": {
+          "age_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "error": {
+            "description": "Why there is no newer report.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "modules": {
+            "description": "By the key of the module, e.g. its type, empty if the node never answered.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ModuleHealth"
+            }
+          },
+          "self": {
+            "description": "Whether it is the node that tells this.",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "The worst one of its modules, null if the node never answered.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via": {
+            "description": "The node that passed on the report, if it did not come directly.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "self",
+          "status",
+          "modules",
+          "age_seconds",
+          "via",
+          "error"
+        ]
+      }
+    }
+  }
+}

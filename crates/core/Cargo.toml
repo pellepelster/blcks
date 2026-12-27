@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 blcks-module.workspace = true
+schemars.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 uuid.workspace = true

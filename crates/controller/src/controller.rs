@@ -31,6 +31,8 @@ pub(crate) struct ControllerOptions {
     /// Address of the HTTP API, and the token that gives access to it
     pub(crate) api: Option<(SocketAddr, Secret)>,
     pub(crate) ui: bool,
+    /// Accepts credentials that everybody knows. Never possible in a release build.
+    pub(crate) dummy_user: bool,
 }
 
 type Running = Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>;
@@ -44,6 +46,8 @@ pub(crate) struct Controller {
     registry: AsyncMutex<Registry>,
     /// The work of the API, `None` without one.
     api: AsyncMutex<Option<Running>>,
+    #[cfg(test)]
+    openapi: OnceLock<String>,
     stopped: watch::Sender<bool>,
 }
 
@@ -54,6 +58,8 @@ impl Controller {
             object_data: OnceLock::new(),
             registry: AsyncMutex::default(),
             api: AsyncMutex::default(),
+            #[cfg(test)]
+            openapi: OnceLock::new(),
             stopped: watch::Sender::new(false),
         }
     }
@@ -67,6 +73,7 @@ impl Controller {
             cluster,
             api,
             ui,
+            dummy_user,
         } = options.ok_or("it was already started")?;
         let ClusterOptions {
             secret,
@@ -138,7 +145,7 @@ impl Controller {
             let login = AdminTokenAuthenticationModule::new(admin_token);
             logins.push(registry.start(login, self.stopped()).await?);
             // Everybody knows its credentials, so it must never be part of a release.
-            if cfg!(debug_assertions) {
+            if cfg!(debug_assertions) && dummy_user {
                 println!("this is a debug build, which accepts the credentials of the dummy user");
                 let login = DummyUserAuthenticationModule::new();
                 logins.push(registry.start(login, self.stopped()).await?);
@@ -152,6 +159,8 @@ impl Controller {
             let api = Api::new(&cluster, registry.modules(), registry.health(), logins, ui)?;
             let name = if ui { "API and web app" } else { "API" };
             println!("{name} listening on http://{}", listener.local_addr()?);
+            #[cfg(test)]
+            self.openapi.get_or_init(|| api.openapi());
             // Does nothing before it is polled.
             *self.api.lock().await = Some(Box::pin(api.serve(listener)));
         }
@@ -237,6 +246,7 @@ mod tests {
             },
             api: None,
             ui: false,
+            dummy_user: false,
         }
     }
 
@@ -276,6 +286,7 @@ mod tests {
         let mut options = options(&directory, true);
         let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
         options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
+        options.dummy_user = true;
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let health = controller.registry.lock().await.health();
@@ -284,6 +295,27 @@ mod tests {
             expected.insert(2, "dummy-user");
         }
         assert!(health.check().await.modules.into_keys().eq(expected));
+    }
+
+    /// `mise run openapi` writes the file again.
+    #[tokio::test]
+    async fn openapi_json_describes_the_api() {
+        let directory = TempDir::new().unwrap();
+        let mut options = options(&directory, true);
+        let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
+        options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
+        let controller = Controller::new(options);
+        controller.start().await.unwrap();
+        let current = controller.openapi.get().unwrap();
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../openapi.json");
+        if std::env::var_os("BLCKS_WRITE_OPENAPI").is_some() {
+            std::fs::write(file, current).unwrap();
+        }
+        let written = std::fs::read_to_string(file).unwrap_or_default();
+        assert!(
+            *current == written,
+            "openapi.json is outdated, run `mise run openapi`"
+        );
     }
 
     #[tokio::test]

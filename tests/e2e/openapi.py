@@ -1,0 +1,39 @@
+"""Checks responses of the API against its description, `openapi.json`."""
+
+import json
+import re
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+OPENAPI = json.loads((Path(__file__).parents[2] / "openapi.json").read_text())
+
+
+def assert_described(method: str, path: str, status: int, content: str) -> None:
+    """All statuses and all JSON contents have to be the described ones."""
+    if not path.startswith("/v1/"):
+        return
+    found = [item for template, item in OPENAPI["paths"].items() if _fits(template, path)]
+    where = f"{method} {path}: {status} {content}"
+    if not found:
+        # The dummy user only exists in debug builds, everything else does not exist at all.
+        assert status in (401, 404), where
+        return
+    [item] = found
+    assert method.lower() in item, where
+    responses = item[method.lower()]["responses"]
+    assert str(status) in responses, f"the status is not described: {where}"
+    described = responses[str(status)].get("content", {})
+    if "application/json" in described and not (status == 503 and not content):
+        schema = described["application/json"]["schema"] | {"components": OPENAPI["components"]}
+        errors = [
+            f"{error.json_path}: {error.message}"
+            for error in Draft202012Validator(schema).iter_errors(json.loads(content))
+        ]
+        assert not errors, f"{where}\n" + "\n".join(errors)
+    elif not described:
+        assert not content, f"the content is not described: {where}"
+
+
+def _fits(template: str, path: str) -> bool:
+    return re.fullmatch(re.sub(r"\{\w+\}", "[^/]+", template), path) is not None

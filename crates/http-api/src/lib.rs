@@ -11,12 +11,14 @@
 mod endpoints;
 mod gate;
 mod headers;
+mod openapi;
 #[cfg(test)]
 mod tests;
 mod web_app;
 
 use std::sync::Arc;
 
+use aide::openapi::OpenApi;
 use axum::Router;
 use axum::middleware;
 use blcks_authentication::Authenticator;
@@ -32,6 +34,7 @@ use crate::endpoints::Endpoints;
 pub struct Api {
     state: Arc<ApiState>,
     endpoints: Endpoints,
+    openapi: OpenApi,
     with_ui: bool,
 }
 
@@ -58,8 +61,11 @@ impl Api {
         authenticator: Authenticator,
         with_ui: bool,
     ) -> Result<Self, BoxError> {
+        openapi::begin();
+        let endpoints = Endpoints::new(cluster, modules, &authenticator.list())?;
         Ok(Self {
-            endpoints: Endpoints::new(cluster, modules, &authenticator.list())?,
+            openapi: openapi::finish(endpoints.clone()),
+            endpoints,
             state: Arc::new(ApiState {
                 key_value: KeyValueStore::new(cluster.node.clone()),
                 node: cluster.node.clone(),
@@ -68,6 +74,12 @@ impl Api {
             }),
             with_ui,
         })
+    }
+
+    /// Describes all endpoints as OpenAPI, except for the files of the web app.
+    pub fn openapi(&self) -> String {
+        let text = serde_json::to_string_pretty(&self.openapi);
+        text.expect("it only contains text and numbers") + "\n"
     }
 
     /// Answers requests, and only ends if that fails.

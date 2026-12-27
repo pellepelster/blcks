@@ -287,5 +287,6 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
         },
         api,
         ui,
+        dummy_user: true,
     }
 }

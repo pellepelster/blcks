@@ -3,17 +3,21 @@
 
 use std::sync::Arc;
 
+use aide::axum::routing::{ApiMethodRouter, delete_with, get_with, post_with, put_with};
+use aide::operation::{OperationHandler, OperationInput, OperationOutput};
+use aide::transform::TransformOperation;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::handler::Handler;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{MethodFilter, MethodRouter, on};
+use axum::routing::MethodRouter;
 use blcks_authentication::{Authenticator, LoginError, Permission, Principal};
 
 use crate::ApiState;
 use crate::endpoints::Endpoints;
+use crate::openapi::protected;
 
 /// Everybody can send answers to a login, so they are smaller than what is usually allowed.
 const MAX_LOGIN_SIZE: usize = 16 * 1024;
@@ -26,19 +30,20 @@ pub(crate) struct Endpoint<S> {
     pub(crate) method: Method,
     pub(crate) path: String,
     pub(crate) permission: Permission,
-    handler: MethodRouter<S>,
+    pub(crate) handler: ApiMethodRouter<S>,
 }
 
 impl<S: Clone + Send + Sync + 'static> Endpoint<S> {
     /// Panics if the method can not be used for endpoints.
-    pub(crate) fn new<T: 'static>(
+    pub(crate) fn new<T: 'static, I: OperationInput, O: OperationOutput>(
         method: Method,
         path: &str,
         permission: Permission,
-        handler: impl Handler<T, S>,
+        handler: impl Handler<T, S> + OperationHandler<I, O>,
+        describe: impl FnOnce(TransformOperation<'_>) -> TransformOperation<'_>,
     ) -> Self {
         Self {
-            handler: handle(&method, handler),
+            handler: handle(&method, handler, describe, true),
             #[cfg(test)]
             method,
             path: path.to_string(),
@@ -54,14 +59,19 @@ pub(crate) struct LoginEndpoint<S> {
     #[cfg(test)]
     pub(crate) method: Method,
     pub(crate) path: String,
-    handler: MethodRouter<S>,
+    pub(crate) handler: ApiMethodRouter<S>,
 }
 
 impl<S: Clone + Send + Sync + 'static> LoginEndpoint<S> {
     /// Panics if the method can not be used for endpoints.
-    pub(crate) fn new<T: 'static>(method: Method, path: &str, handler: impl Handler<T, S>) -> Self {
+    pub(crate) fn new<T: 'static, I: OperationInput, O: OperationOutput>(
+        method: Method,
+        path: &str,
+        handler: impl Handler<T, S> + OperationHandler<I, O>,
+        describe: impl FnOnce(TransformOperation<'_>) -> TransformOperation<'_>,
+    ) -> Self {
         Self {
-            handler: handle(&method, handler),
+            handler: handle(&method, handler, describe, false),
             #[cfg(test)]
             method,
             path: path.to_string(),
@@ -69,12 +79,34 @@ impl<S: Clone + Send + Sync + 'static> LoginEndpoint<S> {
     }
 }
 
-fn handle<T: 'static, S: Clone + Send + Sync + 'static>(
+fn handle<T: 'static, I: OperationInput, O: OperationOutput, S: Clone + Send + Sync + 'static>(
     method: &Method,
-    handler: impl Handler<T, S>,
-) -> MethodRouter<S> {
-    let filter = MethodFilter::try_from(method.clone()).expect("the method is not supported");
-    on(filter, handler)
+    handler: impl Handler<T, S> + OperationHandler<I, O>,
+    describe: impl FnOnce(TransformOperation<'_>) -> TransformOperation<'_>,
+    needs_token: bool,
+) -> ApiMethodRouter<S> {
+    // A function, because the compiler does not accept a closure that returns what it was given.
+    fn with_token(
+        describe: impl FnOnce(TransformOperation<'_>) -> TransformOperation<'_>,
+        needs_token: bool,
+    ) -> impl FnOnce(TransformOperation<'_>) -> TransformOperation<'_> {
+        move |operation| {
+            let operation = describe(operation);
+            if needs_token {
+                protected(operation)
+            } else {
+                operation
+            }
+        }
+    }
+    let describe = with_token(describe, needs_token);
+    match *method {
+        Method::GET => get_with(handler, describe),
+        Method::PUT => put_with(handler, describe),
+        Method::POST => post_with(handler, describe),
+        Method::DELETE => delete_with(handler, describe),
+        _ => panic!("the method is not supported"),
+    }
 }
 
 /// Everything else that this router answers needs an accepted token, also if there is no such
@@ -87,7 +119,7 @@ pub(crate) fn protect(
         .public
         .into_iter()
         .fold(Router::new(), |router, endpoint| {
-            router.route(&endpoint.path, endpoint.handler)
+            router.route(&endpoint.path, endpoint.handler.into())
         })
         .layer(DefaultBodyLimit::max(MAX_LOGIN_SIZE));
     check_permissions(endpoints.protected)
@@ -105,7 +137,8 @@ pub(crate) fn check_permissions<S: Clone + Send + Sync + 'static>(
         .into_iter()
         .fold(Router::new(), |router, endpoint| {
             let check = middleware::from_fn_with_state(endpoint.permission, authorize);
-            router.route(&endpoint.path, endpoint.handler.route_layer(check))
+            let handler = MethodRouter::from(endpoint.handler);
+            router.route(&endpoint.path, handler.route_layer(check))
         })
 }
 
