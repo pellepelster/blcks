@@ -1,18 +1,20 @@
 //! Creates all parts of a node, and runs them.
 
+use std::future::pending;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use blcks_authentication::{AuthenticationModule, Authenticator};
 use blcks_core::{Registry, show_progress};
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::{BoxError, ControllerDataDirectory, Module};
+use blcks_http_api::Api;
+use blcks_module::{BoxError, ControllerDataDirectory};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
 use blcks_module_cluster::{RaftClusterModule, storage};
-use blcks_module_http_api::ApiModule;
 use blcks_module_node_data::NodeDataModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
 use blcks_raft::{Member, Node, PreSharedKey};
@@ -31,6 +33,8 @@ pub(crate) struct ControllerOptions {
     pub(crate) ui: bool,
 }
 
+type Running = Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>;
+
 /// Can be used by several tasks at the same time, so that it can be stopped while it starts or runs.
 pub(crate) struct Controller {
     /// Taken when it is started.
@@ -38,6 +42,8 @@ pub(crate) struct Controller {
     /// Kept until the process ends, so that no other one uses the same files.
     object_data: OnceLock<FilesystemObjectStorage>,
     registry: AsyncMutex<Registry>,
+    /// The work of the API, `None` without one.
+    api: AsyncMutex<Option<Running>>,
     stopped: watch::Sender<bool>,
 }
 
@@ -47,6 +53,7 @@ impl Controller {
             options: Mutex::new(Some(options)),
             object_data: OnceLock::new(),
             registry: AsyncMutex::default(),
+            api: AsyncMutex::default(),
             stopped: watch::Sender::new(false),
         }
     }
@@ -124,31 +131,48 @@ impl Controller {
         for peer in peers {
             node.keep_connected(peer);
         }
+        let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
+        let mut api_listener = None;
         if let Some((listener, admin_token)) = api {
-            let address = listener.local_addr()?;
+            api_listener = Some(listener);
             let login = AdminTokenAuthenticationModule::new(admin_token);
-            let mut modules: Vec<Arc<dyn AuthenticationModule>> =
-                vec![registry.start(login, self.stopped()).await?];
+            logins.push(registry.start(login, self.stopped()).await?);
             // Everybody knows its credentials, so it must never be part of a release.
             if cfg!(debug_assertions) {
                 println!("this is a debug build, which accepts the credentials of the dummy user");
                 let login = DummyUserAuthenticationModule::new();
-                modules.push(registry.start(login, self.stopped()).await?);
+                logins.push(registry.start(login, self.stopped()).await?);
             }
-            let authenticator = Authenticator::new(modules);
-            let api = ApiModule::new(node.clone(), registry.health(), authenticator, listener, ui);
-            println!("{} listening on http://{address}", api.name());
-            registry.start(api, self.stopped()).await?;
         }
         registry.start(node_data, self.stopped()).await?;
         let cluster = RaftClusterModule { node, listener };
-        registry.start(cluster, self.stopped()).await?;
+        let cluster = registry.start(cluster, self.stopped()).await?;
+        if let Some(listener) = api_listener {
+            let node = cluster.node.clone();
+            let api = Api::new(node, registry.health(), Authenticator::new(logins), ui);
+            let name = if ui { "API and web app" } else { "API" };
+            println!("{name} listening on http://{}", listener.local_addr()?);
+            // Does nothing before it is polled.
+            *self.api.lock().await = Some(Box::pin(api.serve(listener)));
+        }
         Ok(())
     }
 
-    /// The main loop. Runs the started modules until it is stopped, or until one of them ends.
+    /// The main loop. Runs the started modules and the API until it is stopped, or until one of them ends.
     pub(crate) async fn run(&self) -> Result<(), BoxError> {
-        self.registry.lock().await.run(self.stopped()).await?;
+        let mut registry = self.registry.lock().await;
+        let mut api = self.api.lock().await;
+        let serve = async {
+            match &mut *api {
+                Some(running) => running.await,
+                None => pending().await,
+            }
+        };
+        // All in the same task, so that a panic of the API also ends the program.
+        tokio::select! {
+            result = registry.run(self.stopped()) => result?,
+            result = serve => result?,
+        }
         println!("stopping");
         Ok(())
     }
@@ -255,11 +279,21 @@ mod tests {
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let health = controller.registry.lock().await.health();
-        let mut expected = vec!["admin-token", "api", "cluster", "node-data"];
+        let mut expected = vec!["admin-token", "cluster", "node-data"];
         if cfg!(debug_assertions) {
-            expected.insert(3, "dummy-user");
+            expected.insert(2, "dummy-user");
         }
         assert!(health.check().await.modules.into_keys().eq(expected));
+    }
+
+    #[tokio::test]
+    async fn ends_if_the_api_fails() {
+        let directory = TempDir::new().unwrap();
+        let controller = Controller::new(options(&directory, true));
+        controller.start().await.unwrap();
+        *controller.api.lock().await = Some(Box::pin(async { Err("broken".into()) }));
+        let result = timeout(Duration::from_secs(10), controller.run()).await;
+        assert_eq!(result.unwrap().unwrap_err().to_string(), "broken");
     }
 
     #[tokio::test]

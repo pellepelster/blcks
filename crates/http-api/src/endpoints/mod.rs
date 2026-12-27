@@ -9,13 +9,13 @@ use std::sync::Arc;
 use axum::http::{Method, StatusCode};
 use blcks_authentication::Permission;
 
-use crate::ApiModule;
+use crate::Api;
 use crate::gate::{Endpoint, LoginEndpoint};
 
 type ApiError = (StatusCode, String);
 
 /// All endpoints of the API that need a token, below `/v1`.
-pub(crate) fn endpoints() -> Vec<Endpoint<Arc<ApiModule>>> {
+pub(crate) fn endpoints() -> Vec<Endpoint<Arc<Api>>> {
     use Permission::{DataRead, DataWrite, HealthRead};
     vec![
         Endpoint::new(Method::GET, "/status", HealthRead, health::status),
@@ -33,7 +33,7 @@ pub(crate) fn endpoints() -> Vec<Endpoint<Arc<ApiModule>>> {
 }
 
 /// The only endpoints that can be used without a token, below `/v1`.
-pub(crate) fn login_endpoints() -> Vec<LoginEndpoint<Arc<ApiModule>>> {
+pub(crate) fn login_endpoints() -> Vec<LoginEndpoint<Arc<Api>>> {
     vec![
         LoginEndpoint::new(Method::GET, "/logins", login::list),
         LoginEndpoint::new(Method::POST, "/logins/{id}/begin", login::begin),

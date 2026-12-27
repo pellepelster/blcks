@@ -15,33 +15,28 @@ mod headers;
 mod tests;
 mod web_app;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use async_trait::async_trait;
 use axum::Router;
 use axum::middleware;
 use blcks_authentication::Authenticator;
 use blcks_core::NodeHealth;
-use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
+use blcks_module::BoxError;
 use blcks_raft::{KeyValueStore, Node};
-use serde_json::json;
 use tokio::net::TcpListener;
 
 use crate::endpoints::{endpoints, login_endpoints};
 
-const TYPE: ModuleType = ModuleType::new("api");
-
-pub struct ApiModule {
+/// Shows the modules of a node to the outside, but is none itself.
+pub struct Api {
     node: Arc<Node>,
     key_value: KeyValueStore,
     health: NodeHealth,
     authenticator: Arc<Authenticator>,
-    /// Taken when the module is started.
-    listener: Mutex<Option<TcpListener>>,
     with_ui: bool,
 }
 
-impl ApiModule {
+impl Api {
     /// Whether this binary contains the web app.
     pub fn has_ui() -> bool {
         web_app::is_included()
@@ -51,7 +46,6 @@ impl ApiModule {
         node: Arc<Node>,
         health: NodeHealth,
         authenticator: Authenticator,
-        listener: TcpListener,
         with_ui: bool,
     ) -> Self {
         Self {
@@ -59,38 +53,18 @@ impl ApiModule {
             node,
             health,
             authenticator: Arc::new(authenticator),
-            listener: Mutex::new(Some(listener)),
             with_ui,
         }
     }
-}
 
-#[async_trait]
-impl Module for ApiModule {
-    fn module_type(&self) -> ModuleType {
-        TYPE
-    }
-
-    fn name(&self) -> &'static str {
-        if self.with_ui {
-            "API and web app"
-        } else {
-            "API"
-        }
-    }
-
-    async fn health(&self) -> Health {
-        Health::new(HealthStatus::Healthy, json!({ "web_app": self.with_ui }))
-    }
-
-    async fn start(self: Arc<Self>) -> Result<(), BoxError> {
-        let listener = (self.listener.lock().unwrap().take()).ok_or("it was already started")?;
-        Ok(axum::serve(listener, router(self)).await?)
+    /// Answers requests, and only ends if that fails.
+    pub async fn serve(self, listener: TcpListener) -> Result<(), BoxError> {
+        Ok(axum::serve(listener, router(Arc::new(self))).await?)
     }
 }
 
 /// Nothing else may be added here, because it would be accessible without a token.
-fn router(api: Arc<ApiModule>) -> Router {
+fn router(api: Arc<Api>) -> Router {
     let protected = gate::protect(endpoints(), login_endpoints(), api.authenticator.clone());
     let mut router = Router::new().nest("/v1", protected);
     if api.with_ui {

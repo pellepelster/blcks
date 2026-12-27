@@ -10,17 +10,17 @@ use axum::response::{IntoResponse, Response};
 use blcks_authentication::{LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginStep};
 use serde_json::json;
 
-use crate::ApiModule;
+use crate::Api;
 use crate::gate::unauthorized;
 
 /// All ways to log in.
-pub(super) async fn list(State(api): State<Arc<ApiModule>>) -> Json<Vec<LoginInfo>> {
+pub(super) async fn list(State(api): State<Arc<Api>>) -> Json<Vec<LoginInfo>> {
     Json(api.authenticator.list())
 }
 
 /// Tells what is needed to log in.
 pub(super) async fn begin(
-    State(api): State<Arc<ApiModule>>,
+    State(api): State<Arc<Api>>,
     Path(id): Path<String>,
 ) -> Result<Json<LoginStep>, Response> {
     let step = api.authenticator.begin_login(&id).await;
@@ -29,7 +29,7 @@ pub(super) async fn begin(
 
 /// Returns a new token.
 pub(super) async fn complete(
-    State(api): State<Arc<ApiModule>>,
+    State(api): State<Arc<Api>>,
     Path(id): Path<String>,
     Json(answer): Json<LoginAnswer>,
 ) -> Result<Response, Response> {

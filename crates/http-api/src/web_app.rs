@@ -16,7 +16,7 @@ const NONCE_PLACEHOLDER: &str = "CSP_NONCE";
 
 /// Release builds include the files, debug builds read them from disk.
 #[derive(Embed)]
-#[folder = "../../../ui/dist"]
+#[folder = "../../ui/dist"]
 // Allows to build and test everything else without Node.js.
 #[allow_missing = true]
 struct Files;
@@ -79,7 +79,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_page_has_its_own_nonce() {
-        let source = include_str!("../../../../ui/src/index.html");
+        let source = include_str!("../../../ui/src/index.html");
         let mut nonces = Vec::new();
         for _ in 0..2 {
             let response = page(source);

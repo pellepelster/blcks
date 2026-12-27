@@ -3,6 +3,7 @@ members = [
     "crates/cluster/*",
     "crates/controller",
     "crates/core",
+    "crates/http-api",
     "crates/module",
     "crates/modules/*",
     "crates/security/authentication",
@@ -23,11 +24,11 @@ blcks-core = { path = "crates/core" }
 blcks-database-sqlite = { path = "crates/storage/database-sqlite" }
 blcks-encryption = { path = "crates/security/encryption" }
 blcks-file-data = { path = "crates/storage/file-data" }
+blcks-http-api = { path = "crates/http-api" }
 blcks-module = { path = "crates/module" }
 blcks-module-authentication-admin-token = { path = "crates/security/authentication-modules/admin-token" }
 blcks-module-authentication-dummy-user = { path = "crates/security/authentication-modules/dummy-user" }
 blcks-module-cluster = { path = "crates/modules/cluster" }
-blcks-module-http-api = { path = "crates/modules/http-api" }
 blcks-module-node-data = { path = "crates/modules/node-data" }
 blcks-object-data = { path = "crates/storage/object-data" }
 blcks-raft = { path = "crates/cluster/raft" }

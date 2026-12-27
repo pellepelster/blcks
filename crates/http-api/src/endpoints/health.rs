@@ -12,9 +12,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::ApiError;
-use crate::ApiModule;
+use crate::Api;
 
-pub(super) async fn status(State(api): State<Arc<ApiModule>>) -> Json<Value> {
+pub(super) async fn status(State(api): State<Arc<Api>>) -> Json<Value> {
     Json(api.node.status())
 }
 
@@ -27,7 +27,7 @@ pub(super) struct ClusterHealth {
 }
 
 pub(super) async fn cluster_health(
-    State(api): State<Arc<ApiModule>>,
+    State(api): State<Arc<Api>>,
 ) -> (StatusCode, Json<ClusterHealth>) {
     let HealthReport { status, modules } = api.health.check().await;
     let mut nodes = api.node.cluster_health();
@@ -42,7 +42,7 @@ pub(super) async fn cluster_health(
 }
 
 pub(super) async fn module_health(
-    State(api): State<Arc<ApiModule>>,
+    State(api): State<Arc<Api>>,
     Path(id): Path<String>,
 ) -> Result<(StatusCode, Json<ModuleHealth>), ApiError> {
     let module = (api.health.check_module(&id).await)

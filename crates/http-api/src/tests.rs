@@ -12,10 +12,10 @@ use blcks_authentication::{
 };
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::ControllerDataDirectory;
+use blcks_module::{ControllerDataDirectory, Health, HealthStatus, Module, ModuleType};
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -23,7 +23,7 @@ use super::*;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
-async fn api(directory: &TempDir, with_ui: bool) -> Arc<ApiModule> {
+async fn api(directory: &TempDir, with_ui: bool) -> Arc<Api> {
     let secret = Secret::new("fedcba9876543210".repeat(2)).unwrap();
     let directory = ControllerDataDirectory::new(directory.path());
     let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
@@ -33,15 +33,8 @@ async fn api(directory: &TempDir, with_ui: bool) -> Arc<ApiModule> {
     };
     let (key, health) = (PreSharedKey::derive(&secret), NodeHealth::default());
     let node = (Node::start(storage, key, member, true, health.clone()).await).unwrap();
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let authenticator = Authenticator::new(vec![Arc::new(TestModule)]);
-    Arc::new(ApiModule::new(
-        node,
-        health,
-        authenticator,
-        listener,
-        with_ui,
-    ))
+    Arc::new(Api::new(node, health, authenticator, with_ui))
 }
 
 /// Accepts only one token, which is also its password.
@@ -314,7 +307,7 @@ async fn values_can_be_changed_and_read() {
 /// Looks at the dependencies of all crates, because a library is needed to serve HTTP.
 #[test]
 fn only_this_crate_serves_http_and_uses_axum() {
-    let lock = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Cargo.lock");
+    let lock = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.lock");
     let lock = std::fs::read_to_string(lock).unwrap();
     let servers = [
         "axum",
@@ -341,7 +334,7 @@ fn only_this_crate_serves_http_and_uses_axum() {
             found.push((name, dependency));
         }
     }
-    assert_eq!(found, [("blcks-module-http-api", "axum")]);
+    assert_eq!(found, [("blcks-http-api", "axum")]);
 }
 
 #[tokio::test]

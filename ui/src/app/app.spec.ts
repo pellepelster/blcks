@@ -61,7 +61,7 @@ function status(
     self: false,
     status: health,
     modules: {
-      api: { name: 'API', status: 'healthy', details: { web_app: true } },
+      'node-data': { name: 'node data', status: 'healthy', details: { files: 1 } },
       cluster: { name: 'cluster', status: health, details },
     },
     age_seconds: 4,
@@ -210,8 +210,8 @@ describe('App', () => {
     const modules = [...cards[1].querySelectorAll('.module')];
     expect(modules.map((module) => text(module, '.dot')[0])).toEqual(['healthy', 'degraded']);
     expect(modules.map((module) => text(module, '.status'))).toEqual([[], ['degraded']]);
-    expect(text(modules[0], 'dt')).toEqual(['web app']);
-    expect(text(modules[0], 'dd')).toEqual(['true']);
+    expect(text(modules[0], 'dt')).toEqual(['files']);
+    expect(text(modules[0], 'dd')).toEqual(['1']);
     expect(text(modules[1], 'dt')).toEqual([
       'Reachability',
       'Address',

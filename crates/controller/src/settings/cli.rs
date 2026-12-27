@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use blcks_authentication::is_jwt;
 use blcks_encryption::Secret;
-use blcks_module_http_api::ApiModule;
+use blcks_http_api::Api;
 use blcks_raft::{PeerAddress, parse_node_id};
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
@@ -258,7 +258,7 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
     };
 
     let ui = args.ui || config.ui;
-    if ui && !ApiModule::has_ui() {
+    if ui && !Api::has_ui() {
         invalid(
             "this binary was built without the web app, run `mise run ui:build` before building it",
         );

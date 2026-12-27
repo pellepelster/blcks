@@ -1,10 +1,9 @@
 [package]
-name = "blcks-module-http-api"
+name = "blcks-http-api"
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
-async-trait.workspace = true
 # Serves all HTTP endpoints
 axum = "0.8.9"
 blcks-authentication.workspace = true
@@ -18,6 +17,7 @@ tokio = { workspace = true, features = ["net"] }
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 blcks-encryption.workspace = true
 blcks-module-cluster.workspace = true
 tempfile.workspace = true
