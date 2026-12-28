@@ -22,8 +22,7 @@ use blcks_module::{
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
 use blcks_settings::{
-    AllSettings, EnabledSetting, ModuleSettings, Setting, SettingType, SettingValues,
-    SettingsSource,
+    EnabledSetting, ModuleSettings, Setting, SettingType, Settings, SettingsSource,
 };
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
@@ -44,7 +43,7 @@ struct TestModule {
     id: &'static str,
     group: Option<ModuleGroup>,
     token: &'static str,
-    settings: Option<AllSettings>,
+    settings: bool,
     source: Option<&'static dyn SettingsSource>,
 }
 
@@ -53,7 +52,7 @@ const TEST: TestModule = TestModule {
     id: "default",
     group: LOGIN,
     token: TOKEN,
-    settings: None,
+    settings: false,
     source: None,
 };
 
@@ -68,12 +67,9 @@ static KEY: Setting = Setting::new(
         secret: true,
     },
 );
-static SETTINGS: AllSettings = AllSettings {
-    enabled: Some(&ON),
-    settings: Some(&ModuleSettings {
-        description: "A test.",
-        settings: &[&KEY],
-    }),
+static SETTINGS: ModuleSettings = ModuleSettings {
+    description: "A test.",
+    settings: &[&KEY],
 };
 
 /// The health only works as long as the registry exists.
@@ -108,9 +104,9 @@ async fn start(
     let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
     for module in modules {
         let mut module = *module;
-        if let Some(settings) = module.settings {
+        if module.settings {
             let store = cluster.settings();
-            let source = store.of(module.module_type(), module.id(), settings);
+            let source = store.of(module.module_type(), module.id(), Some(&ON));
             module.source = Some(Box::leak(Box::new(source)));
         }
         let started = registry.start(module, pending()).await.unwrap();
@@ -154,19 +150,19 @@ impl Module for TestModule {
     }
 
     fn settings(&self) -> Option<&'static ModuleSettings> {
-        self.settings?.settings
+        self.settings.then_some(&SETTINGS)
     }
 
     fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
-        self.settings?.enabled
+        self.settings.then_some(&ON)
     }
 
     fn settings_source(&self) -> Option<&dyn SettingsSource> {
         self.source
     }
 
-    async fn check_settings(&self, old: &SettingValues, new: &SettingValues) -> Vec<String> {
-        if new.is_on() && !old.is_on() && new.text(&KEY).is_empty() {
+    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
+        if new.is_on(&ON) && !old.is_on(&ON) && new.text(&KEY).is_empty() {
             return vec!["Key: it is needed.".to_string(), "Try again.".to_string()];
         }
         Vec::new()
@@ -374,7 +370,7 @@ async fn module_5_all_paths_name_their_module() {
     let other = TestModule {
         module_type: "other",
         group: None,
-        settings: Some(SETTINGS),
+        settings: true,
         ..SECOND
     };
     let (api, _registry) = (api_with(&directory, false, &[TEST, SECOND, other]).await).unwrap();
@@ -455,7 +451,7 @@ async fn module_5_module_8_rejects_modules_that_the_api_can_not_offer() {
         (vec![with_id("health")], "the ID of the module test.health"),
         (
             vec![TestModule {
-                settings: Some(SETTINGS),
+                settings: true,
                 group: None,
                 ..with_id("settings")
             }],
@@ -464,7 +460,7 @@ async fn module_5_module_8_rejects_modules_that_the_api_can_not_offer() {
         // MODULE-8
         (
             vec![TestModule {
-                settings: Some(SETTINGS),
+                settings: true,
                 ..TEST
             }],
             "the login test can not be turned off",
@@ -724,7 +720,7 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     let module = TestModule {
         module_type: "other",
         group: None,
-        settings: Some(SETTINGS),
+        settings: true,
         ..TEST
     };
     let (api, _registry) = api_with(&directory, false, &[TEST, module]).await.unwrap();
@@ -814,11 +810,17 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     let unknown = request(Method::PUT, PATH, json!({ "values": {}, "other": 1 })).await;
     assert_eq!(unknown.0, StatusCode::UNPROCESSABLE_ENTITY);
 
-    for method in [Method::GET, Method::PUT, Method::DELETE] {
-        let path = "/v1/cluster/kv/settings%2Fother";
-        let (status, content) = request(method.clone(), path, Value::Null).await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{method}");
-        assert!(content.contains("belongs to the settings"), "{content}");
+    for path in [
+        "modules%2Fother%2Fdefault",
+        "modules%2Fother%2Fdefault%2Fenabled",
+        "settings%2Fother",
+    ] {
+        let path = format!("/v1/cluster/kv/{path}");
+        for method in [Method::GET, Method::PUT, Method::DELETE] {
+            let (status, content) = request(method.clone(), &path, Value::Null).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{method} {path}");
+            assert!(content.contains("belongs to the settings"), "{content}");
+        }
     }
 }
 
@@ -828,7 +830,7 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     let module = TestModule {
         module_type: "other",
         group: None,
-        settings: Some(SETTINGS),
+        settings: true,
         ..TEST
     };
     let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
@@ -859,8 +861,11 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
             change(json!({ "key": key }))
         );
         assert_eq!(both, (StatusCode::OK, StatusCode::OK));
-        let stored = cluster.settings().read("other", SETTINGS).await.unwrap();
-        assert_eq!((stored.values.is_on(), stored.values.text(&KEY)), (on, key));
+        let module_type = ModuleType::new("other");
+        let store = cluster.settings();
+        let stored = store.get_settings(module_type, ModuleId::DEFAULT).await;
+        let stored = stored.unwrap();
+        assert_eq!((stored.is_on(&ON), stored.text(&KEY)), (on, key));
     }
 }
 
@@ -871,7 +876,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         module_type: "other",
         id: "second",
         group: None,
-        settings: Some(SETTINGS),
+        settings: true,
         ..TEST
     };
     let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
@@ -917,15 +922,11 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         (status, String::from_utf8(content.to_vec()).unwrap())
     };
     let turn = async |on: bool| {
-        let old = store.read("other.second", SETTINGS).await.unwrap();
-        let values = old
-            .values
-            .changed(json!({ "enabled": on }).as_object().unwrap());
-        let values = values.unwrap();
+        let (module_type, id) = (ModuleType::new("other"), ModuleId::new("second"));
         let mut attempts = 0;
         // There is no leader at first.
         while store
-            .write("other.second", old.clone(), &values)
+            .set(module_type, id, &EnabledSetting::NAME, Some(on.into()))
             .await
             .is_err()
         {

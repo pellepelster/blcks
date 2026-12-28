@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use blcks_settings::check_id;
+use blcks_base::check_id;
 
 use crate::Module;
 
@@ -70,11 +70,7 @@ pub fn module_path(module: &(impl Module + ?Sized)) -> String {
 /// What a module is called in the health, different for each module of a node: its type, followed by a dot
 /// and its ID if that is not the default one.
 pub fn module_key(module: &(impl Module + ?Sized)) -> String {
-    module_type_key(module.module_type(), module.id())
-}
-
-/// The same as `module_key`, for a module that does not exist yet.
-pub fn module_type_key(module_type: ModuleType, id: ModuleId) -> String {
+    let (module_type, id) = (module.module_type(), module.id());
     if id == ModuleId::DEFAULT {
         return module_type.to_string();
     }

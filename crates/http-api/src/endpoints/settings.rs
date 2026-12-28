@@ -1,29 +1,21 @@
 //! Endpoints to read and change the settings of the modules (MODULE-6).
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use blcks_module::{Module, all_settings, module_key, module_path};
-use blcks_module_cluster::StoredSettings;
-use blcks_raft::WriteError;
-use blcks_settings::{AllSettings, EnabledSetting, Setting, SettingValues};
+use blcks_module_cluster::SaveError;
+use blcks_settings::{EnabledSetting, Setting, Settings, accept};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use tokio::time::sleep;
 
 use super::{ApiError, key_value};
 use crate::ApiState;
 use crate::openapi::text;
-
-/// How often a change is tried if others change the same settings. Together, this is longer than a node
-/// usually lags behind the leader.
-const MAX_ATTEMPTS: usize = 10;
-const RETRY_DELAY: Duration = Duration::from_millis(100);
 
 /// The settings that a module has, without their values.
 #[derive(Clone, Serialize, JsonSchema)]
@@ -42,7 +34,7 @@ pub(crate) struct DescribedSettings {
 
 pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<DescribedSettings> {
     let described = |module: &Arc<dyn Module>| {
-        let AllSettings { enabled, settings } = all_settings(&**module);
+        let (enabled, settings) = (module.enabled_setting(), module.settings());
         if enabled.is_none() && settings.is_none() {
             return None;
         }
@@ -59,18 +51,20 @@ pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<DescribedSettings> {
 }
 
 #[derive(Serialize, JsonSchema)]
-pub(super) struct Settings {
+#[schemars(rename = "Settings")]
+pub(super) struct SettingsAnswer {
     /// By the names of the settings: true or false for a switch, otherwise a text.
     values: Map<String, Value>,
     /// Whether a secret setting has a value, by the names of the settings. The values are never sent.
     secrets: Map<String, Value>,
 }
 
-impl From<SettingValues> for Settings {
-    fn from(values: SettingValues) -> Self {
+impl SettingsAnswer {
+    fn new(module: &dyn Module, settings: &Settings) -> Self {
+        let described = all_settings(module);
         Self {
-            values: values.public(),
-            secrets: values.secrets(),
+            values: settings.public(&described),
+            secrets: settings.secrets(&described),
         }
     }
 }
@@ -98,11 +92,10 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
 /// Reads the data of this node, which can lag behind the leader.
 pub(super) async fn read(
     api: Arc<ApiState>,
-    module: String,
-    description: AllSettings,
-) -> Result<Json<Settings>, ApiError> {
-    let values = load(&api, &module, description).await?;
-    Ok(Json(values.values.into()))
+    module: Arc<dyn Module>,
+) -> Result<Json<SettingsAnswer>, ApiError> {
+    let settings = load(&api, &*module).await?;
+    Ok(Json(SettingsAnswer::new(&*module, &settings)))
 }
 
 pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -113,39 +106,39 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
 
 pub(super) async fn write(
     api: Arc<ApiState>,
-    key: String,
-    description: AllSettings,
     module: Arc<dyn Module>,
     changes: Changes,
-) -> Result<Json<Settings>, ApiError> {
+) -> Result<Json<SettingsAnswer>, ApiError> {
     let invalid = |problems: Vec<String>| (StatusCode::UNPROCESSABLE_ENTITY, problems.join("\n"));
-    let mut attempts = 1;
-    loop {
-        let old = load(&api, &key, description).await?;
-        let new = old.values.changed(&changes.values).map_err(invalid)?;
-        let problems = module.check_settings(&old.values, &new).await;
-        if !problems.is_empty() {
-            return Err(invalid(problems));
-        }
-        match api.settings.write(&key, old, &new).await {
-            // Others changed them, or this node did not know their last change yet.
-            Err(WriteError::Changed) if attempts < MAX_ATTEMPTS => {
-                attempts += 1;
-                sleep(RETRY_DELAY).await;
-            }
-            result => {
-                key_value::changed(result)?;
-                // This node possibly does not know the change yet.
-                return Ok(Json(new.into()));
-            }
-        }
+    let changes = accept(&all_settings(&*module), &changes.values);
+    let changes = changes.map_err(invalid)?;
+    let old = load(&api, &*module).await?;
+    let new = old.with(&changes);
+    let problems = module.check_settings(&old, &new).await;
+    if !problems.is_empty() {
+        return Err(invalid(problems));
+    }
+    let (module_type, id) = (module.module_type(), module.id());
+    let enabled = module.enabled_setting();
+    let saved = (api.settings)
+        .set_settings(module_type, id, enabled, &changes)
+        .await;
+    saved.map_err(not_saved)?;
+    // This node possibly does not know the change yet.
+    Ok(Json(SettingsAnswer::new(&*module, &new)))
+}
+
+fn not_saved(error: SaveError) -> ApiError {
+    match error {
+        SaveError::NotSaved(error) => key_value::not_written(&error),
+        SaveError::PartlySaved(_) => (StatusCode::GATEWAY_TIMEOUT, error.to_string()),
     }
 }
 
 pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = operation
         .summary("Changes some settings of the module on all nodes")
-        .response_with::<200, Json<Settings>, _>(|response| {
+        .response_with::<200, Json<SettingsAnswer>, _>(|response| {
             response.description("All settings after the change, which a majority has stored.")
         });
     operation = text::<400>(operation, "The content is no JSON.");
@@ -160,14 +153,34 @@ pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOper
         "What is wrong with the values, one line for each problem. Nothing was changed.",
     );
     operation = text::<500>(operation, "The reason of an unexpected error.");
-    key_value::not_changed(operation)
+    operation = key_value::no_leader(operation);
+    text::<504>(
+        operation,
+        "Not all settings were saved in time. A part of them is possibly saved, and the others can \
+         still be saved later.",
+    )
 }
 
-async fn load(
-    api: &ApiState,
-    module: &str,
-    description: AllSettings,
-) -> Result<StoredSettings, ApiError> {
-    let values = api.settings.read(module, description).await;
-    values.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
+async fn load(api: &ApiState, module: &dyn Module) -> Result<Settings, ApiError> {
+    let (module_type, id) = (module.module_type(), module.id());
+    let settings = api.settings.get_settings(module_type, id).await;
+    settings.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use blcks_raft::WriteError;
+
+    use super::*;
+
+    #[test]
+    fn tells_if_only_a_part_was_saved() {
+        let error = || WriteError::NoLeader;
+        let (status, _) = not_saved(SaveError::NotSaved(error()));
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        // Otherwise it would look as if nothing was changed.
+        let (status, text) = not_saved(SaveError::PartlySaved(error()));
+        assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
+        assert!(text.contains("a part of the settings was saved"), "{text}");
+    }
 }

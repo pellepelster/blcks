@@ -2,6 +2,7 @@
 //! stored, and how they are changed.
 
 mod description;
+mod name;
 #[cfg(test)]
 mod tests;
 mod values;
@@ -10,10 +11,9 @@ use std::error::Error;
 
 use async_trait::async_trait;
 
-pub use self::description::{
-    AllSettings, Choice, EnabledSetting, ModuleSettings, Setting, SettingType,
-};
-pub use self::values::SettingValues;
+pub use self::description::{Choice, EnabledSetting, ModuleSettings, Setting, SettingType, accept};
+pub use self::name::SettingName;
+pub use self::values::{SettingChanges, Settings};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -22,28 +22,10 @@ type BoxError = Box<dyn Error + Send + Sync>;
 pub trait SettingsSource: Send + Sync + 'static {
     /// The current values as this node knows them. They can change at any time, so they must not be kept.
     /// `None` while the module is turned off (MODULE-8).
-    async fn values(&self) -> Result<Option<SettingValues>, BoxError>;
-}
+    async fn settings(&self) -> Result<Option<Settings>, BoxError>;
 
-/// Panics if the name is not a valid domain label, as all IDs are (NAMING-1), so it does not compile if it
-/// is used for a constant.
-pub const fn check_id(name: &str) {
-    let bytes = name.as_bytes();
-    assert!(
-        !bytes.is_empty() && bytes[0].is_ascii_lowercase(),
-        "the name needs to start with a letter from a to z"
-    );
-    assert!(bytes.len() <= 63, "the name can have at most 63 characters");
-    assert!(
-        bytes[bytes.len() - 1] != b'-',
-        "the name can not end with -"
-    );
-    let mut index = 0;
-    while index < bytes.len() {
-        assert!(
-            matches!(bytes[index], b'a'..=b'z' | b'0'..=b'9' | b'-'),
-            "the name can only have the characters a-z, 0-9 and -"
-        );
-        index += 1;
+    /// Whether the module is turned on.
+    async fn is_on(&self) -> Result<bool, BoxError> {
+        Ok(self.settings().await?.is_some())
     }
 }

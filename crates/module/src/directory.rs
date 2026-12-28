@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use blcks_settings::check_id;
+use blcks_base::check_id;
 
 use crate::{ModuleId, ModuleType};
 

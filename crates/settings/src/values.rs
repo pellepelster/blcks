@@ -1,77 +1,46 @@
 //! The values of the settings of a module.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde_json::{Map, Value};
 
-use crate::{AllSettings, BoxError, Setting};
+use crate::{EnabledSetting, Setting, SettingName};
 
-/// The values of all settings of a module.
-#[derive(Clone)]
-pub struct SettingValues {
-    description: AllSettings,
-    /// Only what is different from the default. Can have values that only another version knows.
-    stored: Map<String, Value>,
-}
+/// New values, `None` for the default.
+pub type SettingChanges = BTreeMap<SettingName, Option<Value>>;
+
+/// The values of all settings of a module, only the ones that are different from the default.
+#[derive(Clone, Default)]
+pub struct Settings(BTreeMap<SettingName, Value>);
 
 /// Without the values, because some are secret.
-impl fmt::Debug for SettingValues {
+impl fmt::Debug for Settings {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("SettingValues").finish_non_exhaustive()
+        f.debug_struct("Settings").finish_non_exhaustive()
     }
 }
 
-impl SettingValues {
-    /// Uses the result of `to_stored`, or the default of all settings.
-    pub fn from_stored(description: AllSettings, stored: Option<&str>) -> Result<Self, BoxError> {
-        let stored = match stored {
-            // The error would contain a part of the values.
-            Some(stored) => {
-                serde_json::from_str(stored).map_err(|_| "the stored settings are damaged")?
-            }
-            None => Map::new(),
-        };
-        Ok(Self {
-            description,
-            stored,
-        })
+impl Settings {
+    pub fn new(stored: BTreeMap<SettingName, Value>) -> Self {
+        Self(stored)
     }
 
-    pub fn to_stored(&self) -> String {
-        Value::Object(self.stored.clone()).to_string()
-    }
-
-    /// Replaces some of the values, or tells everything that is wrong with the new ones. The messages
-    /// never contain values.
-    pub fn changed(&self, changes: &Map<String, Value>) -> Result<Self, Vec<String>> {
+    /// Replaces some of the values.
+    pub fn with(&self, changes: &SettingChanges) -> Self {
         let mut changed = self.clone();
-        let mut problems = Vec::new();
         for (name, value) in changes {
-            let mut settings = self.description.iter();
-            let Some(setting) = settings.find(|setting| setting.name == name) else {
-                problems.push("There is a value for an unknown setting.".to_string());
-                continue;
+            match value {
+                Some(value) => changed.0.insert(name.clone(), value.clone()),
+                None => changed.0.remove(name),
             };
-            match setting.accept(value) {
-                Ok(value) if value == setting.default() => {
-                    changed.stored.remove(name);
-                }
-                Ok(value) => {
-                    changed.stored.insert(name.clone(), value);
-                }
-                Err(problem) => problems.push(format!("{}: {problem}.", setting.label)),
-            }
         }
-        if problems.is_empty() {
-            Ok(changed)
-        } else {
-            Err(problems)
-        }
+        changed
     }
 
     /// Whether the module is turned on (MODULE-8).
-    pub fn is_on(&self) -> bool {
-        (self.description.enabled).is_none_or(|enabled| self.switch(enabled.setting()))
+    pub fn is_on(&self, enabled: &EnabledSetting) -> bool {
+        self.switch(enabled.setting())
     }
 
     /// Panics if the setting is not a switch.
@@ -87,27 +56,25 @@ impl SettingValues {
         }
     }
 
-    /// All values that can be shown, by the names of their settings.
-    pub fn public(&self) -> Map<String, Value> {
-        self.named(false, |setting| self.get(setting))
+    /// The values of the settings that can be shown, by their names.
+    pub fn public(&self, settings: &[&Setting]) -> Map<String, Value> {
+        let shown = settings.iter().filter(|setting| !setting.is_secret());
+        shown
+            .map(|setting| (setting.name.to_string(), self.get(setting)))
+            .collect()
     }
 
     /// Whether the secret settings have a value, by their names.
-    pub fn secrets(&self) -> Map<String, Value> {
-        self.named(true, |setting| (self.get(setting) != "").into())
-    }
-
-    fn named(&self, secret: bool, value: impl Fn(&Setting) -> Value) -> Map<String, Value> {
-        let settings = self.description.iter();
-        let settings = settings.filter(|setting| setting.is_secret() == secret);
-        settings
-            .map(|setting| (setting.name.to_string(), value(setting)))
+    pub fn secrets(&self, settings: &[&Setting]) -> Map<String, Value> {
+        let secret = settings.iter().filter(|setting| setting.is_secret());
+        secret
+            .map(|setting| (setting.name.to_string(), (self.get(setting) != "").into()))
             .collect()
     }
 
     /// The default if the stored value is not valid, e.g. because another version stored it.
     fn get(&self, setting: &Setting) -> Value {
-        let stored = self.stored.get(setting.name);
+        let stored = self.0.get(&setting.name);
         stored
             .and_then(|value| setting.accept(value).ok())
             .unwrap_or_else(|| setting.default())

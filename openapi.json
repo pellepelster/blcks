@@ -674,7 +674,7 @@
             }
           },
           "504": {
-            "description": "The change was not confirmed in time. It can still be applied later.",
+            "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
             "content": {
               "text/plain; charset=utf-8": {
                 "schema": {

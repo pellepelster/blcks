@@ -12,8 +12,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_settings::{
-    AllSettings, EnabledSetting, ModuleSettings, Setting, SettingType, SettingValues,
-    SettingsSource,
+    EnabledSetting, ModuleSettings, Setting, SettingType, Settings, SettingsSource,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
@@ -94,10 +93,7 @@ struct OpenRouterDetails {
 
 impl OpenRouterModule {
     pub const TYPE: ModuleType = ModuleType::new("openrouter");
-    pub const SETTINGS: AllSettings = AllSettings {
-        enabled: Some(&ENABLED),
-        settings: Some(&SETTINGS),
-    };
+    pub const ENABLED: &'static EnabledSetting = &ENABLED;
 
     /// The settings have to be the ones of this module.
     pub fn new(settings: impl SettingsSource) -> Result<Self, BoxError> {
@@ -167,8 +163,8 @@ impl OpenRouterModule {
     }
 
     /// The current values, if OpenRouter can be used.
-    async fn values(&self) -> Result<SettingValues, OpenRouterError> {
-        let values = self.settings.values().await;
+    async fn values(&self) -> Result<Settings, OpenRouterError> {
+        let values = self.settings.settings().await;
         let values = values.map_err(|_| OpenRouterError::NoSettings)?;
         values.ok_or(OpenRouterError::Off)
     }
@@ -210,9 +206,14 @@ impl Module for OpenRouterModule {
         let error = match self.values().await {
             Ok(values) => {
                 let key = values.text(&API_KEY);
-                let problem = self.problem.lock().unwrap();
-                let problem = problem.as_ref().filter(|problem| problem.key == key);
-                problem.map(|problem| problem.error.to_string())
+                if key.is_empty() {
+                    // Possible if two administrators change the settings at the same time.
+                    Some("there is no API key".to_string())
+                } else {
+                    let problem = self.problem.lock().unwrap();
+                    let problem = problem.as_ref().filter(|problem| problem.key == key);
+                    problem.map(|problem| problem.error.to_string())
+                }
             }
             // It was turned off just now.
             Err(OpenRouterError::Off) => None,
@@ -242,15 +243,15 @@ impl Module for OpenRouterModule {
     }
 
     /// Asks OpenRouter whether it accepts a new key. Nothing is sent while it is turned off.
-    async fn check_settings(&self, old: &SettingValues, new: &SettingValues) -> Vec<String> {
-        if !new.is_on() {
+    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
+        if !new.is_on(&ENABLED) {
             return Vec::new();
         }
         let key = new.text(&API_KEY);
         if key.is_empty() {
             return vec!["API key: it is needed to use OpenRouter.".to_string()];
         }
-        if old.is_on() && old.text(&API_KEY) == key {
+        if old.is_on(&ENABLED) && old.text(&API_KEY) == key {
             return Vec::new();
         }
         match self.client.check_key(&key).await {

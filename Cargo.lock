@@ -299,6 +299,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "blcks-base"
+version = "0.1.0"
+
+[[package]]
 name = "blcks-controller"
 version = "0.1.0"
 dependencies = [
@@ -414,6 +418,7 @@ name = "blcks-module"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "blcks-base",
  "blcks-settings",
  "schemars",
  "serde",
@@ -479,8 +484,10 @@ dependencies = [
  "blcks-raft",
  "blcks-settings",
  "schemars",
+ "serde",
  "serde_json",
  "tempfile",
+ "thiserror",
  "tokio",
 ]
 
@@ -564,6 +571,7 @@ name = "blcks-settings"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "blcks-base",
  "schemars",
  "serde",
  "serde_json",

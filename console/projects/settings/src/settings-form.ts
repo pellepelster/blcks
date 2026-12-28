@@ -111,6 +111,14 @@ export class SettingsForm implements OnInit {
     this.changes.update((changes) => ({ ...changes, [setting.name]: '' }));
   }
 
+  /** Shows what was saved, and keeps the changes, so that they can be saved again. */
+  private reload(): void {
+    this.http
+      .get<SettingValues>(this.url())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (values) => this.stored.set(values), error: () => {} });
+  }
+
   private request(request: Observable<SettingValues>, done: () => void): void {
     this.busy.set(true);
     this.problems.set([]);
@@ -123,6 +131,9 @@ export class SettingsForm implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
         this.problems.set(problems(error));
+        if (error.status === 504) {
+          this.reload();
+        }
       },
     });
   }
@@ -137,7 +148,7 @@ function problems(error: HttpErrorResponse): string[] {
     case 503:
       return ['Nothing was changed, because the cluster has no reachable leader.'];
     case 504:
-      return ['The change was not confirmed. It can still be applied later.'];
+      return ['Not all changes were confirmed. A part of them is possibly saved.'];
     case 0:
       return ['This node does not answer.'];
     default:

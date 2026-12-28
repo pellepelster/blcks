@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "crates/base",
     "crates/cluster/*",
     "crates/controller",
     "crates/core",
@@ -21,6 +22,7 @@ edition = "2024"
 [workspace.dependencies]
 async-trait = "0.1.95"
 blcks-authentication = { path = "crates/security/authentication" }
+blcks-base = { path = "crates/base" }
 blcks-core = { path = "crates/core" }
 blcks-database-sqlite = { path = "crates/storage/database-sqlite" }
 blcks-encryption = { path = "crates/security/encryption" }

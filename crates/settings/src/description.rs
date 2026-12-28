@@ -4,15 +4,12 @@ use std::collections::BTreeSet;
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use crate::{BoxError, check_id};
+use crate::{BoxError, SettingChanges, SettingName};
 
-/// The name of the setting that turns the whole module on or off (MODULE-8).
-const ENABLED: &str = "enabled";
-
-/// The settings of a module, without the one that turns it off. Usually a `static`, so that the module can use its settings to read their
-/// values.
+/// The settings of a module, without the one that turns it off. Usually a `static`, so that the module can
+/// use its settings to read their values.
 #[derive(Debug)]
 pub struct ModuleSettings {
     /// Shown above the settings.
@@ -21,10 +18,35 @@ pub struct ModuleSettings {
     pub settings: &'static [&'static Setting],
 }
 
+impl ModuleSettings {
+    /// Fails if the description contradicts itself.
+    pub fn check(&self) -> Result<(), BoxError> {
+        // Only the one that turns off the module has this name (MODULE-8).
+        let enabled = EnabledSetting::NAME;
+        let mut names = BTreeSet::from([&enabled]);
+        for setting in self.settings {
+            let name = &setting.name;
+            if !names.insert(name) {
+                return Err(format!("there is more than one setting {name}").into());
+            }
+            let default = setting.default();
+            if setting.accept(&default).ok() != Some(default) {
+                return Err(format!("the default of the setting {name} is not valid").into());
+            }
+            if setting.is_secret() && setting.default() != "" {
+                return Err(
+                    format!("the default of the secret setting {name} is not empty").into(),
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Setting {
     /// Never changes, because the stored value is found by it.
-    pub(crate) name: &'static str,
+    pub(crate) name: SettingName,
     pub(crate) label: &'static str,
     description: &'static str,
     #[serde(flatten)]
@@ -66,17 +88,12 @@ impl Setting {
         description: &'static str,
         setting_type: SettingType,
     ) -> Self {
-        check_id(name);
         Self {
-            name,
+            name: SettingName::new(name),
             label,
             description,
             setting_type,
         }
-    }
-
-    pub fn name(&self) -> &'static str {
-        self.name
     }
 
     pub fn is_secret(&self) -> bool {
@@ -122,56 +139,45 @@ impl Setting {
 pub struct EnabledSetting(Setting);
 
 impl EnabledSetting {
+    /// The same for all modules. It is an individual setting (SETTINGS-1).
+    pub const NAME: SettingName = SettingName::new("enabled");
+
     pub const fn new(label: &'static str, description: &'static str, default: bool) -> Self {
         let setting_type = SettingType::Switch { default };
-        Self(Setting::new(ENABLED, label, description, setting_type))
+        Self(Setting::new("enabled", label, description, setting_type))
     }
 
-    pub(crate) fn setting(&self) -> &Setting {
+    pub fn setting(&self) -> &Setting {
         &self.0
     }
 }
 
-/// All that an administrator can change of a module. Both are stored together.
-#[derive(Clone, Copy, Debug)]
-pub struct AllSettings {
-    /// `None` if the module can not be turned off (MODULE-8).
-    pub enabled: Option<&'static EnabledSetting>,
-    pub settings: Option<&'static ModuleSettings>,
-}
-
-impl AllSettings {
-    pub fn is_empty(self) -> bool {
-        self.enabled.is_none() && self.settings.is_none()
-    }
-
-    pub(crate) fn iter(self) -> impl Iterator<Item = &'static Setting> {
-        let settings = self.settings.map_or(&[][..], |settings| settings.settings);
-        let enabled = self.enabled.map(EnabledSetting::setting);
-        enabled.into_iter().chain(settings.iter().copied())
-    }
-
-    /// Fails if the description contradicts itself.
-    pub fn check(self) -> Result<(), BoxError> {
-        let mut names = BTreeSet::new();
-        for setting in self.iter() {
-            let name = setting.name;
-            if !names.insert(name) {
-                return Err(format!("there is more than one setting {name}").into());
+/// The values as they are stored, or everything that is wrong with them. The messages never contain values.
+pub fn accept(
+    settings: &[&Setting],
+    values: &Map<String, Value>,
+) -> Result<SettingChanges, Vec<String>> {
+    let mut changes = SettingChanges::new();
+    let mut problems = Vec::new();
+    for (name, value) in values {
+        let Some(setting) = settings
+            .iter()
+            .find(|setting| setting.name.as_str() == name)
+        else {
+            problems.push("There is a value for an unknown setting.".to_string());
+            continue;
+        };
+        match setting.accept(value) {
+            Ok(value) => {
+                let value = (value != setting.default()).then_some(value);
+                changes.insert(setting.name.clone(), value);
             }
-            let default = setting.default();
-            if setting.accept(&default).ok() != Some(default) {
-                return Err(format!("the default of the setting {name} is not valid").into());
-            }
-            if setting.is_secret() && setting.default() != "" {
-                return Err(
-                    format!("the default of the secret setting {name} is not empty").into(),
-                );
-            }
+            Err(problem) => problems.push(format!("{}: {problem}.", setting.label)),
         }
-        if self.enabled.is_none() && names.contains(ENABLED) {
-            return Err(format!("the setting {ENABLED} does not turn off the module").into());
-        }
-        Ok(())
+    }
+    if problems.is_empty() {
+        Ok(changes)
+    } else {
+        Err(problems)
     }
 }

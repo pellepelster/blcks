@@ -9,8 +9,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use blcks_module::{
-    BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, all_settings, is_enabled,
-    module_key,
+    BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, is_enabled, module_key,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -81,7 +80,9 @@ impl Registry {
 
     fn check<M: Module>(&self, new: &M) -> Result<(), BoxError> {
         let wrong = |error| format!("the settings of {} are wrong: {error}", new.name());
-        all_settings(new).check().map_err(wrong)?;
+        if let Some(settings) = new.settings() {
+            settings.check().map_err(wrong)?;
+        }
         if new.enabled_setting().is_some() && new.settings_source().is_none() {
             return Err(format!("{} can not be turned off", new.name()).into());
         }
@@ -225,8 +226,7 @@ mod tests {
     use async_trait::async_trait;
     use blcks_module::Progress;
     use blcks_settings::{
-        AllSettings, EnabledSetting, ModuleSettings, Setting, SettingType, SettingValues,
-        SettingsSource,
+        EnabledSetting, ModuleSettings, Setting, SettingType, Settings, SettingsSource,
     };
     use schemars::{Schema, SchemaGenerator};
     use tokio::time::timeout;
@@ -253,18 +253,15 @@ mod tests {
     }
     use Behavior::*;
 
-    static SWITCHED: AllSettings = AllSettings {
-        enabled: Some(&EnabledSetting::new("", "", true)),
-        settings: None,
-    };
+    static SWITCHED: EnabledSetting = EnabledSetting::new("", "", true);
 
     #[async_trait]
     impl SettingsSource for Behavior {
-        async fn values(&self) -> Result<Option<SettingValues>, BoxError> {
+        async fn settings(&self) -> Result<Option<Settings>, BoxError> {
             match self {
                 HasDamagedSettings => Err("private".into()),
                 IsOff => Ok(None),
-                _ => SettingValues::from_stored(SWITCHED, None).map(Some),
+                _ => Ok(Some(Settings::default())),
             }
         }
     }
@@ -330,7 +327,7 @@ mod tests {
 
         fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
             match self.behavior {
-                IsOff | IsOn | HasNoSource | HasDamagedSettings => SWITCHED.enabled,
+                IsOff | IsOn | HasNoSource | HasDamagedSettings => Some(&SWITCHED),
                 _ => None,
             }
         }

@@ -14,7 +14,7 @@ use blcks_raft::{NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
-pub use self::settings::{SettingsStore, StoredSettings};
+pub use self::settings::{SaveError, SettingsStore};
 
 const TYPE: ModuleType = ModuleType::new("cluster");
 

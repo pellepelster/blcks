@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use blcks_settings::accept;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -13,19 +14,20 @@ const IMAGE: &[u8] = b"image";
 
 /// The settings of the cluster, without a cluster.
 #[derive(Clone)]
-struct TestSettings(Arc<Mutex<SettingValues>>);
+struct TestSettings(Arc<Mutex<Settings>>);
 
 #[async_trait]
 impl SettingsSource for TestSettings {
-    async fn values(&self) -> Result<Option<SettingValues>, BoxError> {
+    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         let values = self.0.lock().unwrap().clone();
-        Ok(values.is_on().then_some(values))
+        Ok(values.is_on(&ENABLED).then_some(values))
     }
 }
 
-fn values(changes: Value) -> SettingValues {
-    let values = SettingValues::from_stored(OpenRouterModule::SETTINGS, None).unwrap();
-    values.changed(changes.as_object().unwrap()).unwrap()
+fn values(changes: Value) -> Settings {
+    let settings = [ENABLED.setting(), &API_KEY, &VISION_MODEL, &SPEECH_MODEL];
+    let changes = accept(&settings, changes.as_object().unwrap()).unwrap();
+    Settings::default().with(&changes)
 }
 
 type Answer = (u16, String);
@@ -338,6 +340,15 @@ async fn only_uses_encrypted_connections() {
         Err(OpenRouterError::NotReachable)
     );
     assert_eq!(server.take_requests(), []);
-    assert!(OpenRouterModule::SETTINGS.check().is_ok());
+    assert!(SETTINGS.check().is_ok());
     assert!(client::Client::new().is_ok());
+}
+
+/// Possible if one administrator removes the key while another one turns on the module.
+#[tokio::test]
+async fn module_4_is_degraded_without_a_key() {
+    let settings = TestSettings(Arc::new(Mutex::new(values(json!({ "enabled": true })))));
+    let module = OpenRouterModule::new(settings).unwrap();
+    let expected = health("degraded", Some("there is no API key"));
+    assert_eq!(health_of(&module).await, expected);
 }

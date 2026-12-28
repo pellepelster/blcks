@@ -89,31 +89,36 @@ fn changes(operation: TransformOperation<'_>) -> TransformOperation<'_> {
 }
 
 /// The errors of a change of the replicated data.
-pub(super) fn not_changed(mut operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    operation = text::<503>(
-        operation,
-        "There is no leader, so nothing was changed. Without content if the token can not be \
-         checked right now.",
-    );
+fn not_changed(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     text::<504>(
-        operation,
+        no_leader(operation),
         "The change was not confirmed in time. It can still be applied later.",
     )
 }
 
-pub(super) fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiError> {
+pub(super) fn no_leader(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+    text::<503>(
+        operation,
+        "There is no leader, so nothing was changed. Without content if the token can not be \
+         checked right now.",
+    )
+}
+
+fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiError> {
     match result {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
-        Err(error) => {
-            let status = match error {
-                WriteError::NoLeader => StatusCode::SERVICE_UNAVAILABLE,
-                WriteError::Unconfirmed => StatusCode::GATEWAY_TIMEOUT,
-                WriteError::Changed => StatusCode::CONFLICT,
-                WriteError::Failed(_) => StatusCode::INTERNAL_SERVER_ERROR,
-            };
-            Err((status, error.to_string()))
-        }
+        Err(error) => Err(not_written(&error)),
     }
+}
+
+pub(super) fn not_written(error: &WriteError) -> ApiError {
+    let status = match error {
+        WriteError::NoLeader => StatusCode::SERVICE_UNAVAILABLE,
+        WriteError::Unconfirmed => StatusCode::GATEWAY_TIMEOUT,
+        WriteError::Changed => StatusCode::CONFLICT,
+        WriteError::Failed(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    };
+    (status, error.to_string())
 }
 
 #[cfg(test)]

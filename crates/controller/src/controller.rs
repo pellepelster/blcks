@@ -162,10 +162,10 @@ impl Controller {
         registry.start(node_data, self.stopped()).await?;
         let cluster = RaftClusterModule { node, listener };
         let cluster = registry.start(cluster, self.stopped()).await?;
-        let (module_type, settings) = (OpenRouterModule::TYPE, OpenRouterModule::SETTINGS);
+        let (module_type, enabled) = (OpenRouterModule::TYPE, OpenRouterModule::ENABLED);
         let settings = cluster
             .settings()
-            .of(module_type, ModuleId::DEFAULT, settings);
+            .of(module_type, ModuleId::DEFAULT, Some(enabled));
         let openrouter = OpenRouterModule::new(settings)?;
         registry.start(openrouter, self.stopped()).await?;
         if let Some(listener) = api_listener {

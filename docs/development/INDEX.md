@@ -10,3 +10,4 @@
 - [Naming](architecture/NAMING.md): how names and ids are formed.
 - [Data](architecture/DATA.md): how a node stores its data.
 - [Modules](architecture/MODULES.md): what the modules of a node have in common.
+- [Settings](architecture/SETTINGS.md): how the settings of the modules are stored.

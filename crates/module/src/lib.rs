@@ -13,14 +13,12 @@ use std::future::pending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_settings::{AllSettings, EnabledSetting, ModuleSettings, SettingValues, SettingsSource};
+use blcks_settings::{EnabledSetting, ModuleSettings, Setting, Settings, SettingsSource};
 use schemars::{Schema, SchemaGenerator};
 
 pub use self::directory::ControllerDataDirectory;
 pub use self::health::{Health, HealthStatus};
-pub use self::identity::{
-    ModuleGroup, ModuleId, ModuleType, module_key, module_path, module_type_key,
-};
+pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_path};
 pub use self::progress::{Progress, Step, Stopped};
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
@@ -86,17 +84,21 @@ pub trait Module: Send + Sync + 'static {
 
     /// Tells everything that is wrong with new values that are valid on their own, e.g. because they do
     /// not fit together. The messages must not contain secrets.
-    async fn check_settings(&self, _old: &SettingValues, _new: &SettingValues) -> Vec<String> {
+    async fn check_settings(&self, _old: &Settings, _new: &Settings) -> Vec<String> {
         Vec::new()
     }
 }
 
-/// Everything that can be changed of a module, which is described by two functions.
-pub fn all_settings(module: &(impl Module + ?Sized)) -> AllSettings {
-    AllSettings {
-        enabled: module.enabled_setting(),
-        settings: module.settings(),
-    }
+/// Everything that can be changed of a module, first the one that turns it off.
+pub fn all_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
+    let enabled = module.enabled_setting().map(EnabledSetting::setting);
+    let settings = module
+        .settings()
+        .map_or(&[][..], |described| described.settings);
+    enabled
+        .into_iter()
+        .chain(settings.iter().copied())
+        .collect()
 }
 
 /// Whether a module is turned on, as this node knows it (MODULE-8). `None` if it can not be turned off.
@@ -106,5 +108,5 @@ pub async fn is_enabled(module: &(impl Module + ?Sized)) -> Result<Option<bool>,
     }
     let source = module.settings_source();
     let source = source.ok_or("the module does not know its settings")?;
-    Ok(Some(source.values().await?.is_some()))
+    Ok(Some(source.is_on().await?))
 }

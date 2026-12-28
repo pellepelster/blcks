@@ -110,6 +110,24 @@ describe('SettingsPanel', () => {
     expect(save().disabled).toBe(false);
   });
 
+  it('shows what was saved if this was only a part', async () => {
+    const { element, enter, field, fixture, save, update } = await openSettings();
+    await enter('size', 'b', 'change');
+    await update(() => field('enabled').click());
+    await update(() => save().click());
+    const partly = { status: 504, statusText: 'Gateway Timeout' };
+    await update(() => http.expectOne(url).flush('', partly));
+    const stored = { values: { enabled: false, size: 'a' }, secrets: { key: true } };
+    await update(() => http.expectOne({ method: 'GET', url }).flush(stored));
+    expect(fixture.componentInstance.enabled()).toBe(false);
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('A part of them');
+    // Can be tried again with all changes.
+    expect(save().disabled).toBe(false);
+    await update(() => save().click());
+    const body = { values: { enabled: false, size: 'b' } };
+    expect(http.expectOne(url).request.body).toEqual(body);
+  });
+
   it('removes a secret only with the button', async () => {
     const { element, enter, save, update } = await openSettings();
     await enter('key', 'k', 'input');
