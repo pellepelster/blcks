@@ -8,7 +8,7 @@ members = [
     "crates/modules/*",
     "crates/security/authentication",
     "crates/security/encryption",
-    "crates/security/authentication-modules/*",
+    "crates/security/modules/*",
     "crates/settings",
     "crates/storage/*",
 ]
@@ -27,9 +27,9 @@ blcks-encryption = { path = "crates/security/encryption" }
 blcks-file-data = { path = "crates/storage/file-data" }
 blcks-http-api = { path = "crates/http-api" }
 blcks-module = { path = "crates/module" }
-blcks-module-authentication-admin-token = { path = "crates/security/authentication-modules/admin-token" }
-blcks-module-authentication-dummy-user = { path = "crates/security/authentication-modules/dummy-user" }
-blcks-module-authentication-email = { path = "crates/security/authentication-modules/email" }
+blcks-module-authentication-admin-token = { path = "crates/security/modules/admin-token" }
+blcks-module-authentication-dummy-user = { path = "crates/security/modules/dummy-user" }
+blcks-module-authentication-email = { path = "crates/security/modules/email" }
 blcks-module-cluster = { path = "crates/modules/cluster" }
 blcks-module-node-data = { path = "crates/modules/node-data" }
 blcks-module-openrouter = { path = "crates/modules/openrouter" }
