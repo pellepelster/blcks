@@ -1,4 +1,4 @@
-//! What an administrator can change while a node runs (MODULE-12). Independent of where the values are
+//! What an administrator can change while a node runs (MODULE-6). Independent of where the values are
 //! stored, and how they are changed.
 
 mod description;
@@ -17,11 +17,11 @@ pub use self::values::SettingValues;
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
-/// Where a module gets its own settings from, and no others (MODULE-12).
+/// Where a module gets its own settings from, and no others (MODULE-6).
 #[async_trait]
 pub trait SettingsSource: Send + Sync + 'static {
     /// The current values as this node knows them. They can change at any time, so they must not be kept.
-    /// `None` while the module is turned off (MODULE-14).
+    /// `None` while the module is turned off (MODULE-8).
     async fn values(&self) -> Result<Option<SettingValues>, BoxError>;
 }
 

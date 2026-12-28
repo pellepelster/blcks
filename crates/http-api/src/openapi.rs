@@ -91,7 +91,7 @@ pub(crate) fn add_module_health(module: &dyn Module) {
         let generator = &mut context.schema;
         let mut details = vec![module.details_schema(generator)];
         let status = generator.subschema_for::<HealthStatus>();
-        // MODULE-14
+        // MODULE-8
         let enabled = if module.enabled_setting().is_some() {
             details
                 .push(json_schema!({ "type": "null", "description": "The module is turned off." }));

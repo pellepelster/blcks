@@ -121,7 +121,7 @@ describe('SettingsPanel', () => {
     expect(http.expectOne(url).request.body).toEqual({ values: { key: '' } });
   });
 
-  it('module_13: shows only the settings of its module, if it has some', async () => {
+  it('module_7: shows only the settings of its module, if it has some', async () => {
     const { element, enter, field, fixture, save, update } = await openSettings();
     expect(element.querySelectorAll('form')).toHaveLength(1);
     expect(element.textContent).not.toContain('Another one.');
@@ -140,7 +140,7 @@ describe('SettingsPanel', () => {
     expect(fixture.componentInstance.hasContent()).toBe(false);
   });
 
-  it('module_14: only shows the switch while the module is off', async () => {
+  it('module_8: only shows the switch while the module is off', async () => {
     const { element, enter, field, fixture, save, update } = await openSettings(false);
     const fields = () => element.querySelectorAll('.setting').length;
     expect(fixture.componentInstance.enabled()).toBe(false);

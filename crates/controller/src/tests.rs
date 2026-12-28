@@ -95,7 +95,7 @@ fn data_1_stores_nothing_outside_of_the_data_directory() {
         "{text}"
     );
 
-    // MODULE-4: only the directories of the modules.
+    // MODULE-3: only the directories of the modules.
     assert_eq!(names(&data), ["modules"]);
     assert_eq!(
         names(&data.join("modules")),

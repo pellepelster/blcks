@@ -37,7 +37,7 @@ pub trait Module: Send + Sync + 'static {
         ModuleId::DEFAULT
     }
 
-    /// Comes before the type in the paths of the API (MODULE-10).
+    /// Comes before the type in the paths of the API (MODULE-5).
     fn group(&self) -> Option<ModuleGroup> {
         None
     }
@@ -59,27 +59,27 @@ pub trait Module: Send + Sync + 'static {
         pending().await
     }
 
-    /// Whether this part works right now (MODULE-6). Only called after `pre_start`, and also while
-    /// `start` runs, but not while the module is turned off (MODULE-14). It counts as unavailable if it
+    /// Whether this part works right now (MODULE-4). Only called after `pre_start`, and also while
+    /// `start` runs, but not while the module is turned off (MODULE-8). It counts as unavailable if it
     /// takes too long.
     async fn health(&self) -> Health;
 
     /// Describes the details of `health` for the API, which is `()` for a module without any.
     fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema;
 
-    /// What an administrator can change while the node runs (MODULE-12). Always the same. By default,
+    /// What an administrator can change while the node runs (MODULE-6). Always the same. By default,
     /// there is nothing to change.
     fn settings(&self) -> Option<&'static ModuleSettings> {
         None
     }
 
-    /// Lets an administrator turn off the whole module (MODULE-14). Always the same. By default, it is
+    /// Lets an administrator turn off the whole module (MODULE-8). Always the same. By default, it is
     /// always on.
     fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
         None
     }
 
-    /// Where this module gets its own settings from. Needed if it can be turned off (MODULE-14).
+    /// Where this module gets its own settings from. Needed if it can be turned off (MODULE-8).
     fn settings_source(&self) -> Option<&dyn SettingsSource> {
         None
     }
@@ -99,7 +99,7 @@ pub fn all_settings(module: &(impl Module + ?Sized)) -> AllSettings {
     }
 }
 
-/// Whether a module is turned on, as this node knows it (MODULE-14). `None` if it can not be turned off.
+/// Whether a module is turned on, as this node knows it (MODULE-8). `None` if it can not be turned off.
 pub async fn is_enabled(module: &(impl Module + ?Sized)) -> Result<Option<bool>, BoxError> {
     if module.enabled_setting().is_none() {
         return Ok(None);

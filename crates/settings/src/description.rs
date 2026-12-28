@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::{BoxError, check_id};
 
-/// The name of the setting that turns the whole module on or off (MODULE-14).
+/// The name of the setting that turns the whole module on or off (MODULE-8).
 const ENABLED: &str = "enabled";
 
 /// The settings of a module, without the one that turns it off. Usually a `static`, so that the module can use its settings to read their
@@ -116,7 +116,7 @@ impl Setting {
     }
 }
 
-/// Turns the whole module on or off (MODULE-14).
+/// Turns the whole module on or off (MODULE-8).
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(transparent)]
 pub struct EnabledSetting(Setting);
@@ -135,7 +135,7 @@ impl EnabledSetting {
 /// All that an administrator can change of a module. Both are stored together.
 #[derive(Clone, Copy, Debug)]
 pub struct AllSettings {
-    /// `None` if the module can not be turned off (MODULE-14).
+    /// `None` if the module can not be turned off (MODULE-8).
     pub enabled: Option<&'static EnabledSetting>,
     pub settings: Option<&'static ModuleSettings>,
 }

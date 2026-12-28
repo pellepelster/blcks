@@ -60,7 +60,7 @@ pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOpe
     changes(operation.summary(summary))
 }
 
-/// Otherwise secrets could be read, and settings changed without a check (MODULE-12).
+/// Otherwise secrets could be read, and settings changed without a check (MODULE-6).
 fn check(key: &str) -> Result<(), ApiError> {
     if SettingsStore::owns(key) {
         let error = "the key belongs to the settings, which have their own endpoints";

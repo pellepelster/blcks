@@ -14,7 +14,7 @@ export interface NamedModule {
   /** The type, followed by a dot and the ID if that is not the default one. */
   key: string;
   name: string;
-  /** Turned off, which is the same for all nodes (MODULE-14). */
+  /** Turned off, which is the same for all nodes (MODULE-8). */
   off: boolean;
 }
 
@@ -48,7 +48,7 @@ export class Health {
     const reports = this.state()?.health?.nodes ?? new Map<string, NodeStatus>();
     return nodeViews(this.current(), reports);
   });
-  /** The modules of all nodes, each only once, by their names (MODULE-13). */
+  /** The modules of all nodes, each only once, by their names (MODULE-7). */
   readonly modules = computed<NamedModule[]>(() => {
     const modules = this.nodes().flatMap((node) => node.modules);
     const names = new Map(modules.map(({ id, name }) => [id, name]));

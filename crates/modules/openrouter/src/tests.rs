@@ -261,7 +261,7 @@ async fn checks_a_new_key() {
 }
 
 #[tokio::test]
-async fn module_6_health_tells_if_openrouter_can_not_be_used() {
+async fn module_4_health_tells_if_openrouter_can_not_be_used() {
     let server = Server::start().await;
     let (module, settings) = server.module(json!({ "enabled": true, "api-key": KEY }));
     assert_eq!(health_of(&module).await, health("healthy", None));
@@ -300,7 +300,7 @@ async fn module_6_health_tells_if_openrouter_can_not_be_used() {
 }
 
 #[tokio::test]
-async fn module_12_errors_contain_no_answers_and_no_key() {
+async fn module_6_errors_contain_no_answers_and_no_key() {
     let server = Server::start().await;
     let module = server.enabled();
     let error = json!({ "error": { "message": "private" } });

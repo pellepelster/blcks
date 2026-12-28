@@ -60,7 +60,7 @@ def test_settings_are_the_same_on_all_nodes(cluster: Cluster) -> None:
     assert "private-key" not in cluster.logs()
 
 
-def test_module_13_pages_of_modules(setup: Setup, browser: Browser) -> None:
+def test_module_7_pages_of_modules(setup: Setup, browser: Browser) -> None:
     setup.start()
     page = setup.open(browser)
     page.get_by_label("Admin token").fill(ADMIN_TOKEN)
@@ -81,7 +81,7 @@ def test_module_13_pages_of_modules(setup: Setup, browser: Browser) -> None:
     expect(page.get_by_role("region", name="Status")).to_be_visible()
 
 
-def test_module_14_page_of_a_module_that_is_off(setup: Setup, browser: Browser) -> None:
+def test_module_8_page_of_a_module_that_is_off(setup: Setup, browser: Browser) -> None:
     setup.start()
     # A key from before. It is not checked while the module is off.
     status, content = setup.change_settings("openrouter", {"api-key": "private-key"})

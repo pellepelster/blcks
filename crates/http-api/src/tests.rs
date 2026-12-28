@@ -369,7 +369,7 @@ const SECOND: TestModule = TestModule {
 };
 
 #[tokio::test]
-async fn module_10_all_paths_name_their_module() {
+async fn module_5_all_paths_name_their_module() {
     let directory = TempDir::new().unwrap();
     let other = TestModule {
         module_type: "other",
@@ -431,7 +431,7 @@ async fn module_10_all_paths_name_their_module() {
 }
 
 #[tokio::test]
-async fn module_10_module_14_rejects_modules_that_the_api_can_not_offer() {
+async fn module_5_module_8_rejects_modules_that_the_api_can_not_offer() {
     let plain = TestModule {
         group: None,
         ..TEST
@@ -461,7 +461,7 @@ async fn module_10_module_14_rejects_modules_that_the_api_can_not_offer() {
             }],
             "the ID of the module test.settings",
         ),
-        // MODULE-14
+        // MODULE-8
         (
             vec![TestModule {
                 settings: Some(SETTINGS),
@@ -719,7 +719,7 @@ async fn openapi_describes_the_health_of_each_module() {
 }
 
 #[tokio::test]
-async fn module_12_settings_can_be_changed_but_secrets_not_read() {
+async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     let directory = TempDir::new().unwrap();
     let module = TestModule {
         module_type: "other",
@@ -823,7 +823,7 @@ async fn module_12_settings_can_be_changed_but_secrets_not_read() {
 }
 
 #[tokio::test]
-async fn module_12_changes_at_the_same_time_do_not_get_lost() {
+async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     let directory = TempDir::new().unwrap();
     let module = TestModule {
         module_type: "other",
@@ -865,7 +865,7 @@ async fn module_12_changes_at_the_same_time_do_not_get_lost() {
 }
 
 #[tokio::test]
-async fn module_14_a_module_that_is_off_only_answers_with_its_health_and_settings() {
+async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings() {
     let directory = TempDir::new().unwrap();
     let module = TestModule {
         module_type: "other",

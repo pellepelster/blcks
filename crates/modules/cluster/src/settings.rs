@@ -1,4 +1,4 @@
-//! Stores the settings of all modules on all nodes (MODULE-12).
+//! Stores the settings of all modules on all nodes (MODULE-6).
 
 use std::io;
 use std::sync::Arc;
@@ -107,7 +107,7 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn module_12_module_14_a_module_gets_only_its_own_settings() {
+    async fn module_6_module_8_a_module_gets_only_its_own_settings() {
         let directory = TempDir::new().unwrap();
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         let directory = ControllerDataDirectory::new(directory.path());

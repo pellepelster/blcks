@@ -52,7 +52,7 @@ fn change(values: &SettingValues, changes: Value) -> Result<SettingValues, Vec<S
 }
 
 #[test]
-fn module_12_values_can_be_changed() {
+fn module_6_values_can_be_changed() {
     let values = SettingValues::from_stored(SETTINGS, None).unwrap();
     assert!(!values.is_on());
     assert_eq!(values.text(&NAME), "ab");
@@ -72,7 +72,7 @@ fn module_12_values_can_be_changed() {
 }
 
 #[test]
-fn module_12_tells_all_problems_without_the_values() {
+fn module_6_tells_all_problems_without_the_values() {
     let values = values(json!({}));
     let changes = json!({
         "enabled": "secret",
@@ -90,7 +90,7 @@ fn module_12_tells_all_problems_without_the_values() {
 }
 
 #[test]
-fn module_12_secrets_are_not_shown() {
+fn module_6_secrets_are_not_shown() {
     let values = values(json!({ "key": "k123" }));
     assert_eq!(
         values.secrets(),
@@ -119,7 +119,7 @@ fn values_of_other_versions_are_kept_but_not_used() {
 }
 
 #[test]
-fn module_12_module_14_rejects_wrong_descriptions() {
+fn module_6_module_8_rejects_wrong_descriptions() {
     SETTINGS.check().unwrap();
     static LONG: Setting = setting("a", text("123456", false));
     static UNKNOWN: Setting = setting("a", choice("c"));
@@ -131,7 +131,7 @@ fn module_12_module_14_rejects_wrong_descriptions() {
         ("default", of(&[&LONG])),
         ("default", of(&[&UNKNOWN])),
         ("secret", of(&[&SECRET])),
-        // MODULE-14
+        // MODULE-8
         ("does not turn off", of(&[&OTHER])),
     ];
     for (message, settings) in &WRONG {
@@ -153,7 +153,7 @@ const fn of(settings: &'static [&'static Setting]) -> ModuleSettings {
 }
 
 #[test]
-fn module_14_only_a_module_with_the_setting_can_be_off() {
+fn module_8_only_a_module_with_the_setting_can_be_off() {
     static OTHERS: ModuleSettings = of(&[&NAME]);
     let on = |enabled, settings, stored| {
         let values = SettingValues::from_stored(AllSettings { enabled, settings }, Some(stored));

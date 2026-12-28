@@ -9,7 +9,7 @@ import { PageHeader } from '../page-header/page-header';
 const SETTINGS = { id: 'settings', label: 'Settings' };
 const STATUS = { id: 'status', label: 'Status' };
 
-/** The page of a module, made only from what the module describes (MODULE-13). */
+/** The page of a module, made only from what the module describes (MODULE-7). */
 @Component({
   selector: 'blcks-module',
   imports: [ModuleHealth, PageHeader, RouterLink, SettingsPanel],
@@ -32,7 +32,7 @@ export class Module {
   protected readonly module = computed(() =>
     this.health.modules().find((module) => module.key === this.key()),
   );
-  /** While the module is off, there is only the switch to turn it on (MODULE-14). */
+  /** While the module is off, there is only the switch to turn it on (MODULE-8). */
   protected readonly off = computed(() => {
     // The settings know a change first. The health is known before they are loaded.
     const enabled = this.settings()?.enabled();

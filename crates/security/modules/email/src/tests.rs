@@ -156,7 +156,7 @@ async fn does_not_tell_who_can_log_in() {
 }
 
 #[tokio::test]
-async fn module_6_health_tells_if_an_email_was_not_sent() {
+async fn module_4_health_tells_if_an_email_was_not_sent() {
     let (port, mut received) = mail_server().await;
     let encrypted = SmtpOptions {
         encryption: Encryption::StartTls,

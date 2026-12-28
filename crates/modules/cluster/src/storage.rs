@@ -39,7 +39,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn module_4_uses_the_directory_of_the_module() {
+    async fn module_3_uses_the_directory_of_the_module() {
         let root = TempDir::new().unwrap();
         let directory = ControllerDataDirectory::new(root.path().join("data"));
         assert!(!exists(&directory).unwrap());

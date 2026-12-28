@@ -1,4 +1,4 @@
-//! Endpoints to read and change the settings of the modules (MODULE-12).
+//! Endpoints to read and change the settings of the modules (MODULE-6).
 
 use std::sync::Arc;
 use std::time::Duration;

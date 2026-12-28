@@ -32,7 +32,7 @@ pub(crate) struct Endpoints {
 }
 
 impl Endpoints {
-    /// Fails if a path could belong to different modules, or to none (MODULE-10).
+    /// Fails if a path could belong to different modules, or to none (MODULE-5).
     pub(crate) fn new(
         cluster: &RaftClusterModule,
         modules: &[Arc<dyn Module>],
@@ -178,7 +178,7 @@ impl Endpoints {
         }
     }
 
-    /// The endpoints answer 409 while the module is turned off (MODULE-14).
+    /// The endpoints answer 409 while the module is turned off (MODULE-8).
     pub(crate) fn only_while_on(mut self, module: &Arc<dyn Module>) -> Self {
         for endpoint in &mut self.protected {
             endpoint.only_while_on = Some(module.clone());

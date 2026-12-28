@@ -421,7 +421,7 @@ describe('App', () => {
     expect(navigation().textContent).toContain('loading');
   });
 
-  it('module_13: has an entry and a page for each module', async () => {
+  it('module_7: has an entry and a page for each module', async () => {
     const { element, request, update } = await open();
     const entries = () => [
       ...element.querySelectorAll<HTMLAnchorElement>('[aria-label=Modules] .nav-item'),
@@ -502,7 +502,7 @@ describe('App', () => {
     expect(nodes()).toEqual([]);
   });
 
-  it('module_14: shows a module that is off, and only the switch on its page', async () => {
+  it('module_8: shows a module that is off, and only the switch on its page', async () => {
     const { element, page, request, update } = await open();
     const other = status('node2', 'healthy');
     const module = { name: 'test', status: 'healthy' as const, enabled: false, details: null };

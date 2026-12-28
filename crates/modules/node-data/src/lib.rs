@@ -1,5 +1,5 @@
 //! Manages the data directory of the node, and tells how much space it uses as part of the health
-//! (MODULE-6).
+//! (MODULE-4).
 
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
@@ -51,7 +51,7 @@ impl NodeDataModule {
         })
     }
 
-    /// Includes the files of other modules, but never opens them (MODULE-4).
+    /// Includes the files of other modules, but never opens them (MODULE-3).
     async fn count(&self) {
         let directory = self.directory.clone();
         let usage = run_blocking(move || Ok(directory.usage()?)).await;
@@ -117,7 +117,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn module_6_reports_the_usage_as_details() {
+    async fn module_4_reports_the_usage_as_details() {
         let root = TempDir::new().unwrap();
         let path = root.path().join("data");
         let module = NodeDataModule::open(&ControllerDataDirectory::new(&path)).unwrap();

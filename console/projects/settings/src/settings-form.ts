@@ -24,7 +24,7 @@ export class SettingsForm implements OnInit {
   protected readonly busy = signal(false);
   protected readonly saved = signal(false);
   protected readonly problems = signal<string[]>([]);
-  /** Undefined until this is known. Also true for a module that can not be turned off (MODULE-14). */
+  /** Undefined until this is known. Also true for a module that can not be turned off (MODULE-8). */
   readonly enabled = computed(() => {
     const { enabled } = this.module();
     const stored = this.stored();

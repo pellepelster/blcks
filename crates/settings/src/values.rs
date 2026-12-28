@@ -69,7 +69,7 @@ impl SettingValues {
         }
     }
 
-    /// Whether the module is turned on (MODULE-14).
+    /// Whether the module is turned on (MODULE-8).
     pub fn is_on(&self) -> bool {
         (self.description.enabled).is_none_or(|enabled| self.switch(enabled.setting()))
     }

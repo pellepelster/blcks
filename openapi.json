@@ -1258,7 +1258,7 @@
             "description": "Different for each module. Never contains secrets or stored content."
           },
           "enabled": {
-            "description": "Null if the module can not be turned off (MODULE-14).",
+            "description": "Null if the module can not be turned off (MODULE-8).",
             "type": [
               "boolean",
               "null"

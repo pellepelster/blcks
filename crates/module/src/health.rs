@@ -1,4 +1,4 @@
-//! Whether a module works (MODULE-6).
+//! Whether a module works (MODULE-4).
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ pub enum HealthStatus {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Health {
     pub status: HealthStatus,
-    // MODULE-6
+    // MODULE-4
     /// Different for each module. Never contains secrets or stored content.
     pub details: Value,
 }
@@ -39,7 +39,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn module_6_details_can_have_any_structure() {
+    fn module_4_details_can_have_any_structure() {
         #[derive(Serialize)]
         struct Details {
             files: u64,
@@ -50,7 +50,7 @@ mod tests {
     }
 
     #[test]
-    fn module_6_the_worst_status_is_the_highest() {
+    fn module_4_the_worst_status_is_the_highest() {
         use HealthStatus::*;
         assert_eq!(
             [Healthy, Unavailable, Degraded].iter().max(),

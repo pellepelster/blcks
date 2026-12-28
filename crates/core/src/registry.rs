@@ -97,7 +97,7 @@ impl Registry {
                 );
                 return Err(error.into());
             }
-            // Both would use the same directory (MODULE-4).
+            // Both would use the same directory (MODULE-3).
             if old.id == id {
                 let error = format!(
                     "there is already a module {}, another one needs a different ID",
@@ -127,7 +127,7 @@ impl Registry {
     }
 }
 
-/// Asks modules for their health (MODULE-6). Does not keep them, because a module can have this too.
+/// Asks modules for their health (MODULE-4). Does not keep them, because a module can have this too.
 #[derive(Clone, Default)]
 pub struct NodeHealth(Arc<Mutex<BTreeMap<String, Entry>>>);
 
@@ -148,7 +148,7 @@ pub struct HealthReport {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ModuleHealth {
     pub(crate) name: String,
-    /// Null if the module can not be turned off (MODULE-14).
+    /// Null if the module can not be turned off (MODULE-8).
     // Nodes with an older version do not send it.
     #[serde(default)]
     pub(crate) enabled: Option<bool>,
@@ -204,7 +204,7 @@ impl Entry {
     }
 }
 
-/// Whether the module is turned on, and its health. One that is off is not asked for it (MODULE-14).
+/// Whether the module is turned on, and its health. One that is off is not asked for it (MODULE-8).
 async fn check(module: &dyn Module) -> (Option<bool>, Health) {
     match is_enabled(module).await {
         Ok(Some(false)) => (Some(false), Health::new(HealthStatus::Healthy, ())),
@@ -390,7 +390,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn module_12_does_not_start_with_wrong_settings() {
+    async fn module_6_does_not_start_with_wrong_settings() {
         let module = TestModule {
             name: "a",
             behavior: HasWrongSettings,
@@ -529,7 +529,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn module_6_reports_the_health_of_all_modules() {
+    async fn module_4_reports_the_health_of_all_modules() {
         use HealthStatus::*;
         let (registry, _) = started(&[("a", Reports(Healthy)), ("b", Reports(Degraded))]).await;
         let original = registry.health().check().await;
@@ -594,7 +594,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn module_14_a_module_that_is_off_is_healthy_and_not_asked() {
+    async fn module_8_a_module_that_is_off_is_healthy_and_not_asked() {
         use HealthStatus::*;
         let modules = [("a", IsOff), ("b", IsOn), ("c", HasDamagedSettings)];
         let (registry, _) = started(&modules).await;

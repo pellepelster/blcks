@@ -31,7 +31,7 @@ pub(crate) struct Endpoint<S> {
     pub(crate) method: Method,
     pub(crate) path: String,
     pub(crate) permission: Permission,
-    /// Rejects requests while this module is turned off (MODULE-14).
+    /// Rejects requests while this module is turned off (MODULE-8).
     pub(crate) only_while_on: Option<Arc<dyn Module>>,
     pub(crate) handler: ApiMethodRouter<S>,
 }

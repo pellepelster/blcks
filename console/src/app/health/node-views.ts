@@ -28,7 +28,7 @@ export interface ModuleView {
   id: string;
   name: string;
   label: string;
-  /** The module is turned off (MODULE-14). */
+  /** The module is turned off (MODULE-8). */
   off: boolean;
   /** Everything but healthy. Not for old statuses, because the node already tells that they are not known. */
   labeled: boolean;
