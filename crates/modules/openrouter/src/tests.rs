@@ -20,7 +20,7 @@ struct TestSettings(Arc<Mutex<Settings>>);
 impl SettingsSource for TestSettings {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         let values = self.0.lock().unwrap().clone();
-        Ok(values.is_on(&ENABLED).then_some(values))
+        Ok(ENABLED.is_on(&values).then_some(values))
     }
 }
 

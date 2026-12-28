@@ -5,7 +5,7 @@ use std::sync::Arc;
 use aide::transform::TransformOperation;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use blcks_module_cluster::SettingsStore;
+use blcks_module_cluster::ModuleSettingsStore;
 use blcks_raft::WriteError;
 
 use super::ApiError;
@@ -62,7 +62,7 @@ pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOpe
 
 /// Otherwise secrets could be read, and settings changed without a check (MODULE-6).
 fn check(key: &str) -> Result<(), ApiError> {
-    if SettingsStore::owns(key) {
+    if ModuleSettingsStore::owns(key) {
         let error = "the key belongs to the settings, which have their own endpoints";
         return Err((StatusCode::BAD_REQUEST, error.to_string()));
     }

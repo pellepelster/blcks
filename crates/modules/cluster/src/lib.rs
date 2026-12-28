@@ -9,12 +9,12 @@ pub mod storage;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_module::{BoxError, Health, Module, ModuleType};
-use blcks_raft::{NetworkHealth, Node};
+use blcks_module::{BoxError, EnabledSetting, Health, Module, ModuleId, ModuleType};
+use blcks_raft::{KeyValueStore, NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
-pub use self::settings::{SaveError, SettingsStore};
+pub use self::settings::{ModuleSettingsStore, SaveError};
 
 const TYPE: ModuleType = ModuleType::new("cluster");
 
@@ -25,9 +25,15 @@ pub struct RaftClusterModule {
 }
 
 impl RaftClusterModule {
-    /// The settings of all modules.
-    pub fn settings(&self) -> SettingsStore {
-        SettingsStore::new(self.node.clone())
+    /// The settings of one module of this node.
+    pub fn settings_of(
+        &self,
+        module_type: ModuleType,
+        id: ModuleId,
+        enabled: Option<&'static EnabledSetting>,
+    ) -> ModuleSettingsStore {
+        let store = KeyValueStore::new(self.node.clone());
+        ModuleSettingsStore::new(store, module_type, id, enabled)
     }
 }
 

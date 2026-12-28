@@ -1,5 +1,6 @@
 //! Checks the protection of all endpoints, also of those that are added later.
 
+use std::collections::BTreeMap;
 use std::future::pending;
 use std::time::Duration;
 
@@ -19,11 +20,10 @@ use blcks_encryption::envelope::StorageKey;
 use blcks_module::{
     ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType, module_key,
 };
+use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
-use blcks_settings::{
-    EnabledSetting, ModuleSettings, Setting, SettingType, Settings, SettingsSource,
-};
+use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -105,8 +105,7 @@ async fn start(
     for module in modules {
         let mut module = *module;
         if module.settings {
-            let store = cluster.settings();
-            let source = store.of(module.module_type(), module.id(), Some(&ON));
+            let source = cluster.settings_of(module.module_type(), module.id(), Some(&ON));
             module.source = Some(Box::leak(Box::new(source)));
         }
         let started = registry.start(module, pending()).await.unwrap();
@@ -162,7 +161,7 @@ impl Module for TestModule {
     }
 
     async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
-        if new.is_on(&ON) && !old.is_on(&ON) && new.text(&KEY).is_empty() {
+        if ON.is_on(new) && !ON.is_on(old) && new.text(&KEY).is_empty() {
             return vec!["Key: it is needed.".to_string(), "Try again.".to_string()];
         }
         Vec::new()
@@ -862,10 +861,9 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
         );
         assert_eq!(both, (StatusCode::OK, StatusCode::OK));
         let module_type = ModuleType::new("other");
-        let store = cluster.settings();
-        let stored = store.get_settings(module_type, ModuleId::DEFAULT).await;
-        let stored = stored.unwrap();
-        assert_eq!((stored.is_on(&ON), stored.text(&KEY)), (on, key));
+        let store = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(&ON));
+        let stored = store.get().await.unwrap();
+        assert_eq!((ON.is_on(&stored), stored.text(&KEY)), (on, key));
     }
 }
 
@@ -880,7 +878,9 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         ..TEST
     };
     let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
-    let (store, modules) = (cluster.settings(), registry.modules());
+    let modules = registry.modules();
+    let (module_type, id) = (ModuleType::new("other"), ModuleId::new("second"));
+    let store = cluster.settings_of(module_type, id, Some(&ON));
     let known = logins.list();
     let mut api = Api::new(&cluster, modules, registry.health(), logins, false).unwrap();
     let module = modules
@@ -922,14 +922,10 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         (status, String::from_utf8(content.to_vec()).unwrap())
     };
     let turn = async |on: bool| {
-        let (module_type, id) = (ModuleType::new("other"), ModuleId::new("second"));
+        let changes = BTreeMap::from([(EnabledSetting::NAME, Some(on.into()))]);
         let mut attempts = 0;
         // There is no leader at first.
-        while store
-            .set(module_type, id, &EnabledSetting::NAME, Some(on.into()))
-            .await
-            .is_err()
-        {
+        while store.set(&changes).await.is_err() {
             attempts += 1;
             assert!(attempts < 100);
             tokio::time::sleep(Duration::from_millis(100)).await;

@@ -7,19 +7,23 @@ mod directory;
 mod health;
 mod identity;
 mod progress;
+mod settings;
 
 use std::error::Error;
 use std::future::pending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_settings::{EnabledSetting, ModuleSettings, Setting, Settings, SettingsSource};
+use blcks_settings::Settings;
 use schemars::{Schema, SchemaGenerator};
 
 pub use self::directory::ControllerDataDirectory;
 pub use self::health::{Health, HealthStatus};
 pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_path};
 pub use self::progress::{Progress, Step, Stopped};
+pub use self::settings::{
+    EnabledSetting, ModuleSettings, SettingsSource, all_settings, is_enabled,
+};
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -87,26 +91,4 @@ pub trait Module: Send + Sync + 'static {
     async fn check_settings(&self, _old: &Settings, _new: &Settings) -> Vec<String> {
         Vec::new()
     }
-}
-
-/// Everything that can be changed of a module, first the one that turns it off.
-pub fn all_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
-    let enabled = module.enabled_setting().map(EnabledSetting::setting);
-    let settings = module
-        .settings()
-        .map_or(&[][..], |described| described.settings);
-    enabled
-        .into_iter()
-        .chain(settings.iter().copied())
-        .collect()
-}
-
-/// Whether a module is turned on, as this node knows it (MODULE-8). `None` if it can not be turned off.
-pub async fn is_enabled(module: &(impl Module + ?Sized)) -> Result<Option<bool>, BoxError> {
-    if module.enabled_setting().is_none() {
-        return Ok(None);
-    }
-    let source = module.settings_source();
-    let source = source.ok_or("the module does not know its settings")?;
-    Ok(Some(source.is_on().await?))
 }

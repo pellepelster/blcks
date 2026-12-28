@@ -33,13 +33,13 @@ const fn setting(name: &'static str, setting_type: SettingType) -> Setting {
     Setting::new(name, "Label", "Description", setting_type)
 }
 
-static ON: EnabledSetting = EnabledSetting::new("Label", "Description", false);
+static ON: Setting = setting("enabled", SettingType::Switch { default: false });
 static NAME: Setting = setting("name", text("ab", false));
 static KEY: Setting = setting("key", text("", true));
 static CHOICE: Setting = setting("choice", choice("a"));
 
 fn all() -> Vec<&'static Setting> {
-    vec![ON.setting(), &NAME, &KEY, &CHOICE]
+    vec![&ON, &NAME, &KEY, &CHOICE]
 }
 
 fn stored(values: Value) -> BTreeMap<SettingName, Value> {
@@ -61,18 +61,18 @@ fn change(values: &Settings, changes: Value) -> Result<Settings, Vec<String>> {
 #[test]
 fn module_6_values_can_be_changed() {
     let values = values(json!({}));
-    assert!(!values.is_on(&ON));
+    assert!(!values.switch(&ON));
     assert_eq!(values.text(&NAME), "ab");
     assert_eq!(values.text(&CHOICE), "a");
     let changes = json!({ "enabled": true, "name": " äöüßé ", "key": "k", "choice": "b" });
     let changed = change(&values, changes).unwrap();
-    assert!(changed.is_on(&ON));
+    assert!(changed.switch(&ON));
     assert_eq!(changed.text(&NAME), "äöüßé");
     assert_eq!(changed.text(&KEY), "k");
     assert_eq!(changed.text(&CHOICE), "b");
     // Everything else stays the same.
     let changed = change(&changed, json!({ "enabled": false, "key": "" })).unwrap();
-    assert!(!changed.is_on(&ON) && changed.text(&KEY).is_empty());
+    assert!(!changed.switch(&ON) && changed.text(&KEY).is_empty());
     assert_eq!(changed.text(&NAME), "äöüßé");
     // The default is not stored, because another version can have a different one.
     let new = json!({ "enabled": false, "key": "", "name": "a" });
@@ -122,7 +122,7 @@ fn values_of_other_versions_are_not_used() {
     let values = values(json!({ "new": 1, "name": "too long", "choice": "c", "enabled": 1 }));
     assert_eq!(values.text(&NAME), "ab");
     assert_eq!(values.text(&CHOICE), "a");
-    assert!(!values.is_on(&ON));
+    assert!(!values.switch(&ON));
     assert!(!values.public(&all()).contains_key("new"));
 }
 
@@ -151,32 +151,21 @@ fn naming_1_setting_names_are_valid() {
 }
 
 #[test]
-fn module_6_module_8_rejects_wrong_descriptions() {
-    static VALID: ModuleSettings = of(&[&NAME, &KEY, &CHOICE]);
-    VALID.check().unwrap();
-    static LONG: Setting = setting("a", text("123456", false));
-    static UNKNOWN: Setting = setting("a", choice("c"));
-    static SECRET: Setting = setting("a", text("a", true));
-    static OTHER: Setting = setting("enabled", SettingType::Switch { default: true });
-    static WRONG: [(&str, ModuleSettings); 5] = [
-        ("more than one", of(&[&NAME, &KEY, &NAME])),
-        ("default", of(&[&LONG])),
-        ("default", of(&[&UNKNOWN])),
-        ("secret", of(&[&SECRET])),
-        // MODULE-8
-        ("more than one setting enabled", of(&[&OTHER])),
-    ];
-    for (message, settings) in &WRONG {
-        let error = settings.check().unwrap_err().to_string();
+fn module_6_rejects_wrong_descriptions() {
+    for setting in all() {
+        setting.check().unwrap();
+    }
+    for (message, setting_type) in [
+        (
+            "default of the setting a is not valid",
+            text("123456", false),
+        ),
+        ("default of the setting a is not valid", choice("c")),
+        ("secret", text("a", true)),
+    ] {
+        let error = setting("a", setting_type).check().unwrap_err();
         assert!(error.contains(message), "{error}");
     }
     let name = |name| std::panic::catch_unwind(|| setting(name, choice("a"))).is_err();
     assert!(name("api_key") && name("") && !name("api-key"));
-}
-
-const fn of(settings: &'static [&'static Setting]) -> ModuleSettings {
-    ModuleSettings {
-        description: "",
-        settings,
-    }
 }

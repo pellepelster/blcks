@@ -1,16 +1,16 @@
-//! The values of the settings of a module.
+//! The values of settings.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use serde_json::{Map, Value};
 
-use crate::{EnabledSetting, Setting, SettingName};
+use crate::{Setting, SettingName};
 
 /// New values, `None` for the default.
 pub type SettingChanges = BTreeMap<SettingName, Option<Value>>;
 
-/// The values of all settings of a module, only the ones that are different from the default.
+/// The values of some settings, only the ones that are different from the default.
 #[derive(Clone, Default)]
 pub struct Settings(BTreeMap<SettingName, Value>);
 
@@ -36,11 +36,6 @@ impl Settings {
             };
         }
         changed
-    }
-
-    /// Whether the module is turned on (MODULE-8).
-    pub fn is_on(&self, enabled: &EnabledSetting) -> bool {
-        self.switch(enabled.setting())
     }
 
     /// Panics if the setting is not a switch.

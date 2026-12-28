@@ -54,7 +54,7 @@ impl Endpoints {
             let mut endpoints = Self::of_all_modules(&key);
             let can_be_off = module.enabled_setting().is_some();
             if can_be_off || module.settings().is_some() {
-                endpoints.add(Self::of_settings(module));
+                endpoints.add(Self::of_settings(cluster, module));
             }
             if can_be_off {
                 // Its sessions would still be accepted.
@@ -128,13 +128,17 @@ impl Endpoints {
         }
     }
 
-    fn of_settings(module: &Arc<dyn Module>) -> Self {
+    fn of_settings(cluster: &RaftClusterModule, module: &Arc<dyn Module>) -> Self {
         use Permission::{SettingsRead, SettingsWrite};
         use settings::{describe_read, describe_write};
         const PATH: &str = "/settings";
-        let (first, second) = (module.clone(), module.clone());
-        let read = move |State(api)| settings::read(api, first);
-        let write = move |State(api), Json(changes)| settings::write(api, second, changes);
+        let (module_type, id) = (module.module_type(), module.id());
+        let store = cluster.settings_of(module_type, id, module.enabled_setting());
+        let store = Arc::new(store);
+        let first = (store.clone(), module.clone());
+        let second = (store, module.clone());
+        let read = move || settings::read(first.0, first.1);
+        let write = move |Json(changes)| settings::write(second.0, second.1, changes);
         Self {
             protected: vec![
                 Endpoint::new(Method::GET, PATH, SettingsRead, read, describe_read),

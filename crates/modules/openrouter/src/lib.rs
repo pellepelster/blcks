@@ -11,9 +11,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
-use blcks_settings::{
-    EnabledSetting, ModuleSettings, Setting, SettingType, Settings, SettingsSource,
-};
+use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
@@ -244,14 +243,14 @@ impl Module for OpenRouterModule {
 
     /// Asks OpenRouter whether it accepts a new key. Nothing is sent while it is turned off.
     async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
-        if !new.is_on(&ENABLED) {
+        if !ENABLED.is_on(new) {
             return Vec::new();
         }
         let key = new.text(&API_KEY);
         if key.is_empty() {
             return vec!["API key: it is needed to use OpenRouter.".to_string()];
         }
-        if old.is_on(&ENABLED) && old.text(&API_KEY) == key {
+        if ENABLED.is_on(old) && old.text(&API_KEY) == key {
             return Vec::new();
         }
         match self.client.check_key(&key).await {

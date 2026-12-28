@@ -6,9 +6,9 @@ use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use blcks_module::{Module, all_settings, module_key, module_path};
-use blcks_module_cluster::SaveError;
-use blcks_settings::{EnabledSetting, Setting, Settings, accept};
+use blcks_module::{EnabledSetting, Module, all_settings, module_key, module_path};
+use blcks_module_cluster::{ModuleSettingsStore, SaveError};
+use blcks_settings::{Setting, Settings, accept};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -91,10 +91,10 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
 
 /// Reads the data of this node, which can lag behind the leader.
 pub(super) async fn read(
-    api: Arc<ApiState>,
+    store: Arc<ModuleSettingsStore>,
     module: Arc<dyn Module>,
 ) -> Result<Json<SettingsAnswer>, ApiError> {
-    let settings = load(&api, &*module).await?;
+    let settings = load(&store).await?;
     Ok(Json(SettingsAnswer::new(&*module, &settings)))
 }
 
@@ -105,24 +105,20 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
 }
 
 pub(super) async fn write(
-    api: Arc<ApiState>,
+    store: Arc<ModuleSettingsStore>,
     module: Arc<dyn Module>,
     changes: Changes,
 ) -> Result<Json<SettingsAnswer>, ApiError> {
     let invalid = |problems: Vec<String>| (StatusCode::UNPROCESSABLE_ENTITY, problems.join("\n"));
     let changes = accept(&all_settings(&*module), &changes.values);
     let changes = changes.map_err(invalid)?;
-    let old = load(&api, &*module).await?;
+    let old = load(&store).await?;
     let new = old.with(&changes);
     let problems = module.check_settings(&old, &new).await;
     if !problems.is_empty() {
         return Err(invalid(problems));
     }
-    let (module_type, id) = (module.module_type(), module.id());
-    let enabled = module.enabled_setting();
-    let saved = (api.settings)
-        .set_settings(module_type, id, enabled, &changes)
-        .await;
+    let saved = store.set(&changes).await;
     saved.map_err(not_saved)?;
     // This node possibly does not know the change yet.
     Ok(Json(SettingsAnswer::new(&*module, &new)))
@@ -161,9 +157,8 @@ pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOper
     )
 }
 
-async fn load(api: &ApiState, module: &dyn Module) -> Result<Settings, ApiError> {
-    let (module_type, id) = (module.module_type(), module.id());
-    let settings = api.settings.get_settings(module_type, id).await;
+async fn load(store: &ModuleSettingsStore) -> Result<Settings, ApiError> {
+    let settings = store.get().await;
     settings.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
 }
 

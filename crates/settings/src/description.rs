@@ -1,47 +1,10 @@
 //! What settings there are, and which values they can have.
 
-use std::collections::BTreeSet;
-
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::{BoxError, SettingChanges, SettingName};
-
-/// The settings of a module, without the one that turns it off. Usually a `static`, so that the module can
-/// use its settings to read their values.
-#[derive(Debug)]
-pub struct ModuleSettings {
-    /// Shown above the settings.
-    pub description: &'static str,
-    /// In the order in which they are shown.
-    pub settings: &'static [&'static Setting],
-}
-
-impl ModuleSettings {
-    /// Fails if the description contradicts itself.
-    pub fn check(&self) -> Result<(), BoxError> {
-        // Only the one that turns off the module has this name (MODULE-8).
-        let enabled = EnabledSetting::NAME;
-        let mut names = BTreeSet::from([&enabled]);
-        for setting in self.settings {
-            let name = &setting.name;
-            if !names.insert(name) {
-                return Err(format!("there is more than one setting {name}").into());
-            }
-            let default = setting.default();
-            if setting.accept(&default).ok() != Some(default) {
-                return Err(format!("the default of the setting {name} is not valid").into());
-            }
-            if setting.is_secret() && setting.default() != "" {
-                return Err(
-                    format!("the default of the secret setting {name} is not empty").into(),
-                );
-            }
-        }
-        Ok(())
-    }
-}
+use crate::{SettingChanges, SettingName};
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Setting {
@@ -100,6 +63,24 @@ impl Setting {
         matches!(self.setting_type, SettingType::Text { secret: true, .. })
     }
 
+    pub fn name(&self) -> &SettingName {
+        &self.name
+    }
+
+    /// Fails if the description contradicts itself.
+    pub fn check(&self) -> Result<(), String> {
+        let (name, default) = (&self.name, self.default());
+        if self.accept(&default).ok().as_ref() != Some(&default) {
+            return Err(format!("the default of the setting {name} is not valid"));
+        }
+        if self.is_secret() && default != "" {
+            return Err(format!(
+                "the default of the secret setting {name} is not empty"
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn default(&self) -> Value {
         match self.setting_type {
             SettingType::Switch { default } => default.into(),
@@ -130,25 +111,6 @@ impl Setting {
             }
             _ => Err("it has to be a text".to_string()),
         }
-    }
-}
-
-/// Turns the whole module on or off (MODULE-8).
-#[derive(Debug, Serialize, JsonSchema)]
-#[serde(transparent)]
-pub struct EnabledSetting(Setting);
-
-impl EnabledSetting {
-    /// The same for all modules. It is an individual setting (SETTINGS-1).
-    pub const NAME: SettingName = SettingName::new("enabled");
-
-    pub const fn new(label: &'static str, description: &'static str, default: bool) -> Self {
-        let setting_type = SettingType::Switch { default };
-        Self(Setting::new("enabled", label, description, setting_type))
-    }
-
-    pub fn setting(&self) -> &Setting {
-        &self.0
     }
 }
 

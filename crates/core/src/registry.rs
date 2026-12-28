@@ -225,9 +225,8 @@ mod tests {
 
     use async_trait::async_trait;
     use blcks_module::Progress;
-    use blcks_settings::{
-        EnabledSetting, ModuleSettings, Setting, SettingType, Settings, SettingsSource,
-    };
+    use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+    use blcks_settings::{Setting, SettingType, Settings};
     use schemars::{Schema, SchemaGenerator};
     use tokio::time::timeout;
 

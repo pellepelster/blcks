@@ -24,7 +24,7 @@ use axum::middleware;
 use blcks_authentication::Authenticator;
 use blcks_core::NodeHealth;
 use blcks_module::{BoxError, Module};
-use blcks_module_cluster::{RaftClusterModule, SettingsStore};
+use blcks_module_cluster::RaftClusterModule;
 use blcks_raft::{KeyValueStore, Node};
 use tokio::net::TcpListener;
 
@@ -42,7 +42,6 @@ pub struct Api {
 struct ApiState {
     node: Arc<Node>,
     key_value: KeyValueStore,
-    settings: SettingsStore,
     /// Only of modules that have settings.
     described_settings: Vec<DescribedSettings>,
     health: NodeHealth,
@@ -71,7 +70,6 @@ impl Api {
             endpoints,
             state: Arc::new(ApiState {
                 key_value: KeyValueStore::new(cluster.node.clone()),
-                settings: cluster.settings(),
                 described_settings: endpoints::describe_settings(modules),
                 node: cluster.node.clone(),
                 health,
