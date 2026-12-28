@@ -3,9 +3,9 @@
 What the modules of a node have in common. The rules of this document have the prefix `MODULE`.
 
 - `MODULE-1` **Each module has a type.** The type says what kind of module it is, e.g. `cluster`. Different kinds of
-  modules never have the same type. A type has the form of an id (`SYSTEM-1`).
+  modules never have the same type. A type has the form of an id (`NAMING-1`).
 - `MODULE-2` **Each module has a unique id.** No two modules of the same type on a node have the same id. The id is
-  `default`, unless the module sets a different one. An id has the form of `SYSTEM-1`. In all rules, "module" means one
+  `default`, unless the module sets a different one. An id has the form of `NAMING-1`. In all rules, "module" means one
   module instance.
 - `MODULE-3` **The type and id never change.** They stay the same when the module gets a new display name, because the
   stored data of the module is found by them (`MODULE-4`). The type of a deleted kind of module is never used again.
@@ -25,11 +25,11 @@ What the modules of a node have in common. The rules of this document have the p
   part of a path that belongs to no module, e.g. `health`. Thus each path belongs to only one module.
 - `MODULE-11` **A module can have a group.** Modules that do the same task in different ways have the same group, e.g.
   `login`. The API paths of such a module start with `/v1/<group>/<type>/`, e.g. `/v1/login/admin-token/begin`. A group
-  has the form of an id (`SYSTEM-1`). It is never equal to a type, or to the first part of a path that belongs to no
+  has the form of an id (`NAMING-1`). It is never equal to a type, or to the first part of a path that belongs to no
   module. A group changes only the API paths, not the directory of the module (`MODULE-4`).
 - `MODULE-12` **A module describes its settings.** A setting is a value that an administrator can change while the node
   runs, e.g. an API key. The module describes the name, the type, the default and the limits of each setting. The name
-  has the form of an id (`SYSTEM-1`). The cluster module stores the values, thus they are the same on all nodes. A
+  has the form of an id (`NAMING-1`). The cluster module stores the values, thus they are the same on all nodes. A
   module gets only its own settings. The API paths are `/v1/settings` for the descriptions and the path of the module
   (`MODULE-10`, `MODULE-11`) with `/settings` for the values. A secret value is never shown or logged.
 - `MODULE-13` **Each module has a navigation entry.** The navigation of the console shows one entry for each module,

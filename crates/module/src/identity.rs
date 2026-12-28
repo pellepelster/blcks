@@ -107,12 +107,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn module_1_module_2_module_11_system_1_allow_only_valid_names() {
-        for name in ["a", "cluster", "node-object-data", "s3"] {
+    fn module_1_module_2_module_11_naming_1_allow_only_valid_names() {
+        let name = |length| &*"a".repeat(length).leak();
+        for name in ["a", "cluster", "node-object-data", "s3", "a--b", name(63)] {
             assert_eq!(ModuleType::new(name).to_string(), name);
             assert_eq!(ModuleId::new(name).as_str(), name);
         }
-        for name in ["", "3s", "-a", "Cluster", "a_b", "a/b", "..", "a.b", "ä"] {
+        let wrong = [
+            "", "3s", "-a", "a-", "-", "Cluster", "a_b", "a/b", "..", "a.b", "ä",
+        ];
+        for name in wrong.into_iter().chain([name(64)]) {
             assert!(catch_unwind(|| ModuleType::new(name)).is_err(), "{name}");
             assert!(catch_unwind(|| ModuleId::new(name)).is_err(), "{name}");
             assert!(catch_unwind(|| ModuleGroup::new(name)).is_err(), "{name}");

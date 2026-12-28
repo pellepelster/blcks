@@ -25,13 +25,18 @@ pub trait SettingsSource: Send + Sync + 'static {
     async fn values(&self) -> Result<Option<SettingValues>, BoxError>;
 }
 
-/// Panics if the name does not have the form that all IDs have (SYSTEM-1), so it does not compile if it is
-/// used for a constant.
+/// Panics if the name is not a valid domain label, as all IDs are (NAMING-1), so it does not compile if it
+/// is used for a constant.
 pub const fn check_id(name: &str) {
     let bytes = name.as_bytes();
     assert!(
         !bytes.is_empty() && bytes[0].is_ascii_lowercase(),
         "the name needs to start with a letter from a to z"
+    );
+    assert!(bytes.len() <= 63, "the name can have at most 63 characters");
+    assert!(
+        bytes[bytes.len() - 1] != b'-',
+        "the name can not end with -"
     );
     let mut index = 0;
     while index < bytes.len() {

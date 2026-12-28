@@ -58,7 +58,7 @@ pub struct Choice {
 }
 
 impl Setting {
-    /// Panics if the name does not have the form of an ID (SYSTEM-1), so it does not compile if it is used
+    /// Panics if the name does not have the form of an ID (NAMING-1), so it does not compile if it is used
     /// for a constant.
     pub const fn new(
         name: &'static str,
