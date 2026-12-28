@@ -30,9 +30,9 @@ pub enum WriteError {
 
 impl Node {
     /// Applies a change on all nodes, returns once a majority has stored it.
-    pub(crate) async fn write(&self, change: Payload) -> Result<(), WriteError> {
+    pub(crate) async fn write(&self, data: Payload) -> Result<(), WriteError> {
         let write = async {
-            let leader = match self.raft.client_write(change.clone()).await {
+            let leader = match self.raft.client_write(data.clone()).await {
                 Ok(response) => return written(response.data),
                 Err(RaftError::APIError(ClientWriteError::ForwardToLeader(forward))) => {
                     forward.leader_id
@@ -42,7 +42,7 @@ impl Node {
             let leader = leader
                 .and_then(|id| self.peers.get(id))
                 .ok_or(WriteError::NoLeader)?;
-            match leader.request(Request::Write(change)).await {
+            match leader.request(Request::Write(data)).await {
                 Ok(Response::Written) => Ok(()),
                 Ok(Response::Changed) => Err(WriteError::Changed),
                 Ok(Response::NoLeader) => Err(WriteError::NoLeader),

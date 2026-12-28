@@ -24,7 +24,7 @@ impl KeyValueStore {
 
     /// Returns once a majority has stored it.
     pub async fn set(&self, key: String, value: String) -> Result<(), WriteError> {
-        self.change(&Command::Set { key, value }).await
+        self.write(&Command::Set { key, value }).await
     }
 
     /// Sets the value only if nobody has changed it since it was read as `expected`. Otherwise, this fails
@@ -40,15 +40,15 @@ impl KeyValueStore {
             expected,
             value,
         };
-        self.change(&command).await
+        self.write(&command).await
     }
 
     /// Returns once a majority has stored it. The key does not have to exist.
     pub async fn delete(&self, key: String) -> Result<(), WriteError> {
-        self.change(&Command::Delete { key }).await
+        self.write(&Command::Delete { key }).await
     }
 
-    async fn change(&self, command: &Command) -> Result<(), WriteError> {
+    async fn write(&self, command: &Command) -> Result<(), WriteError> {
         let change =
             Payload::new(command).map_err(|error| WriteError::Failed(error.to_string()))?;
         self.0.write(change).await
