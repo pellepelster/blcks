@@ -298,7 +298,7 @@ mod tests {
         tokio::join!(ends(&controller), stop);
     }
 
-    /// Has to be extended for each new module. The types never change (MODULE-3).
+    /// Has to be extended for each new module. The types never change (MODULE-1).
     #[tokio::test]
     async fn module_1_all_modules_of_a_node_have_their_own_type() {
         let directory = TempDir::new().unwrap();

@@ -32,7 +32,7 @@ pub(crate) struct Endpoints {
 }
 
 impl Endpoints {
-    /// Fails if a path could belong to different modules, or to none (MODULE-10, MODULE-11).
+    /// Fails if a path could belong to different modules, or to none (MODULE-10).
     pub(crate) fn new(
         cluster: &RaftClusterModule,
         modules: &[Arc<dyn Module>],

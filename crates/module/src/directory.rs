@@ -33,7 +33,7 @@ impl ControllerDataDirectory {
     }
 
     /// The name has the same form as the ID of a module. Panics if it has not, because it could lead to
-    /// another directory (MODULE-5).
+    /// another directory (MODULE-4).
     pub fn database(&self, module_type: ModuleType, id: ModuleId, name: &str) -> PathBuf {
         check_id(name);
         self.module(module_type, id).join(format!("{name}.db"))

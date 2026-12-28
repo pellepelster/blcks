@@ -111,7 +111,7 @@ mod tests {
     }
 
     #[test]
-    fn module_5_counts_files_without_opening_them() {
+    fn module_4_counts_files_without_opening_them() {
         let root = TempDir::new().unwrap();
         let outside = root.path().join("outside");
         fs::write(&outside, "x").unwrap();

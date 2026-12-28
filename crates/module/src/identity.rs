@@ -7,7 +7,7 @@ use blcks_settings::check_id;
 use crate::Module;
 
 /// The kind of a module, never the same for different kinds (MODULE-1). The stored data of a module is
-/// found by it, so it must never change (MODULE-3).
+/// found by it, so it must never change (MODULE-1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ModuleType(&'static str);
 
@@ -23,7 +23,7 @@ impl ModuleType {
     }
 }
 
-/// Different for all modules of the same type on a node (MODULE-2), and never changes (MODULE-3).
+/// Different for all modules of the same type on a node, and never changes (MODULE-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ModuleId(&'static str);
 
@@ -42,7 +42,7 @@ impl ModuleId {
     }
 }
 
-/// What modules have in common that do the same task in different ways (MODULE-11).
+/// What modules have in common that do the same task in different ways (MODULE-10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ModuleGroup(&'static str);
 
@@ -54,7 +54,7 @@ impl ModuleGroup {
     }
 }
 
-/// What the API paths of a module start with (MODULE-10, MODULE-11), e.g. `cluster` or
+/// What the API paths of a module start with (MODULE-10), e.g. `cluster` or
 /// `login/admin-token/second`.
 pub fn module_path(module: &(impl Module + ?Sized)) -> String {
     let mut path = module.module_type().to_string();
@@ -107,7 +107,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn module_1_module_2_module_11_naming_1_allow_only_valid_names() {
+    fn module_1_module_2_module_10_naming_1_allow_only_valid_names() {
         let name = |length| &*"a".repeat(length).leak();
         for name in ["a", "cluster", "node-object-data", "s3", "a--b", name(63)] {
             assert_eq!(ModuleType::new(name).to_string(), name);

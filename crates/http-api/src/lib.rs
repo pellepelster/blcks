@@ -56,7 +56,7 @@ impl Api {
     }
 
     /// Has endpoints for all `modules`, which include the one of the cluster and those to log in. Fails
-    /// if the name of a module can not be used in a path (MODULE-10, MODULE-11).
+    /// if the name of a module can not be used in a path (MODULE-10).
     pub fn new(
         cluster: &RaftClusterModule,
         modules: &[Arc<dyn Module>],

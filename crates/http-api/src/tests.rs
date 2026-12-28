@@ -369,7 +369,7 @@ const SECOND: TestModule = TestModule {
 };
 
 #[tokio::test]
-async fn module_10_module_11_all_paths_name_their_module() {
+async fn module_10_all_paths_name_their_module() {
     let directory = TempDir::new().unwrap();
     let other = TestModule {
         module_type: "other",
@@ -431,7 +431,7 @@ async fn module_10_module_11_all_paths_name_their_module() {
 }
 
 #[tokio::test]
-async fn module_10_module_11_module_14_rejects_modules_that_the_api_can_not_offer() {
+async fn module_10_module_14_rejects_modules_that_the_api_can_not_offer() {
     let plain = TestModule {
         group: None,
         ..TEST

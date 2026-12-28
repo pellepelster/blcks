@@ -51,7 +51,7 @@ impl NodeDataModule {
         })
     }
 
-    /// Includes the files of other modules, but never opens them (MODULE-5).
+    /// Includes the files of other modules, but never opens them (MODULE-4).
     async fn count(&self) {
         let directory = self.directory.clone();
         let usage = run_blocking(move || Ok(directory.usage()?)).await;

@@ -11,7 +11,7 @@ use zeroize::Zeroizing;
 use crate::principal::Principal;
 use crate::token::Token;
 
-/// The group of all authentication modules (MODULE-11).
+/// The group of all authentication modules (MODULE-10).
 pub const LOGIN: ModuleGroup = ModuleGroup::new("login");
 
 /// Authenticates users in one way. It lets them log in and creates their tokens, and it knows who a token

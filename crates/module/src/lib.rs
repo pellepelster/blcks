@@ -28,16 +28,16 @@ pub type BoxError = Box<dyn Error + Send + Sync>;
 /// A part of a node. The program ends as soon as one of them does.
 #[async_trait]
 pub trait Module: Send + Sync + 'static {
-    /// Never the same for different kinds of modules (MODULE-1), and never changes (MODULE-3).
+    /// Never the same for different kinds of modules, and never changes (MODULE-1).
     fn module_type(&self) -> ModuleType;
 
-    /// Different for each module of the same type (MODULE-2), and never changes (MODULE-3). Only has to
+    /// Different for each module of the same type, and never changes (MODULE-2). Only has to
     /// be implemented if a node can have more than one of them.
     fn id(&self) -> ModuleId {
         ModuleId::DEFAULT
     }
 
-    /// Comes before the type in the paths of the API (MODULE-11).
+    /// Comes before the type in the paths of the API (MODULE-10).
     fn group(&self) -> Option<ModuleGroup> {
         None
     }

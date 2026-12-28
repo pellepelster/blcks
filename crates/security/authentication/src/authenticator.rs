@@ -50,7 +50,7 @@ pub struct Authenticator(Vec<Login>);
 impl Authenticator {
     /// The modules are offered in this order. Without one, nothing is accepted. The registry already
     /// checks that their keys are different (MODULE-2). Fails if one has not the group
-    /// [`LOGIN`] (MODULE-11).
+    /// [`LOGIN`] (MODULE-10).
     pub fn new(modules: Vec<Arc<dyn AuthenticationModule>>) -> Result<Self, BoxError> {
         if let Some(module) = modules.iter().find(|module| module.group() != Some(LOGIN)) {
             let key = module_key(&**module);
@@ -276,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn module_11_all_logins_have_the_same_group() {
+    fn module_10_all_logins_have_the_same_group() {
         let modules: Vec<Arc<dyn AuthenticationModule>> =
             vec![Arc::new(TestModule("a")), Arc::new(TestModule("no-group"))];
         let error = Authenticator::new(modules).err().unwrap().to_string();
