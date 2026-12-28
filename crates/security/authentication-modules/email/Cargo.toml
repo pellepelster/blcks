@@ -1,0 +1,25 @@
+[package]
+name = "blcks-module-authentication-email"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+blcks-authentication.workspace = true
+blcks-encryption.workspace = true
+blcks-module.workspace = true
+# Sends the codes
+lettre = { version = "0.11.26", default-features = false, features = ["builder", "ring", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
+schemars.workspace = true
+serde.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+zeroize.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }
+
+[lints]
+workspace = true

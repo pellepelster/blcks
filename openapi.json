@@ -82,6 +82,44 @@
         ]
       }
     },
+    "/v1/login/email/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.email"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.email"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/node-data/health": {
       "get": {
         "summary": "The health of the module on this node",
@@ -542,6 +580,105 @@
           }
         }
       }
+    },
+    "/v1/login/email/begin": {
+      "post": {
+        "summary": "What is needed to log in",
+        "responses": {
+          "200": {
+            "description": "What has to be done to log in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginStep"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This login is not available right now."
+          }
+        }
+      }
+    },
+    "/v1/login/email/complete": {
+      "post": {
+        "summary": "Logs in with the values of all fields, by their names",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The token, or the next step if something is still needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The content is no JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The answer is wrong or incomplete."
+          },
+          "413": {
+            "description": "The content is too large.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The type of the content is not JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The JSON does not contain texts by their names.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many logins failed. The header `Retry-After` has the seconds to wait."
+          },
+          "503": {
+            "description": "This login is not available right now."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -651,6 +788,22 @@
             "type": "string",
             "const": "incoming"
           }
+        ]
+      },
+      "EmailDetails": {
+        "description": "Null if no mail was sent yet, or if the last one could be sent.",
+        "type": "object",
+        "properties": {
+          "error": {
+            "description": "Why the last mail could not be sent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "error"
         ]
       },
       "HealthStatus": {
@@ -847,6 +1000,33 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/NetworkHealth"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "details"
+        ]
+      },
+      "ModuleHealth.email": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailDetails"
               },
               {
                 "description": "Why the module did not tell its health.",
@@ -1116,6 +1296,9 @@
               },
               "cluster": {
                 "$ref": "#/components/schemas/ModuleHealth.cluster"
+              },
+              "email": {
+                "$ref": "#/components/schemas/ModuleHealth.email"
               },
               "node-data": {
                 "$ref": "#/components/schemas/ModuleHealth.node-data"

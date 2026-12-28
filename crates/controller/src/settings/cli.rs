@@ -6,13 +6,16 @@ use std::path::PathBuf;
 use blcks_authentication::is_jwt;
 use blcks_encryption::Secret;
 use blcks_http_api::Api;
+use blcks_module_authentication_email::{
+    EmailAuthenticationModule, Encryption, InvalidSetting, SmtpOptions,
+};
 use blcks_raft::{PeerAddress, parse_node_id};
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
 use zeroize::Zeroizing;
 
 use super::ClusterOptions;
-use super::config::{Config, ConfigError, ConfigFile};
+use super::config::{Config, ConfigError, ConfigFile, EmailLogin, SmtpEncryption};
 use crate::controller::ControllerOptions;
 use crate::process::protect_memory;
 
@@ -119,6 +122,29 @@ fn parse_admin_token(value: Option<Zeroizing<String>>, cluster_secret: &Secret) 
     token
 }
 
+/// The errors do not contain the values.
+fn parse_email_login(login: EmailLogin) -> EmailAuthenticationModule {
+    let EmailLogin { addresses, smtp } = login;
+    let options = SmtpOptions {
+        host: smtp.host,
+        port: smtp.port,
+        encryption: match smtp.encryption {
+            SmtpEncryption::StartTls => Encryption::StartTls,
+            SmtpEncryption::Tls => Encryption::Tls,
+            SmtpEncryption::None => Encryption::None,
+        },
+        username: smtp.username,
+        password: smtp.password,
+        from: smtp.from,
+    };
+    let module = EmailAuthenticationModule::new(&addresses, options);
+    module.unwrap_or_else(|InvalidSetting(setting, problem)| {
+        invalid(format!(
+            "`{setting}` of `email_login` in the config file: {problem}"
+        ))
+    })
+}
+
 /// A setting of the config file. The error does not contain the value.
 fn parse_setting<T>(
     setting: &str,
@@ -162,7 +188,7 @@ fn default_advertised_address(listen: SocketAddr) -> Option<PeerAddress> {
 }
 
 pub(crate) enum Command {
-    Run(ControllerOptions),
+    Run(Box<ControllerOptions>),
     RotateSecret {
         controller_data_dir: PathBuf,
         cluster_secret: Secret,
@@ -206,7 +232,7 @@ pub(crate) fn parse() -> Command {
                 new_cluster_secret,
             }
         }
-        None => Command::Run(parse_options(args, config, controller_data_dir)),
+        None => Command::Run(Box::new(parse_options(args, config, controller_data_dir))),
     }
 }
 
@@ -287,6 +313,7 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
         },
         api,
         ui,
+        email_login: config.email_login.map(parse_email_login),
         dummy_user: true,
     }
 }

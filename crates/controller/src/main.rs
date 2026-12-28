@@ -24,7 +24,7 @@ use crate::settings::cli::{self, Command};
 #[tokio::main]
 async fn main() -> Result<(), BoxError> {
     match cli::parse() {
-        Command::Run(options) => run(options).await,
+        Command::Run(options) => run(*options).await,
         Command::RotateSecret {
             controller_data_dir,
             cluster_secret,

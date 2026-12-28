@@ -14,6 +14,7 @@ use blcks_http_api::Api;
 use blcks_module::{BoxError, ControllerDataDirectory};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
+use blcks_module_authentication_email::EmailAuthenticationModule;
 use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_node_data::NodeDataModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
@@ -31,6 +32,8 @@ pub(crate) struct ControllerOptions {
     /// Address of the HTTP API, and the token that gives access to it
     pub(crate) api: Option<(SocketAddr, Secret)>,
     pub(crate) ui: bool,
+    /// Only used with an API.
+    pub(crate) email_login: Option<EmailAuthenticationModule>,
     /// Accepts credentials that everybody knows. Never possible in a release build.
     pub(crate) dummy_user: bool,
 }
@@ -73,6 +76,7 @@ impl Controller {
             cluster,
             api,
             ui,
+            email_login,
             dummy_user,
         } = options.ok_or("it was already started")?;
         let ClusterOptions {
@@ -144,6 +148,9 @@ impl Controller {
             api_listener = Some(listener);
             let login = AdminTokenAuthenticationModule::new(admin_token);
             logins.push(registry.start(login, self.stopped()).await?);
+            if let Some(login) = email_login {
+                logins.push(registry.start(login, self.stopped()).await?);
+            }
             // Everybody knows its credentials, so it must never be part of a release.
             if cfg!(debug_assertions) && dummy_user {
                 println!("this is a debug build, which accepts the credentials of the dummy user");
@@ -232,6 +239,7 @@ mod tests {
     use tokio::time::{sleep, timeout};
 
     use super::*;
+    use blcks_module_authentication_email::{Encryption, SmtpOptions};
 
     fn options(directory: &TempDir, bootstrap: bool) -> ControllerOptions {
         ControllerOptions {
@@ -246,6 +254,7 @@ mod tests {
             },
             api: None,
             ui: false,
+            email_login: None,
             dummy_user: false,
         }
     }
@@ -287,14 +296,27 @@ mod tests {
         let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
         options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
         options.dummy_user = true;
+        options.email_login = Some(email_login());
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let health = controller.registry.lock().await.health();
-        let mut expected = vec!["admin-token", "cluster", "node-data"];
+        let mut expected = vec!["admin-token", "cluster", "email", "node-data"];
         if cfg!(debug_assertions) {
             expected.insert(2, "dummy-user");
         }
         assert!(health.check().await.modules.into_keys().eq(expected));
+    }
+
+    fn email_login() -> EmailAuthenticationModule {
+        let smtp = SmtpOptions {
+            host: "localhost".to_string(),
+            port: None,
+            encryption: Encryption::None,
+            username: None,
+            password: None,
+            from: "blcks@example.org".to_string(),
+        };
+        EmailAuthenticationModule::new(&["admin@example.org".to_string()], smtp).unwrap()
     }
 
     /// `mise run openapi` writes the file again.
@@ -304,6 +326,7 @@ mod tests {
         let mut options = options(&directory, true);
         let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
         options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
+        options.email_login = Some(email_login());
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let current = controller.openapi.get().unwrap();

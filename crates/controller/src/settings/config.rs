@@ -31,6 +31,36 @@ pub(crate) struct Config {
     pub(crate) api: Option<String>,
     #[serde(default)]
     pub(crate) ui: bool,
+    pub(crate) email_login: Option<EmailLogin>,
+}
+
+/// Who can log in with a code that is sent by email, and how to send it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EmailLogin {
+    pub(crate) addresses: Vec<String>,
+    pub(crate) smtp: Smtp,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Smtp {
+    pub(crate) host: String,
+    pub(crate) port: Option<u16>,
+    #[serde(default)]
+    pub(crate) encryption: SmtpEncryption,
+    pub(crate) username: Option<String>,
+    pub(crate) password: Option<Zeroizing<String>>,
+    pub(crate) from: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum SmtpEncryption {
+    #[default]
+    StartTls,
+    Tls,
+    None,
 }
 
 /// The messages never contain anything from the file.
@@ -174,7 +204,16 @@ mod tests {
             cluster_advertise_address: node1:8080
             cluster_peers: [node2:8080, node3:8080]
             api: 127.0.0.1:9090
-            ui: true";
+            ui: true
+            email_login:
+              addresses: [admin@example.org]
+              smtp:
+                host: mail.example.org
+                port: 465
+                encryption: tls
+                username: user
+                password: 1e10
+                from: blcks@example.org";
         let path = write(&directory, content.as_bytes(), 0o600);
         let config = ConfigFile::open(&path).unwrap().read().unwrap();
         // Not changed, even if they look like numbers.
@@ -188,6 +227,28 @@ mod tests {
         assert_eq!(config.cluster_peers, ["node2:8080", "node3:8080"]);
         assert_eq!(config.api.unwrap(), "127.0.0.1:9090");
         assert!(config.ui);
+        let email = config.email_login.unwrap();
+        assert_eq!(email.addresses, ["admin@example.org"]);
+        assert_eq!(email.smtp.host, "mail.example.org");
+        assert_eq!(email.smtp.port, Some(465));
+        assert_eq!(email.smtp.encryption, SmtpEncryption::Tls);
+        assert_eq!(email.smtp.username.unwrap(), "user");
+        assert_eq!(email.smtp.password.unwrap().as_str(), "1e10");
+        assert_eq!(email.smtp.from, "blcks@example.org");
+
+        let smtp = "{ host: a, from: b, encryption: ENCRYPTION }";
+        for (value, expected) in [
+            ("starttls", SmtpEncryption::StartTls),
+            ("none", SmtpEncryption::None),
+        ] {
+            let smtp = smtp.replace("ENCRYPTION", value);
+            let config = parse(&format!("email_login: {{ addresses: [a], smtp: {smtp} }}"));
+            let email = config.ok().unwrap().email_login.unwrap();
+            assert_eq!(email.smtp.encryption, expected);
+        }
+        let without = "email_login: { addresses: [a], smtp: { host: a, from: b } }";
+        let email = parse(without).ok().unwrap().email_login.unwrap();
+        assert_eq!(email.smtp.encryption, SmtpEncryption::StartTls);
 
         let config = parse("cluster_secret: a").ok().unwrap();
         assert!(config.cluster_peers.is_empty() && !config.ui && config.cluster_listen.is_none());
@@ -207,6 +268,10 @@ mod tests {
             (format!("ui: {SECRET}"), "wrong type"),
             (format!("cluster_peers: {SECRET}"), "wrong type"),
             (format!("{SECRET}: x"), "unknown setting"),
+            (
+                format!("email_login: {{ addresses: [], {SECRET}: x }}"),
+                "unknown setting",
+            ),
             (format!("cluster_secret: {SECRET}: x"), "invalid"),
             (
                 format!("cluster_secret: {SECRET}\ncluster_secret: {SECRET}"),
