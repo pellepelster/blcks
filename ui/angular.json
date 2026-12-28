@@ -7,6 +7,12 @@
   },
   "newProjectRoot": "projects",
   "projects": {
+    "settings": {
+      "projectType": "library",
+      "root": "projects/settings",
+      "sourceRoot": "projects/settings/src",
+      "prefix": "blcks"
+    },
     "blcks-ui": {
       "projectType": "application",
       "root": "",
@@ -113,7 +119,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "buildTarget": "blcks-ui:build:development"
+            "buildTarget": "blcks-ui:build:development",
+            "include": ["**/*.spec.ts", "../projects/**/*.spec.ts"]
           }
         }
       }

@@ -27,3 +27,8 @@ What the modules of a node have in common. The rules of this document have the p
   `login`. The API paths of such a module start with `/v1/<group>/<type>/`, e.g. `/v1/login/admin-token/begin`. A group
   has the form of an id (`SYSTEM-1`). It is never equal to a type, or to the first part of a path that belongs to no
   module. A group changes only the API paths, not the directory of the module (`MODULE-4`).
+- `MODULE-12` **A module describes its settings.** A setting is a value that an administrator can change while the node
+  runs, e.g. an API key. The module describes the name, the type, the default and the limits of each setting. The name
+  has the form of an id (`SYSTEM-1`). The cluster module stores the values, thus they are the same on all nodes. A
+  module gets only its own settings. The API paths are `/v1/settings` for the descriptions and the path of the module
+  (`MODULE-10`, `MODULE-11`) with `/settings` for the values. A secret value is never shown or logged.

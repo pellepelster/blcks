@@ -2,7 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::identity::check_name;
+use blcks_settings::check_id;
+
 use crate::{ModuleId, ModuleType};
 
 /// The data directory of a node (DATA-1). Only builds paths, and never uses the disk.
@@ -34,7 +35,7 @@ impl ControllerDataDirectory {
     /// The name has the same form as the ID of a module. Panics if it has not, because it could lead to
     /// another directory (MODULE-5).
     pub fn database(&self, module_type: ModuleType, id: ModuleId, name: &str) -> PathBuf {
-        check_name(name);
+        check_id(name);
         self.module(module_type, id).join(format!("{name}.db"))
     }
 

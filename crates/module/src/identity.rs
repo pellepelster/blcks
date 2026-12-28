@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use blcks_settings::check_id;
+
 use crate::Module;
 
 /// The kind of a module, never the same for different kinds (MODULE-1). The stored data of a module is
@@ -12,7 +14,7 @@ pub struct ModuleType(&'static str);
 impl ModuleType {
     /// Panics if the type is not valid, so it does not compile if it is used for a constant.
     pub const fn new(module_type: &'static str) -> Self {
-        check_name(module_type);
+        check_id(module_type);
         Self(module_type)
     }
 
@@ -31,7 +33,7 @@ impl ModuleId {
 
     /// Panics if the ID is not valid, so it does not compile if it is used for a constant.
     pub const fn new(id: &'static str) -> Self {
-        check_name(id);
+        check_id(id);
         Self(id)
     }
 
@@ -47,7 +49,7 @@ pub struct ModuleGroup(&'static str);
 impl ModuleGroup {
     /// Panics if the group is not valid, so it does not compile if it is used for a constant.
     pub const fn new(group: &'static str) -> Self {
-        check_name(group);
+        check_id(group);
         Self(group)
     }
 }
@@ -68,29 +70,16 @@ pub fn module_path(module: &(impl Module + ?Sized)) -> String {
 /// What a module is called in the health, different for each module of a node: its type, followed by a dot
 /// and its ID if that is not the default one.
 pub fn module_key(module: &(impl Module + ?Sized)) -> String {
-    let (module_type, id) = (module.module_type(), module.id());
+    module_type_key(module.module_type(), module.id())
+}
+
+/// The same as `module_key`, for a module that does not exist yet.
+pub fn module_type_key(module_type: ModuleType, id: ModuleId) -> String {
     if id == ModuleId::DEFAULT {
         return module_type.to_string();
     }
     // Neither can contain a dot.
     format!("{module_type}.{id}")
-}
-
-/// Panics if the name can not be the type, the ID or the group of a module (SYSTEM-1).
-pub(crate) const fn check_name(name: &str) {
-    let bytes = name.as_bytes();
-    assert!(
-        !bytes.is_empty() && bytes[0].is_ascii_lowercase(),
-        "the name needs to start with a letter from a to z"
-    );
-    let mut index = 0;
-    while index < bytes.len() {
-        assert!(
-            matches!(bytes[index], b'a'..=b'z' | b'0'..=b'9' | b'-'),
-            "the name can only have the characters a-z, 0-9 and -"
-        );
-        index += 1;
-    }
 }
 
 impl fmt::Display for ModuleType {

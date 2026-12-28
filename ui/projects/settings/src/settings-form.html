@@ -1,0 +1,91 @@
+<form class="card mb-3" [attr.aria-label]="module().name" (submit)="save($event)">
+  <div class="card-body">
+    <h2>{{ module().name }}</h2>
+    <p>{{ module().description }}</p>
+
+    @if (stored()) {
+      @for (setting of module().settings; track setting.name) {
+        <div class="setting">
+          @if (setting.type === 'switch') {
+            <div class="form-check form-switch">
+              <input
+                #field
+                type="checkbox"
+                role="switch"
+                class="form-check-input"
+                [id]="inputId(setting)"
+                [attr.aria-describedby]="inputId(setting) + '-help'"
+                [checked]="value(setting)"
+                [disabled]="busy()"
+                (change)="change(setting, field.checked)"
+              />
+              <label class="form-check-label" [for]="inputId(setting)">{{ setting.label }}</label>
+            </div>
+          } @else {
+            <label class="form-label" [for]="inputId(setting)">{{ setting.label }}</label>
+            @if (setting.type === 'choice') {
+              <select
+                #field
+                class="form-select"
+                [id]="inputId(setting)"
+                [attr.aria-describedby]="inputId(setting) + '-help'"
+                [disabled]="busy()"
+                (change)="change(setting, field.value)"
+              >
+                @for (choice of setting.choices; track choice.value) {
+                  <option [value]="choice.value" [selected]="choice.value === value(setting)">
+                    {{ choice.label }}
+                  </option>
+                }
+              </select>
+            } @else {
+              <div class="d-flex gap-2">
+                <input
+                  #field
+                  class="form-control font-mono"
+                  [type]="setting.secret ? 'password' : 'text'"
+                  [autocomplete]="setting.secret ? 'new-password' : 'off'"
+                  [id]="inputId(setting)"
+                  [attr.aria-describedby]="inputId(setting) + '-help'"
+                  [attr.maxlength]="setting.max_length"
+                  [placeholder]="setting.secret ? secretState(setting) : setting.default"
+                  [value]="value(setting)"
+                  [disabled]="busy()"
+                  (input)="change(setting, field.value)"
+                />
+                @if (setting.secret && canRemove(setting)) {
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    [attr.aria-label]="'Remove: ' + setting.label"
+                    [disabled]="busy()"
+                    (click)="remove(setting)"
+                  >
+                    Remove
+                  </button>
+                }
+              </div>
+            }
+          }
+          <div class="help" [id]="inputId(setting) + '-help'">{{ setting.description }}</div>
+        </div>
+      }
+    }
+
+    @if (problems().length > 0) {
+      <div class="alert alert-danger" role="alert">
+        @for (problem of problems(); track $index) {
+          <div>{{ problem }}</div>
+        }
+      </div>
+    }
+    @if (stored()) {
+      <button type="submit" class="btn btn-primary" [disabled]="busy() || !changed()">Save</button>
+      <span class="saved" role="status">{{ saved() ? 'Saved' : '' }}</span>
+    } @else if (problems().length > 0) {
+      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="load()">
+        Try again
+      </button>
+    }
+  </div>
+</form>

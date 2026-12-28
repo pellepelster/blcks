@@ -5,6 +5,7 @@ use std::sync::Arc;
 use aide::transform::TransformOperation;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
+use blcks_module_cluster::SettingsStore;
 use blcks_raft::WriteError;
 
 use super::ApiError;
@@ -16,6 +17,7 @@ pub(super) async fn read(
     State(api): State<Arc<ApiState>>,
     Path(key): Path<String>,
 ) -> Result<String, ApiError> {
+    check(&key)?;
     api.key_value
         .get(key)
         .await
@@ -35,6 +37,7 @@ pub(super) async fn write(
     Path(key): Path<String>,
     value: String,
 ) -> Result<StatusCode, ApiError> {
+    check(&key)?;
     changed(api.key_value.set(key, value).await)
 }
 
@@ -48,6 +51,7 @@ pub(super) async fn delete(
     State(api): State<Arc<ApiState>>,
     Path(key): Path<String>,
 ) -> Result<StatusCode, ApiError> {
+    check(&key)?;
     changed(api.key_value.delete(key).await)
 }
 
@@ -56,10 +60,22 @@ pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOpe
     changes(operation.summary(summary))
 }
 
+/// Otherwise secrets could be read, and settings changed without a check (MODULE-12).
+fn check(key: &str) -> Result<(), ApiError> {
+    if SettingsStore::owns(key) {
+        let error = "the key belongs to the settings, which have their own endpoints";
+        return Err((StatusCode::BAD_REQUEST, error.to_string()));
+    }
+    Ok(())
+}
+
 fn with_key(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let description = "Encoded for URLs, e.g. `a%2Fb` for `a/b`.";
     let operation = path_parameter(operation, "key", description);
-    let operation = text::<400>(operation, "The request is not valid UTF-8.");
+    let operation = text::<400>(
+        operation,
+        "The request is not valid UTF-8, or the key belongs to the settings.",
+    );
     text::<500>(operation, "The reason of an unexpected error.")
 }
 
@@ -69,6 +85,11 @@ fn changes(operation: TransformOperation<'_>) -> TransformOperation<'_> {
         operation,
         "A majority of the voting nodes has stored the change.",
     );
+    not_changed(operation)
+}
+
+/// The errors of a change of the replicated data.
+pub(super) fn not_changed(mut operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation = text::<503>(
         operation,
         "There is no leader, so nothing was changed. Without content if the token can not be \
@@ -80,7 +101,7 @@ fn changes(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     )
 }
 
-fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiError> {
+pub(super) fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiError> {
     match result {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(error) => {

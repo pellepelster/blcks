@@ -77,6 +77,10 @@ impl Registry {
     }
 
     fn check<M: Module>(&self, new: &M) -> Result<(), BoxError> {
+        if let Some(settings) = new.settings() {
+            let wrong = |error| format!("the settings of {} are wrong: {error}", new.name());
+            settings.check().map_err(wrong)?;
+        }
         let (module_type, id) = (new.module_type(), new.id());
         for old in self
             .identities
@@ -199,6 +203,7 @@ mod tests {
 
     use async_trait::async_trait;
     use blcks_module::Progress;
+    use blcks_settings::{ModuleSettings, Setting, SettingKind};
     use schemars::{Schema, SchemaGenerator};
     use tokio::time::timeout;
 
@@ -216,6 +221,7 @@ mod tests {
         WaitsForStop,
         Reports(HealthStatus),
         NeverReports,
+        HasWrongSettings,
     }
     use Behavior::*;
 
@@ -267,6 +273,17 @@ mod tests {
             generator.subschema_for::<String>()
         }
 
+        fn settings(&self) -> Option<&'static ModuleSettings> {
+            static SWITCH: Setting =
+                Setting::new("a", "", "", SettingKind::Switch { default: true });
+            static WRONG: ModuleSettings = ModuleSettings {
+                description: "",
+                switch: None,
+                settings: &[&SWITCH, &SWITCH],
+            };
+            (self.behavior == HasWrongSettings).then_some(&WRONG)
+        }
+
         async fn start(self: Arc<Self>) -> Result<(), BoxError> {
             self.events
                 .lock()
@@ -312,6 +329,18 @@ mod tests {
             *events.lock().unwrap(),
             ["pre_start a", "pre_start b", "start a", "start b"]
         );
+    }
+
+    #[tokio::test]
+    async fn module_12_does_not_start_with_wrong_settings() {
+        let module = TestModule {
+            name: "a",
+            behavior: HasWrongSettings,
+            events: Events::default(),
+        };
+        let error = Registry::default().start(module, pending()).await.err();
+        let error = error.unwrap().to_string();
+        assert!(error.contains("more than one setting a"), "{error}");
     }
 
     #[tokio::test]

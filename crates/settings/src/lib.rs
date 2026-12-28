@@ -1,0 +1,42 @@
+//! What an administrator can change while a node runs (MODULE-12). Independent of where the values are
+//! stored, and how they are changed.
+
+mod description;
+#[cfg(test)]
+mod tests;
+mod values;
+
+use std::error::Error;
+
+use async_trait::async_trait;
+
+pub use self::description::{Choice, ModuleSettings, Setting, SettingKind};
+pub use self::values::SettingValues;
+
+type BoxError = Box<dyn Error + Send + Sync>;
+
+/// Where a module gets its own settings from, and no others (MODULE-12).
+#[async_trait]
+pub trait SettingsSource: Send + Sync + 'static {
+    /// The current values as this node knows them. They can change at any time, so they must not be kept.
+    /// `None` while the switch of the settings is off.
+    async fn values(&self) -> Result<Option<SettingValues>, BoxError>;
+}
+
+/// Panics if the name does not have the form that all IDs have (SYSTEM-1), so it does not compile if it is
+/// used for a constant.
+pub const fn check_id(name: &str) {
+    let bytes = name.as_bytes();
+    assert!(
+        !bytes.is_empty() && bytes[0].is_ascii_lowercase(),
+        "the name needs to start with a letter from a to z"
+    );
+    let mut index = 0;
+    while index < bytes.len() {
+        assert!(
+            matches!(bytes[index], b'a'..=b'z' | b'0'..=b'9' | b'-'),
+            "the name can only have the characters a-z, 0-9 and -"
+        );
+        index += 1;
+    }
+}

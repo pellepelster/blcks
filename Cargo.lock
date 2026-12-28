@@ -324,6 +324,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "blcks-module",
+ "blcks-settings",
  "schemars",
  "serde",
  "serde_json",
@@ -387,6 +388,7 @@ dependencies = [
  "blcks-module",
  "blcks-module-cluster",
  "blcks-raft",
+ "blcks-settings",
  "rust-embed",
  "schemars",
  "serde",
@@ -402,6 +404,7 @@ name = "blcks-module"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "blcks-settings",
  "schemars",
  "serde",
  "serde_json",
@@ -460,10 +463,13 @@ name = "blcks-module-cluster"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "blcks-core",
  "blcks-encryption",
  "blcks-module",
  "blcks-raft",
+ "blcks-settings",
  "schemars",
+ "serde_json",
  "tempfile",
  "tokio",
 ]
@@ -523,6 +529,16 @@ dependencies = [
  "thiserror",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "blcks-settings"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

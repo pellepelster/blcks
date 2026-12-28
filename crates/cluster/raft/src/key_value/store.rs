@@ -7,6 +7,7 @@ use super::state::{self, Command};
 use crate::key_value::Payload;
 use crate::{Node, WriteError};
 
+#[derive(Clone)]
 pub struct KeyValueStore(Arc<Node>);
 
 impl KeyValueStore {

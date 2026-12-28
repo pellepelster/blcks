@@ -44,6 +44,40 @@
         ]
       }
     },
+    "/v1/settings": {
+      "get": {
+        "summary": "What can be changed while the nodes run, without the values",
+        "responses": {
+          "200": {
+            "description": "The settings of all modules that have some.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DescribedSettings"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/login/admin-token/health": {
       "get": {
         "summary": "The health of the module on this node",
@@ -254,7 +288,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid UTF-8.",
+            "description": "The request is not valid UTF-8, or the key belongs to the settings.",
             "content": {
               "text/plain; charset=utf-8": {
                 "schema": {
@@ -328,7 +362,7 @@
             "description": "A majority of the voting nodes has stored the change."
           },
           "400": {
-            "description": "The request is not valid UTF-8.",
+            "description": "The request is not valid UTF-8, or the key belongs to the settings.",
             "content": {
               "text/plain; charset=utf-8": {
                 "schema": {
@@ -409,7 +443,7 @@
             "description": "A majority of the voting nodes has stored the change."
           },
           "400": {
-            "description": "The request is not valid UTF-8.",
+            "description": "The request is not valid UTF-8, or the key belongs to the settings.",
             "content": {
               "text/plain; charset=utf-8": {
                 "schema": {
@@ -690,6 +724,21 @@
       }
     },
     "schemas": {
+      "Choice": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ]
+      },
       "ClusterHealth": {
         "type": "object",
         "properties": {
@@ -774,6 +823,47 @@
           "direction",
           "remote_address",
           "connected_seconds"
+        ]
+      },
+      "DescribedSettings": {
+        "description": "The settings that a module has, without their values.",
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "description": "The key of the module.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The values are at `/v1/<path>/settings`.",
+            "type": "string"
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Setting"
+            }
+          },
+          "switch": {
+            "description": "The name of the setting that has to be on for the others to be used. Null if there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "name",
+          "description",
+          "switch",
+          "settings"
         ]
       },
       "Direction": {
@@ -1439,6 +1529,98 @@
             "type": "string",
             "const": "indirect"
           }
+        ]
+      },
+      "Setting": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Never changes, because the stored value is found by it.",
+            "type": "string"
+          }
+        },
+        "oneOf": [
+          {
+            "description": "On or off.",
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "switch"
+              },
+              "default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "default"
+            ]
+          },
+          {
+            "description": "A single line.",
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "text"
+              },
+              "default": {
+                "type": "string"
+              },
+              "max_length": {
+                "description": "In characters.",
+                "type": "integer",
+                "format": "uint",
+                "minimum": 0
+              },
+              "secret": {
+                "description": "Can only be changed, but not read.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "default",
+              "max_length",
+              "secret"
+            ]
+          },
+          {
+            "description": "One of several texts.",
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "choice"
+              },
+              "choices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Choice"
+                }
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "default",
+              "choices"
+            ]
+          }
+        ],
+        "required": [
+          "name",
+          "label",
+          "description"
         ]
       }
     }

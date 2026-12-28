@@ -3,6 +3,9 @@
 mod health;
 mod key_value;
 mod login;
+mod settings;
+
+pub(crate) use self::settings::{DescribedSettings, describe as describe_settings};
 
 use std::sync::Arc;
 
@@ -12,6 +15,7 @@ use axum::http::{Method, StatusCode};
 use blcks_authentication::{LoginInfo, Permission};
 use blcks_module::{BoxError, Module, module_key, module_path};
 use blcks_module_cluster::RaftClusterModule;
+use blcks_settings::ModuleSettings;
 
 use crate::ApiState;
 use crate::gate::{Endpoint, LoginEndpoint};
@@ -40,6 +44,9 @@ impl Endpoints {
             let key = module_key(&**module);
             openapi::add_module_health(&**module);
             let mut endpoints = Self::of_all_modules(&key);
+            if let Some(settings) = module.settings() {
+                endpoints.add(Self::of_settings(&key, settings, module));
+            }
             if key == module_key(cluster) {
                 endpoints.add(Self::of_the_cluster());
             }
@@ -78,9 +85,16 @@ impl Endpoints {
             health::cluster_health,
             health::describe_cluster_health,
         );
+        let settings = Endpoint::new(
+            Method::GET,
+            "/settings",
+            Permission::SettingsRead,
+            settings::list,
+            settings::describe_list,
+        );
         let logins = LoginEndpoint::new(Method::GET, "/logins", login::list, login::describe_list);
         Self {
-            protected: vec![health],
+            protected: vec![health, settings],
             public: vec![logins],
         }
     }
@@ -99,6 +113,29 @@ impl Endpoints {
                 handler,
                 |operation| health::describe_module_health(operation, key),
             )],
+            public: Vec::new(),
+        }
+    }
+
+    fn of_settings(
+        key: &str,
+        description: &'static ModuleSettings,
+        module: &Arc<dyn Module>,
+    ) -> Self {
+        use Permission::{SettingsRead, SettingsWrite};
+        use settings::{describe_read, describe_write};
+        const PATH: &str = "/settings";
+        let (first, second) = (key.to_string(), key.to_string());
+        let module = module.clone();
+        let read = move |State(api)| settings::read(api, first, description);
+        let write = move |State(api), Json(changes)| {
+            settings::write(api, second, description, module, changes)
+        };
+        Self {
+            protected: vec![
+                Endpoint::new(Method::GET, PATH, SettingsRead, read, describe_read),
+                Endpoint::new(Method::PUT, PATH, SettingsWrite, write, describe_write),
+            ],
             public: Vec::new(),
         }
     }

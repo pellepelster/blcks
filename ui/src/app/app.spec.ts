@@ -420,4 +420,17 @@ describe('App', () => {
     await update(() => http.expectOne('/v1/login/admin/complete').flush({ token: 'session' }));
     expect(navigation().textContent).toContain('loading');
   });
+
+  it('has a page for the settings', async () => {
+    const { element, request, update } = await open();
+    await update(() => request().flush(report(health())));
+    const link = [...element.querySelectorAll<HTMLAnchorElement>('.nav-item')].find((item) =>
+      item.textContent.includes('Settings'),
+    )!;
+    await update(() => link.click());
+    await update(() => http.expectOne('/v1/settings').flush([]));
+    expect(element.querySelector('blcks-settings')?.textContent).toContain(
+      'No module has settings.',
+    );
+  });
 });

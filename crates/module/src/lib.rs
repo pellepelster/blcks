@@ -13,11 +13,14 @@ use std::future::pending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use blcks_settings::{ModuleSettings, SettingValues};
 use schemars::{Schema, SchemaGenerator};
 
 pub use self::directory::ControllerDataDirectory;
 pub use self::health::{Health, HealthStatus};
-pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_path};
+pub use self::identity::{
+    ModuleGroup, ModuleId, ModuleType, module_key, module_path, module_type_key,
+};
 pub use self::progress::{Progress, Step, Stopped};
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
@@ -62,4 +65,16 @@ pub trait Module: Send + Sync + 'static {
 
     /// Describes the details of `health` for the API, which is `()` for a module without any.
     fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema;
+
+    /// What an administrator can change while the node runs (MODULE-12). Always the same. By default,
+    /// there is nothing to change.
+    fn settings(&self) -> Option<&'static ModuleSettings> {
+        None
+    }
+
+    /// Tells everything that is wrong with new values that are valid on their own, e.g. because they do
+    /// not fit together. The messages must not contain secrets.
+    async fn check_settings(&self, _old: &SettingValues, _new: &SettingValues) -> Vec<String> {
+        Vec::new()
+    }
 }

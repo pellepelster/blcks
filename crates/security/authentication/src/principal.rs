@@ -9,6 +9,10 @@ pub enum Permission {
     DataRead,
     /// Change and delete the replicated data.
     DataWrite,
+    /// Read the settings of the modules, but no secrets.
+    SettingsRead,
+    /// Change the settings of the modules.
+    SettingsWrite,
 }
 
 /// Decides which permissions a principal has.

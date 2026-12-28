@@ -1,0 +1,116 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { SettingsList } from './settings-list';
+
+describe('SettingsList', () => {
+  const module = {
+    id: 'test',
+    path: 'group/test',
+    name: 'Test',
+    description: 'A test.',
+    switch: 'on',
+    settings: [
+      { name: 'on', label: 'On', description: 'Help', type: 'switch', default: false },
+      {
+        name: 'key',
+        label: 'Key',
+        description: 'Help',
+        type: 'text',
+        default: '',
+        max_length: 9,
+        secret: true,
+      },
+      {
+        name: 'size',
+        label: 'Size',
+        description: 'Help',
+        type: 'choice',
+        default: 'a',
+        choices: [
+          { value: 'a', label: 'Small' },
+          { value: 'b', label: 'Large' },
+        ],
+      },
+    ],
+  };
+  const url = '/v1/group/test/settings';
+
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  async function openSettings() {
+    const fixture = TestBed.createComponent(SettingsList);
+    const element = fixture.nativeElement as HTMLElement;
+    const update = async (action: () => void) => {
+      action();
+      await fixture.whenStable();
+    };
+    await update(() => http.expectOne('/v1/settings').flush([module]));
+    const values = { values: { on: false, size: 'a' }, secrets: { key: true } };
+    await update(() => http.expectOne(url).flush(values));
+    const field = <T extends HTMLElement>(name: string) =>
+      element.querySelector<T>(`#blcks-setting-test-${name}`)!;
+    const save = () => element.querySelector<HTMLButtonElement>('form [type=submit]')!;
+    const enter = (name: string, value: string, event: string) =>
+      update(() => {
+        field<HTMLInputElement>(name).value = value;
+        field(name).dispatchEvent(new Event(event));
+      });
+    return { element, field, save, enter, update };
+  }
+
+  it('shows a form for the description of a module, and saves only the changes', async () => {
+    const { element, enter, field, save, update } = await openSettings();
+    expect(element.textContent).toContain('A test.');
+    expect(field<HTMLInputElement>('key').type).toBe('password');
+    expect(field<HTMLInputElement>('key').placeholder).toBe('Set, but never shown');
+    expect(save().disabled).toBe(true);
+
+    await enter('size', 'b', 'change');
+    await enter('size', 'a', 'change');
+    expect(save().disabled).toBe(true);
+    await update(() => field('on').click());
+    await enter('key', 'k', 'input');
+    await update(() => save().click());
+    const request = http.expectOne(url);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ values: { on: true, key: 'k' } });
+    const stored = { values: { on: true, size: 'a' }, secrets: { key: true } };
+    await update(() => request.flush(stored));
+    expect(element.querySelector('[role=status]')?.textContent).toBe('Saved');
+    expect(field<HTMLInputElement>('key').value).toBe('');
+    expect(field<HTMLInputElement>('on').checked).toBe(true);
+    expect(save().disabled).toBe(true);
+  });
+
+  it('shows all problems, and keeps the changes', async () => {
+    const { element, enter, field, save, update } = await openSettings();
+    await enter('size', 'b', 'change');
+    await update(() => save().click());
+    const error = { status: 422, statusText: 'Unprocessable Entity' };
+    await update(() => http.expectOne(url).flush('Key: wrong.\nTry again.', error));
+    const problems = [...element.querySelectorAll('[role=alert] div')];
+    expect(problems.map((problem) => problem.textContent)).toEqual(['Key: wrong.', 'Try again.']);
+    expect(field<HTMLSelectElement>('size').value).toBe('b');
+    expect(save().disabled).toBe(false);
+  });
+
+  it('removes a secret only with the button', async () => {
+    const { element, enter, save, update } = await openSettings();
+    await enter('key', 'k', 'input');
+    await enter('key', '', 'input');
+    expect(save().disabled).toBe(true);
+    const remove = element.querySelector<HTMLButtonElement>('[aria-label="Remove: Key"]')!;
+    await update(() => remove.click());
+    await update(() => save().click());
+    expect(http.expectOne(url).request.body).toEqual({ values: { key: '' } });
+  });
+});

@@ -20,6 +20,7 @@ use blcks_module::{
 };
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
+use blcks_settings::{ModuleSettings, Setting, SettingKind, SettingValues};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -38,6 +39,7 @@ struct TestModule {
     id: &'static str,
     group: Option<ModuleGroup>,
     token: &'static str,
+    settings: Option<&'static ModuleSettings>,
 }
 
 const TEST: TestModule = TestModule {
@@ -45,6 +47,24 @@ const TEST: TestModule = TestModule {
     id: "default",
     group: LOGIN,
     token: TOKEN,
+    settings: None,
+};
+
+static ON: Setting = Setting::new("on", "On", "On.", SettingKind::Switch { default: false });
+static KEY: Setting = Setting::new(
+    "key",
+    "Key",
+    "A key.",
+    SettingKind::Text {
+        default: "",
+        max_length: 10,
+        secret: true,
+    },
+);
+static SETTINGS: ModuleSettings = ModuleSettings {
+    description: "A test.",
+    switch: Some(&ON),
+    settings: &[&ON, &KEY],
 };
 
 /// The health only works as long as the registry exists.
@@ -113,6 +133,17 @@ impl Module for TestModule {
 
     fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<()>()
+    }
+
+    fn settings(&self) -> Option<&'static ModuleSettings> {
+        self.settings
+    }
+
+    async fn check_settings(&self, old: &SettingValues, new: &SettingValues) -> Vec<String> {
+        if new.is_on() && !old.is_on() && new.text(&KEY).is_empty() {
+            return vec!["Key: it is needed.".to_string(), "Try again.".to_string()];
+        }
+        Vec::new()
     }
 }
 
@@ -317,6 +348,7 @@ async fn module_10_module_11_all_paths_name_their_module() {
     let other = TestModule {
         module_type: "other",
         group: None,
+        settings: Some(&SETTINGS),
         ..SECOND
     };
     let (api, _registry) = (api_with(&directory, false, &[TEST, SECOND, other]).await).unwrap();
@@ -340,6 +372,8 @@ async fn module_10_module_11_all_paths_name_their_module() {
         "/login/test/second/health",
         "/logins",
         "/other/second/health",
+        "/other/second/settings",
+        "/settings",
     ];
     assert_eq!(paths, expected);
 
@@ -387,11 +421,19 @@ async fn module_10_module_11_rejects_names_that_the_api_uses() {
     let with_id = |id| TestModule { id, ..TEST };
     for (modules, message) in [
         (vec![of_type("health")], "the type of the module health"),
+        (vec![of_type("settings")], "the type of the module settings"),
         (vec![of_type("logins")], "the type of the module logins"),
         (vec![of_type("login"), TEST], "the type of the module login"),
         (vec![in_group("health")], "the group of the module test"),
         (vec![in_group("cluster")], "the type of the module cluster"),
         (vec![with_id("health")], "the ID of the module test.health"),
+        (
+            vec![TestModule {
+                settings: Some(&SETTINGS),
+                ..with_id("settings")
+            }],
+            "the ID of the module test.settings",
+        ),
         (vec![with_id("begin")], "the ID of the module test.begin"),
     ] {
         let directory = TempDir::new().unwrap();
@@ -611,4 +653,101 @@ async fn openapi_describes_the_health_of_each_module() {
     // Always sent, also if it is null.
     let required = schemas["NetworkHealth"]["required"].as_array().unwrap();
     assert!(required.contains(&json!("leader")));
+}
+
+#[tokio::test]
+async fn module_12_settings_can_be_changed_but_secrets_not_read() {
+    let directory = TempDir::new().unwrap();
+    let module = TestModule {
+        settings: Some(&SETTINGS),
+        ..TEST
+    };
+    let (api, _registry) = api_with(&directory, false, &[module]).await.unwrap();
+    let router = router(api);
+    let request = async |method: Method, path: &str, value: Value| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(value.to_string()));
+        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+        let status = response.status();
+        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(content.to_vec()).unwrap())
+    };
+    let described = request(Method::GET, "/v1/settings", Value::Null).await.1;
+    let expected = json!([{
+        "id": "test",
+        "path": "login/test",
+        "name": "default",
+        "description": "A test.",
+        "switch": "on",
+        "settings": [
+            { "name": "on", "label": "On", "description": "On.", "type": "switch", "default": false },
+            {
+                "name": "key",
+                "label": "Key",
+                "description": "A key.",
+                "type": "text",
+                "default": "",
+                "max_length": 10,
+                "secret": true,
+            },
+        ],
+    }]);
+    assert_eq!(serde_json::from_str::<Value>(&described).unwrap(), expected);
+
+    const PATH: &str = "/v1/login/test/settings";
+    let values = |on: bool, key: bool| {
+        // In the order of the response.
+        let expected = format!(r#"{{"values":{{"on":{on}}},"secrets":{{"key":{key}}}}}"#);
+        (StatusCode::OK, expected)
+    };
+    let change =
+        async |values: Value| request(Method::PUT, PATH, json!({ "values": values })).await;
+    assert_eq!(
+        request(Method::GET, PATH, Value::Null).await,
+        values(false, false)
+    );
+    let mut attempts = 0;
+    // There is no leader at first.
+    while change(json!({ "key": "k-1" })).await != values(false, true) {
+        attempts += 1;
+        assert!(attempts < 100);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(change(json!({ "on": true })).await, values(true, true));
+    assert_eq!(
+        request(Method::GET, PATH, Value::Null).await,
+        values(true, true)
+    );
+
+    // Nothing is changed if something is wrong.
+    let invalid = |text: &str| (StatusCode::UNPROCESSABLE_ENTITY, text.to_string());
+    let expected = "Key: it can have at most 10 characters.\nOn: it has to be true or false.";
+    let wrong = json!({ "on": "k-2", "key": "k-234567890" });
+    assert_eq!(change(wrong).await, invalid(expected));
+    let wrong = json!({ "on": false, "key": 1 });
+    assert_eq!(change(wrong).await, invalid("Key: it has to be a text."));
+    assert_eq!(
+        request(Method::GET, PATH, Value::Null).await,
+        values(true, true)
+    );
+    // The module can reject values that are valid on their own.
+    assert_eq!(
+        change(json!({ "on": false, "key": "" })).await,
+        values(false, false)
+    );
+    let expected = "Key: it is needed.\nTry again.";
+    assert_eq!(change(json!({ "on": true })).await, invalid(expected));
+    let unknown = request(Method::PUT, PATH, json!({ "values": {}, "other": 1 })).await;
+    assert_eq!(unknown.0, StatusCode::UNPROCESSABLE_ENTITY);
+
+    for method in [Method::GET, Method::PUT, Method::DELETE] {
+        let path = "/v1/cluster/kv/settings%2Ftest";
+        let (status, content) = request(method.clone(), path, Value::Null).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{method}");
+        assert!(content.contains("belongs to the settings"), "{content}");
+    }
 }
