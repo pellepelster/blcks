@@ -1,1 +1,1 @@
-export { SettingsList } from './settings-list';
+export { SettingsPanel } from './settings-panel';

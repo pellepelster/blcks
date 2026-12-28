@@ -1,0 +1,29 @@
+<div class="module">
+  <span class="dot status-text-{{ module().tone }}" [title]="module().label">
+    <span class="visually-hidden">{{ module().label }}</span>
+  </span>
+  <span class="module-name">{{ title() }}</span>
+  <div class="module-health">
+    @if (module().problem) {
+      <span class="status status-{{ module().tone }}">{{ module().label }}</span>
+    }
+    <dl class="facts">
+      @for (fact of module().facts; track fact.label) {
+        <div>
+          <dt class="label-mono">{{ fact.label }}</dt>
+          @for (value of fact.values; track $index) {
+            <dd class="font-mono">
+              @if (fact.tone) {
+                <span class="status status-{{ fact.tone }}" [title]="fact.hint ?? ''">{{
+                  value
+                }}</span>
+              } @else {
+                {{ value }}
+              }
+            </dd>
+          }
+        </div>
+      }
+    </dl>
+  </div>
+</div>

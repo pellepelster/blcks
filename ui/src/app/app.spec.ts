@@ -421,16 +421,94 @@ describe('App', () => {
     expect(navigation().textContent).toContain('loading');
   });
 
-  it('has a page for the settings', async () => {
+  it('module_13: has an entry and a page for each module', async () => {
     const { element, request, update } = await open();
-    await update(() => request().flush(report(health())));
-    const link = [...element.querySelectorAll<HTMLAnchorElement>('.nav-item')].find((item) =>
-      item.textContent.includes('Settings'),
-    )!;
-    await update(() => link.click());
+    const entries = () => [
+      ...element.querySelectorAll<HTMLAnchorElement>('[aria-label=Modules] .nav-item'),
+    ];
+    expect(entries()).toEqual([]);
+    const second = { name: 'other', status: 'degraded' as const, details: { files: 7 } };
+    const other = status('node2', 'degraded');
+    other.modules['test.second'] = second;
+    await update(() => request().flush(report(health(), [other])));
+    const texts = entries().map((entry) => entry.textContent.trim());
+    expect(texts).toEqual(['Cluster', 'Node data', 'Other']);
+    const paths = entries().map((entry) => entry.getAttribute('href'));
+    // Without a dot, because the server takes such a path for a file.
+    expect(paths).toEqual(['/modules/cluster', '/modules/node-data', '/modules/test/second']);
+
+    const page = () => element.querySelector('blcks-module')!;
+    const nodes = () =>
+      [...page().querySelectorAll('.module-name')].map((name) => name.textContent.trim());
+    await update(() => entries()[1].click());
     await update(() => http.expectOne('/v1/settings').flush([]));
-    expect(element.querySelector('blcks-settings')?.textContent).toContain(
-      'No module has settings.',
+    expect(page().querySelector('h1')?.textContent).toBe('Node data');
+    expect(nodes()).toEqual(['node1', 'node2']);
+    expect(page().querySelector('form')).toBeNull();
+    // There is nothing else to show for a module without settings.
+    const tabs = () => [...page().querySelectorAll<HTMLAnchorElement>('.nav-link')];
+    const shownTabs = () =>
+      tabs().map((tab) => [tab.textContent.trim(), tab.getAttribute('aria-current')]);
+    expect(shownTabs()).toEqual([['Status', 'page']]);
+    expect(entries().map((entry) => entry.classList.contains('active'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+
+    await update(() => entries()[2].click());
+    const settings = {
+      id: 'test.second',
+      path: 'test/second',
+      name: 'other',
+      description: 'A test.',
+      switch: null,
+      settings: [
+        { name: 'size', label: 'Size', description: '', type: 'text', default: '', max_length: 9 },
+      ],
+    };
+    expect(tabs()).toEqual([]);
+    await update(() => http.expectOne('/v1/settings').flush([settings]));
+    await update(() =>
+      http.expectOne('/v1/test/second/settings').flush({ values: { size: 'a' }, secrets: {} }),
     );
+    expect(page().querySelector('h1')?.textContent).toBe('Other');
+    expect(shownTabs()).toEqual([
+      ['Settings', 'page'],
+      ['Status', null],
+    ]);
+    const panel = () => page().querySelector<HTMLElement>('blcks-settings-panel')!;
+    expect(panel().hidden).toBe(false);
+    expect(panel().textContent).toContain('A test.');
+    expect(nodes()).toEqual([]);
+    const field = () => panel().querySelector('input')!;
+    await update(() => {
+      field().value = 'b';
+      field().dispatchEvent(new Event('input'));
+    });
+
+    await update(() => tabs()[1].click());
+    expect(TestBed.inject(Router).url).toBe('/modules/test/second?tab=status');
+    expect(entries()[2].classList.contains('active')).toBe(true);
+    expect(panel().hidden).toBe(true);
+    expect(nodes()).toEqual(['node2']);
+    expect(page().querySelector('.status-degraded')?.textContent).toBe('degraded');
+    expect(page().querySelector('.facts')?.textContent).toContain('7');
+
+    // Changes that are not saved yet are kept.
+    await update(() => tabs()[0].click());
+    expect(panel().hidden).toBe(false);
+    expect(field().value).toBe('b');
+    expect(nodes()).toEqual([]);
+  });
+
+  it('tells if there is no such module', async () => {
+    const { element, request, update } = await open();
+    await update(() => void TestBed.inject(Router).navigateByUrl('/modules/missing'));
+    const page = () => element.querySelector('blcks-module')!;
+    expect(page().textContent).toContain('Loading');
+    await update(() => request().flush(report(health())));
+    expect(page().textContent).toContain('No node has a module with this address.');
+    http.expectNone('/v1/settings');
   });
 });

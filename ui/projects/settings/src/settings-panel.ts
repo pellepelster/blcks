@@ -1,35 +1,43 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { ModuleSettings } from './module-settings';
 import { SettingsForm } from './settings-form';
 
-/** The settings of all modules, each with its own form. */
+/** The settings of a module. Shows nothing if it has none. */
 @Component({
-  selector: 'blcks-settings-list',
+  selector: 'blcks-settings-panel',
   imports: [SettingsForm],
   template: `
     @if (failed()) {
       <div class="alert alert-danger" role="alert">The settings could not be loaded.</div>
       <button type="button" class="btn btn-primary" (click)="load()">Try again</button>
     }
-    @for (module of modules(); track module.id) {
-      <blcks-settings-form [module]="module" />
-    } @empty {
-      @if (modules()) {
-        <p>No module has settings.</p>
-      }
+    <!-- A list, so that another module gets a new form. -->
+    @for (described of shown(); track described.id) {
+      <blcks-settings-form [module]="described" />
     }
   `,
 })
-export class SettingsList {
+export class SettingsPanel {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** The key of the module. */
+  readonly module = input.required<string>();
+
   /** Undefined until they are loaded. */
-  protected readonly modules = signal<ModuleSettings[] | undefined>(undefined);
+  private readonly modules = signal<ModuleSettings[] | undefined>(undefined);
+  protected readonly shown = computed(() =>
+    (this.modules() ?? []).filter((described) => described.id === this.module()),
+  );
   protected readonly failed = signal(false);
+  /** Whether there is something to show. Undefined until this is known. */
+  readonly hasContent = computed(() => {
+    const known = this.failed() || this.modules() !== undefined;
+    return known ? this.failed() || this.shown().length > 0 : undefined;
+  });
 
   constructor() {
     this.load();

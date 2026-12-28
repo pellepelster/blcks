@@ -2,9 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { SettingsList } from './settings-list';
+import { SettingsPanel } from './settings-panel';
 
-describe('SettingsList', () => {
+describe('SettingsPanel', () => {
   const module = {
     id: 'test',
     path: 'group/test',
@@ -35,6 +35,7 @@ describe('SettingsList', () => {
       },
     ],
   };
+  const other = { ...module, id: 'other', path: 'other', description: 'Another one.' };
   const url = '/v1/group/test/settings';
 
   let http: HttpTestingController;
@@ -47,13 +48,14 @@ describe('SettingsList', () => {
   });
 
   async function openSettings() {
-    const fixture = TestBed.createComponent(SettingsList);
+    const fixture = TestBed.createComponent(SettingsPanel);
+    fixture.componentRef.setInput('module', 'test');
     const element = fixture.nativeElement as HTMLElement;
     const update = async (action: () => void) => {
       action();
       await fixture.whenStable();
     };
-    await update(() => http.expectOne('/v1/settings').flush([module]));
+    await update(() => http.expectOne('/v1/settings').flush([module, other]));
     const values = { values: { on: false, size: 'a' }, secrets: { key: true } };
     await update(() => http.expectOne(url).flush(values));
     const field = <T extends HTMLElement>(name: string) =>
@@ -64,7 +66,7 @@ describe('SettingsList', () => {
         field<HTMLInputElement>(name).value = value;
         field(name).dispatchEvent(new Event(event));
       });
-    return { element, field, save, enter, update };
+    return { element, field, fixture, save, enter, update };
   }
 
   it('shows a form for the description of a module, and saves only the changes', async () => {
@@ -112,5 +114,24 @@ describe('SettingsList', () => {
     await update(() => remove.click());
     await update(() => save().click());
     expect(http.expectOne(url).request.body).toEqual({ values: { key: '' } });
+  });
+
+  it('module_13: shows only the settings of its module, if it has some', async () => {
+    const { element, enter, field, fixture, save, update } = await openSettings();
+    expect(element.querySelectorAll('form')).toHaveLength(1);
+    expect(element.textContent).not.toContain('Another one.');
+    await enter('size', 'b', 'change');
+
+    await update(() => fixture.componentRef.setInput('module', 'other'));
+    const values = { values: { on: false, size: 'a' }, secrets: { key: false } };
+    await update(() => http.expectOne('/v1/other/settings').flush(values));
+    expect(element.textContent).toContain('Another one.');
+    expect(field('size')).toBeNull();
+    // Changes that were not saved never get to another module.
+    expect(save().disabled).toBe(true);
+
+    await update(() => fixture.componentRef.setInput('module', 'third'));
+    expect(element.textContent.trim()).toBe('');
+    expect(fixture.componentInstance.hasContent()).toBe(false);
   });
 });

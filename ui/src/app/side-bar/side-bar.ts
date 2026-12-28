@@ -7,9 +7,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 
-import { Health } from '../health/health';
+import { Health, NamedModule } from '../health/health';
 import { Session } from '../session/session';
 
 @Component({
@@ -26,10 +26,21 @@ export class SideBar {
 
   /** Only relevant on small screens, where the side bar covers the content. */
   protected readonly open = signal(false);
+  /** An entry stays active for all tabs of its page. */
+  protected readonly active: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  };
   protected readonly panelId = 'blcks-side-bar-panel';
 
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly toggle = viewChild.required<ElementRef<HTMLElement>>('toggle');
+
+  protected link(module: NamedModule): string[] {
+    return ['/modules', ...module.key.split('.')];
+  }
 
   protected toggleOpen(): void {
     if (this.open()) {

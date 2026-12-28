@@ -28,11 +28,24 @@
       <span class="nav-text">Status</span>
       <span class="nav-status status status-{{ health.tone() }}">{{ health.label() }}</span>
     </a>
-    <a class="nav-item" routerLink="/settings" routerLinkActive="active">
-      <span class="nav-square"></span>
-      <span class="nav-text">Settings</span>
-    </a>
   </nav>
+
+  @if (health.modules().length > 0) {
+    <nav class="nav-section" aria-label="Modules" (click)="close()">
+      <div class="label-mono nav-section-label">Modules</div>
+      @for (module of health.modules(); track module.key) {
+        <a
+          class="nav-item"
+          [routerLink]="link(module)"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="active"
+        >
+          <span class="nav-square"></span>
+          <span class="nav-text">{{ module.name }}</span>
+        </a>
+      }
+    </nav>
+  }
 
   <nav class="nav-section">
     <div class="label-mono nav-section-label">Development</div>

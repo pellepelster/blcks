@@ -1,0 +1,41 @@
+<div class="page">
+  @if (module(); as module) {
+    <blcks-page-header [title]="module.name" />
+
+    @if (health.offline()) {
+      <div class="alert alert-danger" role="alert">
+        This node does not answer. Everything shown can be outdated.
+      </div>
+    }
+    @if (settings.hasContent() !== undefined) {
+      <nav class="nav nav-underline" aria-label="Parts of the module">
+        @for (part of tabs(); track part.id) {
+          <a
+            class="nav-link"
+            [class.active]="part.id === shown()"
+            [attr.aria-current]="part.id === shown() ? 'page' : null"
+            [routerLink]="[]"
+            [queryParams]="{ tab: part.id }"
+            >{{ part.label }}</a
+          >
+        }
+      </nav>
+    }
+    <!-- Only hidden, so that changes that are not saved yet are kept. -->
+    <blcks-settings-panel #settings [module]="module.key" [hidden]="shown() !== 'settings'" />
+    @if (shown() === 'status') {
+      <section class="card mb-3" aria-label="Status" [class.outdated]="health.offline()">
+        @for (node of nodes(); track node.id) {
+          <blcks-module-health [module]="node.module" [title]="node.id" />
+        }
+      </section>
+    }
+  } @else if (health.current()) {
+    <blcks-page-header title="Unknown module" />
+    <p>No node has a module with this address.</p>
+  } @else if (health.offline()) {
+    <div class="alert alert-danger" role="alert">This node does not answer.</div>
+  } @else {
+    <p class="text-muted">Loading…</p>
+  }
+</div>

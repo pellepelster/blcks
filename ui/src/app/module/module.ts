@@ -1,0 +1,53 @@
+import { Component, computed, inject, input, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { SettingsPanel } from '@blcks/settings';
+
+import { Health } from '../health/health';
+import { ModuleHealth } from '../module-health/module-health';
+import { PageHeader } from '../page-header/page-header';
+
+const SETTINGS = { id: 'settings', label: 'Settings' };
+const STATUS = { id: 'status', label: 'Status' };
+
+/** The page of a module, made only from what the module describes (MODULE-13). */
+@Component({
+  selector: 'blcks-module',
+  imports: [ModuleHealth, PageHeader, RouterLink, SettingsPanel],
+  templateUrl: './module.html',
+  styleUrl: './module.css',
+})
+export class Module {
+  protected readonly health = inject(Health);
+
+  /** From the path of the page. */
+  readonly type = input.required<string>();
+  /** Undefined for the default one. */
+  readonly id = input<string>();
+  /** From the query of the page. */
+  readonly tab = input<string>();
+
+  private readonly settings = viewChild(SettingsPanel);
+
+  protected readonly key = computed(() => [this.type(), this.id()].filter(Boolean).join('.'));
+  protected readonly module = computed(() =>
+    this.health.modules().find((module) => module.key === this.key()),
+  );
+  /** There is no tab for settings if the module has none. */
+  protected readonly tabs = computed(() =>
+    this.settings()?.hasContent() ? [SETTINGS, STATUS] : [STATUS],
+  );
+  /** The first one by default. Undefined until the tabs are known. */
+  protected readonly shown = computed(() => {
+    if (this.settings()?.hasContent() === undefined) {
+      return undefined;
+    }
+    const tabs = this.tabs();
+    return (tabs.find((tab) => tab.id === this.tab()) ?? tabs[0]).id;
+  });
+  protected readonly nodes = computed(() =>
+    this.health.nodes().flatMap((node) => {
+      const module = node.modules.find((module) => module.id === this.key());
+      return module ? [{ ...node, module }] : [];
+    }),
+  );
+}

@@ -32,3 +32,8 @@ What the modules of a node have in common. The rules of this document have the p
   has the form of an id (`SYSTEM-1`). The cluster module stores the values, thus they are the same on all nodes. A
   module gets only its own settings. The API paths are `/v1/settings` for the descriptions and the path of the module
   (`MODULE-10`, `MODULE-11`) with `/settings` for the values. A secret value is never shown or logged.
+- `MODULE-13` **Each module has a navigation entry.** The navigation of the console shows one entry for each module,
+  with the display name of the module. The entry opens the page of the module, which shows its health (`MODULE-6`) and
+  its settings (`MODULE-12`), if it has settings. Modules with the same type and the same id on different nodes have
+  one entry together. The console makes the entry and the page from what the module describes, thus a new module needs
+  no change to the console.

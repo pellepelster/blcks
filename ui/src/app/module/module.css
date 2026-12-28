@@ -1,0 +1,13 @@
+.nav {
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+blcks-module-health + blcks-module-health {
+  border-top: 1px solid var(--bs-border-color);
+}
+
+/* Data from before the node stopped answering */
+.outdated {
+  opacity: 0.55;
+}

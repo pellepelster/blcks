@@ -5,8 +5,16 @@ import { catchError, exhaustMap, map, Observable, of, scan, switchMap, timer } f
 
 import { Session } from '../session/session';
 import { HealthResponse, NetworkHealth, NodeStatus, Tone } from './network-health';
+import { nodeViews } from './node-views';
 
 const REFRESH_INTERVAL = 5000;
+
+/** A module, which can be on several nodes. */
+export interface NamedModule {
+  /** The type, followed by a dot and the ID if that is not the default one. */
+  key: string;
+  name: string;
+}
 
 interface Loaded {
   network: NetworkHealth;
@@ -33,8 +41,19 @@ export class Health {
   );
 
   readonly current = computed(() => this.state()?.health?.network ?? null);
-  /** The health of each node with all its modules, by the ID of the node. */
-  readonly nodes = computed(() => this.state()?.health?.nodes ?? new Map<string, NodeStatus>());
+  /** The health of each node with all its modules. */
+  readonly nodes = computed(() => {
+    const reports = this.state()?.health?.nodes ?? new Map<string, NodeStatus>();
+    return nodeViews(this.current(), reports);
+  });
+  /** The modules of all nodes, each only once, by their names (MODULE-13). */
+  readonly modules = computed<NamedModule[]>(() => {
+    const modules = this.nodes().flatMap((node) => node.modules);
+    const names = new Map(modules.map(({ id, name }) => [id, name]));
+    return [...names]
+      .map(([key, name]) => ({ key, name: name.charAt(0).toUpperCase() + name.slice(1) }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  });
   /** The node that serves this app does not answer, so everything shown is outdated. */
   readonly offline = computed(() => this.state()?.answered === false);
 

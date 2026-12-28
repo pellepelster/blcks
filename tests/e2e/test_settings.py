@@ -58,15 +58,28 @@ def test_settings_are_the_same_on_all_nodes(cluster: Cluster) -> None:
     assert "private-key" not in cluster.logs()
 
 
-def test_settings_page(setup: Setup, browser: Browser) -> None:
+def test_module_13_pages_of_modules(setup: Setup, browser: Browser) -> None:
     setup.start()
     page = setup.open(browser)
     page.get_by_label("Admin token").fill(ADMIN_TOKEN)
     page.get_by_role("button", name="Log in").click()
     expect_logged_in(page)
 
-    page.get_by_role("link", name="Settings").click()
-    form = page.get_by_role("form", name="OpenRouter")
+    entries = page.get_by_role("navigation", name="Modules").get_by_role("link")
+    expect(entries).to_have_text(["Admin token", "Cluster", "Email", "Node data", "OpenRouter"])
+    for entry in entries.all():
+        entry.click()
+        expect(page.get_by_role("heading", level=1)).to_have_text(entry.inner_text())
+        tabs = page.get_by_role("navigation", name="Parts of the module").get_by_role("link")
+        expect(tabs.last).to_have_text("Status")
+        tabs.last.click()
+        expect(page.get_by_role("region", name="Status").get_by_text("healthy")).to_have_count(1)
+    # The open tab is a part of the address.
+    page.reload()
+    expect(page.get_by_role("region", name="Status")).to_be_visible()
+    expect(tabs).to_have_text(["Settings", "Status"])
+    tabs.first.click()
+    form = page.get_by_role("form", name="Settings: OpenRouter")
     key, model = form.get_by_label("API key", exact=True), form.get_by_label("Model for images")
     expect(form.get_by_role("switch", name="Use OpenRouter")).not_to_be_checked()
     expect(key).to_have_attribute("placeholder", "Not set")

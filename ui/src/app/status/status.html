@@ -38,7 +38,7 @@
         </div>
       </div>
 
-      @for (node of nodes(); track node.id) {
+      @for (node of health.nodes(); track node.id) {
         <details class="node card mb-3" open>
           <summary class="card-header">
             <span class="dot status-text-{{ node.tone }}" [title]="node.label">
@@ -54,35 +54,7 @@
             <span class="note text-secondary">{{ node.note }}</span>
           </summary>
           @for (module of node.modules; track module.id) {
-            <div class="module">
-              <span class="dot status-text-{{ module.tone }}" [title]="module.label">
-                <span class="visually-hidden">{{ module.label }}</span>
-              </span>
-              <span class="module-name">{{ module.name }}</span>
-              <div class="module-health">
-                @if (module.problem) {
-                  <span class="status status-{{ module.tone }}">{{ module.label }}</span>
-                }
-                <dl class="facts">
-                  @for (fact of module.facts; track fact.label) {
-                    <div>
-                      <dt class="label-mono">{{ fact.label }}</dt>
-                      @for (value of fact.values; track $index) {
-                        <dd class="font-mono">
-                          @if (fact.tone) {
-                            <span class="status status-{{ fact.tone }}" [title]="fact.hint ?? ''">{{
-                              value
-                            }}</span>
-                          } @else {
-                            {{ value }}
-                          }
-                        </dd>
-                      }
-                    </div>
-                  }
-                </dl>
-              </div>
-            </div>
+            <blcks-module-health [module]="module" [title]="module.name" />
           }
         </details>
       }
