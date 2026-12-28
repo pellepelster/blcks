@@ -27,12 +27,12 @@ pub struct Setting {
     pub(crate) label: &'static str,
     description: &'static str,
     #[serde(flatten)]
-    pub(crate) kind: SettingKind,
+    pub(crate) setting_type: SettingType,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum SettingKind {
+pub enum SettingType {
     /// On or off.
     Switch { default: bool },
     /// A single line.
@@ -63,14 +63,14 @@ impl Setting {
         name: &'static str,
         label: &'static str,
         description: &'static str,
-        kind: SettingKind,
+        setting_type: SettingType,
     ) -> Self {
         check_id(name);
         Self {
             name,
             label,
             description,
-            kind,
+            setting_type,
         }
     }
 
@@ -79,13 +79,13 @@ impl Setting {
     }
 
     pub fn is_secret(&self) -> bool {
-        matches!(self.kind, SettingKind::Text { secret: true, .. })
+        matches!(self.setting_type, SettingType::Text { secret: true, .. })
     }
 
     pub(crate) fn default(&self) -> Value {
-        match self.kind {
-            SettingKind::Switch { default } => default.into(),
-            SettingKind::Text { default, .. } | SettingKind::Choice { default, .. } => {
+        match self.setting_type {
+            SettingType::Switch { default } => default.into(),
+            SettingType::Text { default, .. } | SettingType::Choice { default, .. } => {
                 default.into()
             }
         }
@@ -93,10 +93,10 @@ impl Setting {
 
     /// The value as it is stored, or what is wrong with it.
     pub(crate) fn accept(&self, value: &Value) -> Result<Value, String> {
-        match (&self.kind, value) {
-            (SettingKind::Switch { .. }, Value::Bool(_)) => Ok(value.clone()),
-            (SettingKind::Switch { .. }, _) => Err("it has to be true or false".to_string()),
-            (SettingKind::Text { max_length, .. }, Value::String(text)) => {
+        match (&self.setting_type, value) {
+            (SettingType::Switch { .. }, Value::Bool(_)) => Ok(value.clone()),
+            (SettingType::Switch { .. }, _) => Err("it has to be true or false".to_string()),
+            (SettingType::Text { max_length, .. }, Value::String(text)) => {
                 let text = text.trim();
                 if text.chars().count() > *max_length {
                     return Err(format!("it can have at most {max_length} characters"));
@@ -106,7 +106,7 @@ impl Setting {
                 }
                 Ok(text.into())
             }
-            (SettingKind::Choice { choices, .. }, Value::String(text)) => {
+            (SettingType::Choice { choices, .. }, Value::String(text)) => {
                 let known = choices.iter().any(|choice| choice.value == text);
                 (known.then(|| value.clone())).ok_or("it has to be one of the choices".to_string())
             }
@@ -135,7 +135,8 @@ impl ModuleSettings {
             }
         }
         if let Some(switch) = self.switch
-            && !(matches!(switch.kind, SettingKind::Switch { .. }) && names.contains(switch.name))
+            && !(matches!(switch.setting_type, SettingType::Switch { .. })
+                && names.contains(switch.name))
         {
             return Err(
                 format!("the setting {} is not a switch of the module", switch.name).into(),

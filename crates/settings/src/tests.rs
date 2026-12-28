@@ -2,15 +2,15 @@ use serde_json::{Value, json};
 
 use super::*;
 
-const fn text(default: &'static str, secret: bool) -> SettingKind {
-    SettingKind::Text {
+const fn text(default: &'static str, secret: bool) -> SettingType {
+    SettingType::Text {
         default,
         max_length: 5,
         secret,
     }
 }
 
-const fn choice(default: &'static str) -> SettingKind {
+const fn choice(default: &'static str) -> SettingType {
     const CHOICES: &[Choice] = &[
         Choice {
             value: "a",
@@ -21,17 +21,17 @@ const fn choice(default: &'static str) -> SettingKind {
             label: "B",
         },
     ];
-    SettingKind::Choice {
+    SettingType::Choice {
         default,
         choices: CHOICES,
     }
 }
 
-const fn setting(name: &'static str, kind: SettingKind) -> Setting {
-    Setting::new(name, "Label", "Description", kind)
+const fn setting(name: &'static str, setting_type: SettingType) -> Setting {
+    Setting::new(name, "Label", "Description", setting_type)
 }
 
-static ON: Setting = setting("on", SettingKind::Switch { default: false });
+static ON: Setting = setting("on", SettingType::Switch { default: false });
 static NAME: Setting = setting("name", text("ab", false));
 static KEY: Setting = setting("key", text("", true));
 static CHOICE: Setting = setting("choice", choice("a"));

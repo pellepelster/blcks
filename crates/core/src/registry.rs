@@ -203,7 +203,7 @@ mod tests {
 
     use async_trait::async_trait;
     use blcks_module::Progress;
-    use blcks_settings::{ModuleSettings, Setting, SettingKind};
+    use blcks_settings::{ModuleSettings, Setting, SettingType};
     use schemars::{Schema, SchemaGenerator};
     use tokio::time::timeout;
 
@@ -275,7 +275,7 @@ mod tests {
 
         fn settings(&self) -> Option<&'static ModuleSettings> {
             static SWITCH: Setting =
-                Setting::new("a", "", "", SettingKind::Switch { default: true });
+                Setting::new("a", "", "", SettingType::Switch { default: true });
             static WRONG: ModuleSettings = ModuleSettings {
                 description: "",
                 switch: None,

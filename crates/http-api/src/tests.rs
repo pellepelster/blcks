@@ -20,7 +20,7 @@ use blcks_module::{
 };
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
-use blcks_settings::{ModuleSettings, Setting, SettingKind, SettingValues};
+use blcks_settings::{ModuleSettings, Setting, SettingType, SettingValues};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -50,12 +50,12 @@ const TEST: TestModule = TestModule {
     settings: None,
 };
 
-static ON: Setting = Setting::new("on", "On", "On.", SettingKind::Switch { default: false });
+static ON: Setting = Setting::new("on", "On", "On.", SettingType::Switch { default: false });
 static KEY: Setting = Setting::new(
     "key",
     "Key",
     "A key.",
-    SettingKind::Text {
+    SettingType::Text {
         default: "",
         max_length: 10,
         secret: true,

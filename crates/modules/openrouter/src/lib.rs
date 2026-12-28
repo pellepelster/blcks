@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
-use blcks_settings::{ModuleSettings, Setting, SettingKind, SettingValues, SettingsSource};
+use blcks_settings::{ModuleSettings, Setting, SettingType, SettingValues, SettingsSource};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
@@ -23,13 +23,13 @@ static ENABLED: Setting = Setting::new(
     "enabled",
     "Use OpenRouter",
     "While this is off, nothing is sent to OpenRouter.",
-    SettingKind::Switch { default: false },
+    SettingType::Switch { default: false },
 );
 static API_KEY: Setting = Setting::new(
     "api-key",
     "API key",
     "From openrouter.ai. It is checked there before it is saved, if OpenRouter is used.",
-    SettingKind::Text {
+    SettingType::Text {
         default: "",
         max_length: 512,
         secret: true,
@@ -54,8 +54,8 @@ static SETTINGS: ModuleSettings = ModuleSettings {
     settings: &[&ENABLED, &API_KEY, &VISION_MODEL, &SPEECH_MODEL],
 };
 
-const fn model(default: &'static str) -> SettingKind {
-    SettingKind::Text {
+const fn model(default: &'static str) -> SettingType {
+    SettingType::Text {
         default,
         max_length: 200,
         secret: false,

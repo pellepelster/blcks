@@ -10,7 +10,7 @@ use std::error::Error;
 
 use async_trait::async_trait;
 
-pub use self::description::{Choice, ModuleSettings, Setting, SettingKind};
+pub use self::description::{Choice, ModuleSettings, Setting, SettingType};
 pub use self::values::SettingValues;
 
 type BoxError = Box<dyn Error + Send + Sync>;

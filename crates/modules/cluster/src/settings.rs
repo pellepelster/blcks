@@ -78,7 +78,7 @@ mod tests {
     use blcks_encryption::envelope::StorageKey;
     use blcks_module::ControllerDataDirectory;
     use blcks_raft::{Member, PreSharedKey};
-    use blcks_settings::{Setting, SettingKind};
+    use blcks_settings::{Setting, SettingType};
     use serde_json::json;
     use tempfile::TempDir;
     use tokio::time::sleep;
@@ -86,7 +86,7 @@ mod tests {
     use super::*;
     use crate::storage;
 
-    static ON: Setting = Setting::new("on", "On", "", SettingKind::Switch { default: false });
+    static ON: Setting = Setting::new("on", "On", "", SettingType::Switch { default: false });
     static SETTINGS: ModuleSettings = ModuleSettings {
         description: "",
         switch: Some(&ON),
