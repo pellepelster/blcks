@@ -23,7 +23,7 @@ if pgrep --full "^target/(debug|release)/blcks( |$)" >/dev/null; then
     echo "a local node is still running, stop it first" >&2
     exit 1
 fi
-rm -rf target ui/node_modules ui/dist ui/.angular ui/out-tsc tests/e2e/.venv tests/e2e/.pytest_cache blcks-data
+rm -rf target console/node_modules console/dist console/.angular console/out-tsc tests/e2e/.venv tests/e2e/.pytest_cache blcks-data
 find tests/e2e -type d -name __pycache__ -prune -exec rm -rf {} +
 """
 
@@ -114,7 +114,7 @@ run = "uv run --project tests/e2e pytest tests/e2e"
 
 [tasks."ui:install"]
 description = "Install the dependencies of the web app"
-dir = "ui"
+dir = "console"
 run = "npm ci --no-audit --no-fund"
 sources = ["package.json", "package-lock.json"]
 outputs = ["node_modules/.package-lock.json"]
@@ -122,7 +122,7 @@ outputs = ["node_modules/.package-lock.json"]
 [tasks."ui:build"]
 description = "Build the web app, which is included in the binary"
 depends = ["ui:install"]
-dir = "ui"
+dir = "console"
 run = "npm run build"
 sources = ["src/**/*", "public/**/*", "angular.json", "package-lock.json", "tsconfig*.json", "../openapi.json"]
 outputs = ["dist/index.html"]
@@ -130,23 +130,23 @@ outputs = ["dist/index.html"]
 [tasks."ui:dev"]
 description = "Serve the web app with live reload, for a node with --api 127.0.0.1:9090"
 depends = ["ui:install"]
-dir = "ui"
+dir = "console"
 run = "npm start"
 
 [tasks."ui:test"]
 description = "Run the tests of the web app"
 depends = ["ui:install"]
-dir = "ui"
+dir = "console"
 run = "npm test"
 
 [tasks."ui:format"]
 description = "Format the sources of the web app"
 depends = ["ui:install"]
-dir = "ui"
+dir = "console"
 run = "npm run format"
 
 [tasks."ui:format:check"]
 description = "Check the formatting of the web app"
 depends = ["ui:install"]
-dir = "ui"
+dir = "console"
 run = "npm run format:check"

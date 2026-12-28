@@ -1,4 +1,4 @@
-//! Serves the web app, which is built from the `ui` directory and included in the binary.
+//! Serves the web app, which is built from the `console` directory and included in the binary.
 
 // Debug builds read the files of the web app from disk, which are no data of the node (DATA-3).
 #![allow(clippy::disallowed_methods)]
@@ -18,7 +18,7 @@ const NONCE_PLACEHOLDER: &str = "CSP_NONCE";
 
 /// Release builds include the files, debug builds read them from disk.
 #[derive(Embed)]
-#[folder = "../../ui/dist"]
+#[folder = "../../console/dist"]
 // Allows to build and test everything else without Node.js.
 #[allow_missing = true]
 struct Files;
@@ -113,7 +113,7 @@ mod tests {
 
     #[tokio::test]
     async fn is_only_below_its_own_path() {
-        let source = include_str!("../../../ui/src/index.html");
+        let source = include_str!("../../../console/src/index.html");
         assert!(source.contains(&format!("<base href=\"{PATH}\" />")));
         let response = serve(Uri::from_static("/")).await;
         assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
@@ -132,7 +132,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_page_has_its_own_nonce() {
-        let source = include_str!("../../../ui/src/index.html");
+        let source = include_str!("../../../console/src/index.html");
         let mut nonces = Vec::new();
         for _ in 0..2 {
             let response = page(source);

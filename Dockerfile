@@ -1,8 +1,8 @@
-FROM docker.io/library/node:22.22.3-trixie-slim AS ui
-WORKDIR /ui
-COPY ui/package.json ui/package-lock.json ./
+FROM docker.io/library/node:22.22.3-trixie-slim AS console
+WORKDIR /console
+COPY console/package.json console/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
-COPY ui ./
+COPY console ./
 COPY openapi.json /openapi.json
 RUN npm run build
 
@@ -14,7 +14,7 @@ RUN apt-get update \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
-COPY --from=ui /ui/dist ui/dist
+COPY --from=console /console/dist console/dist
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked && cp target/release/blcks /usr/local/bin/blcks

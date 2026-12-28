@@ -2,9 +2,9 @@
 !Cargo.toml
 !Cargo.lock
 !crates
-!ui
+!console
 !openapi.json
-ui/node_modules
-ui/dist
-ui/.angular
+console/node_modules
+console/dist
+console/.angular
 !tests/e2e/container
