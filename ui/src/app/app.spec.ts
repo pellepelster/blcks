@@ -282,7 +282,7 @@ describe('App', () => {
     const { element } = await open();
     const links = [...element.querySelectorAll('.nav-item')];
     const link = links.find((link) => link.textContent.trim() === 'API');
-    expect(link?.getAttribute('href')).toBe('/swagger/index.html');
+    expect(link?.getAttribute('href')).toBe('swagger/index.html');
   });
 
   it('sends the token', async () => {

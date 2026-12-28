@@ -4,12 +4,14 @@
 #![allow(clippy::disallowed_methods)]
 
 use axum::http::{StatusCode, Uri, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use rust_embed::Embed;
 use uuid::Uuid;
 
 use crate::headers::policy_with_style_nonce;
 
+/// Where the web app is. The same as the base in its `index.html`.
+const PATH: &str = "/console/";
 const INDEX: &str = "index.html";
 /// Angular adds the styles of its components to the page while it runs, with the nonce at this place.
 const NONCE_PLACEHOLDER: &str = "CSP_NONCE";
@@ -26,15 +28,21 @@ pub(crate) fn is_included() -> bool {
 }
 
 pub(crate) async fn serve(uri: Uri) -> Response {
-    let path = uri.path().trim_start_matches('/');
+    let path = match uri.path() {
+        // Not permanent, because browsers would never ask again.
+        "/" => return Redirect::temporary(PATH).into_response(),
+        "/console" => INDEX,
+        path => match path.strip_prefix(PATH) {
+            Some(path) => path,
+            None => return StatusCode::NOT_FOUND.into_response(),
+        },
+    };
     let is_file = path
         .rsplit('/')
         .next()
         .is_some_and(|name| name.contains('.'));
     let path = if is_file {
         path
-    } else if path.starts_with("v1/") {
-        return StatusCode::NOT_FOUND.into_response();
     } else {
         // The pages of the app only exist in the browser.
         INDEX
@@ -100,6 +108,25 @@ mod tests {
             "favicon.ico",
         ] {
             assert!(!has_hash(path), "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn is_only_below_its_own_path() {
+        let source = include_str!("../../../ui/src/index.html");
+        assert!(source.contains(&format!("<base href=\"{PATH}\" />")));
+        let response = serve(Uri::from_static("/")).await;
+        assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(response.headers()[header::LOCATION], PATH);
+        for path in [
+            "/status",
+            "/index.html",
+            "/consoles",
+            "/swagger/index.html",
+            "/v1/",
+        ] {
+            let status = serve(Uri::from_static(path)).await.status();
+            assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
         }
     }
 

@@ -65,7 +65,7 @@ struct Args {
     #[arg(long, value_name = "ADDRESS")]
     api: Option<SocketAddr>,
 
-    /// Serve the web app at the address of the HTTP API, which defaults to 127.0.0.1:9090 then.
+    /// Serve the web app at `/console/` of the address of the HTTP API, which defaults to 127.0.0.1:9090 then.
     /// The app asks for the admin token
     #[arg(long)]
     ui: bool,

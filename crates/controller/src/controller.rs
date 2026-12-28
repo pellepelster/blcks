@@ -164,8 +164,11 @@ impl Controller {
         if let Some(listener) = api_listener {
             let logins = Authenticator::new(logins)?;
             let api = Api::new(&cluster, registry.modules(), registry.health(), logins, ui)?;
-            let name = if ui { "API and web app" } else { "API" };
-            println!("{name} listening on http://{}", listener.local_addr()?);
+            let address = listener.local_addr()?;
+            println!("API listening on http://{address}");
+            if ui {
+                println!("web app at http://{address}/console/");
+            }
             #[cfg(test)]
             self.openapi.get_or_init(|| api.openapi());
             // Does nothing before it is polled.

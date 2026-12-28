@@ -208,7 +208,15 @@ def test_logs_in_with_the_code_of_an_email(setup: Setup, browser: Browser) -> No
     code = setup.code()
     enter_code(page, code.lower().replace("-", " "))
     expect_logged_in(page)
+    expect(page).to_have_url(f"{setup.url}/console/status")
     page.reload()
+    expect_logged_in(page)
+    # To the description of the API, and back.
+    page.get_by_role("link", name="API", exact=True).click()
+    expect(page.get_by_text("/v1/cluster/status", exact=True)).to_be_visible()
+    page.get_by_role("link", name="solidblocks").click()
+    expect_logged_in(page)
+    page.goto("/console")
     expect_logged_in(page)
 
     page.get_by_role("button", name="Log out").click()

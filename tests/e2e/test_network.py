@@ -161,12 +161,12 @@ def test_secrets_can_not_be_seen_by_other_processes(cluster: Cluster) -> None:
 
 def test_web_app(cluster: Cluster) -> None:
     [node] = cluster.start("node1")
-    status, page = fetch(node, "/")
+    status, page = fetch(node, "/console/")
     assert status == "200"
     # The browser only accepts the styles of the app if the nonce is the one from the header.
     nonces = re.findall(r'<blcks-root ngcspnonce="([0-9a-f]{32})">', page)
     assert len(nonces) == 1
-    headers = fetch(node, "/", "--dump-header", "-", "--output", "/dev/null")[1].lower()
+    headers = fetch(node, "/console/", "--dump-header", "-", "--output", "/dev/null")[1].lower()
     assert "x-frame-options: deny" in headers
     assert re.search(r"content-security-policy: .*style-src 'self' 'nonce-[0-9a-f]{32}';", headers)
     assert nonces[0] not in headers
@@ -175,36 +175,40 @@ def test_web_app(cluster: Cluster) -> None:
         return re.sub(r'nonce="[0-9a-f]{32}"', "", content)
 
     # Pages of the app can be opened directly, but typos in API paths are not hidden.
-    status, other_page = fetch(node, "/status")
+    status, other_page = fetch(node, "/console/status")
     assert status == "200"
     assert without_nonce(other_page) == without_nonce(page)
+    # Nothing else is at other paths, only the root leads to the app.
+    redirect = fetch(node, "/", "--dump-header", "-")
+    assert redirect[0] == "307" and "location: /console/" in redirect[1].lower()
+    assert fetch(node, "/status") == ("404", "")
     assert fetch(node, "/v1/unknown")[0] == "401"
     assert node.request("GET", "/v1/unknown")[0] == 404
 
     scripts = re.findall(r'src="(main-[^"]+\.js)"', page)
     assert scripts
     for script in scripts:
-        assert fetch(node, f"/{script}")[0] == "200"
-    assert fetch(node, "/main-outdated.js")[0] == "404"
+        assert fetch(node, f"/console/{script}")[0] == "200"
+    assert fetch(node, "/console/main-outdated.js")[0] == "404"
 
 
 def test_api_description(cluster: Cluster) -> None:
     [node] = cluster.start("node1")
-    status, page = fetch(node, "/swagger/index.html")
+    status, page = fetch(node, "/console/swagger/index.html")
     assert status == "200"
     files = re.findall(r'(?:src|href)="([\w-]+\.(?:js|css))"', page)
     assert "swagger-ui-bundle.js" in files and "swagger-initializer.js" in files
     for file in files:
-        status, content = fetch(node, f"/swagger/{file}")
+        status, content = fetch(node, f"/console/swagger/{file}")
         assert status == "200" and content, file
         for font in re.findall(r"url\('(fonts/[^']+)'\)", content):
             # Not a text, so only its status can be read.
-            assert fetch(node, f"/swagger/{font}", "--output", "/dev/null")[0] == "200", font
+            assert fetch(node, f"/console/swagger/{font}", "--output", "/dev/null")[0] == "200", font
     # Without a hash in the name, it can change with a new version.
-    headers = fetch(node, "/swagger/swagger-ui.css", "--head")[1].lower()
+    headers = fetch(node, "/console/swagger/swagger-ui.css", "--head")[1].lower()
     assert "cache-control: no-cache" in headers
 
-    status, description = fetch(node, "/swagger/openapi.json")
+    status, description = fetch(node, "/console/swagger/openapi.json")
     assert status == "200"
     assert description.strip() == (Path(__file__).parents[2] / "openapi.json").read_text().strip()
 
