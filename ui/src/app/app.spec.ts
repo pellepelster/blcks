@@ -121,7 +121,11 @@ describe('App', () => {
       await offerForm(logins[0].id, [{ name: 'token', label: 'Admin token', secret: true }]);
     };
     const offerForm = (id: string, fields: object[]) =>
-      update(() => http.expectOne(`/v1/login/${id}/begin`).flush({ type: 'form', fields }));
+      update(() =>
+        http
+          .expectOne(`/v1/login/${id}/begin`)
+          .flush({ type: 'form', message: null, fields, state: null }),
+      );
     const logIn = (token: string) =>
       update(() => {
         login()!.querySelector('input')!.value = token;
@@ -344,6 +348,40 @@ describe('App', () => {
       'text',
       'password',
     ]);
+  });
+
+  it('can need several steps to log in', async () => {
+    sessionStorage.clear();
+    const { login, logIn, offerForm, offerLogins, request, update } = await open();
+    await offerLogins();
+    const complete = () => http.expectOne('/v1/login/admin/complete');
+    const label = () => login()!.querySelector('label')?.textContent;
+    const next = {
+      type: 'form',
+      message: 'A code was sent.',
+      fields: [{ name: 'code', label: 'Code', secret: false }],
+      state: 'a1',
+    };
+    await logIn('valid');
+    await update(() => complete().flush(next));
+    expect(login()!.textContent).toContain('A code was sent.');
+    expect(label()).toBe('Code');
+
+    const startAgain = [...login()!.querySelectorAll('button')].find((button) =>
+      button.textContent.includes('Start again'),
+    );
+    await update(() => startAgain!.click());
+    await offerForm('admin', [{ name: 'token', label: 'Admin token', secret: true }]);
+    expect(label()).toBe('Admin token');
+
+    await logIn('valid');
+    await update(() => complete().flush(next));
+    await logIn('1234');
+    const last = complete();
+    expect(last.request.body).toEqual({ code: '1234', state: 'a1' });
+    await update(() => last.flush({ token: 'session', expires_in_seconds: 60 }));
+    expect(login()).toBeNull();
+    expect(request().request.headers.get('Authorization')).toBe('Bearer session');
   });
 
   it('can try again if the node does not answer before the login', async () => {

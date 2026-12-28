@@ -8,9 +8,10 @@ use blcks_module::{BoxError, module_key, module_path};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::module::{AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginStep};
+use crate::module::{
+    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginProgress, LoginStep,
+};
 use crate::principal::Principal;
-use crate::token::Token;
 
 /// How many logins can fail within the window, for each way to log in. Not counted for each client,
 /// because all of them have the same address as long as the API is only reachable locally.
@@ -80,7 +81,7 @@ impl Authenticator {
         &self,
         id: &str,
         answer: LoginAnswer,
-    ) -> Result<Token, LoginFailure> {
+    ) -> Result<LoginProgress, LoginFailure> {
         let login = self.find(id)?;
         // Counted before the check, so that many at the same time are limited too.
         let now = Instant::now();
@@ -147,6 +148,7 @@ mod tests {
     use super::*;
     use crate::module::LoginField;
     use crate::principal::Role;
+    use crate::token::Token;
     use schemars::{Schema, SchemaGenerator};
 
     /// Its password and its token are its type.
@@ -183,16 +185,19 @@ mod tests {
                 label: "Password".to_string(),
                 secret: true,
             }];
-            Ok(LoginStep::Form { fields })
+            Ok(LoginStep::form(fields))
         }
 
-        async fn complete_login(&self, answer: LoginAnswer) -> Result<Token, LoginError> {
+        async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
             let password = answer.get("password").ok_or(LoginError::Rejected)?;
+            if password == "next" {
+                return Ok(LoginProgress::Next(LoginStep::form(Vec::new())));
+            }
             self.authenticate(password.as_bytes()).await?;
-            Ok(Token {
+            Ok(LoginProgress::Finished(Token {
                 value: password.to_string().into(),
                 expires_in: None,
-            })
+            }))
         }
 
         async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
@@ -218,10 +223,13 @@ mod tests {
         id: &str,
         password: &str,
     ) -> Result<String, LoginFailure> {
-        let token = authenticator
+        let progress = authenticator
             .complete_login(id, [("password", password)].into())
             .await?;
-        Ok(token.value.to_string())
+        Ok(match progress {
+            LoginProgress::Finished(token) => token.value.to_string(),
+            LoginProgress::Next(_) => "next step".to_string(),
+        })
     }
 
     #[tokio::test]
@@ -235,7 +243,10 @@ mod tests {
         assert_eq!(list, expected);
         let step = serde_json::to_value(authenticator.begin_login("a").await.unwrap()).unwrap();
         let fields = json!([{ "name": "password", "label": "Password", "secret": true }]);
-        assert_eq!(step, json!({ "type": "form", "fields": fields }));
+        assert_eq!(
+            step,
+            json!({ "type": "form", "message": null, "fields": fields, "state": null })
+        );
 
         for id in ["a", "b"] {
             let token = log_in(&authenticator, id, id).await.unwrap();
@@ -288,6 +299,8 @@ mod tests {
         let authenticator = authenticator();
         for _ in 0..2 * MAX_FAILURES {
             log_in(&authenticator, "a", "a").await.unwrap();
+            let next = log_in(&authenticator, "a", "next").await;
+            assert_eq!(next, Ok("next step".to_string()));
             let unavailable = LoginFailure::Failed(LoginError::Unavailable);
             let result = log_in(&authenticator, "a", "unavailable").await;
             assert_eq!(result, Err(unavailable));

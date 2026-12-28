@@ -27,19 +27,35 @@
         </div>
       }
 
-      @if (fields(); as fields) {
-        @for (field of fields; track field.name) {
+      @if (step(); as step) {
+        @if (step.message) {
+          <p>{{ step.message }}</p>
+        }
+        @for (field of step.fields; track field.name) {
           <label class="form-label" [for]="'blcks-login-' + field.name">{{ field.label }}</label>
           <input
             [id]="'blcks-login-' + field.name"
             [name]="field.name"
             [type]="field.secret ? 'password' : 'text'"
             class="form-control font-mono mb-3"
-            [autocomplete]="field.secret ? 'current-password' : 'username'"
+            [autocomplete]="
+              field.secret ? 'current-password' : step.state ? 'one-time-code' : 'username'
+            "
             required
           />
         }
         <button type="submit" class="btn btn-primary w-100" [disabled]="busy()">Log in</button>
+        <!-- Only later steps have a state. -->
+        @if (step.state) {
+          <button
+            type="button"
+            class="btn btn-link w-100 mt-2"
+            [disabled]="busy()"
+            (click)="retry()"
+          >
+            Start again
+          </button>
+        }
       } @else if (error()) {
         <button type="button" class="btn btn-primary w-100" [disabled]="busy()" (click)="retry()">
           Try again

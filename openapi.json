@@ -482,11 +482,11 @@
         },
         "responses": {
           "200": {
-            "description": "Logged in.",
+            "description": "The token, or the next step if something is still needed.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NewToken"
+                  "$ref": "#/components/schemas/LoginResult"
                 }
               }
             }
@@ -713,6 +713,16 @@
           "name"
         ]
       },
+      "LoginResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/NewToken"
+          },
+          {
+            "$ref": "#/components/schemas/LoginStep"
+          }
+        ]
+      },
       "LoginStep": {
         "description": "What has to be done to log in.",
         "oneOf": [
@@ -729,11 +739,27 @@
                 "items": {
                   "$ref": "#/components/schemas/LoginField"
                 }
+              },
+              "message": {
+                "description": "Shown to the user, null if the fields explain themselves.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "Tells which login this belongs to. If it is not null, the answer must have it as `state`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "type",
-              "fields"
+              "message",
+              "fields",
+              "state"
             ]
           }
         ]

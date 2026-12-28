@@ -9,7 +9,8 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use blcks_authentication::{
-    AuthenticationModule, LoginAnswer, LoginError, LoginStep, Principal, Role, Token,
+    AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep, Principal,
+    Role, Token,
 };
 use blcks_core::Registry;
 use blcks_encryption::Secret;
@@ -118,16 +119,28 @@ impl Module for TestModule {
 #[async_trait]
 impl AuthenticationModule for TestModule {
     async fn begin_login(&self) -> Result<LoginStep, LoginError> {
-        Ok(LoginStep::Form { fields: Vec::new() })
+        Ok(LoginStep::form(Vec::new()))
     }
 
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<Token, LoginError> {
+    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
         let password = answer.get("password").ok_or(LoginError::Rejected)?;
+        if password == "next" {
+            let code = LoginField {
+                name: "code".to_string(),
+                label: "Code".to_string(),
+                secret: false,
+            };
+            return Ok(LoginProgress::Next(LoginStep::Form {
+                message: Some("one more".to_string()),
+                fields: vec![code],
+                state: Some("a".to_string()),
+            }));
+        }
         self.authenticate(password.as_bytes()).await?;
-        Ok(Token {
+        Ok(LoginProgress::Finished(Token {
             value: password.to_string().into(),
             expires_in: Some(Duration::from_secs(60)),
-        })
+        }))
     }
 
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
@@ -396,13 +409,20 @@ async fn a_login_returns_a_token() {
     let expected = json!([{ "id": "test", "path": "login/test", "name": "default" }]);
     assert_eq!(content(response).await, expected);
     let response = send(&router, &Method::POST, "/v1/login/test/begin", None).await;
-    let expected = json!({ "type": "form", "fields": [] });
+    let expected = json!({ "type": "form", "message": null, "fields": [], "state": null });
     assert_eq!(content(response).await, expected);
 
     let response = log_in(&router, TOKEN).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
     let expected = json!({ "token": TOKEN, "expires_in_seconds": 60 });
+    assert_eq!(content(response).await, expected);
+
+    let response = log_in(&router, "next").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let fields = json!([{ "name": "code", "label": "Code", "secret": false }]);
+    let expected = json!({ "type": "form", "message": "one more", "fields": fields, "state": "a" });
     assert_eq!(content(response).await, expected);
 }
 

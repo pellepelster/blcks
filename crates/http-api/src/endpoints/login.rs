@@ -8,7 +8,9 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use blcks_authentication::{LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginStep};
+use blcks_authentication::{
+    LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginProgress, LoginStep,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -50,20 +52,30 @@ struct NewToken<'a> {
     expires_in_seconds: Option<u64>,
 }
 
-/// Returns a new token.
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+enum LoginResult<'a> {
+    Finished(NewToken<'a>),
+    Next(LoginStep),
+}
+
+/// Returns a new token, or what is still needed.
 pub(super) async fn complete(
     api: Arc<ApiState>,
     id: String,
     answer: LoginAnswer,
 ) -> Result<Response, Response> {
-    let token = api
-        .authenticator
-        .complete_login(&id, answer)
-        .await
-        .map_err(failed)?;
-    let content = NewToken {
-        token: &token.value,
-        expires_in_seconds: token.expires_in.map(|duration| duration.as_secs()),
+    let progress = (api.authenticator.complete_login(&id, answer).await).map_err(failed)?;
+    let token;
+    let content = match progress {
+        LoginProgress::Finished(finished) => {
+            token = finished;
+            LoginResult::Finished(NewToken {
+                token: &token.value,
+                expires_in_seconds: token.expires_in.map(|duration| duration.as_secs()),
+            })
+        }
+        LoginProgress::Next(step) => LoginResult::Next(step),
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(content)).into_response())
 }
@@ -71,7 +83,9 @@ pub(super) async fn complete(
 pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = operation
         .summary("Logs in with the values of all fields, by their names")
-        .response_with::<200, Json<NewToken<'_>>, _>(|response| response.description("Logged in."));
+        .response_with::<200, Json<LoginResult<'_>>, _>(|response| {
+            response.description("The token, or the next step if something is still needed.")
+        });
     operation = text::<400>(operation, "The content is no JSON.");
     operation = empty::<401>(operation, "The answer is wrong or incomplete.");
     operation = text::<413>(operation, "The content is too large.");

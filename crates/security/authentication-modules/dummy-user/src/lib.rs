@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_authentication::{
-    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role,
-    Token,
+    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
+    Principal, Role, Token,
 };
 use blcks_encryption::Key;
 use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
@@ -115,20 +115,20 @@ impl AuthenticationModule for DummyUserAuthenticationModule {
             field("username", "User name", false),
             field("password", "Password", true),
         ];
-        Ok(LoginStep::Form { fields })
+        Ok(LoginStep::form(fields))
     }
 
     /// Does not need a constant duration, because the credentials are no secret.
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<Token, LoginError> {
+    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
         if (answer.get("username"), answer.get("password")) != (Some(USER), Some(PASSWORD)) {
             return Err(LoginError::Rejected);
         }
-        Ok(Token {
+        Ok(LoginProgress::Finished(Token {
             value: self
                 .sign(ALGORITHM, &claims(get_current_timestamp()))
                 .into(),
             expires_in: Some(TOKEN_DURATION),
-        })
+        }))
     }
 
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
@@ -150,13 +150,16 @@ mod tests {
 
     async fn log_in(module: &DummyUserAuthenticationModule) -> Token {
         let answer = [("username", USER), ("password", PASSWORD)].into();
-        module.complete_login(answer).await.ok().unwrap()
+        match module.complete_login(answer).await {
+            Ok(LoginProgress::Finished(token)) => token,
+            _ => panic!("the login is not finished"),
+        }
     }
 
     #[tokio::test]
     async fn returns_a_jwt_for_the_right_credentials() {
         let module = DummyUserAuthenticationModule::new();
-        let LoginStep::Form { fields } = module.begin_login().await.unwrap();
+        let LoginStep::Form { fields, .. } = module.begin_login().await.unwrap();
         let fields = fields.iter().map(|field| (&*field.name, field.secret));
         let expected = [("username", false), ("password", true)];
         assert_eq!(fields.collect::<Vec<_>>(), expected);

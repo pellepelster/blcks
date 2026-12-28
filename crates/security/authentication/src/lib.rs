@@ -8,7 +8,8 @@ mod token;
 
 pub use self::authenticator::{Authenticator, LoginFailure, LoginInfo};
 pub use self::module::{
-    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginStep,
+    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
+    STATE,
 };
 pub use self::principal::{Permission, Principal, Role};
 pub use self::token::{Token, is_jwt};

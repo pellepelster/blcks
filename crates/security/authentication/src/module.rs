@@ -24,20 +24,48 @@ pub trait AuthenticationModule: Module {
     /// Tells what is needed to log in.
     async fn begin_login(&self) -> Result<LoginStep, LoginError>;
 
-    /// Checks the answer to what `begin_login` asked for, and returns a token.
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<Token, LoginError>;
+    /// Checks the answer to the last step. Returns a token, or the next step if something is still
+    /// needed.
+    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError>;
 
     /// Tells who a token belongs to. Called for each request, also with tokens of other modules. So it
     /// has to be fast, and must not reveal through its duration how much of a token is correct.
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError>;
 }
 
+/// What an answer has led to.
+#[derive(PartialEq, Eq)]
+pub enum LoginProgress {
+    Finished(Token),
+    Next(LoginStep),
+}
+
+/// The name that an answer has the state of its step by. No field can have it.
+pub const STATE: &str = "state";
+
 /// What has to be done to log in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum LoginStep {
     /// Fill in all fields. The answer has their values by their names.
-    Form { fields: Vec<LoginField> },
+    Form {
+        /// Shown to the user, null if the fields explain themselves.
+        message: Option<String>,
+        fields: Vec<LoginField>,
+        /// Tells which login this belongs to. If it is not null, the answer must have it as `state`.
+        state: Option<String>,
+    },
+}
+
+impl LoginStep {
+    /// The only step of a login.
+    pub fn form(fields: Vec<LoginField>) -> Self {
+        Self::Form {
+            message: None,
+            fields,
+            state: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]

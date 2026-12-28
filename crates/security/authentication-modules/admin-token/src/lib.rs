@@ -3,8 +3,8 @@
 
 use async_trait::async_trait;
 use blcks_authentication::{
-    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginStep, Principal, Role,
-    Token,
+    AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
+    Principal, Role, Token,
 };
 use blcks_encryption::Secret;
 use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
@@ -57,18 +57,18 @@ impl AuthenticationModule for AdminTokenAuthenticationModule {
             label: "Admin token".to_string(),
             secret: true,
         }];
-        Ok(LoginStep::Form { fields })
+        Ok(LoginStep::form(fields))
     }
 
     /// Returns the admin token itself.
-    async fn complete_login(&self, answer: LoginAnswer) -> Result<Token, LoginError> {
+    async fn complete_login(&self, answer: LoginAnswer) -> Result<LoginProgress, LoginError> {
         // It never contains spaces, but they are easily copied with it.
         let token = answer.get(TOKEN).ok_or(LoginError::Rejected)?.trim();
         self.authenticate(token.as_bytes()).await?;
-        Ok(Token {
+        Ok(LoginProgress::Finished(Token {
             value: token.to_string().into(),
             expires_in: None,
-        })
+        }))
     }
 
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
@@ -113,7 +113,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_login_returns_the_admin_token() {
-        let LoginStep::Form { fields } = module().begin_login().await.unwrap();
+        let LoginStep::Form { fields, .. } = module().begin_login().await.unwrap();
         let [field] = &fields[..] else {
             panic!("it needs one field");
         };
@@ -124,7 +124,9 @@ mod tests {
                 .await
         };
         for right in [ADMIN_TOKEN, &format!(" {ADMIN_TOKEN}\n")] {
-            let token = log_in(right).await.ok().unwrap();
+            let Ok(LoginProgress::Finished(token)) = log_in(right).await else {
+                panic!("the login is not finished");
+            };
             assert_eq!(token.value.as_str(), ADMIN_TOKEN);
             assert_eq!(token.expires_in, None);
         }

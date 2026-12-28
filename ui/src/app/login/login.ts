@@ -23,7 +23,10 @@ interface LoginInfo {
 /** What is needed to log in, see `crates/security/authentication/src/module.rs`. */
 interface LoginStep {
   type: 'form';
+  message: string | null;
   fields: LoginField[];
+  /** Has to be a part of the answer if there is one. */
+  state: string | null;
 }
 
 interface LoginField {
@@ -46,7 +49,7 @@ export class Login {
   protected readonly logins = signal<LoginInfo[]>([]);
   protected readonly selected = signal<LoginInfo | undefined>(undefined);
   /** Undefined until the node told what is needed. */
-  protected readonly fields = signal<LoginField[] | undefined>(undefined);
+  protected readonly step = signal<LoginStep | undefined>(undefined);
   protected readonly busy = signal(false);
   protected readonly error = signal(
     this.session.rejected() ? 'The session has ended, log in again.' : '',
@@ -54,7 +57,7 @@ export class Login {
 
   constructor() {
     afterRenderEffect(() => {
-      this.fields();
+      this.step();
       this.form()?.nativeElement.querySelector('input')?.focus();
     });
     this.load();
@@ -72,10 +75,8 @@ export class Login {
 
   protected select(login: LoginInfo): void {
     this.selected.set(login);
-    this.fields.set(undefined);
-    this.request<LoginStep>('POST', `/v1/${login.path}/begin`, null, (step) =>
-      this.fields.set(step.fields),
-    );
+    this.step.set(undefined);
+    this.request<LoginStep>('POST', `/v1/${login.path}/begin`, null, (step) => this.step.set(step));
   }
 
   protected logIn(event: Event): void {
@@ -85,10 +86,19 @@ export class Login {
       return;
     }
     const answer = Object.fromEntries(new FormData(event.target as HTMLFormElement));
+    const state = this.step()?.state;
+    if (state) {
+      answer['state'] = state;
+    }
     this.error.set('');
-    this.request<{ token: string }>('POST', `/v1/${login.path}/complete`, answer, (response) =>
-      this.session.start(response.token),
-    );
+    const url = `/v1/${login.path}/complete`;
+    this.request<{ token: string } | LoginStep>('POST', url, answer, (response) => {
+      if ('token' in response) {
+        this.session.start(response.token);
+      } else {
+        this.step.set(response);
+      }
+    });
   }
 
   private load(): void {
