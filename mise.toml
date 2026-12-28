@@ -103,8 +103,13 @@ depends = ["format:check", "lint", "test", "ui:format:check", "ui:test"]
 description = "Write openapi.json, the description of the API"
 run = "BLCKS_WRITE_OPENAPI=1 cargo test -p blcks-controller openapi_json"
 
+[tasks."tests:e2e:browser"]
+description = "Install the browser of the e2e tests"
+run = "uv run --project tests/e2e playwright install --only-shell chromium"
+
 [tasks."tests:e2e"]
-description = "Run the e2e tests in simulated networks, requires podman"
+description = "Run the e2e tests in simulated networks and a browser, requires podman"
+depends = ["tests:e2e:browser"]
 run = "uv run --project tests/e2e pytest tests/e2e"
 
 [tasks."ui:install"]
