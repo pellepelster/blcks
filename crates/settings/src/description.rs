@@ -8,15 +8,16 @@ use serde_json::Value;
 
 use crate::{BoxError, check_id};
 
-/// All settings of a module. Usually a `static`, so that the module can use its settings to read their
+/// The name of the setting that turns the whole module on or off (MODULE-14).
+const ENABLED: &str = "enabled";
+
+/// The settings of a module, without the one that turns it off. Usually a `static`, so that the module can use its settings to read their
 /// values.
 #[derive(Debug)]
 pub struct ModuleSettings {
     /// Shown above the settings.
     pub description: &'static str,
-    /// The module gets no values while this one is off.
-    pub switch: Option<&'static Setting>,
-    /// In the order in which they are shown, with the switch.
+    /// In the order in which they are shown.
     pub settings: &'static [&'static Setting],
 }
 
@@ -115,11 +116,45 @@ impl Setting {
     }
 }
 
-impl ModuleSettings {
+/// Turns the whole module on or off (MODULE-14).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(transparent)]
+pub struct EnabledSetting(Setting);
+
+impl EnabledSetting {
+    pub const fn new(label: &'static str, description: &'static str, default: bool) -> Self {
+        let setting_type = SettingType::Switch { default };
+        Self(Setting::new(ENABLED, label, description, setting_type))
+    }
+
+    pub(crate) fn setting(&self) -> &Setting {
+        &self.0
+    }
+}
+
+/// All that an administrator can change of a module. Both are stored together.
+#[derive(Clone, Copy, Debug)]
+pub struct AllSettings {
+    /// `None` if the module can not be turned off (MODULE-14).
+    pub enabled: Option<&'static EnabledSetting>,
+    pub settings: Option<&'static ModuleSettings>,
+}
+
+impl AllSettings {
+    pub fn is_empty(self) -> bool {
+        self.enabled.is_none() && self.settings.is_none()
+    }
+
+    pub(crate) fn iter(self) -> impl Iterator<Item = &'static Setting> {
+        let settings = self.settings.map_or(&[][..], |settings| settings.settings);
+        let enabled = self.enabled.map(EnabledSetting::setting);
+        enabled.into_iter().chain(settings.iter().copied())
+    }
+
     /// Fails if the description contradicts itself.
-    pub fn check(&self) -> Result<(), BoxError> {
+    pub fn check(self) -> Result<(), BoxError> {
         let mut names = BTreeSet::new();
-        for setting in self.settings {
+        for setting in self.iter() {
             let name = setting.name;
             if !names.insert(name) {
                 return Err(format!("there is more than one setting {name}").into());
@@ -134,13 +169,8 @@ impl ModuleSettings {
                 );
             }
         }
-        if let Some(switch) = self.switch
-            && !(matches!(switch.setting_type, SettingType::Switch { .. })
-                && names.contains(switch.name))
-        {
-            return Err(
-                format!("the setting {} is not a switch of the module", switch.name).into(),
-            );
+        if self.enabled.is_none() && names.contains(ENABLED) {
+            return Err(format!("the setting {ENABLED} does not turn off the module").into());
         }
         Ok(())
     }

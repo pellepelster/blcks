@@ -6,7 +6,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use blcks_module::{BoxError, ModuleId, ModuleType, module_type_key};
 use blcks_raft::{KeyValueStore, Node, WriteError};
-use blcks_settings::{ModuleSettings, SettingValues, SettingsSource};
+use blcks_settings::{AllSettings, SettingValues, SettingsSource};
 
 /// Followed by the key of the module. Nothing else may use these keys, because the values can be secret.
 const PREFIX: &str = "settings/";
@@ -25,11 +25,7 @@ impl SettingsStore {
     }
 
     /// The settings of a module by its key, as this node knows them.
-    pub async fn read(
-        &self,
-        module: &str,
-        description: &'static ModuleSettings,
-    ) -> io::Result<SettingValues> {
+    pub async fn read(&self, module: &str, description: AllSettings) -> io::Result<SettingValues> {
         let stored = self.0.get(format!("{PREFIX}{module}")).await?;
         SettingValues::from_stored(description, stored.as_deref()).map_err(io::Error::other)
     }
@@ -45,7 +41,7 @@ impl SettingsStore {
         &self,
         module_type: ModuleType,
         id: ModuleId,
-        description: &'static ModuleSettings,
+        description: AllSettings,
     ) -> impl SettingsSource + use<> {
         OwnSettings {
             store: self.clone(),
@@ -58,7 +54,7 @@ impl SettingsStore {
 struct OwnSettings {
     store: SettingsStore,
     module: String,
-    description: &'static ModuleSettings,
+    description: AllSettings,
 }
 
 #[async_trait]
@@ -78,7 +74,7 @@ mod tests {
     use blcks_encryption::envelope::StorageKey;
     use blcks_module::ControllerDataDirectory;
     use blcks_raft::{Member, PreSharedKey};
-    use blcks_settings::{Setting, SettingType};
+    use blcks_settings::EnabledSetting;
     use serde_json::json;
     use tempfile::TempDir;
     use tokio::time::sleep;
@@ -86,15 +82,13 @@ mod tests {
     use super::*;
     use crate::storage;
 
-    static ON: Setting = Setting::new("on", "On", "", SettingType::Switch { default: false });
-    static SETTINGS: ModuleSettings = ModuleSettings {
-        description: "",
-        switch: Some(&ON),
-        settings: &[&ON],
+    static SETTINGS: AllSettings = AllSettings {
+        enabled: Some(&EnabledSetting::new("On", "", false)),
+        settings: None,
     };
 
     #[tokio::test]
-    async fn module_12_a_module_gets_only_its_own_settings() {
+    async fn module_12_module_14_a_module_gets_only_its_own_settings() {
         let directory = TempDir::new().unwrap();
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         let directory = ControllerDataDirectory::new(directory.path());
@@ -109,11 +103,11 @@ mod tests {
         let store = SettingsStore::new(node.clone());
 
         const FIRST: ModuleType = ModuleType::new("first");
-        let own = store.of(FIRST, ModuleId::DEFAULT, &SETTINGS);
-        let other = store.of(FIRST, ModuleId::new("other"), &SETTINGS);
+        let own = store.of(FIRST, ModuleId::DEFAULT, SETTINGS);
+        let other = store.of(FIRST, ModuleId::new("other"), SETTINGS);
         assert!(own.values().await.unwrap().is_none());
-        let values = store.read("first", &SETTINGS).await.unwrap();
-        let on = json!({ "on": true });
+        let values = store.read("first", SETTINGS).await.unwrap();
+        let on = json!({ "enabled": true });
         let values = values.changed(on.as_object().unwrap()).unwrap();
         let mut attempts = 0;
         // There is no leader at first.
@@ -122,7 +116,7 @@ mod tests {
             assert!(attempts < 100, "{error}");
             sleep(Duration::from_millis(100)).await;
         }
-        assert!(own.values().await.unwrap().unwrap().switch(&ON));
+        assert!(own.values().await.unwrap().unwrap().is_on());
         assert!(other.values().await.unwrap().is_none());
 
         let pairs = KeyValueStore::new(node);

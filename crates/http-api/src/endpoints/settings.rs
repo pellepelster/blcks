@@ -6,8 +6,8 @@ use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use blcks_module::{Module, module_key, module_path};
-use blcks_settings::{ModuleSettings, Setting, SettingValues};
+use blcks_module::{Module, all_settings, module_key, module_path};
+use blcks_settings::{AllSettings, EnabledSetting, Setting, SettingValues};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -25,21 +25,25 @@ pub(crate) struct DescribedSettings {
     path: String,
     name: &'static str,
     description: &'static str,
-    /// The name of the setting that has to be on for the others to be used. Null if there is none.
-    switch: Option<&'static str>,
+    /// Turns the whole module on or off. Null if the module is always on.
+    enabled: Option<&'static EnabledSetting>,
+    /// All others.
     settings: &'static [&'static Setting],
 }
 
 pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<DescribedSettings> {
     let described = |module: &Arc<dyn Module>| {
-        let settings = module.settings()?;
+        let AllSettings { enabled, settings } = all_settings(&**module);
+        if enabled.is_none() && settings.is_none() {
+            return None;
+        }
         Some(DescribedSettings {
             id: module_key(&**module),
             path: module_path(&**module),
             name: module.name(),
-            description: settings.description,
-            switch: settings.switch.map(Setting::name),
-            settings: settings.settings,
+            description: settings.map_or("", |settings| settings.description),
+            enabled,
+            settings: settings.map_or(&[], |settings| settings.settings),
         })
     };
     modules.iter().filter_map(described).collect()
@@ -86,7 +90,7 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
 pub(super) async fn read(
     api: Arc<ApiState>,
     module: String,
-    description: &'static ModuleSettings,
+    description: AllSettings,
 ) -> Result<Json<Settings>, ApiError> {
     let values = load(&api, &module, description).await?;
     Ok(Json(values.into()))
@@ -101,7 +105,7 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
 pub(super) async fn write(
     api: Arc<ApiState>,
     key: String,
-    description: &'static ModuleSettings,
+    description: AllSettings,
     module: Arc<dyn Module>,
     changes: Changes,
 ) -> Result<Json<Settings>, ApiError> {
@@ -137,7 +141,7 @@ pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOper
 async fn load(
     api: &ApiState,
     module: &str,
-    description: &'static ModuleSettings,
+    description: AllSettings,
 ) -> Result<SettingValues, ApiError> {
     let values = api.settings.read(module, description).await;
     values.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))

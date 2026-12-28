@@ -1031,6 +1031,17 @@
           "description": {
             "type": "string"
           },
+          "enabled": {
+            "description": "Turns the whole module on or off. Null if the module is always on.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Setting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "description": "The key of the module.",
             "type": "string"
@@ -1043,17 +1054,11 @@
             "type": "string"
           },
           "settings": {
+            "description": "All others.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Setting"
             }
-          },
-          "switch": {
-            "description": "The name of the setting that has to be on for the others to be used. Null if there is none.",
-            "type": [
-              "string",
-              "null"
-            ]
           }
         },
         "required": [
@@ -1061,7 +1066,7 @@
           "path",
           "name",
           "description",
-          "switch",
+          "enabled",
           "settings"
         ]
       },
@@ -1242,6 +1247,14 @@
           "details": {
             "description": "Different for each module. Never contains secrets or stored content."
           },
+          "enabled": {
+            "description": "Null if the module can not be turned off (MODULE-14).",
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null
+          },
           "name": {
             "type": "string"
           },
@@ -1251,6 +1264,7 @@
         },
         "required": [
           "name",
+          "enabled",
           "status",
           "details"
         ]
@@ -1269,6 +1283,10 @@
               }
             ]
           },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
           "name": {
             "type": "string"
           },
@@ -1278,6 +1296,7 @@
         },
         "required": [
           "name",
+          "enabled",
           "status",
           "details"
         ]
@@ -1296,6 +1315,10 @@
               }
             ]
           },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
           "name": {
             "type": "string"
           },
@@ -1305,6 +1328,7 @@
         },
         "required": [
           "name",
+          "enabled",
           "status",
           "details"
         ]
@@ -1323,6 +1347,10 @@
               }
             ]
           },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
           "name": {
             "type": "string"
           },
@@ -1332,6 +1360,7 @@
         },
         "required": [
           "name",
+          "enabled",
           "status",
           "details"
         ]
@@ -1350,6 +1379,10 @@
               }
             ]
           },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
           "name": {
             "type": "string"
           },
@@ -1359,6 +1392,7 @@
         },
         "required": [
           "name",
+          "enabled",
           "status",
           "details"
         ]
@@ -1372,9 +1406,20 @@
                 "$ref": "#/components/schemas/OpenRouterDetails"
               },
               {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
                 "description": "Why the module did not tell its health.",
                 "type": "string"
               }
+            ]
+          },
+          "enabled": {
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
             ]
           },
           "name": {
@@ -1386,6 +1431,7 @@
         },
         "required": [
           "name",
+          "enabled",
           "status",
           "details"
         ]
@@ -1663,9 +1709,6 @@
       "OpenRouterDetails": {
         "type": "object",
         "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
           "error": {
             "description": "Why the last request failed, null if there is no problem.",
             "type": [
@@ -1675,7 +1718,6 @@
           }
         },
         "required": [
-          "enabled",
           "error"
         ]
       },

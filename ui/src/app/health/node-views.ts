@@ -1,4 +1,11 @@
-import { HealthStatus, NetworkHealth, NodeHealth, NodeStatus, Tone } from './network-health';
+import {
+  HealthStatus,
+  ModuleHealth,
+  NetworkHealth,
+  NodeHealth,
+  NodeStatus,
+  Tone,
+} from './network-health';
 
 const HEALTH_TONES: Record<HealthStatus, Tone> = {
   healthy: 'running',
@@ -21,8 +28,10 @@ export interface ModuleView {
   id: string;
   name: string;
   label: string;
-  /** Not for old statuses, because the node already tells that they are not known. */
-  problem: boolean;
+  /** The module is turned off (MODULE-14). */
+  off: boolean;
+  /** Everything but healthy. Not for old statuses, because the node already tells that they are not known. */
+  labeled: boolean;
   tone: Tone;
   facts: Fact[];
 }
@@ -71,7 +80,8 @@ function nodeView(
       id: 'cluster',
       name: 'cluster',
       label: 'unknown',
-      problem: false,
+      off: false,
+      labeled: false,
       tone: 'stopped',
       facts: network ? networkFacts(network) : [],
     };
@@ -81,9 +91,8 @@ function nodeView(
   const modules = Object.entries(status.modules).map(([moduleId, module]) => ({
     id: moduleId,
     name: module.name,
-    label: status.error ? `last known: ${module.status}` : module.status,
-    problem: !status.error && module.status !== 'healthy',
-    tone: status.error ? ('stopped' as const) : HEALTH_TONES[module.status],
+    off: module.enabled === false,
+    ...moduleState(module, !!status.error),
     facts: [
       ...detailFacts(module.details),
       ...(moduleId === 'cluster' && network ? networkFacts(network) : []),
@@ -103,6 +112,16 @@ function nodeView(
     self,
     modules,
   };
+}
+
+function moduleState(module: ModuleHealth, outdated: boolean) {
+  const off = module.enabled === false;
+  const label = off ? 'off' : module.status;
+  if (outdated) {
+    return { label: `last known: ${label}`, labeled: false, tone: 'stopped' as const };
+  }
+  const tone = off ? ('stopped' as const) : HEALTH_TONES[module.status];
+  return { label, labeled: label !== 'healthy', tone };
 }
 
 /** Each module has different details, so only simple values are shown. */

@@ -8,7 +8,10 @@ use std::sync::{Arc, Mutex, Weak};
 use std::task::Poll;
 use std::time::Duration;
 
-use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, module_key};
+use blcks_module::{
+    BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, all_settings, is_enabled,
+    module_key,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
@@ -77,9 +80,10 @@ impl Registry {
     }
 
     fn check<M: Module>(&self, new: &M) -> Result<(), BoxError> {
-        if let Some(settings) = new.settings() {
-            let wrong = |error| format!("the settings of {} are wrong: {error}", new.name());
-            settings.check().map_err(wrong)?;
+        let wrong = |error| format!("the settings of {} are wrong: {error}", new.name());
+        all_settings(new).check().map_err(wrong)?;
+        if new.enabled_setting().is_some() && new.settings_source().is_none() {
+            return Err(format!("{} can not be turned off", new.name()).into());
         }
         let (module_type, id) = (new.module_type(), new.id());
         for old in self
@@ -144,6 +148,10 @@ pub struct HealthReport {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ModuleHealth {
     pub(crate) name: String,
+    /// Null if the module can not be turned off (MODULE-14).
+    // Nodes with an older version do not send it.
+    #[serde(default)]
+    pub(crate) enabled: Option<bool>,
     #[serde(flatten)]
     pub health: Health,
 }
@@ -181,16 +189,29 @@ impl NodeHealth {
 
 impl Entry {
     async fn check(self) -> ModuleHealth {
-        let unavailable = |reason| Health::new(HealthStatus::Unavailable, reason);
-        let health = match self.module.upgrade() {
-            Some(module) => timeout(HEALTH_TIMEOUT, module.health())
+        let unavailable = |reason| (None, Health::new(HealthStatus::Unavailable, reason));
+        let (enabled, health) = match self.module.upgrade() {
+            Some(module) => timeout(HEALTH_TIMEOUT, check(&*module))
                 .await
                 .unwrap_or_else(|_| unavailable("it did not report its health in time")),
             None => unavailable("it does not exist anymore"),
         };
         ModuleHealth {
             name: self.name.to_string(),
+            enabled,
             health,
+        }
+    }
+}
+
+/// Whether the module is turned on, and its health. One that is off is not asked for it (MODULE-14).
+async fn check(module: &dyn Module) -> (Option<bool>, Health) {
+    match is_enabled(module).await {
+        Ok(Some(false)) => (Some(false), Health::new(HealthStatus::Healthy, ())),
+        Ok(enabled) => (enabled, module.health().await),
+        Err(_) => {
+            let reason = "its settings can not be read";
+            (None, Health::new(HealthStatus::Degraded, reason))
         }
     }
 }
@@ -203,7 +224,10 @@ mod tests {
 
     use async_trait::async_trait;
     use blcks_module::Progress;
-    use blcks_settings::{ModuleSettings, Setting, SettingType};
+    use blcks_settings::{
+        AllSettings, EnabledSetting, ModuleSettings, Setting, SettingType, SettingValues,
+        SettingsSource,
+    };
     use schemars::{Schema, SchemaGenerator};
     use tokio::time::timeout;
 
@@ -222,8 +246,28 @@ mod tests {
         Reports(HealthStatus),
         NeverReports,
         HasWrongSettings,
+        IsOff,
+        IsOn,
+        HasNoSource,
+        HasDamagedSettings,
     }
     use Behavior::*;
+
+    static SWITCHED: AllSettings = AllSettings {
+        enabled: Some(&EnabledSetting::new("", "", true)),
+        settings: None,
+    };
+
+    #[async_trait]
+    impl SettingsSource for Behavior {
+        async fn values(&self) -> Result<Option<SettingValues>, BoxError> {
+            match self {
+                HasDamagedSettings => Err("private".into()),
+                IsOff => Ok(None),
+                _ => SettingValues::from_stored(SWITCHED, None).map(Some),
+            }
+        }
+    }
 
     struct TestModule {
         name: &'static str,
@@ -264,6 +308,7 @@ mod tests {
         async fn health(&self) -> Health {
             match self.behavior {
                 Reports(status) => Health::new(status, self.name),
+                IsOff => Health::new(HealthStatus::Unavailable, "asked"),
                 NeverReports => pending().await,
                 _ => Health::new(HealthStatus::Healthy, ()),
             }
@@ -278,10 +323,23 @@ mod tests {
                 Setting::new("a", "", "", SettingType::Switch { default: true });
             static WRONG: ModuleSettings = ModuleSettings {
                 description: "",
-                switch: None,
                 settings: &[&SWITCH, &SWITCH],
             };
             (self.behavior == HasWrongSettings).then_some(&WRONG)
+        }
+
+        fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
+            match self.behavior {
+                IsOff | IsOn | HasNoSource | HasDamagedSettings => SWITCHED.enabled,
+                _ => None,
+            }
+        }
+
+        fn settings_source(&self) -> Option<&dyn SettingsSource> {
+            match self.behavior {
+                IsOff | IsOn | HasDamagedSettings => Some(&self.behavior),
+                _ => None,
+            }
         }
 
         async fn start(self: Arc<Self>) -> Result<(), BoxError> {
@@ -479,14 +537,24 @@ mod tests {
         let expected = serde_json::json!({
             "status": "degraded",
             "modules": {
-                "a": { "name": "a", "status": "healthy", "details": "a" },
-                "b": { "name": "b", "status": "degraded", "details": "b" },
+                "a": { "name": "a", "enabled": null, "status": "healthy", "details": "a" },
+                "b": { "name": "b", "enabled": null, "status": "degraded", "details": "b" },
             },
         });
         assert_eq!(report, expected);
         // Other nodes get it as JSON.
         let received: HealthReport = serde_json::from_value(report).unwrap();
         assert_eq!(received, original);
+
+        // From a node with an older version.
+        let old = serde_json::json!({ "name": "a", "status": "healthy", "details": null });
+        let old: ModuleHealth = serde_json::from_value(old).unwrap();
+        assert_eq!(old.enabled, None);
+
+        // From a node with an older version.
+        let old = serde_json::json!({ "name": "a", "status": "healthy", "details": null });
+        let old: ModuleHealth = serde_json::from_value(old).unwrap();
+        assert_eq!(old.enabled, None);
 
         // All are asked at the same time.
         let modules = [
@@ -523,5 +591,30 @@ mod tests {
         drop(registry);
         assert_eq!(module.strong_count(), 0);
         assert_eq!(health.check().await.status, HealthStatus::Unavailable);
+    }
+
+    #[tokio::test]
+    async fn module_14_a_module_that_is_off_is_healthy_and_not_asked() {
+        use HealthStatus::*;
+        let modules = [("a", IsOff), ("b", IsOn), ("c", HasDamagedSettings)];
+        let (registry, _) = started(&modules).await;
+        let report = registry.health().check().await;
+        let health = |name: &str| {
+            let module = &report.modules[name];
+            (module.enabled, module.health.clone())
+        };
+        assert_eq!(health("a"), (Some(false), Health::new(Healthy, ())));
+        assert_eq!(health("b"), (Some(true), Health::new(Healthy, ())));
+        // Without the error, which could contain a value.
+        let expected = Health::new(Degraded, "its settings can not be read");
+        assert_eq!(health("c"), (None, expected));
+
+        let module = TestModule {
+            name: "a",
+            behavior: HasNoSource,
+            events: Events::default(),
+        };
+        let error = Registry::default().start(module, pending()).await.err();
+        assert_eq!(error.unwrap().to_string(), "a can not be turned off");
     }
 }

@@ -7,7 +7,7 @@
         This node does not answer. Everything shown can be outdated.
       </div>
     }
-    @if (settings.hasContent() !== undefined) {
+    @if (settings.hasContent() !== undefined && !(off() && shown() === 'settings')) {
       <nav class="nav nav-underline" aria-label="Parts of the module">
         @for (part of tabs(); track part.id) {
           <a

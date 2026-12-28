@@ -11,6 +11,8 @@ export interface HealthResponse {
 export interface ModuleHealth {
   name: string;
   status: HealthStatus;
+  /** Null if the module can not be turned off (MODULE-14). Nodes with an older version do not send it. */
+  enabled?: boolean | null;
   /** Different for each module, and a text if it could not report its health. */
   details: unknown;
 }

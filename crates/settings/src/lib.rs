@@ -10,7 +10,9 @@ use std::error::Error;
 
 use async_trait::async_trait;
 
-pub use self::description::{Choice, ModuleSettings, Setting, SettingType};
+pub use self::description::{
+    AllSettings, Choice, EnabledSetting, ModuleSettings, Setting, SettingType,
+};
 pub use self::values::SettingValues;
 
 type BoxError = Box<dyn Error + Send + Sync>;
@@ -19,7 +21,7 @@ type BoxError = Box<dyn Error + Send + Sync>;
 #[async_trait]
 pub trait SettingsSource: Send + Sync + 'static {
     /// The current values as this node knows them. They can change at any time, so they must not be kept.
-    /// `None` while the switch of the settings is off.
+    /// `None` while the module is turned off (MODULE-14).
     async fn values(&self) -> Result<Option<SettingValues>, BoxError>;
 }
 

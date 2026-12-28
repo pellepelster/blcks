@@ -1,12 +1,13 @@
 //! Describes all endpoints as OpenAPI.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use aide::axum::ApiRouter;
 use aide::generate::in_context;
 use aide::openapi::{
     MediaType, OpenApi, Operation, Parameter, ParameterData, ParameterSchemaOrContent, PathStyle,
-    ReferenceOr, SchemaObject, SecurityScheme, StatusCode,
+    ReferenceOr, Response, SchemaObject, SecurityScheme, StatusCode,
 };
 use aide::transform::TransformOperation;
 use axum::Json;
@@ -33,6 +34,11 @@ pub(crate) fn begin() {
 }
 
 pub(crate) fn finish(endpoints: Endpoints, modules: &[Arc<dyn Module>]) -> OpenApi {
+    let can_be_off = endpoints.protected.iter();
+    let can_be_off = can_be_off.filter(|endpoint| endpoint.only_while_on.is_some());
+    let can_be_off: BTreeSet<_> = can_be_off
+        .map(|endpoint| format!("/v1{}", endpoint.path))
+        .collect();
     let protected =
         (endpoints.protected.into_iter()).map(|endpoint| (endpoint.path, endpoint.handler));
     let public = (endpoints.public.into_iter()).map(|endpoint| (endpoint.path, endpoint.handler));
@@ -58,18 +64,23 @@ pub(crate) fn finish(endpoints: Endpoints, modules: &[Arc<dyn Module>]) -> OpenA
         });
     let keys: Vec<_> = modules.iter().map(|module| module_key(&**module)).collect();
     describe_known_modules(&mut openapi, &keys);
-    let paths = openapi
-        .paths
-        .iter_mut()
-        .flat_map(|paths| paths.paths.values_mut());
-    for path in paths.filter_map(ReferenceOr::as_item_mut) {
+    let paths = openapi.paths.iter_mut().flat_map(|paths| &mut paths.paths);
+    for (name, path) in paths {
+        let Some(path) = path.as_item_mut() else {
+            continue;
+        };
         let operations = [
             &mut path.get,
             &mut path.put,
             &mut path.post,
             &mut path.delete,
         ];
-        operations.into_iter().flatten().for_each(complete);
+        for operation in operations.into_iter().flatten() {
+            if can_be_off.contains(name) {
+                add_turned_off(operation);
+            }
+            complete(operation);
+        }
     }
     openapi
 }
@@ -78,21 +89,34 @@ pub(crate) fn finish(endpoints: Endpoints, modules: &[Arc<dyn Module>]) -> OpenA
 pub(crate) fn add_module_health(module: &dyn Module) {
     in_context(|context| {
         let generator = &mut context.schema;
-        let details = module.details_schema(generator);
+        let mut details = vec![module.details_schema(generator)];
         let status = generator.subschema_for::<HealthStatus>();
+        // MODULE-14
+        let enabled = if module.enabled_setting().is_some() {
+            details
+                .push(json_schema!({ "type": "null", "description": "The module is turned off." }));
+            json_schema!({
+                "type": ["boolean", "null"],
+                "description": "Whether the module is turned on, null if this is not known.",
+            })
+        } else {
+            json_schema!({ "type": "null", "description": "The module can not be turned off." })
+        };
+        details.push(json_schema!({
+            "type": "string",
+            "description": "Why the module did not tell its health.",
+        }));
         let schema = json_schema!({
             "type": "object",
             "properties": {
                 "name": { "type": "string" },
+                "enabled": enabled,
                 "status": status,
                 "details": {
-                    "anyOf": [
-                        details,
-                        { "type": "string", "description": "Why the module did not tell its health." },
-                    ],
+                    "anyOf": details,
                 },
             },
-            "required": ["name", "status", "details"],
+            "required": ["name", "enabled", "status", "details"],
         });
         let name = module_health_name(&module_key(module));
         generator.definitions_mut().insert(name, schema.to_value());
@@ -136,6 +160,18 @@ fn describe_known_modules(openapi: &mut OpenApi, keys: &[String]) {
         .iter()
         .map(|key| (key.clone(), module_health(key).to_value()));
     modules.insert("properties".to_string(), Value::Object(known.collect()));
+}
+
+/// Not known when the endpoint is described. It keeps its own reason for the same status.
+fn add_turned_off(operation: &mut Operation) {
+    let responses = &mut operation.responses.get_or_insert_default().responses;
+    responses.entry(StatusCode::Code(409)).or_insert_with(|| {
+        ReferenceOr::Item(Response {
+            description: "The module is turned off.".to_string(),
+            content: [("text/plain".to_string(), MediaType::default())].into(),
+            ..Response::default()
+        })
+    });
 }
 
 /// Adds what `aide` leaves out.

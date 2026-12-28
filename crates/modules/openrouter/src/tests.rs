@@ -24,7 +24,7 @@ impl SettingsSource for TestSettings {
 }
 
 fn values(changes: Value) -> SettingValues {
-    let values = SettingValues::from_stored(&SETTINGS, None).unwrap();
+    let values = SettingValues::from_stored(OpenRouterModule::SETTINGS, None).unwrap();
     values.changed(changes.as_object().unwrap()).unwrap()
 }
 
@@ -112,8 +112,8 @@ impl Server {
     }
 }
 
-fn health(status: &str, enabled: bool, error: Option<&str>) -> Value {
-    json!({ "status": status, "details": { "enabled": enabled, "error": error } })
+fn health(status: &str, error: Option<&str>) -> Value {
+    json!({ "status": status, "details": { "error": error } })
 }
 
 async fn health_of(module: &OpenRouterModule) -> Value {
@@ -218,7 +218,7 @@ async fn sends_nothing_while_it_is_off() {
         module.check_settings(&old, &new).await,
         Vec::<String>::new()
     );
-    assert_eq!(health_of(&module).await, health("healthy", false, None));
+    assert_eq!(health_of(&module).await, health("healthy", None));
     assert_eq!(server.take_requests(), []);
 
     // Without a restart.
@@ -264,11 +264,11 @@ async fn checks_a_new_key() {
 async fn module_6_health_tells_if_openrouter_can_not_be_used() {
     let server = Server::start().await;
     let (module, settings) = server.module(json!({ "enabled": true, "api-key": KEY }));
-    assert_eq!(health_of(&module).await, health("healthy", true, None));
+    assert_eq!(health_of(&module).await, health("healthy", None));
     server.answers(401, "{}");
     let error = module.text(IMAGE, "image/png").await;
     assert_eq!(error, Err(OpenRouterError::KeyRefused));
-    let refused = health("degraded", true, Some("OpenRouter refused the API key"));
+    let refused = health("degraded", Some("OpenRouter refused the API key"));
     assert_eq!(health_of(&module).await, refused);
     // Could be because of the file.
     server.answers(400, "{}");
@@ -279,11 +279,11 @@ async fn module_6_health_tells_if_openrouter_can_not_be_used() {
     // Another node could have saved the new key.
     let first = settings.0.lock().unwrap().clone();
     *settings.0.lock().unwrap() = values(json!({ "enabled": true, "api-key": "key-2" }));
-    assert_eq!(health_of(&module).await, health("healthy", true, None));
+    assert_eq!(health_of(&module).await, health("healthy", None));
     *settings.0.lock().unwrap() = first;
     server.says("");
     module.text(IMAGE, "image/png").await.unwrap();
-    assert_eq!(health_of(&module).await, health("healthy", true, None));
+    assert_eq!(health_of(&module).await, health("healthy", None));
 
     let settings = TestSettings(Arc::new(Mutex::new(values(
         json!({ "enabled": true, "api-key": KEY }),
@@ -295,7 +295,7 @@ async fn module_6_health_tells_if_openrouter_can_not_be_used() {
     let module = OpenRouterModule::with_client(settings, client);
     let error = module.text(IMAGE, "image/png").await;
     assert_eq!(error, Err(OpenRouterError::NotReachable));
-    let expected = health("degraded", true, Some("OpenRouter can not be reached"));
+    let expected = health("degraded", Some("OpenRouter can not be reached"));
     assert_eq!(health_of(&module).await, expected);
 }
 

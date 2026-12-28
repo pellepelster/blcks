@@ -5,8 +5,9 @@ export interface ModuleSettings {
   path: string;
   name: string;
   description: string;
-  /** The setting that has to be on for the others to be used. */
-  switch: string | null;
+  /** Turns the whole module on or off. Null if it is always on. */
+  enabled: Setting | null;
+  /** All others. */
   settings: Setting[];
 }
 

@@ -55,6 +55,8 @@ def test_settings_are_the_same_on_all_nodes(cluster: Cluster) -> None:
     for node in nodes:
         assert node.request("GET", "/v1/cluster/kv/settings%2Fopenrouter")[0] == 400
         assert "private-key" not in node.request("GET", "/v1/health")[1]
+    openrouter = json.loads(nodes[0].request("GET", "/v1/openrouter/health")[1])
+    assert (openrouter["enabled"], openrouter["status"]) == (False, "healthy")
     assert "private-key" not in cluster.logs()
 
 
@@ -66,36 +68,51 @@ def test_module_13_pages_of_modules(setup: Setup, browser: Browser) -> None:
     expect_logged_in(page)
 
     entries = page.get_by_role("navigation", name="Modules").get_by_role("link")
-    expect(entries).to_have_text(["Admin token", "Cluster", "Email", "Node data", "OpenRouter"])
-    for entry in entries.all():
-        entry.click()
-        expect(page.get_by_role("heading", level=1)).to_have_text(entry.inner_text())
-        tabs = page.get_by_role("navigation", name="Parts of the module").get_by_role("link")
-        expect(tabs.last).to_have_text("Status")
-        tabs.last.click()
+    names = ["Admin token", "Cluster", "Email", "Node data", "OpenRouter"]
+    expect(entries.locator(".nav-text")).to_have_text(names)
+    tabs = page.get_by_role("navigation", name="Parts of the module").get_by_role("link")
+    for name in names[:-1]:
+        entries.filter(has_text=name).click()
+        expect(page.get_by_role("heading", level=1)).to_have_text(name)
+        expect(tabs).to_have_text(["Status"])
         expect(page.get_by_role("region", name="Status").get_by_text("healthy")).to_have_count(1)
     # The open tab is a part of the address.
-    page.reload()
+    page.goto("/console/modules/cluster?tab=status")
     expect(page.get_by_role("region", name="Status")).to_be_visible()
-    expect(tabs).to_have_text(["Settings", "Status"])
-    tabs.first.click()
-    form = page.get_by_role("form", name="Settings: OpenRouter")
-    key, model = form.get_by_label("API key", exact=True), form.get_by_label("Model for images")
-    expect(form.get_by_role("switch", name="Use OpenRouter")).not_to_be_checked()
-    expect(key).to_have_attribute("placeholder", "Not set")
-    # Never turned on, because this node could reach OpenRouter.
-    key.fill("private-key")
-    model.fill("a/b")
-    form.get_by_role("button", name="Save").click()
-    expect(form.get_by_text("Saved")).to_be_visible()
-    expect(key).to_have_value("")
 
-    page.reload()
-    expect(model).to_have_value("a/b")
+
+def test_module_14_page_of_a_module_that_is_off(setup: Setup, browser: Browser) -> None:
+    setup.start()
+    # A key from before. It is not checked while the module is off.
+    status, content = setup.change_settings("openrouter", {"api-key": "private-key"})
+    assert status == 200, content
+    page = setup.open(browser)
+    page.get_by_label("Admin token").fill(ADMIN_TOKEN)
+    page.get_by_role("button", name="Log in").click()
+    expect_logged_in(page)
+
+    entry = page.get_by_role("navigation", name="Modules").get_by_role("link", name="OpenRouter")
+    expect(entry).to_contain_text("off")
+    entry.click()
+    form = page.get_by_role("form", name="Settings: OpenRouter")
+    switch = form.get_by_role("switch", name="Use OpenRouter")
+    key, save = form.get_by_label("API key", exact=True), form.get_by_role("button", name="Save")
+    expect(switch).not_to_be_checked()
+    expect(form.get_by_text("Reads images and recordings")).to_be_visible()
+    for hidden in (key, save, page.get_by_role("navigation", name="Parts of the module")):
+        expect(hidden).to_have_count(0)
+
+    # Not saved with a key, because this node could reach OpenRouter.
+    switch.click()
     expect(key).to_have_attribute("placeholder", "Set, but never shown")
     assert "private-key" not in page.content()
     form.get_by_role("button", name="Remove: API key").click()
-    form.get_by_role("button", name="Save").click()
-    expect(key).to_have_attribute("placeholder", "Not set")
-    expect(form.get_by_role("button", name="Remove: API key")).to_have_count(0)
+    save.click()
+    expect(form.get_by_role("alert")).to_have_text("API key: it is needed to use OpenRouter.")
+    switch.click()
+    expect(key).to_have_count(0)
+    page.reload()
+    expect(switch).not_to_be_checked()
+    switch.click()
+    expect(key).to_have_attribute("placeholder", "Set, but never shown")
     assert "private-key" not in setup.logs()

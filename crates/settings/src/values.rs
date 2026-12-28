@@ -4,12 +4,12 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 
-use crate::{BoxError, ModuleSettings, Setting};
+use crate::{AllSettings, BoxError, Setting};
 
 /// The values of all settings of a module.
 #[derive(Clone)]
 pub struct SettingValues {
-    description: &'static ModuleSettings,
+    description: AllSettings,
     /// Only what is different from the default. Can have values that only another version knows.
     stored: Map<String, Value>,
 }
@@ -23,10 +23,7 @@ impl fmt::Debug for SettingValues {
 
 impl SettingValues {
     /// Uses the result of `to_stored`, or the default of all settings.
-    pub fn from_stored(
-        description: &'static ModuleSettings,
-        stored: Option<&str>,
-    ) -> Result<Self, BoxError> {
+    pub fn from_stored(description: AllSettings, stored: Option<&str>) -> Result<Self, BoxError> {
         let stored = match stored {
             // The error would contain a part of the values.
             Some(stored) => {
@@ -50,7 +47,7 @@ impl SettingValues {
         let mut changed = self.clone();
         let mut problems = Vec::new();
         for (name, value) in changes {
-            let mut settings = self.description.settings.iter();
+            let mut settings = self.description.iter();
             let Some(setting) = settings.find(|setting| setting.name == name) else {
                 problems.push("There is a value for an unknown setting.".to_string());
                 continue;
@@ -72,11 +69,9 @@ impl SettingValues {
         }
     }
 
-    /// Whether the module can use its settings.
+    /// Whether the module is turned on (MODULE-14).
     pub fn is_on(&self) -> bool {
-        self.description
-            .switch
-            .is_none_or(|switch| self.switch(switch))
+        (self.description.enabled).is_none_or(|enabled| self.switch(enabled.setting()))
     }
 
     /// Panics if the setting is not a switch.
@@ -103,7 +98,7 @@ impl SettingValues {
     }
 
     fn named(&self, secret: bool, value: impl Fn(&Setting) -> Value) -> Map<String, Value> {
-        let settings = self.description.settings.iter();
+        let settings = self.description.iter();
         let settings = settings.filter(|setting| setting.is_secret() == secret);
         settings
             .map(|setting| (setting.name.to_string(), value(setting)))

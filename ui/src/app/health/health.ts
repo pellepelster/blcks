@@ -14,6 +14,8 @@ export interface NamedModule {
   /** The type, followed by a dot and the ID if that is not the default one. */
   key: string;
   name: string;
+  /** Turned off, which is the same for all nodes (MODULE-14). */
+  off: boolean;
 }
 
 interface Loaded {
@@ -50,8 +52,13 @@ export class Health {
   readonly modules = computed<NamedModule[]>(() => {
     const modules = this.nodes().flatMap((node) => node.modules);
     const names = new Map(modules.map(({ id, name }) => [id, name]));
+    const off = new Set(modules.filter((module) => module.off).map(({ id }) => id));
     return [...names]
-      .map(([key, name]) => ({ key, name: name.charAt(0).toUpperCase() + name.slice(1) }))
+      .map(([key, name]) => ({
+        key,
+        name: name.charAt(0).toUpperCase() + name.slice(1),
+        off: off.has(key),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
   });
   /** The node that serves this app does not answer, so everything shown is outdated. */

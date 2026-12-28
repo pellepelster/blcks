@@ -3,7 +3,7 @@
     <p>{{ module().description }} The settings are the same on all nodes.</p>
 
     @if (stored()) {
-      @for (setting of module().settings; track setting.name) {
+      @for (setting of shown(); track setting.name) {
         <div class="setting">
           @if (setting.type === 'switch') {
             <div class="form-check form-switch">
@@ -79,7 +79,11 @@
       </div>
     }
     @if (stored()) {
-      <button type="submit" class="btn btn-primary" [disabled]="busy() || !changed()">Save</button>
+      @if (enabled() || changed()) {
+        <button type="submit" class="btn btn-primary" [disabled]="busy() || !changed()">
+          Save
+        </button>
+      }
       <span class="saved" role="status">{{ saved() ? 'Saved' : '' }}</span>
     } @else if (problems().length > 0) {
       <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="load()">

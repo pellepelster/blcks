@@ -32,6 +32,12 @@ export class Module {
   protected readonly module = computed(() =>
     this.health.modules().find((module) => module.key === this.key()),
   );
+  /** While the module is off, there is only the switch to turn it on (MODULE-14). */
+  protected readonly off = computed(() => {
+    // The settings know a change first. The health is known before they are loaded.
+    const enabled = this.settings()?.enabled();
+    return enabled === undefined ? !!this.module()?.off : !enabled;
+  });
   /** There is no tab for settings if the module has none. */
   protected readonly tabs = computed(() =>
     this.settings()?.hasContent() ? [SETTINGS, STATUS] : [STATUS],
@@ -42,6 +48,9 @@ export class Module {
       return undefined;
     }
     const tabs = this.tabs();
+    if (this.off() && tabs.includes(SETTINGS)) {
+      return SETTINGS.id;
+    }
     return (tabs.find((tab) => tab.id === this.tab()) ?? tabs[0]).id;
   });
   protected readonly nodes = computed(() =>

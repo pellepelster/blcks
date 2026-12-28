@@ -7,6 +7,7 @@ same machine.
 import json
 import re
 import socket
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -100,6 +101,25 @@ class Setup:
         health = self.get(self.url + path, Authorization=f"Bearer {ADMIN_TOKEN}")
         assert_described("GET", path, 200, json.dumps(health))
         return health
+
+    def change_settings(self, module: str, values: dict[str, bool | str]) -> tuple[int, str]:
+        path = f"/v1/{module}/settings"
+        headers = {"Authorization": f"Bearer {ADMIN_TOKEN}", "Content-Type": "application/json"}
+        content = json.dumps({"values": values}).encode()
+        request = urllib.request.Request(self.url + path, content, headers, method="PUT")
+
+        def send() -> tuple[int, str]:
+            try:
+                with urllib.request.urlopen(request) as response:
+                    return response.status, response.read().decode()
+            except urllib.error.HTTPError as error:
+                # There is no leader at first.
+                assert error.code != 503
+                return error.code, error.read().decode()
+
+        status, answer = eventually(send)
+        assert_described("PUT", path, status, answer)
+        return status, answer
 
     def mails(self) -> list[dict]:
         return self.get(f"http://127.0.0.1:{self.mailpit}/api/v1/messages")["messages"]

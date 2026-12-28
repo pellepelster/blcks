@@ -42,6 +42,9 @@
         >
           <span class="nav-square"></span>
           <span class="nav-text">{{ module.name }}</span>
+          @if (module.off) {
+            <span class="nav-status status status-stopped">off</span>
+          }
         </a>
       }
     </nav>

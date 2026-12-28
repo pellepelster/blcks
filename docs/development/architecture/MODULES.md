@@ -37,3 +37,6 @@ What the modules of a node have in common. The rules of this document have the p
   its settings (`MODULE-12`), if it has settings. Modules with the same type and the same id on different nodes have
   one entry together. The console makes the entry and the page from what the module describes, thus a new module needs
   no change to the console.
+- `MODULE-14` **A module can have an off switch.** A module can have a setting (`MODULE-12`) that turns it on or off on
+  all nodes. A module without this setting is always on. A module that is off does no work and accepts no requests,
+  except for its health and its settings. It keeps its data, thus it continues with the same data when it is on again.

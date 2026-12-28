@@ -10,9 +10,8 @@ describe('SettingsPanel', () => {
     path: 'group/test',
     name: 'Test',
     description: 'A test.',
-    switch: 'on',
+    enabled: { name: 'enabled', label: 'On', description: 'Help', type: 'switch', default: false },
     settings: [
-      { name: 'on', label: 'On', description: 'Help', type: 'switch', default: false },
       {
         name: 'key',
         label: 'Key',
@@ -47,7 +46,7 @@ describe('SettingsPanel', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  async function openSettings() {
+  async function openSettings(enabled = true) {
     const fixture = TestBed.createComponent(SettingsPanel);
     fixture.componentRef.setInput('module', 'test');
     const element = fixture.nativeElement as HTMLElement;
@@ -56,7 +55,7 @@ describe('SettingsPanel', () => {
       await fixture.whenStable();
     };
     await update(() => http.expectOne('/v1/settings').flush([module, other]));
-    const values = { values: { on: false, size: 'a' }, secrets: { key: true } };
+    const values = { values: { enabled, size: 'a' }, secrets: { key: true } };
     await update(() => http.expectOne(url).flush(values));
     const field = <T extends HTMLElement>(name: string) =>
       element.querySelector<T>(`#blcks-setting-test-${name}`)!;
@@ -79,17 +78,17 @@ describe('SettingsPanel', () => {
     await enter('size', 'b', 'change');
     await enter('size', 'a', 'change');
     expect(save().disabled).toBe(true);
-    await update(() => field('on').click());
+    await update(() => field('enabled').click());
     await enter('key', 'k', 'input');
     await update(() => save().click());
     const request = http.expectOne(url);
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ values: { on: true, key: 'k' } });
-    const stored = { values: { on: true, size: 'a' }, secrets: { key: true } };
+    expect(request.request.body).toEqual({ values: { enabled: false, key: 'k' } });
+    const stored = { values: { enabled: true, size: 'a' }, secrets: { key: true } };
     await update(() => request.flush(stored));
     expect(element.querySelector('[role=status]')?.textContent).toBe('Saved');
     expect(field<HTMLInputElement>('key').value).toBe('');
-    expect(field<HTMLInputElement>('on').checked).toBe(true);
+    expect(field<HTMLInputElement>('enabled').checked).toBe(true);
     expect(save().disabled).toBe(true);
   });
 
@@ -123,7 +122,7 @@ describe('SettingsPanel', () => {
     await enter('size', 'b', 'change');
 
     await update(() => fixture.componentRef.setInput('module', 'other'));
-    const values = { values: { on: false, size: 'a' }, secrets: { key: false } };
+    const values = { values: { enabled: true, size: 'a' }, secrets: { key: false } };
     await update(() => http.expectOne('/v1/other/settings').flush(values));
     expect(element.textContent).toContain('Another one.');
     expect(field('size')).toBeNull();
@@ -133,5 +132,31 @@ describe('SettingsPanel', () => {
     await update(() => fixture.componentRef.setInput('module', 'third'));
     expect(element.textContent.trim()).toBe('');
     expect(fixture.componentInstance.hasContent()).toBe(false);
+  });
+
+  it('module_14: only shows the switch while the module is off', async () => {
+    const { element, enter, field, fixture, save, update } = await openSettings(false);
+    const fields = () => element.querySelectorAll('.setting').length;
+    expect(fixture.componentInstance.enabled()).toBe(false);
+    expect(element.textContent).toContain('A test.');
+    expect(fields()).toBe(1);
+    expect(save()).toBeNull();
+
+    // The others are possibly needed to turn it on.
+    await update(() => field('enabled').click());
+    expect(fields()).toBe(3);
+    await enter('key', 'k', 'input');
+    await update(() => field('enabled').click());
+    expect(fields()).toBe(1);
+    expect(save()).toBeNull();
+    await update(() => field('enabled').click());
+    expect(field<HTMLInputElement>('key').value).toBe('');
+    await update(() => save().click());
+    const request = http.expectOne(url);
+    expect(request.request.body).toEqual({ values: { enabled: true } });
+    const stored = { values: { enabled: true, size: 'a' }, secrets: { key: true } };
+    await update(() => request.flush(stored));
+    expect(fixture.componentInstance.enabled()).toBe(true);
+    expect(fields()).toBe(3);
   });
 });

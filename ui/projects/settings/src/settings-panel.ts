@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { ModuleSettings } from './module-settings';
@@ -38,6 +38,10 @@ export class SettingsPanel {
     const known = this.failed() || this.modules() !== undefined;
     return known ? this.failed() || this.shown().length > 0 : undefined;
   });
+
+  private readonly form = viewChild(SettingsForm);
+  /** Whether the module is turned on. Undefined until this is known. */
+  readonly enabled = computed(() => this.form()?.enabled());
 
   constructor() {
     this.load();

@@ -24,6 +24,22 @@ export class SettingsForm implements OnInit {
   protected readonly busy = signal(false);
   protected readonly saved = signal(false);
   protected readonly problems = signal<string[]>([]);
+  /** Undefined until this is known. Also true for a module that can not be turned off (MODULE-14). */
+  readonly enabled = computed(() => {
+    const { enabled } = this.module();
+    const stored = this.stored();
+    return stored && (!enabled || stored.values[enabled.name] === true);
+  });
+  /** Only the switch while the module is off, until the user turns it on to fill in the others. */
+  protected readonly shown = computed(() => {
+    const { enabled, settings } = this.module();
+    if (!enabled) {
+      return settings;
+    }
+    return this.enabled() || this.changes()[enabled.name] === true
+      ? [enabled, ...settings]
+      : [enabled];
+  });
   protected readonly changed = computed(() => Object.keys(this.changes()).length > 0);
 
   private readonly url = computed(() => `/v1/${this.module().path}/settings`);
@@ -79,6 +95,11 @@ export class SettingsForm implements OnInit {
     const same = this.isSecret(setting)
       ? value === ''
       : value === this.stored()?.values[setting.name];
+    if (setting === this.module().enabled && same && value === false) {
+      // The others are not shown anymore, so they must not be saved.
+      this.changes.set({});
+      return;
+    }
     if (same) {
       delete changes[setting.name];
     }

@@ -3,30 +3,35 @@
 use std::future::pending;
 use std::time::Duration;
 
+use aide::transform::TransformOperation;
 use async_trait::async_trait;
 use axum::Extension;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use blcks_authentication::{
-    AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep, Principal,
-    Role, Token,
+    AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
+    Permission, Principal, Role, Token,
 };
 use blcks_core::Registry;
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::{
-    ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType,
+    ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType, module_key,
 };
 use blcks_module_cluster::storage;
 use blcks_raft::{Member, PreSharedKey};
-use blcks_settings::{ModuleSettings, Setting, SettingType, SettingValues};
+use blcks_settings::{
+    AllSettings, EnabledSetting, ModuleSettings, Setting, SettingType, SettingValues,
+    SettingsSource,
+};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
 use super::*;
+use crate::gate::Endpoint;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
@@ -39,7 +44,8 @@ struct TestModule {
     id: &'static str,
     group: Option<ModuleGroup>,
     token: &'static str,
-    settings: Option<&'static ModuleSettings>,
+    settings: Option<AllSettings>,
+    source: Option<&'static dyn SettingsSource>,
 }
 
 const TEST: TestModule = TestModule {
@@ -48,9 +54,10 @@ const TEST: TestModule = TestModule {
     group: LOGIN,
     token: TOKEN,
     settings: None,
+    source: None,
 };
 
-static ON: Setting = Setting::new("on", "On", "On.", SettingType::Switch { default: false });
+static ON: EnabledSetting = EnabledSetting::new("On", "On.", false);
 static KEY: Setting = Setting::new(
     "key",
     "Key",
@@ -61,10 +68,12 @@ static KEY: Setting = Setting::new(
         secret: true,
     },
 );
-static SETTINGS: ModuleSettings = ModuleSettings {
-    description: "A test.",
-    switch: Some(&ON),
-    settings: &[&ON, &KEY],
+static SETTINGS: AllSettings = AllSettings {
+    enabled: Some(&ON),
+    settings: Some(&ModuleSettings {
+        description: "A test.",
+        settings: &[&KEY],
+    }),
 };
 
 /// The health only works as long as the registry exists.
@@ -73,6 +82,16 @@ async fn api_with(
     with_ui: bool,
     modules: &[TestModule],
 ) -> Result<(Api, Registry), BoxError> {
+    let (cluster, registry, logins) = start(directory, modules).await;
+    let (modules, health) = (registry.modules(), registry.health());
+    let api = Api::new(&cluster, modules, health, logins, with_ui)?;
+    Ok((api, registry))
+}
+
+async fn start(
+    directory: &TempDir,
+    modules: &[TestModule],
+) -> (Arc<RaftClusterModule>, Registry, Authenticator) {
     let secret = Secret::new("fedcba9876543210".repeat(2)).unwrap();
     let directory = ControllerDataDirectory::new(directory.path());
     let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
@@ -88,20 +107,19 @@ async fn api_with(
     let cluster = registry.start(cluster, pending()).await.unwrap();
     let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
     for module in modules {
-        let started = registry.start(*module, pending()).await.unwrap();
+        let mut module = *module;
+        if let Some(settings) = module.settings {
+            let store = cluster.settings();
+            let source = store.of(module.module_type(), module.id(), settings);
+            module.source = Some(Box::leak(Box::new(source)));
+        }
+        let started = registry.start(module, pending()).await.unwrap();
         if module.group == LOGIN {
             logins.push(started);
         }
     }
     let logins = Authenticator::new(logins).unwrap();
-    let api = Api::new(
-        &cluster,
-        registry.modules(),
-        registry.health(),
-        logins,
-        with_ui,
-    )?;
-    Ok((api, registry))
+    (cluster, registry, logins)
 }
 
 async fn api(directory: &TempDir, with_ui: bool) -> Api {
@@ -136,7 +154,15 @@ impl Module for TestModule {
     }
 
     fn settings(&self) -> Option<&'static ModuleSettings> {
-        self.settings
+        self.settings?.settings
+    }
+
+    fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
+        self.settings?.enabled
+    }
+
+    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+        self.source
     }
 
     async fn check_settings(&self, old: &SettingValues, new: &SettingValues) -> Vec<String> {
@@ -348,7 +374,7 @@ async fn module_10_module_11_all_paths_name_their_module() {
     let other = TestModule {
         module_type: "other",
         group: None,
-        settings: Some(&SETTINGS),
+        settings: Some(SETTINGS),
         ..SECOND
     };
     let (api, _registry) = (api_with(&directory, false, &[TEST, SECOND, other]).await).unwrap();
@@ -405,7 +431,7 @@ async fn module_10_module_11_all_paths_name_their_module() {
 }
 
 #[tokio::test]
-async fn module_10_module_11_rejects_names_that_the_api_uses() {
+async fn module_10_module_11_module_14_rejects_modules_that_the_api_can_not_offer() {
     let plain = TestModule {
         group: None,
         ..TEST
@@ -429,10 +455,19 @@ async fn module_10_module_11_rejects_names_that_the_api_uses() {
         (vec![with_id("health")], "the ID of the module test.health"),
         (
             vec![TestModule {
-                settings: Some(&SETTINGS),
+                settings: Some(SETTINGS),
+                group: None,
                 ..with_id("settings")
             }],
             "the ID of the module test.settings",
+        ),
+        // MODULE-14
+        (
+            vec![TestModule {
+                settings: Some(SETTINGS),
+                ..TEST
+            }],
+            "the login test can not be turned off",
         ),
         (vec![with_id("begin")], "the ID of the module test.begin"),
     ] {
@@ -659,10 +694,12 @@ async fn openapi_describes_the_health_of_each_module() {
 async fn module_12_settings_can_be_changed_but_secrets_not_read() {
     let directory = TempDir::new().unwrap();
     let module = TestModule {
-        settings: Some(&SETTINGS),
+        module_type: "other",
+        group: None,
+        settings: Some(SETTINGS),
         ..TEST
     };
-    let (api, _registry) = api_with(&directory, false, &[module]).await.unwrap();
+    let (api, _registry) = api_with(&directory, false, &[TEST, module]).await.unwrap();
     let router = router(api);
     let request = async |method: Method, path: &str, value: Value| {
         let request = Request::builder()
@@ -678,13 +715,18 @@ async fn module_12_settings_can_be_changed_but_secrets_not_read() {
     };
     let described = request(Method::GET, "/v1/settings", Value::Null).await.1;
     let expected = json!([{
-        "id": "test",
-        "path": "login/test",
+        "id": "other",
+        "path": "other",
         "name": "default",
         "description": "A test.",
-        "switch": "on",
+        "enabled": {
+            "name": "enabled",
+            "label": "On",
+            "description": "On.",
+            "type": "switch",
+            "default": false,
+        },
         "settings": [
-            { "name": "on", "label": "On", "description": "On.", "type": "switch", "default": false },
             {
                 "name": "key",
                 "label": "Key",
@@ -698,10 +740,10 @@ async fn module_12_settings_can_be_changed_but_secrets_not_read() {
     }]);
     assert_eq!(serde_json::from_str::<Value>(&described).unwrap(), expected);
 
-    const PATH: &str = "/v1/login/test/settings";
+    const PATH: &str = "/v1/other/settings";
     let values = |on: bool, key: bool| {
         // In the order of the response.
-        let expected = format!(r#"{{"values":{{"on":{on}}},"secrets":{{"key":{key}}}}}"#);
+        let expected = format!(r#"{{"values":{{"enabled":{on}}},"secrets":{{"key":{key}}}}}"#);
         (StatusCode::OK, expected)
     };
     let change =
@@ -717,7 +759,7 @@ async fn module_12_settings_can_be_changed_but_secrets_not_read() {
         assert!(attempts < 100);
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    assert_eq!(change(json!({ "on": true })).await, values(true, true));
+    assert_eq!(change(json!({ "enabled": true })).await, values(true, true));
     assert_eq!(
         request(Method::GET, PATH, Value::Null).await,
         values(true, true)
@@ -725,10 +767,10 @@ async fn module_12_settings_can_be_changed_but_secrets_not_read() {
 
     // Nothing is changed if something is wrong.
     let invalid = |text: &str| (StatusCode::UNPROCESSABLE_ENTITY, text.to_string());
-    let expected = "Key: it can have at most 10 characters.\nOn: it has to be true or false.";
-    let wrong = json!({ "on": "k-2", "key": "k-234567890" });
+    let expected = "On: it has to be true or false.\nKey: it can have at most 10 characters.";
+    let wrong = json!({ "enabled": "k-2", "key": "k-234567890" });
     assert_eq!(change(wrong).await, invalid(expected));
-    let wrong = json!({ "on": false, "key": 1 });
+    let wrong = json!({ "enabled": false, "key": 1 });
     assert_eq!(change(wrong).await, invalid("Key: it has to be a text."));
     assert_eq!(
         request(Method::GET, PATH, Value::Null).await,
@@ -736,18 +778,106 @@ async fn module_12_settings_can_be_changed_but_secrets_not_read() {
     );
     // The module can reject values that are valid on their own.
     assert_eq!(
-        change(json!({ "on": false, "key": "" })).await,
+        change(json!({ "enabled": false, "key": "" })).await,
         values(false, false)
     );
     let expected = "Key: it is needed.\nTry again.";
-    assert_eq!(change(json!({ "on": true })).await, invalid(expected));
+    assert_eq!(change(json!({ "enabled": true })).await, invalid(expected));
     let unknown = request(Method::PUT, PATH, json!({ "values": {}, "other": 1 })).await;
     assert_eq!(unknown.0, StatusCode::UNPROCESSABLE_ENTITY);
 
     for method in [Method::GET, Method::PUT, Method::DELETE] {
-        let path = "/v1/cluster/kv/settings%2Ftest";
+        let path = "/v1/cluster/kv/settings%2Fother";
         let (status, content) = request(method.clone(), path, Value::Null).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{method}");
         assert!(content.contains("belongs to the settings"), "{content}");
     }
+}
+
+#[tokio::test]
+async fn module_14_a_module_that_is_off_only_answers_with_its_health_and_settings() {
+    let directory = TempDir::new().unwrap();
+    let module = TestModule {
+        module_type: "other",
+        id: "second",
+        group: None,
+        settings: Some(SETTINGS),
+        ..TEST
+    };
+    let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
+    let (store, modules) = (cluster.settings(), registry.modules());
+    let known = logins.list();
+    let mut api = Api::new(&cluster, modules, registry.health(), logins, false).unwrap();
+    let module = modules
+        .iter()
+        .find(|module| module_key(&***module) == "other.second");
+    let endpoint = |path| {
+        fn describe(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+            operation.summary("Test")
+        }
+        let handler = async || "works";
+        Endpoint::new(Method::GET, path, Permission::DataRead, handler, describe)
+    };
+    let own = Endpoints {
+        protected: vec![endpoint("/other/second/a"), endpoint("/other/second/{b}/c")],
+        ..Endpoints::default()
+    };
+    let own = own.only_while_on(module.unwrap());
+    api.endpoints.add(own.clone());
+
+    openapi::begin();
+    let mut described = Endpoints::new(&cluster, modules, &known).unwrap();
+    described.add(own);
+    let openapi = openapi::finish(described, modules);
+    let openapi = serde_json::to_value(openapi).unwrap();
+    let conflict = |path: &str| openapi["paths"][path]["get"]["responses"]["409"].clone();
+    let content = &conflict("/v1/other/second/a")["content"];
+    assert_eq!(content["text/plain"]["schema"], json!({ "type": "string" }));
+    assert!(conflict("/v1/other/second/settings").is_null());
+    let health = &openapi["components"]["schemas"]["ModuleHealth.other.second"]["properties"];
+    assert_eq!(health["enabled"]["type"], json!(["boolean", "null"]));
+
+    let router = router(api);
+    let accepted = format!("Bearer {TOKEN}");
+    let get = async |path: &str| {
+        let path = format!("/v1/other/second/{path}");
+        let response = send(&router, &Method::GET, &path, Some(&accepted)).await;
+        let status = response.status();
+        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(content.to_vec()).unwrap())
+    };
+    let turn = async |on: bool| {
+        let values = SettingValues::from_stored(SETTINGS, None).unwrap();
+        let values = values.changed(json!({ "enabled": on }).as_object().unwrap());
+        let values = values.unwrap();
+        let mut attempts = 0;
+        // There is no leader at first.
+        while store.write("other.second", &values).await.is_err() {
+            attempts += 1;
+            assert!(attempts < 100);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    let off = (StatusCode::CONFLICT, "second is turned off".to_string());
+    let works = (StatusCode::OK, "works".to_string());
+    for on in [false, true, false] {
+        turn(on).await;
+        let expected = if on { &works } else { &off };
+        assert_eq!(get("a").await, *expected);
+        assert_eq!(get("b/c").await, *expected);
+        assert_eq!(get("settings").await.0, StatusCode::OK);
+        let (status, health) = get("health").await;
+        assert_eq!(status, StatusCode::OK);
+        let health: Value = serde_json::from_str(&health).unwrap();
+        assert_eq!(health["enabled"], on);
+        // Nothing about the module without a token.
+        let path = "/v1/other/second/a";
+        let status = send(&router, &Method::GET, path, None).await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    // Any other module can not be turned off.
+    let health = send(&router, &Method::GET, "/v1/cluster/health", Some(&accepted)).await;
+    let health = to_bytes(health.into_body(), usize::MAX).await.unwrap();
+    let health: Value = serde_json::from_slice(&health).unwrap();
+    assert_eq!(health["enabled"], Value::Null);
 }

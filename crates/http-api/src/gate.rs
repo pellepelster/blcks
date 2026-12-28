@@ -14,6 +14,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::MethodRouter;
 use blcks_authentication::{Authenticator, LoginError, Permission, Principal};
+use blcks_module::{Module, is_enabled};
 
 use crate::ApiState;
 use crate::endpoints::Endpoints;
@@ -30,6 +31,8 @@ pub(crate) struct Endpoint<S> {
     pub(crate) method: Method,
     pub(crate) path: String,
     pub(crate) permission: Permission,
+    /// Rejects requests while this module is turned off (MODULE-14).
+    pub(crate) only_while_on: Option<Arc<dyn Module>>,
     pub(crate) handler: ApiMethodRouter<S>,
 }
 
@@ -48,6 +51,7 @@ impl<S: Clone + Send + Sync + 'static> Endpoint<S> {
             method,
             path: path.to_string(),
             permission,
+            only_while_on: None,
         }
     }
 }
@@ -137,7 +141,11 @@ pub(crate) fn check_permissions<S: Clone + Send + Sync + 'static>(
         .into_iter()
         .fold(Router::new(), |router, endpoint| {
             let check = middleware::from_fn_with_state(endpoint.permission, authorize);
-            let handler = MethodRouter::from(endpoint.handler);
+            let mut handler = MethodRouter::from(endpoint.handler);
+            // Before the next layer, so that only those with the permission get to know it.
+            if let Some(module) = endpoint.only_while_on {
+                handler = handler.route_layer(middleware::from_fn_with_state(module, check_on));
+            }
             router.route(&endpoint.path, handler.route_layer(check))
         })
 }
@@ -168,6 +176,17 @@ async fn authorize(State(permission): State<Permission>, request: Request, next:
         Some(_) => StatusCode::FORBIDDEN.into_response(),
         // Only possible if the request was not authenticated by mistake.
         None => unauthorized(),
+    }
+}
+
+async fn check_on(State(module): State<Arc<dyn Module>>, request: Request, next: Next) -> Response {
+    match is_enabled(&*module).await {
+        Ok(Some(false)) => {
+            let reason = format!("{} is turned off", module.name());
+            (StatusCode::CONFLICT, reason).into_response()
+        }
+        Ok(_) => next.run(request).await,
+        Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
     }
 }
 

@@ -13,9 +13,9 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::{Method, StatusCode};
 use blcks_authentication::{LoginInfo, Permission};
-use blcks_module::{BoxError, Module, module_key, module_path};
+use blcks_module::{BoxError, Module, all_settings, module_key, module_path};
 use blcks_module_cluster::RaftClusterModule;
-use blcks_settings::ModuleSettings;
+use blcks_settings::AllSettings;
 
 use crate::ApiState;
 use crate::gate::{Endpoint, LoginEndpoint};
@@ -23,7 +23,7 @@ use crate::openapi;
 
 type ApiError = (StatusCode, String);
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct Endpoints {
     /// Need a token.
     pub(crate) protected: Vec<Endpoint<Arc<ApiState>>>,
@@ -43,16 +43,28 @@ impl Endpoints {
         for module in modules {
             let key = module_key(&**module);
             openapi::add_module_health(&**module);
+            let mut own = Self::default();
+            if key == module_key(cluster) {
+                own.add(Self::of_the_cluster());
+            }
+            let is_login = logins.iter().any(|login| login.id == key);
+            if is_login {
+                own.add(Self::of_a_login(&key));
+            }
+            // These two also answer while the module is turned off.
             let mut endpoints = Self::of_all_modules(&key);
-            if let Some(settings) = module.settings() {
+            let settings = all_settings(&**module);
+            if !settings.is_empty() {
                 endpoints.add(Self::of_settings(&key, settings, module));
             }
-            if key == module_key(cluster) {
-                endpoints.add(Self::of_the_cluster());
+            if settings.enabled.is_some() {
+                // Its sessions would still be accepted.
+                if is_login {
+                    return Err(format!("the login {key} can not be turned off").into());
+                }
+                own = own.only_while_on(module);
             }
-            if logins.iter().any(|login| login.id == key) {
-                endpoints.add(Self::of_a_login(&key));
-            }
+            endpoints.add(own);
 
             let module_type = module.module_type().to_string();
             let is_group = |name: &str| {
@@ -117,11 +129,7 @@ impl Endpoints {
         }
     }
 
-    fn of_settings(
-        key: &str,
-        description: &'static ModuleSettings,
-        module: &Arc<dyn Module>,
-    ) -> Self {
+    fn of_settings(key: &str, description: AllSettings, module: &Arc<dyn Module>) -> Self {
         use Permission::{SettingsRead, SettingsWrite};
         use settings::{describe_read, describe_write};
         const PATH: &str = "/settings";
@@ -170,7 +178,15 @@ impl Endpoints {
         }
     }
 
-    fn add(&mut self, other: Self) {
+    /// The endpoints answer 409 while the module is turned off (MODULE-14).
+    pub(crate) fn only_while_on(mut self, module: &Arc<dyn Module>) -> Self {
+        for endpoint in &mut self.protected {
+            endpoint.only_while_on = Some(module.clone());
+        }
+        self
+    }
+
+    pub(crate) fn add(&mut self, other: Self) {
         self.protected.extend(other.protected);
         self.public.extend(other.public);
     }

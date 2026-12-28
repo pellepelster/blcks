@@ -462,7 +462,7 @@ describe('App', () => {
       path: 'test/second',
       name: 'other',
       description: 'A test.',
-      switch: null,
+      enabled: null,
       settings: [
         { name: 'size', label: 'Size', description: '', type: 'text', default: '', max_length: 9 },
       ],
@@ -500,6 +500,47 @@ describe('App', () => {
     expect(panel().hidden).toBe(false);
     expect(field().value).toBe('b');
     expect(nodes()).toEqual([]);
+  });
+
+  it('module_14: shows a module that is off, and only the switch on its page', async () => {
+    const { element, page, request, update } = await open();
+    const other = status('node2', 'healthy');
+    const module = { name: 'test', status: 'healthy' as const, enabled: false, details: null };
+    other.modules = { test: module };
+    const outdated = status('node3', 'healthy', { error: 'not connected' });
+    outdated.modules = { test: module };
+    await update(() => request().flush(report(health(), [other, outdated])));
+    const entry = () => element.querySelector<HTMLElement>('[href="/modules/test"]')!;
+    expect(entry().querySelector('.status-stopped')?.textContent).toBe('off');
+    expect(element.querySelectorAll('[aria-label=Modules] .status')).toHaveLength(1);
+    const rows = [...page().querySelectorAll('.module')].slice(-2);
+    const labels = rows.map((row) => row.querySelector('.dot')!.textContent.trim());
+    expect(labels).toEqual(['off', 'last known: off']);
+    expect(rows[0].querySelector('.status-stopped')?.textContent).toBe('off');
+
+    // Also with the address of another tab.
+    await update(() => void TestBed.inject(Router).navigateByUrl('/modules/test?tab=status'));
+    const settings = {
+      id: 'test',
+      path: 'test',
+      name: 'test',
+      description: 'A test.',
+      enabled: { name: 'enabled', label: 'On', description: '', type: 'switch', default: false },
+      settings: [],
+    };
+    await update(() => http.expectOne('/v1/settings').flush([settings]));
+    const values = (enabled: boolean) => ({ values: { enabled }, secrets: {} });
+    await update(() => http.expectOne('/v1/test/settings').flush(values(false)));
+    const shown = element.querySelector('blcks-module')!;
+    expect(shown.querySelectorAll('.nav-link')).toHaveLength(0);
+    expect(shown.querySelector('[aria-label=Status]')).toBeNull();
+    expect(shown.querySelector<HTMLElement>('blcks-settings-panel')!.hidden).toBe(false);
+
+    await update(() => shown.querySelector<HTMLElement>('[role=switch]')!.click());
+    await update(() => shown.querySelector<HTMLElement>('[type=submit]')!.click());
+    await update(() => http.expectOne('/v1/test/settings').flush(values(true)));
+    // At once, not only with the next health.
+    expect(shown.querySelectorAll('.nav-link')).toHaveLength(2);
   });
 
   it('tells if there is no such module', async () => {

@@ -11,7 +11,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
-use blcks_settings::{ModuleSettings, Setting, SettingType, SettingValues, SettingsSource};
+use blcks_settings::{
+    AllSettings, EnabledSetting, ModuleSettings, Setting, SettingType, SettingValues,
+    SettingsSource,
+};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
@@ -19,11 +22,10 @@ pub use self::client::OpenRouterError;
 use self::client::{Client, Question};
 pub use self::ingredients::Ingredient;
 
-static ENABLED: Setting = Setting::new(
-    "enabled",
+static ENABLED: EnabledSetting = EnabledSetting::new(
     "Use OpenRouter",
     "While this is off, nothing is sent to OpenRouter.",
-    SettingType::Switch { default: false },
+    false,
 );
 static API_KEY: Setting = Setting::new(
     "api-key",
@@ -50,8 +52,7 @@ static SPEECH_MODEL: Setting = Setting::new(
 static SETTINGS: ModuleSettings = ModuleSettings {
     description: "Reads images and recordings with AI models. They are only sent to providers that do \
                   not keep them. Each request costs money.",
-    switch: Some(&ENABLED),
-    settings: &[&ENABLED, &API_KEY, &VISION_MODEL, &SPEECH_MODEL],
+    settings: &[&API_KEY, &VISION_MODEL, &SPEECH_MODEL],
 };
 
 const fn model(default: &'static str) -> SettingType {
@@ -88,14 +89,16 @@ struct Problem {
 
 #[derive(Serialize, JsonSchema)]
 struct OpenRouterDetails {
-    enabled: bool,
     /// Why the last request failed, null if there is no problem.
     error: Option<String>,
 }
 
 impl OpenRouterModule {
     pub const TYPE: ModuleType = ModuleType::new("openrouter");
-    pub const SETTINGS: &'static ModuleSettings = &SETTINGS;
+    pub const SETTINGS: AllSettings = AllSettings {
+        enabled: Some(&ENABLED),
+        settings: Some(&SETTINGS),
+    };
 
     /// The settings have to be the ones of this module.
     pub fn new(settings: impl SettingsSource) -> Result<Self, BoxError> {
@@ -205,21 +208,22 @@ impl Module for OpenRouterModule {
     }
 
     async fn health(&self) -> Health {
-        let (enabled, error) = match self.values().await {
+        let error = match self.values().await {
             Ok(values) => {
                 let key = values.text(&API_KEY);
                 let problem = self.problem.lock().unwrap();
                 let problem = problem.as_ref().filter(|problem| problem.key == key);
-                (true, problem.map(|problem| problem.error.to_string()))
+                problem.map(|problem| problem.error.to_string())
             }
-            Err(OpenRouterError::Off) => (false, None),
-            Err(error) => (false, Some(error.to_string())),
+            // It was turned off just now.
+            Err(OpenRouterError::Off) => None,
+            Err(error) => Some(error.to_string()),
         };
         let status = match error {
             Some(_) => HealthStatus::Degraded,
             None => HealthStatus::Healthy,
         };
-        Health::new(status, OpenRouterDetails { enabled, error })
+        Health::new(status, OpenRouterDetails { error })
     }
 
     fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
@@ -227,7 +231,15 @@ impl Module for OpenRouterModule {
     }
 
     fn settings(&self) -> Option<&'static ModuleSettings> {
-        Some(Self::SETTINGS)
+        Some(&SETTINGS)
+    }
+
+    fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
+        Some(&ENABLED)
+    }
+
+    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+        Some(&*self.settings)
     }
 
     /// Asks OpenRouter whether it accepts a new key. Nothing is sent while it is turned off.

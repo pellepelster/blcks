@@ -4,7 +4,7 @@
   </span>
   <span class="module-name">{{ title() }}</span>
   <div class="module-health">
-    @if (module().problem) {
+    @if (module().labeled) {
       <span class="status status-{{ module().tone }}">{{ module().label }}</span>
     }
     <dl class="facts">
