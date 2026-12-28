@@ -1,9 +1,12 @@
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
+from playwright.sync_api import Browser, sync_playwright
 
 from cluster import Cluster, compose
+from web_app import ADMIN, MAIL_PASSWORD, Setup
 
 # Specific to this test run, so that several runs do not get in each other's way.
 RUN_ID = os.environ.get("PYTEST_XDIST_TESTRUNUID", str(os.getpid()))[:8]
@@ -31,3 +34,23 @@ def cluster(worker_id: str) -> Iterator[Cluster]:
         yield cluster
     finally:
         compose(cluster.project, cluster.network, "down", "--volumes", "--timeout", "2")
+
+
+@pytest.fixture
+def setup(tmp_path: Path) -> Iterator[Setup]:
+    setup = Setup(tmp_path)
+    try:
+        yield setup
+        assert setup.problems == []
+        logs = setup.logs()
+        assert ADMIN not in logs and MAIL_PASSWORD not in logs, logs
+    finally:
+        setup.remove()
+
+
+@pytest.fixture(scope="session")
+def browser() -> Iterator[Browser]:
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        yield browser
+        browser.close()

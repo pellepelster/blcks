@@ -11,12 +11,13 @@ use blcks_core::{Registry, show_progress};
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
 use blcks_http_api::Api;
-use blcks_module::{BoxError, ControllerDataDirectory};
+use blcks_module::{BoxError, ControllerDataDirectory, ModuleId};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
 use blcks_module_authentication_email::EmailAuthenticationModule;
 use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_node_data::NodeDataModule;
+use blcks_module_openrouter::OpenRouterModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
 use blcks_raft::{Member, Node, PreSharedKey};
 use tokio::net::TcpListener;
@@ -161,6 +162,12 @@ impl Controller {
         registry.start(node_data, self.stopped()).await?;
         let cluster = RaftClusterModule { node, listener };
         let cluster = registry.start(cluster, self.stopped()).await?;
+        let (module_type, settings) = (OpenRouterModule::TYPE, OpenRouterModule::SETTINGS);
+        let settings = cluster
+            .settings()
+            .of(module_type, ModuleId::DEFAULT, settings);
+        let openrouter = OpenRouterModule::new(settings)?;
+        registry.start(openrouter, self.stopped()).await?;
         if let Some(listener) = api_listener {
             let logins = Authenticator::new(logins)?;
             let api = Api::new(&cluster, registry.modules(), registry.health(), logins, ui)?;
@@ -303,7 +310,7 @@ mod tests {
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let health = controller.registry.lock().await.health();
-        let mut expected = vec!["admin-token", "cluster", "email", "node-data"];
+        let mut expected = vec!["admin-token", "cluster", "email", "node-data", "openrouter"];
         if cfg!(debug_assertions) {
             expected.insert(2, "dummy-user");
         }

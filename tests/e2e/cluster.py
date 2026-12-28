@@ -100,12 +100,14 @@ class Container:
 class Node(Container):
     """A container that runs blcks. The API is only available inside of it."""
 
-    def request(self, method: str, path: str, body: str | None = None) -> tuple[int, str]:
+    def request(
+        self, method: str, path: str, body: str | None = None, content_type: str = "text/plain"
+    ) -> tuple[int, str]:
         command = ["curl", "--silent", "--max-time", "15", "--request", method]
         command += ["--header", f"Authorization: Bearer {ADMIN_TOKEN}"]
         command += ["--write-out", "\n%{http_code}", f"http://127.0.0.1:9090{path}"]
         if body is not None:
-            command += ["--data-raw", body]
+            command += ["--header", f"Content-Type: {content_type}", "--data-raw", body]
         result = self.execute(*command, check=False)
         if result.returncode != 0:
             raise ApiUnavailable(f"{self.service}: curl failed with {result.returncode}")

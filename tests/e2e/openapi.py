@@ -13,6 +13,15 @@ def _only_described_properties(value: object) -> object:
         return [_only_described_properties(part) for part in value]
     if not isinstance(value, dict):
         return value
+    if "properties" in value and "oneOf" in value:
+        # Each part only knows its own properties, so only all of them together can be checked.
+        parts = [
+            part | {"properties": _only_described_properties(part.get("properties", {}))}
+            for part in value["oneOf"]
+        ]
+        properties = _only_described_properties(value["properties"])
+        whole = {"properties": properties, "oneOf": parts, "unevaluatedProperties": False}
+        return value | whole
     value = {key: _only_described_properties(part) for key, part in value.items()}
     if value.get("type") == "object" and "properties" in value:
         value.setdefault("additionalProperties", False)

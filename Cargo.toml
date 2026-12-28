@@ -32,6 +32,7 @@ blcks-module-authentication-dummy-user = { path = "crates/security/authenticatio
 blcks-module-authentication-email = { path = "crates/security/authentication-modules/email" }
 blcks-module-cluster = { path = "crates/modules/cluster" }
 blcks-module-node-data = { path = "crates/modules/node-data" }
+blcks-module-openrouter = { path = "crates/modules/openrouter" }
 blcks-object-data = { path = "crates/storage/object-data" }
 blcks-raft = { path = "crates/cluster/raft" }
 blcks-settings = { path = "crates/settings" }
