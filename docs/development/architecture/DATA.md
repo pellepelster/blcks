@@ -11,3 +11,7 @@ How a node stores its data. The rules of this document have the prefix `DATA`.
 - `DATA-3` **Two parts of a node use the disk.** The file storage reads and writes all files of a node, except for
   databases. The database storage reads and writes all databases. No other part of a node uses the disk directly. Thus
   the encryption and the safe writing of files are only in these two places.
+- `DATA-4` **Cluster-wide state goes through the key-value store.** A node writes state that is the same on all nodes,
+  e.g. the settings of the modules, only through the key-value store of the cluster. Thus a majority of the voting
+  nodes has stored each change before it is confirmed. The members and the id of the cluster are exceptions, because
+  the key-value store needs them to work.

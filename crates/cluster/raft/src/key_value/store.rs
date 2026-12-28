@@ -7,6 +7,7 @@ use super::state::{self, Command};
 use crate::key_value::Payload;
 use crate::{Node, WriteError};
 
+/// The only way to write state that is the same on all nodes (DATA-4).
 #[derive(Clone)]
 pub struct KeyValueStore(Arc<Node>);
 
