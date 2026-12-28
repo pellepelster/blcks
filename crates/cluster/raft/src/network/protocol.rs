@@ -21,7 +21,7 @@ pub(crate) struct Versions {
 }
 
 impl Versions {
-    pub(crate) const SUPPORTED: Self = Self { min: 1, max: 1 };
+    pub(crate) const SUPPORTED: Self = Self { min: 2, max: 2 };
 
     fn have_common(self, other: Self) -> bool {
         self.min.max(other.min) <= self.max.min(other.max)
@@ -122,6 +122,8 @@ pub(crate) enum Response {
         members: Vec<PeerAddress>,
     },
     Written,
+    /// Another change came first, so nothing was changed.
+    Changed,
     /// The sender has to find out who the leader is, and send the change again.
     NoLeader,
     /// The change may or may not be applied later.
@@ -152,7 +154,7 @@ mod tests {
     #[test]
     fn the_greeting_has_a_fixed_format() {
         let hello = concat!(
-            r#"{"versions":{"min":1,"max":1},"raft_id":7,"node_id":"a","#,
+            r#"{"versions":{"min":2,"max":2},"raft_id":7,"node_id":"a","#,
             r#""cluster_id":"67e55044-10b1-426f-9247-bb680e5fe0c8"}"#
         );
         let parsed = Hello::parse(hello.as_bytes()).unwrap();
@@ -179,12 +181,12 @@ mod tests {
     fn tells_an_incompatible_version_from_an_invalid_greeting() {
         // Everything else can be different in another version.
         for (hello, versions) in [
-            (r#"{"versions":{"min":2,"max":3},"other":1}"#, "2 to 3"),
+            (r#"{"versions":{"min":3,"max":4},"other":1}"#, "3 to 4"),
             (r#"{"raft_id":7,"node_id":"a","cluster_id":null}"#, "0 to 0"),
         ] {
             let error = Hello::parse(hello.as_bytes()).err().unwrap();
             assert!(matches!(error, HelloError::IncompatibleVersion(_)));
-            let expected = format!("protocol versions {versions}, and this node 1 to 1");
+            let expected = format!("protocol versions {versions}, and this node 2 to 2");
             assert!(error.to_string().contains(&expected), "{error}");
         }
         for hello in ["", "1", r#"{"versions":{"min":1,"max":2}}"#] {

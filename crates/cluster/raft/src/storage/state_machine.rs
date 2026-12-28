@@ -75,28 +75,36 @@ impl RaftStateMachine<TypeConfig> for Storage {
     {
         let entries: Vec<_> = entries.try_collect().await?;
         let (entries, responders): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
-        self.write(move |transaction| {
-            for entry in &entries {
-                match &entry.payload {
-                    EntryPayload::Blank => {}
-                    EntryPayload::Normal(change) => state::apply(transaction, change)?,
-                    EntryPayload::Membership(membership) => {
-                        let membership =
-                            StoredMembership::new(Some(entry.log_id), membership.clone());
-                        set_meta(transaction, LAST_MEMBERSHIP, &membership)?;
+        let results = self
+            .write(move |transaction| {
+                let mut results = Vec::with_capacity(entries.len());
+                for entry in &entries {
+                    let mut changed = true;
+                    match &entry.payload {
+                        EntryPayload::Blank => {}
+                        EntryPayload::Normal(change) => {
+                            changed = state::apply(transaction, change)?
+                        }
+                        EntryPayload::Membership(membership) => {
+                            let membership =
+                                StoredMembership::new(Some(entry.log_id), membership.clone());
+                            set_meta(transaction, LAST_MEMBERSHIP, &membership)?;
+                        }
                     }
+                    results.push(changed);
                 }
-            }
-            if let Some(entry) = entries.last() {
-                set_meta(transaction, LAST_APPLIED, &entry.log_id)?;
-            }
-            Ok(())
-        })
-        .await?;
+                if let Some(entry) = entries.last() {
+                    set_meta(transaction, LAST_APPLIED, &entry.log_id)?;
+                }
+                Ok(results)
+            })
+            .await?;
 
         // Only confirmed once the changes are on disk.
-        for responder in responders.into_iter().flatten() {
-            responder.send(());
+        for (responder, changed) in responders.into_iter().zip(results) {
+            if let Some(responder) = responder {
+                responder.send(changed);
+            }
         }
         Ok(())
     }

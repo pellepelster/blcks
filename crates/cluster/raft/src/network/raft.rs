@@ -2,22 +2,19 @@
 
 use std::time::Duration;
 
-use openraft::alias::{EntryOf, SnapshotOf, VoteOf};
+use openraft::alias::{SnapshotOf, VoteOf};
 use openraft::errors::{NetworkError, RPCError, ReplicationClosed, StreamingError, Unreachable};
 use openraft::network::RPCOption;
 use openraft::raft::{
     AppendEntriesRequest, AppendError, AppendResult, SnapshotResponse, VoteRequest, VoteResponse,
 };
-use openraft::{EntryPayload, OptionalSend, RaftNetworkFactory, RaftNetworkV2};
+use openraft::{OptionalSend, RaftNetworkFactory, RaftNetworkV2};
 use tokio::time::timeout;
 
 use super::{Peers, Request, Response};
 use crate::key_value::Payload;
 use crate::model::{Member, RaftId, TypeConfig};
 
-/// Entries that are sent at once, so that slow connections are not blocked for long. A single entry
-/// can be larger.
-const MAX_ENTRIES_SIZE: usize = 1024 * 1024;
 /// Openraft only allows the time between two heartbeats, which is not enough for large entries. They
 /// would be sent again and again. If the connection is lost, it ends earlier.
 const ENTRIES_TIMEOUT: Duration = Duration::from_secs(60);
@@ -56,19 +53,6 @@ impl PeerNetwork {
     }
 }
 
-/// How many of the entries are sent at once, at least one.
-fn count_to_send(entries: &[EntryOf<TypeConfig>]) -> usize {
-    let mut size = 0;
-    let fits = |entry: &&EntryOf<TypeConfig>| {
-        size += match &entry.payload {
-            EntryPayload::Normal(change) => change.size(),
-            EntryPayload::Blank | EntryPayload::Membership(_) => 0,
-        };
-        size <= MAX_ENTRIES_SIZE
-    };
-    entries.iter().take_while(fits).count().max(1)
-}
-
 fn unexpected_response() -> RpcError {
     NetworkError::from_string("unexpected response").into()
 }
@@ -78,7 +62,7 @@ impl RaftNetworkV2<TypeConfig> for PeerNetwork {
 
     async fn append_entries(
         &mut self,
-        mut rpc: AppendEntriesRequest<TypeConfig>,
+        rpc: AppendEntriesRequest<TypeConfig>,
         option: RPCOption,
     ) -> Result<AppendResult<TypeConfig>, RpcError> {
         let limit = if rpc.entries.is_empty() {
@@ -86,8 +70,6 @@ impl RaftNetworkV2<TypeConfig> for PeerNetwork {
         } else {
             ENTRIES_TIMEOUT
         };
-        // The rest is sent next, because the peer only confirms these.
-        rpc.entries.truncate(count_to_send(&rpc.entries));
         match self.request(Request::Append(rpc), limit).await? {
             Response::Appended(log_id) => Ok(Ok(log_id)),
             Response::AppendConflict(log_id) => {
@@ -143,31 +125,5 @@ impl RaftNetworkV2<TypeConfig> for PeerNetwork {
             Response::SnapshotInstalled(response) => Ok(response),
             _ => Err(unexpected_response().into()),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use openraft::entry::RaftEntry;
-    use openraft::testing::log_id;
-
-    use super::*;
-
-    #[test]
-    fn limits_the_size_of_entries_that_are_sent_at_once() {
-        let count = |sizes: &[usize]| {
-            let entry = |(index, size): (usize, &usize)| {
-                // The quotes are included.
-                let change = Payload::new(&"x".repeat(size - 2)).unwrap();
-                EntryOf::<TypeConfig>::new_normal(log_id::<TypeConfig>(1, 1, index as u64), change)
-            };
-            let entries: Vec<_> = sizes.iter().enumerate().map(entry).collect();
-            count_to_send(&entries)
-        };
-        assert_eq!(count(&[2, 2, 2]), 3);
-        assert_eq!(count(&[MAX_ENTRIES_SIZE, 2]), 1);
-        assert_eq!(count(&[MAX_ENTRIES_SIZE / 2, MAX_ENTRIES_SIZE / 2, 2]), 2);
-        assert_eq!(count(&[MAX_ENTRIES_SIZE + 1, 2]), 1);
-        assert_eq!(count(&[2, MAX_ENTRIES_SIZE]), 1);
     }
 }

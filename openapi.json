@@ -613,6 +613,16 @@
           "403": {
             "description": "The token does not have the permission for this."
           },
+          "409": {
+            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The content is too large.",
             "content": {

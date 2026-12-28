@@ -132,6 +132,8 @@ function problems(error: HttpErrorResponse): string[] {
   switch (error.status) {
     case 422:
       return String(error.error).split('\n');
+    case 409:
+      return ['Nothing was changed, because others changed these settings. Try again.'];
     case 503:
       return ['Nothing was changed, because the cluster has no reachable leader.'];
     case 504:

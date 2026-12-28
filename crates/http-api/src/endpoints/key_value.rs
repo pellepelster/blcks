@@ -108,6 +108,7 @@ pub(super) fn changed(result: Result<(), WriteError>) -> Result<StatusCode, ApiE
             let status = match error {
                 WriteError::NoLeader => StatusCode::SERVICE_UNAVAILABLE,
                 WriteError::Unconfirmed => StatusCode::GATEWAY_TIMEOUT,
+                WriteError::Changed => StatusCode::CONFLICT,
                 WriteError::Failed(_) => StatusCode::INTERNAL_SERVER_ERROR,
             };
             Err((status, error.to_string()))
@@ -124,6 +125,7 @@ mod tests {
         for (error, expected) in [
             (WriteError::NoLeader, StatusCode::SERVICE_UNAVAILABLE),
             (WriteError::Unconfirmed, StatusCode::GATEWAY_TIMEOUT),
+            (WriteError::Changed, StatusCode::CONFLICT),
             (
                 WriteError::Failed("reason".to_string()),
                 StatusCode::INTERNAL_SERVER_ERROR,

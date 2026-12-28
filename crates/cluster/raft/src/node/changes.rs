@@ -9,7 +9,7 @@ use openraft::raft::AppendError;
 use tokio::time::timeout;
 
 use super::{JOIN_TIMEOUT, Node};
-use crate::key_value::Payload;
+use crate::key_value::{Payload, state};
 use crate::model::TypeConfig;
 use crate::network::{Request, Response};
 
@@ -21,6 +21,9 @@ pub enum WriteError {
     NoLeader,
     #[error("no majority confirmed the change, it may or may not be applied later")]
     Unconfirmed,
+    /// Nothing was changed.
+    #[error("the value was changed by others at the same time")]
+    Changed,
     #[error("{0}")]
     Failed(String),
 }
@@ -30,7 +33,7 @@ impl Node {
     pub(crate) async fn write(&self, change: Payload) -> Result<(), WriteError> {
         let write = async {
             let leader = match self.raft.client_write(change.clone()).await {
-                Ok(_) => return Ok(()),
+                Ok(response) => return written(response.data),
                 Err(RaftError::APIError(ClientWriteError::ForwardToLeader(forward))) => {
                     forward.leader_id
                 }
@@ -41,6 +44,7 @@ impl Node {
                 .ok_or(WriteError::NoLeader)?;
             match leader.request(Request::Write(change)).await {
                 Ok(Response::Written) => Ok(()),
+                Ok(Response::Changed) => Err(WriteError::Changed),
                 Ok(Response::NoLeader) => Err(WriteError::NoLeader),
                 Ok(Response::Unconfirmed) => Err(WriteError::Unconfirmed),
                 Ok(Response::Error(error)) => Err(WriteError::Failed(error)),
@@ -77,9 +81,12 @@ impl Node {
                     member,
                 } => timeout(JOIN_TIMEOUT, self.add_member(id, cluster_id, member)).await??,
                 Request::Write(change) => {
+                    // Once it is in the log, no node could ever continue after it.
+                    state::check(&change)?;
                     let result = self.raft.client_write(change).await;
-                    match result.map_err(write_error) {
-                        Ok(_) => Response::Written,
+                    match result.map_err(write_error).and_then(|r| written(r.data)) {
+                        Ok(()) => Response::Written,
+                        Err(WriteError::Changed) => Response::Changed,
                         Err(WriteError::NoLeader) => Response::NoLeader,
                         Err(WriteError::Unconfirmed) => Response::Unconfirmed,
                         Err(WriteError::Failed(error)) => Response::Error(error),
@@ -91,6 +98,14 @@ impl Node {
         }
         .await;
         result.unwrap_or_else(|error| Response::Error(error.to_string()))
+    }
+}
+
+fn written(changed: bool) -> Result<(), WriteError> {
+    if changed {
+        Ok(())
+    } else {
+        Err(WriteError::Changed)
     }
 }
 

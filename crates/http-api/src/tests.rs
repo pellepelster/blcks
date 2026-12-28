@@ -569,6 +569,34 @@ async fn values_can_be_changed_and_read() {
     }
 }
 
+#[tokio::test]
+async fn rejects_values_that_can_not_be_stored() {
+    const LIMIT: usize = 2 * 1024 * 1024;
+    let directory = TempDir::new().unwrap();
+    let router = router(api(&directory, false).await);
+    let write = async |value: Vec<u8>| {
+        let request = Request::builder()
+            .method(Method::PUT)
+            .uri("/v1/cluster/kv/a")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .body(Body::from(value));
+        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+        response.status()
+    };
+    let mut attempts = 0;
+    // There is no leader at first.
+    while write(vec![b'x'; LIMIT]).await != StatusCode::NO_CONTENT {
+        attempts += 1;
+        assert!(attempts < 100);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(
+        write(vec![b'x'; LIMIT + 1]).await,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    assert_eq!(write(vec![0xff]).await, StatusCode::BAD_REQUEST);
+}
+
 /// Looks at the dependencies of all crates, because a library is needed to serve HTTP.
 #[test]
 fn only_this_crate_serves_http_and_uses_axum() {
@@ -795,6 +823,48 @@ async fn module_12_settings_can_be_changed_but_secrets_not_read() {
 }
 
 #[tokio::test]
+async fn module_12_changes_at_the_same_time_do_not_get_lost() {
+    let directory = TempDir::new().unwrap();
+    let module = TestModule {
+        module_type: "other",
+        group: None,
+        settings: Some(SETTINGS),
+        ..TEST
+    };
+    let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
+    let modules = registry.modules();
+    let api = Api::new(&cluster, modules, registry.health(), logins, false).unwrap();
+    let router = router(api);
+    let change = async |values: Value| {
+        let request = Request::builder()
+            .method(Method::PUT)
+            .uri("/v1/other/settings")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "values": values }).to_string()));
+        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+        response.status()
+    };
+    let mut attempts = 0;
+    // There is no leader at first.
+    while change(json!({ "key": "k" })).await != StatusCode::OK {
+        attempts += 1;
+        assert!(attempts < 100);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    for round in 0..20 {
+        let (on, key) = (round % 2 == 0, format!("k-{round}"));
+        let both = tokio::join!(
+            change(json!({ "enabled": on })),
+            change(json!({ "key": key }))
+        );
+        assert_eq!(both, (StatusCode::OK, StatusCode::OK));
+        let stored = cluster.settings().read("other", SETTINGS).await.unwrap();
+        assert_eq!((stored.values.is_on(), stored.values.text(&KEY)), (on, key));
+    }
+}
+
+#[tokio::test]
 async fn module_14_a_module_that_is_off_only_answers_with_its_health_and_settings() {
     let directory = TempDir::new().unwrap();
     let module = TestModule {
@@ -847,12 +917,18 @@ async fn module_14_a_module_that_is_off_only_answers_with_its_health_and_setting
         (status, String::from_utf8(content.to_vec()).unwrap())
     };
     let turn = async |on: bool| {
-        let values = SettingValues::from_stored(SETTINGS, None).unwrap();
-        let values = values.changed(json!({ "enabled": on }).as_object().unwrap());
+        let old = store.read("other.second", SETTINGS).await.unwrap();
+        let values = old
+            .values
+            .changed(json!({ "enabled": on }).as_object().unwrap());
         let values = values.unwrap();
         let mut attempts = 0;
         // There is no leader at first.
-        while store.write("other.second", &values).await.is_err() {
+        while store
+            .write("other.second", old.clone(), &values)
+            .await
+            .is_err()
+        {
             attempts += 1;
             assert!(attempts < 100);
             tokio::time::sleep(Duration::from_millis(100)).await;

@@ -25,15 +25,23 @@ impl SettingsStore {
     }
 
     /// The settings of a module by its key, as this node knows them.
-    pub async fn read(&self, module: &str, description: AllSettings) -> io::Result<SettingValues> {
+    pub async fn read(&self, module: &str, description: AllSettings) -> io::Result<StoredSettings> {
         let stored = self.0.get(format!("{PREFIX}{module}")).await?;
-        SettingValues::from_stored(description, stored.as_deref()).map_err(io::Error::other)
+        let values = SettingValues::from_stored(description, stored.as_deref());
+        let values = values.map_err(io::Error::other)?;
+        Ok(StoredSettings { values, stored })
     }
 
-    /// Replaces all settings of a module. Returns once a majority has stored them.
-    pub async fn write(&self, module: &str, values: &SettingValues) -> Result<(), WriteError> {
+    /// Replaces all settings of a module. Returns once a majority has stored them. Fails with
+    /// `WriteError::Changed` if `old` are not the current ones, so that no other change gets lost.
+    pub async fn write(
+        &self,
+        module: &str,
+        old: StoredSettings,
+        new: &SettingValues,
+    ) -> Result<(), WriteError> {
         let key = format!("{PREFIX}{module}");
-        self.0.set(key, values.to_stored()).await
+        self.0.replace(key, old.stored, new.to_stored()).await
     }
 
     /// Only the settings of one module, for this module itself.
@@ -51,6 +59,13 @@ impl SettingsStore {
     }
 }
 
+/// Settings that were read, which are needed to replace them.
+#[derive(Clone)]
+pub struct StoredSettings {
+    pub values: SettingValues,
+    stored: Option<String>,
+}
+
 struct OwnSettings {
     store: SettingsStore,
     module: String,
@@ -60,7 +75,11 @@ struct OwnSettings {
 #[async_trait]
 impl SettingsSource for OwnSettings {
     async fn values(&self) -> Result<Option<SettingValues>, BoxError> {
-        let values = self.store.read(&self.module, self.description).await?;
+        let values = self
+            .store
+            .read(&self.module, self.description)
+            .await?
+            .values;
         Ok(values.is_on().then_some(values))
     }
 }
@@ -106,18 +125,22 @@ mod tests {
         let own = store.of(FIRST, ModuleId::DEFAULT, SETTINGS);
         let other = store.of(FIRST, ModuleId::new("other"), SETTINGS);
         assert!(own.values().await.unwrap().is_none());
-        let values = store.read("first", SETTINGS).await.unwrap();
+        let old = store.read("first", SETTINGS).await.unwrap();
         let on = json!({ "enabled": true });
-        let values = values.changed(on.as_object().unwrap()).unwrap();
+        let values = old.values.changed(on.as_object().unwrap()).unwrap();
         let mut attempts = 0;
         // There is no leader at first.
-        while let Err(error) = store.write("first", &values).await {
+        while let Err(error) = store.write("first", old.clone(), &values).await {
             attempts += 1;
             assert!(attempts < 100, "{error}");
             sleep(Duration::from_millis(100)).await;
         }
         assert!(own.values().await.unwrap().unwrap().is_on());
         assert!(other.values().await.unwrap().is_none());
+
+        // Somebody else was faster.
+        let written = store.write("first", old, &values).await;
+        assert!(matches!(written, Err(WriteError::Changed)));
 
         let pairs = KeyValueStore::new(node);
         let stored = pairs.get("settings/first".to_string());

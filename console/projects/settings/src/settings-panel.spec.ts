@@ -101,6 +101,12 @@ describe('SettingsPanel', () => {
     const problems = [...element.querySelectorAll('[role=alert] div')];
     expect(problems.map((problem) => problem.textContent)).toEqual(['Key: wrong.', 'Try again.']);
     expect(field<HTMLSelectElement>('size').value).toBe('b');
+
+    await update(() => save().click());
+    const conflict = { status: 409, statusText: 'Conflict' };
+    await update(() => http.expectOne(url).flush('', conflict));
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('because others changed');
+    expect(field<HTMLSelectElement>('size').value).toBe('b');
     expect(save().disabled).toBe(false);
   });
 

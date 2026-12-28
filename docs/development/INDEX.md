@@ -3,6 +3,7 @@
 - [Rules](RULES.md): how a rule is made and written.
 - [Glossary](GLOSSARY.md): the words of blcks.
 - [Known issues](KNOWN-ISSUES.md): problems that are known and not solved.
+- [Accepted risks](ACCEPTED-RISKS.md): risks that are known and accepted.
 
 ## Architecture
 

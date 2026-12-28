@@ -27,6 +27,22 @@ impl KeyValueStore {
         self.change(&Command::Set { key, value }).await
     }
 
+    /// Sets the value only if nobody has changed it since it was read as `expected`. Otherwise, this fails
+    /// with `WriteError::Changed`, also if this node does not know the current value yet.
+    pub async fn replace(
+        &self,
+        key: String,
+        expected: Option<String>,
+        value: String,
+    ) -> Result<(), WriteError> {
+        let command = Command::Replace {
+            key,
+            expected,
+            value,
+        };
+        self.change(&command).await
+    }
+
     /// Returns once a majority has stored it. The key does not have to exist.
     pub async fn delete(&self, key: String) -> Result<(), WriteError> {
         self.change(&Command::Delete { key }).await

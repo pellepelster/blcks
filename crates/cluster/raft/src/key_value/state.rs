@@ -12,8 +12,19 @@ const SET: &str = "INSERT OR REPLACE INTO key_value (key, value) VALUES (?1, ?2)
 
 #[derive(Serialize, Deserialize)]
 pub(crate) enum Command {
-    Set { key: String, value: String },
-    Delete { key: String },
+    Set {
+        key: String,
+        value: String,
+    },
+    Delete {
+        key: String,
+    },
+    /// Sets the value only if it is still the expected one, `None` if there was no such key.
+    Replace {
+        key: String,
+        expected: Option<String>,
+        value: String,
+    },
 }
 
 /// The only one that this node can read, and the one that it writes.
@@ -31,8 +42,15 @@ struct Snapshot {
     pairs: BTreeMap<String, String>,
 }
 
-/// Applying the same change twice has no further effect. Raft can not continue after an error.
-pub(crate) fn apply(transaction: &Transaction, change: &Payload) -> Result<(), BoxError> {
+/// Fails if this node does not know the change. Never tells its content.
+pub(crate) fn check(change: &Payload) -> Result<(), BoxError> {
+    let command: Result<Command, _> = change.parse();
+    command.map(|_| ()).map_err(|_| "unknown change".into())
+}
+
+/// Returns whether the change was made. Applying the same change twice has no further effect. Raft can
+/// not continue after an error.
+pub(crate) fn apply(transaction: &Transaction, change: &Payload) -> Result<bool, BoxError> {
     match change.parse()? {
         Command::Set { key, value } => {
             transaction.prepare_cached(SET)?.execute((key, value))?;
@@ -42,8 +60,18 @@ pub(crate) fn apply(transaction: &Transaction, change: &Payload) -> Result<(), B
                 .prepare_cached("DELETE FROM key_value WHERE key = ?1")?
                 .execute([key])?;
         }
+        Command::Replace {
+            key,
+            expected,
+            value,
+        } => {
+            if get(transaction, &key)? != expected {
+                return Ok(false);
+            }
+            transaction.prepare_cached(SET)?.execute((key, value))?;
+        }
     }
-    Ok(())
+    Ok(true)
 }
 
 /// All pairs, in the form that `restore` needs.
@@ -118,6 +146,27 @@ mod tests {
     }
 
     #[test]
+    fn replaces_only_the_expected_value() {
+        let mut database = database();
+        let transaction = database.transaction().unwrap();
+        let replace = |expected: Option<&str>, value: &str| {
+            let change = Payload::new(&Command::Replace {
+                key: "a".to_string(),
+                expected: expected.map(str::to_string),
+                value: value.to_string(),
+            });
+            let replaced = super::apply(&transaction, &change.unwrap()).unwrap();
+            (replaced, get(&transaction, "a").unwrap())
+        };
+        let value = |value: &str| Some(value.to_string());
+        assert_eq!(replace(Some("1"), "2"), (false, None));
+        assert_eq!(replace(None, "1"), (true, value("1")));
+        assert_eq!(replace(None, "2"), (false, value("1")));
+        assert_eq!(replace(Some(""), "2"), (false, value("1")));
+        assert_eq!(replace(Some("1"), "2"), (true, value("2")));
+    }
+
+    #[test]
     fn a_snapshot_replaces_everything() {
         let (mut from, mut to) = (database(), database());
         let from = from.transaction().unwrap();
@@ -161,6 +210,14 @@ mod tests {
                 r#"{"version":1,"pairs":{"a":"1"}}"#,
             ),
             (r#"{"Delete":{"key":"a"}}"#, r#"{"version":1,"pairs":{}}"#),
+            (
+                r#"{"Replace":{"key":"a","expected":null,"value":"1"}}"#,
+                r#"{"version":1,"pairs":{"a":"1"}}"#,
+            ),
+            (
+                r#"{"Replace":{"key":"a","expected":"1","value":"2"}}"#,
+                r#"{"version":1,"pairs":{"a":"2"}}"#,
+            ),
         ] {
             let payload = serde_json::from_str::<Payload>(change).unwrap();
             let command: Command = payload.parse().unwrap();
@@ -175,7 +232,8 @@ mod tests {
     fn rejects_unknown_changes() {
         let mut database = database();
         let transaction = database.transaction().unwrap();
-        let unknown = Payload::new(&"unknown").unwrap();
+        let unknown = Payload::new(&"private").unwrap();
+        assert_eq!(check(&unknown).unwrap_err().to_string(), "unknown change");
         assert!(super::apply(&transaction, &unknown).is_err());
     }
 }

@@ -33,23 +33,52 @@ fn limits(range: &impl RangeBounds<u64>) -> (i64, i64) {
     (clamp(first), clamp(last))
 }
 
-impl RaftLogReader<TypeConfig> for Storage {
-    async fn try_get_log_entries<RB: RangeBounds<u64> + Clone + Debug + OptionalSend>(
-        &mut self,
-        range: RB,
+/// Entries that are read, and sent to another node, at once. So slow connections are not blocked for
+/// long. A single entry can be larger.
+const MAX_ENTRIES_SIZE: usize = 1024 * 1024;
+
+impl Storage {
+    /// Ends before the first entry with which all would be larger, but there is at least one.
+    async fn read_entries(
+        &self,
+        range: impl RangeBounds<u64>,
+        max_size: usize,
     ) -> io::Result<Vec<EntryOf<TypeConfig>>> {
         let limits = limits(&range);
         self.read(move |connection| {
             let mut select = connection
                 .prepare_cached("SELECT entry FROM log WHERE id BETWEEN ?1 AND ?2 ORDER BY id")?;
             let mut rows = select.query(limits)?;
-            let mut entries = Vec::new();
+            let (mut entries, mut size) = (Vec::new(), 0);
             while let Some(row) = rows.next()? {
-                entries.push(serde_json::from_slice(row.get_ref(0)?.as_blob()?)?);
+                let entry = row.get_ref(0)?.as_blob()?;
+                size += entry.len();
+                if size > max_size && !entries.is_empty() {
+                    break;
+                }
+                entries.push(serde_json::from_slice(entry)?);
             }
             Ok(entries)
         })
         .await
+    }
+}
+
+impl RaftLogReader<TypeConfig> for Storage {
+    async fn try_get_log_entries<RB: RangeBounds<u64> + Clone + Debug + OptionalSend>(
+        &mut self,
+        range: RB,
+    ) -> io::Result<Vec<EntryOf<TypeConfig>>> {
+        self.read_entries(range, usize::MAX).await
+    }
+
+    /// The ones that are sent to another node. The rest is read next.
+    async fn limited_get_log_entries(
+        &mut self,
+        start: u64,
+        end: u64,
+    ) -> io::Result<Vec<EntryOf<TypeConfig>>> {
+        self.read_entries(start..end, MAX_ENTRIES_SIZE).await
     }
 
     async fn read_vote(&mut self) -> io::Result<Option<VoteOf<TypeConfig>>> {

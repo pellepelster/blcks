@@ -2,6 +2,7 @@
 
 mod connections;
 mod health;
+mod key_value;
 mod membership;
 mod replication;
 
@@ -21,8 +22,8 @@ use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
 use crate::health::{NodeStatus, Reachability, check_network};
-use crate::key_value::Payload;
 use crate::key_value::state::{self, Command};
+use crate::key_value::{KeyValueStore, Payload};
 use crate::model::{Member, PeerAddress};
 use crate::network::transport::{self, PreSharedKey};
 use crate::network::{Request, Response};

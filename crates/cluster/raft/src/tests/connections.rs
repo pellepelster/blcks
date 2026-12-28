@@ -25,7 +25,7 @@ async fn only_accepts_nodes_with_a_common_version() {
     let key = PreSharedKey::derive(&Secret::new(SECRET.with(String::clone)).unwrap());
     for (versions, accepted) in [
         (r#""versions":{"min":1,"max":2},"#, true),
-        (r#""versions":{"min":2,"max":3},"#, false),
+        (r#""versions":{"min":3,"max":4},"#, false),
         // A node from before there were versions.
         ("", false),
     ] {
@@ -35,7 +35,7 @@ async fn only_accepts_nodes_with_a_common_version() {
         writer.send(hello.as_bytes()).await.unwrap();
         // It always tells its own versions, so that the other node can explain the problem too.
         let answer = reader.receive().await.unwrap();
-        assert!(answer.starts_with(br#"{"versions":{"min":1,"max":1},"#));
+        assert!(answer.starts_with(br#"{"versions":{"min":2,"max":2},"#));
         let next = timeout(Duration::from_secs(5), reader.receive()).await;
         assert_eq!(matches!(next, Ok(Ok(_))), accepted, "{hello}");
     }

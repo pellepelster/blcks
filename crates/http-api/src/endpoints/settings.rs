@@ -1,20 +1,29 @@
 //! Endpoints to read and change the settings of the modules (MODULE-12).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use blcks_module::{Module, all_settings, module_key, module_path};
+use blcks_module_cluster::StoredSettings;
+use blcks_raft::WriteError;
 use blcks_settings::{AllSettings, EnabledSetting, Setting, SettingValues};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use tokio::time::sleep;
 
 use super::{ApiError, key_value};
 use crate::ApiState;
 use crate::openapi::text;
+
+/// How often a change is tried if others change the same settings. Together, this is longer than a node
+/// usually lags behind the leader.
+const MAX_ATTEMPTS: usize = 10;
+const RETRY_DELAY: Duration = Duration::from_millis(100);
 
 /// The settings that a module has, without their values.
 #[derive(Clone, Serialize, JsonSchema)]
@@ -93,7 +102,7 @@ pub(super) async fn read(
     description: AllSettings,
 ) -> Result<Json<Settings>, ApiError> {
     let values = load(&api, &module, description).await?;
-    Ok(Json(values.into()))
+    Ok(Json(values.values.into()))
 }
 
 pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -110,15 +119,27 @@ pub(super) async fn write(
     changes: Changes,
 ) -> Result<Json<Settings>, ApiError> {
     let invalid = |problems: Vec<String>| (StatusCode::UNPROCESSABLE_ENTITY, problems.join("\n"));
-    let old = load(&api, &key, description).await?;
-    let new = old.changed(&changes.values).map_err(invalid)?;
-    let problems = module.check_settings(&old, &new).await;
-    if !problems.is_empty() {
-        return Err(invalid(problems));
+    let mut attempts = 1;
+    loop {
+        let old = load(&api, &key, description).await?;
+        let new = old.values.changed(&changes.values).map_err(invalid)?;
+        let problems = module.check_settings(&old.values, &new).await;
+        if !problems.is_empty() {
+            return Err(invalid(problems));
+        }
+        match api.settings.write(&key, old, &new).await {
+            // Others changed them, or this node did not know their last change yet.
+            Err(WriteError::Changed) if attempts < MAX_ATTEMPTS => {
+                attempts += 1;
+                sleep(RETRY_DELAY).await;
+            }
+            result => {
+                key_value::changed(result)?;
+                // This node possibly does not know the change yet.
+                return Ok(Json(new.into()));
+            }
+        }
     }
-    key_value::changed(api.settings.write(&key, &new).await)?;
-    // This node possibly does not know the change yet.
-    Ok(Json(new.into()))
 }
 
 pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -128,6 +149,10 @@ pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOper
             response.description("All settings after the change, which a majority has stored.")
         });
     operation = text::<400>(operation, "The content is no JSON.");
+    operation = text::<409>(
+        operation,
+        "Others changed the settings at the same time. Nothing was changed.",
+    );
     operation = text::<413>(operation, "The content is too large.");
     operation = text::<415>(operation, "The type of the content is not JSON.");
     operation = text::<422>(
@@ -142,7 +167,7 @@ async fn load(
     api: &ApiState,
     module: &str,
     description: AllSettings,
-) -> Result<SettingValues, ApiError> {
+) -> Result<StoredSettings, ApiError> {
     let values = api.settings.read(module, description).await;
     values.map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
 }

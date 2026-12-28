@@ -16,7 +16,8 @@ pub(crate) type RaftId = u64;
 openraft::declare_raft_types!(
     pub TypeConfig:
         D = Payload,
-        R = (),
+        /// Whether the change was made.
+        R = bool,
         NodeId = RaftId,
         Node = Member,
 );
