@@ -1,6 +1,6 @@
 <form class="card mb-3" [attr.aria-label]="'Settings: ' + module().name" (submit)="save($event)">
   <div class="card-body">
-    <p>{{ module().description }} The settings are the same on all nodes.</p>
+    <p>{{ module().description }}</p>
 
     @if (stored()) {
       @for (setting of shown(); track setting.name) {

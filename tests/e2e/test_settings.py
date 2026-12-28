@@ -98,7 +98,7 @@ def test_module_14_page_of_a_module_that_is_off(setup: Setup, browser: Browser) 
     switch = form.get_by_role("switch", name="Use OpenRouter")
     key, save = form.get_by_label("API key", exact=True), form.get_by_role("button", name="Save")
     expect(switch).not_to_be_checked()
-    expect(form.get_by_text("Reads images and recordings")).to_be_visible()
+    expect(form.get_by_text("Configure OpenRouter access to enable AI functions.")).to_be_visible()
     for hidden in (key, save, page.get_by_role("navigation", name="Parts of the module")):
         expect(hidden).to_have_count(0)
 

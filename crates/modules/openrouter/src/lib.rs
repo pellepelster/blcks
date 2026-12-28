@@ -50,8 +50,7 @@ static SPEECH_MODEL: Setting = Setting::new(
     model("openai/whisper-large-v3-turbo"),
 );
 static SETTINGS: ModuleSettings = ModuleSettings {
-    description: "Reads images and recordings with AI models. They are only sent to providers that do \
-                  not keep them. Each request costs money.",
+    description: "Configure OpenRouter access to enable AI functions.",
     settings: &[&API_KEY, &VISION_MODEL, &SPEECH_MODEL],
 };
 
