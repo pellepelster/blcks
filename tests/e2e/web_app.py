@@ -42,7 +42,13 @@ class Setup:
         #: What a browser found, e.g. content that was blocked. Checked at the end of each test.
         self.problems: list[str] = []
 
-    def start(self, encryption: str = "none", *mailpit_options: str, grocery: bool = False) -> None:
+    def start(
+        self,
+        encryption: str = "none",
+        *mailpit_options: str,
+        grocery: bool = False,
+        openrouter_url: str | None = None,
+    ) -> None:
         smtp = {"host": "localhost", "port": self.smtp, "encryption": encryption}
         smtp |= {"username": MAIL_USER, "password": MAIL_PASSWORD, "from": "blcks@example.org"}
         config = {
@@ -50,6 +56,7 @@ class Setup:
             "admin_token": ADMIN_TOKEN,
             "email_login": {"addresses": [ADMIN], "smtp": smtp},
             "grocery": grocery,
+            "openrouter_url": openrouter_url,
         }
         file = self.directory / "blcks.yaml"
         file.touch(mode=0o600)

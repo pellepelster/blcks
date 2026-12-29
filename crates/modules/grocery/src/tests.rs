@@ -1,10 +1,13 @@
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::task::{Context, Waker};
 use std::time::Duration;
 
 use blcks_encryption::Secret;
+use blcks_module_openrouter::Question;
 use blcks_settings::Settings;
 use image::ImageFormat;
+use serde_json::json;
 use tempfile::TempDir;
 use tokio::io::AsyncReadExt;
 use tokio::time::timeout;
@@ -43,6 +46,32 @@ impl SettingsSource for Switch {
     }
 }
 
+/// Finds an item with the size of the photo, unless there is an error.
+#[derive(Default)]
+struct TestAi {
+    error: Mutex<Option<OpenRouterError>>,
+    /// Only when it is asked, as if it was not known before.
+    fails: AtomicBool,
+    asked: AtomicUsize,
+}
+
+#[async_trait]
+impl Recognizer for TestAi {
+    async fn check(&self) -> Result<(), OpenRouterError> {
+        self.error.lock().unwrap().clone().map_or(Ok(()), Err)
+    }
+
+    async fn ask(&self, question: Question<'_>) -> Result<String, OpenRouterError> {
+        assert!(question.prompt.contains("recipe") && question.schema.is_some());
+        self.asked.fetch_add(1, Ordering::Relaxed);
+        if self.fails.load(Ordering::Relaxed) {
+            return Err(OpenRouterError::NotReachable);
+        }
+        let found = json!({ "name": question.content_type, "quantity": question.image.len() });
+        Ok(json!({ "ingredients": [found] }).to_string())
+    }
+}
+
 fn key(secret: &str) -> StorageKey {
     StorageKey::derive(&Secret::new(secret.repeat(2)).unwrap())
 }
@@ -59,7 +88,12 @@ fn open(directory: &TempDir) -> Arc<GroceryModule> {
 
 fn open_at(storage: GroceryStorage, last: Arc<AtomicI64>) -> Arc<GroceryModule> {
     let clock = Box::new(move || last.fetch_add(1000, Ordering::Relaxed));
-    Arc::new(GroceryModule::with_clock(storage, NoSettings, clock))
+    Arc::new(GroceryModule::with_clock(
+        storage,
+        NoSettings,
+        Arc::new(TestAi::default()),
+        clock,
+    ))
 }
 
 async fn start(module: &GroceryModule) {
@@ -981,7 +1015,11 @@ async fn data_2_everything_is_kept_encrypted() {
         assert_eq!(change.await.unwrap().changed, changed);
     }
     assert!(storage(&directory, &[first]).is_err());
-    let module = GroceryModule::new(storage(&directory, &[second]).unwrap(), NoSettings);
+    let module = GroceryModule::new(
+        storage(&directory, &[second]).unwrap(),
+        NoSettings,
+        Arc::new(TestAi::default()),
+    );
     assert_eq!(module.list(ANNA, list.id).await.unwrap(), list);
     start(&module).await;
     let stored = module.own_photo(ANNA, photo.id, None).await.unwrap();
@@ -1210,7 +1248,7 @@ async fn accepts_no_photo_if_the_disk_is_almost_full() {
     let directory = TempDir::new().unwrap();
     let mut storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
     storage.photos.min_free_space = u64::MAX;
-    let module = GroceryModule::new(storage, NoSettings);
+    let module = GroceryModule::new(storage, NoSettings, Arc::new(TestAi::default()));
     start(&module).await;
     let content = image(8, 8, ImageFormat::Png);
     let error = module
@@ -1251,6 +1289,68 @@ fn times_always_have_the_same_length() {
 }
 
 #[tokio::test]
+async fn grocery_7_the_ai_only_proposes_items() {
+    let directory = TempDir::new().unwrap();
+    let storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
+    let ai = Arc::new(TestAi::default());
+    let module = GroceryModule::new(storage, NoSettings, ai.clone());
+    start(&module).await;
+    let content = image(600, 300, ImageFormat::Png);
+    let photo = module.add_photo(ANNA, content.as_slice()).await.unwrap().id;
+    let list = list_values("Food", true);
+    let list = module
+        .add_list(ANNA, list, Language::English)
+        .await
+        .unwrap()
+        .id;
+    let item = module
+        .add_item(ANNA, new_item(list, "Milk"))
+        .await
+        .unwrap()
+        .id;
+    module.set_photo(ANNA, item, Some(photo)).await.unwrap();
+
+    // Also if the user sees it on a list, somebody else pays with their limit.
+    assert!(is_not_found(module.discover(BEN, photo).await));
+    for (error, code) in [
+        (OpenRouterError::Off, "backend.files.ai_off"),
+        (OpenRouterError::NoKey, "backend.files.no_api_key"),
+    ] {
+        *ai.error.lock().unwrap() = Some(error);
+        assert!(!module.can_discover().await);
+        let error = module.discover(ANNA, photo).await.unwrap_err();
+        assert!(matches!(error, GroceryError::NoAi(text) if text.code == code));
+    }
+    *ai.error.lock().unwrap() = None;
+    // Nothing was sent, not even when the photo was given to an item.
+    assert_eq!(ai.asked.load(Ordering::Relaxed), 0);
+
+    assert!(module.can_discover().await);
+    let found = module.discover(ANNA, photo).await.unwrap();
+    assert_eq!(found[0].name, "image/png");
+    assert_eq!(found[0].amount, Some(content.len() as f64));
+    assert_eq!(
+        module
+            .items(ANNA, list, true, ALL)
+            .await
+            .unwrap()
+            .items
+            .len(),
+        1
+    );
+    ai.fails.store(true, Ordering::Relaxed);
+    let error = module.discover(ANNA, photo).await.unwrap_err();
+    assert!(matches!(error, GroceryError::NotDiscovered(_)));
+    ai.fails.store(false, Ordering::Relaxed);
+    for _ in 0..28 {
+        module.discover(ANNA, photo).await.unwrap();
+    }
+    let error = module.discover(ANNA, photo).await.unwrap_err();
+    assert!(matches!(error, GroceryError::TooManyDiscoveries));
+    assert_eq!(ai.asked.load(Ordering::Relaxed), 30);
+}
+
+#[tokio::test]
 async fn module_8_deletes_no_photos_while_it_is_off() {
     let directory = TempDir::new().unwrap();
     let storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
@@ -1262,7 +1362,12 @@ async fn module_8_deletes_no_photos_while_it_is_off() {
         let now = now.clone();
         Box::new(move || now.load(Ordering::Relaxed))
     };
-    let module = GroceryModule::with_clock(storage, Switch(is_on.clone()), clock);
+    let module = GroceryModule::with_clock(
+        storage,
+        Switch(is_on.clone()),
+        Arc::new(TestAi::default()),
+        clock,
+    );
     let module = Arc::new(module);
     start(&module).await;
     let content = image(10, 10, ImageFormat::Png);

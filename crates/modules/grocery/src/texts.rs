@@ -96,6 +96,18 @@ texts! {
     NOT_A_PHOTO = "grocery.not_a_photo",
         "There is no such photo, or you cannot see it.",
         "Dieses Foto gibt es nicht, oder du kannst es nicht sehen.";
+    AI_OFF = "backend.files.ai_off",
+        "The AI functions are turned off.",
+        "Die KI-Funktionen sind ausgeschaltet.";
+    NO_API_KEY = "backend.files.no_api_key",
+        "There is no API key for OpenRouter in the settings.",
+        "In den Einstellungen fehlt der API-Schlüssel für OpenRouter.";
+    TOO_MANY_DISCOVERIES = "grocery.too_many_discoveries",
+        "Too many photos were recognized, please try again later.",
+        "Es wurden zu viele Fotos erkannt, bitte versuche es später erneut.";
+    DISCOVERY_FAILED = "grocery.discovery_failed",
+        "The items in the photo could not be recognized, please try again later.",
+        "Die Artikel auf dem Foto konnten nicht erkannt werden, bitte versuche es später erneut.";
     INVALID_ICON = "grocery.invalid_icon",
         "An icon must be one emoji.",
         "Ein Icon muss ein Emoji sein.";

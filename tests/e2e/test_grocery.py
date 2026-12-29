@@ -1,12 +1,21 @@
 """Uses the grocery lists with the API, as users who log in by email."""
 
+import base64
 import http.client
 import json
+import threading
 from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from cluster import ADMIN_TOKEN, eventually
 from openapi import assert_described
 from web_app import Setup
+
+#: Has 2 x 2 red pixels.
+PHOTO = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U"
+    "1AAAAABJRU5ErkJggg=="
+)
 
 ANNA, BEN = "anna@example.org", "ben@example.org"
 
@@ -34,6 +43,24 @@ class Client:
         assert status == expected, content
         return content
 
+    def upload(self, photo: bytes) -> int:
+        """Returns the ID of the photo."""
+        connection = self._send("POST", "/v1/grocery/files", photo, "en")
+        response = connection.getresponse()
+        content = response.read().decode()
+        connection.close()
+        assert_described("POST", "/v1/grocery/files", response.status, content)
+        assert response.status == 201, content
+        return json.loads(content)["id"]
+
+    def photo(self, path: str) -> tuple[int, str, bytes]:
+        """The status, the type and the content."""
+        connection = self._send("GET", f"/v1/grocery/{path}", None, "en")
+        response = connection.getresponse()
+        answer = response.status, response.headers.get_content_type(), response.read()
+        connection.close()
+        return answer
+
     def items(self, list_id: int, query: str = "") -> list[str]:
         page = self.grocery("GET", f"lists/{list_id}/items{query}")
         return [item["name"] for item in page["items"]]
@@ -58,7 +85,10 @@ class Client:
     ) -> http.client.HTTPConnection:
         headers = {"Authorization": f"Bearer {self.token}", "Accept-Language": language}
         content = None
-        if body is not None:
+        if isinstance(body, bytes):
+            content = body
+            headers["Content-Type"] = "application/octet-stream"
+        elif body is not None:
             content = json.dumps(body)
             headers["Content-Type"] = "application/json"
         connection = http.client.HTTPConnection("127.0.0.1", self.setup.api, timeout=20)
@@ -146,3 +176,84 @@ def test_list_2_users_share_a_grocery_list(setup: Setup) -> None:
     for private in ("Milk", "Food", ANNA):
         assert private not in health
         assert private not in setup.logs()
+
+
+class OpenRouter:
+    """Takes the place of OpenRouter, so that nothing is sent to it."""
+
+    def __init__(self) -> None:
+        self.photos: list[bytes] = []
+        photos = self.photos
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self._answer({"data": {}})
+
+            def do_POST(self) -> None:
+                size = int(self.headers["Content-Length"])
+                [message] = json.loads(self.rfile.read(size))["messages"]
+                url = message["content"][1]["image_url"]["url"]
+                photos.append(base64.b64decode(url.partition(",")[2]))
+                eggs = [{"name": "Ei", "quantity": 1, "unit": None}]
+                eggs.append({"name": "Eier", "quantity": 2, "unit": None})
+                salt = {"name": "Salz", "quantity": None, "unit": None}
+                found = json.dumps({"ingredients": [*eggs, salt]})
+                self._answer({"choices": [{"message": {"content": found}}]})
+
+            def _answer(self, answer: dict) -> None:
+                content = json.dumps(answer).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_port}"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+def test_grocery_7_photos_stay_and_show_items(setup: Setup) -> None:
+    openrouter = OpenRouter()
+    try:
+        setup.start(grocery=True, openrouter_url=openrouter.url)
+        add_user(setup, ANNA)
+        add_user(setup, BEN)
+        anna, ben = log_in(setup, ANNA), log_in(setup, BEN)
+        food = anna.grocery("POST", "lists", {"name": "Food", "shared": True}, 201)["id"]
+        milk = anna.grocery("POST", "items", {"listId": food, "name": "Milk"}, 201)["id"]
+        photo = anna.upload(PHOTO)
+        path = f"items/{milk}/photo/{photo}"
+        assert ben.photo(path)[0] == 404
+        anna.grocery("PUT", f"items/{milk}/photo", {"fileId": photo})
+        assert ben.photo(path) == (200, "image/png", PHOTO)
+        assert ben.photo(f"{path}?size=128")[0] == 200
+
+        # Nothing is sent before it is set up.
+        features = {"discoverItems": False, "aiConfigured": False}
+        assert anna.grocery("GET", "features") == features
+        anna.grocery("POST", f"files/{photo}/discover/items", expected=409)
+        settings = {"enabled": True, "api-key": "not-a-real-key"}
+        assert setup.change_settings("openrouter", settings)[0] == 200
+        assert anna.grocery("GET", "features")["discoverItems"]
+        assert openrouter.photos == []
+        found = anna.grocery("POST", f"files/{photo}/discover/items")
+        assert found == {"items": [{"name": "Eier", "amount": 3}, {"name": "Salz"}]}
+        assert openrouter.photos == [PHOTO]
+        assert anna.items(food) == ["Milk"]
+        ben.grocery("POST", f"files/{photo}/discover/items", expected=404)
+
+        setup.restart()
+        ben = log_in(setup, BEN)
+        assert ben.photo(path) == (200, "image/png", PHOTO)
+        ben.grocery("DELETE", f"items/{milk}/photo", expected=204)
+        assert ben.photo(path)[0] == 404
+        assert "Eier" not in setup.logs()
+    finally:
+        openrouter.stop()

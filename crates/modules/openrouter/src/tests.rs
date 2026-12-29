@@ -122,6 +122,16 @@ async fn health_of(module: &OpenRouterModule) -> Value {
     serde_json::to_value(module.health().await).unwrap()
 }
 
+fn question(schema: Option<Value>) -> Question<'static> {
+    Question {
+        prompt: "Which color?",
+        image: IMAGE,
+        content_type: "image/png",
+        schema,
+        timeout: TEXT_TIMEOUT,
+    }
+}
+
 #[tokio::test]
 async fn reads_the_text_of_an_image() {
     let server = Server::start().await;
@@ -155,30 +165,20 @@ async fn reads_the_text_of_an_image() {
 }
 
 #[tokio::test]
-async fn reads_the_ingredients_of_a_recipe() {
+async fn answers_a_question_about_an_image() {
     let server = Server::start().await;
     let settings = json!({ "enabled": true, "api-key": KEY, "vision-model": "a/b" });
     let (module, _) = server.module(settings);
-    server.says(r#"{"ingredients": [{"name": "Eier", "quantity": 2, "unit": null}]}"#);
-    let expected = Ingredient {
-        name: "Eier".to_string(),
-        quantity: Some(2.0),
-        unit: None,
-    };
-    assert_eq!(
-        module.ingredients(IMAGE, "image/jpeg").await.unwrap(),
-        [expected]
-    );
+    server.says(r#" {"color": "red"}"#);
+    let schema = json!({ "name": "color", "schema": { "type": "object" } });
+    let answer = module.ask(question(Some(schema.clone()))).await;
+    // It is not changed.
+    assert_eq!(answer.unwrap(), r#" {"color": "red"}"#);
     let (_, _, content) = server.take_requests().remove(0);
     assert_eq!(content["model"], "a/b");
-    assert_eq!(
-        content["messages"][0]["content"][0]["text"],
-        ingredients::PROMPT
-    );
-    assert_eq!(
-        content["response_format"]["json_schema"],
-        ingredients::schema()
-    );
+    assert_eq!(content["messages"][0]["content"][0]["text"], "Which color?");
+    let expected = json!({ "type": "json_schema", "json_schema": schema });
+    assert_eq!(content["response_format"], expected);
     assert_eq!(content["provider"]["data_collection"], "deny");
 }
 
@@ -211,7 +211,7 @@ async fn sends_nothing_while_it_is_off() {
         module.text(IMAGE, "image/png").await,
         Err(OpenRouterError::Off)
     );
-    let error = module.ingredients(IMAGE, "image/png").await;
+    let error = module.ask(question(None)).await;
     assert_eq!(error, Err(OpenRouterError::Off));
     let error = module.transcription(b"", "audio/wav").await;
     assert_eq!(error, Err(OpenRouterError::Off));
@@ -341,14 +341,39 @@ async fn only_uses_encrypted_connections() {
     );
     assert_eq!(server.take_requests(), []);
     assert!(SETTINGS.check().is_ok());
-    assert!(client::Client::new().is_ok());
+    assert!(client::Client::new(None).is_ok());
+    // Only a test server on the same machine can do without.
+    for url in [
+        "http://127.0.0.1:1",
+        "http://localhost:1/",
+        "http://[::1]:1",
+        "https://example.org",
+    ] {
+        assert!(client::Client::new(Some(url)).is_ok(), "{url}");
+    }
+    for url in [
+        "http://example.org",
+        "http://127.0.0.1.example.org",
+        "http://10.0.0.1",
+        "ftp://localhost",
+        "x",
+    ] {
+        assert!(client::Client::new(Some(url)).is_err(), "{url}");
+    }
 }
 
 /// Possible if one administrator removes the key while another one turns on the module.
 #[tokio::test]
 async fn module_4_is_degraded_without_a_key() {
     let settings = TestSettings(Arc::new(Mutex::new(values(json!({ "enabled": true })))));
-    let module = OpenRouterModule::new(settings).unwrap();
+    let module = OpenRouterModule::new(settings, None).unwrap();
     let expected = health("degraded", Some("there is no API key"));
     assert_eq!(health_of(&module).await, expected);
+    // Nothing is sent.
+    let no_key = Err(OpenRouterError::NoKey);
+    assert_eq!(module.check_ready().await, no_key);
+    assert_eq!(
+        module.text(IMAGE, "image/png").await,
+        Err(OpenRouterError::NoKey)
+    );
 }

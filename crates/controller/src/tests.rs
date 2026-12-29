@@ -11,6 +11,7 @@ use blcks_encryption::envelope::StorageKey;
 use blcks_module::{BoxError, ControllerDataDirectory, Module, Progress, SettingsSource};
 use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
+use blcks_module_openrouter::OpenRouterModule;
 use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
 use blcks_settings::Settings;
 use tempfile::TempDir;
@@ -156,7 +157,8 @@ async fn data_1_workload() {
 
     let key = StorageKey::derive(&secret());
     let storage = GroceryStorage::open(&ControllerDataDirectory::new(&data), &[key]).unwrap();
-    let grocery = GroceryModule::new(storage, NoSettings);
+    let openrouter = OpenRouterModule::new(NoSettings, None).unwrap();
+    let grocery = GroceryModule::new(storage, NoSettings, Arc::new(openrouter));
     let (progress, _steps) = Progress::new();
     grocery.pre_start(progress).await.unwrap();
     let photo = grocery.add_photo("a", PHOTO).await.unwrap().id;

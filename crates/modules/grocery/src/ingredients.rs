@@ -1,24 +1,37 @@
-//! Reads the ingredients of a recipe, or the items of a shopping list, in an image.
+//! Asks an AI for the ingredients of a recipe, or for the items of a shopping list, in a photo.
 
+use std::time::Duration;
+
+use blcks_module_openrouter::{OpenRouterError, Question};
 use serde_json::{Value, json};
 
-use crate::OpenRouterError;
-
 /// Found with photos of real recipes.
-pub(crate) const PROMPT: &str = include_str!("ingredients_prompt.txt");
+const PROMPT: &str = include_str!("ingredients_prompt.txt");
+
+const TIMEOUT: Duration = Duration::from_secs(90);
+
+pub(crate) fn question<'a>(image: &'a [u8], content_type: &'a str) -> Question<'a> {
+    Question {
+        prompt: PROMPT,
+        image,
+        content_type,
+        schema: Some(schema()),
+        timeout: TIMEOUT,
+    }
+}
 
 /// As the model read it. It is not checked, e.g. the name can have any length.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Ingredient {
-    pub name: String,
+pub(crate) struct Ingredient {
+    pub(crate) name: String,
     /// `None` if the recipe has none, e.g. for salt.
-    pub quantity: Option<f64>,
+    pub(crate) quantity: Option<f64>,
     /// `None` for a number of things, e.g. 2 onions.
-    pub unit: Option<String>,
+    pub(crate) unit: Option<String>,
 }
 
 /// Providers that ignore it still get the form of the answer from the prompt.
-pub(crate) fn schema() -> Value {
+fn schema() -> Value {
     json!({
         "name": "ingredients",
         "strict": true,

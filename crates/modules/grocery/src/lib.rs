@@ -7,7 +7,9 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod changes;
+mod discovery;
 mod images;
+mod ingredients;
 mod photos;
 mod store;
 #[cfg(test)]
@@ -27,6 +29,7 @@ use blcks_module::{
     BoxError, ControllerDataDirectory, EnabledSetting, Health, HealthStatus, Module, ModuleId,
     ModuleType, Progress, SettingsSource,
 };
+use blcks_module_openrouter::OpenRouterError;
 use blcks_object_data::{ObjectStorage, RotationError, RotationReport};
 use rusqlite::{Connection, Transaction};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -36,6 +39,8 @@ use tokio::time::sleep;
 
 pub use self::changes::ListChanges;
 use self::changes::Notifier;
+use self::discovery::Limit;
+pub use self::discovery::{DiscoveredItem, Recognizer};
 use self::photos::Photos;
 pub use self::photos::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
 use self::store::StoredPhoto;
@@ -128,6 +133,13 @@ pub enum GroceryError {
     /// It works again after a moment.
     #[error("too many copies of photos are made at the same time")]
     Busy,
+    /// The AI can not be used.
+    #[error("the AI can not be used")]
+    NoAi(&'static Text),
+    #[error("too many photos of the user were read")]
+    TooManyDiscoveries,
+    #[error("the items could not be found: {0}")]
+    NotDiscovered(OpenRouterError),
     #[error(transparent)]
     Failed(io::Error),
 }
@@ -186,6 +198,8 @@ type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 pub struct GroceryModule {
     storage: Arc<GroceryStorage>,
     settings: Box<dyn SettingsSource>,
+    recognizer: Arc<dyn Recognizer>,
+    discoveries: Limit,
     notifier: Notifier,
     /// Milliseconds since 1970.
     clock: Clock,
@@ -206,18 +220,29 @@ impl GroceryModule {
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
 
     /// The settings have to be the ones of this module.
-    pub fn new(storage: GroceryStorage, settings: impl SettingsSource) -> Self {
+    pub fn new(
+        storage: GroceryStorage,
+        settings: impl SettingsSource,
+        recognizer: Arc<dyn Recognizer>,
+    ) -> Self {
         let now = || {
             let now = SystemTime::now().duration_since(UNIX_EPOCH);
             now.map_or(0, |now| now.as_millis() as i64)
         };
-        Self::with_clock(storage, settings, Box::new(now))
+        Self::with_clock(storage, settings, recognizer, Box::new(now))
     }
 
-    fn with_clock(storage: GroceryStorage, settings: impl SettingsSource, clock: Clock) -> Self {
+    fn with_clock(
+        storage: GroceryStorage,
+        settings: impl SettingsSource,
+        recognizer: Arc<dyn Recognizer>,
+        clock: Clock,
+    ) -> Self {
         Self {
             storage: Arc::new(storage),
             settings: Box::new(settings),
+            recognizer,
+            discoveries: Limit::default(),
             notifier: Notifier::default(),
             clock,
         }
@@ -413,6 +438,32 @@ impl GroceryModule {
             .await
     }
 
+    /// Whether `discover` can be used now.
+    pub async fn can_discover(&self) -> bool {
+        self.recognizer.check().await.is_ok()
+    }
+
+    /// The items that an AI finds in a photo that the user uploaded. They are not added to a list
+    /// (GROCERY-7).
+    pub async fn discover(
+        &self,
+        user: &str,
+        photo: i64,
+    ) -> Result<Vec<DiscoveredItem>, GroceryError> {
+        let photo = self.stored_photo(user, photo).await?;
+        self.recognizer.check().await.map_err(not_discovered)?;
+        let content = self.storage.photos.read(&photo.object).await?;
+        let content = content.ok_or(GroceryError::NotFound)?;
+        // Last, so that only photos count that are sent.
+        if !self.discoveries.take(user) {
+            return Err(GroceryError::TooManyDiscoveries);
+        }
+        let question = ingredients::question(&content, &photo.content_type);
+        let answer = self.recognizer.ask(question).await;
+        let ingredients = answer.and_then(|answer| ingredients::parse(&answer));
+        Ok(discovery::items(ingredients.map_err(not_discovered)?))
+    }
+
     /// Deletes photos that no item has (GROCERY-7).
     async fn clean_up(&self) -> Result<(), GroceryError> {
         let (now, keep_for) = ((self.clock)(), KEEP_UNUSED_PHOTOS.as_millis() as i64);
@@ -550,6 +601,14 @@ impl GroceryModule {
     ) -> Result<T, GroceryError> {
         let storage = self.storage.clone();
         run(move || storage.database.write(action)).await
+    }
+}
+
+fn not_discovered(error: OpenRouterError) -> GroceryError {
+    match error {
+        OpenRouterError::Off => GroceryError::NoAi(&texts::AI_OFF),
+        OpenRouterError::NoKey => GroceryError::NoAi(&texts::NO_API_KEY),
+        error => GroceryError::NotDiscovered(error),
     }
 }
 

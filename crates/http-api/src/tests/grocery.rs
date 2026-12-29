@@ -1,9 +1,11 @@
 //! Checks the endpoints of the grocery lists. The tests of the module check its rules.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use axum::body::{Body, BodyDataStream};
-use blcks_module_grocery::{GroceryModule, GroceryStorage};
+use blcks_module_grocery::{GroceryModule, GroceryStorage, Recognizer};
+use blcks_module_openrouter::{OpenRouterError, Question};
 use futures_util::StreamExt;
 use tokio::time::timeout;
 
@@ -22,11 +24,33 @@ impl SettingsSource for Switch {
     }
 }
 
+/// Fails with the error, if there is one.
+struct TestAi(Mutex<Option<OpenRouterError>>);
+
+#[async_trait]
+impl Recognizer for TestAi {
+    async fn check(&self) -> Result<(), OpenRouterError> {
+        match &*self.0.lock().unwrap() {
+            Some(error @ (OpenRouterError::Off | OpenRouterError::NoKey)) => Err(error.clone()),
+            _ => Ok(()),
+        }
+    }
+
+    async fn ask(&self, _: Question<'_>) -> Result<String, OpenRouterError> {
+        if let Some(error) = &*self.0.lock().unwrap() {
+            return Err(error.clone());
+        }
+        let flour = json!({ "name": "Mehl", "quantity": 250.5, "unit": "g" });
+        Ok(json!({ "ingredients": [flour, { "name": "Salz" }] }).to_string())
+    }
+}
+
 struct Test {
     router: Router,
     endpoints: Vec<(Method, String)>,
     openapi: Value,
     is_on: Arc<AtomicBool>,
+    ai: Arc<TestAi>,
     _registry: Registry,
     _directory: TempDir,
 }
@@ -36,10 +60,11 @@ impl Test {
         let directory = TempDir::new().unwrap();
         let (cluster, mut registry, logins) = start(&directory, &[TEST]).await;
         let is_on = Arc::new(AtomicBool::new(true));
+        let ai = Arc::new(TestAi(Mutex::new(Some(OpenRouterError::Off))));
         let key = StorageKey::derive(&Secret::new("fedcba9876543210".repeat(2)).unwrap());
         let data = ControllerDataDirectory::new(directory.path());
         let storage = GroceryStorage::open(&data, &[key]).unwrap();
-        let module = GroceryModule::new(storage, Switch(is_on.clone()));
+        let module = GroceryModule::new(storage, Switch(is_on.clone()), ai.clone());
         let module = registry.start(module, pending()).await.unwrap();
         let (users, health) = (users_of(&cluster), registry.health());
         let modules = registry.modules();
@@ -61,6 +86,7 @@ impl Test {
             openapi: serde_json::from_str(&api.openapi()).unwrap(),
             router: router(api),
             is_on,
+            ai,
             _registry: registry,
             _directory: directory,
         }
@@ -368,7 +394,7 @@ async fn list_2_private_lists_of_others_do_not_exist() {
         }
         checked += 1;
     }
-    assert!(checked == 21, "{checked}");
+    assert!(checked == 22, "{checked}");
     let (status, unknown) = test.json(BEN, Method::POST, "items", new).await;
     assert_eq!(
         (status, &unknown["errors"][0]["code"]),
@@ -636,18 +662,10 @@ async fn module_9_changes_end_with_the_session() {
 /// What clients of the old API can rely on. The file has the old description, only with the new paths.
 #[tokio::test]
 async fn the_api_is_the_same_as_the_old_one() {
-    /// Not available yet.
-    const MISSING: [&str; 2] = [
-        "/v1/grocery/features",
-        "/v1/grocery/files/{id}/discover/items",
-    ];
     let old: Value = serde_json::from_str(include_str!("old_grocery_api.json")).unwrap();
     let test = Test::new().await;
     let mut compared = 0;
     for (path, methods) in old.as_object().unwrap() {
-        if MISSING.iter().any(|missing| path.starts_with(missing)) {
-            continue;
-        }
         for (method, old) in methods.as_object().unwrap() {
             let place = format!("{method} {path}");
             let new = &test.openapi["paths"][path][method];
@@ -666,6 +684,10 @@ async fn the_api_is_the_same_as_the_old_one() {
                 compare(schema, new, components, Side::Request, &place);
             }
             for (status, contents) in old["responses"].as_object().unwrap() {
+                // Only for recordings, which can not be uploaded anymore.
+                if path.ends_with("/discover/items") && status == "400" {
+                    continue;
+                }
                 let new = &new["responses"][status];
                 assert!(new.is_object(), "{place} {status}");
                 for (kind, schema) in contents.as_object().unwrap() {
@@ -682,7 +704,7 @@ async fn the_api_is_the_same_as_the_old_one() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 26);
+    assert_eq!(compared, 28);
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -751,4 +773,45 @@ fn compare(old: &Value, new: &Value, components: &Value, side: Side, place: &str
         let place = format!("{place}.{name}");
         compare(schema, &new["properties"][name], components, side, &place);
     }
+}
+
+#[tokio::test]
+async fn grocery_7_the_items_of_a_photo_can_be_found() {
+    const PHOTO: &[u8] = b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xFF\xFF\xFF\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0;";
+    let test = Test::new().await;
+    let (status, photo) = json_of(test.send(ANNA, Method::POST, "files", PHOTO).await).await;
+    assert_eq!(status, 201, "{photo}");
+    let path = format!("files/{}/discover/items", photo["id"]);
+    let discover = async |token| test.json(token, Method::POST, &path, Value::Null).await;
+    let code = |(status, answer): (u16, Value)| (status, answer["errors"][0]["code"].clone());
+    let features = |is_on: bool| json!({ "discoverItems": is_on, "aiConfigured": is_on });
+
+    assert_eq!(
+        code(discover(ANNA).await),
+        (409, json!("backend.files.ai_off"))
+    );
+    assert_eq!(test.get(ANNA, "features").await, (200, features(false)));
+    *test.ai.0.lock().unwrap() = Some(OpenRouterError::NoKey);
+    assert_eq!(
+        code(discover(ANNA).await),
+        (409, json!("backend.files.no_api_key"))
+    );
+    *test.ai.0.lock().unwrap() = Some(OpenRouterError::NotReachable);
+    assert_eq!(
+        code(discover(ANNA).await),
+        (502, json!("grocery.discovery_failed"))
+    );
+    *test.ai.0.lock().unwrap() = None;
+    assert_eq!(test.get(ANNA, "features").await, (200, features(true)));
+    let salt = json!({ "name": "Salz" });
+    let items = json!({ "items": [{ "name": "Mehl", "amount": 250.5, "unit": "g" }, salt] });
+    assert_eq!(discover(ANNA).await, (200, items));
+    assert_eq!(discover(BEN).await, not_found());
+    for _ in 0..28 {
+        assert_eq!(discover(ANNA).await.0, 200);
+    }
+    assert_eq!(
+        code(discover(ANNA).await),
+        (429, json!("grocery.too_many_discoveries"))
+    );
 }

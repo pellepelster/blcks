@@ -315,6 +315,7 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
         ui,
         email_login: config.email_login.map(parse_email_login),
         grocery: config.grocery,
+        openrouter_url: config.openrouter_url,
         dummy_user: true,
     }
 }

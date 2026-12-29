@@ -36,6 +36,9 @@ pub(crate) struct Config {
     /// them.
     #[serde(default)]
     pub(crate) grocery: bool,
+    /// Used in place of OpenRouter, e.g. in tests. It gets the API key and all files that are sent, so only
+    /// who can change this file decides about it.
+    pub(crate) openrouter_url: Option<String>,
 }
 
 /// Who can log in with a code that is sent by email, and how to send it.
@@ -210,6 +213,7 @@ mod tests {
             api: 127.0.0.1:9090
             ui: true
             grocery: true
+            openrouter_url: http://127.0.0.1:9000
             email_login:
               addresses: [admin@example.org]
               smtp:
@@ -232,6 +236,7 @@ mod tests {
         assert_eq!(config.cluster_peers, ["node2:8080", "node3:8080"]);
         assert_eq!(config.api.unwrap(), "127.0.0.1:9090");
         assert!(config.ui && config.grocery);
+        assert_eq!(config.openrouter_url.unwrap(), "http://127.0.0.1:9000");
         let email = config.email_login.unwrap();
         assert_eq!(email.addresses, ["admin@example.org"]);
         assert_eq!(email.smtp.host, "mail.example.org");

@@ -118,6 +118,15 @@ impl Failure {
             GroceryError::TooLarge => new(StatusCode::PAYLOAD_TOO_LARGE, &texts::TOO_LARGE_PHOTO),
             GroceryError::NoRoom => new(StatusCode::INSUFFICIENT_STORAGE, &texts::NO_ROOM),
             GroceryError::Busy => new(StatusCode::SERVICE_UNAVAILABLE, &texts::UNAVAILABLE),
+            GroceryError::NoAi(text) => new(StatusCode::CONFLICT, text),
+            GroceryError::TooManyDiscoveries => {
+                new(StatusCode::TOO_MANY_REQUESTS, &texts::TOO_MANY_DISCOVERIES)
+            }
+            GroceryError::NotDiscovered(error) => {
+                // It does not tell what was found.
+                eprintln!("could not find the items in a photo: {error}");
+                new(StatusCode::BAD_GATEWAY, &texts::DISCOVERY_FAILED)
+            }
             GroceryError::Failed(error) => {
                 eprintln!("a request for the grocery lists failed: {error}");
                 Self::unexpected(language)

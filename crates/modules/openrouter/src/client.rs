@@ -7,7 +7,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use blcks_module::BoxError;
 use reqwest::redirect::Policy;
-use reqwest::{Client as HttpClient, RequestBuilder, Response, StatusCode};
+use reqwest::{Client as HttpClient, RequestBuilder, Response, StatusCode, Url};
 use rustls::crypto::ring;
 use rustls::{ClientConfig, RootCertStore};
 use serde_json::{Value, json};
@@ -27,6 +27,8 @@ const KEY_TIMEOUT: Duration = Duration::from_secs(10);
 pub enum OpenRouterError {
     #[error("OpenRouter is turned off")]
     Off,
+    #[error("there is no API key")]
+    NoKey,
     #[error("OpenRouter refused the API key")]
     KeyRefused,
     #[error("OpenRouter can not be reached")]
@@ -47,8 +49,21 @@ pub(crate) struct Client {
 }
 
 impl Client {
-    pub(crate) fn new() -> Result<Self, BoxError> {
-        Self::with_url(URL, true)
+    /// A different URL is only needed for tests. The connection must be encrypted, unless it stays on this
+    /// machine.
+    pub(crate) fn new(url: Option<&str>) -> Result<Self, BoxError> {
+        let url = url.unwrap_or(URL).trim_end_matches('/');
+        let host = Url::parse(url)?.host_str().map(str::to_string);
+        let is_local = matches!(host.as_deref(), Some("127.0.0.1" | "[::1]" | "localhost"));
+        let schemes: &[&str] = if is_local {
+            &["http://", "https://"]
+        } else {
+            &["https://"]
+        };
+        if !schemes.iter().any(|scheme| url.starts_with(scheme)) {
+            return Err("the connection to OpenRouter has to be encrypted".into());
+        }
+        Self::with_url(url, !is_local)
     }
 
     pub(crate) fn with_url(url: &str, https_only: bool) -> Result<Self, BoxError> {
@@ -84,10 +99,10 @@ impl Client {
     pub(crate) async fn ask(
         &self,
         key: &str,
+        model: &str,
         question: Question<'_>,
     ) -> Result<String, OpenRouterError> {
         let Question {
-            model,
             prompt,
             image,
             content_type,
@@ -170,14 +185,15 @@ impl Client {
     }
 }
 
-pub(crate) struct Question<'a> {
-    pub(crate) model: &'a str,
-    pub(crate) prompt: &'a str,
-    pub(crate) image: &'a [u8],
-    pub(crate) content_type: &'a str,
-    /// Of the answer, if it has to be JSON.
-    pub(crate) schema: Option<Value>,
-    pub(crate) timeout: Duration,
+/// What a model is asked about an image.
+pub struct Question<'a> {
+    pub prompt: &'a str,
+    pub image: &'a [u8],
+    pub content_type: &'a str,
+    /// The JSON schema of the answer with its name, as OpenRouter expects it. `None` for a text. Some
+    /// providers ignore it, so the prompt also has to describe the answer.
+    pub schema: Option<Value>,
+    pub timeout: Duration,
 }
 
 async fn send(request: RequestBuilder, key: &str) -> Result<Response, OpenRouterError> {

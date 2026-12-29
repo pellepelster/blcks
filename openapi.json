@@ -3046,6 +3046,155 @@
         ]
       }
     },
+    "/v1/grocery/features": {
+      "get": {
+        "summary": "Which functions can be used now, because they need something else",
+        "responses": {
+          "200": {
+            "description": "It worked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrocerySettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "409": {
+            "description": "The module is turned off.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/grocery/files/{id}/discover/items": {
+      "post": {
+        "summary": "Finds the items in a photo of a recipe or a shopping list. The photo is sent to OpenRouter. Nothing is added to a list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the photo.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryDiscoveredResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "The user uploaded no such photo, or it can not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The module is turned off. OpenRouter is turned off, or has no API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user sent too many photos in the last hour.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "OpenRouter did not answer, or not in a useful way.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/grocery/files": {
       "post": {
         "summary": "Stores a photo, so that an item can get it. It is deleted after a day if none does",
@@ -4305,6 +4454,47 @@
           "error"
         ]
       },
+      "GroceryDiscoveredItemResponse": {
+        "description": "An item that the AI found. It is on no list.",
+        "type": "object",
+        "properties": {
+          "amount": {
+            "description": "Missing if it has none.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "description": "Missing if it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "GroceryDiscoveredResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroceryDiscoveredItemResponse"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "GroceryItemCategoryRequest": {
         "title": "GroceryItemCategoryRequest",
         "type": "object",
@@ -4605,6 +4795,23 @@
         "additionalProperties": false,
         "required": [
           "fileId"
+        ]
+      },
+      "GrocerySettingsResponse": {
+        "type": "object",
+        "properties": {
+          "aiConfigured": {
+            "description": "Whether an administrator has set up the AI.",
+            "type": "boolean"
+          },
+          "discoverItems": {
+            "description": "Whether the items in a photo can be found now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "discoverItems",
+          "aiConfigured"
         ]
       },
       "GrocerySuggestionResponse": {

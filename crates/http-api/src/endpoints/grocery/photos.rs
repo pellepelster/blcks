@@ -5,7 +5,9 @@ use std::io;
 use aide::openapi::{MediaType, RequestBody, Response as DescribedResponse};
 use axum::body::Body;
 use axum::http::HeaderValue;
-use blcks_module_grocery::{MAX_PHOTO_SIZE, Photo, PhotoContent, THUMBNAIL_SIZE, Time};
+use blcks_module_grocery::{
+    DiscoveredItem, MAX_PHOTO_SIZE, Photo, PhotoContent, THUMBNAIL_SIZE, Time,
+};
 use futures_util::{TryStreamExt, stream};
 use tokio::io::AsyncReadExt;
 use tokio_util::io::StreamReader;
@@ -53,6 +55,22 @@ struct PhotoOfItem {
     file_id: i64,
 }
 
+#[derive(Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(rename = "GrocerySettingsResponse")]
+struct Features {
+    /// Whether the items in a photo can be found now.
+    discover_items: bool,
+    /// Whether an administrator has set up the AI.
+    ai_configured: bool,
+}
+
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "GroceryDiscoveredResponse")]
+struct DiscoveredItems {
+    items: Vec<DiscoveredItem>,
+}
+
 #[derive(Deserialize)]
 struct RawSize {
     size: Option<String>,
@@ -79,6 +97,8 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     const UPLOAD: &str = "/files";
     const UPLOADED: &str = "/files/{id}";
     const THUMBNAIL: &str = "/files/{id}/thumbnail";
+    const DISCOVER: &str = "/files/{id}/discover/items";
+    const FEATURES: &str = "/features";
     const OF_ITEM: &str = "/items/{id}/photo";
     const CONTENT: &str = "/items/{id}/photo/{fileId}";
     const PHOTO: (&str, &str) = ("id", "The ID of the photo.");
@@ -125,7 +145,35 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         let photo = module.item_photo(&caller.user, item, id, size.flatten()).await;
         Ok(sent(photo.map_err(caller.failed())?))
     });
+    let read_features = with!(module, async |_caller in Caller| {
+        let can_discover = module.can_discover().await;
+        let features = Features { discover_items: can_discover, ai_configured: can_discover };
+        Ok(Json(features).into_response())
+    });
+    let discover = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
+        let items = module.discover(&caller.user, id).await.map_err(caller.failed())?;
+        Ok(Json(DiscoveredItems { items }).into_response())
+    });
     vec![
+        Endpoint::new(Method::GET, FEATURES, READ, read_features, |operation| {
+            let summary = "Which functions can be used now, because they need something else";
+            Description::new(summary).returns::<Features>(operation, 200)
+        }),
+        Endpoint::new(Method::POST, DISCOVER, WRITE, discover, |operation| {
+            let summary = "Finds the items in a photo of a recipe or a shopping list. The photo is sent to \
+                           OpenRouter. Nothing is added to a list";
+            Description {
+                ids: &[PHOTO],
+                errors: &[
+                    NO_PHOTO,
+                    (409, "OpenRouter is turned off, or has no API key."),
+                    (429, "The user sent too many photos in the last hour."),
+                    (502, "OpenRouter did not answer, or not in a useful way."),
+                ],
+                ..Description::new(summary)
+            }
+            .returns::<DiscoveredItems>(operation, 200)
+        }),
         Endpoint::new(Method::POST, UPLOAD, WRITE, upload, |operation| {
             let summary = "Stores a photo, so that an item can get it. It is deleted after a day if none does";
             let description = Description {

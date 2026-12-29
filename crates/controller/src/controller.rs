@@ -41,6 +41,8 @@ pub(crate) struct ControllerOptions {
     pub(crate) email_login: Option<EmailAuthenticationModule>,
     /// Whether this node has the grocery lists, which are not replicated.
     pub(crate) grocery: bool,
+    /// Only for tests, `None` for the real one.
+    pub(crate) openrouter_url: Option<String>,
     /// Accepts credentials that everybody knows. Never possible in a release build.
     pub(crate) dummy_user: bool,
 }
@@ -83,6 +85,7 @@ impl Controller {
             ui,
             email_login,
             grocery,
+            openrouter_url,
             dummy_user,
         } = options.ok_or("it was already started")?;
         let ClusterOptions {
@@ -148,15 +151,15 @@ impl Controller {
         let cluster = registry.start(cluster, self.stopped()).await?;
         let (module_type, enabled) = (OpenRouterModule::TYPE, OpenRouterModule::ENABLED);
         let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
-        let openrouter = OpenRouterModule::new(settings)?;
-        registry.start(openrouter, self.stopped()).await?;
+        let openrouter = OpenRouterModule::new(settings, openrouter_url.as_deref())?;
+        let openrouter = registry.start(openrouter, self.stopped()).await?;
         let users = UsersModule::new(&cluster);
         let users = registry.start(users, self.stopped()).await?;
         let mut grocery_lists = None;
         if let Some(storage) = grocery {
             let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
             let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
-            let grocery = GroceryModule::new(storage, settings);
+            let grocery = GroceryModule::new(storage, settings, openrouter);
             grocery_lists = Some(registry.start(grocery, self.stopped()).await?);
         }
         // After the users, who can log in.
@@ -283,6 +286,7 @@ mod tests {
             ui: false,
             email_login: None,
             grocery: false,
+            openrouter_url: None,
             dummy_user: false,
         }
     }

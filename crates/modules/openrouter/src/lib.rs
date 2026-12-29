@@ -2,7 +2,6 @@
 //! node asks for it, and neither they nor the answers are stored or logged.
 
 mod client;
-mod ingredients;
 #[cfg(test)]
 mod tests;
 
@@ -16,9 +15,8 @@ use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
-pub use self::client::OpenRouterError;
-use self::client::{Client, Question};
-pub use self::ingredients::Ingredient;
+use self::client::Client;
+pub use self::client::{OpenRouterError, Question};
 
 static ENABLED: EnabledSetting = EnabledSetting::new(
     "Use OpenRouter",
@@ -61,7 +59,6 @@ const fn model(default: &'static str) -> SettingType {
 }
 
 const TEXT_TIMEOUT: Duration = Duration::from_secs(60);
-const INGREDIENTS_TIMEOUT: Duration = Duration::from_secs(90);
 const TRANSCRIPTION_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Models do not answer with nothing.
@@ -95,8 +92,15 @@ impl OpenRouterModule {
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
 
     /// The settings have to be the ones of this module.
-    pub fn new(settings: impl SettingsSource) -> Result<Self, BoxError> {
-        Ok(Self::with_client(settings, Client::new()?))
+    ///
+    /// A server at a different URL gets the API key and all files, so the URL is not one of the settings.
+    pub fn new(settings: impl SettingsSource, url: Option<&str>) -> Result<Self, BoxError> {
+        Ok(Self::with_client(settings, Client::new(url)?))
+    }
+
+    /// Why OpenRouter can not be used now. Sends nothing.
+    pub async fn check_ready(&self) -> Result<(), OpenRouterError> {
+        self.ready_values().await.map(drop)
     }
 
     fn with_client(settings: impl SettingsSource, client: Client) -> Self {
@@ -109,39 +113,23 @@ impl OpenRouterModule {
 
     /// The text in an image, empty if there is none.
     pub async fn text(&self, image: &[u8], content_type: &str) -> Result<String, OpenRouterError> {
-        let values = self.values().await?;
         let question = Question {
-            model: &values.text(&VISION_MODEL),
             prompt: TEXT_PROMPT,
             image,
             content_type,
             schema: None,
             timeout: TEXT_TIMEOUT,
         };
-        let key = values.text(&API_KEY);
-        let answer = self.remember(&key, self.client.ask(&key, question).await)?;
+        let answer = self.ask(question).await?;
         let answer = answer.trim();
         Ok(if answer == NO_TEXT { "" } else { answer }.to_string())
     }
 
-    /// The ingredients of the recipe or the items of the shopping list in an image, empty if there are
-    /// none.
-    pub async fn ingredients(
-        &self,
-        image: &[u8],
-        content_type: &str,
-    ) -> Result<Vec<Ingredient>, OpenRouterError> {
-        let values = self.values().await?;
-        let question = Question {
-            model: &values.text(&VISION_MODEL),
-            prompt: ingredients::PROMPT,
-            image,
-            content_type,
-            schema: Some(ingredients::schema()),
-            timeout: INGREDIENTS_TIMEOUT,
-        };
-        let key = values.text(&API_KEY);
-        ingredients::parse(&self.remember(&key, self.client.ask(&key, question).await)?)
+    /// The answer of the model for images. It can be anything, also if there is a schema.
+    pub async fn ask(&self, question: Question<'_>) -> Result<String, OpenRouterError> {
+        let values = self.ready_values().await?;
+        let (key, model) = (values.text(&API_KEY), values.text(&VISION_MODEL));
+        self.remember(&key, self.client.ask(&key, &model, question).await)
     }
 
     /// What is said in a recording, empty if nothing is.
@@ -153,7 +141,7 @@ impl OpenRouterModule {
         if content_type != "audio/wav" {
             return Err(OpenRouterError::UnsupportedType);
         }
-        let values = self.values().await?;
+        let values = self.ready_values().await?;
         let (key, model) = (values.text(&API_KEY), values.text(&SPEECH_MODEL));
         let answer = (self.client)
             .transcribe(&key, &model, recording, "wav", TRANSCRIPTION_TIMEOUT)
@@ -161,7 +149,16 @@ impl OpenRouterModule {
         Ok(self.remember(&key, answer)?.trim().to_string())
     }
 
-    /// The current values, if OpenRouter can be used.
+    async fn ready_values(&self) -> Result<Settings, OpenRouterError> {
+        let values = self.values().await?;
+        if values.text(&API_KEY).is_empty() {
+            // Possible if two administrators change the settings at the same time.
+            return Err(OpenRouterError::NoKey);
+        }
+        Ok(values)
+    }
+
+    /// The current values, if OpenRouter is on.
     async fn values(&self) -> Result<Settings, OpenRouterError> {
         let values = self.settings.settings().await;
         let values = values.map_err(|_| OpenRouterError::NoSettings)?;
@@ -202,17 +199,12 @@ impl Module for OpenRouterModule {
     }
 
     async fn health(&self) -> Health {
-        let error = match self.values().await {
+        let error = match self.ready_values().await {
             Ok(values) => {
                 let key = values.text(&API_KEY);
-                if key.is_empty() {
-                    // Possible if two administrators change the settings at the same time.
-                    Some("there is no API key".to_string())
-                } else {
-                    let problem = self.problem.lock().unwrap();
-                    let problem = problem.as_ref().filter(|problem| problem.key == key);
-                    problem.map(|problem| problem.error.to_string())
-                }
+                let problem = self.problem.lock().unwrap();
+                let problem = problem.as_ref().filter(|problem| problem.key == key);
+                problem.map(|problem| problem.error.to_string())
             }
             // It was turned off just now.
             Err(OpenRouterError::Off) => None,
