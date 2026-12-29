@@ -15,3 +15,7 @@ How a node stores its data. The rules of this document have the prefix `DATA`.
   e.g. the settings of the modules, only through the key-value store of the cluster. Thus a majority of the voting
   nodes has stored each change before it is confirmed. The members and the id of the cluster are exceptions, because
   the key-value store needs them to work.
+- `DATA-5` **Replicated data of a module is below its own key.** A module that has a list of cluster-wide data stores
+  each entry with its own key `modules/<type>/<id>/<list>/<entry>` in the key-value store (`DATA-4`), e.g.
+  `modules/users/default/accounts/<user>`. Thus changes of different entries at the same time do not get lost. A module
+  reads and changes only entries below its own key.

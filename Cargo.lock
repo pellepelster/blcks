@@ -291,6 +291,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "blcks-module",
+ "lettre",
  "schemars",
  "serde",
  "serde_json",
@@ -318,6 +319,7 @@ dependencies = [
  "blcks-module-cluster",
  "blcks-module-node-data",
  "blcks-module-openrouter",
+ "blcks-module-users",
  "blcks-object-data",
  "blcks-raft",
  "clap",
@@ -401,6 +403,7 @@ dependencies = [
  "blcks-encryption",
  "blcks-module",
  "blcks-module-cluster",
+ "blcks-module-users",
  "blcks-raft",
  "blcks-settings",
  "rust-embed",
@@ -478,6 +481,7 @@ name = "blcks-module-cluster"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "blcks-base",
  "blcks-core",
  "blcks-encryption",
  "blcks-module",
@@ -521,6 +525,27 @@ dependencies = [
  "thiserror",
  "tokio",
  "webpki-roots",
+]
+
+[[package]]
+name = "blcks-module-users"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "blcks-authentication",
+ "blcks-core",
+ "blcks-encryption",
+ "blcks-module",
+ "blcks-module-cluster",
+ "blcks-raft",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tokio",
 ]
 
 [[package]]

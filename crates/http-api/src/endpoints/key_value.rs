@@ -89,7 +89,7 @@ fn changes(operation: TransformOperation<'_>) -> TransformOperation<'_> {
 }
 
 /// The errors of a change of the replicated data.
-fn not_changed(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+pub(super) fn not_changed(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     text::<504>(
         no_leader(operation),
         "The change was not confirmed in time. It can still be applied later.",

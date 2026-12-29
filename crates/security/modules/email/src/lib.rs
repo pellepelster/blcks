@@ -12,7 +12,7 @@ use std::time::Instant;
 use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
-    Principal, Role, STATE, Token,
+    Principal, Role, STATE, Token, parse_address,
 };
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -56,7 +56,7 @@ pub struct EmailAuthenticationModule {
 impl EmailAuthenticationModule {
     /// Only these addresses can log in. The error never contains a value.
     pub fn new(addresses: &[String], smtp: SmtpOptions) -> Result<Self, InvalidSetting> {
-        let addresses = addresses.iter().map(|address| mail::parse_address(address));
+        let addresses = addresses.iter().map(|address| parse_address(address));
         let addresses: Option<Vec<_>> = addresses.collect();
         let addresses = addresses.ok_or(InvalidSetting("addresses", "expected email addresses"))?;
         if addresses.is_empty() {
@@ -74,7 +74,7 @@ impl EmailAuthenticationModule {
     }
 
     fn request_code(&self, address: &str) -> LoginStep {
-        let address = mail::parse_address(address).unwrap_or_default();
+        let address = parse_address(address).unwrap_or_default();
         let (state, code) = (self.codes.lock().unwrap()).create(&address, Instant::now());
         if let Some(code) = code {
             // Fails if too many are waiting. Nobody is told, like for unknown addresses.

@@ -13,6 +13,10 @@ pub enum Permission {
     SettingsRead,
     /// Change the settings of the modules.
     SettingsWrite,
+    /// Read the list of the users.
+    UsersRead,
+    /// Add and delete users.
+    UsersWrite,
 }
 
 /// Decides which permissions a principal has.

@@ -23,6 +23,13 @@ impl KeyValueStore {
             .await
     }
 
+    /// All pairs whose key starts with the prefix as this node knows them, sorted by the key.
+    pub async fn list(&self, prefix: String) -> io::Result<Vec<(String, String)>> {
+        self.0
+            .read(move |connection| state::list(connection, &prefix))
+            .await
+    }
+
     /// Returns once a majority has stored it.
     pub async fn set(&self, key: String, value: String) -> Result<(), WriteError> {
         self.write(&Command::Set { key, value }).await

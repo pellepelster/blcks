@@ -4,17 +4,19 @@ mod health;
 mod key_value;
 mod login;
 mod settings;
+mod users;
 
 pub(crate) use self::settings::{DescribedSettings, describe as describe_settings};
 
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::{Method, StatusCode};
 use blcks_authentication::{LoginInfo, Permission};
 use blcks_module::{BoxError, Module, module_key, module_path};
 use blcks_module_cluster::RaftClusterModule;
+use blcks_module_users::UsersModule;
 
 use crate::ApiState;
 use crate::gate::{Endpoint, LoginEndpoint};
@@ -34,6 +36,7 @@ impl Endpoints {
     /// Fails if a path could belong to different modules, or to none (MODULE-5).
     pub(crate) fn new(
         cluster: &RaftClusterModule,
+        users: &Arc<UsersModule>,
         modules: &[Arc<dyn Module>],
         logins: &[LoginInfo],
     ) -> Result<Self, BoxError> {
@@ -45,6 +48,9 @@ impl Endpoints {
             let mut own = Self::default();
             if key == module_key(cluster) {
                 own.add(Self::of_the_cluster());
+            }
+            if key == module_key(&**users) {
+                own.add(Self::of_the_users(users));
             }
             let is_login = logins.iter().any(|login| login.id == key);
             if is_login {
@@ -159,6 +165,25 @@ impl Endpoints {
                 Endpoint::new(Method::GET, KEY, DataRead, read, describe_read),
                 Endpoint::new(Method::PUT, KEY, DataWrite, write, describe_write),
                 Endpoint::new(Method::DELETE, KEY, DataWrite, delete, describe_delete),
+            ],
+            public: Vec::new(),
+        }
+    }
+
+    fn of_the_users(users: &Arc<UsersModule>) -> Self {
+        use Permission::{UsersRead, UsersWrite};
+        use users::{add, delete, describe_add, describe_delete, describe_list, list};
+        const LIST: &str = "/accounts";
+        const ONE: &str = "/accounts/{id}";
+        let (first, second, third) = (users.clone(), users.clone(), users.clone());
+        let list = move || list(first);
+        let add = move |Json(user)| add(second, user);
+        let delete = move |Path(id)| delete(third, id);
+        Self {
+            protected: vec![
+                Endpoint::new(Method::GET, LIST, UsersRead, list, describe_list),
+                Endpoint::new(Method::POST, LIST, UsersWrite, add, describe_add),
+                Endpoint::new(Method::DELETE, ONE, UsersWrite, delete, describe_delete),
             ],
             public: Vec::new(),
         }

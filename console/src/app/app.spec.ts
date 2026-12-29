@@ -502,6 +502,29 @@ describe('App', () => {
     expect(nodes()).toEqual([]);
   });
 
+  it('has a tab for the users, but not on other pages', async () => {
+    const { element, request, update } = await open();
+    const report1 = report(health());
+    report1.nodes[0].modules['users'] = { name: 'users', status: 'healthy', details: null };
+    await update(() => request().flush(report1));
+    await update(() => TestBed.inject(Router).navigateByUrl('/modules/users'));
+    await update(() => http.expectOne('/v1/settings').flush([]));
+    const user = { id: 'u1', email: 'a@example.org', name: null, added: '2026-01-31T12:00:00Z' };
+    await update(() => http.expectOne('/v1/users/accounts').flush([user]));
+    const panel = () => element.querySelector<HTMLElement>('blcks-users-panel');
+    const tabs = () => [...element.querySelectorAll<HTMLAnchorElement>('.nav-link')];
+    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(['Users', 'Status']);
+    expect(panel()!.hidden).toBe(false);
+    expect(panel()!.textContent).toContain('a@example.org');
+    expect(element.querySelector('.module-name')).toBeNull();
+    await update(() => tabs()[1].click());
+    expect(panel()!.hidden).toBe(true);
+    expect(element.querySelector('.module-name')?.textContent.trim()).toBe('node1');
+
+    await update(() => TestBed.inject(Router).navigateByUrl('/modules/cluster'));
+    expect(panel()).toBeNull();
+  });
+
   it('module_8: shows a module that is off, and only the switch on its page', async () => {
     const { element, page, request, update } = await open();
     const other = status('node2', 'healthy');

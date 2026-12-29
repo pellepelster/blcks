@@ -22,6 +22,7 @@ use blcks_module::{
 };
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::storage;
+use blcks_module_users::UsersModule;
 use blcks_raft::{Member, PreSharedKey};
 use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{Schema, SchemaGenerator};
@@ -80,8 +81,19 @@ async fn api_with(
 ) -> Result<(Api, Registry), BoxError> {
     let (cluster, registry, logins) = start(directory, modules).await;
     let (modules, health) = (registry.modules(), registry.health());
-    let api = Api::new(&cluster, modules, health, logins, with_ui)?;
+    let api = Api::new(
+        &cluster,
+        &users_of(&cluster),
+        modules,
+        health,
+        logins,
+        with_ui,
+    )?;
     Ok((api, registry))
+}
+
+fn users_of(cluster: &RaftClusterModule) -> Arc<UsersModule> {
+    Arc::new(UsersModule::new(cluster))
 }
 
 async fn start(
@@ -101,6 +113,8 @@ async fn start(
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let cluster = RaftClusterModule { node, listener };
     let cluster = registry.start(cluster, pending()).await.unwrap();
+    let users = UsersModule::new(&cluster);
+    registry.start(users, pending()).await.unwrap();
     let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
     for module in modules {
         let mut module = *module;
@@ -395,6 +409,9 @@ async fn module_5_all_paths_name_their_module() {
         "/other/second/health",
         "/other/second/settings",
         "/settings",
+        "/users/accounts",
+        "/users/accounts/{id}",
+        "/users/health",
     ];
     assert_eq!(paths, expected);
 
@@ -690,12 +707,17 @@ async fn openapi_describes_the_health_of_each_module() {
     // Other nodes can have modules that this one does not know.
     let any = json!({ "$ref": "#/components/schemas/ModuleHealth" });
     assert_eq!(modules["additionalProperties"], any);
-    assert_eq!(modules["properties"].as_object().unwrap().len(), 2);
+    assert_eq!(modules["properties"].as_object().unwrap().len(), 3);
 
     let network = json!({ "$ref": "#/components/schemas/NetworkHealth" });
     let nothing = json!({ "type": "null" });
     for (key, path, details) in [
         ("cluster", "/v1/cluster/health", network),
+        (
+            "users",
+            "/v1/users/health",
+            json!({ "$ref": "#/components/schemas/UsersDetails" }),
+        ),
         ("test", "/v1/login/test/health", nothing),
     ] {
         let name = format!("ModuleHealth.{key}");
@@ -834,7 +856,15 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     };
     let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
     let modules = registry.modules();
-    let api = Api::new(&cluster, modules, registry.health(), logins, false).unwrap();
+    let api = Api::new(
+        &cluster,
+        &users_of(&cluster),
+        modules,
+        registry.health(),
+        logins,
+        false,
+    )
+    .unwrap();
     let router = router(api);
     let change = async |values: Value| {
         let request = Request::builder()
@@ -882,7 +912,15 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let (module_type, id) = (ModuleType::new("other"), ModuleId::new("second"));
     let store = cluster.settings_of(module_type, id, Some(&ON));
     let known = logins.list();
-    let mut api = Api::new(&cluster, modules, registry.health(), logins, false).unwrap();
+    let mut api = Api::new(
+        &cluster,
+        &users_of(&cluster),
+        modules,
+        registry.health(),
+        logins,
+        false,
+    )
+    .unwrap();
     let module = modules
         .iter()
         .find(|module| module_key(&***module) == "other.second");
@@ -901,7 +939,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     api.endpoints.add(own.clone());
 
     openapi::begin();
-    let mut described = Endpoints::new(&cluster, modules, &known).unwrap();
+    let mut described = Endpoints::new(&cluster, &users_of(&cluster), modules, &known).unwrap();
     described.add(own);
     let openapi = openapi::finish(described, modules);
     let openapi = serde_json::to_value(openapi).unwrap();
@@ -953,4 +991,93 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let health = to_bytes(health.into_body(), usize::MAX).await.unwrap();
     let health: Value = serde_json::from_slice(&health).unwrap();
     assert_eq!(health["enabled"], Value::Null);
+}
+
+#[tokio::test]
+async fn module_4_users_can_be_managed_and_are_not_shown_elsewhere() {
+    let directory = TempDir::new().unwrap();
+    let (api, registry) = api_with(&directory, false, &[TEST]).await.unwrap();
+    let router = router(api);
+    let request = async |method: Method, path: &str, value: Value| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(value.to_string()));
+        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+        let status = response.status();
+        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(content.to_vec()).unwrap())
+    };
+    const PATH: &str = "/v1/users/accounts";
+    let add = async |email: &str, name: &str| {
+        request(Method::POST, PATH, json!({ "email": email, "name": name })).await
+    };
+    let list = async || {
+        let (status, content) = request(Method::GET, PATH, Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        serde_json::from_str::<Value>(&content).unwrap()
+    };
+    assert_eq!(list().await, json!([]));
+    let mut attempts = 0;
+    // There is no leader at first.
+    let user = loop {
+        let (status, content) = add("Ada@example.org", "Ada").await;
+        if status == StatusCode::CREATED {
+            break serde_json::from_str::<Value>(&content).unwrap();
+        }
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{content}");
+        attempts += 1;
+        assert!(attempts < 100);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert_eq!(
+        (&user["email"], &user["name"]),
+        (&json!("ada@example.org"), &json!("Ada"))
+    );
+    assert_eq!(list().await, json!([user]));
+
+    for (email, name, expected) in [
+        ("ada@example.org", "", StatusCode::CONFLICT),
+        ("private", "", StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            "b@example.org",
+            "private\n2",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        let (status, content) = add(email, name).await;
+        assert_eq!(status, expected, "{content}");
+        assert!(
+            !content.contains("private") && !content.contains('@'),
+            "{content}"
+        );
+    }
+    let (status, _) = request(
+        Method::POST,
+        PATH,
+        json!({ "email": "b@example.org", "x": 1 }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let id = user["id"].as_str().unwrap();
+    let key = format!("/v1/cluster/kv/modules%2Fusers%2Fdefault%2Faccounts%2F{id}");
+    for method in [Method::GET, Method::PUT, Method::DELETE] {
+        let (status, content) = request(method, &key, Value::Null).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{content}");
+    }
+    let health = registry.health().check().await;
+    let health = serde_json::to_string(&health).unwrap();
+    assert!(
+        health.contains(r#""users":1"#) && !health.contains("ada"),
+        "{health}"
+    );
+
+    for _ in 0..2 {
+        let deleted = request(Method::DELETE, &format!("{PATH}/{id}"), Value::Null).await;
+        assert_eq!(deleted, (StatusCode::NO_CONTENT, String::new()));
+    }
+    assert_eq!(list().await, json!([]));
 }

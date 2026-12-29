@@ -35,12 +35,14 @@ blcks-module-authentication-email = { path = "crates/security/modules/email" }
 blcks-module-cluster = { path = "crates/modules/cluster" }
 blcks-module-node-data = { path = "crates/modules/node-data" }
 blcks-module-openrouter = { path = "crates/modules/openrouter" }
+blcks-module-users = { path = "crates/modules/users" }
 blcks-object-data = { path = "crates/storage/object-data" }
 blcks-raft = { path = "crates/cluster/raft" }
 blcks-settings = { path = "crates/settings" }
 chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
 fastrand = "2.5.0"
 hkdf = "0.13.0"
+lettre = { version = "0.11.26", default-features = false }
 rusqlite = { version = "0.44.0", features = ["bundled-sqlcipher-vendored-openssl"] }
 rustix = "1.1.7"
 # The version that aide uses

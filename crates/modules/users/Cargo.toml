@@ -1,0 +1,27 @@
+[package]
+name = "blcks-module-users"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+blcks-authentication.workspace = true
+blcks-module.workspace = true
+blcks-module-cluster.workspace = true
+blcks-raft.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+# Formats the time when a user was added
+time = { version = "0.3.55", default-features = false, features = ["formatting", "std"] }
+
+[dev-dependencies]
+blcks-core.workspace = true
+blcks-encryption.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

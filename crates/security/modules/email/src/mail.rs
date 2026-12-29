@@ -12,7 +12,7 @@ use lettre::message::{Mailbox, Message};
 use lettre::transport::smtp::Error;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{CertificateStore, Tls, TlsParameters};
-use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
+use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 use zeroize::Zeroizing;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -43,12 +43,6 @@ pub struct SmtpOptions {
     pub password: Option<Zeroizing<String>>,
     /// The sender of the emails.
     pub from: String,
-}
-
-/// Returns it in the form that is compared.
-pub(crate) fn parse_address(address: &str) -> Option<String> {
-    let address: Address = address.trim().to_lowercase().parse().ok()?;
-    Some(address.to_string())
 }
 
 pub(crate) struct Mailer {

@@ -12,6 +12,7 @@ blcks-authentication.workspace = true
 blcks-core.workspace = true
 blcks-module.workspace = true
 blcks-module-cluster.workspace = true
+blcks-module-users.workspace = true
 blcks-raft.workspace = true
 blcks-settings.workspace = true
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }

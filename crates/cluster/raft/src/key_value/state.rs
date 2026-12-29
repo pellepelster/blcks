@@ -104,6 +104,22 @@ pub(crate) fn get(connection: &Connection, key: &str) -> Result<Option<String>, 
     Ok(select.query_row([key], |row| row.get(0)).optional()?)
 }
 
+/// All pairs whose key starts with the prefix, sorted by the key.
+pub(crate) fn list(
+    connection: &Connection,
+    prefix: &str,
+) -> Result<Vec<(String, String)>, BoxError> {
+    let mut select = connection
+        .prepare_cached("SELECT key, value FROM key_value WHERE key >= ?1 ORDER BY key")?;
+    let rows = select.query_map([prefix], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    // They come in the order of their bytes, so none is left after the first one that does not match.
+    let is_below = |row: &rusqlite::Result<(String, String)>| match row {
+        Ok((key, _)) => key.starts_with(prefix),
+        Err(_) => true,
+    };
+    Ok(rows.take_while(is_below).collect::<Result<_, _>>()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,5 +251,40 @@ mod tests {
         let unknown = Payload::new(&"private").unwrap();
         assert_eq!(check(&unknown).unwrap_err().to_string(), "unknown change");
         assert!(super::apply(&transaction, &unknown).is_err());
+    }
+
+    #[test]
+    fn lists_only_the_keys_with_the_prefix() {
+        let mut connection = database();
+        let transaction = connection.transaction().unwrap();
+        for key in [
+            "a",
+            "a/",
+            "a/2",
+            "a/1",
+            "a/ä",
+            "a/\u{10ffff}",
+            "a-2/1",
+            "a0",
+            "A/1",
+            "b/1",
+            "%",
+        ] {
+            let (key, value) = (key.to_string(), format!("value of {key}"));
+            apply(&transaction, &Command::Set { key, value });
+        }
+        let keys = |prefix| {
+            let pairs = list(&transaction, prefix).unwrap().into_iter();
+            pairs
+                .map(|(key, value)| {
+                    assert_eq!(value, format!("value of {key}"));
+                    key
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(keys("a/"), ["a/", "a/1", "a/2", "a/ä", "a/\u{10ffff}"]);
+        assert_eq!(keys("b/"), ["b/1"]);
+        assert!(keys("%/").is_empty() && keys("c").is_empty());
+        assert_eq!(keys("").len(), 11);
     }
 }

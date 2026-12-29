@@ -1,0 +1,102 @@
+<form class="card mb-3" aria-label="Add a user" (submit)="add($event, email, name)">
+  <div class="card-body">
+    <p>
+      The users of this cluster. They can not log in yet, only the administrators in the config file
+      of a node can.
+    </p>
+    <div class="fields">
+      <div>
+        <label class="form-label" for="blcks-user-email">Email address</label>
+        <input
+          #email
+          id="blcks-user-email"
+          class="form-control"
+          type="text"
+          inputmode="email"
+          autocomplete="off"
+          [disabled]="busy()"
+        />
+      </div>
+      <div>
+        <label class="form-label" for="blcks-user-name">Name (optional)</label>
+        <input
+          #name
+          id="blcks-user-name"
+          class="form-control"
+          type="text"
+          maxlength="64"
+          autocomplete="off"
+          [disabled]="busy()"
+        />
+      </div>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">Add</button>
+    </div>
+  </div>
+</form>
+
+@if (problem(); as problem) {
+  <div class="alert alert-danger" role="alert">{{ problem }}</div>
+}
+
+@if (users(); as users) {
+  @if (users.length === 0) {
+    <p class="text-muted">There are no users yet.</p>
+  } @else {
+    <div class="card mb-3 table-responsive">
+      <table class="table align-middle mb-0" aria-label="Users">
+        <thead>
+          <tr>
+            <th scope="col">Email address</th>
+            <th scope="col">Name</th>
+            <th scope="col">Added</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of users; track user.id) {
+            <tr>
+              <td>{{ user.email }}</td>
+              <td>{{ user.name }}</td>
+              <td>{{ day(user) }}</td>
+              <td class="actions">
+                @if (deleting() === user.id) {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-danger"
+                    [attr.aria-label]="'Delete now: ' + user.email"
+                    [disabled]="busy()"
+                    (click)="delete(user)"
+                  >
+                    Delete now
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    [disabled]="busy()"
+                    (click)="deleting.set(undefined)"
+                  >
+                    Cancel
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    [attr.aria-label]="'Delete: ' + user.email"
+                    [disabled]="busy()"
+                    (click)="deleting.set(user.id)"
+                  >
+                    Delete
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else if (problem()) {
+  <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="load()">
+    Try again
+  </button>
+}

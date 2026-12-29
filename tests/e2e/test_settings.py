@@ -68,10 +68,10 @@ def test_module_7_pages_of_modules(setup: Setup, browser: Browser) -> None:
     expect_logged_in(page)
 
     entries = page.get_by_role("navigation", name="Modules").get_by_role("link")
-    names = ["Admin token", "Cluster", "Email", "Node data", "OpenRouter"]
+    names = ["Admin token", "Cluster", "Email", "Node data", "OpenRouter", "Users"]
     expect(entries.locator(".nav-text")).to_have_text(names)
     tabs = page.get_by_role("navigation", name="Parts of the module").get_by_role("link")
-    for name in names[:-1]:
+    for name in names[:4]:
         entries.filter(has_text=name).click()
         expect(page.get_by_role("heading", level=1)).to_have_text(name)
         expect(tabs).to_have_text(["Status"])

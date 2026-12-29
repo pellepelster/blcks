@@ -25,6 +25,7 @@ use blcks_authentication::Authenticator;
 use blcks_core::NodeHealth;
 use blcks_module::{BoxError, Module};
 use blcks_module_cluster::RaftClusterModule;
+use blcks_module_users::UsersModule;
 use blcks_raft::{KeyValueStore, Node};
 use tokio::net::TcpListener;
 
@@ -54,17 +55,18 @@ impl Api {
         web_app::is_included()
     }
 
-    /// Has endpoints for all `modules`, which include the one of the cluster and those to log in. Fails
+    /// Has endpoints for all `modules`, which include the ones of the cluster and of the users, and those to log in. Fails
     /// if the name of a module can not be used in a path (MODULE-5).
     pub fn new(
         cluster: &RaftClusterModule,
+        users: &Arc<UsersModule>,
         modules: &[Arc<dyn Module>],
         health: NodeHealth,
         authenticator: Authenticator,
         with_ui: bool,
     ) -> Result<Self, BoxError> {
         openapi::begin();
-        let endpoints = Endpoints::new(cluster, modules, &authenticator.list())?;
+        let endpoints = Endpoints::new(cluster, users, modules, &authenticator.list())?;
         Ok(Self {
             openapi: openapi::finish(endpoints.clone(), modules),
             endpoints,

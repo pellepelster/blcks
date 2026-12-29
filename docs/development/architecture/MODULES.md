@@ -22,10 +22,10 @@ What the modules of a node have in common. The rules of this document have the p
   node runs, e.g. an API key. The module describes the name, the type, the default and the limits of each setting. The
   values are the same on all nodes, and a module gets only its own. The API has them at `settings` below the path of
   the module, and all descriptions at `/v1/settings`. A secret value is never shown or logged.
-- `MODULE-7` **Each module has a navigation entry.** The entry has the display name of the module and opens a page
-  with its health and its settings. Modules with the same type and the same id on different nodes have one entry
-  together. The console makes the entry and the page from what the module describes, thus a new module needs no change
-  to the console.
+- `MODULE-7` **Each module has a navigation entry.** The entry has the display name of the module and opens a page with
+  its health and its settings. Modules with the same type and the same id on different nodes have one entry together.
+  The console makes the entry and the page from what the module describes, thus a new module needs no change to the
+  console. A module that manages its own data can have one more tab on its page, e.g. the list of users.
 - `MODULE-8` **A module can have an off switch.** This setting turns the module on or off on all nodes. A module
   without it is always on. A module that is off does no work, and answers only requests for its health and its
   settings. It keeps its data.

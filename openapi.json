@@ -691,6 +691,277 @@
         ]
       }
     },
+    "/v1/users/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.users"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.users"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/users/accounts": {
+      "get": {
+        "summary": "All users. The list can be older than the one of other nodes",
+        "responses": {
+          "200": {
+            "description": "Sorted by the email address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Adds a user on all nodes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new user, which a majority of the voting nodes has stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The content is no JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "409": {
+            "description": "There already is a user with this address, or there are too many users.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The content is too large.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The type of the content is not JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What is wrong with the address or the name.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The change was not confirmed in time. It can still be applied later.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/users/accounts/{id}": {
+      "delete": {
+        "summary": "Deletes a user on all nodes. Also succeeds if there is no such user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the user.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "A majority of the voting nodes has stored the change."
+          },
+          "400": {
+            "description": "The ID is not encoded correctly.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The change was not confirmed in time. It can still be applied later.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/logins": {
       "get": {
         "summary": "All ways to log in",
@@ -1446,6 +1717,38 @@
           "details"
         ]
       },
+      "ModuleHealth.users": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsersDetails"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
       "NetworkHealth": {
         "type": "object",
         "properties": {
@@ -1509,6 +1812,24 @@
         "required": [
           "token",
           "expires_in_seconds"
+        ]
+      },
+      "NewUser": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "description": "Upper and lower case are the same.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Empty if the user has none.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "name"
         ]
       },
       "NodeDataDetails": {
@@ -1677,6 +1998,9 @@
               },
               "openrouter": {
                 "$ref": "#/components/schemas/ModuleHealth.openrouter"
+              },
+              "users": {
+                "$ref": "#/components/schemas/ModuleHealth.users"
               }
             },
             "additionalProperties": {
@@ -1940,6 +2264,59 @@
         "required": [
           "values",
           "secrets"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "description": "When the user was added, e.g. `2026-01-31T12:00:00Z`.",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "description": "Always the same for the same address.",
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "added"
+        ]
+      },
+      "UsersDetails": {
+        "description": "Null if it is not known.",
+        "type": "object",
+        "properties": {
+          "error": {
+            "description": "What does not work.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "users": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "users",
+          "error"
         ]
       }
     }

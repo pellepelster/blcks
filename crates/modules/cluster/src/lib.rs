@@ -3,6 +3,7 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod entries;
 mod settings;
 pub mod storage;
 
@@ -14,6 +15,7 @@ use blcks_raft::{KeyValueStore, NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
+pub use self::entries::ModuleEntriesStore;
 pub use self::settings::{ModuleSettingsStore, SaveError};
 
 const TYPE: ModuleType = ModuleType::new("cluster");
@@ -34,6 +36,17 @@ impl RaftClusterModule {
     ) -> ModuleSettingsStore {
         let store = KeyValueStore::new(self.node.clone());
         ModuleSettingsStore::new(store, module_type, id, enabled)
+    }
+
+    /// A list of one module of this node. Panics if its name is not valid (NAMING-1).
+    pub fn entries_of(
+        &self,
+        module_type: ModuleType,
+        id: ModuleId,
+        list: &'static str,
+    ) -> ModuleEntriesStore {
+        let store = KeyValueStore::new(self.node.clone());
+        ModuleEntriesStore::new(store, module_type, id, list)
     }
 }
 

@@ -1,0 +1,20 @@
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
+
+.fields > div {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+td {
+  overflow-wrap: anywhere;
+}

@@ -18,6 +18,7 @@ use blcks_module_authentication_email::EmailAuthenticationModule;
 use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_node_data::NodeDataModule;
 use blcks_module_openrouter::OpenRouterModule;
+use blcks_module_users::UsersModule;
 use blcks_object_data::{FilesystemObjectStorage, RotationReport};
 use blcks_raft::{Member, Node, PreSharedKey};
 use tokio::net::TcpListener;
@@ -166,9 +167,18 @@ impl Controller {
         let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
         let openrouter = OpenRouterModule::new(settings)?;
         registry.start(openrouter, self.stopped()).await?;
+        let users = UsersModule::new(&cluster);
+        let users = registry.start(users, self.stopped()).await?;
         if let Some(listener) = api_listener {
             let logins = Authenticator::new(logins)?;
-            let api = Api::new(&cluster, registry.modules(), registry.health(), logins, ui)?;
+            let api = Api::new(
+                &cluster,
+                &users,
+                registry.modules(),
+                registry.health(),
+                logins,
+                ui,
+            )?;
             let address = listener.local_addr()?;
             println!("API listening on http://{address}");
             if ui {
@@ -308,7 +318,14 @@ mod tests {
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let health = controller.registry.lock().await.health();
-        let mut expected = vec!["admin-token", "cluster", "email", "node-data", "openrouter"];
+        let mut expected = vec![
+            "admin-token",
+            "cluster",
+            "email",
+            "node-data",
+            "openrouter",
+            "users",
+        ];
         if cfg!(debug_assertions) {
             expected.insert(2, "dummy-user");
         }

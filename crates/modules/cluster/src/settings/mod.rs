@@ -38,6 +38,11 @@ pub enum SaveError {
     PartlySaved(WriteError),
 }
 
+/// Where all replicated data of a module is stored, like its directory (SETTINGS-1, DATA-5).
+pub(crate) fn key_of(module_type: ModuleType, id: ModuleId) -> String {
+    format!("{PREFIX}{module_type}/{id}")
+}
+
 impl ModuleSettingsStore {
     pub(crate) fn new(
         store: KeyValueStore,
@@ -47,7 +52,7 @@ impl ModuleSettingsStore {
     ) -> Self {
         Self {
             store: SettingsStore::new(store),
-            key: format!("{PREFIX}{module_type}/{id}"),
+            key: key_of(module_type, id),
             old_key: format!("{OLD_PREFIX}{module_type}"),
             enabled,
         }
@@ -123,7 +128,7 @@ impl SettingsSource for ModuleSettingsStore {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::time::Duration;
 
     use blcks_core::NodeHealth;
@@ -155,7 +160,7 @@ mod tests {
         Setting::new(name, "", "", setting_type)
     }
 
-    pub(super) async fn start(directory: &TempDir) -> KeyValueStore {
+    pub(crate) async fn start(directory: &TempDir) -> KeyValueStore {
         let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
         let directory = ControllerDataDirectory::new(directory.path());
         let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();

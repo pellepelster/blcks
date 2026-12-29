@@ -1,0 +1,202 @@
+//! The users of the cluster. An administrator adds them by their email address. The administrators
+//! themselves are not in the list, because each node has its own ones in its config file.
+
+// Tests can use files directly (DATA-3).
+#![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
+
+#[cfg(test)]
+mod tests;
+
+use std::io;
+
+use async_trait::async_trait;
+use blcks_authentication::parse_address;
+use blcks_module::{Health, HealthStatus, Module, ModuleId, ModuleType};
+use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
+use blcks_raft::WriteError;
+use schemars::{JsonSchema, Schema, SchemaGenerator};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
+
+const TYPE: ModuleType = ModuleType::new("users");
+const ACCOUNTS: &str = "accounts";
+
+/// So that the list needs no pages, and the replicated data stays small. Slightly more are possible if some
+/// are added at the same time.
+const MAX_USERS: usize = 1000;
+/// In characters.
+const MAX_NAME_LENGTH: usize = 64;
+
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct User {
+    /// Always the same for the same address.
+    pub id: String,
+    pub email: String,
+    pub name: Option<String>,
+    /// When the user was added, e.g. `2026-01-31T12:00:00Z`.
+    pub added: String,
+}
+
+/// The value of an entry. Newer versions can have more, but these never change.
+#[derive(Serialize, Deserialize)]
+struct StoredUser {
+    email: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    added: String,
+}
+
+/// The messages never contain an address.
+#[derive(Debug, thiserror::Error)]
+pub enum AddError {
+    #[error("The email address is not valid.")]
+    InvalidAddress,
+    #[error("The name can have at most {MAX_NAME_LENGTH} characters, and only a single line.")]
+    InvalidName,
+    #[error("There already is a user with this email address.")]
+    Exists,
+    #[error("There can be at most {MAX_USERS} users.")]
+    Full,
+    #[error(transparent)]
+    NotRead(io::Error),
+    #[error(transparent)]
+    NotSaved(WriteError),
+}
+
+// MODULE-4: no addresses.
+/// Null if it is not known.
+#[derive(Default, Serialize, JsonSchema)]
+#[schemars(rename = "UsersDetails")]
+struct Details {
+    users: Option<usize>,
+    /// What does not work.
+    error: Option<String>,
+}
+
+pub struct UsersModule {
+    accounts: ModuleEntriesStore,
+}
+
+impl UsersModule {
+    pub fn new(cluster: &RaftClusterModule) -> Self {
+        Self {
+            accounts: cluster.entries_of(TYPE, ModuleId::DEFAULT, ACCOUNTS),
+        }
+    }
+
+    /// All users as this node knows them, sorted by their address.
+    pub async fn list(&self) -> io::Result<Vec<User>> {
+        Ok(self.read().await?.0)
+    }
+
+    /// An empty name is the same as none.
+    pub async fn add(&self, address: &str, name: &str) -> Result<User, AddError> {
+        let email = parse_address(address).ok_or(AddError::InvalidAddress)?;
+        let name = name.trim();
+        if name.chars().count() > MAX_NAME_LENGTH || name.chars().any(char::is_control) {
+            return Err(AddError::InvalidName);
+        }
+        let id = id_of(&email);
+        let entries = self.accounts.list().await.map_err(AddError::NotRead)?;
+        if entries.contains_key(&id) {
+            return Err(AddError::Exists);
+        }
+        if entries.len() >= MAX_USERS {
+            return Err(AddError::Full);
+        }
+        let name = (!name.is_empty()).then(|| name.to_string());
+        let stored = StoredUser {
+            email,
+            name,
+            added: now(),
+        };
+        let value = serde_json::to_string(&stored).expect("it only has texts");
+        match self.accounts.add(&id, value).await {
+            Ok(()) => Ok(stored.with_id(id)),
+            // Others were faster, or this node lags behind.
+            Err(WriteError::Changed) => Err(AddError::Exists),
+            Err(error) => Err(AddError::NotSaved(error)),
+        }
+    }
+
+    /// Also succeeds if there is no such user.
+    pub async fn delete(&self, id: &str) -> Result<(), WriteError> {
+        self.accounts.delete(id).await
+    }
+
+    /// The users, and how many entries are damaged.
+    async fn read(&self) -> io::Result<(Vec<User>, usize)> {
+        let entries = self.accounts.list().await?;
+        let all = entries.len();
+        let users = entries.into_iter().filter_map(|(id, value)| {
+            let stored: StoredUser = serde_json::from_str(&value).ok()?;
+            Some(stored.with_id(id))
+        });
+        let mut users: Vec<_> = users.collect();
+        users.sort_by(|first, second| first.email.cmp(&second.email));
+        let damaged = all - users.len();
+        Ok((users, damaged))
+    }
+}
+
+impl StoredUser {
+    fn with_id(self, id: String) -> User {
+        User {
+            id,
+            email: self.email,
+            name: self.name,
+            added: self.added,
+        }
+    }
+}
+
+/// Made from the address, so that the same address can never be added twice, also not on different nodes
+/// at the same time. Starts with a letter (NAMING-1).
+fn id_of(email: &str) -> String {
+    let hash = Sha256::digest(email);
+    let hex = hash.iter().take(16).map(|byte| format!("{byte:02x}"));
+    format!("u{}", hex.collect::<String>())
+}
+
+/// In UTC, without fractions of a second.
+fn now() -> String {
+    let now = OffsetDateTime::now_utc();
+    let now = now.replace_nanosecond(0).expect("zero is always valid");
+    now.format(&Rfc3339).expect("the year has four digits")
+}
+
+#[async_trait]
+impl Module for UsersModule {
+    fn module_type(&self) -> ModuleType {
+        TYPE
+    }
+
+    fn name(&self) -> &'static str {
+        "users"
+    }
+
+    async fn health(&self) -> Health {
+        let mut details = Details::default();
+        match self.read().await {
+            Ok((users, damaged)) => {
+                details.users = Some(users.len());
+                if damaged > 0 {
+                    details.error = Some(format!("{damaged} stored users are damaged"));
+                }
+            }
+            Err(error) => details.error = Some(format!("could not read the users: {error}")),
+        }
+        let status = if details.error.is_none() {
+            HealthStatus::Healthy
+        } else {
+            HealthStatus::Degraded
+        };
+        Health::new(status, details)
+    }
+
+    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        generator.subschema_for::<Details>()
+    }
+}

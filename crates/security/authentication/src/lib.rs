@@ -1,11 +1,13 @@
 //! Who sends a request, what they are allowed to do, and how they log in. Does not depend on how
 //! requests are received.
 
+mod address;
 mod authenticator;
 mod module;
 mod principal;
 mod token;
 
+pub use self::address::parse_address;
 pub use self::authenticator::{Authenticator, LoginFailure, LoginInfo};
 pub use self::module::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,

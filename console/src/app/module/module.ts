@@ -1,18 +1,21 @@
 import { Component, computed, inject, input, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SettingsPanel } from '@blcks/settings';
+import { UsersPanel } from '@blcks/users';
 
 import { Health } from '../health/health';
 import { ModuleHealth } from '../module-health/module-health';
 import { PageHeader } from '../page-header/page-header';
 
 const SETTINGS = { id: 'settings', label: 'Settings' };
+/** Only the module that has the users of the cluster. */
+const USERS = { id: 'users', label: 'Users' };
 const STATUS = { id: 'status', label: 'Status' };
 
-/** The page of a module, made only from what the module describes (MODULE-7). */
+/** The page of a module, made from what the module describes (MODULE-7). Only the users have an own part. */
 @Component({
   selector: 'blcks-module',
-  imports: [ModuleHealth, PageHeader, RouterLink, SettingsPanel],
+  imports: [ModuleHealth, PageHeader, RouterLink, SettingsPanel, UsersPanel],
   templateUrl: './module.html',
   styleUrl: './module.css',
 })
@@ -39,9 +42,12 @@ export class Module {
     return enabled === undefined ? !!this.module()?.off : !enabled;
   });
   /** There is no tab for settings if the module has none. */
-  protected readonly tabs = computed(() =>
-    this.settings()?.hasContent() ? [SETTINGS, STATUS] : [STATUS],
-  );
+  protected readonly tabs = computed(() => [
+    ...(this.hasUsers() ? [USERS] : []),
+    ...(this.settings()?.hasContent() ? [SETTINGS] : []),
+    STATUS,
+  ]);
+  protected readonly hasUsers = computed(() => this.key() === 'users');
   /** The first one by default. Undefined until the tabs are known. */
   protected readonly shown = computed(() => {
     if (this.settings()?.hasContent() === undefined) {

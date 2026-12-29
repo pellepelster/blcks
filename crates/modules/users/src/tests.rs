@@ -1,0 +1,163 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use blcks_core::NodeHealth;
+use blcks_encryption::Secret;
+use blcks_encryption::envelope::StorageKey;
+use blcks_module::ControllerDataDirectory;
+use blcks_module_cluster::storage;
+use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+use tokio::time::sleep;
+
+use super::*;
+
+const ADA: &str = "ada@example.org";
+
+async fn start(directory: &TempDir) -> (UsersModule, KeyValueStore) {
+    let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
+    let directory = ControllerDataDirectory::new(directory.path());
+    let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
+    let member = Member {
+        node_id: "node".to_string(),
+        address: None,
+    };
+    let key = PreSharedKey::derive(&secret);
+    let node = Node::start(storage, key, member, true, NodeHealth::default()).await;
+    let node: Arc<Node> = node.unwrap();
+    let pairs = KeyValueStore::new(node.clone());
+    let mut attempts = 0;
+    // There is no leader at first.
+    while let Err(error) = pairs.set("leader".to_string(), String::new()).await {
+        attempts += 1;
+        assert!(attempts < 100, "{error}");
+        sleep(Duration::from_millis(100)).await;
+    }
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    (
+        UsersModule::new(&RaftClusterModule { node, listener }),
+        pairs,
+    )
+}
+
+fn key(id: &str) -> String {
+    format!("modules/users/default/accounts/{id}")
+}
+
+fn emails(users: Vec<User>) -> Vec<String> {
+    users.into_iter().map(|user| user.email).collect()
+}
+
+#[tokio::test]
+async fn data_5_each_user_is_an_own_entry() {
+    let directory = TempDir::new().unwrap();
+    let (users, pairs) = start(&directory).await;
+    assert_eq!(users.list().await.unwrap(), []);
+
+    let zoe = users.add(" Zoe@Example.org ", "  Zoë \n").await.unwrap();
+    let ada = users.add(ADA, " ").await.unwrap();
+    assert_eq!(
+        (zoe.email.as_str(), zoe.name.as_deref()),
+        ("zoe@example.org", Some("Zoë"))
+    );
+    assert_eq!((ada.email.as_str(), ada.name.as_deref()), (ADA, None));
+    // Must never change, because the stored users are found by it: "u" and the start of the SHA-256.
+    assert_eq!(ada.id, "ucfe00dde46ef942601ffafb9e2825e80");
+    let stored = pairs.get(key(&zoe.id)).await.unwrap().unwrap();
+    let expected = json!({ "email": "zoe@example.org", "name": "Zoë", "added": zoe.added });
+    assert_eq!(serde_json::from_str::<Value>(&stored).unwrap(), expected);
+    assert_eq!(zoe.added.len(), "2026-01-31T12:00:00Z".len());
+    assert!(zoe.added.starts_with("20") && zoe.added.ends_with('Z'));
+    // Sorted by the address.
+    assert_eq!(users.list().await.unwrap(), [ada.clone(), zoe.clone()]);
+
+    users.delete(&zoe.id).await.unwrap();
+    users.delete(&zoe.id).await.unwrap();
+    assert_eq!(users.list().await.unwrap(), [ada]);
+    assert_eq!(users.add("zoe@example.org", "").await.unwrap().id, zoe.id);
+}
+
+#[tokio::test]
+async fn an_address_is_only_once_in_the_list() {
+    let directory = TempDir::new().unwrap();
+    let (users, _) = start(&directory).await;
+    let both = tokio::join!(users.add(ADA, "1"), users.add("ADA@example.org", "2"));
+    let (added, error) = match both {
+        (Ok(user), Err(error)) | (Err(error), Ok(user)) => (user, error),
+        both => panic!("{both:?}"),
+    };
+    assert!(matches!(error, AddError::Exists), "{error}");
+    let error = users.add(ADA, "3").await.unwrap_err();
+    assert!(matches!(error, AddError::Exists), "{error}");
+    assert_eq!(users.list().await.unwrap(), [added]);
+
+    let both = tokio::join!(
+        users.add("b@example.org", ""),
+        users.add("c@example.org", "")
+    );
+    assert!(both.0.is_ok() && both.1.is_ok());
+    let all = emails(users.list().await.unwrap());
+    assert_eq!(all, [ADA, "b@example.org", "c@example.org"]);
+}
+
+#[tokio::test]
+async fn rejects_wrong_input() {
+    let directory = TempDir::new().unwrap();
+    let (users, _) = start(&directory).await;
+    for address in ["", "ada", "ada@", "a@b@c", "Ada <ada@example.org>"] {
+        let error = users.add(address, "").await.unwrap_err();
+        assert!(matches!(error, AddError::InvalidAddress), "{address}");
+    }
+    for name in ["a\nb".to_string(), "ä".repeat(65)] {
+        let error = users.add(ADA, &name).await.unwrap_err();
+        assert!(matches!(error, AddError::InvalidName), "{name}");
+    }
+    assert_eq!(users.list().await.unwrap(), []);
+    assert!(users.add(ADA, &"ä".repeat(64)).await.is_ok());
+}
+
+#[tokio::test]
+async fn the_number_of_users_is_limited() {
+    let directory = TempDir::new().unwrap();
+    let (users, pairs) = start(&directory).await;
+    // Damaged ones also need space. Many at the same time are faster.
+    let mut adding = tokio::task::JoinSet::new();
+    for number in 1..MAX_USERS {
+        let pairs = pairs.clone();
+        adding.spawn(async move { pairs.set(key(&number.to_string()), String::new()).await });
+    }
+    assert!(adding.join_all().await.iter().all(Result::is_ok));
+    let ada = users.add(ADA, "").await.unwrap();
+    let error = users.add("b@example.org", "").await.unwrap_err();
+    assert!(matches!(error, AddError::Full), "{error}");
+    let error = users.add(ADA, "").await.unwrap_err();
+    assert!(matches!(error, AddError::Exists), "{error}");
+    users.delete(&ada.id).await.unwrap();
+    assert!(users.add("b@example.org", "").await.is_ok());
+}
+
+#[tokio::test]
+async fn module_4_damaged_users_do_not_hide_the_others() {
+    let directory = TempDir::new().unwrap();
+    let (users, pairs) = start(&directory).await;
+    let health = |status, count: usize, error: Option<&str>| {
+        Health::new(status, json!({ "users": count, "error": error }))
+    };
+    assert_eq!(users.health().await, health(HealthStatus::Healthy, 0, None));
+    users.add(ADA, "").await.unwrap();
+    // From a newer version.
+    let newer = json!({ "email": "b@example.org", "added": "", "new": 1 }).to_string();
+    pairs.set(key("newer"), newer).await.unwrap();
+    assert_eq!(users.health().await, health(HealthStatus::Healthy, 2, None));
+
+    let damaged = json!({ "email": "c@example.org" }).to_string();
+    pairs.set(key("damaged"), damaged).await.unwrap();
+    assert_eq!(emails(users.list().await.unwrap()), [ADA, "b@example.org"]);
+    let error = Some("1 stored users are damaged");
+    assert_eq!(
+        users.health().await,
+        health(HealthStatus::Degraded, 2, error)
+    );
+}
