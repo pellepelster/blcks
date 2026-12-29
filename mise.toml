@@ -179,6 +179,31 @@ description = "Run the tests of the Android apps"
 dir = "android"
 run = 'ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew testGithubDebugUnitTest'
 
+[tasks."android:sdk:emulator"]
+description = "Install the emulator of the Android SDK, and the system image of the e2e test"
+depends = ["android:sdk"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
+[ -x "$sdk/emulator/emulator" ] && [ -d "$sdk/system-images/android-36/google_apis/x86_64" ] && exit 0
+"$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" emulator "system-images;android-36;google_apis;x86_64"
+"""
+
+[tasks."android:e2e"]
+description = "Run the grocery app in an emulator of its own against a real node, requires podman and KVM"
+depends = ["android:sdk:emulator"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+(cd android && ./gradlew :grocery:assembleGithubDebug)
+export BLCKS_ANDROID_APK="$PWD/android/grocery/build/outputs/apk/github/debug/grocery-github-debug.apk"
+uv run --project tests/e2e pytest tests/e2e/test_android.py --numprocesses 0
+"""
+
 [tasks."android:build"]
 description = "Build the release APKs of the Android apps, without a signature"
 dir = "android"

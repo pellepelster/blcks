@@ -9,7 +9,7 @@ use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use blcks_authentication::{
-    LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginProgress, LoginStep,
+    LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginProgress, LoginStep, Token,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -45,11 +45,20 @@ pub(super) fn describe_begin(operation: TransformOperation<'_>) -> TransformOper
 }
 
 #[derive(Serialize, JsonSchema)]
-struct NewToken<'a> {
+pub(super) struct NewToken<'a> {
     /// Has to be sent with all other requests, as `Authorization: Bearer <token>`.
     token: &'a str,
     /// Null if it does not expire.
     expires_in_seconds: Option<u64>,
+}
+
+impl<'a> NewToken<'a> {
+    pub(super) fn of(token: &'a Token) -> Self {
+        Self {
+            token: &token.value,
+            expires_in_seconds: token.expires_in.map(|duration| duration.as_secs()),
+        }
+    }
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -70,10 +79,7 @@ pub(super) async fn complete(
     let content = match progress {
         LoginProgress::Finished(finished) => {
             token = finished;
-            LoginResult::Finished(NewToken {
-                token: &token.value,
-                expires_in_seconds: token.expires_in.map(|duration| duration.as_secs()),
-            })
+            LoginResult::Finished(NewToken::of(&token))
         }
         LoginProgress::Next(step) => LoginResult::Next(step),
     };

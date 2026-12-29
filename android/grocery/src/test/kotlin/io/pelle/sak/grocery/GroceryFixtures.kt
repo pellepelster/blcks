@@ -1,12 +1,12 @@
 package io.pelle.sak.grocery
 
-import io.pelle.sak.api.model.GroceryCategoryResponse
-import io.pelle.sak.api.model.GroceryDiscoveredItemResponse
-import io.pelle.sak.api.model.GroceryDiscoveredResponse
-import io.pelle.sak.api.model.GroceryItemResponse
-import io.pelle.sak.api.model.GroceryListResponse
-import io.pelle.sak.api.model.GrocerySettingsResponse
-import io.pelle.sak.api.model.GrocerySuggestionResponse
+import io.pelle.sak.api.blcks.GroceryCategoryResponse
+import io.pelle.sak.api.blcks.GroceryDiscoveredItemResponse
+import io.pelle.sak.api.blcks.GroceryDiscoveredResponse
+import io.pelle.sak.api.blcks.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryListResponse
+import io.pelle.sak.api.blcks.GrocerySettingsResponse
+import io.pelle.sak.api.blcks.GrocerySuggestionResponse
 import io.pelle.sak.grocery.api.GroceryApi
 import io.pelle.sak.testing.FakeBackend
 import io.pelle.sak.testing.json
@@ -30,7 +30,7 @@ fun list(
     mine: Boolean = true,
     icon: String? = null,
     items: Int = 0,
-) = json(GroceryListResponse(id, name, shared, mine, items, CREATED, icon))
+) = json(GroceryListResponse(id = id, name = name, shared = shared, mine = mine, items = items, createdAt = CREATED, icon = icon, updatedAt = null))
 
 // an item to buy, bought with checkedAt
 fun item(
@@ -42,13 +42,26 @@ fun item(
     unit: String? = null,
     photoId: Int? = null,
     checkedAt: String? = null,
-) = json(GroceryItemResponse(id, listId, name, CREATED, amount, unit, categoryId, photoId = photoId, checkedAt = checkedAt))
+) = json(
+    GroceryItemResponse(
+        id = id,
+        listId = listId,
+        name = name,
+        createdAt = CREATED,
+        amount = amount,
+        unit = unit,
+        categoryId = categoryId,
+        updatedAt = null,
+        photoId = photoId,
+        checkedAt = checkedAt,
+    ),
+)
 
 fun category(
     id: Int,
     name: String,
     icon: String? = null,
-) = json(GroceryCategoryResponse(id, name, icon))
+) = json(GroceryCategoryResponse(id = id, name = name, icon = icon))
 
 fun suggestion(
     id: Int,
@@ -56,7 +69,7 @@ fun suggestion(
     amount: Double? = null,
     unit: String? = null,
     categoryId: Int? = null,
-) = json(GrocerySuggestionResponse(id, name, amount, unit, categoryId))
+) = json(GrocerySuggestionResponse(id = id, name = name, amount = amount, unit = unit, categoryId = categoryId))
 
 // what the backend discovered on a photo
 fun discovered(vararg items: GroceryDiscoveredItemResponse) = json(GroceryDiscoveredResponse(items.toList()))
@@ -65,10 +78,21 @@ fun found(
     name: String,
     amount: Double? = null,
     unit: String? = null,
-) = GroceryDiscoveredItemResponse(name, amount, unit)
+) = GroceryDiscoveredItemResponse(name = name, amount = amount, unit = unit)
 
 // aiConfigured: an AI is set up, by default when the user turned it on
 fun grocerySettings(
     discoverItems: Boolean,
     aiConfigured: Boolean = discoverItems,
-) = json(GrocerySettingsResponse(discoverItems, aiConfigured))
+) = json(GrocerySettingsResponse(discoverItems = discoverItems, aiConfigured = aiConfigured))
+
+// what a node answers when nobody is signed in: the login by mail
+const val LOGINS = """[{"id":"admin-token","path":"login/admin-token","name":"admin token"},{"id":"email","path":"login/email","name":"email"}]"""
+
+// the settings each user has for themselves (GET /settings), and their values
+const val OWN_SETTINGS =
+    """[{"id":"grocery","path":"grocery","name":"Grocery","description":"","settings":[""" +
+        """{"name":"ai","label":"Use AI","description":"Sends photos to an AI.","type":"switch","default":false},""" +
+        """{"name":"other","label":"Other","description":"","type":"text","default":"","max_length":10,"secret":false}]}]"""
+
+fun ownSettings(ai: Boolean) = """{"values":{"ai":$ai,"other":"a"},"secrets":{}}"""

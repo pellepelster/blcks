@@ -11,6 +11,9 @@ from web_app import ADMIN, MAIL_PASSWORD, Setup
 # Specific to this test run, so that several runs do not get in each other's way.
 RUN_ID = os.environ.get("PYTEST_XDIST_TESTRUNUID", str(os.getpid()))[:8]
 
+# Needs an emulator and an app, so only `mise run android:e2e` runs it.
+collect_ignore = [] if "BLCKS_ANDROID_APK" in os.environ else ["test_android.py"]
+
 
 def pytest_sessionstart(session: pytest.Session) -> None:
     """Builds the image once from the current sources, before any worker starts."""

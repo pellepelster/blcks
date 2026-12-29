@@ -44,6 +44,7 @@ class GroceryScreenshots {
 
     private val backend =
         FakeBackend().apply {
+            answers["GET /logins"] = HttpStatusCode.OK to LOGINS
             answers["GET /grocery/lists"] =
                 HttpStatusCode.OK to
                 page(

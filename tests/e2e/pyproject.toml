@@ -9,6 +9,7 @@ dependencies = [
     "podman-compose",
     "pytest",
     "pytest-xdist",
+    "uiautomator2>=3.16.0",
 ]
 
 [tool.uv]

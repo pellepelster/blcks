@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from cluster import ADMIN_TOKEN, eventually
 from openapi import assert_described
-from web_app import Setup
+from web_app import ADMIN, Setup
 
 #: Has 2 x 2 red pixels.
 PHOTO = base64.b64decode(
@@ -117,6 +117,39 @@ def log_in(setup: Setup, address: str) -> Client:
     status, token = client.request("POST", "/v1/login/email/complete", code)
     assert status == 200, token
     return Client(setup, token["token"])
+
+
+def test_session_1_an_app_session_ends_when_the_user_is_signed_out(setup: Setup) -> None:
+    setup.start(grocery=True)
+    user = add_user(setup, ANNA)
+    admin = Client(setup, ADMIN_TOKEN)
+    apps = []
+    for address in (ANNA, ADMIN):
+        status, session = log_in(setup, address).request("POST", "/v1/session/app")
+        assert (status, session["expires_in_seconds"]) == (200, None)
+        apps.append(Client(setup, session["token"]))
+    for app in (*apps, admin):
+        assert app.request("POST", "/v1/session/app")[0] == 403
+
+    setup.restart()
+    for app in apps:
+        status, session = eventually(lambda app=app: accepted(app))
+        assert session["role"] == "user"
+        assert app.request("GET", "/v1/users/admin/accounts")[0] == 403
+        app.grocery("GET", "lists")
+
+    def sign_out() -> None:
+        # There is no leader at first.
+        assert admin.request("POST", f"/v1/users/admin/accounts/{user}/sign-out")[0] == 204
+
+    eventually(sign_out)
+    assert [app.request("GET", "/v1/session")[0] for app in apps] == [401, 200]
+
+
+def accepted(client: Client) -> tuple[int, dict]:
+    status, session = client.request("GET", "/v1/session")
+    assert status == 200, session
+    return status, session
 
 
 def test_list_2_users_share_a_grocery_list(setup: Setup) -> None:

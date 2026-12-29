@@ -3,11 +3,11 @@ package io.pelle.sak.grocery
 import androidx.annotation.StringRes
 import io.pelle.sak.core.R as CoreR
 import io.pelle.sak.core.SakSetup
-import io.pelle.sak.api.model.GroceryCategoryResponse
-import io.pelle.sak.api.model.GroceryItemRequest
-import io.pelle.sak.api.model.GroceryItemResponse
-import io.pelle.sak.api.model.GroceryListResponse
-import io.pelle.sak.api.model.GrocerySuggestionResponse
+import io.pelle.sak.api.blcks.GroceryCategoryResponse
+import io.pelle.sak.api.blcks.GroceryItemRequest
+import io.pelle.sak.api.blcks.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryListResponse
+import io.pelle.sak.api.blcks.GrocerySuggestionResponse
 import io.ktor.http.ContentType
 import io.pelle.sak.core.ByteCache
 import io.pelle.sak.core.UiText
@@ -186,7 +186,7 @@ class GroceryModel(
         checks.update { if (it.id == item.id) it.copy(name = name) else it }
         scope.launch {
             request(R.string.grocery_list_not_renamed, ::failed) {
-                it.updateItem(item.id, GroceryItemRequest(name, item.amount, item.unit, item.categoryId))
+                it.updateItem(item.id, GroceryItemRequest(name = name, amount = item.amount, unit = item.unit, categoryId = item.categoryId))
             } ?: return@launch
             load()
         }
@@ -226,7 +226,7 @@ class GroceryModel(
         checks.update { if (it.id == item.id) it.copy(amount = amount, unit = unit) else it }
         scope.launch {
             request(R.string.grocery_quantity_not_saved, ::failed) {
-                it.updateItem(item.id, GroceryItemRequest(item.name, amount, unit, item.categoryId), R.string.grocery_quantity_not_saved)
+                it.updateItem(item.id, GroceryItemRequest(name = item.name, amount = amount, unit = unit, categoryId = item.categoryId), R.string.grocery_quantity_not_saved)
             } ?: return@launch
             load()
         }
@@ -354,7 +354,7 @@ class GroceryModel(
         }
     }
 
-    // whether the next load asks if the AI can read the items of a photo (GET /grocery/settings)
+    // whether the next load asks if the AI can read the items of a photo (GET /grocery/features)
     private var askDiscover = true
 
     // closes the top dialog or screen, from a list to the home; the next start shows the home

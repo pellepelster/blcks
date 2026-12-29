@@ -48,7 +48,7 @@ class GroceryRotationTest {
             answers["GET /grocery/lists"] = HttpStatusCode.OK to page(list(1, "Weekly shop", icon = "🛒", items = 2))
             answers["GET /grocery/lists/1/categories"] = HttpStatusCode.OK to page(category(1, "Bakery", "🥖"))
             answers["GET /grocery/lists/1/items"] = HttpStatusCode.OK to page(item(1, 1, "Apples", amount = 1.0, unit = "kg"), item(2, 1, "Bread", 1))
-            answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = false)
+            answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = false)
             answers["POST /grocery/items/1/check"] = HttpStatusCode.NoContent to ""
         }
 

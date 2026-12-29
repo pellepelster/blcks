@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -214,13 +215,16 @@ fun DeploymentScreen(
     title: String,
     screen: Screen.Deployment,
     connect: (String) -> Unit,
-    scan: () -> Unit,
+    // null when the app signs in without a QR code
+    scan: (() -> Unit)?,
 ) {
     var input by rememberSaveable { mutableStateOf(screen.input) }
     Page(title) { padding ->
         Form(padding) {
-            ScanQr(scan)
-            Text(stringResource(R.string.qr_or_address))
+            scan?.let {
+                ScanQr(it)
+                Text(stringResource(R.string.qr_or_address))
+            }
             Text(stringResource(R.string.deployment_hint))
             OutlinedTextField(
                 value = input,
@@ -229,7 +233,7 @@ fun DeploymentScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { if (!screen.busy) connect(input) }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("address"),
             )
             Error(screen.error)
             OutlinedButton(onClick = { connect(input) }, enabled = input.isNotBlank() && !screen.busy, modifier = Modifier.testTag("connect")) {
@@ -256,6 +260,7 @@ fun SignInScreen(
             Text(stringResource(R.string.login_sign_in), style = MaterialTheme.typography.headlineSmall)
             Error(screen.error)
             when {
+                model.codeLogin && screen.multiUser != null -> CodeForm(screen, model)
                 screen.linkSentTo != null -> {
                     Text(
                         stringResource(R.string.link_sent, screen.linkSentTo),
@@ -273,7 +278,7 @@ fun SignInScreen(
                 }
                 // the deployment did not answer: the QR code still works, the rest is asked again
                 screen.multiUser == null -> {
-                    ScanQr(model.qr::open)
+                    if (!model.codeLogin) ScanQr(model.qr::open)
                     if (!screen.busy) {
                         Button(onClick = { model.retrySignIn() }, modifier = Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
                     }
@@ -334,6 +339,55 @@ fun SignInScreen(
     }
 }
 
+// the address, then the code that went to it
+@Composable
+private fun CodeForm(
+    screen: Screen.SignIn,
+    model: SakModel<*>,
+) {
+    var email by rememberSaveable { mutableStateOf("") }
+    // a new code starts with an empty field
+    var code by rememberSaveable(screen.codeState) { mutableStateOf("") }
+    val sentTo = screen.linkSentTo
+    if (sentTo == null) {
+        Text(stringResource(R.string.code_hint))
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text(stringResource(R.string.shared_email)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { model.requestCode(email) }),
+            modifier = Modifier.fillMaxWidth().testTag("email"),
+        )
+        Button(onClick = { model.requestCode(email) }, enabled = email.isNotBlank() && !screen.busy, modifier = Modifier.testTag("send-code")) {
+            Text(stringResource(R.string.code_send))
+        }
+        return
+    }
+    Text(stringResource(R.string.code_sent, sentTo), modifier = Modifier.testTag("code-sent"))
+    OutlinedTextField(
+        value = code,
+        onValueChange = { code = it },
+        label = { Text(stringResource(R.string.code)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { model.signInWithCode(code) }),
+        modifier = Modifier.fillMaxWidth().testTag("code"),
+    )
+    Button(onClick = { model.signInWithCode(code) }, enabled = code.isNotBlank() && !screen.busy, modifier = Modifier.testTag("sign-in-code")) {
+        Text(stringResource(R.string.login_sign_in))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { model.requestCode(sentTo) }, enabled = !screen.busy, modifier = Modifier.testTag("send-again")) {
+            Text(stringResource(R.string.send_again))
+        }
+        TextButton(onClick = { model.otherAddress() }, enabled = !screen.busy, modifier = Modifier.testTag("other-address")) {
+            Text(stringResource(R.string.other_address))
+        }
+    }
+}
+
 // back to the three ways to sign in
 @Composable
 private fun OtherWays(
@@ -376,17 +430,22 @@ fun AccountMenu(
             modifier = Modifier.testTag("menu-user-settings"),
         ) { model.userSettings.open() }
         // another user or deployment by the QR code of the web app; it asks before the session goes
-        MenuEntry(
-            stringResource(R.string.qr_scan),
-            close = { menu = false },
-            modifier = Modifier.testTag("menu-scan-qr"),
-        ) { model.qr.open() }
-        MenuEntry(stringResource(R.string.login_sign_out), close = { menu = false }) { model.signOut() }
-        MenuEntry(
-            stringResource(R.string.login_sign_out_everywhere),
-            close = { menu = false },
-            modifier = Modifier.testTag("menu-sign-out-everywhere"),
-        ) { signingOutEverywhere = true }
+        if (!model.codeLogin) {
+            MenuEntry(
+                stringResource(R.string.qr_scan),
+                close = { menu = false },
+                modifier = Modifier.testTag("menu-scan-qr"),
+            ) { model.qr.open() }
+        }
+        MenuEntry(stringResource(R.string.login_sign_out), close = { menu = false }, modifier = Modifier.testTag("menu-sign-out")) { model.signOut() }
+        // only an administrator ends all sessions of a user of blcks
+        if (!model.codeLogin) {
+            MenuEntry(
+                stringResource(R.string.login_sign_out_everywhere),
+                close = { menu = false },
+                modifier = Modifier.testTag("menu-sign-out-everywhere"),
+            ) { signingOutEverywhere = true }
+        }
     }
 }
 

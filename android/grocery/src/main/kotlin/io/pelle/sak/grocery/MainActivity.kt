@@ -5,11 +5,9 @@ import androidx.compose.runtime.Composable
 import io.pelle.sak.core.SakActivity
 import io.pelle.sak.grocery.ui.GroceryApp
 
-// the one activity; core takes the login links (io.pelle.sak.grocery://signin?token=…)
+// the one activity
 class MainActivity : SakActivity() {
     private val viewModel: GroceryViewModel by viewModels()
-
-    override val signinScheme = "io.pelle.sak.grocery"
 
     override val sakViewModel get() = viewModel
 

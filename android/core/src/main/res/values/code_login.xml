@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the sign-in with a code (CodeLogin) -->
+<resources>
+    <string name="code_hint">Enter your e-mail address. You get a code to sign in with.</string>
+    <string name="code_send">Send code</string>
+    <string name="code">Code</string>
+    <string name="code_sent">If %1$s may sign in, a code is on its way. It is valid for 15 minutes.</string>
+    <string name="error_code_not_requested">The code could not be requested.</string>
+    <string name="error_code_wrong">The code is wrong or no longer valid.</string>
+    <string name="error_code_not_checked">The code could not be checked.</string>
+    <string name="error_no_code_login">Nobody can sign in by e-mail here.</string>
+</resources>

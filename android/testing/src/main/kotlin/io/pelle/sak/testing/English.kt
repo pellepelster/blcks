@@ -14,7 +14,8 @@ private val appPackage: String by lazy { System.getProperty("sak.app.package") ?
 private val strings: Map<String, String> by lazy {
     val core = File("../core/src/main/res/values/strings.xml")
     check(core.exists()) { "the texts of core are not at ${core.absolutePath}, the tests must run in the directory of a module of android/" }
-    listOf(core, File("src/main/res/values/strings.xml")).filter { it.exists() }.fold(emptyMap()) { all, file ->
+    // the ones of the app replace the ones of core with the same name, as in the app
+    listOf(core.parentFile, File("src/main/res/values")).flatMap { it.listFiles().orEmpty().sorted() }.filter { "<string " in it.readText() }.fold(emptyMap()) { all, file ->
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val nodes = document.getElementsByTagName("string")
         all +

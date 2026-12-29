@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the sign-in with a code (CodeLogin) -->
+<resources>
+    <string name="code_hint">Gib deine E-Mail-Adresse ein. Du bekommst einen Code zum Anmelden.</string>
+    <string name="code_send">Code senden</string>
+    <string name="code">Code</string>
+    <string name="code_sent">Wenn sich %1$s anmelden darf, ist ein Code unterwegs. Er gilt 15 Minuten.</string>
+    <string name="error_code_not_requested">Der Code konnte nicht angefordert werden.</string>
+    <string name="error_code_wrong">Der Code ist falsch oder nicht mehr gültig.</string>
+    <string name="error_code_not_checked">Der Code konnte nicht geprüft werden.</string>
+    <string name="error_no_code_login">Hier kann sich niemand per E-Mail anmelden.</string>
+</resources>

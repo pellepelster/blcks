@@ -12,6 +12,7 @@ use crate::module::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginProgress, LoginStep,
 };
 use crate::principal::Principal;
+use crate::token::Token;
 
 /// How many logins can fail within the window, for each way to log in. Not counted for each client,
 /// because all of them have the same address as long as the API is only reachable locally.
@@ -100,6 +101,19 @@ impl Authenticator {
             match login.module.authenticate(token).await {
                 Ok(principal) => return Ok(principal),
                 // It could belong to this one, so it is not known whether the token is wrong.
+                Err(LoginError::Unavailable) => error = LoginError::Unavailable,
+                Err(LoginError::Rejected) => {}
+            }
+        }
+        Err(error)
+    }
+
+    /// Starts a session of an app (SESSION-1). Rejected if the token can not be used for this.
+    pub async fn start_app_session(&self, token: &[u8]) -> Result<Token, LoginError> {
+        let mut error = LoginError::Rejected;
+        for login in &self.0 {
+            match login.module.start_app_session(token).await {
+                Ok(token) => return Ok(token),
                 Err(LoginError::Unavailable) => error = LoginError::Unavailable,
                 Err(LoginError::Rejected) => {}
             }

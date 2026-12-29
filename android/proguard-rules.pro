@@ -2,8 +2,8 @@
 
 # the bodies of the api are read and written by their generated serializers
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
--keep,includedescriptorclasses class io.pelle.sak.api.model.**$$serializer { *; }
--keepclassmembers class io.pelle.sak.api.model.** {
+-keep,includedescriptorclasses class io.pelle.sak.**$$serializer { *; }
+-keepclassmembers @kotlinx.serialization.Serializable class io.pelle.sak.** {
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }

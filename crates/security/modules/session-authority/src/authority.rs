@@ -37,9 +37,12 @@ pub struct Session {
     /// What the login module needs to know about the start of the session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_with: Option<String>,
-    /// In seconds since 1970.
-    #[serde(rename = "exp")]
-    pub expires_at: u64,
+    /// In seconds since 1970. Only `None` for an app session.
+    #[serde(rename = "exp", default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<u64>,
+    /// Whether this is the session of an app (SESSION-1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub app: bool,
 }
 
 /// Contains copies of a private key that never expires, so it only exists in memory. All clones have the same
@@ -87,10 +90,10 @@ impl SessionAuthority {
         let session = Session {
             issuer: issuer.to_string(),
             subject,
-            // Starts with a letter (NAMING-1).
-            id: format!("s{}", Uuid::new_v4().simple()),
+            id: new_id(),
             started_with,
-            expires_at: get_current_timestamp() + SESSION_DURATION.as_secs(),
+            expires_at: Some(get_current_timestamp() + SESSION_DURATION.as_secs()),
+            app: false,
         };
         Token {
             value: self.sign(&session).into(),
@@ -98,21 +101,46 @@ impl SessionAuthority {
         }
     }
 
+    /// Starts a session of an app for whom this session belongs to, which does not expire (SESSION-1). `None`
+    /// if it is itself one of an app.
+    pub fn start_app(&self, session: &Session) -> Option<Token> {
+        if session.app {
+            return None;
+        }
+        let session = Session {
+            id: new_id(),
+            expires_at: None,
+            app: true,
+            ..session.clone()
+        };
+        Some(Token {
+            value: self.sign(&session).into(),
+            expires_in: None,
+        })
+    }
+
     /// `None` if the token was not signed for this login module, or the session has expired. It could have
     /// been ended before.
     pub fn read(&self, issuer: ModuleType, token: &[u8]) -> Option<Session> {
         let mut validation = Validation::new(ALGORITHM);
-        validation.set_required_spec_claims(&["exp", "iss", "sub"]);
+        validation.set_required_spec_claims(&["iss", "sub"]);
         validation.set_issuer(&[issuer]);
         validation.leeway = 0;
         let token = decode::<Session>(token, &self.decoding_key, &validation).ok()?;
-        Some(token.claims)
+        let session = token.claims;
+        // Only the session of an app never expires.
+        (session.app == session.expires_at.is_none()).then_some(session)
     }
 
     fn sign(&self, claims: &impl Serialize) -> String {
         encode(&Header::new(ALGORITHM), claims, &self.encoding_key)
             .expect("the key fits to the algorithm")
     }
+}
+
+/// Starts with a letter (NAMING-1).
+fn new_id() -> String {
+    format!("s{}", Uuid::new_v4().simple())
 }
 
 /// Sessions that ended before they expire, on all nodes. A token alone does not tell this.
@@ -173,6 +201,20 @@ mod tests {
     }
 
     #[test]
+    fn session_1_the_session_of_an_app_does_not_expire() {
+        let token = first().start(EMAIL, "ada".to_string(), Some("a".to_string()));
+        let session = first().read(EMAIL, token.value.as_bytes()).unwrap();
+        let app = first().start_app(&session).unwrap();
+        assert_eq!(app.expires_in, None);
+        let of_app = first().read(EMAIL, app.value.as_bytes()).unwrap();
+        assert!(of_app.app && of_app.expires_at.is_none() && of_app.id != session.id);
+        assert_eq!(of_app.subject, "ada");
+        assert_eq!(of_app.started_with, session.started_with);
+        assert_eq!(first().read(OTHER, app.value.as_bytes()), None);
+        assert!(first().start_app(&of_app).is_none());
+    }
+
+    #[test]
     fn rejects_changed_tokens() {
         let token = first().start(EMAIL, "ada".to_string(), None).value;
         let parts: Vec<_> = token.split('.').collect();
@@ -211,6 +253,11 @@ mod tests {
             wrong[claim] = value;
             assert!(!accepts(&wrong), "{claim}");
         }
+        let app = json!({ "iss": "email", "sub": "ada", "jti": "s1", "app": true });
+        assert!(accepts(&app));
+        let mut expires = app.clone();
+        expires["exp"] = json!(now + 60);
+        assert!(!accepts(&expires));
         for claim in ["iss", "sub", "jti", "exp"] {
             let mut wrong = valid.clone();
             wrong.as_object_mut().unwrap().remove(claim);

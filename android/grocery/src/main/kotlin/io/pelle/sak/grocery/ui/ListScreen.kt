@@ -47,7 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.pelle.sak.api.model.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryItemResponse
 import io.pelle.sak.core.R as CoreR
 import io.pelle.sak.core.ui.ConfirmDelete
 import io.pelle.sak.core.ui.DeleteMenuEntry

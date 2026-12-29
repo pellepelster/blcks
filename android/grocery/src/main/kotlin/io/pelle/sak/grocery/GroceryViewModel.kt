@@ -10,7 +10,8 @@ class GroceryViewModel(
 ) : SakViewModel<GroceryModel>(
         application,
         app = "grocery",
-        selfUpdate = BuildConfig.SELF_UPDATE,
+        // the updates of core are the releases of swiss-army-knife, whose app can not use blcks
+        selfUpdate = false,
         allowUrl = BuildConfig.DEBUG,
         appVersion = BuildConfig.VERSION_NAME,
     ) {

@@ -15,7 +15,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.pelle.sak.api.model.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryItemResponse
 import io.pelle.sak.core.R as CoreR
 import io.pelle.sak.core.ui.Busy
 import io.pelle.sak.core.ui.ListsHome

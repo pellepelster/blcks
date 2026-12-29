@@ -65,7 +65,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import io.pelle.sak.api.model.GroceryCategoryResponse
+import io.pelle.sak.api.blcks.GroceryCategoryResponse
 import io.pelle.sak.core.R as CoreR
 import io.pelle.sak.core.ui.ConfirmDelete
 import io.pelle.sak.core.ui.EmojiSheet

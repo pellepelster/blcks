@@ -1,9 +1,9 @@
 package io.pelle.sak.grocery
 
-import io.pelle.sak.api.model.GroceryCategoryResponse
-import io.pelle.sak.api.model.GroceryItemResponse
-import io.pelle.sak.api.model.GroceryListResponse
-import io.pelle.sak.api.model.GrocerySuggestionResponse
+import io.pelle.sak.api.blcks.GroceryCategoryResponse
+import io.pelle.sak.api.blcks.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryListResponse
+import io.pelle.sak.api.blcks.GrocerySuggestionResponse
 import io.pelle.sak.core.UiText
 import io.pelle.sak.core.Undo
 import io.pelle.sak.core.lists.ListFields

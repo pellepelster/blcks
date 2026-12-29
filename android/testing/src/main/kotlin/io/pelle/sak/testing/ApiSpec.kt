@@ -28,8 +28,9 @@ object ApiSpec {
         method: String,
         encodedPath: String,
     ): Boolean {
-        val path = if (encodedPath.startsWith("/v1/")) "/api$encodedPath" else encodedPath
-        return operations.any { (pattern, methods) -> pattern.matches(path) && method.lowercase() in methods }
+        // the spec of blcks has no /api
+        val paths = listOf(encodedPath, "/api$encodedPath")
+        return operations.any { (pattern, methods) -> paths.any(pattern::matches) && method.lowercase() in methods }
     }
 
     // fails the test, not only the request: an Error, which the models do not catch as a failure of the

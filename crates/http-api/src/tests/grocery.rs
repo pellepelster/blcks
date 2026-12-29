@@ -249,6 +249,7 @@ async fn module_5_module_9_users_can_use_everything_that_is_not_for_administrato
     let session = "/v1/session".to_string();
     expected.extend([(Method::GET, session.clone()), (Method::DELETE, session)]);
     expected.push((Method::GET, "/v1/settings".to_string()));
+    expected.push((Method::POST, "/v1/session/app".to_string()));
     let sorted = |mut endpoints: Vec<(Method, String)>| {
         endpoints.sort_by_key(|(method, path)| (path.clone(), method.to_string()));
         endpoints

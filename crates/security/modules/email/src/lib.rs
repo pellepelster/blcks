@@ -14,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, KnownUser, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress,
-    LoginStep, Principal, Role, STATE, UserDirectory, account_id, parse_address,
+    LoginStep, Principal, Role, STATE, Token, UserDirectory, account_id, parse_address,
 };
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
@@ -204,6 +204,33 @@ impl EmailAuthenticationModule {
         Ok(Some(Owner { address, sessions }))
     }
 
+    /// Who a session belongs to, if it is still valid.
+    async fn principal_of(&self, session: Session) -> Result<Principal, LoginError> {
+        let address = session.subject;
+        let Some(sessions) = session.started_with else {
+            // The config file can have changed since, and other nodes can have other administrators.
+            if !self.administrators.contains(&address) {
+                return Err(LoginError::Rejected);
+            }
+            return Ok(Principal {
+                id: account_id(&address),
+                name: address,
+                role: if session.app { Role::User } else { Role::Admin },
+                shared: false,
+            });
+        };
+        // Asked for each request, so that it ends on all nodes when the user is deleted or signed out.
+        match self.find_user(&address).await? {
+            Some(user) if fingerprint(&user) == sessions => Ok(Principal {
+                id: user.id,
+                name: address,
+                role: Role::User,
+                shared: false,
+            }),
+            _ => Err(LoginError::Rejected),
+        }
+    }
+
     async fn request_code(&self, address: &str) -> Result<LoginStep, LoginError> {
         let address = parse_address(address).unwrap_or_default();
         let known = self.owner_of(address.clone()).await?.is_some();
@@ -288,41 +315,31 @@ impl AuthenticationModule for EmailAuthenticationModule {
 
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
         let session = self.session_of(token).await?.ok_or(LoginError::Rejected)?;
-        let address = session.subject;
-        let Some(sessions) = session.started_with else {
-            // The config file can have changed since, and other nodes can have other administrators.
-            if !self.administrators.contains(&address) {
-                return Err(LoginError::Rejected);
-            }
-            return Ok(Principal {
-                id: account_id(&address),
-                name: address,
-                role: Role::Admin,
-                shared: false,
-            });
-        };
-        // Asked for each request, so that it ends on all nodes when the user is deleted or signed out.
-        match self.find_user(&address).await? {
-            Some(user) if fingerprint(&user) == sessions => Ok(Principal {
-                id: user.id,
-                name: address,
-                role: Role::User,
-                shared: false,
-            }),
-            _ => Err(LoginError::Rejected),
-        }
+        self.principal_of(session).await
+    }
+
+    async fn start_app_session(&self, token: &[u8]) -> Result<Token, LoginError> {
+        let session = self.session_of(token).await?.ok_or(LoginError::Rejected)?;
+        self.principal_of(session.clone()).await?;
+        // Ends together with the sessions that the user has now.
+        let token = self.sessions.start_app(&session);
+        token.ok_or(LoginError::Rejected)
     }
 
     async fn end_session(&self, token: &[u8]) -> Result<(), LoginError> {
         let Some(session) = self.sessions.read(TYPE, token) else {
             return Ok(());
         };
+        // Would have to be remembered forever. It ends with the user (SESSION-1).
+        if session.app {
+            return Ok(());
+        }
         {
             let mut ended = self.ended_here.lock().unwrap();
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default();
-            ended.retain(|_, (session, _)| session.expires_at >= now.as_secs());
+            ended.retain(|_, (session, _)| session.expires_at >= Some(now.as_secs()));
             ended.insert(session.id.clone(), (session.clone(), false));
         }
         self.record_end(&session).await.map_err(|error| {

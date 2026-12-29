@@ -8,7 +8,11 @@ android {
     namespace = "io.pelle.sak.grocery"
 
     defaultConfig {
-        // also the scheme of the signin link (sak-frontend/src/app/signin/signin.ts)
         applicationId = "io.pelle.sak.grocery"
     }
+}
+
+dependencies {
+    // the bodies of the api of blcks
+    implementation(project(":blcks-api"))
 }

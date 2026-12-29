@@ -9,7 +9,11 @@ import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.ktor.client.HttpClient
@@ -102,7 +106,8 @@ abstract class SakViewModel<M : SakModel<*>>(
 abstract class SakActivity : ComponentActivity() {
     // the scheme of the login link, the package of the release, e.g. io.pelle.sak.grocery; the debug
     // build has a package of its own (.debug) and the same scheme
-    protected abstract val signinScheme: String
+    // null when the app takes no links
+    protected open val signinScheme: String? = null
 
     protected abstract val sakViewModel: SakViewModel<*>
 
@@ -123,7 +128,12 @@ abstract class SakActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) take(intent)
-        setContent { SakTheme { SakContent(sakModel, stringResource(appName)) { Content() } } }
+        setContent {
+            SakTheme {
+                // the test tags are the ids of the views, so a test finds them on a phone too
+                Box(Modifier.semantics { testTagsAsResourceId = true }) { SakContent(sakModel, stringResource(appName)) { Content() } }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -157,7 +167,8 @@ abstract class SakActivity : ComponentActivity() {
 
     private fun signIn(intent: Intent) {
         val link = intent.data ?: return
-        if (link.scheme != signinScheme || link.host != "signin") return
+        val scheme = signinScheme ?: return
+        if (link.scheme != scheme || link.host != "signin") return
         link.getQueryParameter("token")?.takeIf { it.isNotEmpty() }?.let { sakModel.signInWithLink(it) }
         // the token is used once, a recreated activity must not find it again
         setIntent(Intent(intent).setData(null))

@@ -16,8 +16,8 @@ Risks of blcks that are known and that we decided to accept. Delete an entry whe
 - **Risk:** Each node checks the users in its own copy of the replicated data. A node without a connection to the
   cluster does not get changes.
 - **Effect:** When an administrator deletes a user or signs them out, their session on this node stays valid until the
-  node is connected again, or until the session ends after 8 hours. A deleted user can also start a new session on this
-  node.
+  node is connected again, or until the session ends after 8 hours. The session of an app does not end after 8 hours.
+  A deleted user can also start a new session on this node.
 - **Why we accept it:** If a node without a connection accepted no users, a failure of the network would lock out all
   users.
 - **When to decide again:** Before users get access to data that is on more than one node.

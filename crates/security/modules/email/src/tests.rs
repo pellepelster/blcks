@@ -365,6 +365,51 @@ async fn a_session_ends_when_the_user_is_deleted_or_signed_out() {
 }
 
 #[tokio::test]
+async fn session_1_an_app_session_ends_with_the_user_and_has_only_their_rights() {
+    let (port, mut received) = mail_server().await;
+    let users = Arc::new(TestUsers::default());
+    users.set(&[(USER, "a")]);
+    let module = module_with(options(port), users.clone());
+    let role = async |token: &Token| {
+        let principal = module.authenticate(token.value.as_bytes()).await;
+        principal.map(|principal| principal.role)
+    };
+    let start = async |token: &Token| module.start_app_session(token.value.as_bytes()).await;
+    let user = log_in(&module, &mut received, USER).await.unwrap();
+    let other_session = log_in(&module, &mut received, USER).await.unwrap();
+    let admin = log_in(&module, &mut received, ADMIN).await.unwrap();
+    let apps = [start(&user).await.unwrap(), start(&admin).await.unwrap()];
+    assert_eq!(role(&admin).await, Ok(Role::Admin));
+    for app in &apps {
+        assert_eq!(app.expires_in, None);
+        assert_eq!(role(app).await, Ok(Role::User));
+        assert_eq!(start(app).await.err(), Some(LoginError::Rejected));
+        // A logout does not end it.
+        module.end_session(app.value.as_bytes()).await.unwrap();
+        assert_eq!(role(app).await, Ok(Role::User));
+    }
+    let principals = [&admin, &apps[1]].map(|token| module.authenticate(token.value.as_bytes()));
+    let [first, second] = principals;
+    assert_eq!(first.await.unwrap().id, second.await.unwrap().id);
+    // The end of the first session does not matter either.
+    module.end_session(user.value.as_bytes()).await.unwrap();
+    assert_eq!(start(&user).await.err(), Some(LoginError::Rejected));
+    assert_eq!(role(&apps[0]).await, Ok(Role::User));
+
+    for changed in [&[][..], &[(USER, "b")]] {
+        users.set(changed);
+        assert_eq!(role(&apps[0]).await, Err(LoginError::Rejected));
+        let result = start(&other_session).await;
+        assert_eq!(result.err(), Some(LoginError::Rejected));
+        assert_eq!(role(&apps[1]).await, Ok(Role::User));
+    }
+    let ended = Arc::new(TestEnded(Mutex::new(Some(HashSet::new()))));
+    let other = other_node(&["other@example.org"], &users, &ended);
+    let result = other.authenticate(apps[1].value.as_bytes()).await;
+    assert_eq!(result, Err(LoginError::Rejected));
+}
+
+#[tokio::test]
 async fn a_code_is_not_accepted_if_the_user_was_deleted_since() {
     let (port, mut received) = mail_server().await;
     let users = Arc::new(TestUsers::default());

@@ -43,6 +43,7 @@ import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.readLine
 import io.pelle.sak.core.R
+import io.pelle.sak.core.announcedApi
 import io.pelle.sak.core.attempt
 import io.pelle.sak.core.UiText
 import io.pelle.sak.core.uiText
@@ -135,6 +136,18 @@ open class SakApi(
     // url is the SAK address here, not an api (SERVER-6)
     suspend fun wellKnown(): WellKnownResponse = client.get("$url/.well-known/sak.json").answer(R.string.error_no_sak_address)
 
+    // the api this address names, null when it names none
+    open suspend fun apiUrl(allowUrl: Boolean): String? = announcedApi(wellKnown().api, allowUrl)
+
+    // whether the deployment has many users (UX-7); fails when none answers at url
+    open suspend fun multiUser(): Boolean = info().userMode == InfoResponse.UserMode.MULTI
+
+    // the version of the deployment, null when it runs no release
+    open suspend fun version(): String? = info().version
+
+    // the name of the signed in user, if they have one
+    open suspend fun userName(): String? = whoAmI().name
+
     // the link goes out by mail if the address may sign in, the answer is the same for every address;
     // the link signs in only with the nonce
     suspend fun requestLink(
@@ -179,10 +192,10 @@ open class SakApi(
             }.answer(R.string.error_password_not_checked, unauthorized = R.string.login_wrong_password)
 
     // the settings of the user signed in, by scope; every role has them
-    suspend fun userSettings(): UserSettingsResponse = client.get("$url/user/settings") { session() }.answer(R.string.error_settings_not_read)
+    open suspend fun userSettings(): UserSettingsResponse = client.get("$url/user/settings") { session() }.answer(R.string.error_settings_not_read)
 
     // the others of the scope keep their values; the scope as after the change
-    suspend fun setUserSettings(
+    open suspend fun setUserSettings(
         scope: String,
         values: Map<String, JsonPrimitive>,
     ): UserSettingScopeResponse =
@@ -207,6 +220,9 @@ open class SakApi(
                 session()
             }.answer(R.string.error_user_not_read)
 
+    // where the files of the user are
+    protected open val files: String get() = "$url/files"
+
     // a file of the user, e.g. a scaled jpeg or a wav; answers its id. failure is the text of a failure
     suspend fun upload(
         content: ByteArray,
@@ -214,7 +230,7 @@ open class SakApi(
         @StringRes failure: Int,
     ): FileResponse =
         client
-            .post("$url/files") {
+            .post(files) {
                 session()
                 longTransfer()
                 contentType(type)

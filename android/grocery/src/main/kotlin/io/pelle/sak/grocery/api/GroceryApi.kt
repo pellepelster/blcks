@@ -1,21 +1,20 @@
 package io.pelle.sak.grocery.api
 
 import androidx.annotation.StringRes
-import io.pelle.sak.api.model.GroceryCategoryOrderRequest
-import io.pelle.sak.api.model.GroceryCategoryRequest
-import io.pelle.sak.api.model.GroceryCategoryResponse
-import io.pelle.sak.api.model.GroceryDiscoveredItemResponse
-import io.pelle.sak.api.model.GroceryDiscoveredResponse
-import io.pelle.sak.api.model.GroceryItemCategoryRequest
-import io.pelle.sak.api.model.GroceryItemRequest
-import io.pelle.sak.api.model.GroceryItemResponse
-import io.pelle.sak.api.model.GroceryListRequest
-import io.pelle.sak.api.model.GroceryListResponse
-import io.pelle.sak.api.model.GroceryNewItemRequest
-import io.pelle.sak.api.model.GroceryPhotoRequest
-import io.pelle.sak.api.model.GrocerySettingsResponse
-import io.pelle.sak.api.model.GrocerySuggestionResponse
-import io.pelle.sak.api.model.LoginRequest
+import io.pelle.sak.api.blcks.GroceryCategoryOrderRequest
+import io.pelle.sak.api.blcks.GroceryCategoryRequest
+import io.pelle.sak.api.blcks.GroceryCategoryResponse
+import io.pelle.sak.api.blcks.GroceryDiscoveredItemResponse
+import io.pelle.sak.api.blcks.GroceryDiscoveredResponse
+import io.pelle.sak.api.blcks.GroceryItemCategoryRequest
+import io.pelle.sak.api.blcks.GroceryItemRequest
+import io.pelle.sak.api.blcks.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryListRequest
+import io.pelle.sak.api.blcks.GroceryListResponse
+import io.pelle.sak.api.blcks.GroceryNewItemRequest
+import io.pelle.sak.api.blcks.GroceryPhotoRequest
+import io.pelle.sak.api.blcks.GrocerySettingsResponse
+import io.pelle.sak.api.blcks.GrocerySuggestionResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -26,21 +25,23 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.pelle.sak.core.R as CoreR
+import io.pelle.sak.core.api.BlcksApi
 import io.pelle.sak.core.api.PageResponse
-import io.pelle.sak.core.api.SakApi
 import io.pelle.sak.core.lists.ListsApi
 import io.pelle.sak.grocery.R
 import kotlinx.coroutines.flow.Flow
 
-// the grocery api of one deployment on top of SakApi: the lists, their items, categories and photos
+// the grocery api of a node of blcks on top of BlcksApi: the lists, their items, categories and photos
 // and the stream of their changes
 class GroceryApi(
     client: HttpClient,
     url: String,
     token: String? = null,
     languages: String? = null,
-) : SakApi(client, url, token, languages, LOGIN_CLIENT),
+) : BlcksApi(client, url, token, languages),
     ListsApi<GroceryListResponse> {
+    override val files get() = "$url/grocery/files"
+
     // in the order the backend gives them: by name
     override suspend fun lists(): List<GroceryListResponse> = all("$url/grocery/lists", CoreR.string.lists_not_loaded)
 
@@ -53,7 +54,7 @@ class GroceryApi(
             .post("$url/grocery/lists") {
                 session()
                 contentType(ContentType.Application.Json)
-                setBody(GroceryListRequest(name, shared, icon))
+                setBody(GroceryListRequest(name = name, shared = shared, icon = icon))
             }.answer(CoreR.string.lists_not_created)
 
     override suspend fun updateList(
@@ -66,7 +67,7 @@ class GroceryApi(
             .put("$url/grocery/lists/$id") {
                 session()
                 contentType(ContentType.Application.Json)
-                setBody(GroceryListRequest(name, shared, icon))
+                setBody(GroceryListRequest(name = name, shared = shared, icon = icon))
             }.answer(CoreR.string.lists_form_not_saved)
 
     // a list of the user's own with its items, the last one too (LIST-1)
@@ -155,7 +156,7 @@ class GroceryApi(
     // set up; the backend still refuses a discover while the user has not turned it on
     suspend fun settings(): GrocerySettingsResponse =
         client
-            .get("$url/grocery/settings") { session() }
+            .get("$url/grocery/features") { session() }
             .answer(CoreR.string.photo_not_read)
 
     // the photo of the item, and of the next item of its name on the list (GROCERY-12)
@@ -209,7 +210,7 @@ class GroceryApi(
             .post("$url/grocery/lists/$listId/categories") {
                 session()
                 contentType(ContentType.Application.Json)
-                setBody(GroceryCategoryRequest(name, icon))
+                setBody(GroceryCategoryRequest(name = name, icon = icon))
             }.answer(R.string.grocery_categories_not_saved)
 
     suspend fun updateCategory(
@@ -222,7 +223,7 @@ class GroceryApi(
             .put("$url/grocery/lists/$listId/categories/$id") {
                 session()
                 contentType(ContentType.Application.Json)
-                setBody(GroceryCategoryRequest(name, icon))
+                setBody(GroceryCategoryRequest(name = name, icon = icon))
             }.answer(R.string.grocery_categories_not_saved)
 
     // its items and the suggestions of the list lose it
@@ -259,10 +260,6 @@ class GroceryApi(
                 setBody(GroceryItemCategoryRequest(categoryId))
             }.answer(R.string.grocery_category_not_set)
 
-    companion object {
-        // the app the signin page of the web app hands a login link on to (LoginClientRequest of sak-auth)
-        val LOGIN_CLIENT = LoginRequest.Client.GROCERY_ANDROID
-    }
 }
 
 // how many suggestions the field of a new item shows at most

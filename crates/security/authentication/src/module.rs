@@ -32,6 +32,12 @@ pub trait AuthenticationModule: Module {
     /// has to be fast, and must not reveal through its duration how much of a token is correct.
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError>;
 
+    /// Starts a session of an app, for whom the token belongs to (SESSION-1). Rejected if the token is one of
+    /// another module, or can not be used for this. By default, none can.
+    async fn start_app_session(&self, _token: &[u8]) -> Result<Token, LoginError> {
+        Err(LoginError::Rejected)
+    }
+
     /// Ends the session of a token, which can belong to another module. By default, tokens stay valid
     /// until they expire. Fails if other nodes, or this one after a restart, possibly still accept it.
     async fn end_session(&self, _token: &[u8]) -> Result<(), LoginError> {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- this app uses blcks: replaces the texts of core that name SAK -->
+<resources>
+    <string name="deployment_hint">Gib die Adresse deines blcks-Servers ein, z. B. blcks.example.org.</string>
+    <string name="sak_address">Adresse</string>
+    <string name="other_deployment">Anderer Server</string>
+    <string name="error_sak_address">Gib die Adresse deines blcks-Servers ein, z. B. blcks.example.org.</string>
+    <string name="error_no_deployment">Unter dieser Adresse antwortet kein blcks-Server.</string>
+    <string name="error_no_sak_address">Unter dieser Adresse antwortet kein blcks-Server.</string>
+    <string name="error_no_sak">Unter dieser Adresse antwortet kein blcks-Server.</string>
+    <string name="error_deployment_unreachable">Der Server war nicht erreichbar.</string>
+    <string name="error_connection">Der Server war nicht erreichbar, prüfe die Verbindung.</string>
+</resources>

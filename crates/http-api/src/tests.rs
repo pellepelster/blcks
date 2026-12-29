@@ -254,6 +254,17 @@ impl AuthenticationModule for TestModule {
         }
     }
 
+    async fn start_app_session(&self, token: &[u8]) -> Result<Token, LoginError> {
+        match token {
+            b"user" => Ok(Token {
+                value: "app".to_string().into(),
+                expires_in: None,
+            }),
+            b"user-without-users" => Err(LoginError::Unavailable),
+            _ => Err(LoginError::Rejected),
+        }
+    }
+
     async fn end_session(&self, token: &[u8]) -> Result<(), LoginError> {
         if token == b"user-not-ended" {
             return Err(LoginError::Unavailable);
@@ -362,7 +373,10 @@ async fn everything_below_v1_needs_a_token() {
                 .await
                 .status();
             assert_ne!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
-            assert_ne!(status, StatusCode::FORBIDDEN, "{method} {path}");
+            // The admin token can not make the session of an app (SESSION-1).
+            let is_forbidden = path == "/v1/session/app";
+            let forbidden = status == StatusCode::FORBIDDEN;
+            assert_eq!(forbidden, is_forbidden, "{method} {path}");
         }
         let status =
             async |method, path| send(&router, &method, path, Some(&accepted)).await.status();
@@ -397,7 +411,10 @@ async fn each_endpoint_needs_a_principal() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
         let status = send(&authenticated, method, &path, None).await.status();
         assert_ne!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
-        assert_ne!(status, StatusCode::FORBIDDEN, "{method} {path}");
+        // Only the session of an app needs a token that has one (SESSION-1).
+        let is_forbidden = path == "/session/app";
+        let forbidden = status == StatusCode::FORBIDDEN;
+        assert_eq!(forbidden, is_forbidden, "{method} {path}");
     }
 }
 
@@ -470,6 +487,7 @@ async fn module_5_all_paths_name_their_module() {
         "/other/second/admin/settings",
         "/other/second/settings",
         "/session",
+        "/session/app",
         "/settings",
         "/users/admin/accounts",
         "/users/admin/accounts/{id}",
@@ -1021,6 +1039,25 @@ async fn settings_2_each_user_has_own_settings() {
 }
 
 #[tokio::test]
+async fn session_1_a_session_starts_the_one_of_an_app() {
+    let directory = TempDir::new().unwrap();
+    let router = router(api(&directory, false).await);
+    let start = async |token: &str| {
+        let token = format!("Bearer {token}");
+        send(&router, &Method::POST, "/v1/session/app", Some(&token)).await
+    };
+    let response = start("user").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let expected = json!({ "token": "app", "expires_in_seconds": null });
+    assert_eq!(content(response).await, expected);
+    // The admin token has no session.
+    assert_eq!(start(TOKEN).await.status(), StatusCode::FORBIDDEN);
+    let status = start("user-without-users").await.status();
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
 async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     let directory = TempDir::new().unwrap();
     let module = TestModule {
@@ -1308,6 +1345,7 @@ async fn module_9_users_can_only_use_what_is_offered_to_them() {
     let expected = [
         (Method::GET, "/session", StatusCode::OK),
         (Method::DELETE, "/session", StatusCode::NO_CONTENT),
+        (Method::POST, "/session/app", StatusCode::OK),
         (Method::GET, "/settings", StatusCode::OK),
         // The module is turned off.
         (Method::GET, "/other/settings", StatusCode::CONFLICT),

@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.pelle.sak.api.model.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryItemResponse
 import io.pelle.sak.core.ui.PhotoCapture
 import io.pelle.sak.core.ui.PhotoViewer
 import io.pelle.sak.core.ui.RemoteImage

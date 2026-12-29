@@ -1,20 +1,18 @@
 package io.pelle.sak.grocery
 
-import io.pelle.sak.testing.aiSetting
-import io.pelle.sak.testing.userScope
-import io.pelle.sak.testing.userSettings
-import io.pelle.sak.testing.json
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
 import io.ktor.http.HttpStatusCode
-import io.pelle.sak.api.model.GroceryDiscoveredItemResponse
-import io.pelle.sak.api.model.GroceryItemResponse
+import io.pelle.sak.api.blcks.GroceryDiscoveredItemResponse
+import io.pelle.sak.api.blcks.GroceryItemResponse
 import io.pelle.sak.core.Screen
 import io.pelle.sak.core.lists.ChangeStream
 import io.pelle.sak.core.session.MemorySessionStore
 import io.pelle.sak.core.session.openList
 import io.pelle.sak.core.session.withOpenList
+import io.pelle.sak.core.settings.UserSettings
 import io.pelle.sak.testing.FakeBackend
+import kotlinx.serialization.json.boolean
 import io.pelle.sak.testing.answerOn
 import io.pelle.sak.testing.changed
 import io.pelle.sak.testing.english
@@ -48,6 +46,7 @@ class GroceryModelTest {
 
     private val backend =
         FakeBackend().apply {
+            answers["GET /logins"] = HttpStatusCode.OK to LOGINS
             answers["GET /grocery/lists"] =
                 HttpStatusCode.OK to page(list(1, "Default"), list(2, "Party", shared = true))
             answers["GET /grocery/lists/1/items"] =
@@ -235,7 +234,7 @@ class GroceryModelTest {
 
             model.rename(model.item("Milk"), "  Oat milk ")
             advanceUntilIdle()
-            assertTrue(backend.requests.contains("""PUT /grocery/items/11 {"name":"Oat milk","amount":1.5,"unit":"l","categoryId":2}"""))
+            assertTrue(backend.requests.contains("""PUT /grocery/items/11 {"name":"Oat milk","amount":1.5,"categoryId":2,"unit":"l"}"""))
             assertNull((model.screen.value as ListsScreen).error)
 
             // the category sent as null: missing would take it away all the same, null says so
@@ -285,7 +284,7 @@ class GroceryModelTest {
             model.saveQuantity()
             assertNull(model.lists().quantity)
             advanceUntilIdle()
-            assertTrue(backend.requests.contains("""PUT /grocery/items/10 {"name":"Apples","amount":0.5,"unit":"kg","categoryId":1}"""))
+            assertTrue(backend.requests.contains("""PUT /grocery/items/10 {"name":"Apples","amount":0.5,"categoryId":1,"unit":"kg"}"""))
             assertNull(model.lists().error)
 
             // the amount as it shows, without trailing zeros; cancel sends nothing, back too
@@ -344,7 +343,7 @@ class GroceryModelTest {
             model.editQuantityAmount("3")
             model.saveQuantity()
             advanceUntilIdle()
-            assertTrue(backend.requests.contains("""PUT /grocery/items/10 {"name":"Garlic","amount":3.0,"unit":"Zehe","categoryId":1}"""))
+            assertTrue(backend.requests.contains("""PUT /grocery/items/10 {"name":"Garlic","amount":3.0,"categoryId":1,"unit":"Zehe"}"""))
 
             backend.answers["PUT /grocery/items/10"] = HttpStatusCode.InternalServerError to ""
             model.askQuantity(model.item("Garlic"))
@@ -357,19 +356,24 @@ class GroceryModelTest {
     @Test
     fun `set up but not turned on, the user turns the AI on in their settings and the robot follows (PRIVACY-2)`() =
         runTest {
-            backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = false, aiConfigured = true)
+            backend.answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = false, aiConfigured = true)
             val model = signedIn()
             advanceUntilIdle()
             assertFalse(model.lists().discoverItems)
             assertTrue(model.lists().aiConfigured)
 
-            backend.answers["GET /user/settings"] = HttpStatusCode.OK to userSettings(userScope("grocery", "Grocery", aiSetting(false)))
-            backend.answers["PUT /user/settings/grocery"] = HttpStatusCode.OK to json(userScope("grocery", "Grocery", aiSetting(true)))
-            backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
+            backend.answers["GET /settings"] = HttpStatusCode.OK to OWN_SETTINGS
+            backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to ownSettings(ai = false)
+            backend.answers["PUT /grocery/settings"] = HttpStatusCode.OK to ownSettings(ai = true)
+            backend.answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
             model.userSettings.open()
             advanceUntilIdle()
+            // only the switches show
+            assertEquals(listOf("ai" to false), model.userSettings.switches())
             model.userSettings.set("grocery", "ai", true)
             advanceUntilIdle()
+            assertEquals(listOf("ai" to true), model.userSettings.switches())
+            assertTrue(backend.requests.contains("""PUT /grocery/settings {"values":{"ai":true}}"""))
             assertTrue(model.lists().discoverItems)
         }
 
@@ -381,20 +385,20 @@ class GroceryModelTest {
             // no answer
             assertFalse(model.lists().discoverItems)
 
-            backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
+            backend.answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
             model.refresh()
             advanceUntilIdle()
             assertTrue(model.lists().discoverItems)
 
-            backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = false)
+            backend.answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = false)
             model.refresh()
             advanceUntilIdle()
             assertFalse(model.lists().discoverItems)
 
-            backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
+            backend.answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
             model.refresh()
             advanceUntilIdle()
-            backend.answers["GET /grocery/settings"] = HttpStatusCode.InternalServerError to ""
+            backend.answers["GET /grocery/features"] = HttpStatusCode.InternalServerError to ""
             model.refresh()
             advanceUntilIdle()
             assertFalse(model.lists().discoverItems)
@@ -403,16 +407,16 @@ class GroceryModelTest {
             assertEquals(listOf("Apples", "Milk", "Candles"), model.names())
 
             // asked when the list opens and on a pull down, not on the loads a change starts
-            val asked = backend.requests.count { it == "GET /grocery/settings" }
-            backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
+            val asked = backend.requests.count { it == "GET /grocery/features" }
+            backend.answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
             model.toggleBought()
             advanceUntilIdle()
-            assertEquals(asked, backend.requests.count { it == "GET /grocery/settings" })
+            assertEquals(asked, backend.requests.count { it == "GET /grocery/features" })
         }
 
     private fun discoverAnswers(vararg items: GroceryDiscoveredItemResponse) {
-        backend.answers["GET /grocery/settings"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
-        backend.answers["POST /files"] = HttpStatusCode.Created to file(9)
+        backend.answers["GET /grocery/features"] = HttpStatusCode.OK to grocerySettings(discoverItems = true)
+        backend.answers["POST /grocery/files"] = HttpStatusCode.Created to file(9)
         backend.answers["POST /grocery/files/9/discover/items"] = HttpStatusCode.OK to discovered(*items)
     }
 
@@ -430,7 +434,7 @@ class GroceryModelTest {
                 "jpeg".toByteArray()
             }
             advanceUntilIdle()
-            assertTrue(backend.requests.contains("POST /files jpeg"))
+            assertTrue(backend.requests.contains("POST /grocery/files jpeg"))
             assertTrue(backend.requests.contains("POST /grocery/files/9/discover/items"))
             // nothing is added yet
             assertTrue(backend.requests.none { it.startsWith("POST /grocery/items") })
@@ -503,14 +507,14 @@ class GroceryModelTest {
             assertTrue(backend.requests.none { it.startsWith("POST /grocery/items") })
 
             // cancelled while the photo is read: it is not sent, nothing shows
-            val uploads = backend.requests.count { it.startsWith("POST /files") }
+            val uploads = backend.requests.count { it.startsWith("POST /grocery/files") }
             model.discover {
                 model.dismissDiscovery()
                 "jpeg".toByteArray()
             }
             advanceUntilIdle()
             assertNull(model.lists().discovery)
-            assertEquals(uploads, backend.requests.count { it.startsWith("POST /files") })
+            assertEquals(uploads, backend.requests.count { it.startsWith("POST /grocery/files") })
         }
 
     @Test
@@ -540,12 +544,12 @@ class GroceryModelTest {
             assertEquals("The photo could not be read.", model.lists().error.english())
 
             // what the phone can not read is not sent
-            val uploads = backend.requests.count { it.startsWith("POST /files") }
+            val uploads = backend.requests.count { it.startsWith("POST /grocery/files") }
             model.discover { null }
             advanceUntilIdle()
             assertNull(model.lists().discovery)
             assertEquals("The photo could not be read.", model.lists().error.english())
-            assertEquals(uploads, backend.requests.count { it.startsWith("POST /files") })
+            assertEquals(uploads, backend.requests.count { it.startsWith("POST /grocery/files") })
         }
 
     @Test
@@ -826,7 +830,7 @@ class GroceryModelTest {
     @Test
     fun `the menu of an item attaches a photo, stored first, and removes it, a photo is fetched once a size`() =
         runTest {
-            backend.answers["POST /files"] = HttpStatusCode.Created to file(9)
+            backend.answers["POST /grocery/files"] = HttpStatusCode.Created to file(9)
             backend.answers["PUT /grocery/items/10/photo"] = HttpStatusCode.OK to item(10, 1, "Apples", 1)
             backend.answers["DELETE /grocery/items/10/photo"] = HttpStatusCode.NoContent to ""
             backend.answers["GET /grocery/items/10/photo/9"] = HttpStatusCode.OK to "jpeg"
@@ -835,7 +839,7 @@ class GroceryModelTest {
 
             model.attachPhoto(10) { "jpeg".toByteArray() }
             advanceUntilIdle()
-            assertTrue(backend.requests.contains("POST /files jpeg"))
+            assertTrue(backend.requests.contains("POST /grocery/files jpeg"))
             assertTrue(backend.requests.contains("""PUT /grocery/items/10/photo {"fileId":9}"""))
             assertNull((model.screen.value as ListsScreen).photoBusy)
             // the list loaded again
@@ -854,14 +858,14 @@ class GroceryModelTest {
     @Test
     fun `a photo the camera took while android ended the app is attached once the lists are back`() =
         runTest {
-            backend.answers["POST /files"] = HttpStatusCode.Created to file(9)
+            backend.answers["POST /grocery/files"] = HttpStatusCode.Created to file(9)
             backend.answers["PUT /grocery/items/10/photo"] = HttpStatusCode.OK to item(10, 1, "Apples", 1)
             val store = signedInStore(openList = 1)
             val model = model(store)
             // the answer of the camera comes before the app has started
             model.attachPhoto(10) { "jpeg".toByteArray() }
             runCurrent()
-            assertTrue(backend.requests.none { it.startsWith("POST /files") })
+            assertTrue(backend.requests.none { it.startsWith("POST /grocery/files") })
 
             model.start()
             advanceUntilIdle()
@@ -871,7 +875,7 @@ class GroceryModelTest {
     @Test
     fun `a photo that can not be attached says why, and one shown in full closes`() =
         runTest {
-            backend.answers["POST /files"] =
+            backend.answers["POST /grocery/files"] =
                 HttpStatusCode.BadRequest to refused("Only images.", "files.unsupported_type")
             val model = signedIn()
             advanceUntilIdle()
@@ -884,7 +888,7 @@ class GroceryModelTest {
             model.attachPhoto(10) { null }
             advanceUntilIdle()
             assertEquals("The photo could not be read.", (model.screen.value as ListsScreen).error.english())
-            assertEquals(1, backend.requests.count { it.startsWith("POST /files") })
+            assertEquals(1, backend.requests.count { it.startsWith("POST /grocery/files") })
 
             val apples = model.item("Apples").copy(photoId = 9)
             model.viewPhoto(apples)
@@ -1218,7 +1222,7 @@ class GroceryModelTest {
         runTest {
             val model = signedIn()
             advanceUntilIdle()
-            val infos = backend.requests.count { it == "GET /info" }
+            val infos = backend.requests.count { it == "GET /logins" }
             model.check(model.item("Apples"))
             backend.answers["GET /grocery/lists"] = HttpStatusCode.Unauthorized to ""
             model.refresh()
@@ -1227,7 +1231,7 @@ class GroceryModelTest {
             assertTrue(model.screen.value is Screen.SignIn)
             assertTrue(backend.requests.none { it.startsWith("DELETE") })
             // the sign-in asked the deployment once, the dropped check did not end the session again
-            assertEquals(infos + 1, backend.requests.count { it == "GET /info" })
+            assertEquals(infos + 1, backend.requests.count { it == "GET /logins" })
         }
 
     @Test
@@ -1309,7 +1313,7 @@ class GroceryModelTest {
     @Test
     fun `a photo while another one is sent waits for it, none is dropped`() =
         runTest {
-            backend.answers["POST /files"] = HttpStatusCode.Created to file(9)
+            backend.answers["POST /grocery/files"] = HttpStatusCode.Created to file(9)
             backend.answers["PUT /grocery/items/10/photo"] = HttpStatusCode.OK to item(10, 1, "Apples", 1)
             backend.answers["PUT /grocery/items/11/photo"] = HttpStatusCode.OK to item(11, 1, "Milk", 2)
             val model = signedIn()
@@ -1333,7 +1337,7 @@ class GroceryModelTest {
             advanceUntilIdle()
             assertTrue(model.screen.value is Screen.SignIn)
             assertTrue(discarded)
-            assertTrue(backend.requests.none { it.startsWith("POST /files") })
+            assertTrue(backend.requests.none { it.startsWith("POST /grocery/files") })
         }
 
     @Test
@@ -1398,7 +1402,7 @@ class GroceryModelTest {
             model.chooseSuggestion(model.lists().suggestions.single())
             assertEquals(emptyList<Any>(), model.lists().suggestions)
             advanceUntilIdle()
-            assertTrue(backend.requests.contains("""POST /grocery/items {"listId":1,"name":"Milk","amount":1.5,"unit":"l","categoryId":2}"""))
+            assertTrue(backend.requests.contains("""POST /grocery/items {"listId":1,"name":"Milk","amount":1.5,"categoryId":2,"unit":"l"}"""))
             assertEquals("", model.lists().itemName)
         }
 
@@ -1436,3 +1440,7 @@ class GroceryModelTest {
             assertNull(model.lists().undo)
         }
 }
+
+// the switches of the settings of the user, as the dialog shows them
+private fun UserSettings.switches() =
+    dialog.value!!.scopes!!.flatMap { it.settings }.map { it.name to it.value.boolean }

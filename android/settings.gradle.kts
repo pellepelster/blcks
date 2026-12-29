@@ -24,5 +24,5 @@ rootProject.name = "sak-android"
 val apps =
     file("apps.txt").readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
 
-include(":api", ":core", ":testing")
+include(":api", ":blcks-api", ":core", ":testing")
 apps.forEach { include(":$it") }

@@ -2,8 +2,8 @@ package io.pelle.sak.core
 
 import androidx.annotation.StringRes
 import io.pelle.sak.api.model.ExchangeResponse
-import io.pelle.sak.api.model.InfoResponse
 import io.pelle.sak.core.api.ApiException
+import io.pelle.sak.core.api.CodeLogin
 import io.pelle.sak.core.api.SakApi
 import io.pelle.sak.core.qr.QrConnect
 import io.pelle.sak.core.qr.QrSwitch
@@ -64,8 +64,10 @@ interface Screen {
         val method: SignInMethod? = null,
         val busy: Boolean = false,
         val error: UiText? = null,
-        // the address a link went to, the app waits for it
+        // the address a link or a code went to, the app waits for it
         val linkSentTo: String? = null,
+        // what the code that went to linkSentTo has to be sent with (CodeLogin)
+        val codeState: String? = null,
     ) : Screen
 }
 
@@ -105,6 +107,9 @@ abstract class SakModel<A : SakApi>(
     private val allowUrl = setup.allowUrl
     private val lasting = setup.lasting
     private val nonce = setup.nonce
+
+    // the users sign in with a code they get by mail, in no other way
+    val codeLogin: Boolean = apiOf("", null) is CodeLogin
 
     protected val state = MutableStateFlow<Screen>(Screen.Starting)
 
@@ -160,7 +165,7 @@ abstract class SakModel<A : SakApi>(
             clock,
             setup.appVersion,
             setup.updater,
-            deployment = { url -> apiOf(url, null).info().version },
+            deployment = { url -> apiOf(url, null).version() },
             screen = { state.value as? AppScreen },
             show = { state.value = it },
         )
@@ -260,9 +265,9 @@ abstract class SakModel<A : SakApi>(
     // the url of the api of a SAK address, which names it (SERVER-6) and must answer as a SAK instance
     private suspend fun discover(address: String): String {
         val url =
-            announcedApi(apiOf(address, null).wellKnown().api, allowUrl)
+            apiOf(address, null).apiUrl(allowUrl)
                 ?: throw ApiException(0, uiText(R.string.error_no_sak_address))
-        apiOf(url, null).info()
+        apiOf(url, null).multiUser()
         return url
     }
 
@@ -349,7 +354,7 @@ abstract class SakModel<A : SakApi>(
     // after a link went: another address is typed in
     fun otherAddress() {
         val signIn = state.value as? Screen.SignIn ?: return
-        if (!signIn.busy) state.value = signIn.copy(linkSentTo = null, error = null)
+        if (!signIn.busy) state.value = signIn.copy(linkSentTo = null, codeState = null, error = null)
     }
 
     // the deployment did not answer on the sign-in: asked again
@@ -367,26 +372,62 @@ abstract class SakModel<A : SakApi>(
         state.value = signIn.copy(method = method, error = null)
     }
 
+    // a code to the address; also again to the same address, only the last one counts then
+    fun requestCode(email: String) {
+        val signIn = state.value as? Screen.SignIn ?: return
+        val address = email.trim()
+        if (signIn.busy || address.isEmpty()) return
+        ask(signIn, R.string.error_code_not_requested) { url, asking ->
+            val codeState = (apiOf(url, null) as CodeLogin).requestCode(address)
+            if (state.value === asking) state.value = signIn.copy(linkSentTo = address, codeState = codeState, error = null)
+        }
+    }
+
+    // the code of the mail as it was typed. A wrong one can be corrected
+    fun signInWithCode(code: String) {
+        val signIn = state.value as? Screen.SignIn ?: return
+        val address = signIn.linkSentTo ?: return
+        val codeState = signIn.codeState ?: return
+        if (signIn.busy || code.isBlank()) return
+        val since = epoch
+        ask(signIn, R.string.error_code_not_checked) { url, _ ->
+            val token = (apiOf(url, null) as CodeLogin).signInWithCode(codeState, code.trim())
+            if (since == epoch) signedIn(url, token, address, NEVER.toString())
+        }
+    }
+
     fun signInWithPassword(password: String) {
         val signIn = state.value as? Screen.SignIn ?: return
         if (signIn.busy || password.isEmpty()) return
-        val checking = signIn.copy(busy = true, error = null)
-        state.value = checking
+        val since = epoch
+        ask(signIn, R.string.error_password_not_checked) { url, _ ->
+            val session = apiOf(url, null).passwordLogin(password)
+            if (since == epoch) signedIn(url, session.sessionToken, session.email, session.expiresAt)
+        }
+    }
+
+    // a request of the sign-in, which is busy (asking) meanwhile; a failure shows on it
+    private fun ask(
+        signIn: Screen.SignIn,
+        @StringRes fallback: Int,
+        call: suspend (url: String, asking: Screen.SignIn) -> Unit,
+    ) {
+        val asking = signIn.copy(busy = true, error = null)
+        state.value = asking
         val since = epoch
         scope.launch {
             val url = store.load().apiUrl
             if (url == null) {
-                if (state.value === checking) state.value = signIn.copy(busy = false)
+                if (state.value === asking) state.value = signIn.copy(busy = false)
                 return@launch
             }
             try {
-                val session = apiOf(url, null).passwordLogin(password)
-                if (since == epoch) signedIn(url, session.sessionToken, session.email, session.expiresAt)
+                call(url, asking)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (since == epoch && state.value === checking) {
-                    state.value = signIn.copy(busy = false, error = failure(e, R.string.error_password_not_checked))
+                if (since == epoch && state.value === asking) {
+                    state.value = signIn.copy(busy = false, error = failure(e, fallback))
                 }
             }
         }
@@ -547,7 +588,7 @@ abstract class SakModel<A : SakApi>(
         // the name an admin gave the user, shown instead of the address; without it the address stays
         scope.launch {
             val url = stored.apiUrl ?: return@launch
-            val name = attempt { apiOf(url, stored.token).whoAmI().name } ?: return@launch
+            val name = attempt { apiOf(url, stored.token).userName() } ?: return@launch
             if (since == epoch) (state.value as? AppScreen)?.let { state.value = it.withUser(name) }
         }
         updates.started(stored) { since == epoch }
@@ -563,7 +604,7 @@ abstract class SakModel<A : SakApi>(
         state.value = asking
         val shown =
             try {
-                Screen.SignIn(address, multiUser = apiOf(url, null).info().userMode.multiUser(), error = error)
+                Screen.SignIn(address, multiUser = apiOf(url, null).multiUser(), error = error)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -574,6 +615,9 @@ abstract class SakModel<A : SakApi>(
     }
 
     companion object {
+        // the end of a session that does not expire, so no session without an end is taken for one by mistake
+        val NEVER: Instant = Instant.parse("9999-12-31T00:00:00Z")
+
         // the minutes a login this app asked for is taken (PENDING_FOR)
         val NOT_ASKED = uiText(R.string.error_not_asked, PENDING_FOR.toMinutes())
     }
@@ -589,6 +633,3 @@ internal fun failureText(
         is IOException -> uiText(R.string.error_connection)
         else -> uiText(fallback)
     }
-
-// whether the deployment runs in the multi user mode (UX-7)
-private fun InfoResponse.UserMode.multiUser() = this == InfoResponse.UserMode.MULTI

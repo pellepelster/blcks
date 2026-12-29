@@ -135,9 +135,23 @@ impl Endpoints {
         let session = Endpoint::new(Method::GET, SESSION, own, session::read, describe);
         let describe = session::describe_end;
         let end_session = Endpoint::new(Method::DELETE, SESSION, own, session::end, describe);
+        let start_app = Endpoint::new(
+            Method::POST,
+            "/session/app",
+            own,
+            session::start_app,
+            session::describe_start_app,
+        );
         let logins = LoginEndpoint::new(Method::GET, "/logins", login::list, login::describe_list);
         Self {
-            protected: vec![health, session, end_session, settings, own_settings],
+            protected: vec![
+                health,
+                session,
+                end_session,
+                start_app,
+                settings,
+                own_settings,
+            ],
             public: vec![logins],
         }
     }

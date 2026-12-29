@@ -33,19 +33,17 @@ impl ReplicatedEndedSessions {
 #[async_trait]
 impl EndedSessions for ReplicatedEndedSessions {
     async fn add(&self, session: &Session) -> Result<(), BoxError> {
-        match self
-            .0
-            .add(&session.id, session.expires_at.to_string())
-            .await
-        {
+        // Only the one of an app, which can not be ended alone (SESSION-1).
+        let Some(expires_at) = session.expires_at else {
+            return Err("a session that does not expire can not be remembered".into());
+        };
+        match self.0.add(&session.id, expires_at.to_string()).await {
             // It already ended.
             Ok(()) | Err(WriteError::Changed) => {}
             Err(error) => return Err(error.into()),
         }
         // This session is new, so it tells what time it is.
-        let now = session
-            .expires_at
-            .saturating_sub(SESSION_DURATION.as_secs());
+        let now = expires_at.saturating_sub(SESSION_DURATION.as_secs());
         if let Err(error) = self.forget_expired(now).await {
             eprintln!("could not forget expired sessions: {error}");
         }
@@ -117,7 +115,7 @@ mod tests {
             assert_eq!(ended.contains(session).await.unwrap(), expected);
         }
         let stored = pairs.get(entry(&first.id)).await.unwrap();
-        assert_eq!(stored, Some(first.expires_at.to_string()));
+        assert_eq!(stored, Some(first.expires_at.unwrap().to_string()));
         // It expired long ago.
         assert_eq!(pairs.get(entry("s0")).await.unwrap(), None);
     }

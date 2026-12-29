@@ -85,7 +85,7 @@ fun SakContent(
     Box(Modifier.fillMaxSize()) {
         Box(if (open != null) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
             when (val current = screen) {
-                is Screen.Deployment -> DeploymentScreen(appName, current, model::connect, model.qr::open)
+                is Screen.Deployment -> DeploymentScreen(appName, current, model::connect, scan = if (model.codeLogin) null else model.qr::open)
                 is Screen.SignIn -> SignInScreen(current, model)
                 else -> content()
             }

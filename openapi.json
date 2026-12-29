@@ -75,7 +75,7 @@
         ]
       },
       "delete": {
-        "summary": "Logs out. A token without a session stays valid, e.g. the admin token",
+        "summary": "Logs out. A token without a session stays valid, e.g. the admin token, and so does the one of an app",
         "responses": {
           "204": {
             "description": "The token is not needed anymore."
@@ -85,6 +85,44 @@
           },
           "403": {
             "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/session/app": {
+      "post": {
+        "summary": "Starts the session of an app for the same user, which does not expire",
+        "responses": {
+          "200": {
+            "description": "Its token only has the rights of a user, also for an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token belongs to an app itself, or is one without a session, e.g. the admin token.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "503": {
             "description": "The token can not be checked right now."
