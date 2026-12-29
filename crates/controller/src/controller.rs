@@ -16,6 +16,7 @@ use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
 use blcks_module_authentication_email::EmailAuthenticationModule;
 use blcks_module_cluster::{RaftClusterModule, storage};
+use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_node_data::NodeDataModule;
 use blcks_module_openrouter::OpenRouterModule;
 use blcks_module_users::UsersModule;
@@ -36,6 +37,8 @@ pub(crate) struct ControllerOptions {
     pub(crate) ui: bool,
     /// Only used with an API.
     pub(crate) email_login: Option<EmailAuthenticationModule>,
+    /// Whether this node has the grocery lists, which are not replicated.
+    pub(crate) grocery: bool,
     /// Accepts credentials that everybody knows. Never possible in a release build.
     pub(crate) dummy_user: bool,
 }
@@ -79,6 +82,7 @@ impl Controller {
             api,
             ui,
             email_login,
+            grocery,
             dummy_user,
         } = options.ok_or("it was already started")?;
         let ClusterOptions {
@@ -110,6 +114,11 @@ impl Controller {
         if needs_cluster && !storage.has_joined().await? {
             return Err(NoCluster.into());
         }
+        // Before the node can be reached, so that it does not start without its lists.
+        let grocery = grocery
+            .then(|| GroceryStorage::open(&directory, std::slice::from_ref(&storage_key)))
+            .transpose()
+            .map_err(|error| format!("could not open the grocery lists: {error}"))?;
         let object_data = FilesystemObjectStorage::open(&directory.object_data(), &storage_key)
             .map_err(|error| format!("could not open the storage of local objects: {error}"))?;
 
@@ -153,6 +162,12 @@ impl Controller {
         registry.start(openrouter, self.stopped()).await?;
         let users = UsersModule::new(&cluster);
         let users = registry.start(users, self.stopped()).await?;
+        if let Some(storage) = grocery {
+            let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
+            let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
+            let grocery = GroceryModule::new(storage, settings);
+            registry.start(grocery, self.stopped()).await?;
+        }
         // After the users, who can log in.
         let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
         let mut api_listener = None;
@@ -275,6 +290,7 @@ mod tests {
             api: None,
             ui: false,
             email_login: None,
+            grocery: false,
             dummy_user: false,
         }
     }
@@ -317,6 +333,7 @@ mod tests {
         options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
         options.dummy_user = true;
         options.email_login = Some(email_login());
+        options.grocery = true;
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let health = controller.registry.lock().await.health();
@@ -324,6 +341,7 @@ mod tests {
             "admin-token",
             "cluster",
             "email",
+            "grocery",
             "node-data",
             "openrouter",
             "users",
@@ -354,6 +372,7 @@ mod tests {
         let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
         options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
         options.email_login = Some(email_login());
+        options.grocery = true;
         let controller = Controller::new(options);
         controller.start().await.unwrap();
         let current = controller.openapi.get().unwrap();

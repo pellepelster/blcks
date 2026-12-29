@@ -32,6 +32,10 @@ pub(crate) struct Config {
     #[serde(default)]
     pub(crate) ui: bool,
     pub(crate) email_login: Option<EmailLogin>,
+    /// Whether this node has the grocery lists. They are not replicated, so only one node should have
+    /// them.
+    #[serde(default)]
+    pub(crate) grocery: bool,
 }
 
 /// Who can log in with a code that is sent by email, and how to send it.
@@ -205,6 +209,7 @@ mod tests {
             cluster_peers: [node2:8080, node3:8080]
             api: 127.0.0.1:9090
             ui: true
+            grocery: true
             email_login:
               addresses: [admin@example.org]
               smtp:
@@ -226,7 +231,7 @@ mod tests {
         assert_eq!(config.cluster_advertise_address.unwrap(), "node1:8080");
         assert_eq!(config.cluster_peers, ["node2:8080", "node3:8080"]);
         assert_eq!(config.api.unwrap(), "127.0.0.1:9090");
-        assert!(config.ui);
+        assert!(config.ui && config.grocery);
         let email = config.email_login.unwrap();
         assert_eq!(email.addresses, ["admin@example.org"]);
         assert_eq!(email.smtp.host, "mail.example.org");

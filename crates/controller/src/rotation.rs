@@ -3,10 +3,12 @@
 //! Only the data keys are encrypted again (DATA-2). This can be interrupted at any time, and is
 //! continued by starting it again with the same secrets.
 
+use blcks_core::storage::run_blocking;
 use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::rotation_marker;
 use blcks_module::{BoxError, ControllerDataDirectory, Progress};
 use blcks_module_cluster::storage;
+use blcks_module_grocery::GroceryStorage;
 use blcks_object_data::{FilesystemObjectStorage, ObjectStorage, RotationError, RotationReport};
 use blcks_raft::Storage;
 
@@ -49,6 +51,10 @@ pub(crate) async fn rotate_secret(
     } else {
         None
     };
+    // Also if this node does not have the lists anymore, because it can get them back.
+    let grocery = GroceryStorage::exists(directory)?
+        .then(|| GroceryStorage::open(directory, &keys))
+        .transpose()?;
 
     rotation_marker::create(&directory.rotation_marker())?;
 
@@ -58,6 +64,10 @@ pub(crate) async fn rotate_secret(
     };
     if let Err(RotationError::Interrupted(error)) = result {
         return Err(RotationError::Interrupted(error).into());
+    }
+    let keys = [new.clone(), old.clone()];
+    if let Some(grocery) = grocery {
+        run_blocking(move || Ok(grocery.change_storage_key(&keys)?)).await?;
     }
     (storage.change_storage_key(&[new.clone(), old.clone()])).await?;
 
@@ -118,6 +128,7 @@ mod tests {
             let key = index.to_string().parse().unwrap();
             objects.put_object(&key, &b"value"[..]).await.unwrap();
         }
+        GroceryStorage::open(&ControllerDataDirectory::new(directory.path()), &[old()]).unwrap();
     }
 
     async fn assert_uses_only(directory: &TempDir, key: &StorageKey, not: &StorageKey) {
@@ -127,7 +138,10 @@ mod tests {
                 .await
                 .is_err()
         );
-        let storage = storage::open(&ControllerDataDirectory::new(directory.path()), key).unwrap();
+        let data = ControllerDataDirectory::new(directory.path());
+        assert!(GroceryStorage::open(&data, std::slice::from_ref(not)).is_err());
+        GroceryStorage::open(&data, std::slice::from_ref(key)).unwrap();
+        let storage = storage::open(&data, key).unwrap();
         assert_eq!(storage.cluster_id().await.unwrap(), Some(CLUSTER_ID));
         let objects = open_objects(directory, std::slice::from_ref(key))
             .await

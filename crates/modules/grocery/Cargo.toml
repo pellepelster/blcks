@@ -1,0 +1,31 @@
+[package]
+name = "blcks-module-grocery"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+blcks-core.workspace = true
+blcks-database-sqlite.workspace = true
+blcks-encryption.workspace = true
+blcks-module.workspace = true
+# Tells which characters are emojis
+icu_properties = "2.4.0"
+rusqlite.workspace = true
+schemars.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+# Formats the times
+time = { version = "0.3.55", default-features = false, features = ["formatting", "macros", "std"] }
+tokio = { workspace = true, features = ["sync"] }
+unicode-normalization = "0.1.26"
+unicode-segmentation = "1.14.0"
+
+[dev-dependencies]
+blcks-settings.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true
