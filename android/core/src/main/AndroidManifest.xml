@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- what every app needs, merged into its manifest -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the scan of the QR code that connects the app, asked for only when the user scans;
+         a phone without a camera signs in without it -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <!-- the update to the version of the deployment, the apk of its release (AndroidUpdater) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- nothing of the app goes to a backup or a new phone -->
+    <application android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- what the installer of android answers to an update -->
+        <receiver
+            android:name="io.pelle.sak.core.update.UpdateReceiver"
+            android:exported="false" />
+        <!-- the file the camera app writes a photo into (rememberPhotoCapture); ${applicationId} is
+             the app's when the manifests merge -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
+    </application>
+</manifest>

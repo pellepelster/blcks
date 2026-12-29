@@ -1,0 +1,74 @@
+package io.pelle.sak.grocery.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.pelle.sak.api.model.GroceryItemResponse
+import io.pelle.sak.core.R as CoreR
+import io.pelle.sak.core.ui.Busy
+import io.pelle.sak.core.ui.ListsHome
+import io.pelle.sak.core.ui.LocalPhotoCapture
+import io.pelle.sak.core.ui.UndoTime
+import io.pelle.sak.grocery.summary
+import io.pelle.sak.grocery.GroceryModel
+import io.pelle.sak.grocery.ListsScreen
+import io.pelle.sak.grocery.GROCERY_TEXTS
+import io.pelle.sak.grocery.R
+import io.pelle.sak.grocery.UNDO_MS
+import io.pelle.sak.grocery.amountText
+
+// No items to buy, 1 item to buy, 3 items to buy
+@Composable
+private fun toBuy(items: Int) =
+    if (items == 0) stringResource(R.string.grocery_lists_to_buy_none) else pluralStringResource(R.plurals.grocery_to_buy, items, items)
+
+@Composable
+fun GroceryApp(model: GroceryModel) {
+    val screen by model.screen.collectAsStateWithLifecycle()
+    // longer when the accessibility settings of the phone ask for more time
+    UndoTime(UNDO_MS) { model.undoMs = it }
+    CompositionLocalProvider(LocalPhotoCapture provides rememberGroceryPhotos(model)) {
+        when (val current = screen) {
+            is ListsScreen -> GroceryScreen(current, model)
+            else -> Busy()
+        }
+    }
+}
+
+// the home with all lists, or the list open, or the settings or the category of an item over them
+@Composable
+private fun GroceryScreen(
+    screen: ListsScreen,
+    model: GroceryModel,
+) {
+    val open = screen.open
+    val settings = screen.settings
+    val choosing = screen.choosing
+    when {
+        settings != null -> ListSettingsScreen(settings, fromList = open != null, model)
+        open == null -> ListsHome(screen, screen.lists.map { it.summary() }, screen.loading, screen.error, GROCERY_TEXTS, model) { toBuy(it) }
+        choosing != null -> CategoryScreen(screen, choosing, model)
+        else -> ListScreen(screen, open, model)
+    }
+}
+
+// 1.5 l, 2; no trailing zeros
+internal fun quantity(item: GroceryItemResponse): String? = quantity(item.amount, item.unit)
+
+internal fun quantity(
+    amount: Double?,
+    unit: String?,
+): String? =
+    amount?.let { listOfNotNull(amountText(it), unit).joinToString(" ") }

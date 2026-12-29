@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the texts of the app in en, generated from i18n/texts.yml by sak-i18n (mise run i18n:generate), do not edit -->
+<resources>
+    <string name="grocery_only_owner_shares">Only the owner of a list can rename, share or unshare it.</string>
+    <string name="grocery_lists_to_buy_none">No items to buy</string>
+    <string name="grocery_photo_attach">Attach photo</string>
+    <string name="grocery_photo_replace">Replace photo</string>
+    <string name="grocery_photo_remove">Remove photo</string>
+    <string name="grocery_photo_of">Photo of %1$s</string>
+    <string name="grocery_photo_not_attached">The photo could not be attached.</string>
+    <string name="grocery_photo_not_removed">The photo could not be removed.</string>
+    <string name="grocery_list_item">Item</string>
+    <string name="grocery_list_no_category">No category</string>
+    <string name="grocery_list_not_added">The item could not be added.</string>
+    <string name="grocery_list_not_checked">The item could not be checked.</string>
+    <string name="grocery_list_items_not_loaded">The items could not be loaded.</string>
+    <string name="grocery_list_category">Category</string>
+    <string name="grocery_list_not_deleted">The item could not be deleted.</string>
+    <string name="grocery_list_show_bought">Show bought items</string>
+    <string name="grocery_list_not_renamed">The item could not be renamed.</string>
+    <string name="grocery_list_rename">Rename</string>
+    <string name="grocery_quantity_label">Quantity</string>
+    <string name="grocery_quantity_of">Quantity of %1$s</string>
+    <string name="grocery_quantity_amount">Amount</string>
+    <string name="grocery_quantity_unit">Unit</string>
+    <string name="grocery_quantity_no_unit">No unit</string>
+    <string name="grocery_quantity_invalid">Type a positive number with at most 3 decimal places.</string>
+    <string name="grocery_quantity_not_saved">The quantity could not be saved.</string>
+    <string name="grocery_quantity_editing">Change the quantity in its row.</string>
+    <string name="grocery_quantity_units_g">g</string>
+    <string name="grocery_quantity_units_kg">kg</string>
+    <string name="grocery_quantity_units_ml">ml</string>
+    <string name="grocery_quantity_units_l">l</string>
+    <string name="grocery_quantity_units_tbsp">tbsp</string>
+    <string name="grocery_quantity_units_tsp">tsp</string>
+    <string name="grocery_quantity_units_pinch">pinch</string>
+    <string name="grocery_quantity_units_pack">pack</string>
+    <string name="grocery_quantity_units_can">can</string>
+    <string name="grocery_quantity_units_bunch">bunch</string>
+    <string name="grocery_quantity_units_piece">piece</string>
+    <string name="grocery_discover_label">Add items from a photo, recognized by AI at OpenRouter</string>
+    <string name="grocery_discover_reading">Recognizing the photo…</string>
+    <string name="grocery_discover_title">Items in the photo</string>
+    <string name="grocery_discover_hint">Correct the items and leave out the ones not to buy.</string>
+    <string name="grocery_discover_none">No items were found in the photo.</string>
+    <string name="grocery_discover_include">Add %1$s</string>
+    <string name="grocery_discover_name_of">Name of item %1$s</string>
+    <string name="grocery_discover_add">Add to the list</string>
+    <string name="grocery_discover_not_all_added">Not all items could be added.</string>
+    <string name="grocery_categories_title">Categories</string>
+    <string name="grocery_categories_none">The list has no categories yet.</string>
+    <string name="grocery_categories_new">New category</string>
+    <string name="grocery_categories_add">Add category</string>
+    <string name="grocery_categories_not_loaded">The categories could not be loaded.</string>
+    <string name="grocery_categories_not_saved">The category could not be saved.</string>
+    <string name="grocery_categories_not_deleted">The category could not be deleted.</string>
+    <string name="grocery_categories_move_up">Move up</string>
+    <string name="grocery_categories_move_down">Move down</string>
+    <string name="grocery_app_name" translatable="false">SAK Grocery List</string>
+    <string name="grocery_item_name_invalid">An item name must have 1 to 128 characters.</string>
+    <string name="grocery_nothing_to_buy">Nothing to buy.</string>
+    <string name="grocery_bought">%1$s bought</string>
+    <string name="grocery_category_of">Category of %1$s</string>
+    <string name="grocery_category_icon">Icon of %1$s</string>
+    <string name="grocery_category_name_invalid">A category name must have 1 to 32 characters.</string>
+    <string name="grocery_category_not_set">The category of the item could not be changed.</string>
+    <string name="grocery_suggestions">Suggestions</string>
+    <string name="grocery_category_drag">Drag to move %1$s</string>
+    <string name="grocery_categories_retry">Load again</string>
+    <plurals name="grocery_to_buy">
+        <item quantity="one">%1$d item to buy</item>
+        <item quantity="other">%1$d items to buy</item>
+    </plurals>
+</resources>

@@ -2,6 +2,8 @@
 rust = { version = "1.100.1", components = "rustfmt,clippy" }
 uv = "0.14.0"
 node = "22.22.3"
+# Builds the Android apps
+java = "temurin-25.0.5.1+2.0.LTS"
 
 [tasks.build]
 description = "Build the project"
@@ -23,7 +25,7 @@ if pgrep --full "^target/(debug|release)/blcks( |$)" >/dev/null; then
     echo "a local node is still running, stop it first" >&2
     exit 1
 fi
-rm -rf target console/node_modules console/dist console/.angular console/out-tsc tests/e2e/.venv tests/e2e/.pytest_cache blcks-data
+rm -rf target android/build android/*/build android/.gradle android/.kotlin console/node_modules console/dist console/.angular console/out-tsc tests/e2e/.venv tests/e2e/.pytest_cache blcks-data
 find tests/e2e -type d -name __pycache__ -prune -exec rm -rf {} +
 """
 
@@ -150,3 +152,46 @@ description = "Check the formatting of the web app"
 depends = ["ui:install"]
 dir = "console"
 run = "npm run format:check"
+
+[tasks."android:sdk"]
+description = "Install the Android SDK and accept its licenses"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
+sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+if [ ! -x "$sdkmanager" ]; then
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL -o "$tmp/tools.zip" https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip
+    echo "e025545c62a8e64c7559119566a569fb1dec5f60  $tmp/tools.zip" | sha1sum -c --quiet
+    unzip -q "$tmp/tools.zip" -d "$tmp"
+    mkdir -p "$sdk/cmdline-tools"
+    mv "$tmp/cmdline-tools" "$sdk/cmdline-tools/latest"
+fi
+yes | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null || true
+"$sdkmanager" --sdk_root="$sdk" platform-tools "platforms;android-37.2" "build-tools;36.0.0"
+"""
+
+[tasks."android:test"]
+description = "Run the tests of the Android apps"
+dir = "android"
+run = 'ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew testGithubDebugUnitTest'
+
+[tasks."android:build"]
+description = "Build the release APKs of the Android apps, without a signature"
+dir = "android"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+./gradlew assembleGithubRelease
+mkdir -p build
+for app in $(sed -e 's/#.*//' apps.txt); do
+    apk="blcks-$app-unsigned.apk"
+    cp "$app/build/outputs/apk/github/release/$app-github-release-unsigned.apk" "build/$apk"
+    (cd build && sha256sum "$apk" >"$apk.sha256")
+done
+"""
