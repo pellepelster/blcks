@@ -158,6 +158,50 @@
    }
   }
  },
+ "/v1/grocery/files/{id}": {
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {},
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
  "/v1/grocery/files/{id}/discover/items": {
   "post": {
    "parameters": [
@@ -319,6 +363,78 @@
      }
     },
     "502": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/files/{id}/thumbnail": {
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {},
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "503": {
      "application/json": {
       "properties": {
        "errors": {

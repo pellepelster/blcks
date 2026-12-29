@@ -1,6 +1,8 @@
 //! Reads and changes the lists in the database. Each function checks who sees and changes what (LIST-2),
 //! so that nothing else has to.
 
+use std::collections::HashSet;
+
 use blcks_database_sqlite::{Migration, migration};
 use blcks_module::BoxError;
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
@@ -14,7 +16,10 @@ use crate::texts::{self, Language, Text};
 use crate::values::{CategoryValues, CheckedItem, ListValues, MAX_CATEGORIES, name_key};
 use crate::{GroceryError, Page, PageRequest};
 
-pub(crate) const MIGRATIONS: &[Migration] = &[migration!("V1__create_lists")];
+pub(crate) const MIGRATIONS: &[Migration] = &[
+    migration!("V1__create_lists"),
+    migration!("V2__create_photos"),
+];
 
 /// The lists that a user sees (LIST-2). The user always is the first parameter.
 const VISIBLE: &str = "deleted_at IS NULL AND (owner = ?1 OR shared = 1)";
@@ -23,7 +28,7 @@ const ON_VISIBLE: &str = "deleted_at IS NULL AND list_id IN \
                           (SELECT id FROM lists WHERE deleted_at IS NULL AND (owner = ?1 OR shared = 1))";
 /// In the order of `Item::read`.
 const ITEM: &str =
-    "id, list_id, name, amount, unit, category_id, checked_at, created_at, updated_at";
+    "id, list_id, name, amount, unit, category_id, checked_at, created_at, updated_at, photo_id";
 
 /// Milliseconds since 1970, sent as text, e.g. `2026-10-29T08:00:00.000Z`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema)]
@@ -95,6 +100,28 @@ pub struct Item {
     /// When it was bought, missing while it is to buy.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<Time>,
+    /// Missing if it has none (GROCERY-4).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo_id: Option<i64>,
+}
+
+/// A photo that a user uploaded.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Photo {
+    pub id: i64,
+    pub content_type: String,
+    /// In bytes.
+    pub size: i64,
+    pub created_at: Time,
+}
+
+/// Where the content of a photo is.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct StoredPhoto {
+    /// The name in the object storage.
+    pub(crate) object: String,
+    pub(crate) content_type: String,
+    pub(crate) size: i64,
 }
 
 /// A name that was on the list before, with the values of the latest item (GROCERY-3).
@@ -109,6 +136,9 @@ pub struct Suggestion {
     pub unit: Option<String>,
     /// A category of the list, null for none.
     pub category_id: Option<i64>,
+    /// Missing if the item has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo_id: Option<i64>,
 }
 
 impl List {
@@ -158,6 +188,7 @@ impl Item {
             checked_at: row.get(6)?,
             created_at: row.get(7)?,
             updated_at: row.get(8)?,
+            photo_id: row.get(9)?,
         })
     }
 }
@@ -355,18 +386,29 @@ pub(crate) fn insert_item(
     }
     check_category(connection, list, values.category_id)?;
     let key = name_key(&values.name);
-    let latest = "SELECT category_id FROM items
+    let latest = "SELECT category_id, photo_id FROM items
                   WHERE list_id = ?1 AND name_key = ?2 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1";
-    let latest = (connection.query_row(latest, (list, &key), |row| row.get(0))).optional()?;
-    // The items of a deleted category have none, so this one exists.
-    let category: Option<i64> = values.category_id.or(latest.flatten());
+    let latest = connection.query_row(latest, (list, &key), |row| Ok((row.get(0)?, row.get(1)?)));
+    // Neither of them was deleted, because the item would not have it anymore.
+    let (category, photo): (Option<i64>, Option<i64>) = latest.optional()?.unwrap_or_default();
+    let category = values.category_id.or(category);
     let insert =
-        "INSERT INTO items (list_id, owner, name, name_key, amount, unit, category_id, created_at)
-                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
+        "INSERT INTO items (list_id, owner, name, name_key, amount, unit, category_id, photo_id, created_at)
+                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)";
     let (amount, unit) = (values.amount, &values.unit);
     connection.execute(
         insert,
-        (list, user, &values.name, &key, amount, unit, category, now),
+        (
+            list,
+            user,
+            &values.name,
+            &key,
+            amount,
+            unit,
+            category,
+            photo,
+            now,
+        ),
     )?;
     item(connection, user, connection.last_insert_rowid())
 }
@@ -465,7 +507,7 @@ pub(crate) fn suggestions(
     let total = format!("{SUGGESTED} SELECT count(*) FROM named WHERE number = 1");
     let total = connection.query_row(&total, (list, &text), |row| row.get(0))?;
     let mut select = connection.prepare_cached(&format!(
-        "{SUGGESTED} SELECT id, name, amount, unit, category_id FROM named WHERE number = 1
+        "{SUGGESTED} SELECT id, name, amount, unit, category_id, photo_id FROM named WHERE number = 1
          ORDER BY times DESC, created_at DESC, id LIMIT ?3 OFFSET ?4"
     ))?;
     let read = |row: &Row| {
@@ -475,10 +517,122 @@ pub(crate) fn suggestions(
             amount: amount(row, 2)?,
             unit: row.get(3)?,
             category_id: row.get(4)?,
+            photo_id: row.get(5)?,
         })
     };
     let suggestions = select.query_map((list, &text, page.limit, page.offset), read)?;
     Ok(page.of(suggestions.collect::<Result<_, _>>()?, total))
+}
+
+pub(crate) fn count_photos(connection: &Connection) -> Result<u64, BoxError> {
+    let count: i64 = connection.query_row("SELECT count(*) FROM photos", [], |row| row.get(0))?;
+    Ok(count.unsigned_abs())
+}
+
+pub(crate) fn insert_photo(
+    connection: &Connection,
+    user: &str,
+    photo: &StoredPhoto,
+    now: i64,
+) -> Result<Photo, BoxError> {
+    let StoredPhoto {
+        object,
+        content_type,
+        size,
+    } = photo;
+    let insert = "INSERT INTO photos (object, owner, content_type, size, created_at, unused_since)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?5)";
+    connection.execute(insert, (object, user, content_type, size, now))?;
+    Ok(Photo {
+        id: connection.last_insert_rowid(),
+        content_type: content_type.clone(),
+        size: *size,
+        created_at: Time(now),
+    })
+}
+
+fn read_photo(row: &Row) -> rusqlite::Result<StoredPhoto> {
+    Ok(StoredPhoto {
+        object: row.get(0)?,
+        content_type: row.get(1)?,
+        size: row.get(2)?,
+    })
+}
+
+/// Only one that the user uploaded, also if no item has it.
+pub(crate) fn own_photo(
+    connection: &Connection,
+    user: &str,
+    id: i64,
+) -> Result<StoredPhoto, BoxError> {
+    let select = "SELECT object, content_type, size FROM photos WHERE owner = ?1 AND id = ?2";
+    let mut select = connection.prepare_cached(select)?;
+    found(select.query_row((user, id), read_photo).optional()?)
+}
+
+/// The photo of an item that the user sees (GROCERY-4).
+pub(crate) fn item_photo(
+    connection: &Connection,
+    user: &str,
+    item: i64,
+    id: i64,
+) -> Result<StoredPhoto, BoxError> {
+    let select = format!(
+        "SELECT object, content_type, size FROM photos
+         WHERE id = (SELECT photo_id FROM items WHERE {ON_VISIBLE} AND id = ?2) AND id = ?3"
+    );
+    let mut select = connection.prepare_cached(&select)?;
+    found(select.query_row((user, item, id), read_photo).optional()?)
+}
+
+/// `None` removes the photo of the item. A photo can only be used by who uploaded it, because its ID is
+/// easy to guess.
+pub(crate) fn set_photo(
+    connection: &Connection,
+    user: &str,
+    id: i64,
+    photo: Option<i64>,
+    now: i64,
+) -> Result<Item, BoxError> {
+    item(connection, user, id)?;
+    if let Some(photo) = photo {
+        match own_photo(connection, user, photo) {
+            Err(error) if is_not_found(&error) => {
+                return Err(GroceryError::Unknown(&texts::NOT_A_PHOTO).into());
+            }
+            found => found?,
+        };
+    }
+    let update = "UPDATE items SET photo_id = ?2,
+                      updated_at = CASE WHEN photo_id IS NOT ?2 THEN ?3 ELSE updated_at END
+                  WHERE id = ?1";
+    connection.execute(update, (id, photo, now))?;
+    item(connection, user, id)
+}
+
+/// Deletes the photos that no item had for this time (GROCERY-7). Returns their objects.
+pub(crate) fn delete_unused_photos(
+    connection: &Connection,
+    keep_for: i64,
+    now: i64,
+) -> Result<Vec<String>, BoxError> {
+    // This only runs from time to time, so a photo can be a bit older than that.
+    const UPDATE: &str = "
+        UPDATE photos SET unused_since = CASE
+            WHEN id IN (SELECT photo_id FROM items WHERE photo_id IS NOT NULL AND deleted_at IS NULL)
+            THEN NULL ELSE coalesce(unused_since, ?1) END";
+    connection.execute(UPDATE, [now])?;
+    let delete = "DELETE FROM photos WHERE unused_since <= ?1 RETURNING object";
+    let mut delete = connection.prepare(delete)?;
+    let objects = delete.query_map([now - keep_for], |row| row.get(0))?;
+    Ok(objects.collect::<Result<_, _>>()?)
+}
+
+/// The objects of all photos.
+pub(crate) fn photo_objects(connection: &Connection) -> Result<HashSet<String>, BoxError> {
+    let mut select = connection.prepare("SELECT object FROM photos")?;
+    let objects = select.query_map([], |row| row.get(0))?;
+    Ok(objects.collect::<Result<_, _>>()?)
 }
 
 /// Deletes all bought items with the name of this one (GROCERY-3).

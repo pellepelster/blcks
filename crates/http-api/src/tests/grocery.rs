@@ -159,12 +159,16 @@ impl Changes {
     }
 
     async fn next_change(&mut self) -> Option<String> {
-        loop {
-            let next = self.next().await?;
-            if next != ": keep-alive\n\n" {
-                return Some(next);
+        let next_change = async {
+            loop {
+                let next = self.next().await?;
+                if next != ": keep-alive\n\n" {
+                    return Some(next);
+                }
             }
-        }
+        };
+        let next = timeout(Duration::from_secs(10), next_change).await;
+        next.expect("only keep-alives were sent")
     }
 }
 
@@ -339,6 +343,7 @@ async fn list_2_private_lists_of_others_do_not_exist() {
         ("lists/{id}/categories/{categoryId}", json!({ "name": "A" })),
         ("items/{id}", json!({ "name": "A" })),
         ("items/{id}/category", json!({ "categoryId": null })),
+        ("items/{id}/photo", json!({ "fileId": 1 })),
     ];
     let mut checked = 0;
     for (method, template) in test.grocery_endpoints() {
@@ -353,7 +358,7 @@ async fn list_2_private_lists_of_others_do_not_exist() {
         };
         let path = template.replace("{id}", &id.to_string());
         let path = path.replace("{categoryId}", &category.to_string());
-        let path = path.replace("{suggestionId}", "1");
+        let path = path.replace("{suggestionId}", "1").replace("{fileId}", "1");
         let body = bodies.iter().find(|(path, _)| *path == template);
         let body = body.map_or(Value::Null, |(_, body)| body.clone());
         // Also the administrator does not see them.
@@ -363,7 +368,7 @@ async fn list_2_private_lists_of_others_do_not_exist() {
         }
         checked += 1;
     }
-    assert!(checked == 16, "{checked}");
+    assert!(checked == 21, "{checked}");
     let (status, unknown) = test.json(BEN, Method::POST, "items", new).await;
     assert_eq!(
         (status, &unknown["errors"][0]["code"]),
@@ -489,6 +494,100 @@ async fn errors_have_the_same_codes_as_before_and_the_language_of_the_request() 
     assert_eq!(json_of(response).await.0, 415);
 }
 
+/// The smallest image that is accepted.
+const PIXEL: &[u8] =
+    b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xFF\xFF\xFF\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0;";
+
+#[tokio::test]
+async fn grocery_4_photos_can_be_uploaded_and_seen() {
+    let test = Test::new().await;
+    let upload = async |content: &[u8]| {
+        json_of(
+            test.send(ANNA, Method::POST, "files", content.to_vec())
+                .await,
+        )
+        .await
+    };
+    let (status, photo) = upload(PIXEL).await;
+    assert_eq!(status, 201, "{photo}");
+    assert_eq!(
+        (&photo["contentType"], &photo["size"]),
+        (&json!("image/gif"), &json!(PIXEL.len()))
+    );
+    let id = &photo["id"];
+    assert_eq!(photo["url"], format!("/v1/grocery/files/{id}"));
+    assert_eq!(
+        photo["thumbnailUrl"],
+        format!("/v1/grocery/files/{id}/thumbnail")
+    );
+
+    let list = test.add_list(ANNA, "Food", true).await;
+    let new = json!({ "listId": list, "name": "Milk" });
+    let (_, item) = test.json(ANNA, Method::POST, "items", new).await;
+    let of_item = format!("items/{}/photo", item["id"]);
+    let set = async |token| {
+        test.json(token, Method::PUT, &of_item, json!({ "fileId": id }))
+            .await
+    };
+    let (status, error) = set(BEN).await;
+    assert_eq!(
+        (status, &error["errors"][0]["code"]),
+        (422, &json!("grocery.not_a_photo"))
+    );
+    let (status, item) = set(ANNA).await;
+    assert_eq!((status, &item["photoId"]), (200, id));
+
+    let own = format!("files/{id}");
+    let (thumbnail, photo) = (format!("{own}/thumbnail"), format!("{of_item}/{id}"));
+    let (large, small) = (format!("{photo}?size=2000"), format!("{photo}?size=1"));
+    for (token, path, content_type) in [
+        (ANNA, &own, "image/gif"),
+        (ANNA, &thumbnail, "image/jpeg"),
+        (BEN, &photo, "image/gif"),
+        (BEN, &large, "image/gif"),
+        (BEN, &small, "image/jpeg"),
+    ] {
+        let response = test.send(token, Method::GET, path, "").await;
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        let headers = response.headers().clone();
+        assert_eq!(headers[header::CONTENT_TYPE], content_type, "{path}");
+        assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        let caching = "private, max-age=31536000, immutable";
+        assert_eq!(headers[header::CACHE_CONTROL], caching);
+        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(headers[header::CONTENT_LENGTH], content.len().to_string());
+        assert_eq!(content == PIXEL, content_type == "image/gif", "{path}");
+    }
+    for path in [&own, &thumbnail] {
+        assert_eq!(test.get(BEN, path).await, not_found());
+        assert_eq!(test.get(TOKEN, path).await, not_found());
+    }
+    for size in ["0", "-1", "a", ""] {
+        let (status, error) = test.get(ANNA, &format!("{photo}?size={size}")).await;
+        let code = &error["errors"][0]["code"];
+        assert_eq!(
+            (status, code),
+            (400, &json!("backend.api.malformed_request"))
+        );
+    }
+    let removed = test.json(BEN, Method::DELETE, &of_item, Value::Null).await;
+    assert_eq!(removed, (204, Value::Null));
+    assert_eq!(test.get(BEN, &photo).await, not_found());
+
+    let max = 10 * 1024 * 1024;
+    for (content, status, code) in [
+        (b"text".to_vec(), 400, "unsupported_type"),
+        ([PIXEL, &vec![0; max]].concat(), 413, "too_large"),
+    ] {
+        let (found, error) = upload(&content).await;
+        let code = format!("backend.files.{code}");
+        assert_eq!((found, &error["errors"][0]["code"]), (status, &json!(code)));
+    }
+    // Larger than what other requests can have.
+    let (status, _) = upload(&[PIXEL, &vec![0; max - PIXEL.len()]].concat()).await;
+    assert_eq!(status, 201);
+}
+
 #[tokio::test]
 async fn list_3_changes_are_sent_to_those_who_see_the_list() {
     let test = Test::new().await;
@@ -538,11 +637,9 @@ async fn module_9_changes_end_with_the_session() {
 #[tokio::test]
 async fn the_api_is_the_same_as_the_old_one() {
     /// Not available yet.
-    const MISSING: [&str; 4] = [
+    const MISSING: [&str; 2] = [
         "/v1/grocery/features",
-        "/v1/grocery/files",
         "/v1/grocery/files/{id}/discover/items",
-        "/v1/grocery/items/{id}/photo",
     ];
     let old: Value = serde_json::from_str(include_str!("old_grocery_api.json")).unwrap();
     let test = Test::new().await;
@@ -585,7 +682,7 @@ async fn the_api_is_the_same_as_the_old_one() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 20);
+    assert_eq!(compared, 26);
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -642,16 +739,16 @@ fn compare(old: &Value, new: &Value, components: &Value, side: Side, place: &str
             .keys()
             .cloned()
             .collect();
-        names.retain(|name| name != "photoId");
+        if place.contains("suggestions") {
+            // New, because the photo belongs to a suggestion (GROCERY-3).
+            names.retain(|name| name != "photoId");
+        }
         names.sort();
         names
     };
     assert_eq!(names(old), names(&new), "{place}");
     for (name, schema) in properties {
-        // Not available yet.
-        if name != "photoId" {
-            let place = format!("{place}.{name}");
-            compare(schema, &new["properties"][name], components, side, &place);
-        }
+        let place = format!("{place}.{name}");
+        compare(schema, &new["properties"][name], components, side, &place);
     }
 }

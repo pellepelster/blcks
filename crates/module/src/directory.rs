@@ -27,9 +27,10 @@ impl ControllerDataDirectory {
             .join(id.as_str())
     }
 
-    /// Contains everything that the object storage of the node stores.
-    pub fn object_data(&self) -> PathBuf {
-        self.0.join("modules").join("node-object-data")
+    /// Contains an object storage of a module. The name is like the one of a database.
+    pub fn objects(&self, module_type: ModuleType, id: ModuleId, name: &str) -> PathBuf {
+        check_id(name);
+        self.module(module_type, id).join(name)
     }
 
     /// The name has the same form as the ID of a module. Panics if it has not, because it could lead to
@@ -62,8 +63,8 @@ mod tests {
             Path::new("/data/modules/a/default")
         );
         assert_eq!(
-            directory.object_data(),
-            Path::new("/data/modules/node-object-data")
+            directory.objects(MODULE, ModuleId::DEFAULT, "b"),
+            Path::new("/data/modules/a/default/b")
         );
         assert_eq!(
             directory.database(MODULE, ModuleId::new("c"), "b"),
@@ -76,10 +77,10 @@ mod tests {
     fn allows_only_plain_names() {
         let directory = ControllerDataDirectory::new("/data");
         for name in ["", ".", "..", "../b", "/b", "b/c", "b.db"] {
-            assert!(
-                catch_unwind(|| directory.database(MODULE, ModuleId::DEFAULT, name)).is_err(),
-                "{name}"
-            );
+            let database = || directory.database(MODULE, ModuleId::DEFAULT, name);
+            let objects = || directory.objects(MODULE, ModuleId::DEFAULT, name);
+            assert!(catch_unwind(database).is_err(), "{name}");
+            assert!(catch_unwind(objects).is_err(), "{name}");
         }
     }
 }

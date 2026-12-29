@@ -78,6 +78,24 @@ texts! {
     NOT_FOUND = "backend.api.not_found",
         "This does not exist, or you cannot see it.",
         "Das gibt es nicht, oder du kannst es nicht sehen.";
+    UNAVAILABLE = "backend.api.unavailable",
+        "This is not available right now, please try again later.",
+        "Das ist gerade nicht verfügbar, bitte versuche es später erneut.";
+    TOO_LARGE_PHOTO = "backend.files.too_large",
+        "A photo must have at most 10 MB.",
+        "Ein Foto darf höchstens 10 MB groß sein.";
+    NO_ROOM = "backend.files.no_room",
+        "There is no room for more photos.",
+        "Es ist kein Platz für weitere Fotos.";
+    UNSUPPORTED_TYPE = "backend.files.unsupported_type",
+        "Only images (JPEG, PNG, GIF, WebP) can be stored.",
+        "Gespeichert werden nur Bilder (JPEG, PNG, GIF, WebP).";
+    IMAGE_TOO_LARGE = "backend.files.image_too_large",
+        "An image must have at most 2048 pixels on its longer side.",
+        "Die längere Seite eines Bildes darf höchstens 2048 Pixel haben.";
+    NOT_A_PHOTO = "grocery.not_a_photo",
+        "There is no such photo, or you cannot see it.",
+        "Dieses Foto gibt es nicht, oder du kannst es nicht sehen.";
     INVALID_ICON = "grocery.invalid_icon",
         "An icon must be one emoji.",
         "Ein Icon muss ein Emoji sein.";
@@ -197,6 +215,11 @@ mod tests {
             (&INVALID_AMOUNT, values::MAX_AMOUNT as f64 / 1000.0),
             (&TOO_MANY_CATEGORIES, values::MAX_CATEGORIES as f64),
             (&INVALID_LIMIT, crate::MAX_LIMIT as f64),
+            (
+                &TOO_LARGE_PHOTO,
+                (crate::MAX_PHOTO_SIZE / 1024 / 1024) as f64,
+            ),
+            (&IMAGE_TOO_LARGE, crate::images::MAX_IMAGE_SIZE as f64),
         ] {
             for language in [Language::English, Language::German] {
                 let text = text.in_language(language);

@@ -8,18 +8,23 @@ async-trait.workspace = true
 blcks-core.workspace = true
 blcks-database-sqlite.workspace = true
 blcks-encryption.workspace = true
+blcks-file-data.workspace = true
 blcks-module.workspace = true
+blcks-object-data.workspace = true
 # Tells which characters are emojis
 icu_properties = "2.4.0"
+# Reads photos and makes small copies of them
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 rusqlite.workspace = true
 schemars.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 # Formats the times
 time = { version = "0.3.55", default-features = false, features = ["formatting", "macros", "std"] }
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["io-util", "sync", "time"] }
 unicode-normalization = "0.1.26"
 unicode-segmentation = "1.14.0"
+uuid.workspace = true
 
 [dev-dependencies]
 blcks-settings.workspace = true

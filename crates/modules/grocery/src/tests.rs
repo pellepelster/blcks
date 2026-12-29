@@ -1,16 +1,19 @@
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::task::{Context, Waker};
 use std::time::Duration;
 
 use blcks_encryption::Secret;
 use blcks_settings::Settings;
+use image::ImageFormat;
 use tempfile::TempDir;
+use tokio::io::AsyncReadExt;
 use tokio::time::timeout;
 
 use super::*;
+use crate::images::tests::image;
 use crate::texts::{
-    CATEGORY_EXISTS, INVALID_CATEGORY_ORDER, LIST_EXISTS, TOO_MANY_CATEGORIES, UNKNOWN_CATEGORY,
-    UNKNOWN_LIST,
+    CATEGORY_EXISTS, INVALID_CATEGORY_ORDER, LIST_EXISTS, NOT_A_PHOTO, TOO_MANY_CATEGORIES,
+    UNKNOWN_CATEGORY, UNKNOWN_LIST, UNSUPPORTED_TYPE,
 };
 
 const ANNA: &str = "anna@example.org";
@@ -29,6 +32,17 @@ impl SettingsSource for NoSettings {
     }
 }
 
+/// Tells whether the module is on.
+struct Switch(Arc<AtomicBool>);
+
+#[async_trait]
+impl SettingsSource for Switch {
+    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
+        let is_on = self.0.load(Ordering::Relaxed);
+        Ok(is_on.then(Settings::default))
+    }
+}
+
 fn key(secret: &str) -> StorageKey {
     StorageKey::derive(&Secret::new(secret.repeat(2)).unwrap())
 }
@@ -40,23 +54,58 @@ fn storage(directory: &TempDir, keys: &[StorageKey]) -> Result<GroceryStorage, B
 /// One second passes between two changes.
 fn open(directory: &TempDir) -> Arc<GroceryModule> {
     let storage = storage(directory, &[key("0123456789abcdef")]).unwrap();
-    let last = AtomicI64::new(1_793_260_800_000);
+    open_at(storage, Arc::new(AtomicI64::new(1_793_260_800_000)))
+}
+
+fn open_at(storage: GroceryStorage, last: Arc<AtomicI64>) -> Arc<GroceryModule> {
     let clock = Box::new(move || last.fetch_add(1000, Ordering::Relaxed));
     Arc::new(GroceryModule::with_clock(storage, NoSettings, clock))
 }
 
+async fn start(module: &GroceryModule) {
+    let (progress, _steps) = Progress::new();
+    module.pre_start(progress).await.unwrap();
+}
+
 struct Test {
     module: Arc<GroceryModule>,
+    now: Arc<AtomicI64>,
     _directory: TempDir,
 }
 
 impl Test {
     fn new() -> Self {
         let directory = TempDir::new().unwrap();
+        let storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
+        let now = Arc::new(AtomicI64::new(1_793_260_800_000));
         Self {
-            module: open(&directory),
+            module: open_at(storage, now.clone()),
+            now,
             _directory: directory,
         }
+    }
+
+    /// The time passes until the next change.
+    fn pass(&self, milliseconds: i64) {
+        self.now.fetch_add(milliseconds, Ordering::Relaxed);
+    }
+
+    async fn add_photo(&self, user: &str) -> i64 {
+        start(&self.module).await;
+        let content = image(600, 300, ImageFormat::Jpeg);
+        let photo = self.module.add_photo(user, content.as_slice()).await;
+        photo.unwrap().id
+    }
+
+    /// How many photos and copies are stored.
+    async fn objects(&self) -> usize {
+        let objects = self
+            .module
+            .storage
+            .photos
+            .objects
+            .list_objects("", None, 1000);
+        objects.await.unwrap().objects.len()
     }
 
     async fn add_list(&self, user: &str, name: &str, shared: bool) -> i64 {
@@ -488,6 +537,7 @@ async fn grocery_3_suggests_earlier_items_of_the_same_list() {
         amount: Some(2.5),
         unit: Some("l".to_string()),
         category_id: Some(dairy),
+        photo_id: None,
     };
     assert_eq!(found.items, [expected]);
 
@@ -865,12 +915,14 @@ async fn module_4_the_health_tells_no_names() {
     test.add_list(ANNA, "Food", false).await;
     let deleted = test.add_list(BEN, "Other", false).await;
     test.module.delete_list(BEN, deleted).await.unwrap();
+    test.add_photo(ANNA).await;
     let health = test.module.health().await;
     assert_eq!(health.status, HealthStatus::Healthy);
     let expected = Health::new(
         HealthStatus::Healthy,
         GroceryDetails {
             lists: Some(1),
+            photos: Some(1),
             error: None,
         },
     );
@@ -890,33 +942,298 @@ async fn data_2_everything_is_kept_encrypted() {
         .add_list(ANNA, values, Language::English)
         .await
         .unwrap();
+    start(&module).await;
+    let content = image(64, 32, ImageFormat::Png);
+    let photo = module.add_photo(ANNA, content.as_slice()).await.unwrap();
     drop(module);
     let path = directory.path().join("modules/grocery/default");
     let mut names = Vec::new();
-    for file in std::fs::read_dir(path).unwrap() {
-        let path = file.unwrap().path();
-        let content = std::fs::read(&path).unwrap();
-        for text in ["a-name-that-must-not-be-readable", ANNA] {
-            assert!(
-                !content
-                    .windows(text.len())
-                    .any(|part| part == text.as_bytes())
-            );
+    let mut directories = vec![path.clone()];
+    while let Some(directory) = directories.pop() {
+        for file in std::fs::read_dir(directory).unwrap() {
+            let file = file.unwrap().path();
+            if file.is_dir() {
+                directories.push(file);
+                continue;
+            }
+            let stored = std::fs::read(&file).unwrap();
+            for text in [b"a-name-that-must-not-be-readable", ANNA.as_bytes(), b"PNG"] {
+                assert!(
+                    !stored.windows(text.len()).any(|part| part == text),
+                    "{file:?}"
+                );
+            }
+            let name = file.strip_prefix(&path).unwrap().to_str().unwrap();
+            names.push(name.to_string());
         }
-        names.push(path.file_name().unwrap().to_str().unwrap().to_string());
     }
+    names.retain(|name| !name.starts_with("photos/"));
     names.sort();
     assert_eq!(names, ["grocery.db", "grocery.key"]);
 
     let keys = [second.clone(), first.clone()];
     // Again, as if it was interrupted before the rest of a rotation.
-    for _ in 0..2 {
+    for changed in [1, 0] {
         let storage = storage(&directory, &keys).unwrap();
-        storage.change_storage_key(&keys).unwrap();
+        let (progress, _steps) = Progress::new();
+        storage.start(progress.clone()).await.unwrap();
+        let change = storage.change_storage_key(&first, &second, progress);
+        assert_eq!(change.await.unwrap().changed, changed);
     }
     assert!(storage(&directory, &[first]).is_err());
     let module = GroceryModule::new(storage(&directory, &[second]).unwrap(), NoSettings);
     assert_eq!(module.list(ANNA, list.id).await.unwrap(), list);
+    start(&module).await;
+    let stored = module.own_photo(ANNA, photo.id, None).await.unwrap();
+    assert_eq!(bytes(stored).await, content);
+}
+
+async fn bytes(mut photo: PhotoContent) -> Vec<u8> {
+    let mut content = Vec::new();
+    photo.content.read_to_end(&mut content).await.unwrap();
+    assert_eq!(content.len() as u64, photo.size);
+    content
+}
+
+#[tokio::test]
+async fn grocery_4_a_photo_is_checked_and_belongs_to_its_user() {
+    let test = Test::new();
+    let photo = test.add_photo(ANNA).await;
+    let module = &test.module;
+    let content = image(600, 300, ImageFormat::Jpeg);
+    let stored = module.own_photo(ANNA, photo, None).await.unwrap();
+    assert_eq!(stored.content_type, "image/jpeg");
+    assert_eq!(bytes(stored).await, content);
+    // The smallest copy that is large enough.
+    for (size, width) in [
+        (1, 128),
+        (128, 128),
+        (129, 256),
+        (480, 480),
+        (481, 600),
+        (1025, 600),
+    ] {
+        // The second time, it already exists.
+        for _ in 0..2 {
+            let copy = module.own_photo(ANNA, photo, Some(size)).await.unwrap();
+            assert_eq!(copy.content_type, "image/jpeg");
+            let copy = image::load_from_memory(&bytes(copy).await).unwrap();
+            assert_eq!(copy.width(), width);
+        }
+    }
+    let missing = [(BEN, photo), (ANNA, photo + 1)];
+    for (user, id) in missing {
+        assert!(is_not_found(module.own_photo(user, id, None).await));
+        assert!(is_not_found(module.own_photo(user, id, Some(128)).await));
+    }
+
+    let max = usize::try_from(MAX_PHOTO_SIZE).unwrap();
+    let mut large = content;
+    let end = large.split_off(large.len() - 2);
+    // Behind the image, where nobody looks at it.
+    large.extend(end);
+    large.resize(max, 0);
+    module.add_photo(ANNA, large.as_slice()).await.unwrap();
+    large.push(0);
+    let error = module.add_photo(ANNA, large.as_slice()).await.unwrap_err();
+    assert!(matches!(error, GroceryError::TooLarge));
+    let error = module.add_photo(ANNA, &b"text"[..]).await.unwrap_err();
+    assert!(matches!(error, GroceryError::Invalid(errors) if errors == [&UNSUPPORTED_TYPE]));
+    // Nothing is left of those that were rejected.
+    assert_eq!(test.objects().await, 2 + 4);
+}
+
+#[tokio::test]
+async fn a_photo_that_can_not_be_read_has_no_copy() {
+    let test = Test::new();
+    start(&test.module).await;
+    let mut content = image(300, 300, ImageFormat::Png);
+    content.truncate(60);
+    let photo = test
+        .module
+        .add_photo(ANNA, content.as_slice())
+        .await
+        .unwrap()
+        .id;
+    for _ in 0..2 {
+        assert!(is_not_found(
+            test.module.own_photo(ANNA, photo, Some(128)).await
+        ));
+    }
+    assert_eq!(test.objects().await, 2);
+    // It is not tried again, also if it would work now.
+    let photos = &test.module.storage.photos;
+    let stored = test.module.stored_photo(ANNA, photo).await.unwrap();
+    let key = format!("{}/content", stored.object).parse().unwrap();
+    let readable = image(300, 300, ImageFormat::Png);
+    (photos.objects.put_object(&key, readable.as_slice()).await).unwrap();
+    assert!(is_not_found(
+        test.module.own_photo(ANNA, photo, Some(128)).await
+    ));
+    (photos.objects.put_object(&key, content.as_slice()).await).unwrap();
+    let stored = test.module.own_photo(ANNA, photo, None).await.unwrap();
+    assert_eq!(bytes(stored).await, content);
+}
+
+#[tokio::test]
+async fn grocery_4_who_sees_the_list_sees_the_photo() {
+    let test = Test::new();
+    let module = &test.module;
+    let list = test.add_list(ANNA, "Food", true).await;
+    let private = test.add_list(ANNA, "Gifts", false).await;
+    let (photo, other) = (test.add_photo(ANNA).await, test.add_photo(BEN).await);
+    let milk = test.add(ANNA, list, "Milk").await;
+    let gift = test.add(ANNA, private, "Milk").await;
+    for item in [milk, gift] {
+        let item = module.set_photo(ANNA, item, Some(photo)).await.unwrap();
+        assert_eq!(item.photo_id, Some(photo));
+        assert!(item.updated_at.is_some());
+    }
+    let item_photo =
+        async |user, item, photo| module.item_photo(user, item, photo, Some(128)).await;
+    assert!(item_photo(BEN, milk, photo).await.is_ok());
+    assert!(is_not_found(item_photo(BEN, gift, photo).await));
+    // Only the photo of this item.
+    assert!(is_not_found(item_photo(BEN, milk, other).await));
+    assert!(is_not_found(item_photo(ANNA, milk, other).await));
+
+    // Nobody can use a photo of somebody else, also if they see it.
+    for (user, item, photo) in [(ANNA, milk, other), (BEN, milk, photo), (ANNA, milk, 99)] {
+        let error = module.set_photo(user, item, Some(photo)).await.unwrap_err();
+        assert!(matches!(error, GroceryError::Unknown(text) if text == &NOT_A_PHOTO));
+    }
+    assert!(is_not_found(module.set_photo(BEN, gift, Some(other)).await));
+    assert!(is_not_found(module.set_photo(BEN, gift, None).await));
+
+    // A new item gets it, but only on the same list.
+    test.buy(BEN, milk).await;
+    let [suggestion] = &module.suggestions(BEN, list, "", ALL).await.unwrap().items[..] else {
+        panic!("only the milk was bought");
+    };
+    assert_eq!(suggestion.photo_id, Some(photo));
+    let again = test.add_item(BEN, new_item(list, "milk")).await;
+    assert_eq!(again.photo_id, Some(photo));
+    let party = test.add_list(ANNA, "Party", true).await;
+    assert_eq!(
+        test.add_item(ANNA, new_item(party, "Milk")).await.photo_id,
+        None
+    );
+
+    let item = module.set_photo(BEN, again.id, Some(other)).await.unwrap();
+    assert_eq!(item.photo_id, Some(other));
+    let item = module.set_photo(ANNA, again.id, None).await.unwrap();
+    assert_eq!(item.photo_id, None);
+    assert!(is_not_found(item_photo(ANNA, again.id, other).await));
+    module.delete_item(ANNA, milk).await.unwrap();
+    assert!(is_not_found(item_photo(ANNA, milk, photo).await));
+}
+
+#[tokio::test]
+async fn grocery_7_photos_without_an_item_are_deleted_after_a_day() {
+    const DAY: i64 = 24 * 60 * 60 * 1000;
+    let test = Test::new();
+    let module = &test.module;
+    let list = test.add_list(ANNA, "Food", false).await;
+    let [unused, bought, replaced, deleted] = [
+        test.add_photo(ANNA).await,
+        test.add_photo(ANNA).await,
+        test.add_photo(ANNA).await,
+        test.add_photo(ANNA).await,
+    ];
+    let mut items = Vec::new();
+    for (name, photo) in [("a", bought), ("b", replaced), ("c", deleted)] {
+        let item = test.add(ANNA, list, name).await;
+        module.set_photo(ANNA, item, Some(photo)).await.unwrap();
+        items.push(item);
+    }
+    test.buy(ANNA, items[0]).await;
+    module.own_photo(ANNA, unused, Some(128)).await.unwrap();
+    assert_eq!(test.objects().await, 5);
+
+    let exists = async |photo| module.own_photo(ANNA, photo, None).await.is_ok();
+    test.pass(DAY - 60_000);
+    module.clean_up().await.unwrap();
+    assert!(exists(unused).await);
+    test.pass(60_000);
+    module.clean_up().await.unwrap();
+    assert!(!exists(unused).await);
+    assert_eq!(test.objects().await, 3);
+
+    // The day begins when no item has it anymore.
+    module.set_photo(ANNA, items[1], None).await.unwrap();
+    module.delete_item(ANNA, items[2]).await.unwrap();
+    module.clean_up().await.unwrap();
+    test.pass(DAY - 60_000);
+    module.clean_up().await.unwrap();
+    assert!(exists(replaced).await && exists(deleted).await);
+    // It is used again in the meantime.
+    module
+        .set_photo(ANNA, items[1], Some(replaced))
+        .await
+        .unwrap();
+    test.pass(60_000);
+    module.clean_up().await.unwrap();
+    assert!(exists(replaced).await && exists(bought).await && !exists(deleted).await);
+    assert_eq!(test.objects().await, 2);
+    module.delete_list(ANNA, list).await.unwrap();
+    module.clean_up().await.unwrap();
+    test.pass(DAY);
+    module.clean_up().await.unwrap();
+    assert_eq!(test.objects().await, 0);
+}
+
+#[tokio::test]
+async fn deletes_what_an_interrupted_upload_left() {
+    let test = Test::new();
+    let photo = test.add_photo(ANNA).await;
+    let objects = &test.module.storage.photos.objects;
+    let key = "unknown/content".parse().unwrap();
+    objects.put_object(&key, &b"a"[..]).await.unwrap();
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    test.now.store(now.as_millis() as i64, Ordering::Relaxed);
+    let list = test.add_list(ANNA, "Food", false).await;
+    let item = test.add(ANNA, list, "Milk").await;
+    test.module
+        .set_photo(ANNA, item, Some(photo))
+        .await
+        .unwrap();
+    // It could still be running.
+    test.module.clean_up().await.unwrap();
+    assert_eq!(test.objects().await, 2);
+    test.pass(25 * 60 * 60 * 1000);
+    test.module.clean_up().await.unwrap();
+    assert_eq!(test.objects().await, 1);
+}
+
+#[tokio::test]
+async fn accepts_no_photo_if_the_disk_is_almost_full() {
+    let directory = TempDir::new().unwrap();
+    let mut storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
+    storage.photos.min_free_space = u64::MAX;
+    let module = GroceryModule::new(storage, NoSettings);
+    start(&module).await;
+    let content = image(8, 8, ImageFormat::Png);
+    let error = module
+        .add_photo(ANNA, content.as_slice())
+        .await
+        .unwrap_err();
+    assert!(matches!(error, GroceryError::NoRoom));
+}
+
+#[tokio::test]
+async fn makes_only_some_copies_at_the_same_time() {
+    let test = Test::new();
+    let photo = test.add_photo(ANNA).await;
+    let photos = &test.module.storage.photos;
+    let waiting = photos.waiting.clone().try_acquire_many_owned(8).unwrap();
+    let copy = async || test.module.own_photo(ANNA, photo, Some(128)).await;
+    assert!(matches!(copy().await, Err(GroceryError::Busy)));
+    // The photo itself can still be read.
+    assert!(test.module.own_photo(ANNA, photo, None).await.is_ok());
+    drop(waiting);
+    copy().await.unwrap();
+    let _waiting = photos.waiting.clone().try_acquire_many_owned(8).unwrap();
+    copy().await.unwrap();
 }
 
 #[test]
@@ -931,4 +1248,32 @@ fn times_always_have_the_same_length() {
             .unwrap();
         assert_eq!(String::from_utf8(text).unwrap(), format!("\"{expected}\""));
     }
+}
+
+#[tokio::test]
+async fn module_8_deletes_no_photos_while_it_is_off() {
+    let directory = TempDir::new().unwrap();
+    let storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
+    let (is_on, now) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicI64::new(0)),
+    );
+    let clock = {
+        let now = now.clone();
+        Box::new(move || now.load(Ordering::Relaxed))
+    };
+    let module = GroceryModule::with_clock(storage, Switch(is_on.clone()), clock);
+    let module = Arc::new(module);
+    start(&module).await;
+    let content = image(10, 10, ImageFormat::Png);
+    let photo = module.add_photo(ANNA, content.as_slice()).await.unwrap().id;
+    now.store(KEEP_UNUSED_PHOTOS.as_millis() as i64, Ordering::Relaxed);
+    let run = async || {
+        let work = module.clone().start();
+        assert!(timeout(Duration::from_millis(300), work).await.is_err());
+        module.own_photo(ANNA, photo, None).await.is_ok()
+    };
+    assert!(run().await);
+    is_on.store(true, Ordering::Relaxed);
+    assert!(!run().await);
 }

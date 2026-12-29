@@ -4,7 +4,9 @@ use std::future::pending;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(test)]
+use std::sync::OnceLock;
+use std::sync::{Arc, Mutex};
 
 use blcks_authentication::{AuthenticationModule, Authenticator};
 use blcks_core::{Registry, show_progress};
@@ -20,7 +22,7 @@ use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_node_data::NodeDataModule;
 use blcks_module_openrouter::OpenRouterModule;
 use blcks_module_users::UsersModule;
-use blcks_object_data::{FilesystemObjectStorage, RotationReport};
+use blcks_object_data::RotationReport;
 use blcks_raft::{Member, Node, PreSharedKey};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex as AsyncMutex, watch};
@@ -50,7 +52,6 @@ pub(crate) struct Controller {
     /// Taken when it is started.
     options: Mutex<Option<ControllerOptions>>,
     /// Kept until the process ends, so that no other one uses the same files.
-    object_data: OnceLock<FilesystemObjectStorage>,
     registry: AsyncMutex<Registry>,
     /// The work of the API, `None` without one.
     api: AsyncMutex<Option<Running>>,
@@ -63,7 +64,6 @@ impl Controller {
     pub(crate) fn new(options: ControllerOptions) -> Self {
         Self {
             options: Mutex::new(Some(options)),
-            object_data: OnceLock::new(),
             registry: AsyncMutex::default(),
             api: AsyncMutex::default(),
             #[cfg(test)]
@@ -119,21 +119,11 @@ impl Controller {
             .then(|| GroceryStorage::open(&directory, std::slice::from_ref(&storage_key)))
             .transpose()
             .map_err(|error| format!("could not open the grocery lists: {error}"))?;
-        let object_data = FilesystemObjectStorage::open(&directory.object_data(), &storage_key)
-            .map_err(|error| format!("could not open the storage of local objects: {error}"))?;
 
         let mut registry = self.registry.lock().await;
-
-        // Before the node can be reached, because this can take some time.
-        let name = "local objects";
-        let started = show_progress(name, self.stopped(), |progress| object_data.start(progress));
-        let started = started.await;
         if *self.stopped.borrow() {
             return Ok(());
         }
-        started.map_err(|error| format!("could not start {name}: {error}"))?;
-        self.object_data.get_or_init(|| object_data);
-
         let listener = bind(listen).await?;
         let api = match api {
             Some((address, admin_token)) => Some((bind(address).await?, admin_token)),
@@ -307,7 +297,9 @@ mod tests {
     #[tokio::test]
     async fn runs_until_it_is_stopped() {
         let directory = TempDir::new().unwrap();
-        let controller = Controller::new(options(&directory, true));
+        let mut with_grocery = options(&directory, true);
+        with_grocery.grocery = true;
+        let controller = Controller::new(with_grocery);
         controller.start().await.unwrap();
         assert!(controller.start().await.is_err());
         let running = timeout(Duration::from_millis(200), controller.run()).await;
@@ -316,7 +308,7 @@ mod tests {
         // The files stay locked while it runs.
         let key = StorageKey::derive(&options(&directory, true).cluster.secret);
         let directory = ControllerDataDirectory::new(directory.path());
-        let error = FilesystemObjectStorage::open(&directory.object_data(), &key).err();
+        let error = GroceryStorage::open(&directory, &[key]).err();
         assert!(error.unwrap().to_string().contains("another process"));
 
         let stop = async {

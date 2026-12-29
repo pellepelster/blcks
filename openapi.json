@@ -3046,6 +3046,547 @@
         ]
       }
     },
+    "/v1/grocery/files": {
+      "post": {
+        "summary": "Stores a photo, so that an item can get it. It is deleted after a day if none does",
+        "requestBody": {
+          "description": "The content of the photo. Its type is found by the content.",
+          "content": {
+            "image/*": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "It worked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "This is no JPEG, PNG, GIF or WebP image, or it is too large on the screen.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "409": {
+            "description": "The module is turned off.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The photo has more than 10485760 bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          },
+          "507": {
+            "description": "The node has no room for more photos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/grocery/files/{id}": {
+      "get": {
+        "summary": "A photo that the user uploaded",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the photo.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "The user uploaded no such photo, or it can not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The module is turned off.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/grocery/files/{id}/thumbnail": {
+      "get": {
+        "summary": "A small copy of a photo that the user uploaded",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the photo.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "The user uploaded no such photo, or it can not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The module is turned off.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too many small copies are made right now, or the token can not be checked. Try again after the seconds of `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/grocery/items/{id}/photo": {
+      "put": {
+        "summary": "Gives a photo to an item. It replaces another one",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the item.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroceryPhotoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "It worked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "The user sees no such item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The module is turned off.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The content is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The type of the content is not JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The user uploaded no such photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Removes the photo of an item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the item.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It worked."
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "The user sees no such item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The module is turned off.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/grocery/items/{id}/photo/{fileId}": {
+      "get": {
+        "summary": "The photo of an item, for all who see the list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the item.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "path",
+            "name": "fileId",
+            "description": "The `photoId` of the item.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "style": "simple"
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "description": "How many pixels the longer side needs. The answer is the smallest copy that has them, or else the photo itself.",
+            "schema": {
+              "type": "integer"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The size is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "The user sees no such item, or it has another photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The module is turned off.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too many small copies are made right now, or the token can not be checked. Try again after the seconds of `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/grocery/changes": {
       "get": {
         "summary": "Tells which lists change from now on",
@@ -3612,6 +4153,42 @@
           "error"
         ]
       },
+      "FileResponse": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "size": {
+            "description": "In bytes.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "thumbnailUrl": {
+            "description": "Where who uploaded it gets a small copy.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where who uploaded it gets the photo.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "contentType",
+          "size",
+          "url",
+          "thumbnailUrl",
+          "createdAt"
+        ]
+      },
       "GroceryCategoryOrderRequest": {
         "title": "GroceryCategoryOrderRequest",
         "type": "object",
@@ -3711,10 +4288,20 @@
             ],
             "format": "uint64",
             "minimum": 0
+          },
+          "photos": {
+            "description": "How many photos are stored, null if this is not known.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
           }
         },
         "required": [
           "lists",
+          "photos",
           "error"
         ]
       },
@@ -3811,6 +4398,14 @@
           },
           "name": {
             "type": "string"
+          },
+          "photoId": {
+            "description": "Missing if it has none (GROCERY-4).",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           },
           "unit": {
             "type": [
@@ -3997,6 +4592,21 @@
           "name"
         ]
       },
+      "GroceryPhotoRequest": {
+        "title": "GroceryPhotoRequest",
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "description": "A photo that the user uploaded.",
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "fileId"
+        ]
+      },
       "GrocerySuggestionResponse": {
         "description": "A name that was on the list before, with the values of the latest item (GROCERY-3).",
         "type": "object",
@@ -4023,6 +4633,14 @@
           },
           "name": {
             "type": "string"
+          },
+          "photoId": {
+            "description": "Missing if the item has none.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           },
           "unit": {
             "type": [

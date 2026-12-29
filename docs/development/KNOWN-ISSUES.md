@@ -27,10 +27,3 @@ Problems of blcks that are known and not solved. Delete an entry when its proble
   the config file, also if this secret is wrong.
 - **Effect:** After the secret is corrected, the node cannot open its database.
 - **Workaround:** If the node never joined a cluster, delete its data directory and start it again.
-
-## Nothing uses the object storage
-
-- **Problem:** No feature stores or reads objects. But each start opens the object storage, and each rotation of the
-  secret processes it.
-- **Effect:** `blcks-object-data` and most of `blcks-file-data` are code without a use.
-- **Decision needed:** Keep the object storage for a planned feature, or remove it.

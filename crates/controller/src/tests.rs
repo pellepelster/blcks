@@ -4,13 +4,15 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use blcks_core::NodeHealth;
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::{ControllerDataDirectory, Module, Progress};
+use blcks_module::{BoxError, ControllerDataDirectory, Module, Progress, SettingsSource};
 use blcks_module_cluster::{RaftClusterModule, storage};
-use blcks_object_data::{FilesystemObjectStorage, ObjectStorage};
+use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_raft::{KeyValueStore, Member, Node, PreSharedKey};
+use blcks_settings::Settings;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
@@ -97,10 +99,7 @@ fn data_1_stores_nothing_outside_of_the_data_directory() {
 
     // MODULE-3: only the directories of the modules.
     assert_eq!(names(&data), ["modules"]);
-    assert_eq!(
-        names(&data.join("modules")),
-        ["cluster", "node-object-data"]
-    );
+    assert_eq!(names(&data.join("modules")), ["cluster", "grocery"]);
     for other in others {
         let files: Vec<_> = std::fs::read_dir(&other).unwrap().collect();
         assert!(files.is_empty(), "{files:?}");
@@ -115,6 +114,19 @@ fn names(directory: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// The smallest image that is accepted.
+const PHOTO: &[u8] =
+    b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xFF\xFF\xFF\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0;";
+
+struct NoSettings;
+
+#[async_trait]
+impl SettingsSource for NoSettings {
+    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
+        Ok(Some(Settings::default()))
+    }
 }
 
 /// Everything that makes a node store something: a start, changes, a snapshot, a restart, and local
@@ -143,12 +155,12 @@ async fn data_1_workload() {
     .await;
 
     let key = StorageKey::derive(&secret());
-    let object_data =
-        FilesystemObjectStorage::open(&ControllerDataDirectory::new(&data).object_data(), &key)
-            .unwrap();
+    let storage = GroceryStorage::open(&ControllerDataDirectory::new(&data), &[key]).unwrap();
+    let grocery = GroceryModule::new(storage, NoSettings);
     let (progress, _steps) = Progress::new();
-    object_data.start(progress).await.unwrap();
-    let key = "a".parse().unwrap();
-    object_data.put_object(&key, &b"1"[..]).await.unwrap();
+    grocery.pre_start(progress).await.unwrap();
+    let photo = grocery.add_photo("a", PHOTO).await.unwrap().id;
+    // Also makes a small copy.
+    grocery.own_photo("a", photo, Some(128)).await.unwrap();
     runtime.shutdown_background();
 }

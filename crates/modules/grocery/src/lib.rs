@@ -7,6 +7,8 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod changes;
+mod images;
+mod photos;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -15,7 +17,7 @@ mod values;
 
 use std::io;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use blcks_core::storage::run_blocking;
@@ -23,15 +25,21 @@ use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::{
     BoxError, ControllerDataDirectory, EnabledSetting, Health, HealthStatus, Module, ModuleId,
-    ModuleType, SettingsSource,
+    ModuleType, Progress, SettingsSource,
 };
+use blcks_object_data::{ObjectStorage, RotationError, RotationReport};
 use rusqlite::{Connection, Transaction};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
+use tokio::io::AsyncRead;
+use tokio::time::sleep;
 
 pub use self::changes::ListChanges;
 use self::changes::Notifier;
-pub use self::store::{Category, Item, List, Suggestion, Time};
+use self::photos::Photos;
+pub use self::photos::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
+use self::store::StoredPhoto;
+pub use self::store::{Category, Item, List, Photo, Suggestion, Time};
 use self::texts::{Language, Text};
 pub use self::values::{CategoryValues, ItemValues, ListValues, NewItem};
 
@@ -43,6 +51,10 @@ static ENABLED: EnabledSetting = EnabledSetting::new(
 
 /// The name of the database.
 const DATABASE: &str = "grocery";
+
+/// How long a photo is kept that no item has (GROCERY-7).
+const KEEP_UNUSED_PHOTOS: Duration = Duration::from_secs(24 * 60 * 60);
+const CLEAN_UP_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 pub const DEFAULT_LIMIT: u32 = 50;
 pub const MAX_LIMIT: u32 = 100;
@@ -108,13 +120,22 @@ pub enum GroceryError {
     /// The values name something else that the user does not see.
     #[error("the values name something that does not exist")]
     Unknown(&'static Text),
+    #[error("the photo is too large")]
+    TooLarge,
+    /// The disk is almost full.
+    #[error("there is no room for more photos")]
+    NoRoom,
+    /// It works again after a moment.
+    #[error("too many copies of photos are made at the same time")]
+    Busy,
     #[error(transparent)]
     Failed(io::Error),
 }
 
 /// All that the module stores.
 pub struct GroceryStorage {
-    database: EncryptedDatabase,
+    database: Arc<EncryptedDatabase>,
+    photos: Photos,
 }
 
 impl GroceryStorage {
@@ -126,8 +147,14 @@ impl GroceryStorage {
     ) -> Result<Self, BoxError> {
         let path = directory.database(GroceryModule::TYPE, ModuleId::DEFAULT, DATABASE);
         Ok(Self {
-            database: EncryptedDatabase::open(&path, keys, store::MIGRATIONS)?,
+            database: Arc::new(EncryptedDatabase::open(&path, keys, store::MIGRATIONS)?),
+            photos: Photos::open(directory, keys)?,
         })
+    }
+
+    /// Has to be called before it is used.
+    pub async fn start(&self, progress: Progress) -> Result<(), BoxError> {
+        self.photos.objects.start(progress).await
     }
 
     pub fn exists(directory: &ControllerDataDirectory) -> io::Result<bool> {
@@ -135,10 +162,22 @@ impl GroceryStorage {
         EncryptedDatabase::exists(&path)
     }
 
-    /// Uses the first key from now on, the others are only used to open what is there. It can be
-    /// repeated.
-    pub fn change_storage_key(&self, keys: &[StorageKey]) -> io::Result<()> {
-        self.database.change_key(keys)
+    /// Uses the new key from now on. It can be repeated. If only some photos are damaged, everything else
+    /// is changed.
+    pub async fn change_storage_key(
+        &self,
+        old: &StorageKey,
+        new: &StorageKey,
+        progress: Progress,
+    ) -> Result<RotationReport, RotationError> {
+        let result = self.photos.objects.rotate_storage_key(new, progress).await;
+        if matches!(result, Err(RotationError::Interrupted(_))) {
+            return result;
+        }
+        let (database, keys) = (self.database.clone(), [new.clone(), old.clone()]);
+        let change = run_blocking(move || Ok(database.change_key(&keys)?));
+        change.await.map_err(RotationError::Interrupted)?;
+        result
     }
 }
 
@@ -156,6 +195,8 @@ pub struct GroceryModule {
 struct GroceryDetails {
     /// How many lists all users have together, null if this is not known.
     lists: Option<u64>,
+    /// How many photos are stored, null if this is not known.
+    photos: Option<u64>,
     /// Why the lists can not be read.
     error: Option<String>,
 }
@@ -318,6 +359,73 @@ impl GroceryModule {
         Ok(())
     }
 
+    /// Checks and stores a photo. It is deleted if no item gets it (GROCERY-7).
+    pub async fn add_photo(
+        &self,
+        user: &str,
+        content: impl AsyncRead + Send,
+    ) -> Result<Photo, GroceryError> {
+        let photo = self.storage.photos.add(content).await?;
+        let (user, now) = (user.to_string(), (self.clock)());
+        self.write(move |t| store::insert_photo(t, &user, &photo, now))
+            .await
+    }
+
+    /// Only one that the user uploaded. The size is the one that the longer side has at least, if the
+    /// photo is that large. Without it, this is the photo itself.
+    pub async fn own_photo(
+        &self,
+        user: &str,
+        id: i64,
+        size: Option<u32>,
+    ) -> Result<PhotoContent, GroceryError> {
+        let photo = self.stored_photo(user, id).await?;
+        self.storage.photos.content(photo, size).await
+    }
+
+    async fn stored_photo(&self, user: &str, id: i64) -> Result<StoredPhoto, GroceryError> {
+        let user = user.to_string();
+        self.read(move |c| store::own_photo(c, &user, id)).await
+    }
+
+    /// The photo of an item (GROCERY-4), with the same sizes.
+    pub async fn item_photo(
+        &self,
+        user: &str,
+        item: i64,
+        id: i64,
+        size: Option<u32>,
+    ) -> Result<PhotoContent, GroceryError> {
+        let user = user.to_string();
+        let read = self.read(move |c| store::item_photo(c, &user, item, id));
+        self.storage.photos.content(read.await?, size).await
+    }
+
+    /// `None` removes the photo of the item.
+    pub async fn set_photo(
+        &self,
+        user: &str,
+        id: i64,
+        photo: Option<i64>,
+    ) -> Result<Item, GroceryError> {
+        let (user, now) = (user.to_string(), (self.clock)());
+        self.write_item(move |t| store::set_photo(t, &user, id, photo, now))
+            .await
+    }
+
+    /// Deletes photos that no item has (GROCERY-7).
+    async fn clean_up(&self) -> Result<(), GroceryError> {
+        let (now, keep_for) = ((self.clock)(), KEEP_UNUSED_PHOTOS.as_millis() as i64);
+        let delete = self.write(move |t| store::delete_unused_photos(t, keep_for, now));
+        let photos = &self.storage.photos;
+        for object in delete.await? {
+            photos.delete(&object).await?;
+        }
+        let known = self.read(store::photo_objects).await?;
+        let unknown = photos.delete_unknown(|object| known.contains(object), now - keep_for);
+        unknown.await.map_err(GroceryError::Failed)
+    }
+
     /// Names of earlier items that contain the text (GROCERY-3).
     pub async fn suggestions(
         &self,
@@ -467,16 +575,44 @@ impl Module for GroceryModule {
         "Grocery"
     }
 
+    async fn pre_start(&self, progress: Progress) -> Result<(), BoxError> {
+        self.storage.start(progress).await
+    }
+
+    async fn start(self: Arc<Self>) -> Result<(), BoxError> {
+        loop {
+            // MODULE-8
+            if self.settings.is_on().await.unwrap_or(false)
+                && let Err(error) = self.clean_up().await
+            {
+                eprintln!("could not delete old photos: {error}");
+            }
+            sleep(CLEAN_UP_INTERVAL).await;
+        }
+    }
+
     /// Never tells names (MODULE-4).
     async fn health(&self) -> Health {
-        let (status, lists, error) = match self.read(store::count_lists).await {
-            Ok(lists) => (HealthStatus::Healthy, Some(lists), None),
+        let count = |c: &Connection| Ok((store::count_lists(c)?, store::count_photos(c)?));
+        let (status, details) = match self.read(count).await {
+            Ok((lists, photos)) => {
+                let details = GroceryDetails {
+                    lists: Some(lists),
+                    photos: Some(photos),
+                    error: None,
+                };
+                (HealthStatus::Healthy, details)
+            }
             Err(error) => {
-                let error = format!("the lists can not be read: {error}");
-                (HealthStatus::Unavailable, None, Some(error))
+                let details = GroceryDetails {
+                    lists: None,
+                    photos: None,
+                    error: Some(format!("the lists can not be read: {error}")),
+                };
+                (HealthStatus::Unavailable, details)
             }
         };
-        Health::new(status, GroceryDetails { lists, error })
+        Health::new(status, details)
     }
 
     fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {

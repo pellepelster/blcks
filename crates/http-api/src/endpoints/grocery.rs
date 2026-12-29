@@ -2,10 +2,11 @@
 //! in the language of the request, except for those that all endpoints have in common.
 
 mod changes;
+mod photos;
 
 use std::sync::Arc;
 
-use aide::openapi::{Operation, StatusCode as DescribedStatus};
+use aide::openapi::{Operation, ReferenceOr, StatusCode as DescribedStatus};
 use aide::transform::TransformOperation;
 use aide::{OperationInput, OperationOutput};
 use axum::Json;
@@ -114,6 +115,9 @@ impl Failure {
             GroceryError::Exists(text) => new(StatusCode::CONFLICT, text),
             GroceryError::NotOwner => new(StatusCode::FORBIDDEN, &texts::ONLY_OWNER_SHARES),
             GroceryError::Unknown(text) => new(StatusCode::UNPROCESSABLE_ENTITY, text),
+            GroceryError::TooLarge => new(StatusCode::PAYLOAD_TOO_LARGE, &texts::TOO_LARGE_PHOTO),
+            GroceryError::NoRoom => new(StatusCode::INSUFFICIENT_STORAGE, &texts::NO_ROOM),
+            GroceryError::Busy => new(StatusCode::SERVICE_UNAVAILABLE, &texts::UNAVAILABLE),
             GroceryError::Failed(error) => {
                 eprintln!("a request for the grocery lists failed: {error}");
                 Self::unexpected(language)
@@ -129,7 +133,12 @@ impl OperationOutput for Failure {
 
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        (self.status, Json(self.errors)).into_response()
+        let mut response = (self.status, Json(self.errors)).into_response();
+        if self.status == StatusCode::SERVICE_UNAVAILABLE {
+            let retry_after = header::HeaderValue::from_static("1");
+            (response.headers_mut()).insert(header::RETRY_AFTER, retry_after);
+        }
+        response
     }
 }
 
@@ -389,6 +398,7 @@ impl Endpoints {
         all.protected.extend(lists(module));
         all.protected.extend(categories(module));
         all.protected.extend(items(module));
+        all.protected.extend(photos::endpoints(module));
         all.protected.push(changes::endpoint(module));
         all
     }
@@ -406,6 +416,8 @@ macro_rules! with {
         move |$($argument: $kind),*| answer(async move { $body })
     }};
 }
+
+use with;
 
 const READ: Permission = Permission::ListsRead;
 const WRITE: Permission = Permission::ListsWrite;

@@ -3,13 +3,12 @@
 //! Only the data keys are encrypted again (DATA-2). This can be interrupted at any time, and is
 //! continued by starting it again with the same secrets.
 
-use blcks_core::storage::run_blocking;
 use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::rotation_marker;
 use blcks_module::{BoxError, ControllerDataDirectory, Progress};
 use blcks_module_cluster::storage;
 use blcks_module_grocery::GroceryStorage;
-use blcks_object_data::{FilesystemObjectStorage, ObjectStorage, RotationError, RotationReport};
+use blcks_object_data::{RotationError, RotationReport};
 use blcks_raft::Storage;
 
 /// Opens the state of the node. Fails if the rotation of the secret was interrupted, because then the
@@ -44,30 +43,23 @@ pub(crate) async fn rotate_secret(
     // is running. It also prevents that the node is started now.
     let keys = [old.clone(), new.clone()];
     let storage = storage::open_with(directory, &keys)?;
-    let objects = if FilesystemObjectStorage::exists(&directory.object_data())? {
-        let objects = FilesystemObjectStorage::open_with(&directory.object_data(), &keys)?;
-        objects.start(progress.clone()).await?;
-        Some(objects)
+    // Also if this node does not have the lists anymore, because it can get them back.
+    let grocery = if GroceryStorage::exists(directory)? {
+        let grocery = GroceryStorage::open(directory, &keys)?;
+        grocery.start(progress.clone()).await?;
+        Some(grocery)
     } else {
         None
     };
-    // Also if this node does not have the lists anymore, because it can get them back.
-    let grocery = GroceryStorage::exists(directory)?
-        .then(|| GroceryStorage::open(directory, &keys))
-        .transpose()?;
 
     rotation_marker::create(&directory.rotation_marker())?;
 
-    let result = match &objects {
-        Some(objects) => objects.rotate_storage_key(new, progress).await,
+    let result = match &grocery {
+        Some(grocery) => grocery.change_storage_key(old, new, progress).await,
         None => Ok(RotationReport::default()),
     };
     if let Err(RotationError::Interrupted(error)) = result {
         return Err(RotationError::Interrupted(error).into());
-    }
-    let keys = [new.clone(), old.clone()];
-    if let Some(grocery) = grocery {
-        run_blocking(move || Ok(grocery.change_storage_key(&keys)?)).await?;
     }
     (storage.change_storage_key(&[new.clone(), old.clone()])).await?;
 
@@ -79,9 +71,14 @@ pub(crate) async fn rotate_secret(
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::future::poll_fn;
     use std::path::{Path, PathBuf};
+    use std::pin::pin;
 
     use blcks_encryption::Secret;
+    use blcks_module::ModuleId;
+    use blcks_module_grocery::GroceryModule;
+    use blcks_object_data::{FilesystemObjectStorage, ObjectStorage};
     use tempfile::TempDir;
     use uuid::Uuid;
 
@@ -103,14 +100,17 @@ mod tests {
         key("0123456789ABCDEF")
     }
 
+    /// The photos of the grocery lists are the only objects.
+    fn photos(directory: &TempDir) -> PathBuf {
+        let directory = ControllerDataDirectory::new(directory.path());
+        directory.objects(GroceryModule::TYPE, ModuleId::DEFAULT, "photos")
+    }
+
     async fn open_objects(
         directory: &TempDir,
         keys: &[StorageKey],
     ) -> Result<FilesystemObjectStorage, BoxError> {
-        let objects = FilesystemObjectStorage::open_with(
-            &ControllerDataDirectory::new(directory.path()).object_data(),
-            keys,
-        )?;
+        let objects = FilesystemObjectStorage::open_with(&photos(directory), keys)?;
         let (progress, _steps) = Progress::new();
         objects.start(progress).await?;
         Ok(objects)
@@ -128,6 +128,7 @@ mod tests {
             let key = index.to_string().parse().unwrap();
             objects.put_object(&key, &b"value"[..]).await.unwrap();
         }
+        drop(objects);
         GroceryStorage::open(&ControllerDataDirectory::new(directory.path()), &[old()]).unwrap();
     }
 
@@ -229,11 +230,7 @@ mod tests {
             create(&directory).await;
             let keys = [old(), new()];
             // As if it was interrupted: some objects are the same as before.
-            let before = content(
-                &ControllerDataDirectory::new(directory.path())
-                    .object_data()
-                    .join("content"),
-            );
+            let before = content(&photos(&directory).join("content"));
             {
                 let storage = open_objects(&directory, &keys).await.unwrap();
                 let (progress, _steps) = Progress::new();
@@ -308,6 +305,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn marks_that_it_is_not_finished() {
+        let directory = TempDir::new().unwrap();
+        create(&directory).await;
+        let data = ControllerDataDirectory::new(directory.path());
+        let marker = data.rotation_marker();
+        let (old, new) = (old(), new());
+        let (progress, steps) = Progress::new();
+        let mut rotation = pin!(rotate_secret(&data, &old, &new, progress));
+        let mut checked = false;
+        let result = poll_fn(|context| {
+            let result = rotation.as_mut().poll(context);
+            // The database follows after the objects.
+            if result.is_pending() && steps.borrow().done == OBJECTS {
+                assert!(rotation_marker::exists(&marker).unwrap());
+                checked = true;
+            }
+            result
+        });
+        result.await.unwrap();
+        assert!(checked && !rotation_marker::exists(&marker).unwrap());
+    }
+
+    #[tokio::test]
     async fn changes_nothing_with_a_wrong_secret_or_if_the_node_is_running() {
         let directory = TempDir::new().unwrap();
         create(&directory).await;
@@ -344,6 +364,8 @@ mod tests {
         assert!(error.contains(name), "{error}");
         assert_eq!(fs::read(&damaged).unwrap(), b"damaged");
         storage::open(&ControllerDataDirectory::new(directory.path()), &new()).unwrap();
+        let data = ControllerDataDirectory::new(directory.path());
+        GroceryStorage::open(&data, &[new()]).unwrap();
         let objects = open_objects(&directory, &[new()]).await.unwrap();
         let mut readable = 0;
         for index in 0..OBJECTS {
