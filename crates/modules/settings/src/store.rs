@@ -2,37 +2,32 @@
 
 use std::collections::BTreeMap;
 use std::io;
-use std::time::Duration;
 
+use blcks_module_cluster::keys::{MAX_ATTEMPTS, RETRY_DELAY};
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, SettingName};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use tokio::time::sleep;
 
-/// How often a change is tried if others change the same value. Together, this is longer than a node
-/// usually lags behind the leader.
-pub(crate) const MAX_ATTEMPTS: usize = 10;
-pub(crate) const RETRY_DELAY: Duration = Duration::from_millis(100);
-
 /// Reads the values as this node knows them, which can lag behind the leader. A change returns once a
 /// majority has stored it.
 #[derive(Clone)]
-pub(super) struct SettingsStore(KeyValueStore);
+pub(crate) struct SettingsStore(KeyValueStore);
 
 impl SettingsStore {
-    pub(super) fn new(store: KeyValueStore) -> Self {
+    pub(crate) fn new(store: KeyValueStore) -> Self {
         Self(store)
     }
 
     /// The value of a setting that is stored on its own, `None` for the default.
-    pub(super) async fn get(&self, key: &str, name: &SettingName) -> io::Result<Option<Value>> {
+    pub(crate) async fn get(&self, key: &str, name: &SettingName) -> io::Result<Option<Value>> {
         let stored = self.0.get(key_of_one(key, name)).await?;
         stored.map(|stored| parse(&stored)).transpose()
     }
 
     /// Changes a setting that is stored on its own.
-    pub(super) async fn set(
+    pub(crate) async fn set(
         &self,
         key: &str,
         name: &SettingName,
@@ -47,7 +42,7 @@ impl SettingsStore {
 
     /// The values of settings that are stored together as one object, without the ones that have their
     /// default.
-    pub(super) async fn get_object(&self, key: &str) -> io::Result<BTreeMap<SettingName, Value>> {
+    pub(crate) async fn get_object(&self, key: &str) -> io::Result<BTreeMap<SettingName, Value>> {
         let (_, object) = self.object(key).await?;
         let values = object.into_iter();
         // Another version can have other names.
@@ -58,7 +53,7 @@ impl SettingsStore {
 
     /// Changes settings that are stored together as one object, all of them or none. The others
     /// stay the same, also if somebody else changes them at the same time.
-    pub(super) async fn set_object(
+    pub(crate) async fn set_object(
         &self,
         key: &str,
         changes: &SettingChanges,
@@ -89,7 +84,7 @@ impl SettingsStore {
     }
 
     /// Deletes all settings that are stored together, if there are some.
-    pub(super) async fn delete_object(&self, key: &str) -> Result<(), WriteError> {
+    pub(crate) async fn delete_object(&self, key: &str) -> Result<(), WriteError> {
         let stored = self.0.get(key.to_string()).await;
         if stored.is_ok_and(|stored| stored.is_none()) {
             return Ok(());
@@ -120,7 +115,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::settings::tests::start;
+    use crate::tests::start;
 
     const KEY: SettingName = SettingName::new("key");
     const NAME: SettingName = SettingName::new("name");

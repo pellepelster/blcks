@@ -12,13 +12,14 @@ pub(crate) use self::settings::{DescribedSettings, describe as describe_settings
 
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{Method, StatusCode};
 use axum::{Extension, Json};
 use blcks_authentication::{LoginInfo, Permission, Principal, Role};
 use blcks_module::{BoxError, Module, module_key, module_path};
 use blcks_module_cluster::RaftClusterModule;
 use blcks_module_grocery::GroceryModule;
+use blcks_module_settings::SettingsModule;
 use blcks_module_users::UsersModule;
 
 use crate::ApiState;
@@ -44,6 +45,7 @@ impl Endpoints {
         cluster: &RaftClusterModule,
         users: &Arc<UsersModule>,
         grocery: Option<&Arc<GroceryModule>>,
+        settings: &SettingsModule,
         modules: &[Arc<dyn Module>],
         logins: &[LoginInfo],
     ) -> Result<Self, BoxError> {
@@ -67,13 +69,13 @@ impl Endpoints {
                 own.add(Self::of_a_login(&key));
             }
             if module.user_settings().is_some() {
-                own.add(Self::of_user_settings(cluster, module));
+                own.add(Self::of_user_settings(settings, module));
             }
             // These two also answer while the module is turned off.
             let mut endpoints = Self::of_all_modules(&key);
             let can_be_off = module.enabled_setting().is_some();
             if can_be_off || module.admin_settings().is_some() {
-                endpoints.add(Self::of_admin_settings(cluster, module));
+                endpoints.add(Self::of_admin_settings(settings, module));
             }
             if can_be_off {
                 // Its sessions would still be accepted.
@@ -198,13 +200,12 @@ impl Endpoints {
         }
     }
 
-    fn of_admin_settings(cluster: &RaftClusterModule, module: &Arc<dyn Module>) -> Self {
+    fn of_admin_settings(all: &SettingsModule, module: &Arc<dyn Module>) -> Self {
         use Permission::{SettingsRead, SettingsWrite};
         use settings::{describe_read, describe_write};
         const PATH: &str = "/settings";
         let (module_type, id) = (module.module_type(), module.id());
-        let store = cluster.settings_of(module_type, id, module.enabled_setting());
-        let store = Arc::new(store);
+        let store = all.of(module_type, id, module.enabled_setting());
         let first = (store.clone(), module.clone());
         let second = (store, module.clone());
         let read = move || settings::read(first.0, first.1);
@@ -219,12 +220,12 @@ impl Endpoints {
     }
 
     /// Always those of the user who sends the request, so nobody can name another one.
-    fn of_user_settings(cluster: &RaftClusterModule, module: &Arc<dyn Module>) -> Self {
+    fn of_user_settings(all: &SettingsModule, module: &Arc<dyn Module>) -> Self {
         use Permission::OwnSettings;
         use settings::{describe_read_own, describe_write_own, read_own, write_own};
         const PATH: &str = "/settings";
-        let store = cluster.user_settings_of(module.module_type(), module.id());
-        let first = (Arc::new(store), module.clone());
+        let store = all.of_users(module.module_type(), module.id());
+        let first = (store, module.clone());
         let second = first.clone();
         let read = move |Extension::<Principal>(principal)| read_own(first.0, first.1, principal);
         let write = move |Extension::<Principal>(principal), Json(changes)| {
@@ -289,7 +290,9 @@ impl Endpoints {
         use login::{describe_begin, describe_complete};
         let (first, second) = (key.to_string(), key.to_string());
         let begin = move |State(api)| login::begin(api, first);
-        let complete = move |State(api), Json(answer)| login::complete(api, second, answer);
+        let complete = move |State(api), ConnectInfo(client), Json(answer)| {
+            login::complete(api, second, client, answer)
+        };
         Self {
             protected: Vec::new(),
             public: vec![

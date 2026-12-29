@@ -1,11 +1,12 @@
 //! Command line arguments, and how they are combined with the config file.
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 
 use blcks_authentication::is_jwt;
 use blcks_encryption::Secret;
 use blcks_http_api::Api;
+use blcks_module_acme::AcmeServer;
 use blcks_module_authentication_email::{
     EmailAuthenticationModule, Encryption, InvalidSetting, SmtpOptions,
 };
@@ -16,13 +17,17 @@ use clap::{CommandFactory, Parser, Subcommand};
 use zeroize::Zeroizing;
 
 use super::ClusterOptions;
-use super::config::{Config, ConfigError, ConfigFile, EmailLogin, SmtpEncryption};
+use super::config::{self, Config, ConfigError, ConfigFile, EmailLogin, SmtpEncryption};
+use super::modules::settings_from_file;
 use crate::controller::ControllerOptions;
 use crate::process::protect_memory;
 
 const DEFAULT_LISTEN_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
 const DEFAULT_CONTROLLER_DATA_DIR: &str = "blcks-data";
 const DEFAULT_API_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 9090);
+/// Only used while the module for HTTPS is turned on.
+const DEFAULT_HTTP_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 80);
+const DEFAULT_HTTPS_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 443);
 
 #[derive(Parser)]
 #[command(name = "blcks", version)]
@@ -237,6 +242,15 @@ pub(crate) fn parse() -> Command {
     }
 }
 
+fn listen_address(name: &str, value: Option<String>, default: SocketAddr) -> SocketAddr {
+    value.map_or(default, |value| parse_setting(name, &value, socket_address))
+}
+
+fn parse_acme_server(server: config::AcmeServer) -> AcmeServer {
+    AcmeServer::new(server.url, &server.root_certificate)
+        .unwrap_or_else(|error| invalid(format!("`acme_server`: {error}")))
+}
+
 fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> ControllerOptions {
     if config.new_cluster_secret.is_some() {
         invalid(
@@ -244,6 +258,12 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
              not done yet, then use its value for `cluster_secret`, and remove it",
         );
     }
+    let settings_from_file = settings_from_file(&config.modules).unwrap_or_else(|problems| {
+        invalid(format!(
+            "the config file is not valid:\n{}",
+            problems.join("\n")
+        ))
+    });
     let cluster_secret = parse_secret("cluster_secret", config.cluster_secret);
     let sessions = SessionAuthority::derive(&cluster_secret);
     let email_login = config.email_login;
@@ -321,6 +341,10 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
         email_login,
         grocery: config.grocery,
         openrouter_url: config.openrouter_url,
+        http_listen: listen_address("http_listen", config.http_listen, DEFAULT_HTTP_ADDRESS),
+        https_listen: listen_address("https_listen", config.https_listen, DEFAULT_HTTPS_ADDRESS),
+        acme_server: config.acme_server.map(parse_acme_server),
+        settings_from_file,
         dummy_user: true,
     }
 }

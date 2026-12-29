@@ -1,5 +1,6 @@
 //! Endpoints to log in.
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -74,9 +75,14 @@ enum LoginResult<'a> {
 pub(super) async fn complete(
     api: Arc<ApiState>,
     id: String,
+    client: SocketAddr,
     answer: LoginAnswer,
 ) -> Result<Response, Response> {
-    let progress = (api.authenticator.complete_login(&id, answer).await).map_err(failed)?;
+    let progress = (api
+        .authenticator
+        .complete_login(&id, client.ip(), answer)
+        .await)
+        .map_err(failed)?;
     let token;
     let content = match progress {
         LoginProgress::Finished(finished) => {

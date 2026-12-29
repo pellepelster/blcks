@@ -2,6 +2,11 @@
 cluster_secret: {{ blcks_cluster_secret | to_json }}
 admin_token: {{ blcks_admin_token | to_json }}
 controller_data_dir: {{ (blcks_data_disk ~ '/blcks') | to_json }}
-# Only reachable on the server itself, e.g. with a tunnel over SSH.
+# Only reachable on the server itself, e.g. with a tunnel over SSH. Others use HTTPS when it is turned on in the
+# console.
 api: 127.0.0.1:9090
 ui: true
+{% if blcks_modules is defined %}
+# Replaces what is changed in the console.
+modules: {{ blcks_modules | to_json }}
+{% endif %}

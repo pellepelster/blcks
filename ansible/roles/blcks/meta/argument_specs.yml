@@ -17,3 +17,8 @@ argument_specs:
         description: Logs in the administrator. Has to be different from the secret
         type: str
         required: true
+      blcks_modules:
+        description: >-
+          Admin settings of the modules by type, id and name, e.g. {acme: {default: {domain: blcks.example.org}}}.
+          They can not be changed in the console then
+        type: dict

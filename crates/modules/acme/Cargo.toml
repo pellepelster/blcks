@@ -1,0 +1,38 @@
+[package]
+name = "blcks-module-acme"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+blcks-base.workspace = true
+blcks-module.workspace = true
+blcks-module-cluster.workspace = true
+blcks-raft.workspace = true
+blcks-settings.workspace = true
+hyper-rustls = { version = "0.27.11", default-features = false, features = ["http1", "ring", "tls12"] }
+hyper-util = { version = "0.1.22", features = ["client-legacy", "tokio"] }
+# Orders certificates
+instant-acme = { version = "0.8.5", default-features = false, features = ["hyper-rustls", "ring", "rcgen", "time", "x509-parser"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time = { version = "0.3", features = ["formatting"] }
+tokio = { workspace = true, features = ["sync", "time"] }
+uuid.workspace = true
+webpki-roots = "1.0.12"
+x509-parser = "0.18"
+
+[dev-dependencies]
+blcks-core.workspace = true
+blcks-encryption.workspace = true
+blcks-module-settings.workspace = true
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
+
+[lints]
+workspace = true

@@ -6,15 +6,18 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use blcks_base::ConnectionLimit;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{sleep, timeout};
 
 use super::Node;
 use crate::model::PeerAddress;
-use crate::network::handshakes::Handshakes;
 use crate::network::transport::{self, Reader, TransportError, Writer};
 use crate::network::{Direction, Hello, HelloError, PeerInfo, Versions};
 
+/// Connections that are not authenticated yet, so that nobody can block others without knowing the secret.
+const MAX_HANDSHAKES: usize = 256;
+const MAX_HANDSHAKES_PER_CLIENT: usize = 16;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const MIN_RETRY_DELAY: Duration = Duration::from_millis(250);
 /// Short enough to not delay elections much after an outage.
@@ -42,7 +45,7 @@ enum ConnectError {
 
 impl Node {
     pub(crate) async fn accept_connections(self: Arc<Self>, listener: &TcpListener) {
-        let handshakes = Handshakes::new();
+        let handshakes = ConnectionLimit::new(MAX_HANDSHAKES, MAX_HANDSHAKES_PER_CLIENT);
         loop {
             let slot = handshakes.slot().await;
             match listener.accept().await {

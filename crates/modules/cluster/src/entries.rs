@@ -9,7 +9,7 @@ use blcks_raft::{KeyValueStore, WriteError};
 
 use tokio::time::sleep;
 
-use crate::settings::{MAX_ATTEMPTS, RETRY_DELAY, key_of};
+use crate::keys::{MAX_ATTEMPTS, RETRY_DELAY, key_of};
 
 /// One list of one module, and no others. Reads the entries as this node knows them, which can lag behind
 /// the leader. A change returns once a majority has stored it.
@@ -50,6 +50,11 @@ impl ModuleEntriesStore {
     /// also if this node does not know it yet.
     pub async fn add(&self, name: &str, value: String) -> Result<(), WriteError> {
         self.store.replace(self.key(name), None, value).await
+    }
+
+    /// Adds an entry, or overwrites it.
+    pub async fn set(&self, name: &str, value: String) -> Result<(), WriteError> {
+        self.store.set(self.key(name), value).await
     }
 
     /// Changes the value of an entry, and returns whether there is one. Never adds an entry again that
@@ -93,8 +98,8 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::settings::ModuleSettingsStore;
-    use crate::settings::tests::start;
+    use crate::keys::PREFIX;
+    use crate::tests::start;
 
     const FIRST: ModuleType = ModuleType::new("first");
 
@@ -123,7 +128,7 @@ mod tests {
         let key = "modules/first/default/list/b".to_string();
         assert_eq!(pairs.get(key.clone()).await.unwrap().unwrap(), "1");
         // The API does not show it.
-        assert!(ModuleSettingsStore::owns(&key));
+        assert!(key.starts_with(PREFIX));
         let expected = BTreeMap::from([("b".to_string(), "1".to_string())]);
         assert_eq!(own.list().await.unwrap(), expected);
 

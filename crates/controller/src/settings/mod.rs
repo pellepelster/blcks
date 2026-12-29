@@ -2,6 +2,7 @@
 
 pub(crate) mod cli;
 mod config;
+mod modules;
 mod options;
 
 pub(crate) use self::options::{ClusterOptions, NoCluster};

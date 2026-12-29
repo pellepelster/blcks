@@ -1,9 +1,11 @@
 //! Logs in with all modules of a node, and checks their tokens.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use blcks_base::client_of;
 use blcks_module::{BoxError, module_key, module_path};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -14,10 +16,13 @@ use crate::module::{
 use crate::principal::Principal;
 use crate::token::Token;
 
-/// How many logins can fail within the window, for each way to log in. Not counted for each client,
-/// because all of them have the same address as long as the API is only reachable locally.
+/// How many logins of a client can fail within the window, for each way to log in. Counted for each client, so
+/// that nobody can lock out the others.
 const MAX_FAILURES: usize = 10;
 const WINDOW: Duration = Duration::from_secs(60);
+/// So that the memory is limited. More clients are not counted: the limit only slows down attempts, and nobody
+/// can guess what is needed to log in anyway.
+const MAX_CLIENTS: usize = 10_000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LoginInfo {
@@ -81,15 +86,16 @@ impl Authenticator {
     pub async fn complete_login(
         &self,
         id: &str,
+        client: IpAddr,
         answer: LoginAnswer,
     ) -> Result<LoginProgress, LoginFailure> {
         let login = self.find(id)?;
         // Counted before the check, so that many at the same time are limited too.
-        let now = Instant::now();
-        login.failures.add(now)?;
+        let (client, now) = (client_of(client), Instant::now());
+        login.failures.add(client, now)?;
         let result = login.module.complete_login(answer).await;
         if !matches!(result, Err(LoginError::Rejected)) {
-            login.failures.remove(now);
+            login.failures.remove(client, now);
         }
         result.map_err(LoginFailure::Failed)
     }
@@ -136,14 +142,23 @@ impl Authenticator {
     }
 }
 
-/// When the last logins failed, the oldest one first.
+/// When the last logins of each client failed, the oldest one first. Never has clients without any.
 #[derive(Default)]
-struct Failures(Mutex<VecDeque<Instant>>);
+struct Failures(Mutex<HashMap<IpAddr, VecDeque<Instant>>>);
 
 impl Failures {
-    fn add(&self, now: Instant) -> Result<(), LoginFailure> {
-        let mut failures = self.0.lock().unwrap();
-        failures.retain(|failure| now.saturating_duration_since(*failure) < WINDOW);
+    fn add(&self, client: IpAddr, now: Instant) -> Result<(), LoginFailure> {
+        let is_recent = |failure: &Instant| now.saturating_duration_since(*failure) < WINDOW;
+        let mut clients = self.0.lock().unwrap();
+        if !clients.contains_key(&client) && clients.len() >= MAX_CLIENTS {
+            // Only then, because it takes some time.
+            clients.retain(|_, failures| failures.back().is_some_and(is_recent));
+            if clients.len() >= MAX_CLIENTS {
+                return Ok(());
+            }
+        }
+        let failures = clients.entry(client).or_default();
+        failures.retain(is_recent);
         if let Some(oldest) = failures.front()
             && failures.len() >= MAX_FAILURES
         {
@@ -154,16 +169,24 @@ impl Failures {
         Ok(())
     }
 
-    fn remove(&self, time: Instant) {
-        let mut failures = self.0.lock().unwrap();
+    fn remove(&self, client: IpAddr, time: Instant) {
+        let mut clients = self.0.lock().unwrap();
+        let Some(failures) = clients.get_mut(&client) else {
+            return;
+        };
         if let Some(index) = failures.iter().position(|failure| *failure == time) {
             failures.remove(index);
+        }
+        if failures.is_empty() {
+            clients.remove(&client);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::net::Ipv4Addr;
+
     use async_trait::async_trait;
     use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
     use serde_json::json;
@@ -241,6 +264,7 @@ mod tests {
         Authenticator::new(vec![Arc::new(TestModule("a")), Arc::new(TestModule("b"))]).unwrap()
     }
 
+    const ADDRESS: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
     const REJECTED: LoginFailure = LoginFailure::Failed(LoginError::Rejected);
 
     async fn log_in(
@@ -249,7 +273,7 @@ mod tests {
         password: &str,
     ) -> Result<String, LoginFailure> {
         let progress = authenticator
-            .complete_login(id, [("password", password)].into())
+            .complete_login(id, ADDRESS, [("password", password)].into())
             .await?;
         Ok(match progress {
             LoginProgress::Finished(token) => token.value.to_string(),
@@ -280,7 +304,10 @@ mod tests {
         }
         assert_eq!(log_in(&authenticator, "a", "b").await, Err(REJECTED));
         assert_eq!(
-            authenticator.complete_login("a", [].into()).await.err(),
+            authenticator
+                .complete_login("a", ADDRESS, [].into())
+                .await
+                .err(),
             Some(REJECTED)
         );
         for (token, error) in [
@@ -336,6 +363,15 @@ mod tests {
         // Otherwise the right one could still be found by trying.
         let result = log_in(&authenticator, "a", "a").await;
         assert!(matches!(result, Err(LoginFailure::TooManyFailures { .. })));
+        // Other clients can still log in.
+        let other = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+        let answer = [("password", "a")].into();
+        assert!(
+            authenticator
+                .complete_login("a", other, answer)
+                .await
+                .is_ok()
+        );
         // Others are not affected, and neither are tokens.
         assert!(log_in(&authenticator, "b", "b").await.is_ok());
         assert!(authenticator.authenticate(b"a").await.is_ok());
@@ -346,11 +382,29 @@ mod tests {
         let failures = Failures::default();
         let start = Instant::now();
         for _ in 0..MAX_FAILURES {
-            failures.add(start).unwrap();
+            failures.add(ADDRESS, start).unwrap();
         }
         let retry_after = Duration::from_secs(1);
-        let result = failures.add(start + WINDOW - retry_after);
+        let result = failures.add(ADDRESS, start + WINDOW - retry_after);
         assert_eq!(result, Err(LoginFailure::TooManyFailures { retry_after }));
-        failures.add(start + WINDOW).unwrap();
+        failures.add(ADDRESS, start + WINDOW).unwrap();
+        failures.remove(ADDRESS, start + WINDOW);
+        assert!(failures.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn many_clients_neither_use_up_the_memory_nor_lock_out_others() {
+        let failures = Failures::default();
+        let start = Instant::now();
+        let client = |number: usize| IpAddr::V4(Ipv4Addr::from_bits(number.try_into().unwrap()));
+        for number in 0..MAX_CLIENTS {
+            failures.add(client(number), start).unwrap();
+        }
+        for _ in 0..2 * MAX_FAILURES {
+            failures.add(client(MAX_CLIENTS), start).unwrap();
+        }
+        assert_eq!(failures.0.lock().unwrap().len(), MAX_CLIENTS);
+        failures.add(client(MAX_CLIENTS), start + WINDOW).unwrap();
+        assert_eq!(failures.0.lock().unwrap().len(), 1);
     }
 }

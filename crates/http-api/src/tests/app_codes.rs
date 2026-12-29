@@ -8,7 +8,7 @@ const NOW: u64 = 1_800_000_000;
 
 /// The codes as two nodes see them that have the same data.
 async fn start(directory: &TempDir) -> (AppCodes, AppCodes, KeyValueStore) {
-    let (cluster, _registry, _logins) = super::start(directory, &[]).await;
+    let cluster = super::start(directory, &[]).await.cluster;
     let pairs = KeyValueStore::new(cluster.node.clone());
     let codes = (AppCodes::new(&cluster), AppCodes::new(&cluster), pairs);
     // There is no leader at first.

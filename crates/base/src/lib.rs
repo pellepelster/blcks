@@ -1,5 +1,11 @@
 //! What all other crates can use. It uses none of them.
 
+mod connections;
+
+use std::net::{IpAddr, Ipv6Addr};
+
+pub use self::connections::{ConnectionLimit, ConnectionSlot, CountedConnection};
+
 /// Panics if the name is not a valid domain label, as all IDs are (NAMING-1), so it does not compile if it
 /// is used for a constant.
 pub const fn check_id(name: &str) {
@@ -30,9 +36,31 @@ pub const fn problem_of_id(name: &str) -> Option<&'static str> {
     None
 }
 
+/// What counts as one client when something is limited. A single computer usually has a whole IPv6 network of 64
+/// bits, so all of its addresses are the same one.
+pub fn client_of(address: IpAddr) -> IpAddr {
+    match address.to_canonical() {
+        IpAddr::V6(address) => Ipv6Addr::from_bits(address.to_bits() >> 64 << 64).into(),
+        address => address,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_addresses_of_a_computer_are_one_client() {
+        for (address, expected) in [
+            ("192.0.2.1", "192.0.2.1"),
+            ("::ffff:192.0.2.1", "192.0.2.1"),
+            ("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::"),
+            ("2001:db8:1:2::9", "2001:db8:1:2::"),
+        ] {
+            let client = client_of(address.parse().unwrap());
+            assert_eq!(client, expected.parse::<IpAddr>().unwrap(), "{address}");
+        }
+    }
 
     #[test]
     fn naming_1_allows_only_valid_names() {

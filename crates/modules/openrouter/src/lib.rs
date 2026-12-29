@@ -90,6 +90,7 @@ struct OpenRouterDetails {
 impl OpenRouterModule {
     pub const TYPE: ModuleType = ModuleType::new("openrouter");
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
+    pub const SETTINGS: &'static ModuleSettings = &SETTINGS;
 
     /// The settings have to be the ones of this module.
     ///

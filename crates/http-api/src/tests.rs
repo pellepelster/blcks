@@ -23,6 +23,7 @@ use blcks_module::{
 };
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::storage;
+use blcks_module_settings::{KnownModule, SettingsFromFile};
 use blcks_module_users::UsersModule;
 use blcks_raft::{Member, PreSharedKey};
 use blcks_settings::{Setting, SettingType, Settings};
@@ -30,6 +31,8 @@ use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tower::ServiceExt;
+
+use axum::extract::connect_info::MockConnectInfo;
 
 use super::*;
 use crate::gate::Endpoint;
@@ -94,14 +97,24 @@ async fn api_with(
     with_ui: bool,
     modules: &[TestModule],
 ) -> Result<(Api, Registry), BoxError> {
-    let (cluster, registry, logins) = start(directory, modules).await;
-    let (modules, health) = (registry.modules(), registry.health());
+    api_of(start(directory, modules).await, with_ui)
+}
+
+fn api_of(
+    Started {
+        cluster,
+        settings,
+        registry,
+        logins,
+    }: Started,
+    with_ui: bool,
+) -> Result<(Api, Registry), BoxError> {
     let api = Api::new(
         &cluster,
         &users_of(&cluster),
         None,
-        modules,
-        health,
+        &settings,
+        &registry,
         logins,
         with_ui,
     )?;
@@ -112,10 +125,23 @@ fn users_of(cluster: &RaftClusterModule) -> Arc<UsersModule> {
     Arc::new(UsersModule::new(cluster))
 }
 
-async fn start(
+/// What an API needs.
+struct Started {
+    cluster: Arc<RaftClusterModule>,
+    settings: Arc<SettingsModule>,
+    registry: Registry,
+    logins: Authenticator,
+}
+
+async fn start(directory: &TempDir, modules: &[TestModule]) -> Started {
+    start_with(directory, modules, SettingsFromFile::default()).await
+}
+
+async fn start_with(
     directory: &TempDir,
     modules: &[TestModule],
-) -> (Arc<RaftClusterModule>, Registry, Authenticator) {
+    settings_from_file: SettingsFromFile,
+) -> Started {
     let secret = Secret::new("fedcba9876543210".repeat(2)).unwrap();
     let directory = ControllerDataDirectory::new(directory.path());
     let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
@@ -129,13 +155,15 @@ async fn start(
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let cluster = RaftClusterModule { node, listener };
     let cluster = registry.start(cluster, pending()).await.unwrap();
+    let settings = SettingsModule::new(&cluster, settings_from_file);
+    let settings = registry.start(settings, pending()).await.unwrap();
     let users = UsersModule::new(&cluster);
     registry.start(users, pending()).await.unwrap();
     let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
     for module in modules {
         let mut module = *module;
         if module.settings {
-            let source = cluster.settings_of(module.module_type(), module.id(), Some(&ON));
+            let source = settings.of(module.module_type(), module.id(), Some(&ON));
             module.source = Some(Box::leak(Box::new(source)));
         }
         let started = registry.start(module, pending()).await.unwrap();
@@ -144,7 +172,12 @@ async fn start(
         }
     }
     let logins = Authenticator::new(logins).unwrap();
-    (cluster, registry, logins)
+    Started {
+        cluster,
+        settings,
+        registry,
+        logins,
+    }
 }
 
 async fn api(directory: &TempDir, with_ui: bool) -> Api {
@@ -287,6 +320,12 @@ fn principal(role: Role) -> Principal {
         role,
         shared: role == Role::Admin,
     }
+}
+
+/// All requests come from the same client.
+fn router(api: Api) -> Router {
+    let client = SocketAddr::from(([127, 0, 0, 1], 1234));
+    super::router(api).layer(MockConnectInfo(client))
 }
 
 async fn log_in(router: &Router, password: &str) -> Response {
@@ -490,6 +529,7 @@ async fn module_5_all_paths_name_their_module() {
         "/login/test/second/complete",
         "/logins",
         "/logins/app",
+        "/module-settings/admin/health",
         "/other/second/admin/health",
         "/other/second/admin/settings",
         "/other/second/settings",
@@ -734,7 +774,15 @@ fn only_this_crate_serves_http_and_uses_axum() {
             found.push((name, dependency));
         }
     }
-    assert_eq!(found, [("blcks-http-api", "axum")]);
+    let expected = [
+        ("blcks-http-api", "axum"),
+        // Only serves the connections for axum.
+        ("blcks-http-api", "hyper"),
+        ("blcks-http-api", "hyper-util"),
+        // Only sends requests.
+        ("blcks-module-acme", "hyper-util"),
+    ];
+    assert_eq!(found, expected);
 }
 
 #[tokio::test]
@@ -810,7 +858,7 @@ async fn openapi_describes_the_health_of_each_module() {
     // Other nodes can have modules that this one does not know.
     let any = json!({ "$ref": "#/components/schemas/ModuleHealth" });
     assert_eq!(modules["additionalProperties"], any);
-    assert_eq!(modules["properties"].as_object().unwrap().len(), 3);
+    assert_eq!(modules["properties"].as_object().unwrap().len(), 4);
 
     let network = json!({ "$ref": "#/components/schemas/NetworkHealth" });
     let nothing = json!({ "type": "null" });
@@ -821,7 +869,12 @@ async fn openapi_describes_the_health_of_each_module() {
             "/v1/users/admin/health",
             json!({ "$ref": "#/components/schemas/UsersDetails" }),
         ),
-        ("test", "/v1/login/test/admin/health", nothing),
+        ("test", "/v1/login/test/admin/health", nothing.clone()),
+        (
+            "module-settings",
+            "/v1/module-settings/admin/health",
+            nothing,
+        ),
     ] {
         let name = format!("ModuleHealth.{key}");
         let reference = json!({ "$ref": format!("#/components/schemas/{name}") });
@@ -948,6 +1001,70 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
             assert!(content.contains("belongs to the settings"), "{content}");
         }
     }
+}
+
+#[tokio::test]
+async fn settings_3_settings_of_the_file_can_not_be_changed() {
+    static ALLOWED: EnabledSetting = EnabledSetting::new("On", "On.", false).allow_in_file();
+    let directory = TempDir::new().unwrap();
+    let module = TestModule {
+        module_type: "other",
+        group: None,
+        settings: true,
+        ..TEST
+    };
+    let known = KnownModule {
+        module_type: ModuleType::new("other"),
+        id: ModuleId::DEFAULT,
+        enabled: Some(&ALLOWED),
+        settings: None,
+    };
+    let tree = json!({ "other": { "default": { "enabled": true } } });
+    let from_file = SettingsFromFile::new(&serde_json::from_value(tree).unwrap(), &[known]);
+    let started = start_with(&directory, &[TEST, module], from_file.ok().unwrap()).await;
+    let (api, _registry) = api_of(started, false).unwrap();
+    let router = router(api);
+    let request = async |method: Method, values: Value| {
+        let request = Request::builder()
+            .method(method)
+            .uri("/v1/other/admin/settings")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "values": values }).to_string()));
+        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+        let status = response.status();
+        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(content.to_vec()).unwrap())
+    };
+    let answer = |key: bool| {
+        let answer = json!({
+            "values": { "enabled": true },
+            "secrets": { "key": key },
+            "from_file": ["enabled"],
+        });
+        (StatusCode::OK, answer)
+    };
+    let parsed = |(status, content): (StatusCode, String)| {
+        (
+            status,
+            serde_json::from_str(&content).unwrap_or(Value::Null),
+        )
+    };
+    assert_eq!(parsed(request(Method::GET, json!({})).await), answer(false));
+    let mut attempts = 0;
+    // There is no leader at first.
+    while parsed(request(Method::PUT, json!({ "key": "k" })).await) != answer(true) {
+        attempts += 1;
+        assert!(attempts < 100);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    // Also not to the same value, and nothing else is changed then.
+    for on in [true, false] {
+        let refused = request(Method::PUT, json!({ "enabled": on, "key": "" })).await;
+        let expected = "On: it is set in the config file.".to_string();
+        assert_eq!(refused, (StatusCode::UNPROCESSABLE_ENTITY, expected));
+    }
+    assert_eq!(parsed(request(Method::GET, json!({})).await), answer(true));
 }
 
 #[tokio::test]
@@ -1115,14 +1232,18 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
         settings: true,
         ..TEST
     };
-    let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
-    let modules = registry.modules();
+    let Started {
+        cluster,
+        settings,
+        registry,
+        logins,
+    } = start(&directory, &[TEST, module]).await;
     let api = Api::new(
         &cluster,
         &users_of(&cluster),
         None,
-        modules,
-        registry.health(),
+        &settings,
+        &registry,
         logins,
         false,
     )
@@ -1153,7 +1274,7 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
         );
         assert_eq!(both, (StatusCode::OK, StatusCode::OK));
         let module_type = ModuleType::new("other");
-        let store = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(&ON));
+        let store = settings.of(module_type, ModuleId::DEFAULT, Some(&ON));
         let stored = store.get().await.unwrap();
         assert_eq!((ON.is_on(&stored), stored.text(&KEY)), (on, key));
     }
@@ -1169,17 +1290,22 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         settings: true,
         ..TEST
     };
-    let (cluster, registry, logins) = start(&directory, &[TEST, module]).await;
+    let Started {
+        cluster,
+        settings,
+        registry,
+        logins,
+    } = start(&directory, &[TEST, module]).await;
     let modules = registry.modules();
     let (module_type, id) = (ModuleType::new("other"), ModuleId::new("second"));
-    let store = cluster.settings_of(module_type, id, Some(&ON));
+    let store = settings.of(module_type, id, Some(&ON));
     let known = logins.list();
     let mut api = Api::new(
         &cluster,
         &users_of(&cluster),
         None,
-        modules,
-        registry.health(),
+        &settings,
+        &registry,
         logins,
         false,
     )
@@ -1202,8 +1328,15 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     api.endpoints.add(own.clone());
 
     openapi::begin();
-    let mut described =
-        Endpoints::new(&cluster, &users_of(&cluster), None, modules, &known).unwrap();
+    let mut described = Endpoints::new(
+        &cluster,
+        &users_of(&cluster),
+        None,
+        &settings,
+        modules,
+        &known,
+    )
+    .unwrap();
     described.add(own);
     let openapi = openapi::finish(described, modules);
     let openapi = serde_json::to_value(openapi).unwrap();

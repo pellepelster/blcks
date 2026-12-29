@@ -2,6 +2,7 @@
 //! Independent of where the values are stored.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use blcks_settings::{Setting, SettingName, SettingType, Settings};
@@ -51,6 +52,13 @@ impl EnabledSetting {
         Self(Setting::new("enabled", label, description, setting_type))
     }
 
+    /// Lets the config file of a node turn the module on or off, which is not possible by default.
+    #[must_use]
+    pub const fn allow_in_file(mut self) -> Self {
+        self.0.set_allowed_in_file();
+        self
+    }
+
     /// Whether the module is turned on.
     pub fn is_on(&self, settings: &Settings) -> bool {
         settings.switch(&self.0)
@@ -74,6 +82,18 @@ pub trait SettingsSource: Send + Sync + 'static {
     }
 }
 
+/// Several parts can share one source.
+#[async_trait]
+impl<T: SettingsSource> SettingsSource for Arc<T> {
+    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
+        T::settings(self).await
+    }
+
+    async fn is_on(&self) -> Result<bool, BoxError> {
+        T::is_on(self).await
+    }
+}
+
 /// Everything that an administrator can change of a module, first the one that turns it off.
 pub fn all_admin_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
     let enabled = module.enabled_setting().map(EnabledSetting::setting);
@@ -92,6 +112,14 @@ pub trait UserSettingsSource: Send + Sync + 'static {
     /// The current values of one user as this node knows them, by the account of the principal. They can
     /// change at any time, so they must not be kept.
     async fn user_settings(&self, account: &str) -> Result<Settings, BoxError>;
+}
+
+/// Several parts can share one source.
+#[async_trait]
+impl<T: UserSettingsSource> UserSettingsSource for Arc<T> {
+    async fn user_settings(&self, account: &str) -> Result<Settings, BoxError> {
+        T::user_settings(self, account).await
+    }
 }
 
 /// Fails if the settings that a module describes contradict themselves.

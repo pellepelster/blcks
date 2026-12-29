@@ -1,6 +1,5 @@
 //! Encrypted connections between nodes, and the messages that are sent over them.
 
-pub(crate) mod handshakes;
 mod peer;
 mod protocol;
 mod raft;

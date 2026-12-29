@@ -14,6 +14,9 @@ pub struct Setting {
     description: &'static str,
     #[serde(flatten)]
     pub(crate) setting_type: SettingType,
+    /// Whether the config file of a node can have a value for it (SETTINGS-3).
+    #[serde(skip)]
+    allowed_in_file: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -56,7 +59,24 @@ impl Setting {
             label,
             description,
             setting_type,
+            allowed_in_file: false,
         }
+    }
+
+    /// Lets the config file of a node have a value for it, which is not possible by default.
+    #[must_use]
+    pub const fn allow_in_file(mut self) -> Self {
+        self.set_allowed_in_file();
+        self
+    }
+
+    /// Like `allow_in_file`, for constants that contain a setting.
+    pub const fn set_allowed_in_file(&mut self) {
+        self.allowed_in_file = true;
+    }
+
+    pub fn is_allowed_in_file(&self) -> bool {
+        self.allowed_in_file
     }
 
     pub fn is_secret(&self) -> bool {
@@ -65,6 +85,10 @@ impl Setting {
 
     pub fn name(&self) -> &SettingName {
         &self.name
+    }
+
+    pub fn label(&self) -> &'static str {
+        self.label
     }
 
     /// Fails if the description contradicts itself.
@@ -88,6 +112,12 @@ impl Setting {
                 default.into()
             }
         }
+    }
+
+    /// The new value as a change, or what is wrong with it. The message never contains the value.
+    pub fn change(&self, value: &Value) -> Result<Option<Value>, String> {
+        let value = self.accept(value)?;
+        Ok((value != self.default()).then_some(value))
     }
 
     /// The value as it is stored, or what is wrong with it.
@@ -129,9 +159,8 @@ pub fn accept(
             problems.push("There is a value for an unknown setting.".to_string());
             continue;
         };
-        match setting.accept(value) {
+        match setting.change(value) {
             Ok(value) => {
-                let value = (value != setting.default()).then_some(value);
                 changes.insert(setting.name.clone(), value);
             }
             Err(problem) => problems.push(format!("{}: {problem}.", setting.label)),

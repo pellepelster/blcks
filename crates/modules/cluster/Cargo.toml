@@ -9,11 +9,9 @@ blcks-base.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
 blcks-raft.workspace = true
-blcks-settings.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 tokio = { workspace = true, features = ["net", "time"] }
 
 [dev-dependencies]

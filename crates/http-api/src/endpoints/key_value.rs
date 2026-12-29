@@ -5,7 +5,7 @@ use std::sync::Arc;
 use aide::transform::TransformOperation;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use blcks_module_cluster::ModuleSettingsStore;
+use blcks_module_settings::ModuleSettingsStore;
 use blcks_raft::WriteError;
 
 use super::ApiError;

@@ -1,9 +1,8 @@
-//! Local HTTP API to read and change the replicated data, and the web app. The only HTTP server of a
-//! node.
+//! HTTP API to read and change the replicated data, and the web apps. The only HTTP server of a node.
 //!
-//! It is not encrypted, so it must only be reachable from the same machine. All requests need a
-//! token with the permission of the endpoint, except for the files of the web app and the endpoints
-//! to log in.
+//! The local address is not encrypted, so it must only be reachable from the same machine. Others can only use
+//! HTTPS. All requests need a token with the permission of the endpoint, except for the files of the web apps and
+//! the endpoints to log in.
 
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
@@ -13,26 +12,31 @@ mod endpoints;
 mod gate;
 mod headers;
 mod openapi;
+mod public;
 #[cfg(test)]
 mod tests;
 mod web_app;
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use aide::openapi::OpenApi;
 use axum::Router;
 use axum::middleware;
 use blcks_authentication::Authenticator;
-use blcks_core::NodeHealth;
+use blcks_core::{NodeHealth, Registry};
 use blcks_module::{BoxError, Module};
 use blcks_module_cluster::RaftClusterModule;
 use blcks_module_grocery::GroceryModule;
+use blcks_module_settings::SettingsModule;
 use blcks_module_users::UsersModule;
 use blcks_raft::{KeyValueStore, Node};
 use tokio::net::TcpListener;
 
 use crate::app_codes::AppCodes;
 use crate::endpoints::{DescribedSettings, Endpoints};
+
+pub use crate::public::PublicPorts;
 
 /// Shows the modules of a node to the outside, but is none itself.
 pub struct Api {
@@ -60,20 +64,22 @@ impl Api {
         web_app::are_included()
     }
 
-    /// Has endpoints for all `modules`, which include the ones of the cluster, of the users and of the
+    /// Has endpoints for all modules of the registry, which include the ones of the cluster, of the users and of the
     /// grocery lists, if this node has them, and those to log in. Fails
     /// if the name of a module can not be used in a path (MODULE-5).
     pub fn new(
         cluster: &RaftClusterModule,
         users: &Arc<UsersModule>,
         grocery: Option<&Arc<GroceryModule>>,
-        modules: &[Arc<dyn Module>],
-        health: NodeHealth,
+        settings: &SettingsModule,
+        registry: &Registry,
         authenticator: Authenticator,
         with_ui: bool,
     ) -> Result<Self, BoxError> {
         openapi::begin();
-        let endpoints = Endpoints::new(cluster, users, grocery, modules, &authenticator.list())?;
+        let modules = registry.modules();
+        let logins = authenticator.list();
+        let endpoints = Endpoints::new(cluster, users, grocery, settings, modules, &logins)?;
         Ok(Self {
             openapi: openapi::finish(endpoints.clone(), modules),
             endpoints,
@@ -85,7 +91,7 @@ impl Api {
                     .cloned()
                     .collect(),
                 node: cluster.node.clone(),
-                health,
+                health: registry.health(),
                 authenticator: Arc::new(authenticator),
                 app_codes: AppCodes::new(cluster),
             }),
@@ -100,8 +106,15 @@ impl Api {
     }
 
     /// Answers requests, and only ends if that fails.
-    pub async fn serve(self, listener: TcpListener) -> Result<(), BoxError> {
-        Ok(axum::serve(listener, router(self)).await?)
+    pub async fn serve(self, listener: TcpListener, public: PublicPorts) -> Result<(), BoxError> {
+        let router = router(self);
+        let local = router
+            .clone()
+            .into_make_service_with_connect_info::<SocketAddr>();
+        tokio::select! {
+            result = axum::serve(listener, local) => Ok(result?),
+            () = public.serve(router) => Ok(()),
+        }
     }
 }
 

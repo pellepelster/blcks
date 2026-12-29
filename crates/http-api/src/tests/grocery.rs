@@ -71,7 +71,12 @@ struct Test {
 impl Test {
     async fn new() -> Self {
         let directory = TempDir::new().unwrap();
-        let (cluster, mut registry, logins) = start(&directory, &[TEST]).await;
+        let Started {
+            cluster,
+            settings,
+            mut registry,
+            logins,
+        } = start(&directory, &[TEST]).await;
         let is_on = Arc::new(AtomicBool::new(true));
         let ai = Arc::new(TestAi(Mutex::new(Some(OpenRouterError::Off))));
         let key = StorageKey::derive(&Secret::new("fedcba9876543210".repeat(2)).unwrap());
@@ -86,14 +91,12 @@ impl Test {
             WithAi,
         );
         let module = registry.start(module, pending()).await.unwrap();
-        let health = registry.health();
-        let modules = registry.modules();
         let api = Api::new(
             &cluster,
             &users,
             Some(&module),
-            modules,
-            health,
+            &settings,
+            &registry,
             logins,
             false,
         );

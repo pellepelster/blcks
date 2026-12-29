@@ -10,6 +10,7 @@ use std::os::fd::AsFd;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+use blcks_module_settings::SettingsTree;
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
@@ -39,6 +40,23 @@ pub(crate) struct Config {
     /// Used in place of OpenRouter, e.g. in tests. It gets the API key and all files that are sent, so only
     /// who can change this file decides about it.
     pub(crate) openrouter_url: Option<String>,
+    /// Where the module for HTTPS listens while it is turned on.
+    pub(crate) http_listen: Option<String>,
+    pub(crate) https_listen: Option<String>,
+    /// Used in place of Let's Encrypt, e.g. in tests.
+    pub(crate) acme_server: Option<AcmeServer>,
+    /// Admin settings of the modules, used in place of the ones of the cluster (SETTINGS-3).
+    #[serde(default)]
+    pub(crate) modules: SettingsTree,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AcmeServer {
+    /// Of its directory.
+    pub(crate) url: String,
+    /// A file with the only certificate this server is trusted with, in the PEM format.
+    pub(crate) root_certificate: PathBuf,
 }
 
 /// Who can log in with a code that is sent by email, and how to send it.
@@ -262,6 +280,29 @@ mod tests {
 
         let config = parse("cluster_secret: a").ok().unwrap();
         assert!(config.cluster_peers.is_empty() && !config.ui && config.cluster_listen.is_none());
+    }
+
+    #[test]
+    fn settings_3_reads_the_settings_of_modules() {
+        let content = "
+            modules:
+              acme:
+                default:
+                  enabled: true
+                  domain: blcks.example.org";
+        let config = parse(content).ok().unwrap();
+        let expected = serde_json::json!({ "enabled": true, "domain": "blcks.example.org" });
+        assert_eq!(
+            config.modules["acme"]["default"],
+            *expected.as_object().unwrap()
+        );
+        assert!(parse("ui: true").ok().unwrap().modules.is_empty());
+
+        let twice = format!("modules: {{ acme: {{ default: {{ a: {SECRET}, a: {SECRET} }} }} }}");
+        for content in [twice, format!("modules: {{ acme: {SECRET} }}")] {
+            let error = error_of(parse(&content));
+            assert!(!error.contains(SECRET), "{error}");
+        }
     }
 
     #[test]

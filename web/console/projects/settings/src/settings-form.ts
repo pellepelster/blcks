@@ -86,6 +86,10 @@ export class SettingsForm implements OnInit {
     return this.changes()[setting.name] ?? this.stored()?.values[setting.name] ?? '';
   }
 
+  protected isFromFile(setting: Setting): boolean {
+    return !!this.stored()?.from_file?.includes(setting.name);
+  }
+
   protected isSecret(setting: Setting): boolean {
     return setting.type === 'text' && setting.secret;
   }
@@ -99,7 +103,11 @@ export class SettingsForm implements OnInit {
   }
 
   protected canRemove(setting: Setting): boolean {
-    return !!this.stored()?.secrets[setting.name] && this.changes()[setting.name] !== '';
+    return (
+      !!this.stored()?.secrets[setting.name] &&
+      this.changes()[setting.name] !== '' &&
+      !this.isFromFile(setting)
+    );
   }
 
   protected change(setting: Setting, value: SettingValue): void {

@@ -625,6 +625,44 @@
         ]
       }
     },
+    "/v1/module-settings/admin/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.module-settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.module-settings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/openrouter/admin/health": {
       "get": {
         "summary": "The health of the module on this node",
@@ -1168,6 +1206,201 @@
           },
           "504": {
             "description": "The change was not confirmed in time. It can still be applied later.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/acme/admin/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.acme"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.acme"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/acme/admin/settings": {
+      "get": {
+        "summary": "The admin settings of the module. They can be older than the ones of other nodes",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Changes some admin settings of the module on all nodes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Changes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "All settings after the change, which a majority has stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The content is no JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "409": {
+            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The content is too large.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The type of the content is not JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
             "content": {
               "text/plain; charset=utf-8": {
                 "schema": {
@@ -4682,6 +4915,44 @@
       }
     },
     "schemas": {
+      "AcmeDetails": {
+        "description": "Never has the private key.",
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "description": "Why there is no new certificate, or why a port can not be used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "renewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_until": {
+            "description": "Null if there is no certificate yet, otherwise e.g. `2026-01-31T12:00:00Z`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "domain",
+          "valid_until",
+          "renewed_at",
+          "error"
+        ]
+      },
       "ApiErrorMessage": {
         "type": "object",
         "properties": {
@@ -5729,6 +6000,45 @@
           "details"
         ]
       },
+      "ModuleHealth.acme": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcmeDetails"
+              },
+              {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
       "ModuleHealth.admin-token": {
         "type": "object",
         "properties": {
@@ -5849,6 +6159,38 @@
               "boolean",
               "null"
             ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "ModuleHealth.module-settings": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
           },
           "name": {
             "type": "string"
@@ -6252,6 +6594,9 @@
             "description": "By the key of the module, e.g. its type, empty if the node never answered.",
             "type": "object",
             "properties": {
+              "acme": {
+                "$ref": "#/components/schemas/ModuleHealth.acme"
+              },
               "admin-token": {
                 "$ref": "#/components/schemas/ModuleHealth.admin-token"
               },
@@ -6263,6 +6608,9 @@
               },
               "grocery": {
                 "$ref": "#/components/schemas/ModuleHealth.grocery"
+              },
+              "module-settings": {
+                "$ref": "#/components/schemas/ModuleHealth.module-settings"
               },
               "node-data": {
                 "$ref": "#/components/schemas/ModuleHealth.node-data"
@@ -6624,6 +6972,13 @@
       "Settings": {
         "type": "object",
         "properties": {
+          "from_file": {
+            "description": "The names of the settings that the config file of this node has values for. Only the file can change\n them. Missing if there are none.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "secrets": {
             "description": "Whether a secret setting has a value, by the names of the settings. The values are never sent.",
             "type": "object",

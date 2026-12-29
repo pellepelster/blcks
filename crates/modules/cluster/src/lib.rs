@@ -4,20 +4,21 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod entries;
-mod settings;
+pub mod keys;
 pub mod storage;
+#[cfg(test)]
+mod tests;
 mod user_data;
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_module::{BoxError, EnabledSetting, Health, Module, ModuleId, ModuleType};
+use blcks_module::{BoxError, Health, Module, ModuleId, ModuleType};
 use blcks_raft::{KeyValueStore, NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
 pub use self::entries::ModuleEntriesStore;
-pub use self::settings::{ModuleSettingsStore, SaveError, UserSettingsStore};
 pub use self::user_data::{TemporaryData, UserDataCleaner, UserDataKey, UserDataStore};
 
 const TYPE: ModuleType = ModuleType::new("cluster");
@@ -29,22 +30,6 @@ pub struct RaftClusterModule {
 }
 
 impl RaftClusterModule {
-    /// The admin settings of one module of this node.
-    pub fn settings_of(
-        &self,
-        module_type: ModuleType,
-        id: ModuleId,
-        enabled: Option<&'static EnabledSetting>,
-    ) -> ModuleSettingsStore {
-        let store = KeyValueStore::new(self.node.clone());
-        ModuleSettingsStore::new(store, module_type, id, enabled)
-    }
-
-    /// The settings that the users of one module of this node have for themselves.
-    pub fn user_settings_of(&self, module_type: ModuleType, id: ModuleId) -> UserSettingsStore {
-        UserSettingsStore::new(KeyValueStore::new(self.node.clone()), module_type, id)
-    }
-
     /// What one module of this node knows about each user. Panics if the name of the list is not valid
     /// (NAMING-1).
     pub fn user_data_of(

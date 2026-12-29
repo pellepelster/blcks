@@ -1,22 +1,15 @@
-//! Stores the settings of all modules on all nodes (MODULE-6, SETTINGS-1).
-
-mod store;
-mod users;
+//! Stores the admin settings of one module on all nodes (MODULE-6, SETTINGS-1).
 
 use std::io;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, EnabledSetting, ModuleId, ModuleType, SettingsSource};
+use blcks_module_cluster::keys::{PREFIX, key_of};
 use blcks_raft::{KeyValueStore, WriteError};
-use blcks_settings::{SettingChanges, Settings};
+use blcks_settings::{SettingChanges, SettingName, Settings};
 
-use self::store::SettingsStore;
-pub(crate) use self::store::{MAX_ATTEMPTS, RETRY_DELAY};
-pub use self::users::UserSettingsStore;
+use crate::store::SettingsStore;
 
-/// Everything that is replicated for modules. The API must not show these keys, because the values can be
-/// secret.
-pub(crate) const PREFIX: &str = "modules/";
 /// Where older versions stored all settings of a module. Can still have secrets.
 const OLD_PREFIX: &str = "settings/";
 
@@ -30,6 +23,8 @@ pub struct ModuleSettingsStore {
     old_key: String,
     /// `None` if the module is always on.
     enabled: Option<&'static EnabledSetting>,
+    /// Replaces the stored values, `None` for the default.
+    from_file: SettingChanges,
 }
 
 /// Why new settings were not saved.
@@ -39,11 +34,6 @@ pub enum SaveError {
     NotSaved(WriteError),
     #[error("a part of the settings was saved, but not the rest: {0}")]
     PartlySaved(WriteError),
-}
-
-/// Where all replicated data of a module is stored, like its directory (SETTINGS-1, DATA-5).
-pub(crate) fn key_of(module_type: ModuleType, id: ModuleId) -> String {
-    format!("{PREFIX}{module_type}/{id}")
 }
 
 impl ModuleSettingsStore {
@@ -58,7 +48,21 @@ impl ModuleSettingsStore {
             key: key_of(module_type, id),
             old_key: format!("{OLD_PREFIX}{module_type}"),
             enabled,
+            from_file: SettingChanges::new(),
         }
+    }
+
+    /// Uses the values of the config file in place of the stored ones. They are never stored
+    /// (SETTINGS-3).
+    #[must_use]
+    pub(crate) fn with_file(mut self, from_file: SettingChanges) -> Self {
+        self.from_file = from_file;
+        self
+    }
+
+    /// Whether the config file of this node has the value of this setting. Then it can not be changed.
+    pub fn is_from_file(&self, name: &SettingName) -> bool {
+        self.from_file.contains_key(name)
     }
 
     /// Whether the replicated value of this key belongs to a module.
@@ -71,7 +75,7 @@ impl ModuleSettingsStore {
         let mut values = self.store.get_object(&self.key).await?;
         let enabled = self.store.get(&self.key, &EnabledSetting::NAME).await?;
         values.extend(enabled.map(|enabled| (EnabledSetting::NAME, enabled)));
-        Ok(Settings::new(values))
+        Ok(Settings::new(values).with(&self.from_file))
     }
 
     /// Changes some settings. The module is only on while it has all that it needs, also if only a part can
@@ -126,26 +130,19 @@ impl SettingsSource for ModuleSettingsStore {
         let name = EnabledSetting::NAME;
         let value = self.store.get(&self.key, &name).await?;
         let stored = value.map(|value| (name, value)).into_iter().collect();
-        Ok(self.is_on_with(&Settings::new(stored)))
+        let settings = Settings::new(stored).with(&self.from_file);
+        Ok(self.is_on_with(&settings))
     }
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use std::time::Duration;
-
-    use blcks_core::NodeHealth;
-    use blcks_encryption::Secret;
-    use blcks_encryption::envelope::StorageKey;
-    use blcks_module::ControllerDataDirectory;
-    use blcks_raft::{Member, Node, PreSharedKey};
+mod tests {
     use blcks_settings::{Setting, SettingType, accept};
     use serde_json::{Value, json};
     use tempfile::TempDir;
-    use tokio::time::sleep;
 
     use super::*;
-    use crate::storage;
+    use crate::tests::start;
 
     const FIRST: ModuleType = ModuleType::new("first");
     const SECOND: ModuleType = ModuleType::new("second");
@@ -161,27 +158,6 @@ pub(crate) mod tests {
             secret: false,
         };
         Setting::new(name, "", "", setting_type)
-    }
-
-    pub(crate) async fn start(directory: &TempDir) -> KeyValueStore {
-        let secret = Secret::new("0123456789abcdef".repeat(2)).unwrap();
-        let directory = ControllerDataDirectory::new(directory.path());
-        let storage = storage::open(&directory, &StorageKey::derive(&secret)).unwrap();
-        let member = Member {
-            node_id: "node".to_string(),
-            address: None,
-        };
-        let key = PreSharedKey::derive(&secret);
-        let node = Node::start(storage, key, member, true, NodeHealth::default()).await;
-        let pairs = KeyValueStore::new(node.unwrap());
-        let mut attempts = 0;
-        // There is no leader at first.
-        while let Err(error) = pairs.set("leader".to_string(), String::new()).await {
-            attempts += 1;
-            assert!(attempts < 100, "{error}");
-            sleep(Duration::from_millis(100)).await;
-        }
-        pairs
     }
 
     fn of(pairs: &KeyValueStore, module_type: ModuleType, id: ModuleId) -> ModuleSettingsStore {
@@ -252,6 +228,36 @@ pub(crate) mod tests {
         save(&store, json!({ "key": "k" })).await.unwrap();
         let settings = store.settings().await.unwrap().unwrap();
         assert_eq!(settings.text(&KEY), "k");
+    }
+
+    #[tokio::test]
+    async fn settings_3_the_file_replaces_stored_values_and_is_never_stored() {
+        let directory = TempDir::new().unwrap();
+        let pairs = start(&directory).await;
+        let without = of(&pairs, FIRST, ModuleId::DEFAULT);
+        save(&without, json!({ "key": "k", "name": "n" }))
+            .await
+            .unwrap();
+        // Also the default replaces a stored value.
+        let from_file = changes(json!({ "enabled": true, "key": "" }));
+        let store = of(&pairs, FIRST, ModuleId::DEFAULT).with_file(from_file);
+        assert!(store.is_on().await.unwrap());
+        let settings = store.settings().await.unwrap().unwrap();
+        assert!(settings.text(&KEY).is_empty() && settings.text(&NAME) == "n");
+        assert!(store.is_from_file(KEY.name()) && store.is_from_file(&EnabledSetting::NAME));
+        assert!(!store.is_from_file(NAME.name()));
+
+        // The others can still be changed.
+        save(&store, json!({ "name": "new" })).await.unwrap();
+        // Without the file, the stored values are used again.
+        let settings = without.get().await.unwrap();
+        assert!(!without.is_on().await.unwrap());
+        assert_eq!(settings.text(&KEY) + &settings.text(&NAME), "knew");
+
+        save(&without, json!({ "enabled": true })).await.unwrap();
+        let off = changes(json!({ "enabled": false }));
+        let store = of(&pairs, FIRST, ModuleId::DEFAULT).with_file(off);
+        assert!(!store.is_on().await.unwrap() && store.settings().await.unwrap().is_none());
     }
 
     /// The value of an older version has secrets that nothing uses any more.

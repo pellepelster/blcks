@@ -5,11 +5,11 @@ use std::io;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, ModuleId, ModuleType, UserSettingsSource};
+use blcks_module_cluster::keys::key_of;
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, Settings};
 
-use super::key_of;
-use super::store::SettingsStore;
+use crate::store::SettingsStore;
 
 /// Follows the key of the module.
 const USER_SETTINGS: &str = "user-settings";
@@ -61,7 +61,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::settings::tests::start;
+    use crate::tests::start;
 
     const FIRST: ModuleType = ModuleType::new("first");
     static A: Setting = Setting::new("a", "", "", SettingType::Switch { default: false });

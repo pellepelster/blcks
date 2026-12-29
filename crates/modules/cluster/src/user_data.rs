@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use tokio::time::sleep;
 
-use crate::settings::{MAX_ATTEMPTS, PREFIX, RETRY_DELAY, key_of};
+use crate::keys::{MAX_ATTEMPTS, PREFIX, RETRY_DELAY, key_of};
 
 /// How long expired data is still stored, in seconds. So that a node whose clock is behind does not take it
 /// for data that never existed.
@@ -265,7 +265,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::settings::tests::start;
+    use crate::tests::start;
 
     const FIRST: ModuleType = ModuleType::new("first");
     const NOW: u64 = 1_800_000_000;

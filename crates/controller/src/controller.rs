@@ -12,8 +12,9 @@ use blcks_authentication::{AuthenticationModule, Authenticator};
 use blcks_core::{Registry, show_progress};
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_http_api::Api;
+use blcks_http_api::{Api, PublicPorts};
 use blcks_module::{BoxError, ControllerDataDirectory, ModuleId};
+use blcks_module_acme::{AcmeModule, AcmeServer};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
 use blcks_module_authentication_email::EmailAuthenticationModule;
@@ -22,6 +23,7 @@ use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_node_data::NodeDataModule;
 use blcks_module_openrouter::OpenRouterModule;
 use blcks_module_session_authority::{SessionAuthority, SessionAuthorityModule};
+use blcks_module_settings::{SettingsFromFile, SettingsModule};
 use blcks_module_users::UsersModule;
 use blcks_object_data::RotationReport;
 use blcks_raft::{Member, Node, PreSharedKey};
@@ -47,6 +49,13 @@ pub(crate) struct ControllerOptions {
     pub(crate) grocery: bool,
     /// Only for tests, `None` for the real one.
     pub(crate) openrouter_url: Option<String>,
+    /// Where others can reach the API while there is a certificate.
+    pub(crate) http_listen: SocketAddr,
+    pub(crate) https_listen: SocketAddr,
+    /// Replaces Let's Encrypt.
+    pub(crate) acme_server: Option<AcmeServer>,
+    /// Used in place of the admin settings of the cluster.
+    pub(crate) settings_from_file: SettingsFromFile,
     /// Accepts credentials that everybody knows. Never possible in a release build.
     pub(crate) dummy_user: bool,
 }
@@ -91,6 +100,10 @@ impl Controller {
             email_login,
             grocery,
             openrouter_url,
+            http_listen,
+            https_listen,
+            acme_server,
+            settings_from_file,
             dummy_user,
         } = options.ok_or("it was already started")?;
         let ClusterOptions {
@@ -157,19 +170,25 @@ impl Controller {
         registry.start(node_data, self.stopped()).await?;
         let cluster = RaftClusterModule { node, listener };
         let cluster = registry.start(cluster, self.stopped()).await?;
+        let settings = SettingsModule::new(&cluster, settings_from_file);
+        let settings = registry.start(settings, self.stopped()).await?;
         let (module_type, enabled) = (OpenRouterModule::TYPE, OpenRouterModule::ENABLED);
-        let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
-        let openrouter = OpenRouterModule::new(settings, openrouter_url.as_deref())?;
+        let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
+        let openrouter = OpenRouterModule::new(own, openrouter_url.as_deref())?;
         let openrouter = registry.start(openrouter, self.stopped()).await?;
         let users = UsersModule::new(&cluster);
         let users = registry.start(users, self.stopped()).await?;
+        let (module_type, enabled) = (AcmeModule::TYPE, AcmeModule::ENABLED);
+        let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
+        let acme = AcmeModule::new(&cluster, own, acme_server)?;
+        let acme = registry.start(acme, self.stopped()).await?;
         let mut grocery_lists = None;
         if let Some(storage) = grocery {
             let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
-            let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
-            let user_settings = cluster.user_settings_of(module_type, ModuleId::DEFAULT);
+            let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
+            let user_settings = settings.of_users(module_type, ModuleId::DEFAULT);
             let grocery =
-                GroceryModule::new(storage, settings, openrouter, users.clone(), user_settings);
+                GroceryModule::new(storage, own, openrouter, users.clone(), user_settings);
             grocery_lists = Some(registry.start(grocery, self.stopped()).await?);
         }
         // After the users, who can log in.
@@ -199,11 +218,16 @@ impl Controller {
                 &cluster,
                 &users,
                 grocery_lists.as_ref(),
-                registry.modules(),
-                registry.health(),
+                &settings,
+                &registry,
                 logins,
                 ui,
             )?;
+            let public = PublicPorts {
+                acme,
+                http: http_listen,
+                https: https_listen,
+            };
             let address = listener.local_addr()?;
             println!("API listening on http://{address}");
             if ui {
@@ -212,7 +236,7 @@ impl Controller {
             #[cfg(test)]
             self.openapi.get_or_init(|| api.openapi());
             // Does nothing before it is polled.
-            *self.api.lock().await = Some(Box::pin(api.serve(listener)));
+            *self.api.lock().await = Some(Box::pin(api.serve(listener, public)));
         }
         Ok(())
     }
@@ -301,6 +325,10 @@ mod tests {
             email_login: None,
             grocery: false,
             openrouter_url: None,
+            http_listen: "127.0.0.1:0".parse().unwrap(),
+            https_listen: "127.0.0.1:0".parse().unwrap(),
+            acme_server: None,
+            settings_from_file: SettingsFromFile::default(),
             dummy_user: false,
         }
     }
@@ -350,17 +378,19 @@ mod tests {
         controller.start().await.unwrap();
         let health = controller.registry.lock().await.health();
         let mut expected = vec![
+            "acme",
             "admin-token",
             "cluster",
             "email",
             "grocery",
+            "module-settings",
             "node-data",
             "openrouter",
             "session-authority",
             "users",
         ];
         if cfg!(debug_assertions) {
-            expected.insert(2, "dummy-user");
+            expected.insert(3, "dummy-user");
         }
         assert!(health.check().await.modules.into_keys().eq(expected));
     }

@@ -15,6 +15,7 @@ blcks-encryption.workspace = true
 blcks-file-data.workspace = true
 blcks-http-api.workspace = true
 blcks-module.workspace = true
+blcks-module-acme.workspace = true
 blcks-module-authentication-admin-token.workspace = true
 blcks-module-authentication-dummy-user.workspace = true
 blcks-module-authentication-email.workspace = true
@@ -23,6 +24,7 @@ blcks-module-grocery.workspace = true
 blcks-module-node-data.workspace = true
 blcks-module-openrouter.workspace = true
 blcks-module-session-authority.workspace = true
+blcks-module-settings.workspace = true
 blcks-module-users.workspace = true
 blcks-object-data.workspace = true
 blcks-raft.workspace = true
@@ -37,6 +39,7 @@ zeroize = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
 blcks-settings.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
 uuid.workspace = true
 

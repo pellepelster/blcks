@@ -37,6 +37,7 @@ class Setup:
     def __init__(self, directory: Path):
         self.directory = directory
         self.containers: dict[str, str] = {}
+        self.config: dict[str, object] = {}
         self.cluster, self.api, self.smtp, self.mailpit = free_ports(4)
         self.url = f"http://localhost:{self.api}"
         #: What a browser found, e.g. content that was blocked. Checked at the end of each test.
@@ -48,7 +49,9 @@ class Setup:
         *mailpit_options: str,
         grocery: bool = False,
         openrouter_url: str | None = None,
+        **options: object,
     ) -> None:
+        """`options` are only for the config file of this node."""
         smtp = {"host": "localhost", "port": self.smtp, "encryption": encryption}
         smtp |= {"username": MAIL_USER, "password": MAIL_PASSWORD, "from": "blcks@example.org"}
         config = {
@@ -58,10 +61,7 @@ class Setup:
             "grocery": grocery,
             "openrouter_url": openrouter_url,
         }
-        file = self.directory / "blcks.yaml"
-        file.touch(mode=0o600)
-        # JSON is also YAML.
-        file.write_text(json.dumps(config))
+        self.config = config
         self._run(
             "mailpit",
             ["--env", f"MP_SMTP_AUTH={MAIL_USER}:{MAIL_PASSWORD}"],
@@ -69,17 +69,21 @@ class Setup:
             ["--disable-version-check", *(mailpit_options or ["--smtp-auth-allow-insecure"])],
         )
         eventually(lambda: self.mails())
-        self._start_node("node", self.cluster, self.api, "--cluster-bootstrap")
+        self._start_node("node", self.cluster, self.api, options, "--cluster-bootstrap")
         eventually(lambda: self.health())
 
-    def start_other_node(self) -> str:
+    def start_other_node(self, **options: object) -> str:
         """Adds a node to the cluster, and returns the URL of its API."""
         cluster, api = free_ports(2)
-        self._start_node("other", cluster, api, "--cluster-peer", f"127.0.0.1:{self.cluster}")
+        peer = f"127.0.0.1:{self.cluster}"
+        self._start_node("other", cluster, api, options, "--cluster-peer", peer)
         return f"http://localhost:{api}"
 
-    def _start_node(self, name: str, cluster: int, api: int, *options: str) -> None:
-        file = self.directory / "blcks.yaml"
+    def _start_node(self, name: str, cluster: int, api: int, config: dict, *options: str) -> None:
+        file = self.directory / f"{name}.yaml"
+        file.touch(mode=0o600)
+        # JSON is also YAML.
+        file.write_text(json.dumps(self.config | config))
         self._run(
             name,
             ["--entrypoint", "blcks", "--volume", f"{file}:/run/blcks.yaml:ro"],

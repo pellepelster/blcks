@@ -3,5 +3,11 @@ name = "blcks-base"
 version.workspace = true
 edition.workspace = true
 
+[dependencies]
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
 [lints]
 workspace = true

@@ -27,4 +27,6 @@ export interface SettingValues {
   values: Record<string, SettingValue>;
   /** Whether there is a value, because secrets are never sent. */
   secrets: Record<string, boolean>;
+  /** The names of those that only the config file of the node can change. */
+  from_file?: string[];
 }

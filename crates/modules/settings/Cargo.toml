@@ -1,0 +1,25 @@
+[package]
+name = "blcks-module-settings"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+blcks-module.workspace = true
+blcks-module-cluster.workspace = true
+blcks-raft.workspace = true
+blcks-settings.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+blcks-core.workspace = true
+blcks-encryption.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true
