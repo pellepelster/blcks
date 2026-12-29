@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-labelledby="title">
-  <title id="title">Warning: this is a slop repo. Do not touch.</title>
+  <title id="title">Warning: this is a slop repo. Do not use.</title>
   <defs><clipPath id="frame"><rect width="1200" height="520" rx="16"/></clipPath></defs>
   <g clip-path="url(#frame)">
     <rect width="1200" height="520" fill="#ffd400"/>
@@ -14,7 +14,7 @@
     <circle cx="210" cy="320" r="16" fill="#111"/>
     <g font-family="Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" text-anchor="middle">
       <text x="775" y="212" font-size="150" textLength="720" lengthAdjust="spacingAndGlyphs" fill="#d40000">SLOP REPO</text>
-      <text x="775" y="330" font-size="104" textLength="720" lengthAdjust="spacingAndGlyphs" fill="#111">DO NOT TOUCH</text>
+      <text x="775" y="330" font-size="104" textLength="720" lengthAdjust="spacingAndGlyphs" fill="#111">DO NOT USE</text>
     </g>
     <g font-family="Arial, Helvetica, sans-serif" font-weight="700" text-anchor="middle" fill="#111">
       <path d="M130 418H1070M130 402v32M1070 402v32" stroke="#111" stroke-width="8" fill="none"/>
