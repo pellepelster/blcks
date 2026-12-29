@@ -1,0 +1,96 @@
+- name: Check the secrets
+  ansible.builtin.assert:
+    that:
+      - blcks_cluster_secret | length >= 32
+      - blcks_admin_token | length >= 32
+      - blcks_cluster_secret != blcks_admin_token
+    fail_msg: The cluster secret and the admin token need at least 32 characters, and have to be different
+    quiet: true
+  no_log: true
+
+# Otherwise the data would be on the disk of the server, and get lost with it.
+- name: Check that the data disk is mounted
+  ansible.builtin.command: mountpoint --quiet {{ blcks_data_disk | quote }}
+  changed_when: false
+
+- name: Create the group
+  ansible.builtin.group:
+    name: blcks
+    system: true
+
+- name: Create the user
+  ansible.builtin.user:
+    name: blcks
+    group: blcks
+    system: true
+    home: /nonexistent
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Create the directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /usr/local/lib/blcks, owner: root, mode: "0755" }
+    - { path: /etc/blcks, owner: blcks, mode: "0700" }
+    - { path: "{{ blcks_data_disk }}/blcks", owner: blcks, mode: "0700" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Download the release
+  ansible.builtin.get_url:
+    url: "{{ blcks_release }}/blcks-linux-x86_64"
+    checksum: "sha256:{{ blcks_release }}/blcks-linux-x86_64.sha256"
+    dest: /usr/local/lib/blcks/blcks-{{ blcks_version }}
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Use this version
+  ansible.builtin.file:
+    path: /usr/local/bin/blcks
+    src: /usr/local/lib/blcks/blcks-{{ blcks_version }}
+    state: link
+  notify: Restart blcks
+
+# Only blcks can read it, because it has the secrets.
+- name: Write the config
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: /etc/blcks/config.yml
+    owner: blcks
+    group: blcks
+    mode: "0600"
+  no_log: true
+  notify: Restart blcks
+
+- name: Write the service
+  ansible.builtin.template:
+    src: blcks.service.j2
+    dest: /etc/systemd/system/blcks.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart blcks
+
+- name: Start blcks
+  ansible.builtin.systemd_service:
+    name: blcks
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Restart blcks if something has changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until blcks answers
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/v1/logins
+  register: blcks_answer
+  until: blcks_answer.status == 200
+  retries: 30
+  delay: 1

@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+cluster_secret: {{ blcks_cluster_secret | to_json }}
+admin_token: {{ blcks_admin_token | to_json }}
+controller_data_dir: {{ (blcks_data_disk ~ '/blcks') | to_json }}
+# Only reachable on the server itself, e.g. with a tunnel over SSH.
+api: 127.0.0.1:9090
+ui: true

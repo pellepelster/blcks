@@ -306,3 +306,47 @@ description = "Log in to the server of production, or run a command there"
 dir = "terraform/prod"
 raw = true
 run = "ssh -F output/ssh_config blcks-prod"
+
+# The node can not read its data without the secret, so it is only created if there is none.
+[tasks."env:prod:secrets"]
+description = "Create the secrets of production in pass, if they do not exist"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+for name in cluster_secret admin_token; do
+    if [ -e "${PASSWORD_STORE_DIR:-$HOME/.password-store}/blcks/prod/$name.gpg" ]; then
+        echo "blcks/prod/$name exists"
+    else
+        openssl rand -hex 32 | pass insert --multiline "blcks/prod/$name" >/dev/null
+        echo "blcks/prod/$name created"
+    fi
+done
+"""
+
+[tasks."env:prod:install"]
+description = "Install the release of blcks on the server of production, or update it"
+dir = "ansible"
+tools = { "pipx:ansible-core" = "2.22.1" }
+raw = true
+env = { ANSIBLE_ROLES_PATH = "roles" }
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+BLCKS_CLUSTER_SECRET="$(pass show blcks/prod/cluster_secret | head -n1)"
+BLCKS_ADMIN_TOKEN="$(pass show blcks/prod/admin_token | head -n1)"
+export BLCKS_CLUSTER_SECRET BLCKS_ADMIN_TOKEN
+ansible-playbook --inventory ../terraform/prod/output/inventory.yml --diff blcks.yml
+"""
+
+[tasks."env:prod:tunnel"]
+description = "Make the console of production reachable at http://127.0.0.1:9091/console/, until it is stopped"
+dir = "terraform/prod"
+raw = true
+run = "ssh -F output/ssh_config -N -L 127.0.0.1:9091:127.0.0.1:9090 blcks-prod"
+
+[tasks."ansible:check"]
+description = "Check the syntax of the playbook"
+dir = "ansible"
+tools = { "pipx:ansible-core" = "2.22.1" }
+env = { ANSIBLE_ROLES_PATH = "roles" }
+run = "ansible-playbook --syntax-check --inventory localhost, blcks.yml"

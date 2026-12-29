@@ -1,0 +1,8 @@
+# The secrets are from the environment, see `mise run env:prod:install`.
+- name: Install blcks
+  hosts: blcks
+  roles:
+    - role: blcks
+      vars:
+        blcks_cluster_secret: "{{ lookup('ansible.builtin.env', 'BLCKS_CLUSTER_SECRET') }}"
+        blcks_admin_token: "{{ lookup('ansible.builtin.env', 'BLCKS_ADMIN_TOKEN') }}"

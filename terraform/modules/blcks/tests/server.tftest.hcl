@@ -37,12 +37,16 @@ run "writes_the_key_and_the_config" {
     error_message = "the SSH config is not correct"
   }
   assert {
-    condition     = [for rule in hcloud_firewall.this.rule : rule.port if rule.protocol == "tcp"] == ["22"]
-    error_message = "only the SSH port can be reachable"
+    condition     = toset([for rule in hcloud_firewall.this.rule : rule.port if rule.protocol != "icmp"]) == toset(["22", "80", "443"])
+    error_message = "only SSH, HTTP and HTTPS can be reachable"
   }
   assert {
     condition     = output.data_directory == "/mnt/HC_Volume_4" && hcloud_volume_attachment.data.volume_id == 4
     error_message = "the data disk is not attached"
+  }
+  assert {
+    condition     = yamldecode(file(output.ansible_inventory_file)).blcks.hosts["blcks-test"].blcks_data_disk == output.data_directory
+    error_message = "the inventory does not have the server with its data disk"
   }
   assert {
     condition     = hcloud_volume.data.delete_protection

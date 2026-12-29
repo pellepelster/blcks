@@ -8,7 +8,8 @@ resource "hcloud_ssh_key" "this" {
   public_key = trimspace(tls_private_key.ssh.public_key_openssh)
 }
 
-# Everything else is blocked. The API of blcks only listens on the loopback address.
+# All other ports are blocked. The API of blcks only listens on the loopback address, so a reverse proxy has to
+# offer it at the ports 80 and 443.
 resource "hcloud_firewall" "this" {
   name = var.name
 
@@ -18,6 +19,22 @@ resource "hcloud_firewall" "this" {
     protocol    = "tcp"
     port        = "22"
     source_ips  = var.ssh_allowed_ips
+  }
+
+  rule {
+    description = "HTTP"
+    direction   = "in"
+    protocol    = "tcp"
+    port        = "80"
+    source_ips  = ["0.0.0.0/0", "::/0"]
+  }
+
+  rule {
+    description = "HTTPS"
+    direction   = "in"
+    protocol    = "tcp"
+    port        = "443"
+    source_ips  = ["0.0.0.0/0", "::/0"]
   }
 
   rule {

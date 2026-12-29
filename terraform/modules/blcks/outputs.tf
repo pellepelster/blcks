@@ -15,3 +15,8 @@ output "ssh_config_file" {
   description = "Use it with `ssh -F <file> <name>`"
   value       = local_file.ssh_config.filename
 }
+
+output "ansible_inventory_file" {
+  description = "Has the server in the group `blcks`"
+  value       = local_file.ansible_inventory.filename
+}

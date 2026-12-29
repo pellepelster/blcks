@@ -1079,7 +1079,13 @@ async fn data_2_everything_is_kept_encrypted() {
                 continue;
             }
             let stored = std::fs::read(&file).unwrap();
-            for text in [b"a-name-that-must-not-be-readable", ANNA.as_bytes(), b"PNG"] {
+            // The start of the photo is long enough that it is never part of random data.
+            let texts = [
+                b"a-name-that-must-not-be-readable",
+                ANNA.as_bytes(),
+                b"\x89PNG\r\n\x1a\n",
+            ];
+            for text in texts {
                 assert!(
                     !stored.windows(text.len()).any(|part| part == text),
                     "{file:?}"

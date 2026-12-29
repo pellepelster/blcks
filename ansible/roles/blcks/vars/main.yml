@@ -1,0 +1,1 @@
+blcks_release: https://github.com/pellepelster/blcks/releases/download/v{{ blcks_version }}

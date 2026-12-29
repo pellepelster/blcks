@@ -1,0 +1,31 @@
+# {{ ansible_managed }}
+[Unit]
+Description=blcks
+Wants=network-online.target
+After=network-online.target
+# Never starts without the data disk.
+RequiresMountsFor={{ blcks_data_disk }}
+ConditionPathIsMountPoint={{ blcks_data_disk }}
+
+[Service]
+User=blcks
+Group=blcks
+# Ignored once the node belongs to a cluster.
+ExecStart=/usr/local/bin/blcks --config /etc/blcks/config.yml --cluster-bootstrap
+Restart=on-failure
+RestartSec=5
+UMask=0077
+CapabilityBoundingSet=
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+ReadWritePaths={{ blcks_data_disk }}/blcks
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

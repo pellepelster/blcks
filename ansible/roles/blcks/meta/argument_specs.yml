@@ -1,0 +1,19 @@
+argument_specs:
+  main:
+    short_description: Installs blcks from its GitHub releases, and runs it as a service
+    options:
+      blcks_version:
+        description: The version of the release, without the v
+        type: str
+      blcks_data_disk:
+        description: Where the data disk is mounted. The data of blcks is in a directory below it
+        type: str
+        required: true
+      blcks_cluster_secret:
+        description: Encrypts all data. Without it the data disk can not be read anymore
+        type: str
+        required: true
+      blcks_admin_token:
+        description: Logs in the administrator. Has to be different from the secret
+        type: str
+        required: true
