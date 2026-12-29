@@ -8,6 +8,7 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod app_codes;
 mod endpoints;
 mod gate;
 mod headers;
@@ -30,6 +31,7 @@ use blcks_module_users::UsersModule;
 use blcks_raft::{KeyValueStore, Node};
 use tokio::net::TcpListener;
 
+use crate::app_codes::AppCodes;
 use crate::endpoints::{DescribedSettings, Endpoints};
 
 /// Shows the modules of a node to the outside, but is none itself.
@@ -49,12 +51,13 @@ struct ApiState {
     modules_with_user_settings: Vec<Arc<dyn Module>>,
     health: NodeHealth,
     authenticator: Arc<Authenticator>,
+    app_codes: AppCodes,
 }
 
 impl Api {
-    /// Whether this binary contains the web app.
+    /// Whether this binary contains the web apps.
     pub fn has_ui() -> bool {
-        web_app::is_included()
+        web_app::are_included()
     }
 
     /// Has endpoints for all `modules`, which include the ones of the cluster, of the users and of the
@@ -84,6 +87,7 @@ impl Api {
                 node: cluster.node.clone(),
                 health,
                 authenticator: Arc::new(authenticator),
+                app_codes: AppCodes::new(cluster),
             }),
             with_ui,
         })

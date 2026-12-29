@@ -34,6 +34,7 @@ use tower::ServiceExt;
 use super::*;
 use crate::gate::Endpoint;
 
+mod app_codes;
 mod grocery;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
@@ -374,7 +375,7 @@ async fn everything_below_v1_needs_a_token() {
                 .status();
             assert_ne!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
             // The admin token can not make the session of an app (SESSION-1).
-            let is_forbidden = path == "/v1/session/app";
+            let is_forbidden = method == Method::POST && path.starts_with("/v1/session/app");
             let forbidden = status == StatusCode::FORBIDDEN;
             assert_eq!(forbidden, is_forbidden, "{method} {path}");
         }
@@ -412,7 +413,7 @@ async fn each_endpoint_needs_a_principal() {
         let status = send(&authenticated, method, &path, None).await.status();
         assert_ne!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
         // Only the session of an app needs a token that has one (SESSION-1).
-        let is_forbidden = path == "/session/app";
+        let is_forbidden = *method == Method::POST && path.starts_with("/session/app");
         let forbidden = status == StatusCode::FORBIDDEN;
         assert_eq!(forbidden, is_forbidden, "{method} {path}");
     }
@@ -426,7 +427,12 @@ async fn only_logins_need_no_token() {
     let paths: Vec<_> = public.iter().map(|endpoint| &endpoint.path).collect();
     assert_eq!(
         paths,
-        ["/logins", "/login/test/begin", "/login/test/complete"]
+        [
+            "/logins",
+            "/logins/app",
+            "/login/test/begin",
+            "/login/test/complete"
+        ]
     );
 
     let router = router(api);
@@ -483,11 +489,13 @@ async fn module_5_all_paths_name_their_module() {
         "/login/test/second/begin",
         "/login/test/second/complete",
         "/logins",
+        "/logins/app",
         "/other/second/admin/health",
         "/other/second/admin/settings",
         "/other/second/settings",
         "/session",
         "/session/app",
+        "/session/app/code",
         "/settings",
         "/users/admin/accounts",
         "/users/admin/accounts/{id}",
@@ -1058,6 +1066,47 @@ async fn session_1_a_session_starts_the_one_of_an_app() {
 }
 
 #[tokio::test]
+async fn session_1_an_app_logs_in_once_with_the_code_of_a_user() {
+    const CODE: &str = "/v1/session/app/code";
+    let directory = TempDir::new().unwrap();
+    let router = router(api(&directory, false).await);
+    let create = async |token: &str| {
+        let token = format!("Bearer {token}");
+        send(&router, &Method::POST, CODE, Some(&token)).await
+    };
+    let status = async || send(&router, &Method::GET, CODE, Some("Bearer user")).await;
+    let log_in = async |content: Value| {
+        let request = Request::post("/v1/logins/app")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(content.to_string()));
+        router.clone().oneshot(request.unwrap()).await.unwrap()
+    };
+    assert_eq!(status().await.status(), StatusCode::NOT_FOUND);
+    // The admin token has no session.
+    assert_eq!(create(TOKEN).await.status(), StatusCode::FORBIDDEN);
+    let response = create("user-without-users").await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+    let response = create("user").await;
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let created = content(response).await;
+    assert_eq!(created["expires_in_seconds"], 120);
+    assert_eq!(content(status().await).await, json!({ "used": false }));
+    let login = json!({ "code": created["code"] });
+    let response = log_in(json!({ "code": "0" })).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let response = log_in(login.clone()).await;
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let expected = json!({ "token": "app", "expires_in_seconds": null });
+    assert_eq!(content(response).await, expected);
+    assert_eq!(content(status().await).await, json!({ "used": true }));
+    let response = log_in(login).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let response = log_in(json!({})).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
 async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     let directory = TempDir::new().unwrap();
     let module = TestModule {
@@ -1346,6 +1395,8 @@ async fn module_9_users_can_only_use_what_is_offered_to_them() {
         (Method::GET, "/session", StatusCode::OK),
         (Method::DELETE, "/session", StatusCode::NO_CONTENT),
         (Method::POST, "/session/app", StatusCode::OK),
+        (Method::POST, "/session/app/code", StatusCode::OK),
+        (Method::GET, "/session/app/code", StatusCode::OK),
         (Method::GET, "/settings", StatusCode::OK),
         // The module is turned off.
         (Method::GET, "/other/settings", StatusCode::CONFLICT),

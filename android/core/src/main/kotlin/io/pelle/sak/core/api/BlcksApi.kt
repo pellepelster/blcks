@@ -8,18 +8,20 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.pelle.sak.api.model.ExchangeResponse
 import io.pelle.sak.api.model.LoginRequest
 import io.pelle.sak.api.model.UserSettingResponse
 import io.pelle.sak.api.model.UserSettingScopeResponse
 import io.pelle.sak.api.model.UserSettingsResponse
 import io.pelle.sak.core.R
+import io.pelle.sak.core.SakModel
 import io.pelle.sak.core.uiText
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 // an api where users sign in with a code they get by mail and type into the app. The app shows this
-// sign-in only (SakModel.codeLogin): no QR code, no password, no link
+// sign-in and the QR code of the web app (SakModel.codeLogin): no password, no link
 interface CodeLogin {
     // sends a code if the address may sign in, the answer is the same for every address: what the
     // code has to be sent with
@@ -73,6 +75,20 @@ open class BlcksApi(
         return app.token ?: throw ApiException(0, uiText(R.string.error_code_not_checked))
     }
 
+    // the code of the QR code; the session belongs to the user the node names, not the one of the link
+    override suspend fun connectExchange(token: String): ExchangeResponse {
+        val app: LoginAnswer =
+            client
+                .post("$url/logins/app") {
+                    session()
+                    contentType(ContentType.Application.Json)
+                    setBody(mapOf("code" to token))
+                }.answer(R.string.error_qr_not_used, unauthorized = R.string.error_qr_invalid)
+        val session = app.token ?: throw ApiException(0, uiText(R.string.error_qr_not_used))
+        val user: User = client.get("$url/session") { bearerAuth(session) }.answer(R.string.error_qr_not_used)
+        return ExchangeResponse(session, user.name, SakModel.NEVER.toString(), emptyList(), "/")
+    }
+
     private suspend fun complete(
         values: Map<String, String>,
         unauthorized: Int,
@@ -122,6 +138,11 @@ open class BlcksApi(
     private class LoginAnswer(
         val token: String? = null,
         val state: String? = null,
+    )
+
+    @Serializable
+    private class User(
+        val name: String,
     )
 
     @Serializable

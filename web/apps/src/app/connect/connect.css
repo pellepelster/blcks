@@ -1,0 +1,16 @@
+.code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Always dark on light, because scanners need it. */
+.qr {
+  width: min(100%, 20rem);
+  background: #fff;
+}
+
+.qr path {
+  fill: #000;
+}

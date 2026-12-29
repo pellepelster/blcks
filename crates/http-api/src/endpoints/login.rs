@@ -12,9 +12,11 @@ use blcks_authentication::{
     LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginProgress, LoginStep, Token,
 };
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 use crate::ApiState;
+use crate::endpoints::session::now;
 use crate::gate::unauthorized;
 use crate::openapi::{empty, text};
 
@@ -101,6 +103,50 @@ pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformO
         operation,
         "Too many logins failed. The header `Retry-After` has the seconds to wait.",
     );
+    empty::<503>(operation, UNAVAILABLE)
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AppLogin {
+    /// From `/v1/session/app/code`.
+    #[schemars(with = "String")]
+    code: Zeroizing<String>,
+}
+
+/// Returns the token of a new session, which does not expire (SESSION-1).
+pub(super) async fn log_in_app(
+    State(api): State<Arc<ApiState>>,
+    Json(login): Json<AppLogin>,
+) -> Result<Response, Response> {
+    let failed = |error| failed(LoginFailure::Failed(error));
+    let token = api.app_codes.redeem(&login.code, now()).await;
+    let token = token.map_err(|error| {
+        eprintln!("could not check the code of an app: {error}");
+        failed(LoginError::Unavailable)
+    })?;
+    let token = token.ok_or_else(|| failed(LoginError::Rejected))?;
+    // Fails if the session of who created the code has ended since.
+    let token = api.authenticator.start_app_session(&token).await;
+    let token = token.map_err(failed)?;
+    let headers = [(header::CACHE_CONTROL, "no-store")];
+    Ok((headers, Json(NewToken::of(&token))).into_response())
+}
+
+pub(super) fn describe_log_in_app(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+    let mut operation = operation
+        .summary("Logs in an app with the code that a user shows to it")
+        .response_with::<200, Json<NewToken<'_>>, _>(|response| {
+            response.description("Its token only has the rights of a user, and does not expire.")
+        });
+    operation = text::<400>(operation, "The content is no JSON.");
+    operation = empty::<401>(
+        operation,
+        "The code is wrong, has expired or was already used.",
+    );
+    operation = text::<413>(operation, "The content is too large.");
+    operation = text::<415>(operation, "The type of the content is not JSON.");
+    operation = text::<422>(operation, "The JSON does not contain a code.");
     empty::<503>(operation, UNAVAILABLE)
 }
 

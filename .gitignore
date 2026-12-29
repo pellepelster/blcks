@@ -1,7 +1,14 @@
 /target
-/console/public/swagger/openapi.json
+/web/console/public/swagger/openapi.json
 /blcks-data
 __pycache__/
 .pytest_cache/
 .venv/
 /.idea
+.terraform/
+# Only the environments pin the versions of their providers
+/terraform/modules/*/.terraform.lock.hcl
+# Both have the private SSH key
+*.tfstate*
+/terraform/*/output/
+/terraform/modules/*/tests/output/

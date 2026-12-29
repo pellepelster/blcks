@@ -1,0 +1,22 @@
+@if (!session.token()) {
+  <blcks-login />
+} @else {
+  <header class="bar">
+    <span class="brand"><span class="brand-dot"></span> solidblocks</span>
+    <span class="name">{{ account.name() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="account.logOut()">
+      Log out
+    </button>
+  </header>
+  <main class="page">
+    <h1>Connect an app</h1>
+    @if (account.failed()) {
+      <div class="alert alert-danger" role="alert">This node does not answer.</div>
+      <button type="button" class="btn btn-primary" (click)="account.retry()">Try again</button>
+    } @else if (account.shared()) {
+      <p>The admin token cannot connect an app. Log out, and log in with your email address.</p>
+    } @else if (account.name(); as name) {
+      <blcks-connect [name]="name" />
+    }
+  </main>
+}

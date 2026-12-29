@@ -215,16 +215,13 @@ fun DeploymentScreen(
     title: String,
     screen: Screen.Deployment,
     connect: (String) -> Unit,
-    // null when the app signs in without a QR code
-    scan: (() -> Unit)?,
+    scan: () -> Unit,
 ) {
     var input by rememberSaveable { mutableStateOf(screen.input) }
     Page(title) { padding ->
         Form(padding) {
-            scan?.let {
-                ScanQr(it)
-                Text(stringResource(R.string.qr_or_address))
-            }
+            ScanQr(scan)
+            Text(stringResource(R.string.qr_or_address))
             Text(stringResource(R.string.deployment_hint))
             OutlinedTextField(
                 value = input,
@@ -278,7 +275,7 @@ fun SignInScreen(
                 }
                 // the deployment did not answer: the QR code still works, the rest is asked again
                 screen.multiUser == null -> {
-                    if (!model.codeLogin) ScanQr(model.qr::open)
+                    ScanQr(model.qr::open)
                     if (!screen.busy) {
                         Button(onClick = { model.retrySignIn() }, modifier = Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
                     }
@@ -350,6 +347,7 @@ private fun CodeForm(
     var code by rememberSaveable(screen.codeState) { mutableStateOf("") }
     val sentTo = screen.linkSentTo
     if (sentTo == null) {
+        ScanQr(model.qr::open)
         Text(stringResource(R.string.code_hint))
         OutlinedTextField(
             value = email,
@@ -430,13 +428,11 @@ fun AccountMenu(
             modifier = Modifier.testTag("menu-user-settings"),
         ) { model.userSettings.open() }
         // another user or deployment by the QR code of the web app; it asks before the session goes
-        if (!model.codeLogin) {
-            MenuEntry(
-                stringResource(R.string.qr_scan),
-                close = { menu = false },
-                modifier = Modifier.testTag("menu-scan-qr"),
-            ) { model.qr.open() }
-        }
+        MenuEntry(
+            stringResource(R.string.qr_scan),
+            close = { menu = false },
+            modifier = Modifier.testTag("menu-scan-qr"),
+        ) { model.qr.open() }
         MenuEntry(stringResource(R.string.login_sign_out), close = { menu = false }, modifier = Modifier.testTag("menu-sign-out")) { model.signOut() }
         // only an administrator ends all sessions of a user of blcks
         if (!model.codeLogin) {

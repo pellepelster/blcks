@@ -135,6 +135,76 @@
         ]
       }
     },
+    "/v1/session/app/code": {
+      "get": {
+        "summary": "Whether the last code of this user was used",
+        "responses": {
+          "200": {
+            "description": "Only until the code would expire.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppCodeStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "This user has no code, or it has expired."
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Creates a code that an app can log in with once, on any node",
+        "responses": {
+          "200": {
+            "description": "The last code of this user does not work anymore.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewAppCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token belongs to an app itself, or is one without a session, e.g. the admin token.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/admin/settings": {
       "get": {
         "summary": "What an administrator can change while the nodes run, without the values",
@@ -4331,6 +4401,79 @@
         }
       }
     },
+    "/v1/logins/app": {
+      "post": {
+        "summary": "Logs in an app with the code that a user shows to it",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Its token only has the rights of a user, and does not expire.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The content is no JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The code is wrong, has expired or was already used."
+          },
+          "413": {
+            "description": "The content is too large.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The type of the content is not JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The JSON does not contain a code.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This login is not available right now."
+          }
+        }
+      }
+    },
     "/v1/login/admin-token/begin": {
       "post": {
         "summary": "What is needed to log in",
@@ -4567,6 +4710,31 @@
         },
         "required": [
           "errors"
+        ]
+      },
+      "AppCodeStatus": {
+        "type": "object",
+        "properties": {
+          "used": {
+            "description": "Whether an app has logged in with it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "used"
+        ]
+      },
+      "AppLogin": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "From `/v1/session/app/code`.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "code"
         ]
       },
       "Changes": {
@@ -5872,6 +6040,24 @@
           "leader",
           "quorum",
           "nodes"
+        ]
+      },
+      "NewAppCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "The app sends it to `/v1/logins/app`.",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "code",
+          "expires_in_seconds"
         ]
       },
       "NewToken": {

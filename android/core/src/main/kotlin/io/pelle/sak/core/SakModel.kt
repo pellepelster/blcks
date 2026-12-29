@@ -108,7 +108,7 @@ abstract class SakModel<A : SakApi>(
     private val lasting = setup.lasting
     private val nonce = setup.nonce
 
-    // the users sign in with a code they get by mail, in no other way
+    // the users sign in with a code they get by mail, or with the QR code of the web app
     val codeLogin: Boolean = apiOf("", null) is CodeLogin
 
     protected val state = MutableStateFlow<Screen>(Screen.Starting)
@@ -134,6 +134,7 @@ abstract class SakModel<A : SakApi>(
             scope,
             allowUrl,
             links,
+            codeOf = if (codeLogin) ::blcksConnectCode else ::connectCode,
             switchOf = { to ->
                 starting?.join()
                 val stored = store.load()

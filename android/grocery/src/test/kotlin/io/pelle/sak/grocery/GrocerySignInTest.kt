@@ -135,4 +135,63 @@ class GrocerySignInTest {
             assertEquals("No blcks server answers at this address.", (model.screen.value as Screen.Deployment).error.english())
             assertNull(store.load().apiUrl)
         }
+
+    private val link = "https://api.example.org/apps/connect#token=c0de&user=anna%2Bx%40example.org"
+
+    private fun TestScope.scanned(text: String): GroceryModel {
+        val model = model()
+        advanceUntilIdle()
+        model.qr.open()
+        model.qr.scanned(text)
+        advanceUntilIdle()
+        return model
+    }
+
+    @Test
+    fun `the QR code of the web app signs in once the user confirmed it (SESSION-1)`() =
+        runTest {
+            backend.answers["POST /logins/app"] = HttpStatusCode.OK to """{"token":"app-token","expires_in_seconds":null}"""
+            backend.answers["GET /session"] = HttpStatusCode.OK to """{"name":"anna@example.org","role":"user","shared":false}"""
+            val model = scanned(link)
+            val confirm = model.qr.scan.value!!.confirm!!
+            assertEquals("https://api.example.org" to "anna+x@example.org", confirm.to to confirm.signsInAs)
+            assertTrue(backend.requests.isEmpty())
+            model.qr.confirm()
+            advanceUntilIdle()
+
+            assertTrue(backend.requests.contains("""POST /logins/app {"code":"c0de"}"""))
+            assertEquals("app-token", backend.tokens["/session"])
+            // what the node says counts, not the link
+            assertEquals("anna@example.org", (model.screen.value as ListsScreen).user)
+            assertNull(model.qr.scan.value)
+            val stored = store.load()
+            assertEquals("app-token", stored.token)
+            assertEquals(SakModel.NEVER, stored.expiresAt)
+        }
+
+    @Test
+    fun `a used QR code and other codes sign nobody in`() =
+        runTest {
+            backend.answers["POST /logins/app"] = HttpStatusCode.Unauthorized to ""
+            val model = scanned(link)
+            model.qr.confirm()
+            advanceUntilIdle()
+            assertEquals("The QR code is invalid, expired or was already used. Show a new one in the web app.", model.qr.scan.value!!.error.english())
+            assertNull(store.load().token)
+
+            for (other in listOf(
+                "https://api.example.org/connect#token=c0de&user=anna%40example.org",
+                "https://api.example.org/apps/connect#token=c0de",
+                "https://api.example.org/apps/connect#user=anna%40example.org",
+                "https://api.example.org/apps/connect#token=c0de&token=c0de&user=anna%40example.org",
+                "https://api.example.org/apps/connect#token=c0de&user=anna%40example.org%0Aevil",
+                "http://api.example.org/apps/connect#token=c0de&user=anna%40example.org",
+            )) {
+                model.qr.scanAgain()
+                model.qr.scanned(other)
+                advanceUntilIdle()
+                assertNull(other, model.qr.scan.value!!.confirm)
+                assertTrue(other, model.qr.scan.value!!.error.english()!!.startsWith("This is not a QR code of blcks."))
+            }
+        }
 }

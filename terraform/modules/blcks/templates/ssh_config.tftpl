@@ -1,0 +1,7 @@
+Host ${name}
+    HostName ${address}
+    User root
+    IdentityFile "${key_file}"
+    IdentitiesOnly yes
+    UserKnownHostsFile "${known_hosts_file}"
+    StrictHostKeyChecking accept-new

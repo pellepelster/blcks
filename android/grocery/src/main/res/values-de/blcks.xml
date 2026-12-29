@@ -10,4 +10,11 @@
     <string name="error_no_sak">Unter dieser Adresse antwortet kein blcks-Server.</string>
     <string name="error_deployment_unreachable">Der Server war nicht erreichbar.</string>
     <string name="error_connection">Der Server war nicht erreichbar, prüfe die Verbindung.</string>
+    <string name="qr_or_address">Oder gib die Adresse ein:</string>
+    <string name="qr_switch_title">Server wechseln?</string>
+    <string name="qr_new_title">Bei diesem Server anmelden?</string>
+    <string name="qr_new_text">Der QR-Code meldet dich bei %1$s als %2$s an. Mach nur weiter, wenn es dein Server und deine Adresse ist.</string>
+    <string name="error_qr_no_sak">Das ist kein QR-Code von blcks. Scanne den Code, den die Web-App unter „Connect an app“ zeigt.</string>
+    <string name="error_qr_unreachable">Der Server %1$s war nicht erreichbar.</string>
+    <string name="qr_hint">Öffne im Browser die Adresse deines Servers mit /apps am Ende, melde dich an und scanne den QR-Code.</string>
 </resources>

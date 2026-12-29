@@ -8,8 +8,8 @@ use blcks_module::{BoxError, ModuleId, ModuleType, UserSettingsSource};
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, Settings};
 
+use super::key_of;
 use super::store::SettingsStore;
-use super::{PREFIX, key_of};
 
 /// Follows the key of the module.
 const USER_SETTINGS: &str = "user-settings";
@@ -51,30 +51,6 @@ impl UserSettingsStore {
 impl UserSettingsSource for UserSettingsStore {
     async fn user_settings(&self, account: &str) -> Result<Settings, BoxError> {
         Ok(self.get(account).await?)
-    }
-}
-
-/// Deletes the settings of users who do not exist anymore. Also those of modules that only other nodes have.
-pub struct UserSettingsCleaner(KeyValueStore);
-
-impl UserSettingsCleaner {
-    pub(crate) fn new(store: KeyValueStore) -> Self {
-        Self(store)
-    }
-
-    /// Everything that this node knows about, of all modules. Also succeeds if there is nothing.
-    pub async fn delete(&self, account: &str) -> Result<(), WriteError> {
-        let all = self.0.list(PREFIX.to_string()).await;
-        let all = all.map_err(|error| WriteError::Failed(error.to_string()))?;
-        for (key, _) in all {
-            // modules/<type>/<id>/user-settings/<account>
-            let mut parts = key.split('/').skip(3);
-            let own = [Some(USER_SETTINGS), Some(account), None];
-            if own.iter().all(|part| parts.next() == *part) {
-                self.0.delete(key).await?;
-            }
-        }
-        Ok(())
     }
 }
 
@@ -126,37 +102,6 @@ mod tests {
         for user in ["u1", "u2"] {
             let settings = first.get(user).await.unwrap();
             assert!(settings.switch(&A) && settings.switch(&B), "{user}");
-        }
-    }
-
-    #[tokio::test]
-    async fn settings_2_deletes_the_settings_of_one_user_in_all_modules() {
-        let directory = TempDir::new().unwrap();
-        let pairs = start(&directory).await;
-        let deleted = [
-            "modules/first/default/user-settings/u1",
-            "modules/second/other/user-settings/u1",
-        ];
-        let kept = [
-            "modules/first/default",
-            "modules/first/default/user-settings",
-            "modules/first/default/user-settings/u11",
-            "modules/first/default/user-settings/u1/a",
-            "modules/first/default/other/u1",
-            "modules/user-settings/u1",
-            "other/first/default/user-settings/u1",
-        ];
-        for key in deleted.iter().chain(&kept) {
-            pairs.set(key.to_string(), "{}".to_string()).await.unwrap();
-        }
-        let cleaner = UserSettingsCleaner::new(pairs.clone());
-        cleaner.delete("u1").await.unwrap();
-        cleaner.delete("u1").await.unwrap();
-        for key in deleted {
-            assert_eq!(pairs.get(key.to_string()).await.unwrap(), None, "{key}");
-        }
-        for key in kept {
-            assert!(pairs.get(key.to_string()).await.unwrap().is_some(), "{key}");
         }
     }
 }

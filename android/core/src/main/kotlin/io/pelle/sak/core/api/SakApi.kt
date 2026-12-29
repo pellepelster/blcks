@@ -175,7 +175,7 @@ open class SakApi(
 
     // the session of the user who showed the QR code of the web app (SECURITY-3), for its connect
     // token; a 401 is a token that is not valid, used or expired
-    suspend fun connectExchange(token: String): ExchangeResponse =
+    open suspend fun connectExchange(token: String): ExchangeResponse =
         client
             .post("$url/auth/login/connect") {
                 session()

@@ -142,17 +142,41 @@ impl Endpoints {
             session::start_app,
             session::describe_start_app,
         );
+        const APP_CODE: &str = "/session/app/code";
+        let create_app_code = Endpoint::new(
+            Method::POST,
+            APP_CODE,
+            own,
+            session::create_app_code,
+            session::describe_create_app_code,
+        );
+        let app_code_status = Endpoint::new(
+            Method::GET,
+            APP_CODE,
+            own,
+            session::app_code_status,
+            session::describe_app_code_status,
+        );
         let logins = LoginEndpoint::new(Method::GET, "/logins", login::list, login::describe_list);
+        // Belongs to no module, because the session was started by another login.
+        let app = LoginEndpoint::new(
+            Method::POST,
+            "/logins/app",
+            login::log_in_app,
+            login::describe_log_in_app,
+        );
         Self {
             protected: vec![
                 health,
                 session,
                 end_session,
                 start_app,
+                create_app_code,
+                app_code_status,
                 settings,
                 own_settings,
             ],
-            public: vec![logins],
+            public: vec![logins, app],
         }
     }
 

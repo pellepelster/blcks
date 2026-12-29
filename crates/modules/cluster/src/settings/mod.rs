@@ -12,11 +12,11 @@ use blcks_settings::{SettingChanges, Settings};
 
 use self::store::SettingsStore;
 pub(crate) use self::store::{MAX_ATTEMPTS, RETRY_DELAY};
-pub use self::users::{UserSettingsCleaner, UserSettingsStore};
+pub use self::users::UserSettingsStore;
 
 /// Everything that is replicated for modules. The API must not show these keys, because the values can be
 /// secret.
-const PREFIX: &str = "modules/";
+pub(crate) const PREFIX: &str = "modules/";
 /// Where older versions stored all settings of a module. Can still have secrets.
 const OLD_PREFIX: &str = "settings/";
 

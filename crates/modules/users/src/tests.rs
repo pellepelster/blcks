@@ -240,3 +240,24 @@ async fn settings_2_the_settings_of_a_user_are_deleted_with_them() {
     users.add("zoe@example.org", "").await.unwrap_err();
     assert!(pairs.get(settings(&zoe)).await.unwrap().is_some());
 }
+
+#[tokio::test]
+async fn all_data_about_a_user_is_deleted_with_them() {
+    let directory = TempDir::new().unwrap();
+    let (users, pairs) = start(&directory).await;
+    let ada = users.add(ADA, "").await.unwrap();
+    let keys = ["other/default/codes/", "third/second/list/"];
+    let keys = keys.map(|key| format!("modules/{key}{}", ada.id));
+    let named = format!("{}/name", keys[1]);
+    for key in keys.iter().chain([&named]) {
+        pairs.set(key.clone(), "{}".to_string()).await.unwrap();
+    }
+    users.delete(&ada.id).await.unwrap();
+    let left = pairs.list("modules/".to_string()).await.unwrap();
+    assert!(left.iter().all(|(key, _)| !key.contains(&ada.id)));
+    // Also while there is old data, the account of a new user stays.
+    pairs.set(named.clone(), "{}".to_string()).await.unwrap();
+    users.add(ADA, "").await.unwrap();
+    assert_eq!(pairs.get(named).await.unwrap(), None);
+    assert_eq!(users.list().await.unwrap().len(), 1);
+}

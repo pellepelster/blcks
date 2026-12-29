@@ -290,7 +290,7 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
     let ui = args.ui || config.ui;
     if ui && !Api::has_ui() {
         invalid(
-            "this binary was built without the web app, run `mise run ui:build` before building it",
+            "this binary was built without the web apps, run `mise run ui:build` before building it",
         );
     }
     let api = (args.api)

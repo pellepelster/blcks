@@ -1,12 +1,9 @@
 {
-  "name": "blcks-ui",
+  "name": "blcks-apps",
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "openapi": "cp ../openapi.json public/swagger/",
-    "prestart": "npm run openapi",
     "start": "ng serve",
-    "prebuild": "npm run openapi",
     "build": "ng build",
     "test": "ng test --watch false",
     "format": "prettier --write .",
@@ -20,12 +17,11 @@
     "@angular/compiler": "^21.2.23",
     "@angular/core": "^21.2.23",
     "@angular/platform-browser": "^21.2.23",
-    "@angular/router": "^21.2.23",
     "@fontsource/ibm-plex-mono": "^5.2.7",
     "@fontsource/ibm-plex-sans": "^5.2.8",
     "bootstrap": "^5.3.8",
+    "lean-qr": "^2.7.4",
     "rxjs": "~7.8.0",
-    "swagger-ui-dist": "^5.36.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
@@ -33,6 +29,7 @@
     "@angular/cli": "^21.2.24",
     "@angular/compiler-cli": "^21.2.23",
     "jsdom": "^28.0.0",
+    "jsqr": "^1.4.0",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"

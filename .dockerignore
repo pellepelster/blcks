@@ -2,9 +2,12 @@
 !Cargo.toml
 !Cargo.lock
 !crates
-!console
+!web
 !openapi.json
-console/node_modules
-console/dist
-console/.angular
+web/console/node_modules
+web/console/dist
+web/console/.angular
+web/apps/node_modules
+web/apps/dist
+web/apps/.angular
 !tests/e2e/container

@@ -6,6 +6,7 @@
 mod entries;
 mod settings;
 pub mod storage;
+mod user_data;
 
 use std::sync::Arc;
 
@@ -16,7 +17,8 @@ use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
 pub use self::entries::ModuleEntriesStore;
-pub use self::settings::{ModuleSettingsStore, SaveError, UserSettingsCleaner, UserSettingsStore};
+pub use self::settings::{ModuleSettingsStore, SaveError, UserSettingsStore};
+pub use self::user_data::{TemporaryData, UserDataCleaner, UserDataKey, UserDataStore};
 
 const TYPE: ModuleType = ModuleType::new("cluster");
 
@@ -43,9 +45,21 @@ impl RaftClusterModule {
         UserSettingsStore::new(KeyValueStore::new(self.node.clone()), module_type, id)
     }
 
-    /// Deletes the settings of users of all modules.
-    pub fn user_settings_cleaner(&self) -> UserSettingsCleaner {
-        UserSettingsCleaner::new(KeyValueStore::new(self.node.clone()))
+    /// What one module of this node knows about each user. Panics if the name of the list is not valid
+    /// (NAMING-1).
+    pub fn user_data_of(
+        &self,
+        module_type: ModuleType,
+        id: ModuleId,
+        list: &'static str,
+    ) -> UserDataStore {
+        let store = KeyValueStore::new(self.node.clone());
+        UserDataStore::new(store, module_type, id, list)
+    }
+
+    /// Deletes the data about users of all modules.
+    pub fn user_data_cleaner(&self) -> UserDataCleaner {
+        UserDataCleaner::new(KeyValueStore::new(self.node.clone()))
     }
 
     /// A list of one module of this node. Panics if its name is not valid (NAMING-1).

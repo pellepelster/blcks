@@ -2,6 +2,7 @@ package io.pelle.sak.core
 
 import java.net.IDN
 import java.net.URI
+import java.net.URLDecoder
 
 private val DOMAIN = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 
@@ -69,8 +70,14 @@ internal fun tokenEmail(token: String): String? {
                 ?.takeIf { it.isString }
                 ?.content
         }.getOrNull() ?: return null
-    return subject.takeIf { it.length in 3..MAX_EMAIL_LENGTH && '@' in it && it.none { c -> c.isISOControl() || c.isWhitespace() || Character.getType(c) == Character.FORMAT.toInt() } }
+    return subject.takeIf(::isShown)
 }
+
+// whether this can be shown as an address: not with a control character that could hide a part of it
+private fun isShown(address: String) =
+    address.length in 3..MAX_EMAIL_LENGTH &&
+        '@' in address &&
+        address.none { it.isISOControl() || it.isWhitespace() || Character.getType(it) == Character.FORMAT.toInt() }
 
 // the longest address of a mailbox (RFC 5321)
 private const val MAX_EMAIL_LENGTH = 254
@@ -84,20 +91,35 @@ private val TOKEN = Regex("^[A-Za-z0-9_.-]+$")
 fun connectCode(
     text: String,
     allowUrl: Boolean,
+): ConnectCode? = connectCode(text, allowUrl, "/connect") { tokenEmail(it.getValue("token")) }
+
+// the same of a node of blcks: https://<address>/apps/connect#token=<code>&user=<address of the user>;
+// the code tells nothing, so the link names the user
+fun blcksConnectCode(
+    text: String,
+    allowUrl: Boolean,
+): ConnectCode? =
+    connectCode(text, allowUrl, "/apps/connect") { values ->
+        values["user"]?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf { '@' in it && isShown(it) }
+    }
+
+private fun connectCode(
+    text: String,
+    allowUrl: Boolean,
+    path: String,
+    emailOf: (values: Map<String, String>) -> String?,
 ): ConnectCode? {
     val uri = runCatching { URI(text.trim()) }.getOrNull() ?: return null
     val scheme = uri.scheme?.lowercase()
     if (scheme != "https" && scheme != "http") return null
     val authority = uri.rawAuthority?.takeIf { it.isNotEmpty() && '@' !in it } ?: return null
-    if (uri.rawPath != "/connect" || uri.rawQuery != null) return null
-    val token =
-        uri.rawFragment
-            ?.split('&')
-            ?.mapNotNull { it.split('=', limit = 2).takeIf { pair -> pair.size == 2 && pair[0] == "token" }?.get(1) }
-            ?.singleOrNull()
-            ?.takeIf { TOKEN.matches(it) }
-            ?: return null
+    if (uri.rawPath != path || uri.rawQuery != null) return null
+    val pairs = uri.rawFragment?.split('&').orEmpty().map { it.split('=', limit = 2) }.filter { it.size == 2 }
+    val values = pairs.associate { (name, value) -> name to value }
+    // none twice
+    if (values.size != pairs.size || values["token"]?.let(TOKEN::matches) != true) return null
+    val token = values.getValue("token")
     val address = sakAddress("$scheme://$authority", allowUrl) ?: return null
-    val email = tokenEmail(token) ?: return null
+    val email = emailOf(values) ?: return null
     return ConnectCode(address, token, email)
 }

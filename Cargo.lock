@@ -416,6 +416,7 @@ dependencies = [
  "aide",
  "async-trait",
  "axum",
+ "base64ct",
  "blcks-authentication",
  "blcks-core",
  "blcks-encryption",
@@ -423,6 +424,7 @@ dependencies = [
  "blcks-module-cluster",
  "blcks-module-grocery",
  "blcks-module-openrouter",
+ "blcks-module-session-authority",
  "blcks-module-users",
  "blcks-raft",
  "blcks-settings",
@@ -436,6 +438,7 @@ dependencies = [
  "tokio-util",
  "tower",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]

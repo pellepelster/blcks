@@ -1,0 +1,45 @@
+<ol>
+  <li>Open the app on your phone, and tap “Scan QR code”.</li>
+  <li>Show the code here, and scan it.</li>
+</ol>
+<p>
+  The app is logged in to <strong>{{ host }}</strong> as <strong>{{ name() }}</strong
+  >, until an administrator signs you out.
+</p>
+<p class="alert alert-warning">
+  Whoever scans the code can use your lists. Show it to nobody, and send it to nobody.
+</p>
+
+@let current = state();
+<div class="code" aria-live="polite">
+  @if (current.kind === 'shown') {
+    <svg
+      class="qr"
+      role="img"
+      aria-label="QR code"
+      shape-rendering="crispEdges"
+      [attr.viewBox]="'0 0 ' + current.qr.size + ' ' + current.qr.size"
+    >
+      <path [attr.d]="current.qr.path" />
+    </svg>
+    <p>Valid for {{ remaining() }}</p>
+  } @else if (current.kind === 'connected') {
+    <p class="alert alert-success" role="status">The app is connected.</p>
+  } @else if (current.kind === 'expired') {
+    <p>The code has expired.</p>
+  } @else if (current.kind === 'failed') {
+    <p class="alert alert-danger" role="alert">{{ current.message }}</p>
+  }
+  @if (current.kind !== 'shown') {
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="current.kind === 'loading'"
+      (click)="request()"
+    >
+      {{
+        current.kind === 'start' || current.kind === 'loading' ? 'Show the code' : 'Show a new code'
+      }}
+    </button>
+  }
+</div>

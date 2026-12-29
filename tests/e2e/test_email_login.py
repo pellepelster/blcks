@@ -172,6 +172,7 @@ def test_everything_but_the_login_needs_a_token(setup: Setup) -> None:
     # Only what is needed to log in.
     assert without_token == {
         "GET /v1/logins",
+        "POST /v1/logins/app",
         "POST /v1/login/admin-token/begin",
         "POST /v1/login/admin-token/complete",
         "POST /v1/login/email/begin",

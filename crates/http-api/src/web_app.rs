@@ -1,41 +1,70 @@
-//! Serves the web app, which is built from the `console` directory and included in the binary.
+//! Serves the web apps, which are built from the directories `web/console` and
+//! `web/apps` and included in the binary.
 
 // Debug builds read the files of the web app from disk, which are no data of the node (DATA-3).
 #![allow(clippy::disallowed_methods)]
 
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use rust_embed::Embed;
+use rust_embed::{Embed, EmbeddedFile};
 use uuid::Uuid;
 
 use crate::headers::policy_with_style_nonce;
 
-/// Where the web app is. The same as the base in its `index.html`.
-const PATH: &str = "/console/";
 const INDEX: &str = "index.html";
 /// Angular adds the styles of its components to the page while it runs, with the nonce at this place.
 const NONCE_PLACEHOLDER: &str = "CSP_NONCE";
 
 /// Release builds include the files, debug builds read them from disk.
 #[derive(Embed)]
-#[folder = "../../console/dist"]
+#[folder = "../../web/console/dist"]
 // Allows to build and test everything else without Node.js.
 #[allow_missing = true]
-struct Files;
+struct ConsoleFiles;
 
-pub(crate) fn is_included() -> bool {
-    Files::get(INDEX).is_some()
+#[derive(Embed)]
+#[folder = "../../web/apps/dist"]
+#[allow_missing = true]
+struct AppsFiles;
+
+struct WebApp {
+    /// Where it is. The same as the base in its `index.html`.
+    path: &'static str,
+    file: fn(&str) -> Option<EmbeddedFile>,
+}
+
+/// For administrators.
+const CONSOLE: WebApp = WebApp {
+    path: "/console/",
+    file: ConsoleFiles::get,
+};
+/// Where users connect their apps.
+const APPS: WebApp = WebApp {
+    path: "/apps/",
+    file: AppsFiles::get,
+};
+
+/// Whether the binary contains all of them.
+pub(crate) fn are_included() -> bool {
+    [CONSOLE, APPS]
+        .iter()
+        .all(|app| (app.file)(INDEX).is_some())
 }
 
 pub(crate) async fn serve(uri: Uri) -> Response {
-    let path = match uri.path() {
+    let path = uri.path();
+    if path == "/" {
         // Not permanent, because browsers would never ask again.
-        "/" => return Redirect::temporary(PATH).into_response(),
-        "/console" => INDEX,
-        path => match path.strip_prefix(PATH) {
-            Some(path) => path,
-            None => return StatusCode::NOT_FOUND.into_response(),
-        },
+        return Redirect::temporary(CONSOLE.path).into_response();
+    }
+    let in_app = |app: &WebApp| {
+        // Also without the slash at the end.
+        let is_root = app.path.strip_suffix('/') == Some(path);
+        path.strip_prefix(app.path).or(is_root.then_some(INDEX))
+    };
+    let mut apps = [CONSOLE, APPS].into_iter();
+    let Some((app, path)) = apps.find_map(|app| in_app(&app).map(|path| (app, path))) else {
+        return StatusCode::NOT_FOUND.into_response();
     };
     let is_file = path
         .rsplit('/')
@@ -47,7 +76,7 @@ pub(crate) async fn serve(uri: Uri) -> Response {
         // The pages of the app only exist in the browser.
         INDEX
     };
-    let Some(file) = Files::get(path) else {
+    let Some(file) = (app.file)(path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if path == INDEX {
@@ -113,15 +142,22 @@ mod tests {
 
     #[tokio::test]
     async fn is_only_below_its_own_path() {
-        let source = include_str!("../../../console/src/index.html");
-        assert!(source.contains(&format!("<base href=\"{PATH}\" />")));
+        let sources = [
+            (CONSOLE, include_str!("../../../web/console/src/index.html")),
+            (APPS, include_str!("../../../web/apps/src/index.html")),
+        ];
+        for (app, source) in sources {
+            assert!(source.contains(&format!("<base href=\"{}\" />", app.path)));
+        }
         let response = serve(Uri::from_static("/")).await;
         assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
-        assert_eq!(response.headers()[header::LOCATION], PATH);
+        assert_eq!(response.headers()[header::LOCATION], CONSOLE.path);
         for path in [
             "/status",
             "/index.html",
             "/consoles",
+            "/app",
+            "/appstore",
             "/swagger/index.html",
             "/v1/",
         ] {
@@ -132,7 +168,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_page_has_its_own_nonce() {
-        let source = include_str!("../../../console/src/index.html");
+        let source = include_str!("../../../web/console/src/index.html");
         let mut nonces = Vec::new();
         for _ in 0..2 {
             let response = page(source);

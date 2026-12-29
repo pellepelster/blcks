@@ -7,12 +7,12 @@ java = "temurin-25.0.5.1+2.0.LTS"
 
 [tasks.build]
 description = "Build the project"
-depends = ["ui:build"]
+depends = ["ui:build", "apps:build"]
 run = "cargo build"
 
 [tasks.run]
 description = "Run the application"
-depends = ["ui:build"]
+depends = ["ui:build", "apps:build"]
 run = "cargo run --"
 
 [tasks.clean]
@@ -25,7 +25,7 @@ if pgrep --full "^target/(debug|release)/blcks( |$)" >/dev/null; then
     echo "a local node is still running, stop it first" >&2
     exit 1
 fi
-rm -rf target android/build android/*/build android/.gradle android/.kotlin console/node_modules console/dist console/.angular console/out-tsc tests/e2e/.venv tests/e2e/.pytest_cache blcks-data
+rm -rf target android/build android/*/build android/.gradle android/.kotlin web/console/node_modules web/console/dist web/console/.angular web/console/out-tsc web/apps/node_modules web/apps/dist web/apps/.angular web/apps/out-tsc tests/e2e/.venv tests/e2e/.pytest_cache blcks-data
 find tests/e2e -type d -name __pycache__ -prune -exec rm -rf {} +
 """
 
@@ -58,7 +58,7 @@ start() {
         > >(sed --unbuffered "s/^/[node$node] /") 2>&1 &
 }
 
-echo "web app: http://127.0.0.1:9090/console/"
+echo "web app: http://127.0.0.1:9090/console/, to connect apps: http://127.0.0.1:9090/apps/"
 echo "admin token for the web app and the API: $admin_token"
 start 1 --cluster-bootstrap --ui --api 127.0.0.1:9090
 start 2 --cluster-peer 127.0.0.1:8081
@@ -99,7 +99,7 @@ run = "cargo clippy --all-targets -- -D warnings"
 
 [tasks.check]
 description = "Run all checks (formatting, lints, tests)"
-depends = ["format:check", "lint", "test", "ui:format:check", "ui:test"]
+depends = ["format:check", "lint", "test", "ui:format:check", "ui:test", "apps:format:check", "apps:test"]
 
 [tasks.openapi]
 description = "Write openapi.json, the description of the API"
@@ -116,7 +116,7 @@ run = "uv run --project tests/e2e pytest tests/e2e"
 
 [tasks."ui:install"]
 description = "Install the dependencies of the web app"
-dir = "console"
+dir = "web/console"
 run = "npm ci --no-audit --no-fund"
 sources = ["package.json", "package-lock.json"]
 outputs = ["node_modules/.package-lock.json"]
@@ -124,33 +124,72 @@ outputs = ["node_modules/.package-lock.json"]
 [tasks."ui:build"]
 description = "Build the web app, which is included in the binary"
 depends = ["ui:install"]
-dir = "console"
+dir = "web/console"
 run = "npm run build"
-sources = ["src/**/*", "public/**/*", "angular.json", "package-lock.json", "tsconfig*.json", "../openapi.json"]
+sources = ["src/**/*", "public/**/*", "angular.json", "package-lock.json", "tsconfig*.json", "../../openapi.json"]
 outputs = ["dist/index.html"]
 
 [tasks."ui:dev"]
 description = "Serve the web app with live reload, for a node with --api 127.0.0.1:9090"
 depends = ["ui:install"]
-dir = "console"
+dir = "web/console"
 run = "npm start"
 
 [tasks."ui:test"]
 description = "Run the tests of the web app"
 depends = ["ui:install"]
-dir = "console"
+dir = "web/console"
 run = "npm test"
 
 [tasks."ui:format"]
 description = "Format the sources of the web app"
 depends = ["ui:install"]
-dir = "console"
+dir = "web/console"
 run = "npm run format"
 
 [tasks."ui:format:check"]
 description = "Check the formatting of the web app"
 depends = ["ui:install"]
-dir = "console"
+dir = "web/console"
+run = "npm run format:check"
+
+[tasks."apps:install"]
+description = "Install the dependencies of the web app for the users"
+dir = "web/apps"
+run = "npm ci --no-audit --no-fund"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+
+[tasks."apps:build"]
+description = "Build the web app for the users, which is included in the binary"
+depends = ["apps:install"]
+dir = "web/apps"
+run = "npm run build"
+sources = ["src/**/*", "public/**/*", "angular.json", "package-lock.json", "tsconfig*.json"]
+outputs = ["dist/index.html"]
+
+[tasks."apps:dev"]
+description = "Serve the web app for the users with live reload, for a node with --api 127.0.0.1:9090"
+depends = ["apps:install"]
+dir = "web/apps"
+run = "npm start"
+
+[tasks."apps:test"]
+description = "Run the tests of the web app for the users"
+depends = ["apps:install"]
+dir = "web/apps"
+run = "npm test"
+
+[tasks."apps:format"]
+description = "Format the sources of the web app for the users"
+depends = ["apps:install"]
+dir = "web/apps"
+run = "npm run format"
+
+[tasks."apps:format:check"]
+description = "Check the formatting of the web app for the users"
+depends = ["apps:install"]
+dir = "web/apps"
 run = "npm run format:check"
 
 [tasks."android:sdk"]
@@ -220,3 +259,50 @@ for app in $(sed -e 's/#.*//' apps.txt); do
     (cd build && sha256sum "$apk" >"$apk.sha256")
 done
 """
+
+[tasks."terraform:test"]
+description = "Test the Terraform modules, creates nothing at Hetzner"
+dir = "terraform/modules/blcks"
+tools = { terraform = "1.15.2" }
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+terraform fmt -check -recursive ../..
+terraform init -input=false >/dev/null
+terraform test
+"""
+
+# HCLOUD_TOKEN is from pass unless it is set.
+[tasks."env:prod:plan"]
+description = "Show what a deployment would change in production"
+dir = "terraform/prod"
+tools = { terraform = "1.15.2" }
+env = { HCLOUD_TOKEN = "{{ get_env(name='HCLOUD_TOKEN', default=exec(command='pass show hetzner/pelle.io/hcloud_api_token 2>/dev/null | head -n1')) }}" }
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+[ -n "$HCLOUD_TOKEN" ] || { echo "no API token for Hetzner: unlock pass, or set HCLOUD_TOKEN" >&2; exit 1; }
+terraform init -input=false
+terraform plan
+"""
+
+[tasks."env:prod:deploy"]
+description = "Create or change the server of production, asks before it changes something"
+dir = "terraform/prod"
+tools = { terraform = "1.15.2" }
+# The question needs the terminal itself.
+raw = true
+env = { HCLOUD_TOKEN = "{{ get_env(name='HCLOUD_TOKEN', default=exec(command='pass show hetzner/pelle.io/hcloud_api_token 2>/dev/null | head -n1')) }}" }
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+[ -n "$HCLOUD_TOKEN" ] || { echo "no API token for Hetzner: unlock pass, or set HCLOUD_TOKEN" >&2; exit 1; }
+terraform init -input=false
+terraform apply
+"""
+
+[tasks."env:prod:ssh"]
+description = "Log in to the server of production, or run a command there"
+dir = "terraform/prod"
+raw = true
+run = "ssh -F output/ssh_config blcks-prod"

@@ -12,7 +12,7 @@ use std::io;
 use async_trait::async_trait;
 use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
-use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserSettingsCleaner};
+use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserDataCleaner};
 use blcks_raft::WriteError;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
@@ -85,14 +85,14 @@ struct Details {
 
 pub struct UsersModule {
     accounts: ModuleEntriesStore,
-    settings: UserSettingsCleaner,
+    data: UserDataCleaner,
 }
 
 impl UsersModule {
     pub fn new(cluster: &RaftClusterModule) -> Self {
         Self {
             accounts: cluster.entries_of(TYPE, ModuleId::DEFAULT, ACCOUNTS),
-            settings: cluster.user_settings_cleaner(),
+            data: cluster.user_data_cleaner(),
         }
     }
 
@@ -124,26 +124,24 @@ impl UsersModule {
             sessions: new_sessions(),
         };
         let value = serde_json::to_string(&stored).expect("it only has texts");
+        // Possibly some is left of a deleted user with the same address, e.g. because the node that deleted them
+        // did not know all of it yet. Before the account is added, because it would be deleted too.
+        if let Err(error) = self.data.delete(&id).await {
+            eprintln!("could not delete old data of a new user: {error}");
+        }
         match self.accounts.add(&id, value).await {
-            Ok(()) => {
-                // Possibly some are left of a deleted user with the same address, e.g. because the node that
-                // deleted them did not know all settings yet.
-                if let Err(error) = self.settings.delete(&id).await {
-                    eprintln!("could not delete old settings of a new user: {error}");
-                }
-                Ok(stored.with_id(id))
-            }
+            Ok(()) => Ok(stored.with_id(id)),
             // Others were faster, or this node lags behind.
             Err(WriteError::Changed) => Err(AddError::Exists),
             Err(error) => Err(AddError::NotSaved(error)),
         }
     }
 
-    /// Also deletes the own settings of the user. Succeeds if there is no such user, so it can be tried again.
+    /// Also deletes all data of the modules about the user. Succeeds if there is no such user, so it can be tried again.
     pub async fn delete(&self, id: &str) -> Result<(), WriteError> {
-        // First, so that the user can not change them anymore.
+        // First, so that the user can not change anything anymore.
         self.accounts.delete(id).await?;
-        self.settings.delete(id).await
+        self.data.delete(id).await
     }
 
     /// Ends all sessions of a user on all nodes. Returns whether there is such a user.

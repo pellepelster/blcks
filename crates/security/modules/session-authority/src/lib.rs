@@ -15,6 +15,8 @@ const TYPE: ModuleType = ModuleType::new("session-authority");
 pub struct SessionAuthorityModule(SessionAuthority);
 
 impl SessionAuthorityModule {
+    pub const TYPE: ModuleType = TYPE;
+
     pub fn new(authority: SessionAuthority) -> Self {
         Self(authority)
     }

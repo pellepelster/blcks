@@ -45,8 +45,9 @@ jobs:
             target
           key: controller-${{ hashFiles('mise.toml') }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: controller-${{ hashFiles('mise.toml') }}-
-      # The binary contains the console.
+      # The binary contains the web apps.
       - run: mise run ui:build
+      - run: mise run apps:build
       - run: mise exec -- cargo build --release --locked --package blcks-controller
       - run: |
           mkdir build

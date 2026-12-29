@@ -5,7 +5,6 @@ import io.pelle.sak.core.ConnectCode
 import io.pelle.sak.core.R
 import io.pelle.sak.core.UiText
 import io.pelle.sak.core.api.ApiException
-import io.pelle.sak.core.connectCode
 import io.pelle.sak.core.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +31,8 @@ class QrConnect(
     // the debug build takes a whole url of the api, e.g. of the backend of local:run
     private val allowUrl: Boolean,
     private val links: Mutex,
+    // the code of a text the camera read, null when it is none
+    private val codeOf: (text: String, allowUrl: Boolean) -> ConnectCode?,
     private val switchOf: suspend (to: String) -> QrSwitch,
     private val discover: suspend (address: String) -> String,
     private val exchange: suspend (url: String, token: String) -> ExchangeResponse,
@@ -77,7 +78,7 @@ class QrConnect(
     fun scanned(text: String) {
         val current = scanning.value ?: QrScan()
         if (current.busy || current.confirm != null || current.error != null) return
-        val code = connectCode(text, allowUrl)
+        val code = codeOf(text, allowUrl)
         if (code == null) {
             scanning.value = current.copy(error = uiText(R.string.error_qr_no_sak))
             return

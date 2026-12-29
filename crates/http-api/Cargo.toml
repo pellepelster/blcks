@@ -8,11 +8,15 @@ edition.workspace = true
 aide = { version = "0.15.1", default-features = false, features = ["axum", "axum-json"] }
 # Serves all HTTP endpoints
 axum = "0.8.9"
+# Encodes the codes for apps
+base64ct = { version = "1", features = ["alloc"] }
 blcks-authentication.workspace = true
 blcks-core.workspace = true
+blcks-encryption.workspace = true
 blcks-module.workspace = true
 blcks-module-cluster.workspace = true
 blcks-module-grocery.workspace = true
+blcks-module-session-authority.workspace = true
 blcks-module-users.workspace = true
 blcks-raft.workspace = true
 blcks-settings.workspace = true
@@ -25,10 +29,10 @@ tokio = { workspace = true, features = ["io-util", "macros", "net", "time"] }
 # Reads the content of a request as a stream
 tokio-util = { version = "0.7", default-features = false, features = ["io"] }
 uuid.workspace = true
+zeroize = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
 async-trait.workspace = true
-blcks-encryption.workspace = true
 blcks-module-openrouter.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
