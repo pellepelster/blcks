@@ -1,5 +1,6 @@
 //! All endpoints below `/v1`.
 
+mod grocery;
 mod health;
 mod key_value;
 mod login;
@@ -17,6 +18,7 @@ use axum::http::{Method, StatusCode};
 use blcks_authentication::{LoginInfo, Permission};
 use blcks_module::{BoxError, Module, module_key, module_path};
 use blcks_module_cluster::RaftClusterModule;
+use blcks_module_grocery::GroceryModule;
 use blcks_module_users::UsersModule;
 
 use crate::ApiState;
@@ -38,6 +40,7 @@ impl Endpoints {
     pub(crate) fn new(
         cluster: &RaftClusterModule,
         users: &Arc<UsersModule>,
+        grocery: Option<&Arc<GroceryModule>>,
         modules: &[Arc<dyn Module>],
         logins: &[LoginInfo],
     ) -> Result<Self, BoxError> {
@@ -52,6 +55,9 @@ impl Endpoints {
             }
             if key == module_key(&**users) {
                 own.add(Self::of_the_users(users));
+            }
+            if let Some(grocery) = grocery.filter(|grocery| key == module_key(&***grocery)) {
+                own.add(Self::of_the_grocery_lists(grocery));
             }
             let is_login = logins.iter().any(|login| login.id == key);
             if is_login {

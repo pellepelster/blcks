@@ -162,11 +162,12 @@ impl Controller {
         registry.start(openrouter, self.stopped()).await?;
         let users = UsersModule::new(&cluster);
         let users = registry.start(users, self.stopped()).await?;
+        let mut grocery_lists = None;
         if let Some(storage) = grocery {
             let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
             let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
             let grocery = GroceryModule::new(storage, settings);
-            registry.start(grocery, self.stopped()).await?;
+            grocery_lists = Some(registry.start(grocery, self.stopped()).await?);
         }
         // After the users, who can log in.
         let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
@@ -191,6 +192,7 @@ impl Controller {
             let api = Api::new(
                 &cluster,
                 &users,
+                grocery_lists.as_ref(),
                 registry.modules(),
                 registry.health(),
                 logins,

@@ -42,13 +42,14 @@ class Setup:
         #: What a browser found, e.g. content that was blocked. Checked at the end of each test.
         self.problems: list[str] = []
 
-    def start(self, encryption: str = "none", *mailpit_options: str) -> None:
+    def start(self, encryption: str = "none", *mailpit_options: str, grocery: bool = False) -> None:
         smtp = {"host": "localhost", "port": self.smtp, "encryption": encryption}
         smtp |= {"username": MAIL_USER, "password": MAIL_PASSWORD, "from": "blcks@example.org"}
         config = {
             "cluster_secret": SECRET,
             "admin_token": ADMIN_TOKEN,
             "email_login": {"addresses": [ADMIN], "smtp": smtp},
+            "grocery": grocery,
         }
         file = self.directory / "blcks.yaml"
         file.touch(mode=0o600)
@@ -84,6 +85,12 @@ class Setup:
         options = ["--detach", "--network", "host", "--volume", f"{self.directory}:/shared:ro"]
         flat = [argument for part in arguments for argument in part]
         self.containers[name] = run("podman", "run", *options, *flat).stdout.strip()
+
+    def restart(self) -> None:
+        """Kills the node, so that it can not write anything before it ends."""
+        run("podman", "kill", self.containers["node"])
+        run("podman", "start", self.containers["node"])
+        eventually(lambda: self.health())
 
     def stop_mail_server(self) -> None:
         run("podman", "kill", self.containers["mailpit"])

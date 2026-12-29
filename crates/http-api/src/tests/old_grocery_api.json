@@ -1,0 +1,3016 @@
+{
+ "/v1/grocery/changes": {
+  "get": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "200": {}
+   }
+  }
+ },
+ "/v1/grocery/features": {
+  "get": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "aiConfigured": {
+        "type": "boolean"
+       },
+       "discoverItems": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "discoverItems",
+       "aiConfigured"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/files": {
+  "post": {
+   "parameters": [],
+   "request": {},
+   "responses": {
+    "201": {
+     "application/json": {
+      "properties": {
+       "contentType": {
+        "type": "string"
+       },
+       "createdAt": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "size": {
+        "type": "integer"
+       },
+       "thumbnailUrl": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "contentType",
+       "size",
+       "url",
+       "thumbnailUrl",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "413": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "507": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/files/{id}/discover/items": {
+  "post": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "items": {
+        "items": {
+         "properties": {
+          "amount": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "name": {
+           "type": "string"
+          },
+          "unit": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "name"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "items"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "409": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "429": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "502": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/items": {
+  "post": {
+   "parameters": [],
+   "request": {
+    "application/json": {
+     "properties": {
+      "amount": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "categoryId": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "listId": {
+       "type": "integer"
+      },
+      "name": {
+       "type": "string"
+      },
+      "unit": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "listId",
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": {
+      "properties": {
+       "amount": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "categoryId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "checkedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "createdAt": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "listId": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "photoId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "unit": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "listId",
+       "name",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "422": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/items/{id}": {
+  "delete": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "204": {},
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "amount": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "categoryId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "checkedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "createdAt": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "listId": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "photoId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "unit": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "listId",
+       "name",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "put": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {
+    "application/json": {
+     "properties": {
+      "amount": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "categoryId": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "unit": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "amount": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "categoryId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "checkedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "createdAt": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "listId": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "photoId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "unit": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "listId",
+       "name",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "422": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/items/{id}/category": {
+  "put": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {
+    "application/json": {
+     "properties": {
+      "categoryId": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      }
+     },
+     "type": "object"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "amount": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "categoryId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "checkedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "createdAt": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "listId": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "photoId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "unit": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "listId",
+       "name",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "422": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/items/{id}/check": {
+  "post": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "amount": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "categoryId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "checkedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "createdAt": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "listId": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "photoId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "unit": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "listId",
+       "name",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/items/{id}/photo": {
+  "delete": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "204": {},
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "put": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {
+    "application/json": {
+     "properties": {
+      "fileId": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "fileId"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "amount": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "categoryId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "checkedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "createdAt": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "listId": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "photoId": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "unit": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "listId",
+       "name",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "422": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/items/{id}/photo/{fileId}": {
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "fileId",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "size",
+     "query",
+     "integer",
+     false
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {},
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "503": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists": {
+  "get": {
+   "parameters": [
+    [
+     "offset",
+     "query",
+     "integer",
+     false
+    ],
+    [
+     "limit",
+     "query",
+     "integer",
+     false
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "items": {
+        "items": {
+         "properties": {
+          "createdAt": {
+           "type": "string"
+          },
+          "icon": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "id": {
+           "type": "integer"
+          },
+          "items": {
+           "type": "integer"
+          },
+          "mine": {
+           "type": "boolean"
+          },
+          "name": {
+           "type": "string"
+          },
+          "shared": {
+           "type": "boolean"
+          },
+          "updatedAt": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "id",
+          "name",
+          "shared",
+          "mine",
+          "items",
+          "createdAt"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "pagination": {
+        "properties": {
+         "limit": {
+          "type": "integer"
+         },
+         "offset": {
+          "type": "integer"
+         },
+         "total": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "offset",
+         "limit",
+         "total"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "items",
+       "pagination"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "post": {
+   "parameters": [],
+   "request": {
+    "application/json": {
+     "properties": {
+      "icon": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "shared": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": {
+      "properties": {
+       "createdAt": {
+        "type": "string"
+       },
+       "icon": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "id": {
+        "type": "integer"
+       },
+       "items": {
+        "type": "integer"
+       },
+       "mine": {
+        "type": "boolean"
+       },
+       "name": {
+        "type": "string"
+       },
+       "shared": {
+        "type": "boolean"
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "shared",
+       "mine",
+       "items",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "409": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists/{id}": {
+  "delete": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "204": {},
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "createdAt": {
+        "type": "string"
+       },
+       "icon": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "id": {
+        "type": "integer"
+       },
+       "items": {
+        "type": "integer"
+       },
+       "mine": {
+        "type": "boolean"
+       },
+       "name": {
+        "type": "string"
+       },
+       "shared": {
+        "type": "boolean"
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "shared",
+       "mine",
+       "items",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "put": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {
+    "application/json": {
+     "properties": {
+      "icon": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "shared": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "createdAt": {
+        "type": "string"
+       },
+       "icon": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "id": {
+        "type": "integer"
+       },
+       "items": {
+        "type": "integer"
+       },
+       "mine": {
+        "type": "boolean"
+       },
+       "name": {
+        "type": "string"
+       },
+       "shared": {
+        "type": "boolean"
+       },
+       "updatedAt": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "shared",
+       "mine",
+       "items",
+       "createdAt"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "403": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "409": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists/{id}/categories": {
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "offset",
+     "query",
+     "integer",
+     false
+    ],
+    [
+     "limit",
+     "query",
+     "integer",
+     false
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "items": {
+        "items": {
+         "properties": {
+          "icon": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "id": {
+           "type": "integer"
+          },
+          "name": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "name"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "pagination": {
+        "properties": {
+         "limit": {
+          "type": "integer"
+         },
+         "offset": {
+          "type": "integer"
+         },
+         "total": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "offset",
+         "limit",
+         "total"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "items",
+       "pagination"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "post": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {
+    "application/json": {
+     "properties": {
+      "icon": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": {
+      "properties": {
+       "icon": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "409": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists/{id}/categories/order": {
+  "put": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {
+    "application/json": {
+     "properties": {
+      "ids": {
+       "items": {
+        "type": "integer"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "ids"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "items": {
+        "items": {
+         "properties": {
+          "icon": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "id": {
+           "type": "integer"
+          },
+          "name": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "name"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "pagination": {
+        "properties": {
+         "limit": {
+          "type": "integer"
+         },
+         "offset": {
+          "type": "integer"
+         },
+         "total": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "offset",
+         "limit",
+         "total"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "items",
+       "pagination"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists/{id}/categories/{categoryId}": {
+  "delete": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "categoryId",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "204": {},
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  },
+  "put": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "categoryId",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {
+    "application/json": {
+     "properties": {
+      "icon": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "name": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "icon": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "409": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists/{id}/items": {
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "checked",
+     "query",
+     "boolean",
+     false
+    ],
+    [
+     "offset",
+     "query",
+     "integer",
+     false
+    ],
+    [
+     "limit",
+     "query",
+     "integer",
+     false
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "items": {
+        "items": {
+         "properties": {
+          "amount": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "categoryId": {
+           "type": [
+            "integer",
+            "null"
+           ]
+          },
+          "checkedAt": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "createdAt": {
+           "type": "string"
+          },
+          "id": {
+           "type": "integer"
+          },
+          "listId": {
+           "type": "integer"
+          },
+          "name": {
+           "type": "string"
+          },
+          "photoId": {
+           "type": [
+            "integer",
+            "null"
+           ]
+          },
+          "unit": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "updatedAt": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "id",
+          "listId",
+          "name",
+          "createdAt"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "pagination": {
+        "properties": {
+         "limit": {
+          "type": "integer"
+         },
+         "offset": {
+          "type": "integer"
+         },
+         "total": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "offset",
+         "limit",
+         "total"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "items",
+       "pagination"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists/{id}/suggestions": {
+  "get": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "text",
+     "query",
+     "string",
+     false
+    ],
+    [
+     "offset",
+     "query",
+     "integer",
+     false
+    ],
+    [
+     "limit",
+     "query",
+     "integer",
+     false
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "200": {
+     "application/json": {
+      "properties": {
+       "items": {
+        "items": {
+         "properties": {
+          "amount": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "categoryId": {
+           "type": [
+            "integer",
+            "null"
+           ]
+          },
+          "id": {
+           "type": "integer"
+          },
+          "name": {
+           "type": "string"
+          },
+          "unit": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "id",
+          "name"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "pagination": {
+        "properties": {
+         "limit": {
+          "type": "integer"
+         },
+         "offset": {
+          "type": "integer"
+         },
+         "total": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "offset",
+         "limit",
+         "total"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "items",
+       "pagination"
+      ],
+      "type": "object"
+     }
+    },
+    "400": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    },
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "/v1/grocery/lists/{id}/suggestions/{suggestionId}": {
+  "delete": {
+   "parameters": [
+    [
+     "id",
+     "path",
+     "integer",
+     true
+    ],
+    [
+     "suggestionId",
+     "path",
+     "integer",
+     true
+    ]
+   ],
+   "request": {},
+   "responses": {
+    "204": {},
+    "404": {
+     "application/json": {
+      "properties": {
+       "errors": {
+        "items": {
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "message"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "errors"
+      ],
+      "type": "object"
+     }
+    }
+   }
+  }
+ }
+}

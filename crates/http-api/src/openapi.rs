@@ -7,7 +7,7 @@ use aide::axum::ApiRouter;
 use aide::generate::in_context;
 use aide::openapi::{
     MediaType, OpenApi, Operation, Parameter, ParameterData, ParameterSchemaOrContent, PathStyle,
-    ReferenceOr, Response, SchemaObject, SecurityScheme, StatusCode,
+    QueryStyle, ReferenceOr, Response, SchemaObject, SecurityScheme, StatusCode,
 };
 use aide::transform::TransformOperation;
 use axum::Json;
@@ -162,16 +162,25 @@ fn describe_known_modules(openapi: &mut OpenApi, keys: &[String]) {
     modules.insert("properties".to_string(), Value::Object(known.collect()));
 }
 
-/// Not known when the endpoint is described. It keeps its own reason for the same status.
+/// Not known when the endpoint is described. It keeps its own reason for the same status, which can have
+/// another type.
 fn add_turned_off(operation: &mut Operation) {
     let responses = &mut operation.responses.get_or_insert_default().responses;
-    responses.entry(StatusCode::Code(409)).or_insert_with(|| {
+    let reason = "The module is turned off.";
+    let new = || {
         ReferenceOr::Item(Response {
-            description: "The module is turned off.".to_string(),
-            content: [("text/plain".to_string(), MediaType::default())].into(),
+            description: reason.to_string(),
             ..Response::default()
         })
-    });
+    };
+    let response = responses.entry(StatusCode::Code(409)).or_insert_with(new);
+    if let Some(response) = response.as_item_mut() {
+        if response.description != reason {
+            response.description = format!("{reason} {}", response.description);
+        }
+        let text = response.content.entry("text/plain".to_string());
+        text.or_insert_with(MediaType::default);
+    }
 }
 
 /// Adds what `aide` leaves out.
@@ -202,23 +211,51 @@ fn complete(operation: &mut Operation) {
 
 /// A part of the path, which is a text.
 pub(crate) fn path_parameter<'a>(
-    mut operation: TransformOperation<'a>,
+    operation: TransformOperation<'a>,
     name: &str,
     description: &str,
 ) -> TransformOperation<'a> {
-    let parameter = Parameter::Path {
-        parameter_data: ParameterData {
-            name: name.to_string(),
-            description: Some(description.to_string()),
-            required: true,
-            deprecated: None,
-            format: ParameterSchemaOrContent::Schema(object(json_schema!({ "type": "string" }))),
-            example: None,
-            examples: Default::default(),
-            explode: None,
-            extensions: Default::default(),
+    parameter(operation, Place::Path, name, "string", description)
+}
+
+/// Where a parameter is.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Place {
+    Path,
+    /// After the question mark, and optional.
+    Query,
+}
+
+/// The type is the one of JSON, e.g. `integer`.
+pub(crate) fn parameter<'a>(
+    mut operation: TransformOperation<'a>,
+    place: Place,
+    name: &str,
+    json_type: &str,
+    description: &str,
+) -> TransformOperation<'a> {
+    let parameter_data = ParameterData {
+        name: name.to_string(),
+        description: Some(description.to_string()),
+        required: place == Place::Path,
+        deprecated: None,
+        format: ParameterSchemaOrContent::Schema(object(json_schema!({ "type": json_type }))),
+        example: None,
+        examples: Default::default(),
+        explode: None,
+        extensions: Default::default(),
+    };
+    let parameter = match place {
+        Place::Path => Parameter::Path {
+            parameter_data,
+            style: PathStyle::Simple,
         },
-        style: PathStyle::Simple,
+        Place::Query => Parameter::Query {
+            parameter_data,
+            allow_reserved: false,
+            style: QueryStyle::Form,
+            allow_empty_value: None,
+        },
     };
     operation
         .inner_mut()
@@ -238,13 +275,16 @@ fn object(json_schema: Schema) -> SchemaObject {
 /// What all endpoints have in common that need a token.
 pub(crate) fn protected(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = empty::<401>(operation, "The token is missing, or not accepted.");
-    operation = empty::<403>(
-        operation,
-        "The token does not have the permission for this.",
-    );
-    let unavailable = StatusCode::Code(503);
-    let responses = operation.inner_mut().responses.get_or_insert_default();
-    if !responses.responses.contains_key(&unavailable) {
+    // An endpoint can have its own reason for the same status, and then also describes the content.
+    let is_new = |operation: &mut TransformOperation<'_>, status| {
+        let responses = operation.inner_mut().responses.get_or_insert_default();
+        !responses.responses.contains_key(&StatusCode::Code(status))
+    };
+    if is_new(&mut operation, 403) {
+        let reason = "The token does not have the permission for this.";
+        operation = empty::<403>(operation, reason);
+    }
+    if is_new(&mut operation, 503) {
         operation = empty::<503>(operation, "The token can not be checked right now.");
     }
     operation.security_requirement(TOKEN)

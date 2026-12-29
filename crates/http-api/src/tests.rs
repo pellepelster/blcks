@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::future::pending;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use aide::transform::TransformOperation;
@@ -32,6 +33,8 @@ use tower::ServiceExt;
 
 use super::*;
 use crate::gate::Endpoint;
+
+mod grocery;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
@@ -84,6 +87,7 @@ async fn api_with(
     let api = Api::new(
         &cluster,
         &users_of(&cluster),
+        None,
         modules,
         health,
         logins,
@@ -214,10 +218,25 @@ impl AuthenticationModule for TestModule {
             b"unavailable" => Err(LoginError::Unavailable),
             _ if token == self.token.as_bytes() => Ok(principal(Role::Admin)),
             b"user" => Ok(principal(Role::User)),
-            _ => Err(LoginError::Rejected),
+            _ => {
+                let name = token.strip_prefix(b"user-").ok_or(LoginError::Rejected)?;
+                if ENDED.lock().unwrap().iter().any(|ended| ended == token) {
+                    return Err(LoginError::Rejected);
+                }
+                let mut principal = principal(Role::User);
+                principal.name = String::from_utf8_lossy(name).to_string();
+                Ok(principal)
+            }
         }
     }
+
+    async fn end_session(&self, token: &[u8]) {
+        ENDED.lock().unwrap().push(token.to_vec());
+    }
 }
+
+/// Sessions that ended. Only those of tokens like `user-<name>` can.
+static ENDED: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
 
 fn principal(role: Role) -> Principal {
     Principal {
@@ -865,6 +884,7 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     let api = Api::new(
         &cluster,
         &users_of(&cluster),
+        None,
         modules,
         registry.health(),
         logins,
@@ -921,6 +941,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let mut api = Api::new(
         &cluster,
         &users_of(&cluster),
+        None,
         modules,
         registry.health(),
         logins,
@@ -945,7 +966,8 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     api.endpoints.add(own.clone());
 
     openapi::begin();
-    let mut described = Endpoints::new(&cluster, &users_of(&cluster), modules, &known).unwrap();
+    let mut described =
+        Endpoints::new(&cluster, &users_of(&cluster), None, modules, &known).unwrap();
     described.add(own);
     let openapi = openapi::finish(described, modules);
     let openapi = serde_json::to_value(openapi).unwrap();

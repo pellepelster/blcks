@@ -22,6 +22,10 @@ pub enum Permission {
     UsersRead,
     /// Add and delete users.
     UsersWrite,
+    /// Read the lists of the list apps that the principal sees (LIST-2).
+    ListsRead,
+    /// Change these lists.
+    ListsWrite,
 }
 
 /// Decides which permissions a principal has.
@@ -38,7 +42,7 @@ impl Role {
     /// Has no default, so that each new permission has to be decided for each role.
     pub fn allows(self, permission: Permission) -> bool {
         match permission {
-            Permission::OwnSession => match self {
+            Permission::OwnSession | Permission::ListsRead | Permission::ListsWrite => match self {
                 Self::Admin | Self::User => true,
             },
             Permission::HealthRead

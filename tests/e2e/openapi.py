@@ -48,6 +48,9 @@ def assert_described(method: str, path: str, status: int, content: str) -> None:
     responses = item[method.lower()]["responses"]
     assert str(status) in responses, f"the status is not described: {where}"
     described = responses[str(status)].get("content", {})
+    if "text/plain" in described and "application/json" in described and content[:1] != "{":
+        # E.g. a module that is turned off.
+        return
     if "application/json" in described and not (status == 503 and not content):
         schema = described["application/json"]["schema"] | {"components": OPENAPI["components"]}
         errors = [
