@@ -1,4 +1,4 @@
-//! Which codes and sessions are valid. Knows nothing about emails and the time, so all of it can be
+//! Which codes are valid. Knows nothing about emails and the time, so all of it can be
 //! tested.
 
 use std::collections::{HashMap, VecDeque};
@@ -9,7 +9,6 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
-pub(crate) const SESSION_DURATION: Duration = Duration::from_secs(8 * 60 * 60);
 const CODE_DURATION: Duration = Duration::from_secs(15 * 60);
 /// With this, a code can not be found by trying.
 const MAX_TRIES: u8 = 5;
@@ -34,25 +33,11 @@ struct Login {
     expires_at: Instant,
 }
 
-/// Who has logged in.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Owner {
-    pub(crate) address: String,
-    /// `None` for an administrator, otherwise from `KnownUser`.
-    pub(crate) sessions: Option<String>,
-}
-
-struct Session {
-    owner: Owner,
-    expires_at: Instant,
-}
-
-/// Logins and sessions are only known by the hash of their random value. So how long it takes to find one
+/// Logins are only known by the hash of their random value. So how long it takes to find one
 /// tells nothing about the value.
 #[derive(Default)]
 pub(crate) struct Codes {
     logins: HashMap<Hash, Login>,
-    sessions: HashMap<Hash, Session>,
     /// Who got a code within the window, the oldest one first.
     created: VecDeque<(Instant, String)>,
 }
@@ -104,29 +89,8 @@ impl Codes {
         Some(self.logins.remove(&key)?.address)
     }
 
-    /// Returns the token of a new session.
-    pub(crate) fn start_session(&mut self, owner: Owner, now: Instant) -> Zeroizing<String> {
-        let token = random();
-        let session = Session {
-            owner,
-            expires_at: now + SESSION_DURATION,
-        };
-        self.sessions.insert(hash(token.as_bytes()), session);
-        token
-    }
-
-    pub(crate) fn owner_of(&self, token: &[u8], now: Instant) -> Option<Owner> {
-        let session = self.sessions.get(&hash(token))?;
-        (now < session.expires_at).then(|| session.owner.clone())
-    }
-
-    pub(crate) fn end_session(&mut self, token: &[u8]) {
-        self.sessions.remove(&hash(token));
-    }
-
     fn forget_expired(&mut self, now: Instant) {
         self.logins.retain(|_, login| now < login.expires_at);
-        self.sessions.retain(|_, session| now < session.expires_at);
         self.created
             .retain(|(created, _)| now.saturating_duration_since(*created) < WINDOW);
     }
@@ -180,23 +144,8 @@ mod tests {
 
     const ADMIN: &str = "admin@example.org";
 
-    /// The token of a new session, if the code is right.
-    fn exchange(
-        codes: &mut Codes,
-        state: &str,
-        code: &str,
-        now: Instant,
-    ) -> Option<Zeroizing<String>> {
-        let address = codes.redeem(state, code, now)?;
-        assert_eq!(address, ADMIN);
-        Some(codes.start_session(owner(), now))
-    }
-
-    fn owner() -> Owner {
-        Owner {
-            address: ADMIN.to_string(),
-            sessions: Some("a".to_string()),
-        }
+    fn exchange(codes: &mut Codes, state: &str, code: &str, now: Instant) -> Option<String> {
+        codes.redeem(state, code, now)
     }
 
     fn create(codes: &mut Codes, now: Instant) -> (String, String) {
@@ -208,11 +157,9 @@ mod tests {
     fn a_code_can_only_be_used_once() {
         let (mut codes, now) = (Codes::default(), Instant::now());
         let (state, code) = create(&mut codes, now);
-        let token = exchange(&mut codes, &state, &code, now).unwrap();
-        assert_eq!(codes.owner_of(token.as_bytes(), now), Some(owner()));
+        let address = exchange(&mut codes, &state, &code, now);
+        assert_eq!(address.as_deref(), Some(ADMIN));
         assert!(exchange(&mut codes, &state, &code, now).is_none());
-        // It is still valid.
-        assert!(codes.owner_of(token.as_bytes(), now).is_some());
     }
 
     #[test]
@@ -228,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn codes_and_sessions_expire() {
+    fn codes_expire() {
         let (mut codes, now) = (Codes::default(), Instant::now());
         let (state, code) = create(&mut codes, now);
         let late = now + CODE_DURATION;
@@ -236,13 +183,10 @@ mod tests {
 
         let (state, code) = create(&mut codes, now);
         let just_in_time = late - Duration::from_secs(1);
-        let token = exchange(&mut codes, &state, &code, just_in_time).unwrap();
-        let end = just_in_time + SESSION_DURATION;
-        let before_end = end - Duration::from_secs(1);
-        assert!(codes.owner_of(token.as_bytes(), before_end).is_some());
-        assert!(codes.owner_of(token.as_bytes(), end).is_none());
-        codes.forget_expired(end);
-        assert!(codes.sessions.is_empty() && codes.logins.is_empty());
+        assert!(exchange(&mut codes, &state, &code, just_in_time).is_some());
+        create(&mut codes, now);
+        codes.forget_expired(late);
+        assert!(codes.logins.is_empty());
     }
 
     #[test]
@@ -293,18 +237,5 @@ mod tests {
         assert!(!code.contains(['I', 'L', 'O', 'U']));
         assert_eq!(*normalize(" 0oIl-abcd "), *"0011ABCD");
         assert_eq!(*normalize("0011 ABCD"), *"0011ABCD");
-    }
-
-    #[test]
-    fn only_the_session_of_the_token_ends() {
-        let (mut codes, now) = (Codes::default(), Instant::now());
-        let (first, second) = (
-            codes.start_session(owner(), now),
-            codes.start_session(owner(), now),
-        );
-        codes.end_session(b"unknown");
-        codes.end_session(first.as_bytes());
-        assert_eq!(codes.owner_of(first.as_bytes(), now), None);
-        assert_eq!(codes.owner_of(second.as_bytes(), now), Some(owner()));
     }
 }

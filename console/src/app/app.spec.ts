@@ -11,7 +11,7 @@ import {
   NodeHealth,
   NodeStatus,
 } from './health/network-health';
-import { STORAGE_KEY } from './session/session';
+import { Session, STORAGE_KEY } from './session/session';
 
 function node(number: number, overrides: Partial<NodeHealth> = {}): NodeHealth {
   return {
@@ -112,7 +112,7 @@ describe('App', () => {
     const element = fixture.nativeElement as HTMLElement;
     const navigation = () => element.querySelector('.nav-item')!;
     const page = () => element.querySelector('blcks-status')!;
-    const request = () => http.expectOne('/v1/health');
+    const request = () => http.expectOne('/v1/admin/health');
     const login = () => element.querySelector('blcks-login');
     const offerLogins = async (
       logins = [{ id: 'admin', path: 'login/admin', name: 'admin token' }],
@@ -133,8 +133,8 @@ describe('App', () => {
           .querySelector('form')!
           .dispatchEvent(new Event('submit', { cancelable: true }));
       });
-    const identify = (role = 'admin', name = 'admin') =>
-      update(() => http.expectOne('/v1/session').flush({ name, role }));
+    const identify = (role = 'admin', name = 'admin', shared = role === 'admin') =>
+      update(() => http.expectOne('/v1/session').flush({ name, role, shared }));
     if (sessionStorage.getItem(STORAGE_KEY) && role !== 'unknown') {
       await identify(role);
     }
@@ -310,7 +310,7 @@ describe('App', () => {
     sessionStorage.clear();
     const { identify, login, logIn, offerLogins, page, request, update } = await open();
     expect(page()).toBeNull();
-    http.expectNone('/v1/health');
+    http.expectNone('/v1/admin/health');
     await offerLogins();
     expect(login()!.querySelector('label')?.textContent).toBe('Admin token');
     expect(login()!.querySelector('input')?.type).toBe('password');
@@ -420,7 +420,7 @@ describe('App', () => {
     expect(login()!.querySelector('[role=alert]')?.textContent).toContain('has ended');
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone('/v1/health');
+    http.expectNone('/v1/admin/health');
   });
 
   it('ends the session and forgets the status on logout', async () => {
@@ -436,7 +436,7 @@ describe('App', () => {
     expect(login()!.querySelector('[role=alert]')).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone('/v1/health');
+    http.expectNone('/v1/admin/health');
 
     await offerLogins();
     await logIn('valid');
@@ -455,16 +455,18 @@ describe('App', () => {
     await update(() => http.expectOne('/v1/login/admin/complete').flush({ token: 'session' }));
     await identify('user');
     await vi.advanceTimersByTimeAsync(5000);
-    http.expectNone('/v1/health');
+    http.expectNone('/v1/admin/health');
     expect(element.textContent).toContain('You are logged in as admin.');
   });
 
   it('module_9: shows nothing about the cluster to a user', async () => {
     const { element, identify, logIn, login, offerLogins, update } = await open('unknown');
     expect(element.textContent).toContain('Loading…');
-    http.expectNone('/v1/health');
+    http.expectNone('/v1/admin/health');
     await identify('user', 'ada@example.org');
     expect(element.textContent).toContain('You are logged in as ada@example.org.');
+    await update(() => http.expectOne('/v1/settings').flush([]));
+    expect(element.textContent).toContain('There is nothing to set yet.');
     for (const hidden of ['blcks-side-bar', 'router-outlet', 'blcks-status']) {
       expect(element.querySelector(hidden)).toBeNull();
     }
@@ -484,7 +486,20 @@ describe('App', () => {
     expect(element.textContent).not.toContain('ada@example.org');
     await identify();
     expect(element.querySelector('blcks-side-bar')).not.toBeNull();
-    http.expectOne('/v1/health');
+    http.expectOne('/v1/admin/health');
+  });
+
+  it('shows the own settings to an administrator, but not with the admin token', async () => {
+    const { element, identify, update } = await open('unknown');
+    await identify('admin', 'ada@example.org', false);
+    const link = () => element.querySelector<HTMLElement>('[href="/my-settings"]');
+    await update(() => link()!.click());
+    await update(() => http.expectOne('/v1/settings').flush([]));
+    expect(element.querySelector('h1')!.textContent).toBe('My settings');
+
+    await update(() => TestBed.inject(Session).start('other'));
+    await identify();
+    expect(link()).toBeNull();
   });
 
   it('can try again if it is not known who is logged in', async () => {
@@ -517,7 +532,7 @@ describe('App', () => {
     const nodes = () =>
       [...page().querySelectorAll('.module-name')].map((name) => name.textContent.trim());
     await update(() => entries()[1].click());
-    await update(() => http.expectOne('/v1/settings').flush([]));
+    await update(() => http.expectOne('/v1/admin/settings').flush([]));
     expect(page().querySelector('h1')?.textContent).toBe('Node data');
     expect(nodes()).toEqual(['node1', 'node2']);
     expect(page().querySelector('form')).toBeNull();
@@ -544,9 +559,11 @@ describe('App', () => {
       ],
     };
     expect(tabs()).toEqual([]);
-    await update(() => http.expectOne('/v1/settings').flush([settings]));
+    await update(() => http.expectOne('/v1/admin/settings').flush([settings]));
     await update(() =>
-      http.expectOne('/v1/test/second/settings').flush({ values: { size: 'a' }, secrets: {} }),
+      http
+        .expectOne('/v1/test/second/admin/settings')
+        .flush({ values: { size: 'a' }, secrets: {} }),
     );
     expect(page().querySelector('h1')?.textContent).toBe('Other');
     expect(shownTabs()).toEqual([
@@ -584,9 +601,9 @@ describe('App', () => {
     report1.nodes[0].modules['users'] = { name: 'users', status: 'healthy', details: null };
     await update(() => request().flush(report1));
     await update(() => TestBed.inject(Router).navigateByUrl('/modules/users'));
-    await update(() => http.expectOne('/v1/settings').flush([]));
+    await update(() => http.expectOne('/v1/admin/settings').flush([]));
     const user = { id: 'u1', email: 'a@example.org', name: null, added: '2026-01-31T12:00:00Z' };
-    await update(() => http.expectOne('/v1/users/accounts').flush([user]));
+    await update(() => http.expectOne('/v1/users/admin/accounts').flush([user]));
     const panel = () => element.querySelector<HTMLElement>('blcks-users-panel');
     const tabs = () => [...element.querySelectorAll<HTMLAnchorElement>('.nav-link')];
     expect(tabs().map((tab) => tab.textContent.trim())).toEqual(['Users', 'Status']);
@@ -627,9 +644,9 @@ describe('App', () => {
       enabled: { name: 'enabled', label: 'On', description: '', type: 'switch', default: false },
       settings: [],
     };
-    await update(() => http.expectOne('/v1/settings').flush([settings]));
+    await update(() => http.expectOne('/v1/admin/settings').flush([settings]));
     const values = (enabled: boolean) => ({ values: { enabled }, secrets: {} });
-    await update(() => http.expectOne('/v1/test/settings').flush(values(false)));
+    await update(() => http.expectOne('/v1/test/admin/settings').flush(values(false)));
     const shown = element.querySelector('blcks-module')!;
     expect(shown.querySelectorAll('.nav-link')).toHaveLength(0);
     expect(shown.querySelector('[aria-label=Status]')).toBeNull();
@@ -637,7 +654,7 @@ describe('App', () => {
 
     await update(() => shown.querySelector<HTMLElement>('[role=switch]')!.click());
     await update(() => shown.querySelector<HTMLElement>('[type=submit]')!.click());
-    await update(() => http.expectOne('/v1/test/settings').flush(values(true)));
+    await update(() => http.expectOne('/v1/test/admin/settings').flush(values(true)));
     // At once, not only with the next health.
     expect(shown.querySelectorAll('.nav-link')).toHaveLength(2);
   });
@@ -649,6 +666,6 @@ describe('App', () => {
     expect(page().textContent).toContain('Loading');
     await update(() => request().flush(report(health())));
     expect(page().textContent).toContain('No node has a module with this address.');
-    http.expectNone('/v1/settings');
+    http.expectNone('/v1/admin/settings');
   });
 });

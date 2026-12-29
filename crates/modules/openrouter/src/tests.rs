@@ -302,6 +302,21 @@ async fn module_4_health_tells_if_openrouter_can_not_be_used() {
 }
 
 #[tokio::test]
+async fn an_answer_that_was_cut_off_is_an_error() {
+    let server = Server::start().await;
+    let module = server.enabled();
+    for (reason, expected) in [("stop", true), ("length", false)] {
+        let choice = json!({ "finish_reason": reason, "message": { "content": "two" } });
+        server.answers(200, json!({ "choices": [choice] }));
+        assert_eq!(
+            module.text(IMAGE, "image/png").await.is_ok(),
+            expected,
+            "{reason}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn module_6_errors_contain_no_answers_and_no_key() {
     let server = Server::start().await;
     let module = server.enabled();

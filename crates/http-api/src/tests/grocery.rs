@@ -4,8 +4,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use axum::body::{Body, BodyDataStream};
+use blcks_module::UserSettingsSource;
 use blcks_module_grocery::{GroceryModule, GroceryStorage, Recognizer};
 use blcks_module_openrouter::{OpenRouterError, Question};
+use blcks_settings::accept;
 use futures_util::StreamExt;
 use tokio::time::timeout;
 
@@ -45,6 +47,17 @@ impl Recognizer for TestAi {
     }
 }
 
+/// Ben has not turned on the AI.
+struct WithAi;
+
+#[async_trait]
+impl UserSettingsSource for WithAi {
+    async fn user_settings(&self, account: &str) -> Result<Settings, BoxError> {
+        let on = json!({ "ai": !account.starts_with("ben") });
+        Ok(Settings::default().with(&accept(&[&AI], on.as_object().unwrap()).unwrap()))
+    }
+}
+
 struct Test {
     router: Router,
     endpoints: Vec<(Method, String)>,
@@ -64,9 +77,16 @@ impl Test {
         let key = StorageKey::derive(&Secret::new("fedcba9876543210".repeat(2)).unwrap());
         let data = ControllerDataDirectory::new(directory.path());
         let storage = GroceryStorage::open(&data, &[key]).unwrap();
-        let module = GroceryModule::new(storage, Switch(is_on.clone()), ai.clone());
+        let users = users_of(&cluster);
+        let module = GroceryModule::new(
+            storage,
+            Switch(is_on.clone()),
+            ai.clone(),
+            users.clone(),
+            WithAi,
+        );
         let module = registry.start(module, pending()).await.unwrap();
-        let (users, health) = (users_of(&cluster), registry.health());
+        let health = registry.health();
         let modules = registry.modules();
         let api = Api::new(
             &cluster,
@@ -94,9 +114,7 @@ impl Test {
 
     fn grocery_endpoints(&self) -> Vec<(Method, String)> {
         let own = self.endpoints.iter().filter(|(_, path)| {
-            path.starts_with("/v1/grocery/")
-                && !path.ends_with("/health")
-                && !path.ends_with("/settings")
+            path.starts_with("/v1/grocery/") && !path.starts_with("/v1/grocery/admin/")
         });
         own.cloned().collect()
     }
@@ -212,7 +230,7 @@ fn not_found() -> (u16, Value) {
 }
 
 #[tokio::test]
-async fn module_9_users_can_use_the_lists_but_not_the_settings() {
+async fn module_5_module_9_users_can_use_everything_that_is_not_for_administrators() {
     let test = Test::new().await;
     let mut offered = Vec::new();
     for (method, path) in &test.endpoints {
@@ -230,6 +248,7 @@ async fn module_9_users_can_use_the_lists_but_not_the_settings() {
     assert!(expected.len() >= 20);
     let session = "/v1/session".to_string();
     expected.extend([(Method::GET, session.clone()), (Method::DELETE, session)]);
+    expected.push((Method::GET, "/v1/settings".to_string()));
     let sorted = |mut endpoints: Vec<(Method, String)>| {
         endpoints.sort_by_key(|(method, path)| (path.clone(), method.to_string()));
         endpoints
@@ -628,6 +647,22 @@ async fn list_3_changes_are_sent_to_those_who_see_the_list() {
 }
 
 #[tokio::test]
+async fn list_4_only_administrators_change_the_owner() {
+    let test = Test::new().await;
+    let list = test.add_list(ANNA, "Food", true).await;
+    let path = format!("admin/lists/{list}/owner");
+    let owner = json!({ "owner": "ben@example.org" });
+    let (status, _) = test.json(BEN, Method::PUT, &path, owner.clone()).await;
+    assert_eq!(status, 403);
+    let expected = error(
+        409,
+        "grocery.owner_exists",
+        "The owner of this list still exists, or was deleted less than an hour ago.",
+    );
+    assert_eq!(test.json(TOKEN, Method::PUT, &path, owner).await, expected);
+}
+
+#[tokio::test]
 async fn a_client_that_gets_no_changes_stays_connected() {
     let test = Test::new().await;
     let mut changes = test.changes(ANNA).await;
@@ -657,6 +692,16 @@ async fn module_9_changes_end_with_the_session() {
     test.add_list(ANNA, "Food", true).await;
     assert_eq!(changes.next_change().await, None);
     assert!(others.next_change().await.is_some());
+}
+
+#[tokio::test]
+async fn module_9_changes_end_if_the_token_belongs_to_another_user() {
+    let test = Test::new().await;
+    const DORA: &str = "user-dora-who-is-replaced";
+    let mut changes = test.changes(DORA).await;
+    REPLACED.lock().unwrap().push(DORA.as_bytes().to_vec());
+    test.add_list(ANNA, "Food", true).await;
+    assert_eq!(changes.next_change().await, None);
 }
 
 /// What clients of the old API can rely on. The file has the old description, only with the new paths.
@@ -761,6 +806,8 @@ fn compare(old: &Value, new: &Value, components: &Value, side: Side, place: &str
             .keys()
             .cloned()
             .collect();
+        // New, only sent if it is true (LIST-4).
+        names.retain(|name| name != "ownerDeleted");
         if place.contains("suggestions") {
             // New, because the photo belongs to a suggestion (GROCERY-3).
             names.retain(|name| name != "photoId");
@@ -803,6 +850,17 @@ async fn grocery_7_the_items_of_a_photo_can_be_found() {
     );
     *test.ai.0.lock().unwrap() = None;
     assert_eq!(test.get(ANNA, "features").await, (200, features(true)));
+    // Each user turns it on for themselves, and the admin token can not.
+    for token in [BEN, TOKEN] {
+        let expected = json!({ "discoverItems": false, "aiConfigured": true });
+        assert_eq!(test.get(token, "features").await, (200, expected));
+        let photo = json_of(test.send(token, Method::POST, "files", PHOTO).await)
+            .await
+            .1;
+        let path = format!("files/{}/discover/items", photo["id"]);
+        let answer = test.json(token, Method::POST, &path, Value::Null).await;
+        assert_eq!(code(answer), (409, json!("grocery.ai_off_for_user")));
+    }
     let salt = json!({ "name": "Salz" });
     let items = json!({ "items": [{ "name": "Mehl", "amount": 250.5, "unit": "g" }, salt] });
     assert_eq!(discover(ANNA).await, (200, items));

@@ -1,6 +1,7 @@
 //! Stores the settings of all modules on all nodes (MODULE-6, SETTINGS-1).
 
 mod store;
+mod users;
 
 use std::io;
 
@@ -11,6 +12,7 @@ use blcks_settings::{SettingChanges, Settings};
 
 use self::store::SettingsStore;
 pub(crate) use self::store::{MAX_ATTEMPTS, RETRY_DELAY};
+pub use self::users::{UserSettingsCleaner, UserSettingsStore};
 
 /// Everything that is replicated for modules. The API must not show these keys, because the values can be
 /// secret.

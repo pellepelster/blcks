@@ -3,9 +3,15 @@ import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
-import { ModuleSettings, Setting, SettingValue, SettingValues } from './module-settings';
+import {
+  ModuleSettings,
+  Setting,
+  SettingValue,
+  SettingValues,
+  UserSettings,
+} from './module-settings';
 
-/** The settings of a module. The form only depends on what the module describes. */
+/** The admin settings of a module, or the ones that the user has for it. The form only depends on what the module describes. */
 @Component({
   selector: 'blcks-settings-form',
   templateUrl: './settings-form.html',
@@ -15,7 +21,12 @@ export class SettingsForm implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly module = input.required<ModuleSettings>();
+  readonly module = input.required<ModuleSettings | UserSettings>();
+  /** Turns the whole module on or off. A user can not do this. */
+  protected readonly offSwitch = computed(() => {
+    const module = this.module();
+    return 'enabled' in module ? module.enabled : null;
+  });
 
   /** Undefined until they are loaded. */
   protected readonly stored = signal<SettingValues | undefined>(undefined);
@@ -26,13 +37,13 @@ export class SettingsForm implements OnInit {
   protected readonly problems = signal<string[]>([]);
   /** Undefined until this is known. Also true for a module that can not be turned off (MODULE-8). */
   readonly enabled = computed(() => {
-    const { enabled } = this.module();
+    const enabled = this.offSwitch();
     const stored = this.stored();
     return stored && (!enabled || stored.values[enabled.name] === true);
   });
   /** Only the switch while the module is off, until the user turns it on to fill in the others. */
   protected readonly shown = computed(() => {
-    const { enabled, settings } = this.module();
+    const [enabled, { settings }] = [this.offSwitch(), this.module()];
     if (!enabled) {
       return settings;
     }
@@ -42,7 +53,10 @@ export class SettingsForm implements OnInit {
   });
   protected readonly changed = computed(() => Object.keys(this.changes()).length > 0);
 
-  private readonly url = computed(() => `/v1/${this.module().path}/settings`);
+  private readonly url = computed(() => {
+    const module = this.module();
+    return `/v1/${module.path}/${'enabled' in module ? 'admin/' : ''}settings`;
+  });
 
   ngOnInit(): void {
     this.load();
@@ -95,7 +109,7 @@ export class SettingsForm implements OnInit {
     const same = this.isSecret(setting)
       ? value === ''
       : value === this.stored()?.values[setting.name];
-    if (setting === this.module().enabled && same && value === false) {
+    if (setting === this.offSwitch() && same && value === false) {
       // The others are not shown anymore, so they must not be saved.
       this.changes.set({});
       return;
@@ -143,7 +157,12 @@ function problems(error: HttpErrorResponse): string[] {
   switch (error.status) {
     case 422:
       return String(error.error).split('\n');
+    case 403:
+      return [String(error.error)];
     case 409:
+      if (String(error.error).endsWith('is turned off')) {
+        return ['An administrator turned this off.'];
+      }
       return ['Nothing was changed, because others changed these settings. Try again.'];
     case 503:
       return ['Nothing was changed, because the cluster has no reachable leader.'];

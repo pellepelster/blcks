@@ -37,7 +37,9 @@ def assert_described(method: str, path: str, status: int, content: str) -> None:
     """All statuses and all JSON contents have to be the described ones."""
     if not path.startswith("/v1/"):
         return
-    found = [item for template, item in OPENAPI["paths"].items() if _fits(template, path)]
+    templates = [template for template in OPENAPI["paths"] if _fits(template, path)]
+    # Others can have a parameter where this one has a name.
+    found = [OPENAPI["paths"][min(templates, key=lambda template: template.count("{"))]] if templates else []
     where = f"{method} {path}: {status} {content}"
     if not found:
         # The dummy user only exists in debug builds, everything else does not exist at all.

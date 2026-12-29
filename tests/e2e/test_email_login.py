@@ -1,8 +1,13 @@
 """Logs in to the web app in a browser, with the code of an email that a real mail server received."""
 
+import re
+import urllib.error
+import urllib.request
+
 from playwright.sync_api import Browser, Page, expect
 
 from cluster import ADMIN_TOKEN, eventually, run
+from openapi import OPENAPI, assert_described
 from web_app import ADMIN, Setup, expect_logged_in
 
 
@@ -36,7 +41,7 @@ def test_logs_in_with_the_code_of_an_email(setup: Setup, browser: Browser) -> No
     expect_logged_in(page)
     # To the description of the API, and back.
     page.get_by_role("link", name="API", exact=True).click()
-    expect(page.get_by_text("/v1/cluster/status", exact=True)).to_be_visible()
+    expect(page.get_by_text("/v1/cluster/admin/status", exact=True)).to_be_visible()
     page.get_by_role("link", name="solidblocks").click()
     expect_logged_in(page)
     page.goto("/console")
@@ -141,3 +146,34 @@ def test_sends_nothing_to_a_server_with_an_untrusted_certificate(
 
     eventually(is_degraded)
     assert setup.mails() == []
+
+
+def test_everything_but_the_login_needs_a_token(setup: Setup) -> None:
+    # With everything that a node can have.
+    setup.start(grocery=True)
+
+    def status(method: str, path: str, headers: dict[str, str]) -> int:
+        request = urllib.request.Request(setup.url + path, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(request) as response:
+                status, content = response.status, response.read()
+        except urllib.error.HTTPError as error:
+            status, content = error.code, error.read()
+        assert_described(method, path, status, content.decode())
+        return status
+
+    without_token = set()
+    for template, methods in OPENAPI["paths"].items():
+        path = re.sub(r"\{\w+\}", "1", template)
+        for method in map(str.upper, methods):
+            wrong = {"Authorization": "Bearer wrong"}
+            if {status(method, path, headers) for headers in ({}, wrong)} != {401}:
+                without_token.add(f"{method} {template}")
+    # Only what is needed to log in.
+    assert without_token == {
+        "GET /v1/logins",
+        "POST /v1/login/admin-token/begin",
+        "POST /v1/login/admin-token/complete",
+        "POST /v1/login/email/begin",
+        "POST /v1/login/email/complete",
+    }

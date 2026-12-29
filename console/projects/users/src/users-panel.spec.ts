@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { UsersPanel } from './users-panel';
 
 describe('UsersPanel', () => {
-  const url = '/v1/users/accounts';
+  const url = '/v1/users/admin/accounts';
   const user = (id: string, email: string, name: string | null = null) => ({
     id,
     email,

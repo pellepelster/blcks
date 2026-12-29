@@ -9,7 +9,8 @@ use std::task::Poll;
 use std::time::Duration;
 
 use blcks_module::{
-    BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, is_enabled, module_key,
+    BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, check_descriptions, is_enabled,
+    module_key,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -80,9 +81,7 @@ impl Registry {
 
     fn check<M: Module>(&self, new: &M) -> Result<(), BoxError> {
         let wrong = |error| format!("the settings of {} are wrong: {error}", new.name());
-        if let Some(settings) = new.settings() {
-            settings.check().map_err(wrong)?;
-        }
+        check_descriptions(new).map_err(wrong)?;
         if new.enabled_setting().is_some() && new.settings_source().is_none() {
             return Err(format!("{} can not be turned off", new.name()).into());
         }
@@ -314,7 +313,7 @@ mod tests {
             generator.subschema_for::<String>()
         }
 
-        fn settings(&self) -> Option<&'static ModuleSettings> {
+        fn admin_settings(&self) -> Option<&'static ModuleSettings> {
             static SWITCH: Setting =
                 Setting::new("a", "", "", SettingType::Switch { default: true });
             static WRONG: ModuleSettings = ModuleSettings {

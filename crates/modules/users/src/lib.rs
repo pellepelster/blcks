@@ -10,14 +10,13 @@ mod tests;
 use std::io;
 
 use async_trait::async_trait;
-use blcks_authentication::{KnownUser, UserDirectory, parse_address};
+use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
-use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
+use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserSettingsCleaner};
 use blcks_raft::WriteError;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
@@ -86,12 +85,14 @@ struct Details {
 
 pub struct UsersModule {
     accounts: ModuleEntriesStore,
+    settings: UserSettingsCleaner,
 }
 
 impl UsersModule {
     pub fn new(cluster: &RaftClusterModule) -> Self {
         Self {
             accounts: cluster.entries_of(TYPE, ModuleId::DEFAULT, ACCOUNTS),
+            settings: cluster.user_settings_cleaner(),
         }
     }
 
@@ -107,7 +108,7 @@ impl UsersModule {
         if name.chars().count() > MAX_NAME_LENGTH || name.chars().any(char::is_control) {
             return Err(AddError::InvalidName);
         }
-        let id = id_of(&email);
+        let id = account_id(&email);
         let entries = self.accounts.list().await.map_err(AddError::NotRead)?;
         if entries.contains_key(&id) {
             return Err(AddError::Exists);
@@ -124,16 +125,25 @@ impl UsersModule {
         };
         let value = serde_json::to_string(&stored).expect("it only has texts");
         match self.accounts.add(&id, value).await {
-            Ok(()) => Ok(stored.with_id(id)),
+            Ok(()) => {
+                // Possibly some are left of a deleted user with the same address, e.g. because the node that
+                // deleted them did not know all settings yet.
+                if let Err(error) = self.settings.delete(&id).await {
+                    eprintln!("could not delete old settings of a new user: {error}");
+                }
+                Ok(stored.with_id(id))
+            }
             // Others were faster, or this node lags behind.
             Err(WriteError::Changed) => Err(AddError::Exists),
             Err(error) => Err(AddError::NotSaved(error)),
         }
     }
 
-    /// Also succeeds if there is no such user.
+    /// Also deletes the own settings of the user. Succeeds if there is no such user, so it can be tried again.
     pub async fn delete(&self, id: &str) -> Result<(), WriteError> {
-        self.accounts.delete(id).await
+        // First, so that the user can not change them anymore.
+        self.accounts.delete(id).await?;
+        self.settings.delete(id).await
     }
 
     /// Ends all sessions of a user on all nodes. Returns whether there is such a user.
@@ -175,14 +185,6 @@ impl StoredUser {
     }
 }
 
-/// Made from the address, so that the same address can never be added twice, also not on different nodes
-/// at the same time. Starts with a letter (NAMING-1).
-fn id_of(email: &str) -> String {
-    let hash = Sha256::digest(email);
-    let hex = hash.iter().take(16).map(|byte| format!("{byte:02x}"));
-    format!("u{}", hex.collect::<String>())
-}
-
 /// Different each time.
 fn new_sessions() -> String {
     Uuid::new_v4().simple().to_string()
@@ -198,7 +200,7 @@ fn now() -> String {
 #[async_trait]
 impl UserDirectory for UsersModule {
     async fn find(&self, address: &str) -> Result<Option<KnownUser>, BoxError> {
-        let id = id_of(address);
+        let id = account_id(address);
         let stored = self.accounts.get(&id).await?;
         // The health tells if it is damaged.
         let stored = stored.and_then(|stored| serde_json::from_str::<StoredUser>(&stored).ok());

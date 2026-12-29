@@ -16,7 +16,7 @@ use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
 pub use self::entries::ModuleEntriesStore;
-pub use self::settings::{ModuleSettingsStore, SaveError};
+pub use self::settings::{ModuleSettingsStore, SaveError, UserSettingsCleaner, UserSettingsStore};
 
 const TYPE: ModuleType = ModuleType::new("cluster");
 
@@ -27,7 +27,7 @@ pub struct RaftClusterModule {
 }
 
 impl RaftClusterModule {
-    /// The settings of one module of this node.
+    /// The admin settings of one module of this node.
     pub fn settings_of(
         &self,
         module_type: ModuleType,
@@ -36,6 +36,16 @@ impl RaftClusterModule {
     ) -> ModuleSettingsStore {
         let store = KeyValueStore::new(self.node.clone());
         ModuleSettingsStore::new(store, module_type, id, enabled)
+    }
+
+    /// The settings that the users of one module of this node have for themselves.
+    pub fn user_settings_of(&self, module_type: ModuleType, id: ModuleId) -> UserSettingsStore {
+        UserSettingsStore::new(KeyValueStore::new(self.node.clone()), module_type, id)
+    }
+
+    /// Deletes the settings of users of all modules.
+    pub fn user_settings_cleaner(&self) -> UserSettingsCleaner {
+        UserSettingsCleaner::new(KeyValueStore::new(self.node.clone()))
     }
 
     /// A list of one module of this node. Panics if its name is not valid (NAMING-1).

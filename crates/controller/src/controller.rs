@@ -21,12 +21,14 @@ use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_node_data::NodeDataModule;
 use blcks_module_openrouter::OpenRouterModule;
+use blcks_module_session_authority::{SessionAuthority, SessionAuthorityModule};
 use blcks_module_users::UsersModule;
 use blcks_object_data::RotationReport;
 use blcks_raft::{Member, Node, PreSharedKey};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
+use crate::ended_sessions::ReplicatedEndedSessions;
 use crate::rotation;
 use crate::settings::{ClusterOptions, NoCluster};
 
@@ -37,6 +39,8 @@ pub(crate) struct ControllerOptions {
     /// Address of the HTTP API, and the token that gives access to it
     pub(crate) api: Option<(SocketAddr, Secret)>,
     pub(crate) ui: bool,
+    /// Signs the sessions of all logins.
+    pub(crate) sessions: SessionAuthority,
     /// Only used with an API.
     pub(crate) email_login: Option<EmailAuthenticationModule>,
     /// Whether this node has the grocery lists, which are not replicated.
@@ -83,6 +87,7 @@ impl Controller {
             cluster,
             api,
             ui,
+            sessions,
             email_login,
             grocery,
             openrouter_url,
@@ -98,6 +103,9 @@ impl Controller {
         } = cluster;
         let storage_key = StorageKey::derive(&secret);
         let key = PreSharedKey::derive(&secret);
+        // Everybody knows its credentials, so it must never be part of a release.
+        let dummy_login = (cfg!(debug_assertions) && dummy_user)
+            .then(|| DummyUserAuthenticationModule::new(sessions.clone()));
         // Only the keys are needed from now on.
         drop(secret);
 
@@ -159,7 +167,9 @@ impl Controller {
         if let Some(storage) = grocery {
             let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
             let settings = cluster.settings_of(module_type, ModuleId::DEFAULT, Some(enabled));
-            let grocery = GroceryModule::new(storage, settings, openrouter);
+            let user_settings = cluster.user_settings_of(module_type, ModuleId::DEFAULT);
+            let grocery =
+                GroceryModule::new(storage, settings, openrouter, users.clone(), user_settings);
             grocery_lists = Some(registry.start(grocery, self.stopped()).await?);
         }
         // After the users, who can log in.
@@ -167,16 +177,19 @@ impl Controller {
         let mut api_listener = None;
         if let Some((listener, admin_token)) = api {
             api_listener = Some(listener);
+            let sessions = SessionAuthorityModule::new(sessions);
+            registry.start(sessions, self.stopped()).await?;
             let login = AdminTokenAuthenticationModule::new(admin_token);
             logins.push(registry.start(login, self.stopped()).await?);
             if let Some(login) = email_login {
-                let login = login.with_users(users.clone());
+                let ended = ReplicatedEndedSessions::new(&cluster, EmailAuthenticationModule::TYPE);
+                let login = login
+                    .with_users(users.clone())
+                    .with_ended_sessions(Arc::new(ended));
                 logins.push(registry.start(login, self.stopped()).await?);
             }
-            // Everybody knows its credentials, so it must never be part of a release.
-            if cfg!(debug_assertions) && dummy_user {
+            if let Some(login) = dummy_login {
                 println!("this is a debug build, which accepts the credentials of the dummy user");
-                let login = DummyUserAuthenticationModule::new();
                 logins.push(registry.start(login, self.stopped()).await?);
             }
         }
@@ -284,6 +297,7 @@ mod tests {
             },
             api: None,
             ui: false,
+            sessions: SessionAuthority::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap()),
             email_login: None,
             grocery: false,
             openrouter_url: None,
@@ -342,6 +356,7 @@ mod tests {
             "grocery",
             "node-data",
             "openrouter",
+            "session-authority",
             "users",
         ];
         if cfg!(debug_assertions) {
@@ -359,7 +374,9 @@ mod tests {
             password: None,
             from: "blcks@example.org".to_string(),
         };
-        EmailAuthenticationModule::new(&["admin@example.org".to_string()], smtp).unwrap()
+        let sessions =
+            SessionAuthority::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap());
+        EmailAuthenticationModule::new(&["admin@example.org".to_string()], smtp, sessions).unwrap()
     }
 
     /// `mise run openapi` writes the file again.

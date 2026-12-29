@@ -22,7 +22,8 @@ pub use self::health::{Health, HealthStatus};
 pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_path};
 pub use self::progress::{Progress, Step, Stopped};
 pub use self::settings::{
-    EnabledSetting, ModuleSettings, SettingsSource, all_settings, is_enabled,
+    EnabledSetting, ModuleSettings, SettingsSource, UserSettingsSource, all_admin_settings,
+    check_descriptions, is_enabled,
 };
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
@@ -69,9 +70,15 @@ pub trait Module: Send + Sync + 'static {
     /// Describes the details of `health` for the API, which is `()` for a module without any.
     fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema;
 
-    /// What an administrator can change while the node runs (MODULE-6). Always the same. By default,
-    /// there is nothing to change.
-    fn settings(&self) -> Option<&'static ModuleSettings> {
+    /// What an administrator can change while the node runs, for everybody (MODULE-6). Always the same. By
+    /// default, there is nothing to change.
+    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
+        None
+    }
+
+    /// What each user can change for themselves while the node runs (SETTINGS-2). Always the same, and never secret. By
+    /// default, there is nothing to change.
+    fn user_settings(&self) -> Option<&'static ModuleSettings> {
         None
     }
 

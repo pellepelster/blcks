@@ -120,13 +120,13 @@ class Setup:
 
     def health(self) -> dict:
         """The health of the login by email."""
-        path = "/v1/login/email/health"
+        path = "/v1/login/email/admin/health"
         health = self.get(self.url + path, Authorization=f"Bearer {ADMIN_TOKEN}")
         assert_described("GET", path, 200, json.dumps(health))
         return health
 
     def change_settings(self, module: str, values: dict[str, bool | str]) -> tuple[int, str]:
-        path = f"/v1/{module}/settings"
+        path = f"/v1/{module}/admin/settings"
         headers = {"Authorization": f"Bearer {ADMIN_TOKEN}", "Content-Type": "application/json"}
         content = json.dumps({"values": values}).encode()
         request = urllib.request.Request(self.url + path, content, headers, method="PUT")

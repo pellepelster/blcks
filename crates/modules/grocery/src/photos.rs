@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::images::{self, JPEG};
 use crate::store::StoredPhoto;
+use crate::texts::{self, Text};
 use crate::{GroceryError, GroceryModule};
 
 /// Contains the photos, next to the database.
@@ -48,6 +49,8 @@ pub(crate) struct Photos {
     pub(crate) objects: FilesystemObjectStorage,
     directory: DataDirectory,
     pub(crate) min_free_space: u64,
+    /// Photos that are being uploaded, and do not take up all of their space yet.
+    pub(crate) uploads: Arc<()>,
     /// Images are large in memory, so only some of them are read at the same time.
     readers: Arc<Semaphore>,
     pub(crate) waiting: Arc<Semaphore>,
@@ -69,6 +72,7 @@ impl Photos {
             objects: FilesystemObjectStorage::open_with(&path, keys)?,
             directory: DataDirectory::open(&path)?,
             min_free_space: MIN_FREE_SPACE,
+            uploads: Arc::default(),
             readers: Arc::new(Semaphore::new(processors)),
             waiting: Arc::new(Semaphore::new(MAX_WAITING)),
         })
@@ -80,9 +84,12 @@ impl Photos {
         &self,
         content: impl AsyncRead + Send,
     ) -> Result<StoredPhoto, GroceryError> {
-        if self.directory.free_space().map_err(GroceryError::Failed)? < self.min_free_space {
-            return Err(GroceryError::NoRoom);
-        }
+        let upload = self.uploads.clone();
+        // Without the one of `self`.
+        let uploads = Arc::strong_count(&upload) as u64 - 1;
+        // For a moment, there is also the photo without the data of the camera.
+        let needed = uploads * 2 * MAX_PHOTO_SIZE;
+        self.check_space(self.min_free_space.saturating_add(needed), &texts::NO_ROOM)?;
         let object = Uuid::new_v4().to_string();
         let content = content.take(MAX_PHOTO_SIZE + 1);
         let stored = self
@@ -92,17 +99,17 @@ impl Photos {
         let size = match stored {
             Ok(stored) => stored.size,
             Err(error) if error.kind() == ErrorKind::StorageFull => {
-                return Err(GroceryError::NoRoom);
+                return Err(GroceryError::NoRoom(&texts::NO_ROOM));
             }
             Err(error) => return Err(GroceryError::Failed(error)),
         };
-        let content_type = if size > MAX_PHOTO_SIZE {
+        let checked = if size > MAX_PHOTO_SIZE {
             Err(GroceryError::TooLarge)
         } else {
             self.check(&object).await
         };
-        match content_type {
-            Ok(content_type) => Ok(StoredPhoto {
+        match checked {
+            Ok((content_type, size)) => Ok(StoredPhoto {
                 object,
                 content_type: content_type.to_string(),
                 size: size as i64,
@@ -114,15 +121,42 @@ impl Photos {
         }
     }
 
-    async fn check(&self, object: &str) -> Result<&'static str, GroceryError> {
+    /// Fails with the text if less than this is free on the disk.
+    pub(crate) fn check_space(&self, min: u64, text: &'static Text) -> Result<(), GroceryError> {
+        let free = self.directory.free_space().map_err(GroceryError::Failed)?;
+        if free < min {
+            return Err(GroceryError::NoRoom(text));
+        }
+        Ok(())
+    }
+
+    /// Returns the type and the size of a photo, and removes what the camera added, e.g. where it was made.
+    /// Others see the photo, and it can be sent to the AI.
+    async fn check(&self, object: &str) -> Result<(&'static str, u64), GroceryError> {
         let reader = self.reader().await;
         let content = self.read(object).await?.ok_or(GroceryError::NotFound)?;
         let check = run_blocking(move || {
             let _reader = reader;
-            Ok(images::check(&content))
+            let checked = images::check(&content);
+            Ok(checked.map(|(content_type, kept)| {
+                let is_same = kept == content;
+                (content_type, kept, is_same)
+            }))
         });
-        let content_type = check.await.map_err(GroceryError::Failed)?;
-        content_type.map_err(|error| GroceryError::Invalid(vec![error]))
+        let checked = check.await.map_err(GroceryError::Failed)?;
+        let (content_type, kept, is_same) =
+            checked.map_err(|error| GroceryError::Invalid(vec![error]))?;
+        if !is_same {
+            let key = key(object, CONTENT);
+            let replaced = self.objects.put_object(&key, kept.as_slice());
+            replaced.await.map_err(GroceryError::Failed)?;
+        }
+        Ok((content_type, kept.len() as u64))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn free_space(&self) -> u64 {
+        self.directory.free_space().unwrap()
     }
 
     async fn reader(&self) -> OwnedSemaphorePermit {

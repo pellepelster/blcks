@@ -15,6 +15,10 @@ pub(crate) const MAX_ITEM_NAME: usize = 128;
 pub(crate) const MAX_CATEGORY_NAME: usize = 32;
 pub(crate) const MAX_UNIT: usize = 16;
 pub(crate) const MAX_CATEGORIES: usize = 30;
+/// That a user has themselves.
+pub(crate) const MAX_LISTS: i64 = 100;
+/// To buy on a list. The history has no limit, because old lists would stop working.
+pub(crate) const MAX_ITEMS: i64 = 1000;
 /// In thousandths.
 pub(crate) const MAX_AMOUNT: i64 = 9_999_999_999;
 /// Some emojis consist of many characters, e.g. a family.
@@ -31,6 +35,15 @@ pub struct ListValues {
     /// One emoji, missing or empty for none.
     #[serde(default)]
     pub icon: Option<String>,
+}
+
+/// Who gets the list of a deleted user (LIST-4).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "GroceryOwnerRequest")]
+pub struct ListOwner {
+    /// The email address of a user.
+    pub owner: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]

@@ -185,9 +185,57 @@ impl Peers {
 
 #[cfg(test)]
 mod tests {
+    use blcks_encryption::Secret;
+    use tokio::net::{TcpListener, TcpStream};
     use tokio::time::timeout;
 
+    use super::super::transport::{PreSharedKey, initiate, respond};
     use super::*;
+
+    #[tokio::test]
+    async fn requests_end_when_the_connection_is_lost() {
+        let key = PreSharedKey::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap());
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (outgoing, incoming) = tokio::join!(TcpStream::connect(address), listener.accept());
+        let (ours, theirs) = tokio::join!(
+            initiate(outgoing.unwrap(), &key),
+            respond(incoming.unwrap().0, &key)
+        );
+        let ((reader, writer), (mut other_reader, other_writer)) = (ours.unwrap(), theirs.unwrap());
+        let info = PeerInfo {
+            id: 1,
+            node_id: "a".to_string(),
+            direction: Direction::Outgoing,
+            remote_address: address,
+        };
+        let peers = Peers::default();
+        let serve = peers.serve(info, reader, writer, async |_| {
+            unreachable!("it asks nothing")
+        });
+        let request = async {
+            let peer = peers.get(1).expect("it is connected");
+            let lose = async {
+                // Never answers the request.
+                loop {
+                    let message = other_reader.receive().await.unwrap();
+                    if let Message::Request { .. } = serde_json::from_slice(&message).unwrap() {
+                        break;
+                    }
+                }
+                drop((other_reader, other_writer));
+            };
+            // The peer is still held, as by others that wait for something else.
+            let (answer, ()) = tokio::join!(peer.request(Request::Health), lose);
+            assert!(answer.is_err());
+            assert!(peer.request(Request::Health).await.is_err());
+        };
+        let both = async { tokio::join!(serve, request) };
+        timeout(Duration::from_secs(5), both)
+            .await
+            .expect("the request still waits");
+        assert!(peers.all().is_empty());
+    }
 
     #[tokio::test]
     async fn forgets_cancelled_requests() {

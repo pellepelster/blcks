@@ -3,9 +3,10 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::task::{Context, Waker};
 use std::time::Duration;
 
+use blcks_authentication::KnownUser;
 use blcks_encryption::Secret;
 use blcks_module_openrouter::Question;
-use blcks_settings::Settings;
+use blcks_settings::{Settings, accept};
 use image::ImageFormat;
 use serde_json::json;
 use tempfile::TempDir;
@@ -13,10 +14,11 @@ use tokio::io::AsyncReadExt;
 use tokio::time::timeout;
 
 use super::*;
-use crate::images::tests::image;
+use crate::images::tests::{has_secret, image, with_camera_data};
 use crate::texts::{
-    CATEGORY_EXISTS, INVALID_CATEGORY_ORDER, LIST_EXISTS, NOT_A_PHOTO, TOO_MANY_CATEGORIES,
-    UNKNOWN_CATEGORY, UNKNOWN_LIST, UNSUPPORTED_TYPE,
+    AI_OFF_FOR_USER, CATEGORY_EXISTS, INVALID_CATEGORY_ORDER, LIST_EXISTS, NO_ROOM,
+    NO_ROOM_ON_LISTS, NOT_A_PHOTO, OWNER_EXISTS, OWNER_HAS_LIST, TOO_MANY_CATEGORIES,
+    TOO_MANY_ITEMS, TOO_MANY_LISTS, UNKNOWN_CATEGORY, UNKNOWN_LIST, UNKNOWN_USER, UNSUPPORTED_TYPE,
 };
 
 const ANNA: &str = "anna@example.org";
@@ -32,6 +34,42 @@ struct NoSettings;
 impl SettingsSource for NoSettings {
     async fn settings(&self) -> Result<Option<Settings>, BoxError> {
         Ok(Some(Settings::default()))
+    }
+}
+
+/// Only Anna and Ben have turned on the AI.
+struct WithAi;
+
+#[async_trait]
+impl UserSettingsSource for WithAi {
+    async fn user_settings(&self, account: &str) -> Result<Settings, BoxError> {
+        if account == "damaged" {
+            return Err("not readable".into());
+        }
+        let is_on = [ANNA, BEN].contains(&account);
+        let on = json!({ "ai": is_on });
+        Ok(Settings::default().with(&accept(&[&AI], on.as_object().unwrap()).unwrap()))
+    }
+}
+
+/// The addresses of the users, or an error. All others are administrators.
+struct TestUsers(Mutex<Option<Vec<&'static str>>>);
+
+impl Default for TestUsers {
+    fn default() -> Self {
+        Self(Mutex::new(Some(vec![ANNA, BEN])))
+    }
+}
+
+#[async_trait]
+impl UserDirectory for TestUsers {
+    async fn find(&self, address: &str) -> Result<Option<KnownUser>, BoxError> {
+        let users = self.0.lock().unwrap();
+        let is_user = users.as_ref().ok_or("not readable")?.contains(&address);
+        Ok(is_user.then(|| KnownUser {
+            id: address.to_string(),
+            sessions: String::new(),
+        }))
     }
 }
 
@@ -87,11 +125,21 @@ fn open(directory: &TempDir) -> Arc<GroceryModule> {
 }
 
 fn open_at(storage: GroceryStorage, last: Arc<AtomicI64>) -> Arc<GroceryModule> {
+    open_with(storage, last, Arc::default())
+}
+
+fn open_with(
+    storage: GroceryStorage,
+    last: Arc<AtomicI64>,
+    users: Arc<TestUsers>,
+) -> Arc<GroceryModule> {
     let clock = Box::new(move || last.fetch_add(1000, Ordering::Relaxed));
     Arc::new(GroceryModule::with_clock(
         storage,
         NoSettings,
         Arc::new(TestAi::default()),
+        users,
+        WithAi,
         clock,
     ))
 }
@@ -103,6 +151,7 @@ async fn start(module: &GroceryModule) {
 
 struct Test {
     module: Arc<GroceryModule>,
+    users: Arc<TestUsers>,
     now: Arc<AtomicI64>,
     _directory: TempDir,
 }
@@ -112,8 +161,10 @@ impl Test {
         let directory = TempDir::new().unwrap();
         let storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
         let now = Arc::new(AtomicI64::new(1_793_260_800_000));
+        let users = Arc::new(TestUsers::default());
         Self {
-            module: open_at(storage, now.clone()),
+            module: open_with(storage, now.clone(), users.clone()),
+            users,
             now,
             _directory: directory,
         }
@@ -768,6 +819,43 @@ async fn grocery_5_each_list_has_its_own_categories() {
 }
 
 #[tokio::test]
+async fn a_user_has_a_limited_number_of_lists() {
+    let test = Test::new();
+    test.add_list(BEN, "Party", true).await;
+    let mut lists = Vec::new();
+    for number in 0..values::MAX_LISTS {
+        lists.push(test.add_list(ANNA, &number.to_string(), false).await);
+    }
+    let add = || {
+        let values = list_values("Last", false);
+        test.module.add_list(ANNA, values, Language::English)
+    };
+    assert_eq!(invalid(add().await), [&TOO_MANY_LISTS]);
+    test.add_list(BEN, "Food", false).await;
+    test.module.delete_list(ANNA, lists[0]).await.unwrap();
+    add().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_list_has_a_limited_number_of_items_to_buy() {
+    let test = Test::new();
+    let list = test.add_list(ANNA, "Food", false).await;
+    let other = test.add_list(ANNA, "Other", false).await;
+    let mut items = Vec::new();
+    for number in 0..values::MAX_ITEMS {
+        items.push(test.add(ANNA, list, &number.to_string()).await);
+    }
+    let add = || test.module.add_item(ANNA, new_item(list, "Last"));
+    assert_eq!(invalid(add().await), [&TOO_MANY_ITEMS]);
+    test.add(ANNA, other, "Last").await;
+    test.buy(ANNA, items[0]).await;
+    add().await.unwrap();
+    assert_eq!(invalid(add().await), [&TOO_MANY_ITEMS]);
+    test.module.delete_item(ANNA, items[1]).await.unwrap();
+    add().await.unwrap();
+}
+
+#[tokio::test]
 async fn a_list_has_a_limited_number_of_categories() {
     let test = Test::new();
     let list = test.add_list(ANNA, "Food", false).await;
@@ -1019,6 +1107,8 @@ async fn data_2_everything_is_kept_encrypted() {
         storage(&directory, &[second]).unwrap(),
         NoSettings,
         Arc::new(TestAi::default()),
+        Arc::new(TestUsers::default()),
+        WithAi,
     );
     assert_eq!(module.list(ANNA, list.id).await.unwrap(), list);
     start(&module).await;
@@ -1066,10 +1156,8 @@ async fn grocery_4_a_photo_is_checked_and_belongs_to_its_user() {
     }
 
     let max = usize::try_from(MAX_PHOTO_SIZE).unwrap();
-    let mut large = content;
-    let end = large.split_off(large.len() - 2);
     // Behind the image, where nobody looks at it.
-    large.extend(end);
+    let mut large = content;
     large.resize(max, 0);
     module.add_photo(ANNA, large.as_slice()).await.unwrap();
     large.push(0);
@@ -1248,14 +1336,108 @@ async fn accepts_no_photo_if_the_disk_is_almost_full() {
     let directory = TempDir::new().unwrap();
     let mut storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
     storage.photos.min_free_space = u64::MAX;
-    let module = GroceryModule::new(storage, NoSettings, Arc::new(TestAi::default()));
+    let module = GroceryModule::new(
+        storage,
+        NoSettings,
+        Arc::new(TestAi::default()),
+        Arc::new(TestUsers::default()),
+        WithAi,
+    );
     start(&module).await;
     let content = image(8, 8, ImageFormat::Png);
     let error = module
         .add_photo(ANNA, content.as_slice())
         .await
         .unwrap_err();
-    assert!(matches!(error, GroceryError::NoRoom));
+    assert!(matches!(error, GroceryError::NoRoom(text) if text == &NO_ROOM));
+    // The limit of the lists is lower.
+    let list = list_values("Food", false);
+    module
+        .add_list(ANNA, list, Language::English)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn photos_that_are_uploaded_now_count_as_stored() {
+    let directory = TempDir::new().unwrap();
+    let mut storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
+    // Other programs can use some space during the test.
+    let free = storage.photos.free_space();
+    storage.photos.min_free_space = free / 2;
+    let module = GroceryModule::new(
+        storage,
+        NoSettings,
+        Arc::new(TestAi::default()),
+        Arc::new(TestUsers::default()),
+        WithAi,
+    );
+    start(&module).await;
+    let content = image(8, 8, ImageFormat::Png);
+    let photos = &module.storage.photos;
+    let others = vec![photos.uploads.clone(); (free / MAX_PHOTO_SIZE) as usize];
+    let error = module.add_photo(ANNA, content.as_slice()).await;
+    assert!(matches!(error, Err(GroceryError::NoRoom(_))));
+    drop(others);
+    module.add_photo(ANNA, content.as_slice()).await.unwrap();
+}
+
+#[tokio::test]
+async fn adds_nothing_if_the_disk_is_almost_full() {
+    let mut test = Test::new();
+    let list = test.add_list(ANNA, "Food", false).await;
+    let item = test.add(ANNA, list, "Milk").await;
+    Arc::get_mut(&mut test.module).unwrap().min_free_space = u64::MAX;
+    let module = &test.module;
+    let errors = [
+        (module
+            .add_list(ANNA, list_values("Other", false), Language::English)
+            .await)
+            .err(),
+        module.add_item(ANNA, new_item(list, "Bread")).await.err(),
+        (module
+            .add_category(ANNA, list, category_values("Other", None))
+            .await)
+            .err(),
+    ];
+    for error in errors {
+        assert!(matches!(error, Some(GroceryError::NoRoom(text)) if text == &NO_ROOM_ON_LISTS));
+    }
+    // Everything else still works.
+    module.check_item(ANNA, item).await.unwrap();
+    module.delete_list(ANNA, list).await.unwrap();
+}
+
+#[tokio::test]
+async fn grocery_4_others_and_the_ai_do_not_get_the_place_of_a_photo() {
+    let test = Test::new();
+    start(&test.module).await;
+    for format in [
+        ImageFormat::Jpeg,
+        ImageFormat::Png,
+        ImageFormat::WebP,
+        ImageFormat::Gif,
+    ] {
+        let content = with_camera_data(&image(64, 32, format), format);
+        let photo = test
+            .module
+            .add_photo(ANNA, content.as_slice())
+            .await
+            .unwrap();
+        let stored = test.module.stored_photo(ANNA, photo.id).await.unwrap();
+        // What the AI gets.
+        let read = test
+            .module
+            .storage
+            .photos
+            .read(&stored.object)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(has_secret(&content) && !has_secret(&read), "{format:?}");
+        let shown = test.module.own_photo(ANNA, photo.id, None).await.unwrap();
+        assert!(bytes(shown).await == read);
+    }
 }
 
 #[tokio::test]
@@ -1272,6 +1454,115 @@ async fn makes_only_some_copies_at_the_same_time() {
     copy().await.unwrap();
     let _waiting = photos.waiting.clone().try_acquire_many_owned(8).unwrap();
     copy().await.unwrap();
+}
+
+const DAY: i64 = 24 * 60 * 60 * 1000;
+const ADMIN: &str = "admin@example.org";
+
+#[tokio::test]
+async fn list_4_private_lists_and_photos_are_deleted_after_30_days() {
+    let test = Test::new();
+    let module = &test.module;
+    let users = |users: Option<Vec<&'static str>>| *test.users.0.lock().unwrap() = users;
+    let private = test.add_list(ANNA, "Gifts", false).await;
+    let shared = test.add_list(ANNA, "Food", true).await;
+    let mut photos = Vec::new();
+    for list in [private, shared] {
+        let photo = test.add_photo(ANNA).await;
+        let item = test.add(ANNA, list, "Milk").await;
+        module.set_photo(ANNA, item, Some(photo)).await.unwrap();
+        photos.push(photo);
+    }
+    let of_ben = test.add_list(BEN, "Gifts", false).await;
+    let of_admin = test.add_list(ADMIN, "Gifts", false).await;
+    let exists = async |user, list| module.list(user, list).await.is_ok();
+
+    users(Some(vec![BEN]));
+    module.clean_up().await.unwrap();
+    test.pass(29 * DAY);
+    module.clean_up().await.unwrap();
+    assert!(exists(ANNA, private).await);
+    // Added again, so the time starts again when they are deleted the next time.
+    users(Some(vec![ANNA, BEN]));
+    module.clean_up().await.unwrap();
+    test.pass(2 * DAY);
+    module.clean_up().await.unwrap();
+    users(Some(vec![BEN]));
+    module.clean_up().await.unwrap();
+    test.pass(29 * DAY);
+    module.clean_up().await.unwrap();
+    assert!(exists(ANNA, private).await);
+    test.pass(2 * DAY);
+    // It is not known who still exists.
+    users(None);
+    module.clean_up().await.unwrap();
+    assert!(exists(ANNA, private).await);
+
+    users(Some(vec![BEN]));
+    // After a restart, the node possibly does not know yet that somebody was added again.
+    module.missing.lock().unwrap().clear();
+    module.clean_up().await.unwrap();
+    assert!(exists(ANNA, private).await);
+    module.clean_up().await.unwrap();
+    assert!(!exists(ANNA, private).await && exists(ANNA, shared).await);
+    let photo = async |id| module.own_photo(ANNA, id, None).await.is_ok();
+    assert!(!photo(photos[0]).await && photo(photos[1]).await);
+    // Only of this user.
+    assert!(exists(BEN, of_ben).await && exists(ADMIN, of_admin).await);
+}
+
+#[tokio::test]
+async fn list_4_lists_of_administrators_always_stay() {
+    let test = Test::new();
+    start(&test.module).await;
+    let list = test.add_list(ANNA, "Gifts", false).await;
+    test.module.clean_up().await.unwrap();
+    // Can still log in without being a user, so they are an administrator.
+    *test.users.0.lock().unwrap() = Some(Vec::new());
+    test.module.clean_up().await.unwrap();
+    test.lists(ANNA).await;
+    test.pass(31 * DAY);
+    test.module.clean_up().await.unwrap();
+    test.module.clean_up().await.unwrap();
+    test.module.list(ANNA, list).await.unwrap();
+}
+
+#[tokio::test]
+async fn list_4_a_shared_list_of_a_deleted_user_gets_another_owner() {
+    let test = Test::new();
+    let module = &test.module;
+    start(module).await;
+    let shared = test.add_list(ANNA, "Food", true).await;
+    let private = test.add_list(ANNA, "Gifts", false).await;
+    let set_owner = async |list, owner| module.set_owner(ADMIN, list, owner).await;
+    let is_exists = |result, expected: &Text| matches!(result, Err(GroceryError::Exists(text)) if text == expected);
+    assert!(is_exists(set_owner(shared, BEN).await, &OWNER_EXISTS));
+    *test.users.0.lock().unwrap() = Some(vec![BEN]);
+    module.clean_up().await.unwrap();
+    assert!(module.list(BEN, shared).await.unwrap().owner_deleted);
+    assert!(is_not_found(set_owner(private, BEN).await));
+    assert!(is_not_found(set_owner(99, BEN).await));
+    for unknown in [ANNA, ADMIN, "ben"] {
+        let error = set_owner(shared, unknown).await.unwrap_err();
+        assert!(matches!(error, GroceryError::Unknown(text) if text == &UNKNOWN_USER));
+    }
+    let same_name = test.add_list(BEN, "Food", false).await;
+    assert!(is_exists(set_owner(shared, BEN).await, &OWNER_HAS_LIST));
+    module.delete_list(BEN, same_name).await.unwrap();
+
+    let mut changes = module.changes(BEN);
+    let list = set_owner(shared, " Ben@example.org").await.unwrap();
+    assert!(!list.mine && !list.owner_deleted);
+    assert_changes(&mut changes, &[shared]).await;
+    module
+        .change_list(BEN, shared, list_values("Ours", false))
+        .await
+        .unwrap();
+    assert!(is_not_found(set_owner(shared, BEN).await));
+
+    // Added again since the last time it was checked.
+    let other = test.add_list(ADMIN, "Other", true).await;
+    assert!(is_exists(set_owner(other, BEN).await, &OWNER_EXISTS));
 }
 
 #[test]
@@ -1293,7 +1584,13 @@ async fn grocery_7_the_ai_only_proposes_items() {
     let directory = TempDir::new().unwrap();
     let storage = storage(&directory, &[key("0123456789abcdef")]).unwrap();
     let ai = Arc::new(TestAi::default());
-    let module = GroceryModule::new(storage, NoSettings, ai.clone());
+    let module = GroceryModule::new(
+        storage,
+        NoSettings,
+        ai.clone(),
+        Arc::new(TestUsers::default()),
+        WithAi,
+    );
     start(&module).await;
     let content = image(600, 300, ImageFormat::Png);
     let photo = module.add_photo(ANNA, content.as_slice()).await.unwrap().id;
@@ -1311,22 +1608,31 @@ async fn grocery_7_the_ai_only_proposes_items() {
     module.set_photo(ANNA, item, Some(photo)).await.unwrap();
 
     // Also if the user sees it on a list, somebody else pays with their limit.
-    assert!(is_not_found(module.discover(BEN, photo).await));
+    assert!(is_not_found(module.discover(BEN, Some(BEN), photo).await));
     for (error, code) in [
         (OpenRouterError::Off, "backend.files.ai_off"),
         (OpenRouterError::NoKey, "backend.files.no_api_key"),
     ] {
         *ai.error.lock().unwrap() = Some(error);
-        assert!(!module.can_discover().await);
-        let error = module.discover(ANNA, photo).await.unwrap_err();
+        assert!(!module.has_ai().await);
+        let error = module.discover(ANNA, Some(ANNA), photo).await.unwrap_err();
         assert!(matches!(error, GroceryError::NoAi(text) if text.code == code));
     }
     *ai.error.lock().unwrap() = None;
+    // An administrator has set it up, but the user has not turned it on.
+    for account in [None, Some("carl")] {
+        assert!(!module.wants_ai(account).await.unwrap());
+        let error = module.discover(ANNA, account, photo).await.unwrap_err();
+        assert!(matches!(error, GroceryError::NoAi(text) if text == &AI_OFF_FOR_USER));
+    }
+    let error = module.discover(ANNA, Some("damaged"), photo).await;
+    assert!(matches!(error, Err(GroceryError::Failed(_))));
+    assert!(module.wants_ai(Some(ANNA)).await.unwrap());
     // Nothing was sent, not even when the photo was given to an item.
     assert_eq!(ai.asked.load(Ordering::Relaxed), 0);
 
-    assert!(module.can_discover().await);
-    let found = module.discover(ANNA, photo).await.unwrap();
+    assert!(module.has_ai().await);
+    let found = module.discover(ANNA, Some(ANNA), photo).await.unwrap();
     assert_eq!(found[0].name, "image/png");
     assert_eq!(found[0].amount, Some(content.len() as f64));
     assert_eq!(
@@ -1339,13 +1645,13 @@ async fn grocery_7_the_ai_only_proposes_items() {
         1
     );
     ai.fails.store(true, Ordering::Relaxed);
-    let error = module.discover(ANNA, photo).await.unwrap_err();
+    let error = module.discover(ANNA, Some(ANNA), photo).await.unwrap_err();
     assert!(matches!(error, GroceryError::NotDiscovered(_)));
     ai.fails.store(false, Ordering::Relaxed);
     for _ in 0..28 {
-        module.discover(ANNA, photo).await.unwrap();
+        module.discover(ANNA, Some(ANNA), photo).await.unwrap();
     }
-    let error = module.discover(ANNA, photo).await.unwrap_err();
+    let error = module.discover(ANNA, Some(ANNA), photo).await.unwrap_err();
     assert!(matches!(error, GroceryError::TooManyDiscoveries));
     assert_eq!(ai.asked.load(Ordering::Relaxed), 30);
 }
@@ -1366,6 +1672,8 @@ async fn module_8_deletes_no_photos_while_it_is_off() {
         storage,
         Switch(is_on.clone()),
         Arc::new(TestAi::default()),
+        Arc::new(TestUsers::default()),
+        WithAi,
         clock,
     );
     let module = Arc::new(module);

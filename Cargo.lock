@@ -302,11 +302,13 @@ name = "blcks-authentication"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "blcks-encryption",
  "blcks-module",
  "lettre",
  "schemars",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
  "zeroize",
 ]
@@ -333,6 +335,7 @@ dependencies = [
  "blcks-module-grocery",
  "blcks-module-node-data",
  "blcks-module-openrouter",
+ "blcks-module-session-authority",
  "blcks-module-users",
  "blcks-object-data",
  "blcks-raft",
@@ -470,10 +473,8 @@ dependencies = [
  "blcks-authentication",
  "blcks-encryption",
  "blcks-module",
- "jsonwebtoken",
+ "blcks-module-session-authority",
  "schemars",
- "serde",
- "serde_json",
  "tokio",
 ]
 
@@ -485,6 +486,7 @@ dependencies = [
  "blcks-authentication",
  "blcks-encryption",
  "blcks-module",
+ "blcks-module-session-authority",
  "lettre",
  "schemars",
  "serde",
@@ -519,6 +521,7 @@ name = "blcks-module-grocery"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "blcks-authentication",
  "blcks-core",
  "blcks-database-sqlite",
  "blcks-encryption",
@@ -527,6 +530,7 @@ dependencies = [
  "blcks-module-openrouter",
  "blcks-object-data",
  "blcks-settings",
+ "crc32fast",
  "icu_properties",
  "image",
  "rusqlite",
@@ -575,6 +579,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "blcks-module-session-authority"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64ct",
+ "blcks-authentication",
+ "blcks-encryption",
+ "blcks-module",
+ "ed25519-dalek",
+ "hkdf",
+ "jsonwebtoken",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "blcks-module-users"
 version = "0.1.0"
 dependencies = [
@@ -588,7 +612,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "tempfile",
  "thiserror",
  "time",
@@ -1095,7 +1118,9 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
+ "serde",
  "sha2 0.11.3",
+ "signature",
  "subtle",
  "zeroize",
 ]

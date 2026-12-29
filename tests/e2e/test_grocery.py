@@ -103,7 +103,7 @@ def add_user(setup: Setup, address: str) -> str:
 
     def add() -> dict:
         # There is no leader at first.
-        status, account = admin.request("POST", "/v1/users/accounts", user)
+        status, account = admin.request("POST", "/v1/users/admin/accounts", user)
         assert status == 201, account
         return account
 
@@ -147,10 +147,8 @@ def test_list_2_users_share_a_grocery_list(setup: Setup) -> None:
     assert suggestion["name"] == "Milk"
     ben.grocery("PUT", f"lists/{food}", {"name": "Food", "shared": False}, 403)
 
-    # Sessions end with the node, the lists do not.
+    # Sessions and lists survive a restart.
     setup.restart()
-    assert anna.request("GET", "/v1/grocery/lists")[0] == 401
-    anna, ben = log_in(setup, ANNA), log_in(setup, BEN)
     assert ben.items(food, "?checked=true") == ["Milk"]
 
     seen_by_ben = ben.changes()
@@ -160,7 +158,7 @@ def test_list_2_users_share_a_grocery_list(setup: Setup) -> None:
     ben.grocery("GET", f"items/{milk['id']}", expected=404)
 
     # MODULE-9: nothing is sent anymore to a user who can not log in.
-    assert admin.request("DELETE", f"/v1/users/accounts/{ben_id}")[0] == 204
+    assert admin.request("DELETE", f"/v1/users/admin/accounts/{ben_id}")[0] == 204
     assert list(seen_by_ben) == []
 
     # MODULE-8
@@ -172,7 +170,7 @@ def test_list_2_users_share_a_grocery_list(setup: Setup) -> None:
     assert anna.items(food, "?checked=true") == ["Milk"]
 
     # MODULE-4
-    health = json.dumps(admin.request("GET", "/v1/grocery/health")[1])
+    health = json.dumps(admin.request("GET", "/v1/grocery/admin/health")[1])
     for private in ("Milk", "Food", ANNA):
         assert private not in health
         assert private not in setup.logs()
@@ -241,7 +239,13 @@ def test_grocery_7_photos_stay_and_show_items(setup: Setup) -> None:
         anna.grocery("POST", f"files/{photo}/discover/items", expected=409)
         settings = {"enabled": True, "api-key": "not-a-real-key"}
         assert setup.change_settings("openrouter", settings)[0] == 200
+        # Each user turns it on for themselves.
+        features = {"discoverItems": False, "aiConfigured": True}
+        assert anna.grocery("GET", "features") == features
+        anna.grocery("POST", f"files/{photo}/discover/items", expected=409)
+        anna.grocery("PUT", "settings", {"values": {"ai": True}})
         assert anna.grocery("GET", "features")["discoverItems"]
+        assert ben.grocery("GET", "features") == features
         assert openrouter.photos == []
         found = anna.grocery("POST", f"files/{photo}/discover/items")
         assert found == {"items": [{"name": "Eier", "amount": 3}, {"name": "Salz"}]}

@@ -87,6 +87,9 @@ texts! {
     NO_ROOM = "backend.files.no_room",
         "There is no room for more photos.",
         "Es ist kein Platz für weitere Fotos.";
+    NO_ROOM_ON_LISTS = "grocery.no_room",
+        "There is no room for more.",
+        "Es ist kein Platz mehr.";
     UNSUPPORTED_TYPE = "backend.files.unsupported_type",
         "Only images (JPEG, PNG, GIF, WebP) can be stored.",
         "Gespeichert werden nur Bilder (JPEG, PNG, GIF, WebP).";
@@ -99,6 +102,9 @@ texts! {
     AI_OFF = "backend.files.ai_off",
         "The AI functions are turned off.",
         "Die KI-Funktionen sind ausgeschaltet.";
+    AI_OFF_FOR_USER = "grocery.ai_off_for_user",
+        "Turn on the AI in your settings first.",
+        "Schalte zuerst die KI in deinen Einstellungen ein.";
     NO_API_KEY = "backend.files.no_api_key",
         "There is no API key for OpenRouter in the settings.",
         "In den Einstellungen fehlt der API-Schlüssel für OpenRouter.";
@@ -135,6 +141,12 @@ texts! {
     CATEGORY_EXISTS = "grocery.category_exists",
         "A category with this name already exists.",
         "Eine Kategorie mit diesem Namen gibt es schon.";
+    TOO_MANY_LISTS = "grocery.too_many_lists",
+        "You can have at most 100 lists.",
+        "Du kannst höchstens 100 Listen haben.";
+    TOO_MANY_ITEMS = "grocery.too_many_items",
+        "A list can have at most 1000 items to buy.",
+        "Eine Liste kann höchstens 1000 Artikel zum Einkaufen haben.";
     TOO_MANY_CATEGORIES = "grocery.too_many_categories",
         "A list can have at most 30 categories.",
         "Eine Liste kann höchstens 30 Kategorien haben.";
@@ -144,6 +156,15 @@ texts! {
     LIST_EXISTS = "grocery.list_exists",
         "A list with this name already exists.",
         "Eine Liste mit diesem Namen gibt es schon.";
+    OWNER_EXISTS = "grocery.owner_exists",
+        "The owner of this list still exists, or was deleted less than an hour ago.",
+        "Den Besitzer dieser Liste gibt es noch, oder er wurde vor weniger als einer Stunde gelöscht.";
+    OWNER_HAS_LIST = "grocery.owner_has_list",
+        "This user already has a list with this name.",
+        "Dieser Benutzer hat schon eine Liste mit diesem Namen.";
+    UNKNOWN_USER = "grocery.unknown_user",
+        "There is no user with this email address.",
+        "Es gibt keinen Benutzer mit dieser E-Mail-Adresse.";
     UNKNOWN_LIST = "grocery.unknown_list",
         "There is no such list, or you cannot see it.",
         "Diese Liste gibt es nicht, oder du kannst sie nicht sehen.";
@@ -225,6 +246,8 @@ mod tests {
             (&INVALID_CATEGORY_NAME, values::MAX_CATEGORY_NAME as f64),
             (&INVALID_UNIT, values::MAX_UNIT as f64),
             (&INVALID_AMOUNT, values::MAX_AMOUNT as f64 / 1000.0),
+            (&TOO_MANY_LISTS, values::MAX_LISTS as f64),
+            (&TOO_MANY_ITEMS, values::MAX_ITEMS as f64),
             (&TOO_MANY_CATEGORIES, values::MAX_CATEGORIES as f64),
             (&INVALID_LIMIT, crate::MAX_LIMIT as f64),
             (

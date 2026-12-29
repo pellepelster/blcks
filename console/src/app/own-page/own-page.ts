@@ -1,10 +1,12 @@
 import { Component, inject } from '@angular/core';
+import { OwnSettings } from '@blcks/settings';
 
 import { Account } from '../session/account';
 
 /** All that users see who are no administrators (MODULE-9), and what is shown until the role is known. */
 @Component({
   selector: 'blcks-own-page',
+  imports: [OwnSettings],
   template: `
     <main class="own-page">
       <div class="brand">solidblocks</div>
@@ -13,7 +15,9 @@ import { Account } from '../session/account';
           You are logged in as <strong>{{ account.name() }}</strong
           >.
         </p>
-        <p class="text-muted">There is nothing here for you yet.</p>
+        @if (!account.shared()) {
+          <blcks-own-settings />
+        }
       } @else if (account.failed()) {
         <div class="alert alert-danger" role="alert">This node does not answer.</div>
         <button type="button" class="btn btn-primary" (click)="account.retry()">Try again</button>

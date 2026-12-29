@@ -221,7 +221,7 @@ impl Module for OpenRouterModule {
         generator.subschema_for::<OpenRouterDetails>()
     }
 
-    fn settings(&self) -> Option<&'static ModuleSettings> {
+    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
         Some(&SETTINGS)
     }
 

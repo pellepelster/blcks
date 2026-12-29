@@ -102,7 +102,7 @@ export class Health {
   }
 
   private load(): Observable<Loaded | null> {
-    return this.http.get<HealthResponse>('/v1/health').pipe(
+    return this.http.get<HealthResponse>('/v1/admin/health').pipe(
       catchError((error: HttpErrorResponse) =>
         // An unavailable node is reported as 503, together with the details.
         of(error.status === 503 ? (error.error as HealthResponse | null) : null),

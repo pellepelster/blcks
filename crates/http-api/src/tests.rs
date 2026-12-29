@@ -76,6 +76,17 @@ static SETTINGS: ModuleSettings = ModuleSettings {
     settings: &[&KEY],
 };
 
+static AI: Setting = Setting::new(
+    "ai",
+    "AI",
+    "Use it.",
+    SettingType::Switch { default: false },
+);
+static USER_SETTINGS: ModuleSettings = ModuleSettings {
+    description: "For you.",
+    settings: &[&AI],
+};
+
 /// The health only works as long as the registry exists.
 async fn api_with(
     directory: &TempDir,
@@ -166,8 +177,12 @@ impl Module for TestModule {
         generator.subschema_for::<()>()
     }
 
-    fn settings(&self) -> Option<&'static ModuleSettings> {
+    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
         self.settings.then_some(&SETTINGS)
+    }
+
+    fn user_settings(&self) -> Option<&'static ModuleSettings> {
+        self.settings.then_some(&USER_SETTINGS)
     }
 
     fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
@@ -220,22 +235,37 @@ impl AuthenticationModule for TestModule {
             b"user" => Ok(principal(Role::User)),
             _ => {
                 let name = token.strip_prefix(b"user-").ok_or(LoginError::Rejected)?;
+                if REPLACED
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|replaced| replaced == token)
+                {
+                    return Ok(principal(Role::User));
+                }
                 if ENDED.lock().unwrap().iter().any(|ended| ended == token) {
                     return Err(LoginError::Rejected);
                 }
                 let mut principal = principal(Role::User);
                 principal.name = String::from_utf8_lossy(name).to_string();
+                principal.id = principal.name.clone();
                 Ok(principal)
             }
         }
     }
 
-    async fn end_session(&self, token: &[u8]) {
+    async fn end_session(&self, token: &[u8]) -> Result<(), LoginError> {
+        if token == b"user-not-ended" {
+            return Err(LoginError::Unavailable);
+        }
         ENDED.lock().unwrap().push(token.to_vec());
+        Ok(())
     }
 }
 
 /// Sessions that ended. Only those of tokens like `user-<name>` can.
+/// Tokens that belong to another user now.
+static REPLACED: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::new(Vec::new());
 static ENDED: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
 
 fn principal(role: Role) -> Principal {
@@ -243,6 +273,7 @@ fn principal(role: Role) -> Principal {
         id: "test".to_string(),
         name: "Test".to_string(),
         role,
+        shared: role == Role::Admin,
     }
 }
 
@@ -292,11 +323,16 @@ async fn everything_below_v1_needs_a_token() {
             .collect();
         let router = router(api);
         // No endpoints, or not with this method.
-        for path in ["/v1", "/v1/unknown", "/v1/unknown.js", "/v1/cluster/kv/a/b"] {
+        for path in [
+            "/v1",
+            "/v1/unknown",
+            "/v1/unknown.js",
+            "/v1/cluster/admin/kv/a/b",
+        ] {
             requests.push((Method::GET, path.to_string()));
         }
-        requests.push((Method::HEAD, "/v1/cluster/status".to_string()));
-        requests.push((Method::POST, "/v1/cluster/status".to_string()));
+        requests.push((Method::HEAD, "/v1/cluster/admin/status".to_string()));
+        requests.push((Method::POST, "/v1/cluster/admin/status".to_string()));
 
         // Not part of the protected router, but there is nothing to protect.
         let status = send(&router, &Method::GET, "/v1/", None).await.status();
@@ -331,7 +367,7 @@ async fn everything_below_v1_needs_a_token() {
         let status =
             async |method, path| send(&router, &method, path, Some(&accepted)).await.status();
         assert_eq!(
-            status(Method::GET, "/v1/cluster/status").await,
+            status(Method::GET, "/v1/cluster/admin/status").await,
             StatusCode::OK
         );
         assert_eq!(
@@ -339,7 +375,7 @@ async fn everything_below_v1_needs_a_token() {
             StatusCode::NOT_FOUND
         );
         assert_eq!(
-            status(Method::POST, "/v1/cluster/status").await,
+            status(Method::POST, "/v1/cluster/admin/status").await,
             StatusCode::METHOD_NOT_ALLOWED
         );
     }
@@ -417,26 +453,28 @@ async fn module_5_all_paths_name_their_module() {
     paths.sort();
     paths.dedup();
     let expected = [
-        "/cluster/health",
-        "/cluster/kv/{key}",
-        "/cluster/status",
         // The only ones without a module.
-        "/health",
+        "/admin/health",
+        "/admin/settings",
+        "/cluster/admin/health",
+        "/cluster/admin/kv/{key}",
+        "/cluster/admin/status",
+        "/login/test/admin/health",
         "/login/test/begin",
         "/login/test/complete",
-        "/login/test/health",
+        "/login/test/second/admin/health",
         "/login/test/second/begin",
         "/login/test/second/complete",
-        "/login/test/second/health",
         "/logins",
-        "/other/second/health",
+        "/other/second/admin/health",
+        "/other/second/admin/settings",
         "/other/second/settings",
         "/session",
         "/settings",
-        "/users/accounts",
-        "/users/accounts/{id}",
-        "/users/accounts/{id}/sign-out",
-        "/users/health",
+        "/users/admin/accounts",
+        "/users/admin/accounts/{id}",
+        "/users/admin/accounts/{id}/sign-out",
+        "/users/admin/health",
     ];
     assert_eq!(paths, expected);
 
@@ -447,7 +485,7 @@ async fn module_5_all_paths_name_their_module() {
     assert_eq!(list[1]["path"], "login/test/second");
     // Each module answers at its own path.
     for (path, module) in [("login/test", TEST), ("login/test/second", SECOND)] {
-        let health = content(get(&format!("/v1/{path}/health")).await).await;
+        let health = content(get(&format!("/v1/{path}/admin/health")).await).await;
         assert_eq!(health["name"], module.id);
         for token in [TEST.token, SECOND.token] {
             let response = log_in_at(&router, &format!("/v1/{path}/complete"), token).await;
@@ -458,10 +496,12 @@ async fn module_5_all_paths_name_their_module() {
     for path in [
         "/v1/status",
         "/v1/kv/a",
-        "/v1/health/cluster",
+        "/v1/health",
+        "/v1/cluster/status",
+        "/v1/admin/cluster/status",
         "/v1/logins/test/begin",
         "/v1/test/health",
-        "/v1/cluster/default/status",
+        "/v1/cluster/default/admin/status",
     ] {
         assert_eq!(get(path).await.status(), StatusCode::NOT_FOUND, "{path}");
     }
@@ -483,21 +523,14 @@ async fn module_5_module_8_rejects_modules_that_the_api_can_not_offer() {
     };
     let with_id = |id| TestModule { id, ..TEST };
     for (modules, message) in [
-        (vec![of_type("health")], "the type of the module health"),
+        (vec![of_type("admin")], "the type of the module admin"),
         (vec![of_type("settings")], "the type of the module settings"),
         (vec![of_type("logins")], "the type of the module logins"),
         (vec![of_type("login"), TEST], "the type of the module login"),
-        (vec![in_group("health")], "the group of the module test"),
+        (vec![in_group("admin")], "the group of the module test"),
         (vec![in_group("cluster")], "the type of the module cluster"),
-        (vec![with_id("health")], "the ID of the module test.health"),
-        (
-            vec![TestModule {
-                settings: true,
-                group: None,
-                ..with_id("settings")
-            }],
-            "the ID of the module test.settings",
-        ),
+        (vec![with_id("admin")], "the ID of the module test.admin"),
+        (vec![with_id("begin")], "the ID of the module test.begin"),
         // MODULE-8
         (
             vec![TestModule {
@@ -565,11 +598,22 @@ async fn failed_logins_get_no_token() {
 }
 
 #[tokio::test]
+async fn tells_if_a_session_could_not_be_ended_everywhere() {
+    let directory = TempDir::new().unwrap();
+    let router = router(api(&directory, false).await);
+    for (token, expected) in [("user-ended", 204), ("user-not-ended", 503)] {
+        let header = format!("Bearer {token}");
+        let response = send(&router, &Method::DELETE, "/v1/session", Some(&header)).await;
+        assert_eq!(response.status(), expected, "{token}");
+    }
+}
+
+#[tokio::test]
 async fn is_unavailable_if_the_token_can_not_be_checked() {
     let directory = TempDir::new().unwrap();
     let router = router(api(&directory, false).await);
     let header = Some("Bearer unavailable");
-    let response = send(&router, &Method::GET, "/v1/cluster/status", header).await;
+    let response = send(&router, &Method::GET, "/v1/cluster/admin/status", header).await;
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
 
@@ -580,7 +624,7 @@ async fn values_can_be_changed_and_read() {
     let request = async |method: Method, value: &'static str| {
         let request = Request::builder()
             .method(method)
-            .uri("/v1/cluster/kv/a%2Fb")
+            .uri("/v1/cluster/admin/kv/a%2Fb")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
             .body(Body::from(value));
         let response = router.clone().oneshot(request.unwrap()).await.unwrap();
@@ -614,7 +658,7 @@ async fn rejects_values_that_can_not_be_stored() {
     let write = async |value: Vec<u8>| {
         let request = Request::builder()
             .method(Method::PUT)
-            .uri("/v1/cluster/kv/a")
+            .uri("/v1/cluster/admin/kv/a")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
             .body(Body::from(value));
         let response = router.clone().oneshot(request.unwrap()).await.unwrap();
@@ -678,9 +722,17 @@ async fn all_responses_have_protective_headers() {
             (Method::GET, "/status", None),
             (Method::GET, "/missing.js", None),
             (Method::GET, "/v1/logins", None),
-            (Method::GET, "/v1/cluster/status", None),
-            (Method::GET, "/v1/cluster/status", Some(accepted.as_str())),
-            (Method::POST, "/v1/cluster/status", Some(accepted.as_str())),
+            (Method::GET, "/v1/cluster/admin/status", None),
+            (
+                Method::GET,
+                "/v1/cluster/admin/status",
+                Some(accepted.as_str()),
+            ),
+            (
+                Method::POST,
+                "/v1/cluster/admin/status",
+                Some(accepted.as_str()),
+            ),
             (Method::GET, "/v1/unknown", Some(accepted.as_str())),
         ] {
             let response = send(&router, &method, path, header).await;
@@ -737,13 +789,13 @@ async fn openapi_describes_the_health_of_each_module() {
     let network = json!({ "$ref": "#/components/schemas/NetworkHealth" });
     let nothing = json!({ "type": "null" });
     for (key, path, details) in [
-        ("cluster", "/v1/cluster/health", network),
+        ("cluster", "/v1/cluster/admin/health", network),
         (
             "users",
-            "/v1/users/health",
+            "/v1/users/admin/health",
             json!({ "$ref": "#/components/schemas/UsersDetails" }),
         ),
-        ("test", "/v1/login/test/health", nothing),
+        ("test", "/v1/login/test/admin/health", nothing),
     ] {
         let name = format!("ModuleHealth.{key}");
         let reference = json!({ "$ref": format!("#/components/schemas/{name}") });
@@ -783,7 +835,9 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
         let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         (status, String::from_utf8(content.to_vec()).unwrap())
     };
-    let described = request(Method::GET, "/v1/settings", Value::Null).await.1;
+    let described = request(Method::GET, "/v1/admin/settings", Value::Null)
+        .await
+        .1;
     let expected = json!([{
         "id": "other",
         "path": "other",
@@ -810,7 +864,7 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     }]);
     assert_eq!(serde_json::from_str::<Value>(&described).unwrap(), expected);
 
-    const PATH: &str = "/v1/other/settings";
+    const PATH: &str = "/v1/other/admin/settings";
     let values = |on: bool, key: bool| {
         // In the order of the response.
         let expected = format!(r#"{{"values":{{"enabled":{on}}},"secrets":{{"key":{key}}}}}"#);
@@ -861,13 +915,109 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
         "modules%2Fother%2Fdefault%2Fenabled",
         "settings%2Fother",
     ] {
-        let path = format!("/v1/cluster/kv/{path}");
+        let path = format!("/v1/cluster/admin/kv/{path}");
         for method in [Method::GET, Method::PUT, Method::DELETE] {
             let (status, content) = request(method.clone(), &path, Value::Null).await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{method} {path}");
             assert!(content.contains("belongs to the settings"), "{content}");
         }
     }
+}
+
+#[tokio::test]
+async fn settings_2_each_user_has_own_settings() {
+    let directory = TempDir::new().unwrap();
+    let module = TestModule {
+        module_type: "other",
+        group: None,
+        settings: true,
+        ..TEST
+    };
+    let (api, _registry) = api_with(&directory, false, &[TEST, module]).await.unwrap();
+    let router = router(api);
+    const PATH: &str = "/v1/other/settings";
+    let request = async |token: &str, method: Method, path: &str, value: Value| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "values": value }).to_string()));
+        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+        let status = response.status();
+        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let text = String::from_utf8(content.to_vec()).unwrap();
+        (
+            status,
+            serde_json::from_str(&text).unwrap_or(Value::from(text)),
+        )
+    };
+    let get = async |token, path| request(token, Method::GET, path, Value::Null).await;
+    let change = async |token, value| request(token, Method::PUT, PATH, value).await;
+    const ANNA: &str = "user-anna";
+    const BEN: &str = "user-ben";
+
+    // MODULE-8: nothing about a module that is off.
+    let off = (StatusCode::CONFLICT, json!("default is turned off"));
+    assert_eq!(get(ANNA, PATH).await, off);
+    assert_eq!(change(ANNA, json!({ "ai": true })).await, off);
+    assert_eq!(get(ANNA, "/v1/settings").await, (StatusCode::OK, json!([])));
+    let mut attempts = 0;
+    let on = json!({ "enabled": true, "key": "k" });
+    // There is no leader at first.
+    while request(TOKEN, Method::PUT, "/v1/other/admin/settings", on.clone())
+        .await
+        .0
+        != StatusCode::OK
+    {
+        attempts += 1;
+        assert!(attempts < 100);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    let expected = json!([{
+        "id": "other",
+        "path": "other",
+        "name": "default",
+        "description": "For you.",
+        "settings": [{
+            "name": "ai",
+            "label": "AI",
+            "description": "Use it.",
+            "type": "switch",
+            "default": false,
+        }],
+    }]);
+    let values = |ai: bool| {
+        (
+            StatusCode::OK,
+            json!({ "values": { "ai": ai }, "secrets": {} }),
+        )
+    };
+    for token in [ANNA, TOKEN] {
+        let described = get(token, "/v1/settings").await;
+        assert_eq!(described, (StatusCode::OK, expected.clone()));
+        assert_eq!(get(token, PATH).await, values(false));
+    }
+    assert_eq!(change(ANNA, json!({ "ai": true })).await, values(true));
+    assert_eq!(get(ANNA, PATH).await, values(true));
+    assert_eq!(get(BEN, PATH).await, values(false));
+    assert_eq!(change(BEN, json!({})).await, values(false));
+
+    let (status, problem) = change(ANNA, json!({ "ai": 1 })).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(problem, "AI: it has to be true or false.");
+    // An admin setting can not be changed as if it was an own one.
+    for name in ["key", "enabled"] {
+        let (status, _) = change(ANNA, json!({ name: true })).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{name}");
+    }
+    // Several people can have the admin token.
+    let (status, problem) = change(TOKEN, json!({ "ai": true })).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(problem.as_str().unwrap().contains("Several people"));
+    assert_eq!(get(TOKEN, PATH).await, values(false));
+    assert_eq!(get(ANNA, PATH).await, values(true));
 }
 
 #[tokio::test]
@@ -895,7 +1045,7 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
     let change = async |values: Value| {
         let request = Request::builder()
             .method(Method::PUT)
-            .uri("/v1/other/settings")
+            .uri("/v1/other/admin/settings")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(json!({ "values": values }).to_string()));
@@ -974,7 +1124,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let conflict = |path: &str| openapi["paths"][path]["get"]["responses"]["409"].clone();
     let content = &conflict("/v1/other/second/a")["content"];
     assert_eq!(content["text/plain"]["schema"], json!({ "type": "string" }));
-    assert!(conflict("/v1/other/second/settings").is_null());
+    assert!(conflict("/v1/other/second/admin/settings").is_null());
     let health = &openapi["components"]["schemas"]["ModuleHealth.other.second"]["properties"];
     assert_eq!(health["enabled"]["type"], json!(["boolean", "null"]));
 
@@ -1004,8 +1154,8 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         let expected = if on { &works } else { &off };
         assert_eq!(get("a").await, *expected);
         assert_eq!(get("b/c").await, *expected);
-        assert_eq!(get("settings").await.0, StatusCode::OK);
-        let (status, health) = get("health").await;
+        assert_eq!(get("admin/settings").await.0, StatusCode::OK);
+        let (status, health) = get("admin/health").await;
         assert_eq!(status, StatusCode::OK);
         let health: Value = serde_json::from_str(&health).unwrap();
         assert_eq!(health["enabled"], on);
@@ -1015,7 +1165,13 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
     // Any other module can not be turned off.
-    let health = send(&router, &Method::GET, "/v1/cluster/health", Some(&accepted)).await;
+    let health = send(
+        &router,
+        &Method::GET,
+        "/v1/cluster/admin/health",
+        Some(&accepted),
+    )
+    .await;
     let health = to_bytes(health.into_body(), usize::MAX).await.unwrap();
     let health: Value = serde_json::from_slice(&health).unwrap();
     assert_eq!(health["enabled"], Value::Null);
@@ -1038,7 +1194,7 @@ async fn module_4_users_can_be_managed_and_are_not_shown_elsewhere() {
         let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         (status, String::from_utf8(content.to_vec()).unwrap())
     };
-    const PATH: &str = "/v1/users/accounts";
+    const PATH: &str = "/v1/users/admin/accounts";
     let add = async |email: &str, name: &str| {
         request(Method::POST, PATH, json!({ "email": email, "name": name })).await
     };
@@ -1091,7 +1247,7 @@ async fn module_4_users_can_be_managed_and_are_not_shown_elsewhere() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 
     let id = user["id"].as_str().unwrap();
-    let key = format!("/v1/cluster/kv/modules%2Fusers%2Fdefault%2Faccounts%2F{id}");
+    let key = format!("/v1/cluster/admin/kv/modules%2Fusers%2Fdefault%2Faccounts%2F{id}");
     for method in [Method::GET, Method::PUT, Method::DELETE] {
         let (status, content) = request(method, &key, Value::Null).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{content}");
@@ -1139,6 +1295,7 @@ async fn module_9_users_can_only_use_what_is_offered_to_them() {
         .collect();
     let router = router(api);
     let mut offered = Vec::new();
+    let all = endpoints.clone();
     for (method, path) in endpoints {
         let example = format!("/v1{}", example(&path));
         let status = send(&router, &method, &example, Some("Bearer user"))
@@ -1148,19 +1305,33 @@ async fn module_9_users_can_only_use_what_is_offered_to_them() {
             offered.push((method, path, status));
         }
     }
-    let session = || "/session".to_string();
     let expected = [
-        (Method::GET, session(), StatusCode::OK),
-        (Method::DELETE, session(), StatusCode::NO_CONTENT),
+        (Method::GET, "/session", StatusCode::OK),
+        (Method::DELETE, "/session", StatusCode::NO_CONTENT),
+        (Method::GET, "/settings", StatusCode::OK),
+        // The module is turned off.
+        (Method::GET, "/other/settings", StatusCode::CONFLICT),
+        (Method::PUT, "/other/settings", StatusCode::CONFLICT),
     ];
+    let expected = expected.map(|(method, path, status)| (method, path.to_string(), status));
     assert_eq!(offered, expected);
+    // MODULE-5
+    assert!(offered.iter().all(|(_, path, _)| !path.contains("admin/")));
+    for (_, path) in &all {
+        let is_offered = offered.iter().any(|(_, offered, _)| offered == path);
+        assert_ne!(
+            is_offered,
+            path.starts_with("/admin/") || path.contains("/admin/"),
+            "{path}"
+        );
+    }
 
     for (token, role) in [("user", "user"), (TOKEN, "admin")] {
         let token = format!("Bearer {token}");
         let response = send(&router, &Method::GET, "/v1/session", Some(&token)).await;
         assert_eq!(
             content(response).await,
-            json!({ "name": "Test", "role": role })
+            json!({ "name": "Test", "role": role, "shared": role == "admin" })
         );
     }
 }

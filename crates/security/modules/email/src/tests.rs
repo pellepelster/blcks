@@ -9,9 +9,37 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::time::timeout;
 
+use blcks_authentication::Token;
+use blcks_encryption::Secret;
+use blcks_module_session_authority::SESSION_DURATION;
+
 use super::*;
 
 const ADMIN: &str = "admin@example.org";
+
+fn authority() -> SessionAuthority {
+    SessionAuthority::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap())
+}
+
+/// The ids of the ended sessions, or an error.
+struct TestEnded(Mutex<Option<HashSet<String>>>);
+
+#[async_trait]
+impl EndedSessions for TestEnded {
+    async fn add(&self, session: &Session) -> Result<(), BoxError> {
+        let mut ended = self.0.lock().unwrap();
+        ended
+            .as_mut()
+            .ok_or("no majority")?
+            .insert(session.id.clone());
+        Ok(())
+    }
+
+    async fn contains(&self, session: &Session) -> Result<bool, BoxError> {
+        let ended = self.0.lock().unwrap();
+        Ok(ended.as_ref().ok_or("not readable")?.contains(&session.id))
+    }
+}
 
 fn options(port: u16) -> SmtpOptions {
     SmtpOptions {
@@ -59,7 +87,7 @@ fn module(options: SmtpOptions) -> Arc<EmailAuthenticationModule> {
 
 fn module_with(options: SmtpOptions, users: Arc<TestUsers>) -> Arc<EmailAuthenticationModule> {
     let addresses = ["Admin@example.org".to_string()];
-    let module = EmailAuthenticationModule::new(&addresses, options).unwrap();
+    let module = EmailAuthenticationModule::new(&addresses, options, authority()).unwrap();
     let module = Arc::new(module.with_users(users));
     tokio::spawn(module.clone().start());
     module
@@ -186,7 +214,8 @@ async fn logs_in_with_the_code_of_the_email() {
     };
     assert_eq!(token.expires_in, Some(SESSION_DURATION));
     let principal = module.authenticate(token.value.as_bytes()).await.unwrap();
-    assert_eq!((&*principal.id, principal.role), (ADMIN, Role::Admin));
+    assert_eq!((&*principal.name, principal.role), (ADMIN, Role::Admin));
+    assert_eq!(principal.account(), Some(&*account_id(ADMIN)));
     for other in ["", &*state, code] {
         let result = module.authenticate(other.as_bytes()).await;
         assert_eq!(result, Err(LoginError::Rejected));
@@ -232,7 +261,7 @@ async fn module_4_health_tells_if_an_email_was_not_sent() {
 
     let (port, mut received) = mail_server().await;
     let addresses = ["a@example.net".to_string(), ADMIN.to_string()];
-    let module = EmailAuthenticationModule::new(&addresses, options(port));
+    let module = EmailAuthenticationModule::new(&addresses, options(port), authority());
     let module = Arc::new(module.unwrap());
     tokio::spawn(module.clone().start());
     request_code(&module, "a@example.net").await;
@@ -256,7 +285,7 @@ async fn rejects_wrong_settings() {
         let mut options = options(25);
         change(&mut options);
         let addresses: Vec<_> = addresses.iter().map(ToString::to_string).collect();
-        let result = EmailAuthenticationModule::new(&addresses, options);
+        let result = EmailAuthenticationModule::new(&addresses, options, authority());
         result.err().map(|InvalidSetting(setting, _)| setting)
     };
     let admin = &[ADMIN][..];
@@ -295,11 +324,12 @@ async fn module_9_only_the_addresses_of_the_config_file_are_administrators() {
         id: format!("id of {USER}"),
         name: USER.to_string(),
         role: Role::User,
+        shared: false,
     };
     assert_eq!(user, expected);
     users.set(&[]);
     let admin = module.authenticate(admin.value.as_bytes()).await.unwrap();
-    assert_eq!((&*admin.id, admin.role), (ADMIN, Role::Admin));
+    assert_eq!((&*admin.name, admin.role), (ADMIN, Role::Admin));
 }
 
 #[tokio::test]
@@ -329,7 +359,7 @@ async fn a_session_ends_when_the_user_is_deleted_or_signed_out() {
     assert_eq!(role(&token).await, Err(LoginError::Unavailable));
     users.set(&all);
 
-    module.end_session(token.value.as_bytes()).await;
+    module.end_session(token.value.as_bytes()).await.unwrap();
     assert_eq!(role(&token).await, Err(LoginError::Rejected));
     assert_eq!(role(&other).await, Ok(Role::User));
 }
@@ -353,4 +383,68 @@ async fn a_code_is_not_accepted_if_the_user_was_deleted_since() {
         let result = module.complete_login([(ADDRESS, address)].into()).await;
         assert_eq!(result.err(), Some(LoginError::Unavailable), "{address}");
     }
+}
+
+/// Another node, or the same one after a restart.
+fn other_node(
+    administrators: &[&str],
+    users: &Arc<TestUsers>,
+    ended: &Arc<TestEnded>,
+) -> EmailAuthenticationModule {
+    let addresses: Vec<_> = administrators.iter().map(ToString::to_string).collect();
+    let module = EmailAuthenticationModule::new(&addresses, options(25), authority()).unwrap();
+    module
+        .with_users(users.clone())
+        .with_ended_sessions(ended.clone())
+}
+
+#[tokio::test]
+async fn sessions_survive_a_restart_but_only_until_they_are_ended() {
+    let (port, mut received) = mail_server().await;
+    let users = Arc::new(TestUsers::default());
+    users.set(&[(USER, "a")]);
+    let ended = Arc::new(TestEnded(Mutex::new(Some(HashSet::new()))));
+    let addresses = [ADMIN.to_string()];
+    let module = EmailAuthenticationModule::new(&addresses, options(port), authority()).unwrap();
+    let module = module
+        .with_users(users.clone())
+        .with_ended_sessions(ended.clone());
+    let module = Arc::new(module);
+    tokio::spawn(module.clone().start());
+    let role = async |module: &EmailAuthenticationModule, token: &Token| {
+        let principal = module.authenticate(token.value.as_bytes()).await;
+        principal.map(|principal| principal.role)
+    };
+    let user = log_in(&module, &mut received, USER).await.unwrap();
+    let admin = log_in(&module, &mut received, ADMIN).await.unwrap();
+    let restarted = other_node(&[ADMIN], &users, &ended);
+    assert_eq!(role(&restarted, &user).await, Ok(Role::User));
+    assert_eq!(role(&restarted, &admin).await, Ok(Role::Admin));
+    // Only somebody who is still an administrator there.
+    let other = other_node(&["other@example.org"], &users, &ended);
+    assert_eq!(role(&other, &admin).await, Err(LoginError::Rejected));
+
+    module.end_session(user.value.as_bytes()).await.unwrap();
+    for node in [&*module, &restarted, &other_node(&[ADMIN], &users, &ended)] {
+        assert_eq!(role(node, &user).await, Err(LoginError::Rejected));
+        assert_eq!(role(node, &admin).await, Ok(Role::Admin));
+    }
+
+    // Without a majority, it still ends on this node.
+    let ended_before = ended.0.lock().unwrap().take();
+    let result = module.end_session(admin.value.as_bytes()).await;
+    assert_eq!(result, Err(LoginError::Unavailable));
+    assert_eq!(role(&module, &admin).await, Err(LoginError::Rejected));
+    // It is not known whether it was ended.
+    assert_eq!(role(&restarted, &admin).await, Err(LoginError::Unavailable));
+    *ended.0.lock().unwrap() = ended_before;
+    // The other nodes are told later.
+    let told = async {
+        while role(&restarted, &admin).await.is_ok() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(Duration::from_secs(10), told).await.unwrap();
+    assert_eq!(role(&module, &admin).await, Err(LoginError::Rejected));
+    module.end_session(b"unknown").await.unwrap();
 }

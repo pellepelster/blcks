@@ -33,8 +33,10 @@ pub trait AuthenticationModule: Module {
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError>;
 
     /// Ends the session of a token, which can belong to another module. By default, tokens stay valid
-    /// until they expire.
-    async fn end_session(&self, _token: &[u8]) {}
+    /// until they expire. Fails if other nodes, or this one after a restart, possibly still accept it.
+    async fn end_session(&self, _token: &[u8]) -> Result<(), LoginError> {
+        Ok(())
+    }
 }
 
 /// What an answer has led to.

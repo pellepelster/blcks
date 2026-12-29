@@ -1,4 +1,4 @@
-//! What an administrator can change of a module (MODULE-6), and how it is turned off (MODULE-8).
+//! What an administrator (MODULE-6) and each user can change of a module, and how it is turned off (MODULE-8).
 //! Independent of where the values are stored.
 
 use std::collections::BTreeSet;
@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::{BoxError, Module};
 
-/// The settings of a module, without the one that turns it off. Usually a `static`, so that the module can
+/// Some settings of a module, without the one that turns it off. Usually a `static`, so that the module can
 /// use its settings to read their values.
 #[derive(Debug)]
 pub struct ModuleSettings {
@@ -74,16 +74,47 @@ pub trait SettingsSource: Send + Sync + 'static {
     }
 }
 
-/// Everything that can be changed of a module, first the one that turns it off.
-pub fn all_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
+/// Everything that an administrator can change of a module, first the one that turns it off.
+pub fn all_admin_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
     let enabled = module.enabled_setting().map(EnabledSetting::setting);
     let settings = module
-        .settings()
+        .admin_settings()
         .map_or(&[][..], |described| described.settings);
     enabled
         .into_iter()
         .chain(settings.iter().copied())
         .collect()
+}
+
+/// Where a module gets the settings of its users from, and no others.
+#[async_trait]
+pub trait UserSettingsSource: Send + Sync + 'static {
+    /// The current values of one user as this node knows them, by the account of the principal. They can
+    /// change at any time, so they must not be kept.
+    async fn user_settings(&self, account: &str) -> Result<Settings, BoxError>;
+}
+
+/// Fails if the settings that a module describes contradict themselves.
+pub fn check_descriptions(module: &(impl Module + ?Sized)) -> Result<(), BoxError> {
+    if let Some(admin) = module.admin_settings() {
+        admin.check()?;
+    }
+    let Some(own) = module.user_settings() else {
+        return Ok(());
+    };
+    own.check()?;
+    let admin = module.admin_settings();
+    for setting in own.settings {
+        let name = setting.name();
+        if setting.is_secret() {
+            return Err(format!("the user setting {name} is secret").into());
+        }
+        let has = |admin: &ModuleSettings| admin.settings.iter().any(|other| other.name() == name);
+        if admin.is_some_and(has) {
+            return Err(format!("{name} is both an admin setting and a user setting").into());
+        }
+    }
+    Ok(())
 }
 
 /// Whether a module is turned on, as this node knows it (MODULE-8). `None` if it can not be turned off.
@@ -133,6 +164,7 @@ mod tests {
     struct TestModule {
         enabled: Option<&'static EnabledSetting>,
         source: Option<Source>,
+        user: Option<&'static ModuleSettings>,
     }
 
     #[async_trait]
@@ -153,8 +185,12 @@ mod tests {
             unreachable!()
         }
 
-        fn settings(&self) -> Option<&'static ModuleSettings> {
+        fn admin_settings(&self) -> Option<&'static ModuleSettings> {
             Some(&SETTINGS)
+        }
+
+        fn user_settings(&self) -> Option<&'static ModuleSettings> {
+            self.user
         }
 
         fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
@@ -193,11 +229,54 @@ mod tests {
         assert!(catch_unwind(|| switch("api_key")).is_err());
     }
 
+    #[test]
+    fn settings_2_rejects_user_settings_that_do_not_fit() {
+        static OWN: Setting = switch("own");
+        static SECRET: Setting = Setting::new(
+            "secret",
+            "",
+            "",
+            SettingType::Text {
+                default: "",
+                max_length: 1,
+                secret: true,
+            },
+        );
+        static VALID: ModuleSettings = of(&[&OWN]);
+        static ALL_WRONG: [(&str, ModuleSettings); 3] = [
+            ("more than one setting own", of(&[&OWN, &OWN])),
+            ("the user setting secret is secret", of(&[&OWN, &SECRET])),
+            (
+                "key is both an admin setting and a user setting",
+                of(&[&KEY]),
+            ),
+        ];
+        let check = |user| {
+            check_descriptions(&TestModule {
+                enabled: None,
+                source: None,
+                user,
+            })
+        };
+        check(None).unwrap();
+        check(Some(&VALID)).unwrap();
+        for (message, settings) in &ALL_WRONG {
+            let error = check(Some(settings)).unwrap_err().to_string();
+            assert!(error.contains(message), "{error}");
+        }
+    }
+
     #[tokio::test]
     async fn module_8_tells_if_a_module_is_on() {
         let is_on = async |enabled, source: Option<Option<Settings>>| {
             let source = source.map(Source);
-            is_enabled(&TestModule { enabled, source }).await
+            let user = None;
+            is_enabled(&TestModule {
+                enabled,
+                source,
+                user,
+            })
+            .await
         };
         let (on, off) = (Some(Some(Settings::default())), Some(None));
         assert_eq!(is_on(Some(&ON), on).await.unwrap(), Some(true));
@@ -213,8 +292,9 @@ mod tests {
             let module = TestModule {
                 enabled,
                 source: None,
+                user: None,
             };
-            let settings = all_settings(&module).into_iter();
+            let settings = all_admin_settings(&module).into_iter();
             settings
                 .map(|setting| setting.name().to_string())
                 .collect::<Vec<_>>()

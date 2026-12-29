@@ -12,10 +12,10 @@ pub(crate) use self::settings::{DescribedSettings, describe as describe_settings
 
 use std::sync::Arc;
 
-use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{Method, StatusCode};
-use blcks_authentication::{LoginInfo, Permission};
+use axum::{Extension, Json};
+use blcks_authentication::{LoginInfo, Permission, Principal, Role};
 use blcks_module::{BoxError, Module, module_key, module_path};
 use blcks_module_cluster::RaftClusterModule;
 use blcks_module_grocery::GroceryModule;
@@ -26,6 +26,9 @@ use crate::gate::{Endpoint, LoginEndpoint};
 use crate::openapi;
 
 type ApiError = (StatusCode, String);
+
+/// The part of a path that only administrators can use.
+const ADMIN: &str = "admin";
 
 #[derive(Clone, Default)]
 pub(crate) struct Endpoints {
@@ -44,7 +47,7 @@ impl Endpoints {
         modules: &[Arc<dyn Module>],
         logins: &[LoginInfo],
     ) -> Result<Self, BoxError> {
-        let mut all = Self::without_module();
+        let mut all = Self::without_module().with_admin_paths();
         let reserved = all.first_parts();
         for module in modules {
             let key = module_key(&**module);
@@ -63,11 +66,14 @@ impl Endpoints {
             if is_login {
                 own.add(Self::of_a_login(&key));
             }
+            if module.user_settings().is_some() {
+                own.add(Self::of_user_settings(cluster, module));
+            }
             // These two also answer while the module is turned off.
             let mut endpoints = Self::of_all_modules(&key);
             let can_be_off = module.enabled_setting().is_some();
-            if can_be_off || module.settings().is_some() {
-                endpoints.add(Self::of_settings(cluster, module));
+            if can_be_off || module.admin_settings().is_some() {
+                endpoints.add(Self::of_admin_settings(cluster, module));
             }
             if can_be_off {
                 // Its sessions would still be accepted.
@@ -77,6 +83,7 @@ impl Endpoints {
                 own = own.only_while_on(module);
             }
             endpoints.add(own);
+            let mut endpoints = endpoints.with_admin_paths();
 
             let module_type = module.module_type().to_string();
             let is_group = |name: &str| {
@@ -116,6 +123,13 @@ impl Endpoints {
             settings::list,
             settings::describe_list,
         );
+        let own_settings = Endpoint::new(
+            Method::GET,
+            "/settings",
+            Permission::OwnSettings,
+            settings::list_own,
+            settings::describe_list_own,
+        );
         const SESSION: &str = "/session";
         let (own, describe) = (Permission::OwnSession, session::describe_read);
         let session = Endpoint::new(Method::GET, SESSION, own, session::read, describe);
@@ -123,7 +137,7 @@ impl Endpoints {
         let end_session = Endpoint::new(Method::DELETE, SESSION, own, session::end, describe);
         let logins = LoginEndpoint::new(Method::GET, "/logins", login::list, login::describe_list);
         Self {
-            protected: vec![health, session, end_session, settings],
+            protected: vec![health, session, end_session, settings, own_settings],
             public: vec![logins],
         }
     }
@@ -146,7 +160,7 @@ impl Endpoints {
         }
     }
 
-    fn of_settings(cluster: &RaftClusterModule, module: &Arc<dyn Module>) -> Self {
+    fn of_admin_settings(cluster: &RaftClusterModule, module: &Arc<dyn Module>) -> Self {
         use Permission::{SettingsRead, SettingsWrite};
         use settings::{describe_read, describe_write};
         const PATH: &str = "/settings";
@@ -161,6 +175,27 @@ impl Endpoints {
             protected: vec![
                 Endpoint::new(Method::GET, PATH, SettingsRead, read, describe_read),
                 Endpoint::new(Method::PUT, PATH, SettingsWrite, write, describe_write),
+            ],
+            public: Vec::new(),
+        }
+    }
+
+    /// Always those of the user who sends the request, so nobody can name another one.
+    fn of_user_settings(cluster: &RaftClusterModule, module: &Arc<dyn Module>) -> Self {
+        use Permission::OwnSettings;
+        use settings::{describe_read_own, describe_write_own, read_own, write_own};
+        const PATH: &str = "/settings";
+        let store = cluster.user_settings_of(module.module_type(), module.id());
+        let first = (Arc::new(store), module.clone());
+        let second = first.clone();
+        let read = move |Extension::<Principal>(principal)| read_own(first.0, first.1, principal);
+        let write = move |Extension::<Principal>(principal), Json(changes)| {
+            write_own(second.0, second.1, principal, changes)
+        };
+        Self {
+            protected: vec![
+                Endpoint::new(Method::GET, PATH, OwnSettings, read, describe_read_own),
+                Endpoint::new(Method::PUT, PATH, OwnSettings, write, describe_write_own),
             ],
             public: Vec::new(),
         }
@@ -237,6 +272,17 @@ impl Endpoints {
     pub(crate) fn add(&mut self, other: Self) {
         self.protected.extend(other.protected);
         self.public.extend(other.public);
+    }
+
+    /// Everything that is only for administrators is below `admin` (MODULE-5). The permission decides, so an
+    /// endpoint can not be at the wrong place.
+    fn with_admin_paths(mut self) -> Self {
+        for endpoint in &mut self.protected {
+            if !Role::User.allows(endpoint.permission) {
+                endpoint.path = format!("/{ADMIN}{}", endpoint.path);
+            }
+        }
+        self
     }
 
     /// So no endpoint can leave out its module.

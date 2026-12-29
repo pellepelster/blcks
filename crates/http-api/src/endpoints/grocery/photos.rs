@@ -59,7 +59,7 @@ struct PhotoOfItem {
 #[serde(rename_all = "camelCase")]
 #[schemars(rename = "GrocerySettingsResponse")]
 struct Features {
-    /// Whether the items in a photo can be found now.
+    /// Whether the user can find the items in a photo now. Each user turns this on in their own settings.
     discover_items: bool,
     /// Whether an administrator has set up the AI.
     ai_configured: bool,
@@ -145,13 +145,15 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         let photo = module.item_photo(&caller.user, item, id, size.flatten()).await;
         Ok(sent(photo.map_err(caller.failed())?))
     });
-    let read_features = with!(module, async |_caller in Caller| {
-        let can_discover = module.can_discover().await;
-        let features = Features { discover_items: can_discover, ai_configured: can_discover };
+    let read_features = with!(module, async |caller in Caller| {
+        let ai_configured = module.has_ai().await;
+        let wants_ai = module.wants_ai(caller.account.as_deref()).await.map_err(caller.failed())?;
+        let features = Features { discover_items: ai_configured && wants_ai, ai_configured };
         Ok(Json(features).into_response())
     });
     let discover = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
-        let items = module.discover(&caller.user, id).await.map_err(caller.failed())?;
+        let items = module.discover(&caller.user, caller.account.as_deref(), id).await;
+        let items = items.map_err(caller.failed())?;
         Ok(Json(DiscoveredItems { items }).into_response())
     });
     vec![
@@ -166,7 +168,7 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ids: &[PHOTO],
                 errors: &[
                     NO_PHOTO,
-                    (409, "OpenRouter is turned off, or has no API key."),
+                    (409, "The user has not turned on the AI, or OpenRouter is turned off or has no API key."),
                     (429, "The user sent too many photos in the last hour."),
                     (502, "OpenRouter did not answer, or not in a useful way."),
                 ],

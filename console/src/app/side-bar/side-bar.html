@@ -59,6 +59,16 @@
     </a>
   </nav>
 
+  @if (!account.shared()) {
+    <nav class="nav-section" (click)="close()">
+      <div class="label-mono nav-section-label">Account</div>
+      <a class="nav-item" routerLink="/my-settings" routerLinkActive="active">
+        <span class="nav-square"></span>
+        <span class="nav-text">My settings</span>
+      </a>
+    </nav>
+  }
+
   <button type="button" class="btn btn-sm btn-outline-secondary log-out" (click)="account.logOut()">
     Log out
   </button>

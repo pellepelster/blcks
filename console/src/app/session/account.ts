@@ -9,6 +9,8 @@ import { Session } from './session';
 interface SessionInfo {
   name: string;
   role: 'admin' | 'user';
+  /** Several people can use the token, so it has no own settings. */
+  shared: boolean;
 }
 
 interface State {
@@ -32,6 +34,7 @@ export class Account {
 
   readonly name = computed(() => this.state()?.info?.name);
   readonly role = computed(() => this.state()?.info?.role);
+  readonly shared = computed(() => !!this.state()?.info?.shared);
   readonly failed = computed(() => !!this.state()?.failed);
 
   retry(): void {

@@ -446,6 +446,9 @@ mod tests {
         assert_eq!(files.change_key(second).unwrap(), KeyChange::Unchanged);
         let missing = Uuid::new_v4();
         assert_eq!(files.change_key(missing).unwrap(), KeyChange::Gone);
+        // Another rotation was started before the first one has ended, so its key is still needed.
+        files.use_only_key(&old());
+        assert!(files.keys() == [new(), old()]);
         files.use_only_key(&new());
         assert!(files.keys() == [new()]);
         assert_eq!(read(&files, first, CONTENT.len()).await.unwrap(), CONTENT);

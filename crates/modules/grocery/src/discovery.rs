@@ -156,9 +156,13 @@ fn bare(name: &str) -> String {
 
 /// Whether one is the plural of the other, in German or English.
 fn is_plural(singular: &str, plural: &str) -> bool {
-    singular.chars().count() >= 2
-        && (plural.strip_prefix(singular))
-            .is_some_and(|ending| ["en", "er", "n", "e", "s"].contains(&ending))
+    // Otherwise "Eis" would be several "Ei".
+    let endings: &[&str] = match singular.chars().count() {
+        0 | 1 => &[],
+        2 => &["er"],
+        _ => &["en", "er", "n", "e", "s"],
+    };
+    (plural.strip_prefix(singular)).is_some_and(|ending| endings.contains(&ending))
 }
 
 /// The items with the same name become one at the place of the first, with the plural as its name. Amounts
@@ -286,6 +290,7 @@ mod tests {
             // The plural is the name.
             ("Ei", Some(1.0), None),
             ("Eier", Some(4.0), None),
+            ("Eis", Some(1.0), None),
             ("Tomaten", Some(2.0), None),
             ("Tomate", Some(1.0), None),
             ("Eigelb", Some(1.0), None),
@@ -306,6 +311,7 @@ mod tests {
             ("Pfeffer", None, None),
             ("Zucker", Some(9_999_999.999), Some("g")),
             ("Eier", Some(7.0), None),
+            ("Eis", Some(1.0), None),
             ("Tomaten", Some(3.0), None),
             ("Eigelb", Some(1.0), None),
             ("Mineralwasser", Some(1.0), Some("l")),

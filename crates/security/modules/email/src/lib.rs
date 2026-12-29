@@ -7,26 +7,32 @@
 mod codes;
 mod mail;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use blcks_authentication::{
     AuthenticationModule, KnownUser, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress,
-    LoginStep, Principal, Role, STATE, Token, UserDirectory, parse_address,
+    LoginStep, Principal, Role, STATE, UserDirectory, account_id, parse_address,
 };
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
+use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
+use tokio::time::sleep;
 
-use crate::codes::{Codes, MAX_CODES, Owner, SESSION_DURATION};
+use crate::codes::{Codes, MAX_CODES};
 use crate::mail::Mailer;
 pub use crate::mail::{Encryption, InvalidSetting, SmtpOptions};
 
 const TYPE: ModuleType = ModuleType::new("email");
+
+/// How long to wait until the other nodes are told again that a session was ended.
+const RETRY_INTERVAL: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 10_000 });
 
 const ADDRESS: &str = "address";
 const CODE: &str = "code";
@@ -44,13 +50,26 @@ struct Mail {
     code: String,
 }
 
-/// Sessions and codes only exist in memory, so all of them end when the node is stopped, and other nodes
-/// do not accept them.
+/// Who can log in.
+struct Owner {
+    address: String,
+    /// `None` for an administrator, otherwise made from `KnownUser`.
+    sessions: Option<String>,
+}
+
+/// Codes only exist in memory, so all of them end when the node is stopped, and other nodes do not accept
+/// them. The sessions stay valid.
 pub struct EmailAuthenticationModule {
     administrators: HashSet<String>,
     /// Without it, only administrators can log in.
     users: Option<Arc<dyn UserDirectory>>,
     codes: Mutex<Codes>,
+    sessions: SessionAuthority,
+    /// Sessions that were ended on this node, and whether the other nodes know it. So they also end here if
+    /// the others can not be told yet.
+    ended_here: Mutex<HashMap<String, (Session, bool)>>,
+    /// Without it, only this node knows which sessions were ended, and only until it is stopped.
+    ended: Option<Arc<dyn EndedSessions>>,
     mailer: Mailer,
     outbox: Sender<Mail>,
     /// Only used by `start`.
@@ -59,8 +78,14 @@ pub struct EmailAuthenticationModule {
 }
 
 impl EmailAuthenticationModule {
+    pub const TYPE: ModuleType = TYPE;
+
     /// Administrators have these addresses. The error never contains a value.
-    pub fn new(addresses: &[String], smtp: SmtpOptions) -> Result<Self, InvalidSetting> {
+    pub fn new(
+        addresses: &[String],
+        smtp: SmtpOptions,
+        sessions: SessionAuthority,
+    ) -> Result<Self, InvalidSetting> {
         let addresses = addresses.iter().map(|address| parse_address(address));
         let addresses: Option<HashSet<_>> = addresses.collect();
         let addresses = addresses.ok_or(InvalidSetting("addresses", "expected email addresses"))?;
@@ -73,6 +98,9 @@ impl EmailAuthenticationModule {
             administrators: addresses,
             users: None,
             codes: Mutex::default(),
+            sessions,
+            ended_here: Mutex::default(),
+            ended: None,
             mailer: Mailer::new(smtp)?,
             outbox,
             to_send: AsyncMutex::new(to_send),
@@ -84,6 +112,74 @@ impl EmailAuthenticationModule {
     pub fn with_users(mut self, users: Arc<dyn UserDirectory>) -> Self {
         self.users = Some(users);
         self
+    }
+
+    /// Ends sessions on all nodes, and also remembers this after a restart.
+    pub fn with_ended_sessions(mut self, ended: Arc<dyn EndedSessions>) -> Self {
+        self.ended = Some(ended);
+        self
+    }
+
+    /// `None` if the token is not one of this module, or its session was ended.
+    async fn session_of(&self, token: &[u8]) -> Result<Option<Session>, LoginError> {
+        let Some(session) = self.sessions.read(TYPE, token) else {
+            return Ok(None);
+        };
+        if self.ended_here.lock().unwrap().contains_key(&session.id) {
+            return Ok(None);
+        }
+        if let Some(ended) = &self.ended {
+            let has_ended = ended.contains(&session).await.map_err(|error| {
+                eprintln!("could not read the ended sessions: {error}");
+                LoginError::Unavailable
+            })?;
+            if has_ended {
+                return Ok(None);
+            }
+        }
+        Ok(Some(session))
+    }
+
+    /// Tells the other nodes that a session was ended here.
+    async fn record_end(&self, session: &Session) -> Result<(), BoxError> {
+        if let Some(ended) = &self.ended {
+            ended.add(session).await?;
+        }
+        if let Some((_, is_known)) = self.ended_here.lock().unwrap().get_mut(&session.id) {
+            *is_known = true;
+        }
+        Ok(())
+    }
+
+    /// Tries again what did not work, e.g. because there was no majority. Never ends.
+    async fn record_missing_ends(&self) {
+        loop {
+            sleep(RETRY_INTERVAL).await;
+            let missing: Vec<_> = {
+                let ended = self.ended_here.lock().unwrap();
+                let missing = ended.values().filter(|(_, is_known)| !is_known);
+                missing.map(|(session, _)| session.clone()).collect()
+            };
+            for session in missing {
+                if self.record_end(&session).await.is_err() {
+                    // The others would not work either.
+                    break;
+                }
+            }
+        }
+    }
+
+    /// Sends the mails one after the other, so that nobody has to wait for the mail server. Never ends,
+    /// because the sender exists as long as the module.
+    async fn send_mails(&self) {
+        let mut to_send = self.to_send.lock().await;
+        while let Some(mail) = to_send.recv().await {
+            let error = self.mailer.send(&mail.address, &mail.code).await.err();
+            if let Some(error) = &error {
+                eprintln!("could not send an email with a code: {error}");
+            }
+            self.details.lock().unwrap().error = error;
+        }
     }
 
     async fn find_user(&self, address: &str) -> Result<Option<KnownUser>, LoginError> {
@@ -102,7 +198,7 @@ impl EmailAuthenticationModule {
         let user = self.find_user(&address).await?;
         let sessions = match user {
             _ if self.administrators.contains(&address) => None,
-            Some(user) => Some(user.sessions),
+            Some(user) => Some(fingerprint(&user)),
             None => return Ok(None),
         };
         Ok(Some(Owner { address, sessions }))
@@ -146,17 +242,8 @@ impl Module for EmailAuthenticationModule {
         "email"
     }
 
-    /// Sends the mails one after the other, so that nobody has to wait for the mail server.
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {
-        let mut to_send = self.to_send.lock().await;
-        // Never ends, because the sender exists as long as the module.
-        while let Some(mail) = to_send.recv().await {
-            let error = self.mailer.send(&mail.address, &mail.code).await.err();
-            if let Some(error) = &error {
-                eprintln!("could not send an email with a code: {error}");
-            }
-            self.details.lock().unwrap().error = error;
-        }
+        tokio::join!(self.send_mails(), self.record_missing_ends());
         Ok(())
     }
 
@@ -195,37 +282,61 @@ impl AuthenticationModule for EmailAuthenticationModule {
         // Asked again, because the user could be deleted since the code was sent.
         let owner = self.owner_of(address.ok_or(LoginError::Rejected)?).await?;
         let owner = owner.ok_or(LoginError::Rejected)?;
-        let token = (self.codes.lock().unwrap()).start_session(owner, Instant::now());
-        Ok(LoginProgress::Finished(Token {
-            value: token,
-            expires_in: Some(SESSION_DURATION),
-        }))
+        let token = self.sessions.start(TYPE, owner.address, owner.sessions);
+        Ok(LoginProgress::Finished(token))
     }
 
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
-        let owner = (self.codes.lock().unwrap()).owner_of(token, Instant::now());
-        let Owner { address, sessions } = owner.ok_or(LoginError::Rejected)?;
-        let Some(sessions) = sessions else {
+        let session = self.session_of(token).await?.ok_or(LoginError::Rejected)?;
+        let address = session.subject;
+        let Some(sessions) = session.started_with else {
+            // The config file can have changed since, and other nodes can have other administrators.
+            if !self.administrators.contains(&address) {
+                return Err(LoginError::Rejected);
+            }
             return Ok(Principal {
-                id: address.clone(),
+                id: account_id(&address),
                 name: address,
                 role: Role::Admin,
+                shared: false,
             });
         };
         // Asked for each request, so that it ends on all nodes when the user is deleted or signed out.
         match self.find_user(&address).await? {
-            Some(user) if user.sessions == sessions => Ok(Principal {
+            Some(user) if fingerprint(&user) == sessions => Ok(Principal {
                 id: user.id,
                 name: address,
                 role: Role::User,
+                shared: false,
             }),
             _ => Err(LoginError::Rejected),
         }
     }
 
-    async fn end_session(&self, token: &[u8]) {
-        self.codes.lock().unwrap().end_session(token);
+    async fn end_session(&self, token: &[u8]) -> Result<(), LoginError> {
+        let Some(session) = self.sessions.read(TYPE, token) else {
+            return Ok(());
+        };
+        {
+            let mut ended = self.ended_here.lock().unwrap();
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default();
+            ended.retain(|_, (session, _)| session.expires_at >= now.as_secs());
+            ended.insert(session.id.clone(), (session.clone(), false));
+        }
+        self.record_end(&session).await.map_err(|error| {
+            eprintln!("could not end a session on all nodes yet: {error}");
+            LoginError::Unavailable
+        })
     }
+}
+
+/// Changes when all sessions of the user are ended. The stored value is never shown, but everybody can read
+/// their own token.
+fn fingerprint(user: &KnownUser) -> String {
+    let hash = Sha256::digest(&user.sessions);
+    hash.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 #[cfg(test)]

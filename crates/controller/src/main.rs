@@ -2,6 +2,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod controller;
+mod ended_sessions;
 mod process;
 mod rotation;
 mod settings;
@@ -12,7 +13,6 @@ use std::path::Path;
 
 use blcks_encryption::Secret;
 use blcks_module::BoxError;
-use blcks_object_data::RotationReport;
 use clap::error::ErrorKind;
 use tokio::sync::Notify;
 
@@ -67,18 +67,13 @@ async fn rotate_secret(
         new_cluster_secret,
         stopped.notified(),
     );
-    match stop.run(|| stopped.notify_one(), rotation).await {
-        Ok(RotationReport { changed, unchanged }) => {
-            println!("ok, {changed} objects changed, {unchanged} already used the new secret");
-            println!(
-                "use the value of `new_cluster_secret` for `cluster_secret` in the config file \
-                 now, and remove `new_cluster_secret`"
-            );
-            Ok(())
-        }
-        Err(error) => {
-            eprintln!("not ok, {}: {error}", controller_data_dir.display());
-            std::process::exit(1);
-        }
+    let result = stop.run(|| stopped.notify_one(), rotation).await;
+    let (worked, text) = rotation::explain(controller_data_dir, result);
+    if worked {
+        println!("{text}");
+        Ok(())
+    } else {
+        eprintln!("{text}");
+        std::process::exit(1);
     }
 }

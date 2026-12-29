@@ -12,3 +12,6 @@ What the apps with lists for the users have in common. The rules of this documen
 - `LIST-3` **A node reports each change of a list.** When a list or one of its items changes, the node tells each
   connected client of each login that sees the list. A deleted list and a list that is not shared any more also count
   as changed. The node sends only the id of the list, never its data, and the client loads the list again.
+- `LIST-4` **Lists of a deleted user do not stay forever.** When an administrator deletes a user, the private lists of
+  this user and their photos are deleted after 30 days. If the user is added again before that, the lists stay. The
+  shared lists stay, and an administrator can make another user their owner.

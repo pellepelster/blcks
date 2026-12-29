@@ -9,6 +9,7 @@ use blcks_http_api::Api;
 use blcks_module_authentication_email::{
     EmailAuthenticationModule, Encryption, InvalidSetting, SmtpOptions,
 };
+use blcks_module_session_authority::SessionAuthority;
 use blcks_raft::{PeerAddress, parse_node_id};
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
@@ -123,7 +124,7 @@ fn parse_admin_token(value: Option<Zeroizing<String>>, cluster_secret: &Secret) 
 }
 
 /// The errors do not contain the values.
-fn parse_email_login(login: EmailLogin) -> EmailAuthenticationModule {
+fn parse_email_login(login: EmailLogin, sessions: SessionAuthority) -> EmailAuthenticationModule {
     let EmailLogin { addresses, smtp } = login;
     let options = SmtpOptions {
         host: smtp.host,
@@ -137,7 +138,7 @@ fn parse_email_login(login: EmailLogin) -> EmailAuthenticationModule {
         password: smtp.password,
         from: smtp.from,
     };
-    let module = EmailAuthenticationModule::new(&addresses, options);
+    let module = EmailAuthenticationModule::new(&addresses, options, sessions);
     module.unwrap_or_else(|InvalidSetting(setting, problem)| {
         invalid(format!(
             "`{setting}` of `email_login` in the config file: {problem}"
@@ -244,6 +245,9 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
         );
     }
     let cluster_secret = parse_secret("cluster_secret", config.cluster_secret);
+    let sessions = SessionAuthority::derive(&cluster_secret);
+    let email_login = config.email_login;
+    let email_login = email_login.map(|login| parse_email_login(login, sessions.clone()));
 
     let listen = (args.cluster_listen)
         .or_else(|| {
@@ -313,7 +317,8 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
         },
         api,
         ui,
-        email_login: config.email_login.map(parse_email_login),
+        sessions,
+        email_login,
         grocery: config.grocery,
         openrouter_url: config.openrouter_url,
         dummy_user: true,

@@ -131,6 +131,10 @@ impl Client {
         }
         let answer = self.post(key, "chat/completions", body, timeout).await?;
         let choice = (answer["choices"].get(0)).ok_or(OpenRouterError::UnexpectedAnswer)?;
+        if choice["finish_reason"] == "length" {
+            // The rest is missing.
+            return Err(OpenRouterError::UnexpectedAnswer);
+        }
         // A model can answer without a text, e.g. if there is nothing to say.
         Ok(choice["message"]["content"]
             .as_str()

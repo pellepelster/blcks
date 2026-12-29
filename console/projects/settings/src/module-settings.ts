@@ -1,14 +1,17 @@
-/** What a module describes, see `crates/settings/src/description.rs`. */
-export interface ModuleSettings {
+/** What each user has for themselves, see `crates/settings/src/description.rs`. */
+export interface UserSettings {
   id: string;
-  /** The values are at `/v1/<path>/settings`. */
+  /** The own values are at `/v1/<path>/settings`. */
   path: string;
   name: string;
   description: string;
+  settings: Setting[];
+}
+
+/** What an administrator changes for everybody. The values are at `/v1/<path>/admin/settings`. */
+export interface ModuleSettings extends UserSettings {
   /** Turns the whole module on or off. Null if it is always on. */
   enabled: Setting | null;
-  /** All others. */
-  settings: Setting[];
 }
 
 export type Setting = { name: string; label: string; description: string } & (

@@ -8,7 +8,7 @@ mod principal;
 mod token;
 mod users;
 
-pub use self::address::parse_address;
+pub use self::address::{account_id, parse_address};
 pub use self::authenticator::{Authenticator, LoginFailure, LoginInfo};
 pub use self::module::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,

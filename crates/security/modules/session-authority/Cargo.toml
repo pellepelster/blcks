@@ -1,0 +1,27 @@
+[package]
+name = "blcks-module-session-authority"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64ct = "1"
+blcks-authentication.workspace = true
+blcks-encryption.workspace = true
+blcks-module.workspace = true
+# The same implementation as the one of jsonwebtoken
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["alloc", "pkcs8", "zeroize"] }
+hkdf.workspace = true
+# Without support for key files, which are not needed
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+schemars.workspace = true
+serde.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

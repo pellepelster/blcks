@@ -108,10 +108,12 @@ impl Authenticator {
     }
 
     /// Tokens without a session stay valid, e.g. the admin token.
-    pub async fn end_session(&self, token: &[u8]) {
+    pub async fn end_session(&self, token: &[u8]) -> Result<(), LoginError> {
+        let mut result = Ok(());
         for login in &self.0 {
-            login.module.end_session(token).await;
+            result = login.module.end_session(token).await.and(result);
         }
+        result
     }
 
     fn find(&self, id: &str) -> Result<&Login, LoginFailure> {
@@ -214,6 +216,7 @@ mod tests {
                     id: self.0.to_string(),
                     name: self.0.to_string(),
                     role: Role::Admin,
+                    shared: false,
                 }),
                 _ => Err(LoginError::Rejected),
             }

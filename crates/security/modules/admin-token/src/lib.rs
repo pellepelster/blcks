@@ -79,6 +79,7 @@ impl AuthenticationModule for AdminTokenAuthenticationModule {
             id: "admin".to_string(),
             name: "admin".to_string(),
             role: Role::Admin,
+            shared: true,
         })
     }
 }
@@ -97,6 +98,7 @@ mod tests {
     async fn accepts_only_the_admin_token() {
         let principal = module().authenticate(ADMIN_TOKEN.as_bytes()).await.unwrap();
         assert_eq!((&*principal.id, principal.role), ("admin", Role::Admin));
+        assert_eq!(principal.account(), None);
 
         let longer = format!("{ADMIN_TOKEN}0");
         let changed = ADMIN_TOKEN.replace('f', "e");

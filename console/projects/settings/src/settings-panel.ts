@@ -50,7 +50,7 @@ export class SettingsPanel {
   protected load(): void {
     this.failed.set(false);
     this.http
-      .get<ModuleSettings[]>('/v1/settings')
+      .get<ModuleSettings[]>('/v1/admin/settings')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (modules) => this.modules.set(modules),

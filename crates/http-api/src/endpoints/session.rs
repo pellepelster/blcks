@@ -19,12 +19,15 @@ pub(super) struct Session {
     /// Who is logged in, e.g. an email address.
     name: String,
     role: Role,
+    /// Whether several people can use the token. Then it has no own settings.
+    shared: bool,
 }
 
 pub(super) async fn read(Extension(principal): Extension<Principal>) -> Json<Session> {
     Json(Session {
         name: principal.name,
         role: principal.role,
+        shared: principal.shared,
     })
 }
 
@@ -38,7 +41,10 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
 
 pub(super) async fn end(State(api): State<Arc<ApiState>>, headers: HeaderMap) -> StatusCode {
     if let Some(token) = token_of(&headers) {
-        api.authenticator.end_session(token).await;
+        let ended = api.authenticator.end_session(token).await;
+        if ended.is_err() {
+            return StatusCode::SERVICE_UNAVAILABLE;
+        }
     }
     StatusCode::NO_CONTENT
 }

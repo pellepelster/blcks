@@ -8,15 +8,17 @@ use serde::Serialize;
 pub enum Permission {
     /// See who is logged in with the own token, and log out.
     OwnSession,
+    /// Read and change the own settings of the modules, and no others.
+    OwnSettings,
     /// Read the health and the status of the cluster and its nodes.
     HealthRead,
     /// Read the replicated data.
     DataRead,
     /// Change and delete the replicated data.
     DataWrite,
-    /// Read the settings of the modules, but no secrets.
+    /// Read the admin settings of the modules, but no secrets.
     SettingsRead,
-    /// Change the settings of the modules.
+    /// Change the admin settings of the modules.
     SettingsWrite,
     /// Read the list of the users.
     UsersRead,
@@ -26,6 +28,8 @@ pub enum Permission {
     ListsRead,
     /// Change these lists.
     ListsWrite,
+    /// Give lists of deleted users to others (LIST-4).
+    ListsAssign,
 }
 
 /// Decides which permissions a principal has.
@@ -42,7 +46,10 @@ impl Role {
     /// Has no default, so that each new permission has to be decided for each role.
     pub fn allows(self, permission: Permission) -> bool {
         match permission {
-            Permission::OwnSession | Permission::ListsRead | Permission::ListsWrite => match self {
+            Permission::OwnSession
+            | Permission::OwnSettings
+            | Permission::ListsRead
+            | Permission::ListsWrite => match self {
                 Self::Admin | Self::User => true,
             },
             Permission::HealthRead
@@ -51,7 +58,8 @@ impl Role {
             | Permission::SettingsRead
             | Permission::SettingsWrite
             | Permission::UsersRead
-            | Permission::UsersWrite => match self {
+            | Permission::UsersWrite
+            | Permission::ListsAssign => match self {
                 Self::Admin => true,
                 Self::User => false,
             },
@@ -67,4 +75,13 @@ pub struct Principal {
     /// Only shown to the principal itself, e.g. the email address. Never logged.
     pub name: String,
     pub role: Role,
+    /// Whether several people can use the same credentials. They have no own settings.
+    pub shared: bool,
+}
+
+impl Principal {
+    /// What the own settings belong to. `None` if they could belong to several people.
+    pub fn account(&self) -> Option<&str> {
+        (!self.shared).then_some(&*self.id)
+    }
 }

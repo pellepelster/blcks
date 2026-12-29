@@ -3,6 +3,8 @@
 //! Only the data keys are encrypted again (DATA-2). This can be interrupted at any time, and is
 //! continued by starting it again with the same secrets.
 
+use std::path::Path;
+
 use blcks_encryption::envelope::StorageKey;
 use blcks_file_data::rotation_marker;
 use blcks_module::{BoxError, ControllerDataDirectory, Progress};
@@ -66,6 +68,30 @@ pub(crate) async fn rotate_secret(
     // Damaged objects do not prevent this, because the rotation can do nothing about them.
     rotation_marker::remove(&directory.rotation_marker())?;
     Ok(result?)
+}
+
+/// What the user has to know at the end, and whether everything worked.
+pub(crate) fn explain(
+    directory: &Path,
+    result: Result<RotationReport, BoxError>,
+) -> (bool, String) {
+    const NEXT: &str = "use the value of `new_cluster_secret` for `cluster_secret` in the config file now, \
+                        and remove `new_cluster_secret`";
+    match result {
+        Ok(RotationReport { changed, unchanged }) => {
+            let done =
+                format!("ok, {changed} objects changed, {unchanged} already used the new secret");
+            (true, format!("{done}\n{NEXT}"))
+        }
+        Err(error) => {
+            let mut text = format!("not ok, {}: {error}", directory.display());
+            // Otherwise the node would be started with the old secret, or this again and again.
+            if let Some(RotationError::Damaged(_)) = error.downcast_ref() {
+                text = format!("{text}\neverything else uses the new secret: {NEXT}");
+            }
+            (false, text)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -359,7 +385,8 @@ mod tests {
             .unwrap();
         fs::write(&damaged, "damaged").unwrap();
 
-        let error = rotate(&directory).await.unwrap_err().to_string();
+        let (worked, error) = explain(directory.path(), rotate(&directory).await);
+        assert!(!worked && error.contains("for `cluster_secret`"), "{error}");
         let name = damaged.file_name().unwrap().to_str().unwrap();
         assert!(error.contains(name), "{error}");
         assert_eq!(fs::read(&damaged).unwrap(), b"damaged");

@@ -18,8 +18,8 @@ use axum::response::{IntoResponse, Response};
 use blcks_authentication::{Permission, Principal};
 use blcks_module_grocery::texts::{self, Language, Text};
 use blcks_module_grocery::{
-    Category, CategoryValues, GroceryError, GroceryModule, Item, ItemValues, List, ListValues,
-    MAX_LIMIT, NewItem, Page, PageRequest, Suggestion,
+    Category, CategoryValues, GroceryError, GroceryModule, Item, ItemValues, List, ListOwner,
+    ListValues, MAX_LIMIT, NewItem, Page, PageRequest, Suggestion,
 };
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -33,6 +33,8 @@ use crate::openapi::{Place, empty, parameter};
 /// Who sends a request, and in which language the answer is.
 struct Caller {
     user: String,
+    /// What the own settings belong to.
+    account: Option<String>,
     language: Language,
 }
 
@@ -44,6 +46,7 @@ impl Caller {
         let principal = principal.ok_or_else(|| Failure::unexpected(language))?;
         Ok(Self {
             user: principal.name.clone(),
+            account: principal.account().map(str::to_string),
             language,
         })
     }
@@ -116,7 +119,7 @@ impl Failure {
             GroceryError::NotOwner => new(StatusCode::FORBIDDEN, &texts::ONLY_OWNER_SHARES),
             GroceryError::Unknown(text) => new(StatusCode::UNPROCESSABLE_ENTITY, text),
             GroceryError::TooLarge => new(StatusCode::PAYLOAD_TOO_LARGE, &texts::TOO_LARGE_PHOTO),
-            GroceryError::NoRoom => new(StatusCode::INSUFFICIENT_STORAGE, &texts::NO_ROOM),
+            GroceryError::NoRoom(text) => new(StatusCode::INSUFFICIENT_STORAGE, text),
             GroceryError::Busy => new(StatusCode::SERVICE_UNAVAILABLE, &texts::UNAVAILABLE),
             GroceryError::NoAi(text) => new(StatusCode::CONFLICT, text),
             GroceryError::TooManyDiscoveries => {
@@ -328,6 +331,7 @@ const LIST: (&str, &str) = ("id", "The ID of the list.");
 const ITEM: (&str, &str) = ("id", "The ID of the item.");
 const NO_LIST: (u16, &str) = (404, "The user sees no such list.");
 const NO_ITEM: (u16, &str) = (404, "The user sees no such item.");
+const NO_ROOM: (u16, &str) = (507, "The disk of the node is almost full.");
 const NO_PAGE: (u16, &str) = (400, "The page is not valid.");
 const UNKNOWN_CATEGORY: (u16, &str) = (422, "The category does not belong to the list.");
 
@@ -436,6 +440,7 @@ type GroceryEndpoint = Endpoint<Arc<ApiState>>;
 fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     const ALL: &str = "/lists";
     const ONE: &str = "/lists/{id}";
+    const OWNER: &str = "/lists/{id}/owner";
     const INVALID: (u16, &str) = (400, "The name or the icon is not valid, or the request is.");
     let read_all = with!(module, async |caller in Caller, Paged(page) in Paged| {
         let lists = module.lists(&caller.user, caller.language, page).await;
@@ -460,7 +465,35 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         deleted.map_err(caller.failed())?;
         Ok(StatusCode::NO_CONTENT.into_response())
     });
+    let set_owner = with!(module, async |
+        caller in Caller, Ids([id]) in Ids<1>, Content(new) in Content<ListOwner>
+    | {
+        let list = module.set_owner(&caller.user, id, &new.owner).await;
+        Ok(Json(list.map_err(caller.failed())?).into_response())
+    });
     vec![
+        Endpoint::new(
+            Method::PUT,
+            OWNER,
+            Permission::ListsAssign,
+            set_owner,
+            |operation| {
+                Description {
+                ids: &[LIST],
+                errors: &[
+                    (400, "The new owner has too many lists, or the request is not valid."),
+                    (404, "There is no such shared list."),
+                    (409, "The owner was not deleted, or the new owner has a list with this name."),
+                    (422, "There is no such user."),
+                ],
+                ..Description::new(
+                    "Makes another user the owner of a shared list whose owner was deleted. Only for \
+                     administrators",
+                )
+            }
+            .returns::<List>(operation, 200)
+            },
+        ),
         Endpoint::new(Method::GET, ALL, READ, read_all, |operation| {
             let summary =
                 "The lists of the user, and those that others share. Who never had one gets one";
@@ -473,7 +506,15 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         }),
         Endpoint::new(Method::POST, ALL, WRITE, add, |operation| {
             Description {
-                errors: &[INVALID, (409, "The user has another list with this name.")],
+                errors: &[
+                    (
+                        400,
+                        "The name or the icon is not valid, the user has too many lists, or the request is \
+                         not valid.",
+                    ),
+                    (409, "The user has another list with this name."),
+                    NO_ROOM,
+                ],
                 ..Description::new("Adds a list, with default categories")
             }
             .returns::<List>(operation, 201)
@@ -566,7 +607,7 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
             );
             Description {
                 ids: &[LIST],
-                errors: &[INVALID, NO_LIST, EXISTS],
+                errors: &[INVALID, NO_LIST, EXISTS, NO_ROOM],
                 ..Description::new("Adds a category at the end of a list")
             }
             .returns::<Category>(operation, 201)
@@ -709,11 +750,16 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         Endpoint::new(Method::POST, ALL, WRITE, add, |operation| {
             Description {
                 errors: &[
-                    INVALID,
+                    (
+                        400,
+                        "The name, the amount or the unit is not valid, there are too many items to buy, or \
+                         the request is not valid.",
+                    ),
                     (
                         422,
                         "The user sees no such list, or the category does not belong to it.",
                     ),
+                    NO_ROOM,
                 ],
                 ..Description::new("Adds an item to a list")
             }

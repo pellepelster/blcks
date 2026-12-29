@@ -5,10 +5,12 @@ edition.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+blcks-encryption.workspace = true
 blcks-module.workspace = true
 lettre.workspace = true
 schemars.workspace = true
 serde.workspace = true
+sha2.workspace = true
 zeroize = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]

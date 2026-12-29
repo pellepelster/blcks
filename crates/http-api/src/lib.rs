@@ -44,8 +44,9 @@ pub struct Api {
 struct ApiState {
     node: Arc<Node>,
     key_value: KeyValueStore,
-    /// Only of modules that have settings.
+    /// Only of modules that have admin settings.
     described_settings: Vec<DescribedSettings>,
+    modules_with_user_settings: Vec<Arc<dyn Module>>,
     health: NodeHealth,
     authenticator: Arc<Authenticator>,
 }
@@ -76,6 +77,10 @@ impl Api {
             state: Arc::new(ApiState {
                 key_value: KeyValueStore::new(cluster.node.clone()),
                 described_settings: endpoints::describe_settings(modules),
+                modules_with_user_settings: (modules.iter())
+                    .filter(|module| module.user_settings().is_some())
+                    .cloned()
+                    .collect(),
                 node: cluster.node.clone(),
                 health,
                 authenticator: Arc::new(authenticator),

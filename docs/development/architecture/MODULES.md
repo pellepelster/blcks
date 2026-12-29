@@ -16,20 +16,22 @@ What the modules of a node have in common. The rules of this document have the p
   add details, but never a secret or stored content. The health of a node is the worst health of its modules.
 - `MODULE-5` **The API path names the module.** All API endpoints of a module are below `/v1/<group>/<type>/<id>/`.
   Modules that do the same task in different ways have the same group, e.g. `/v1/login/admin-token/begin`. The path
-  has no group if the module has none, and no id if the id is `default`, e.g. `/v1/cluster/status`. Groups, types and
-  ids are never equal to another part at the same place in a path, thus each path belongs to only one module.
-- `MODULE-6` **A module describes its settings.** A setting is a value that an administrator can change while the
-  node runs, e.g. an API key. The module describes the name, the type, the default and the limits of each setting. The
-  values are the same on all nodes, and a module gets only its own. The API has them at `settings` below the path of
-  the module, and all descriptions at `/v1/settings`. A secret value is never shown or logged.
+  has no group if the module has none, and no id if the id is `default`, e.g. `/v1/grocery/lists`. Endpoints that are
+  only for administrators are below `admin` in the path of the module, e.g. `/v1/cluster/admin/status`, or below
+  `/v1/admin/` if they belong to no module. No other endpoint is there. Groups, types and ids are never `admin` and
+  never equal to another part at the same place in a path, thus each path belongs to only one module.
+- `MODULE-6` **A module describes its admin settings.** An admin setting is a value that an administrator can change
+  while the node runs, e.g. an API key. The module describes the name, the type, the default and the limits of each
+  setting. The values are the same on all nodes, and a module gets only its own. The API has them at `admin/settings`
+  below the path of the module, and all descriptions at `/v1/admin/settings`. A secret value is never shown or logged.
 - `MODULE-7` **Each module has a navigation entry.** The entry has the display name of the module and opens a page with
   its health and its settings. Modules with the same type and the same id on different nodes have one entry together.
   The console makes the entry and the page from what the module describes, thus a new module needs no change to the
   console. A module that manages its own data can have one more tab on its page, e.g. the list of users.
-- `MODULE-8` **A module can have an off switch.** This setting turns the module on or off on all nodes. A module
-  without it is always on. A module that is off does no work, and answers only requests for its health and its
-  settings. It keeps its data.
+- `MODULE-8` **A module can have an off switch.** This setting turns the module on or off on all nodes. A module without
+  it is always on. A module that is off does no work, and answers only requests for its health and its admin settings.
+  It keeps its data.
 - `MODULE-9` **Only administrators manage modules.** Only a login with the role of an administrator reads or changes the
-  settings of a module (`MODULE-6`), and sees its health (`MODULE-4`), its navigation entry and its page (`MODULE-7`).
-  Other roles get only what a module offers to them, thus a new endpoint of a module is only for administrators unless
-  its permission is given to another role.
+  admin settings of a module (`MODULE-6`), and sees its health (`MODULE-4`), its navigation entry and its page
+  (`MODULE-7`). Other roles get only what a module offers to them, thus a new endpoint of a module is only for
+  administrators unless its permission is given to another role.

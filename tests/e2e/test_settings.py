@@ -10,7 +10,7 @@ from playwright.sync_api import Browser, expect
 from cluster import ADMIN_TOKEN, Cluster, Node, eventually
 from web_app import Setup, expect_logged_in
 
-PATH = "/v1/openrouter/settings"
+PATH = "/v1/openrouter/admin/settings"
 
 
 def read(node: Node) -> dict:
@@ -53,9 +53,9 @@ def test_settings_are_the_same_on_all_nodes(cluster: Cluster) -> None:
     assert content == "API key: it could not be checked, because OpenRouter can not be reached."
     check()
     for node in nodes:
-        assert node.request("GET", "/v1/cluster/kv/settings%2Fopenrouter")[0] == 400
-        assert "private-key" not in node.request("GET", "/v1/health")[1]
-    openrouter = json.loads(nodes[0].request("GET", "/v1/openrouter/health")[1])
+        assert node.request("GET", "/v1/cluster/admin/kv/settings%2Fopenrouter")[0] == 400
+        assert "private-key" not in node.request("GET", "/v1/admin/health")[1]
+    openrouter = json.loads(nodes[0].request("GET", "/v1/openrouter/admin/health")[1])
     assert (openrouter["enabled"], openrouter["status"]) == (False, "healthy")
     assert "private-key" not in cluster.logs()
 
@@ -68,7 +68,7 @@ def test_module_7_pages_of_modules(setup: Setup, browser: Browser) -> None:
     expect_logged_in(page)
 
     entries = page.get_by_role("navigation", name="Modules").get_by_role("link")
-    names = ["Admin token", "Cluster", "Email", "Node data", "OpenRouter", "Users"]
+    names = ["Admin token", "Cluster", "Email", "Node data", "OpenRouter", "Session authority", "Users"]
     expect(entries.locator(".nav-text")).to_have_text(names)
     tabs = page.get_by_role("navigation", name="Parts of the module").get_by_role("link")
     for name in names[:4]:

@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 
 import { User } from './user';
 
-const URL = '/v1/users/accounts';
+const URL = '/v1/users/admin/accounts';
 
 /** Shows the users of the cluster, adds and deletes them. */
 @Component({

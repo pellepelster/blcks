@@ -13,12 +13,15 @@ use time::OffsetDateTime;
 use time::macros::format_description;
 
 use crate::texts::{self, Language, Text};
-use crate::values::{CategoryValues, CheckedItem, ListValues, MAX_CATEGORIES, name_key};
+use crate::values::{
+    CategoryValues, CheckedItem, ListValues, MAX_CATEGORIES, MAX_ITEMS, MAX_LISTS, name_key,
+};
 use crate::{GroceryError, Page, PageRequest};
 
 pub(crate) const MIGRATIONS: &[Migration] = &[
     migration!("V1__create_lists"),
     migration!("V2__create_photos"),
+    migration!("V3__create_users"),
 ];
 
 /// The lists that a user sees (LIST-2). The user always is the first parameter.
@@ -65,6 +68,9 @@ pub struct List {
     pub shared: bool,
     /// Whether it belongs to the user, who then can rename, share and delete it.
     pub mine: bool,
+    /// Whether the owner was deleted, so that an administrator can make another user the owner. Missing if not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub owner_deleted: bool,
     /// How many items are to buy.
     pub items: i64,
     /// One emoji, null for none.
@@ -147,7 +153,8 @@ impl List {
         format!(
             "SELECT id, name, shared, owner = ?1, icon, created_at, updated_at,
                 (SELECT count(*) FROM items
-                 WHERE list_id = lists.id AND deleted_at IS NULL AND checked_at IS NULL)
+                 WHERE list_id = lists.id AND deleted_at IS NULL AND checked_at IS NULL),
+                EXISTS (SELECT 1 FROM users WHERE name = lists.owner AND missing_since IS NOT NULL)
              FROM lists WHERE {VISIBLE} {condition}"
         )
     }
@@ -162,6 +169,7 @@ impl List {
             created_at: row.get(5)?,
             updated_at: row.get(6)?,
             items: row.get(7)?,
+            owner_deleted: row.get(8)?,
         })
     }
 }
@@ -262,6 +270,15 @@ pub(crate) fn had_list(connection: &Connection, user: &str) -> Result<bool, BoxE
     Ok(connection.prepare_cached(select)?.exists([user])?)
 }
 
+/// Fails if the user can not have another list.
+fn check_count(connection: &Connection, user: &str) -> Result<(), BoxError> {
+    let count = "SELECT count(*) FROM lists WHERE owner = ?1 AND deleted_at IS NULL";
+    if connection.query_row(count, [user], |row| row.get::<_, i64>(0))? >= MAX_LISTS {
+        return Err(GroceryError::Invalid(vec![&texts::TOO_MANY_LISTS]).into());
+    }
+    Ok(())
+}
+
 /// Starts with the default categories (GROCERY-5).
 pub(crate) fn insert_list(
     connection: &Connection,
@@ -270,6 +287,7 @@ pub(crate) fn insert_list(
     language: Language,
     now: i64,
 ) -> Result<List, BoxError> {
+    check_count(connection, user)?;
     let insert =
         "INSERT INTO lists (owner, name, shared, icon, created_at) VALUES (?1, ?2, ?3, ?4, ?5)";
     let inserted = connection.execute(
@@ -331,6 +349,92 @@ pub(crate) fn delete_list(
     Ok(())
 }
 
+/// Remembers whether somebody is a user of the cluster. Who logs in without being one is an administrator.
+pub(crate) fn set_user(connection: &Connection, name: &str, is_user: bool) -> Result<(), BoxError> {
+    let change = if is_user {
+        "INSERT INTO users (name) VALUES (?1) ON CONFLICT (name) DO UPDATE SET missing_since = NULL"
+    } else {
+        "DELETE FROM users WHERE name = ?1"
+    };
+    connection.execute(change, [name])?;
+    Ok(())
+}
+
+/// Everybody who has a list or is known as a user.
+pub(crate) fn owners(connection: &Connection) -> Result<Vec<String>, BoxError> {
+    let select = "SELECT owner FROM lists WHERE deleted_at IS NULL UNION SELECT name FROM users";
+    let mut select = connection.prepare(select)?;
+    let owners = select.query_map([], |row| row.get(0))?;
+    Ok(owners.collect::<Result<_, _>>()?)
+}
+
+/// Remembers that a user was deleted, and returns whether this was noticed at least this time ago (LIST-4).
+/// Has no effect for administrators, for whom this is never true.
+pub(crate) fn set_missing(
+    connection: &Connection,
+    user: &str,
+    keep_for: i64,
+    now: i64,
+) -> Result<bool, BoxError> {
+    let update = "UPDATE users SET missing_since = coalesce(missing_since, ?2) WHERE name = ?1";
+    connection.execute(update, (user, now))?;
+    let is_over = "SELECT 1 FROM users WHERE name = ?1 AND missing_since <= ?2";
+    Ok((connection.prepare(is_over)?).exists((user, now - keep_for))?)
+}
+
+/// Afterwards, nobody uses the photos of the user anymore that were on these lists, so they are deleted with the
+/// other ones.
+pub(crate) fn delete_private_lists(
+    connection: &Connection,
+    user: &str,
+    now: i64,
+) -> Result<(), BoxError> {
+    let private = "SELECT id FROM lists WHERE owner = ?1 AND shared = 0 AND deleted_at IS NULL";
+    let mut private = connection.prepare(private)?;
+    let lists = private.query_map([user], |row| row.get(0))?;
+    for list in lists.collect::<Result<Vec<i64>, _>>()? {
+        delete_list(connection, user, list, now)?;
+    }
+    // Photos that are still on a list of others stay.
+    connection.execute(
+        "UPDATE photos SET unused_since = 0 WHERE owner = ?1",
+        [user],
+    )?;
+    Ok(())
+}
+
+/// The owner of a shared list, if they were deleted (LIST-4).
+pub(crate) fn deleted_owner(connection: &Connection, id: i64) -> Result<String, BoxError> {
+    let select = "SELECT owner, EXISTS (SELECT 1 FROM users WHERE name = owner AND missing_since IS NOT NULL)
+                  FROM lists WHERE id = ?1 AND shared = 1 AND deleted_at IS NULL";
+    let owner = connection.query_row(select, [id], |row| Ok((row.get(0)?, row.get(1)?)));
+    match found(owner.optional()?)? {
+        (owner, true) => Ok(owner),
+        (_, false) => Err(GroceryError::Exists(&texts::OWNER_EXISTS).into()),
+    }
+}
+
+/// Only if the owner is still the old one.
+pub(crate) fn set_owner(
+    connection: &Connection,
+    user: &str,
+    id: i64,
+    (old, new): (&str, &str),
+    now: i64,
+) -> Result<List, BoxError> {
+    check_count(connection, new)?;
+    let update = "UPDATE lists SET owner = ?3, updated_at = ?4
+                  WHERE id = ?1 AND owner = ?2 AND shared = 1 AND deleted_at IS NULL";
+    let updated = unique(
+        connection.execute(update, (id, old, new, now)),
+        &texts::OWNER_HAS_LIST,
+    )?;
+    if updated == 0 {
+        return Err(GroceryError::NotFound.into());
+    }
+    list(connection, user, id)
+}
+
 /// The items to buy, by the order of their categories (GROCERY-5). With `checked`, also the latest bought
 /// item of each name that is not to buy (GROCERY-2).
 pub(crate) fn items(
@@ -385,6 +489,11 @@ pub(crate) fn insert_item(
         return Err(GroceryError::Unknown(&texts::UNKNOWN_LIST).into());
     }
     check_category(connection, list, values.category_id)?;
+    let count = "SELECT count(*) FROM items
+                 WHERE list_id = ?1 AND deleted_at IS NULL AND checked_at IS NULL";
+    if connection.query_row(count, [list], |row| row.get::<_, i64>(0))? >= MAX_ITEMS {
+        return Err(GroceryError::Invalid(vec![&texts::TOO_MANY_ITEMS]).into());
+    }
     let key = name_key(&values.name);
     let latest = "SELECT category_id, photo_id FROM items
                   WHERE list_id = ?1 AND name_key = ?2 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1";
