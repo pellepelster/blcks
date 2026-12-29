@@ -54,6 +54,11 @@ jobs:
           cd build
           ./blcks-linux-x86_64 --help >/dev/null
           sha256sum blcks-linux-x86_64 >blcks-linux-x86_64.sha256
+      # A release has the version of its tag. If this fails, the version in Cargo.toml has to be changed.
+      - if: github.ref_type == 'tag'
+        run: test "$(build/blcks-linux-x86_64 --version)" = "blcks ${TAG#v}"
+        env:
+          TAG: ${{ github.ref_name }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: controller
