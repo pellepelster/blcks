@@ -61,15 +61,24 @@ class Setup:
             ["--disable-version-check", *(mailpit_options or ["--smtp-auth-allow-insecure"])],
         )
         eventually(lambda: self.mails())
-        self._run(
-            "node",
-            ["--entrypoint", "blcks", "--volume", f"{file}:/run/blcks.yaml:ro"],
-            ["localhost/blcks-e2e", "--config", "/run/blcks.yaml", "--controller-id", "node"],
-            ["--controller-data-dir", "/data", "--cluster-bootstrap"],
-            ["--cluster-listen", f"127.0.0.1:{self.cluster}"],
-            ["--api", f"127.0.0.1:{self.api}", "--ui"],
-        )
+        self._start_node("node", self.cluster, self.api, "--cluster-bootstrap")
         eventually(lambda: self.health())
+
+    def start_other_node(self) -> str:
+        """Adds a node to the cluster, and returns the URL of its API."""
+        cluster, api = free_ports(2)
+        self._start_node("other", cluster, api, "--cluster-peer", f"127.0.0.1:{self.cluster}")
+        return f"http://localhost:{api}"
+
+    def _start_node(self, name: str, cluster: int, api: int, *options: str) -> None:
+        file = self.directory / "blcks.yaml"
+        self._run(
+            name,
+            ["--entrypoint", "blcks", "--volume", f"{file}:/run/blcks.yaml:ro"],
+            ["localhost/blcks-e2e", "--config", "/run/blcks.yaml", "--controller-id", name],
+            ["--controller-data-dir", "/data", "--cluster-listen", f"127.0.0.1:{cluster}"],
+            ["--api", f"127.0.0.1:{api}", "--ui", *options],
+        )
 
     def _run(self, name: str, *arguments: list[str]) -> None:
         options = ["--detach", "--network", "host", "--volume", f"{self.directory}:/shared:ro"]
@@ -124,7 +133,7 @@ class Setup:
     def mails(self) -> list[dict]:
         return self.get(f"http://127.0.0.1:{self.mailpit}/api/v1/messages")["messages"]
 
-    def code(self) -> str:
+    def code(self, address: str = ADMIN) -> str:
         """Waits for the only email, deletes it, and returns its code."""
 
         def find() -> dict:
@@ -133,7 +142,7 @@ class Setup:
             return mails[0]
 
         mail = eventually(find)
-        assert [to["Address"] for to in mail["To"]] == [ADMIN]
+        assert [to["Address"] for to in mail["To"]] == [address]
         assert mail["From"]["Address"] == "blcks@example.org"
         assert mail["Subject"] == "Your code for solidblocks"
         base = f"http://127.0.0.1:{self.mailpit}/api/v1"

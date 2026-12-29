@@ -3,6 +3,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, exhaustMap, map, Observable, of, scan, switchMap, timer } from 'rxjs';
 
+import { Account } from '../session/account';
 import { Session } from '../session/session';
 import { HealthResponse, NetworkHealth, NodeStatus, Tone } from './network-health';
 import { nodeViews } from './node-views';
@@ -31,15 +32,19 @@ interface State {
   answered: boolean;
 }
 
-/** Refreshes the health of the cluster for as long as the user is logged in. */
+/** Refreshes the health of the cluster for as long as an administrator is logged in (MODULE-9). */
 @Injectable({ providedIn: 'root' })
 export class Health {
   private readonly http = inject(HttpClient);
 
+  private readonly session = inject(Session);
+  private readonly account = inject(Account);
+  private readonly token = computed(() =>
+    this.account.role() === 'admin' ? this.session.token() : null,
+  );
+
   private readonly state = toSignal(
-    toObservable(inject(Session).token).pipe(
-      switchMap((token) => (token ? this.refresh() : of(undefined))),
-    ),
+    toObservable(this.token).pipe(switchMap((token) => (token ? this.refresh() : of(undefined)))),
   );
 
   readonly current = computed(() => this.state()?.health?.network ?? null);

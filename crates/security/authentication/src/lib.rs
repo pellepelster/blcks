@@ -6,6 +6,7 @@ mod authenticator;
 mod module;
 mod principal;
 mod token;
+mod users;
 
 pub use self::address::parse_address;
 pub use self::authenticator::{Authenticator, LoginFailure, LoginInfo};
@@ -15,3 +16,4 @@ pub use self::module::{
 };
 pub use self::principal::{Permission, Principal, Role};
 pub use self::token::{Token, is_jwt};
+pub use self::users::{KnownUser, UserDirectory};

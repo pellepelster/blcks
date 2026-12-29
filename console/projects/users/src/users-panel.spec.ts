@@ -109,6 +109,24 @@ describe('UsersPanel', () => {
     expect(rows()).toEqual([['zoe@example.org', '']]);
   });
 
+  it('signs out a user', async () => {
+    const { click, element, problem, rows, update } = await open();
+    await update(() => http.expectOne(url).flush([ada, zoe]));
+    const status = () => element.querySelector('[role=status]')!.textContent;
+    const request = () => http.expectOne({ method: 'POST', url: `${url}/u2/sign-out` });
+    await click('Sign out: zoe@example.org');
+    await update(() => request().flush(null));
+    expect(status()).toBe('zoe@example.org is signed out.');
+    expect(rows()).toHaveLength(2);
+
+    await click('Sign out: zoe@example.org');
+    expect(status()).toBe('');
+    const unknown = { status: 404, statusText: 'Not Found' };
+    await update(() => request().flush('There is no such user.', unknown));
+    expect(problem()).toBe('There is no such user.');
+    expect(status()).toBe('');
+  });
+
   it('can load the users again', async () => {
     const { click, element, problem, rows, update } = await open();
     await update(() => http.expectOne(url).error(new ProgressEvent('error')));

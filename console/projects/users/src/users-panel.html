@@ -1,8 +1,8 @@
 <form class="card mb-3" aria-label="Add a user" (submit)="add($event, email, name)">
   <div class="card-body">
     <p>
-      The users of this cluster. They can not log in yet, only the administrators in the config file
-      of a node can.
+      The users of this cluster. They log in with a code by email, on each node with
+      <code>email_login</code> in its config file. The administrators there are not in this list.
     </p>
     <div class="fields">
       <div>
@@ -37,6 +37,8 @@
 @if (problem(); as problem) {
   <div class="alert alert-danger" role="alert">{{ problem }}</div>
 }
+
+<div role="status">{{ done() }}</div>
 
 @if (users(); as users) {
   @if (users.length === 0) {
@@ -78,6 +80,15 @@
                     Cancel
                   </button>
                 } @else {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    [attr.aria-label]="'Sign out: ' + user.email"
+                    [disabled]="busy()"
+                    (click)="signOut(user)"
+                  >
+                    Sign out
+                  </button>
                   <button
                     type="button"
                     class="btn btn-sm btn-outline-danger"

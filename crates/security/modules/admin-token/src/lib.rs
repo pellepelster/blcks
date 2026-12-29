@@ -77,6 +77,7 @@ impl AuthenticationModule for AdminTokenAuthenticationModule {
         }
         Ok(Principal {
             id: "admin".to_string(),
+            name: "admin".to_string(),
             role: Role::Admin,
         })
     }

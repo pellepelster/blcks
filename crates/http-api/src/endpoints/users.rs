@@ -81,6 +81,34 @@ pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOpe
     key_value::not_changed(operation)
 }
 
+pub(super) async fn sign_out(users: Arc<UsersModule>, id: String) -> Result<StatusCode, ApiError> {
+    match users.sign_out(&id).await {
+        Ok(true) => Ok(StatusCode::NO_CONTENT),
+        Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such user.".to_string())),
+        Err(error) => Err(key_value::not_written(&error)),
+    }
+}
+
+pub(super) fn describe_sign_out(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+    let summary = "Ends all sessions of a user on all nodes";
+    let mut operation = path_parameter(operation.summary(summary), "id", "The ID of the user.");
+    operation = empty::<204>(
+        operation,
+        "A majority of the voting nodes has stored the change.",
+    );
+    operation = text::<400>(operation, "The ID is not encoded correctly.");
+    operation = text::<404>(
+        operation,
+        "There is no such user, or this node does not know them yet.",
+    );
+    operation = text::<409>(
+        operation,
+        "Others changed the user at the same time. Nothing was changed.",
+    );
+    operation = text::<500>(operation, "The reason of an unexpected error.");
+    key_value::not_changed(operation)
+}
+
 fn not_added(error: &AddError) -> ApiError {
     let status = match error {
         AddError::InvalidAddress | AddError::InvalidName => StatusCode::UNPROCESSABLE_ENTITY,

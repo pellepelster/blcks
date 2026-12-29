@@ -2,9 +2,10 @@
 
 import json
 
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, Error, expect
 
 from cluster import ADMIN_TOKEN, Cluster, Node, eventually
+from test_email_login import enter_code, request_code
 from web_app import Setup, expect_logged_in
 
 PATH = "/v1/users/accounts"
@@ -44,6 +45,10 @@ def test_users_are_the_same_on_all_nodes(cluster: Cluster) -> None:
         assert "example.org" not in node.request("GET", "/v1/health")[1]
         key = f"modules%2Fusers%2Fdefault%2Faccounts%2F{ada['id']}"
         assert node.request("GET", f"/v1/cluster/kv/{key}")[0] == 400
+    sign_out = f"{PATH}/{ada['id']}/sign-out"
+    assert nodes[1].request("POST", sign_out)[0] == 204
+    assert nodes[1].request("POST", f"{PATH}/unknown/sign-out")[0] == 404
+    assert "sessions" not in nodes[1].request("GET", PATH)[1]
     assert nodes[1].request("DELETE", f"{PATH}/{ada['id']}")[0] == 204
     eventually(lambda: check("zoe@example.org"))
     logs = cluster.logs().lower()
@@ -77,3 +82,107 @@ def test_users_in_the_console(setup: Setup, browser: Browser) -> None:
     expect(rows.locator("td:first-child")).to_have_text(["zoe@example.org"])
     page.reload()
     expect(rows.locator("td:first-child")).to_have_text(["zoe@example.org"])
+
+
+def test_module_9_a_user_logs_in_by_email(setup: Setup, browser: Browser) -> None:
+    setup.start()
+    user = "ada@example.org"
+    admin = setup.open(browser)
+    admin.get_by_label("Admin token").fill(ADMIN_TOKEN)
+    admin.get_by_role("button", name="Log in").click()
+    expect_logged_in(admin)
+    admin.get_by_role("navigation", name="Modules").get_by_role("link", name="Users").click()
+    form = admin.get_by_role("form", name="Add a user")
+    form.get_by_label("Email address").fill(user)
+    form.get_by_role("button", name="Add").click()
+    delete = admin.get_by_role("button", name=f"Delete: {user}")
+    expect(delete).to_be_visible()
+
+    page = setup.open(browser)
+    paths = []
+    page.on("request", lambda request: paths.append(request.url.removeprefix(setup.url)))
+
+    def log_in() -> str:
+        request_code(page, user)
+        enter_code(page, setup.code(user))
+        expect(page.get_by_text(f"You are logged in as {user}.")).to_be_visible()
+        return page.evaluate("Object.values(sessionStorage)[0]")
+
+    def status(path: str, token: str, method: str = "GET") -> int:
+        headers = {"Authorization": f"Bearer {token}"}
+        return page.context.request.fetch(path, method=method, headers=headers).status
+
+    token = log_in()
+    page.goto("/console/modules/cluster")
+    expect(page.get_by_text(f"You are logged in as {user}.")).to_be_visible()
+    expect(page.get_by_role("navigation")).to_have_count(0)
+    # The page does not even ask for what is only for administrators.
+    assert {path for path in paths if path.startswith("/v1/") and "log" not in path} == {
+        "/v1/session"
+    }
+    assert status("/v1/session", token) == 200
+    for path in ("/v1/health", "/v1/settings", PATH, "/v1/cluster/kv/a", "/v1/users/health"):
+        assert status(path, token) == 403, path
+
+    page.get_by_role("button", name="Log out").click()
+    expect(page.get_by_role("button", name="email")).to_be_visible()
+    eventually(lambda: _assert_equal(status("/v1/session", token), 401))
+
+    token = log_in()
+    admin.get_by_role("button", name=f"Sign out: {user}").click()
+    expect(admin.get_by_role("status")).to_have_text(f"{user} is signed out.")
+    assert status("/v1/session", token) == 401
+    page.reload()
+    expect(page.get_by_text("The session has ended, log in again.")).to_be_visible()
+
+    token = log_in()
+    delete.click()
+    admin.get_by_role("button", name=f"Delete now: {user}").click()
+    expect(admin.get_by_text("There are no users yet.")).to_be_visible()
+    assert status("/v1/session", token) == 401
+    assert user not in setup.logs()
+
+
+def test_a_sign_out_ends_the_sessions_on_all_nodes(setup: Setup, browser: Browser) -> None:
+    setup.start()
+    other = setup.start_other_node()
+    user = "ada@example.org"
+    page = setup.open(browser)
+
+    def status(url: str, token: str, method: str = "GET", **options) -> int:
+        headers = {"Authorization": f"Bearer {token}"}
+        try:
+            return page.context.request.fetch(url, method=method, headers=headers, **options).status
+        except Error:
+            # The other node has not started yet.
+            return 0
+
+    new = {"email": user, "name": ""}
+
+    def add_user() -> None:
+        assert status(other + PATH, ADMIN_TOKEN, "POST", data=new) == 201
+
+    eventually(add_user)
+    [account] = eventually(lambda: _users(setup))
+    request_code(page, user)
+    enter_code(page, setup.code(user))
+    expect(page.get_by_text(f"You are logged in as {user}.")).to_be_visible()
+    token = page.evaluate("Object.values(sessionStorage)[0]")
+    assert status("/v1/session", token) == 200
+    # A session is only known to the node that created it.
+    assert status(f"{other}/v1/session", token) == 401
+
+    sign_out = f"{other}{PATH}/{account['id']}/sign-out"
+    assert status(sign_out, ADMIN_TOKEN, "POST") == 204
+    eventually(lambda: _assert_equal(status("/v1/session", token), 401))
+    assert _users(setup) == [account]
+
+
+def _users(setup: Setup) -> list[dict]:
+    users = setup.get(setup.url + PATH, Authorization=f"Bearer {ADMIN_TOKEN}")
+    assert users
+    return users
+
+
+def _assert_equal(first: object, second: object) -> None:
+    assert first == second

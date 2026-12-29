@@ -66,8 +66,11 @@ async fn data_5_each_user_is_an_own_entry() {
     // Must never change, because the stored users are found by it: "u" and the start of the SHA-256.
     assert_eq!(ada.id, "ucfe00dde46ef942601ffafb9e2825e80");
     let stored = pairs.get(key(&zoe.id)).await.unwrap().unwrap();
-    let expected = json!({ "email": "zoe@example.org", "name": "Zoë", "added": zoe.added });
-    assert_eq!(serde_json::from_str::<Value>(&stored).unwrap(), expected);
+    let mut stored: Value = serde_json::from_str(&stored).unwrap();
+    assert_eq!(stored["sessions"].take().as_str().unwrap().len(), 32);
+    let expected =
+        json!({ "email": "zoe@example.org", "name": "Zoë", "added": zoe.added, "sessions": null });
+    assert_eq!(stored, expected);
     assert_eq!(zoe.added.len(), "2026-01-31T12:00:00Z".len());
     assert!(zoe.added.starts_with("20") && zoe.added.ends_with('Z'));
     // Sorted by the address.
@@ -160,4 +163,53 @@ async fn module_4_damaged_users_do_not_hide_the_others() {
         users.health().await,
         health(HealthStatus::Degraded, 2, error)
     );
+}
+
+#[tokio::test]
+async fn the_sessions_of_a_user_can_be_ended() {
+    let directory = TempDir::new().unwrap();
+    let (users, pairs) = start(&directory).await;
+    let find = async |address: &str| users.find(address).await.unwrap();
+    assert_eq!(find(ADA).await, None);
+    assert!(!users.sign_out("unknown").await.unwrap());
+    assert_eq!(users.list().await.unwrap(), []);
+    let ada = users.add(ADA, "").await.unwrap();
+    let zoe = users.add("zoe@example.org", "").await.unwrap();
+    let (first, other) = (
+        find(ADA).await.unwrap(),
+        find("zoe@example.org").await.unwrap(),
+    );
+    assert_eq!((&first.id, &other.id), (&ada.id, &zoe.id));
+    assert!(first.sessions != other.sessions && !first.sessions.is_empty());
+    assert_eq!(find(ADA).await.unwrap(), first);
+
+    assert!(users.sign_out(&ada.id).await.unwrap());
+    let second = find(ADA).await.unwrap();
+    assert_ne!(second.sessions, first.sessions);
+    assert_eq!(find("zoe@example.org").await.unwrap(), other);
+    assert_eq!(users.list().await.unwrap(), [ada.clone(), zoe]);
+
+    // Otherwise the sessions from before the deletion would be valid again.
+    users.delete(&ada.id).await.unwrap();
+    assert_eq!(find(ADA).await, None);
+    users.add(ADA, "").await.unwrap();
+    let third = find(ADA).await.unwrap();
+    assert!(third.sessions != first.sessions && third.sessions != second.sessions);
+
+    // From an older version, with a field of a newer one.
+    let stored = json!({ "email": ADA, "added": "", "new": 1 }).to_string();
+    pairs.set(key(&ada.id), stored).await.unwrap();
+    assert_eq!(find(ADA).await.unwrap().sessions, "");
+    assert!(users.sign_out(&ada.id).await.unwrap());
+    assert!(!find(ADA).await.unwrap().sessions.is_empty());
+    let stored = pairs.get(key(&ada.id)).await.unwrap().unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&stored).unwrap()["new"], 1);
+
+    pairs
+        .set(key(&ada.id), "private".to_string())
+        .await
+        .unwrap();
+    assert_eq!(find(ADA).await, None);
+    let error = users.sign_out(&ada.id).await.unwrap_err();
+    assert_eq!(error.to_string(), "the stored user is damaged");
 }

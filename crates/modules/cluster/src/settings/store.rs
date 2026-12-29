@@ -10,10 +10,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use tokio::time::sleep;
 
-/// How often a change is tried if others change the same settings. Together, this is longer than a node
+/// How often a change is tried if others change the same value. Together, this is longer than a node
 /// usually lags behind the leader.
-const MAX_ATTEMPTS: usize = 10;
-const RETRY_DELAY: Duration = Duration::from_millis(100);
+pub(crate) const MAX_ATTEMPTS: usize = 10;
+pub(crate) const RETRY_DELAY: Duration = Duration::from_millis(100);
 
 /// Reads the values as this node knows them, which can lag behind the leader. A change returns once a
 /// majority has stored it.

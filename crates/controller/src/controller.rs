@@ -144,22 +144,6 @@ impl Controller {
         for peer in peers {
             node.keep_connected(peer);
         }
-        let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
-        let mut api_listener = None;
-        if let Some((listener, admin_token)) = api {
-            api_listener = Some(listener);
-            let login = AdminTokenAuthenticationModule::new(admin_token);
-            logins.push(registry.start(login, self.stopped()).await?);
-            if let Some(login) = email_login {
-                logins.push(registry.start(login, self.stopped()).await?);
-            }
-            // Everybody knows its credentials, so it must never be part of a release.
-            if cfg!(debug_assertions) && dummy_user {
-                println!("this is a debug build, which accepts the credentials of the dummy user");
-                let login = DummyUserAuthenticationModule::new();
-                logins.push(registry.start(login, self.stopped()).await?);
-            }
-        }
         registry.start(node_data, self.stopped()).await?;
         let cluster = RaftClusterModule { node, listener };
         let cluster = registry.start(cluster, self.stopped()).await?;
@@ -169,6 +153,24 @@ impl Controller {
         registry.start(openrouter, self.stopped()).await?;
         let users = UsersModule::new(&cluster);
         let users = registry.start(users, self.stopped()).await?;
+        // After the users, who can log in.
+        let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
+        let mut api_listener = None;
+        if let Some((listener, admin_token)) = api {
+            api_listener = Some(listener);
+            let login = AdminTokenAuthenticationModule::new(admin_token);
+            logins.push(registry.start(login, self.stopped()).await?);
+            if let Some(login) = email_login {
+                let login = login.with_users(users.clone());
+                logins.push(registry.start(login, self.stopped()).await?);
+            }
+            // Everybody knows its credentials, so it must never be part of a release.
+            if cfg!(debug_assertions) && dummy_user {
+                println!("this is a debug build, which accepts the credentials of the dummy user");
+                let login = DummyUserAuthenticationModule::new();
+                logins.push(registry.start(login, self.stopped()).await?);
+            }
+        }
         if let Some(listener) = api_listener {
             let logins = Authenticator::new(logins)?;
             let api = Api::new(

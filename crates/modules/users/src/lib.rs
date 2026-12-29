@@ -10,15 +10,17 @@ mod tests;
 use std::io;
 
 use async_trait::async_trait;
-use blcks_authentication::parse_address;
-use blcks_module::{Health, HealthStatus, Module, ModuleId, ModuleType};
+use blcks_authentication::{KnownUser, UserDirectory, parse_address};
+use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
 use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
 use blcks_raft::WriteError;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
+use uuid::Uuid;
 
 const TYPE: ModuleType = ModuleType::new("users");
 const ACCOUNTS: &str = "accounts";
@@ -46,7 +48,14 @@ struct StoredUser {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     added: String,
+    /// All sessions of the user end when this changes. Empty for users of older versions, until they are
+    /// signed out. Never shown.
+    #[serde(default)]
+    sessions: String,
 }
+
+/// The name of the field in `StoredUser`.
+const SESSIONS: &str = "sessions";
 
 /// The messages never contain an address.
 #[derive(Debug, thiserror::Error)]
@@ -111,6 +120,7 @@ impl UsersModule {
             email,
             name,
             added: now(),
+            sessions: new_sessions(),
         };
         let value = serde_json::to_string(&stored).expect("it only has texts");
         match self.accounts.add(&id, value).await {
@@ -124,6 +134,19 @@ impl UsersModule {
     /// Also succeeds if there is no such user.
     pub async fn delete(&self, id: &str) -> Result<(), WriteError> {
         self.accounts.delete(id).await
+    }
+
+    /// Ends all sessions of a user on all nodes. Returns whether there is such a user.
+    pub async fn sign_out(&self, id: &str) -> Result<bool, WriteError> {
+        let sessions = new_sessions();
+        let change = |stored: &str| {
+            // Also has the fields that only newer versions know.
+            let stored: Result<Map<String, Value>, _> = serde_json::from_str(stored);
+            let mut stored = stored.map_err(|_| "the stored user is damaged".to_string())?;
+            stored.insert(SESSIONS.to_string(), sessions.clone().into());
+            Ok(Value::Object(stored).to_string())
+        };
+        self.accounts.update(id, change).await
     }
 
     /// The users, and how many entries are damaged.
@@ -160,11 +183,30 @@ fn id_of(email: &str) -> String {
     format!("u{}", hex.collect::<String>())
 }
 
+/// Different each time.
+fn new_sessions() -> String {
+    Uuid::new_v4().simple().to_string()
+}
+
 /// In UTC, without fractions of a second.
 fn now() -> String {
     let now = OffsetDateTime::now_utc();
     let now = now.replace_nanosecond(0).expect("zero is always valid");
     now.format(&Rfc3339).expect("the year has four digits")
+}
+
+#[async_trait]
+impl UserDirectory for UsersModule {
+    async fn find(&self, address: &str) -> Result<Option<KnownUser>, BoxError> {
+        let id = id_of(address);
+        let stored = self.accounts.get(&id).await?;
+        // The health tells if it is damaged.
+        let stored = stored.and_then(|stored| serde_json::from_str::<StoredUser>(&stored).ok());
+        Ok(stored.map(|stored| KnownUser {
+            id,
+            sessions: stored.sessions,
+        }))
+    }
 }
 
 #[async_trait]

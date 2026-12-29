@@ -212,16 +212,18 @@ impl AuthenticationModule for TestModule {
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
         match token {
             b"unavailable" => Err(LoginError::Unavailable),
-            _ if token == self.token.as_bytes() => Ok(principal()),
+            _ if token == self.token.as_bytes() => Ok(principal(Role::Admin)),
+            b"user" => Ok(principal(Role::User)),
             _ => Err(LoginError::Rejected),
         }
     }
 }
 
-fn principal() -> Principal {
+fn principal(role: Role) -> Principal {
     Principal {
         id: "test".to_string(),
-        role: Role::Admin,
+        name: "Test".to_string(),
+        role,
     }
 }
 
@@ -331,7 +333,9 @@ async fn each_endpoint_needs_a_principal() {
     let api = api(&directory, false).await;
     let endpoints = api.endpoints.protected;
     let unauthenticated = gate::check_permissions(endpoints.clone()).with_state(api.state);
-    let authenticated = unauthenticated.clone().layer(Extension(principal()));
+    let authenticated = unauthenticated
+        .clone()
+        .layer(Extension(principal(Role::Admin)));
     for endpoint in endpoints {
         let (method, path) = (&endpoint.method, example(&endpoint.path));
         let status = send(&unauthenticated, method, &path, None).await.status();
@@ -408,9 +412,11 @@ async fn module_5_all_paths_name_their_module() {
         "/logins",
         "/other/second/health",
         "/other/second/settings",
+        "/session",
         "/settings",
         "/users/accounts",
         "/users/accounts/{id}",
+        "/users/accounts/{id}/sign-out",
         "/users/health",
     ];
     assert_eq!(paths, expected);
@@ -1075,9 +1081,64 @@ async fn module_4_users_can_be_managed_and_are_not_shown_elsewhere() {
         "{health}"
     );
 
+    let sign_out = async |id: &str| {
+        request(Method::POST, &format!("{PATH}/{id}/sign-out"), Value::Null)
+            .await
+            .0
+    };
+    assert_eq!(sign_out(id).await, StatusCode::NO_CONTENT);
+    assert_eq!(sign_out("unknown").await, StatusCode::NOT_FOUND);
+    // How the sessions are ended is not shown.
+    assert_eq!(list().await, json!([user]));
+
     for _ in 0..2 {
         let deleted = request(Method::DELETE, &format!("{PATH}/{id}"), Value::Null).await;
         assert_eq!(deleted, (StatusCode::NO_CONTENT, String::new()));
     }
     assert_eq!(list().await, json!([]));
+}
+
+/// Has to be extended if something is offered to users.
+#[tokio::test]
+async fn module_9_users_can_only_use_what_is_offered_to_them() {
+    let directory = TempDir::new().unwrap();
+    let settings = TestModule {
+        module_type: "other",
+        group: None,
+        settings: true,
+        ..TEST
+    };
+    let (api, _registry) = api_with(&directory, false, &[TEST, settings])
+        .await
+        .unwrap();
+    let endpoints = api.endpoints.protected.iter();
+    let endpoints: Vec<_> = endpoints
+        .map(|endpoint| (endpoint.method.clone(), endpoint.path.clone()))
+        .collect();
+    let router = router(api);
+    let mut offered = Vec::new();
+    for (method, path) in endpoints {
+        let example = format!("/v1{}", example(&path));
+        let status = send(&router, &method, &example, Some("Bearer user"))
+            .await
+            .status();
+        if status != StatusCode::FORBIDDEN {
+            offered.push((method, path, status));
+        }
+    }
+    let session = || "/session".to_string();
+    let expected = [
+        (Method::GET, session(), StatusCode::OK),
+        (Method::DELETE, session(), StatusCode::NO_CONTENT),
+    ];
+    assert_eq!(offered, expected);
+
+    for (token, role) in [("user", "user"), (TOKEN, "admin")] {
+        let token = format!("Bearer {token}");
+        let response = send(&router, &Method::GET, "/v1/session", Some(&token)).await;
+        assert_eq!(
+            content(response).await,
+            json!({ "name": "Test", "role": role })
+        );
+    }
 }

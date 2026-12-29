@@ -18,3 +18,7 @@
 td {
   overflow-wrap: anywhere;
 }
+
+[role='status']:not(:empty) {
+  margin-bottom: 1rem;
+}

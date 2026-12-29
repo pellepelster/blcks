@@ -93,7 +93,7 @@ describe('App', () => {
     sessionStorage.clear();
   });
 
-  async function open() {
+  async function open(role?: 'user' | 'unknown') {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/');
     const settle = async () => {
@@ -133,7 +133,23 @@ describe('App', () => {
           .querySelector('form')!
           .dispatchEvent(new Event('submit', { cancelable: true }));
       });
-    return { element, login, logIn, offerForm, offerLogins, navigation, page, request, update };
+    const identify = (role = 'admin', name = 'admin') =>
+      update(() => http.expectOne('/v1/session').flush({ name, role }));
+    if (sessionStorage.getItem(STORAGE_KEY) && role !== 'unknown') {
+      await identify(role);
+    }
+    return {
+      element,
+      identify,
+      login,
+      logIn,
+      offerForm,
+      offerLogins,
+      navigation,
+      page,
+      request,
+      update,
+    };
   }
 
   it('opens the status page, and shows the status in the navigation', async () => {
@@ -292,7 +308,7 @@ describe('App', () => {
 
   it('requires a login, and shows the opened page after it', async () => {
     sessionStorage.clear();
-    const { login, logIn, offerLogins, page, request, update } = await open();
+    const { identify, login, logIn, offerLogins, page, request, update } = await open();
     expect(page()).toBeNull();
     http.expectNone('/v1/health');
     await offerLogins();
@@ -321,6 +337,7 @@ describe('App', () => {
     await update(() => complete().flush({ token: 'session' }));
     expect(login()).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBe('session');
+    await identify();
     const refresh = request();
     expect(refresh.request.headers.get('Authorization')).toBe('Bearer session');
     await update(() => refresh.flush(report(health())));
@@ -352,7 +369,7 @@ describe('App', () => {
 
   it('can need several steps to log in', async () => {
     sessionStorage.clear();
-    const { login, logIn, offerForm, offerLogins, request, update } = await open();
+    const { identify, login, logIn, offerForm, offerLogins, request, update } = await open();
     await offerLogins();
     const complete = () => http.expectOne('/v1/login/admin/complete');
     const label = () => login()!.querySelector('label')?.textContent;
@@ -381,6 +398,7 @@ describe('App', () => {
     expect(last.request.body).toEqual({ code: '1234', state: 'a1' });
     await update(() => last.flush({ token: 'session', expires_in_seconds: 60 }));
     expect(login()).toBeNull();
+    await identify();
     expect(request().request.headers.get('Authorization')).toBe('Bearer session');
   });
 
@@ -406,9 +424,14 @@ describe('App', () => {
   });
 
   it('ends the session and forgets the status on logout', async () => {
-    const { element, login, logIn, offerLogins, navigation, request, update } = await open();
+    const { element, identify, login, logIn, offerLogins, navigation, request, update } =
+      await open();
     await update(() => request().flush(report(health())));
     await update(() => element.querySelector<HTMLElement>('.log-out')!.click());
+    // Does not wait for it, and its failure does not matter.
+    const end = http.expectOne({ method: 'DELETE', url: '/v1/session' });
+    expect(end.request.headers.get('Authorization')).toBe('Bearer token');
+    await update(() => end.flush('', { status: 401, statusText: 'Unauthorized' }));
 
     expect(login()!.querySelector('[role=alert]')).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
@@ -418,7 +441,60 @@ describe('App', () => {
     await offerLogins();
     await logIn('valid');
     await update(() => http.expectOne('/v1/login/admin/complete').flush({ token: 'session' }));
+    await identify();
     expect(navigation().textContent).toContain('loading');
+  });
+
+  it('module_9: does not ask for the health if a user logs in after an administrator', async () => {
+    const { element, identify, logIn, offerLogins, request, update } = await open();
+    await update(() => request().flush(report(health())));
+    await update(() => element.querySelector<HTMLElement>('.log-out')!.click());
+    http.expectOne({ method: 'DELETE', url: '/v1/session' }).flush(null);
+    await offerLogins();
+    await logIn('valid');
+    await update(() => http.expectOne('/v1/login/admin/complete').flush({ token: 'session' }));
+    await identify('user');
+    await vi.advanceTimersByTimeAsync(5000);
+    http.expectNone('/v1/health');
+    expect(element.textContent).toContain('You are logged in as admin.');
+  });
+
+  it('module_9: shows nothing about the cluster to a user', async () => {
+    const { element, identify, logIn, login, offerLogins, update } = await open('unknown');
+    expect(element.textContent).toContain('Loading…');
+    http.expectNone('/v1/health');
+    await identify('user', 'ada@example.org');
+    expect(element.textContent).toContain('You are logged in as ada@example.org.');
+    for (const hidden of ['blcks-side-bar', 'router-outlet', 'blcks-status']) {
+      expect(element.querySelector(hidden)).toBeNull();
+    }
+    await vi.advanceTimersByTimeAsync(5000);
+    http.verify();
+
+    const logOut = [...element.querySelectorAll('button')].find((button) =>
+      button.textContent.includes('Log out'),
+    )!;
+    await update(() => logOut.click());
+    http.expectOne({ method: 'DELETE', url: '/v1/session' }).flush(null);
+    expect(login()).not.toBeNull();
+    // The next one can have another role, so the last one is not shown until then.
+    await offerLogins();
+    await logIn('valid');
+    await update(() => http.expectOne('/v1/login/admin/complete').flush({ token: 'session' }));
+    expect(element.textContent).not.toContain('ada@example.org');
+    await identify();
+    expect(element.querySelector('blcks-side-bar')).not.toBeNull();
+    http.expectOne('/v1/health');
+  });
+
+  it('can try again if it is not known who is logged in', async () => {
+    const { element, identify, update } = await open('unknown');
+    await update(() => http.expectOne('/v1/session').error(new ProgressEvent('error')));
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('does not answer');
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBe('token');
+    await update(() => element.querySelector<HTMLElement>('.btn-primary')!.click());
+    await identify();
+    expect(element.querySelector('blcks-side-bar')).not.toBeNull();
   });
 
   it('module_7: has an entry and a page for each module', async () => {

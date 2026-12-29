@@ -29,3 +29,7 @@ What the modules of a node have in common. The rules of this document have the p
 - `MODULE-8` **A module can have an off switch.** This setting turns the module on or off on all nodes. A module
   without it is always on. A module that is off does no work, and answers only requests for its health and its
   settings. It keeps its data.
+- `MODULE-9` **Only administrators manage modules.** Only a login with the role of an administrator reads or changes the
+  settings of a module (`MODULE-6`), and sees its health (`MODULE-4`), its navigation entry and its page (`MODULE-7`).
+  Other roles get only what a module offers to them, thus a new endpoint of a module is only for administrators unless
+  its permission is given to another role.

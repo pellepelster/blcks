@@ -1,0 +1,16 @@
+.own-page {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 15vh 1rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.brand {
+  margin-bottom: 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.btn {
+  margin-right: 0.5rem;
+}

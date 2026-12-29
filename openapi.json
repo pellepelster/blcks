@@ -44,6 +44,59 @@
         ]
       }
     },
+    "/v1/session": {
+      "get": {
+        "summary": "Who is logged in with this token",
+        "responses": {
+          "200": {
+            "description": "The role decides what else can be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Logs out. A token without a session stays valid, e.g. the admin token",
+        "responses": {
+          "204": {
+            "description": "The token is not needed anymore."
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/settings": {
       "get": {
         "summary": "What can be changed while the nodes run, without the values",
@@ -69,82 +122,6 @@
           },
           "503": {
             "description": "The token can not be checked right now."
-          }
-        },
-        "security": [
-          {
-            "token": []
-          }
-        ]
-      }
-    },
-    "/v1/login/admin-token/health": {
-      "get": {
-        "summary": "The health of the module on this node",
-        "responses": {
-          "200": {
-            "description": "Healthy or degraded.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "token": []
-          }
-        ]
-      }
-    },
-    "/v1/login/email/health": {
-      "get": {
-        "summary": "The health of the module on this node",
-        "responses": {
-          "200": {
-            "description": "Healthy or degraded.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.email"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.email"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -950,6 +927,175 @@
               "text/plain; charset=utf-8": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/users/accounts/{id}/sign-out": {
+      "post": {
+        "summary": "Ends all sessions of a user on all nodes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "The ID of the user.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "A majority of the voting nodes has stored the change."
+          },
+          "400": {
+            "description": "The ID is not encoded correctly.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "404": {
+            "description": "There is no such user, or this node does not know them yet.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Others changed the user at the same time. Nothing was changed.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The change was not confirmed in time. It can still be applied later.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/login/admin-token/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/login/email/health": {
+      "get": {
+        "summary": "The health of the module on this node",
+        "responses": {
+          "200": {
+            "description": "Healthy or degraded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.email"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "503": {
+            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleHealth.email"
                 }
               }
             }
@@ -2153,6 +2299,37 @@
             "type": "string",
             "const": "indirect"
           }
+        ]
+      },
+      "Role": {
+        "description": "Decides which permissions a principal has.",
+        "oneOf": [
+          {
+            "description": "Has all permissions.",
+            "type": "string",
+            "const": "admin"
+          },
+          {
+            "description": "Only gets what is offered to users (MODULE-9).",
+            "type": "string",
+            "const": "user"
+          }
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Who is logged in, e.g. an email address.",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "name",
+          "role"
         ]
       },
       "Setting": {

@@ -10,6 +10,7 @@ use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, Settings};
 
 use self::store::SettingsStore;
+pub(crate) use self::store::{MAX_ATTEMPTS, RETRY_DELAY};
 
 /// Everything that is replicated for modules. The API must not show these keys, because the values can be
 /// secret.

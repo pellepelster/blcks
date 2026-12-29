@@ -10,7 +10,7 @@ import {
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { Health, NamedModule } from '../health/health';
-import { Session } from '../session/session';
+import { Account } from '../session/account';
 
 @Component({
   selector: 'blcks-side-bar',
@@ -21,7 +21,7 @@ import { Session } from '../session/session';
 })
 export class SideBar {
   protected readonly health = inject(Health);
-  protected readonly session = inject(Session);
+  protected readonly account = inject(Account);
   private readonly injector = inject(Injector);
 
   /** Only relevant on small screens, where the side bar covers the content. */

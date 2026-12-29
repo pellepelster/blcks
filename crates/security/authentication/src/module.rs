@@ -31,6 +31,10 @@ pub trait AuthenticationModule: Module {
     /// Tells who a token belongs to. Called for each request, also with tokens of other modules. So it
     /// has to be fast, and must not reveal through its duration how much of a token is correct.
     async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError>;
+
+    /// Ends the session of a token, which can belong to another module. By default, tokens stay valid
+    /// until they expire.
+    async fn end_session(&self, _token: &[u8]) {}
 }
 
 /// What an answer has led to.

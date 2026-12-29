@@ -1,8 +1,13 @@
 //! What is known about the sender of a request, independent of the kind of its token.
 
+use schemars::JsonSchema;
+use serde::Serialize;
+
 /// Allows one kind of access. None of them includes another one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Permission {
+    /// See who is logged in with the own token, and log out.
+    OwnSession,
     /// Read the health and the status of the cluster and its nodes.
     HealthRead,
     /// Read the replicated data.
@@ -20,16 +25,32 @@ pub enum Permission {
 }
 
 /// Decides which permissions a principal has.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Role {
     /// Has all permissions.
     Admin,
+    /// Only gets what is offered to users (MODULE-9).
+    User,
 }
 
 impl Role {
-    pub fn allows(self, _permission: Permission) -> bool {
-        match self {
-            Self::Admin => true,
+    /// Has no default, so that each new permission has to be decided for each role.
+    pub fn allows(self, permission: Permission) -> bool {
+        match permission {
+            Permission::OwnSession => match self {
+                Self::Admin | Self::User => true,
+            },
+            Permission::HealthRead
+            | Permission::DataRead
+            | Permission::DataWrite
+            | Permission::SettingsRead
+            | Permission::SettingsWrite
+            | Permission::UsersRead
+            | Permission::UsersWrite => match self {
+                Self::Admin => true,
+                Self::User => false,
+            },
         }
     }
 }
@@ -37,7 +58,9 @@ impl Role {
 /// The authenticated sender of a request.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Principal {
-    /// Never a secret, so it can be shown and logged.
+    /// Never a secret, so it can be shown and logged. Always the same for the same principal.
     pub id: String,
+    /// Only shown to the principal itself, e.g. the email address. Never logged.
+    pub name: String,
     pub role: Role,
 }

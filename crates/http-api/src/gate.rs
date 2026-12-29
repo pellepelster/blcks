@@ -9,7 +9,7 @@ use aide::transform::TransformOperation;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::handler::Handler;
-use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::MethodRouter;
@@ -156,9 +156,7 @@ async fn authenticate(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let token = (request.headers().get(header::AUTHORIZATION))
-        .and_then(|value| value.as_bytes().strip_prefix(b"Bearer "));
-    let Some(token) = token else {
+    let Some(token) = token_of(request.headers()) else {
         return unauthorized();
     };
     let principal = match authenticator.authenticate(token).await {
@@ -188,6 +186,11 @@ async fn check_on(State(module): State<Arc<dyn Module>>, request: Request, next:
         Ok(_) => next.run(request).await,
         Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
     }
+}
+
+pub(crate) fn token_of(headers: &HeaderMap) -> Option<&[u8]> {
+    let value = headers.get(header::AUTHORIZATION)?;
+    value.as_bytes().strip_prefix(b"Bearer ")
 }
 
 pub(crate) fn unauthorized() -> Response {

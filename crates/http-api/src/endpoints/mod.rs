@@ -3,6 +3,7 @@
 mod health;
 mod key_value;
 mod login;
+mod session;
 mod settings;
 mod users;
 
@@ -109,9 +110,14 @@ impl Endpoints {
             settings::list,
             settings::describe_list,
         );
+        const SESSION: &str = "/session";
+        let (own, describe) = (Permission::OwnSession, session::describe_read);
+        let session = Endpoint::new(Method::GET, SESSION, own, session::read, describe);
+        let describe = session::describe_end;
+        let end_session = Endpoint::new(Method::DELETE, SESSION, own, session::end, describe);
         let logins = LoginEndpoint::new(Method::GET, "/logins", login::list, login::describe_list);
         Self {
-            protected: vec![health, settings],
+            protected: vec![health, session, end_session, settings],
             public: vec![logins],
         }
     }
@@ -173,17 +179,28 @@ impl Endpoints {
     fn of_the_users(users: &Arc<UsersModule>) -> Self {
         use Permission::{UsersRead, UsersWrite};
         use users::{add, delete, describe_add, describe_delete, describe_list, list};
+        use users::{describe_sign_out, sign_out};
+        const SIGN_OUT: &str = "/accounts/{id}/sign-out";
         const LIST: &str = "/accounts";
         const ONE: &str = "/accounts/{id}";
         let (first, second, third) = (users.clone(), users.clone(), users.clone());
+        let fourth = users.clone();
         let list = move || list(first);
         let add = move |Json(user)| add(second, user);
         let delete = move |Path(id)| delete(third, id);
+        let sign_out = move |Path(id)| sign_out(fourth, id);
         Self {
             protected: vec![
                 Endpoint::new(Method::GET, LIST, UsersRead, list, describe_list),
                 Endpoint::new(Method::POST, LIST, UsersWrite, add, describe_add),
                 Endpoint::new(Method::DELETE, ONE, UsersWrite, delete, describe_delete),
+                Endpoint::new(
+                    Method::POST,
+                    SIGN_OUT,
+                    UsersWrite,
+                    sign_out,
+                    describe_sign_out,
+                ),
             ],
             public: Vec::new(),
         }

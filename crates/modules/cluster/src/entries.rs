@@ -7,7 +7,9 @@ use blcks_base::check_id;
 use blcks_module::{ModuleId, ModuleType};
 use blcks_raft::{KeyValueStore, WriteError};
 
-use crate::settings::key_of;
+use tokio::time::sleep;
+
+use crate::settings::{MAX_ATTEMPTS, RETRY_DELAY, key_of};
 
 /// One list of one module, and no others. Reads the entries as this node knows them, which can lag behind
 /// the leader. A change returns once a majority has stored it.
@@ -40,10 +42,40 @@ impl ModuleEntriesStore {
             .collect())
     }
 
+    pub async fn get(&self, name: &str) -> io::Result<Option<String>> {
+        self.store.get(self.key(name)).await
+    }
+
     /// Never replaces an entry: fails with `WriteError::Changed` if there already is one with this name,
     /// also if this node does not know it yet.
     pub async fn add(&self, name: &str, value: String) -> Result<(), WriteError> {
         self.store.replace(self.key(name), None, value).await
+    }
+
+    /// Changes the value of an entry, and returns whether there is one. Never adds an entry again that
+    /// others delete at the same time, and never overwrites their changes: then `change` is called again
+    /// with the new value.
+    pub async fn update(
+        &self,
+        name: &str,
+        change: impl Fn(&str) -> Result<String, String>,
+    ) -> Result<bool, WriteError> {
+        let mut attempts = 1;
+        loop {
+            let stored = self.get(name).await;
+            let stored = stored.map_err(|error| WriteError::Failed(error.to_string()))?;
+            let Some(stored) = stored else {
+                return Ok(false);
+            };
+            let value = change(&stored).map_err(WriteError::Failed)?;
+            match (self.store.replace(self.key(name), Some(stored), value)).await {
+                Err(WriteError::Changed) if attempts < MAX_ATTEMPTS => {
+                    attempts += 1;
+                    sleep(RETRY_DELAY).await;
+                }
+                result => return result.map(|()| true),
+            }
+        }
     }
 
     /// Also succeeds if there is no such entry, because this node possibly does not know it yet.
@@ -121,5 +153,27 @@ mod tests {
         assert!(matches!(error, WriteError::Changed), "{error}");
         let values: Vec<_> = store.list().await.unwrap().into_values().collect();
         assert_eq!(values, ["1", "2", added]);
+    }
+
+    #[tokio::test]
+    async fn data_5_changes_of_the_same_entry_do_not_get_lost() {
+        let directory = TempDir::new().unwrap();
+        let pairs = start(&directory).await;
+        let store = ModuleEntriesStore::new(pairs, FIRST, ModuleId::DEFAULT, "list");
+        let append = async |text: &str| {
+            let change = |old: &str| Ok(format!("{old}{text}"));
+            store.update("a", change).await
+        };
+        assert!(!append("1").await.unwrap());
+        assert_eq!(store.get("a").await.unwrap(), None);
+        store.add("a", "0".to_string()).await.unwrap();
+        let both = tokio::join!(append("1"), append("2"));
+        assert!(both.0.unwrap() && both.1.unwrap());
+        let value = store.get("a").await.unwrap().unwrap();
+        assert!(["012", "021"].contains(&&*value), "{value}");
+
+        let wrong = store.update("a", |_| Err("wrong".to_string())).await;
+        assert_eq!(wrong.unwrap_err().to_string(), "wrong");
+        assert_eq!(store.get("a").await.unwrap().unwrap(), value);
     }
 }

@@ -135,8 +135,9 @@ impl AuthenticationModule for DummyUserAuthenticationModule {
         let token = decode::<Claims>(token, &self.decoding_key, &self.validation);
         let token = token.map_err(|_| LoginError::Rejected)?;
         Ok(Principal {
-            id: token.claims.sub,
-            role: Role::Admin,
+            id: token.claims.sub.clone(),
+            name: token.claims.sub,
+            role: Role::User,
         })
     }
 }
@@ -168,7 +169,7 @@ mod tests {
         assert!(is_jwt(token.value.as_bytes()));
         assert_eq!(token.expires_in, Some(TOKEN_DURATION));
         let principal = module.authenticate(token.value.as_bytes()).await.unwrap();
-        assert_eq!((&*principal.id, principal.role), (USER, Role::Admin));
+        assert_eq!((&*principal.id, principal.role), (USER, Role::User));
 
         for (user, password) in [
             ("", ""),

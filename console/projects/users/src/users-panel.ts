@@ -23,6 +23,8 @@ export class UsersPanel {
   protected readonly deleting = signal<string | undefined>(undefined);
   protected readonly busy = signal(false);
   protected readonly problem = signal('');
+  /** What the last change did, if the list does not show it. */
+  protected readonly done = signal('');
 
   constructor() {
     this.load();
@@ -56,6 +58,12 @@ export class UsersPanel {
     });
   }
 
+  /** Ends the sessions of the user on all nodes. */
+  protected signOut(user: User): void {
+    const url = `${URL}/${encodeURIComponent(user.id)}/sign-out`;
+    this.request(this.http.post(url, null), () => this.done.set(`${user.email} is signed out.`));
+  }
+
   protected day(user: User): string {
     const added = new Date(user.added);
     return isNaN(added.getTime()) ? '' : added.toLocaleDateString();
@@ -64,6 +72,7 @@ export class UsersPanel {
   private request<T>(request: Observable<T>, done: (result: T) => void): void {
     this.busy.set(true);
     this.problem.set('');
+    this.done.set('');
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         this.busy.set(false);
@@ -79,6 +88,7 @@ export class UsersPanel {
 
 function problem(error: HttpErrorResponse): string {
   switch (error.status) {
+    case 404:
     case 409:
     case 422:
       return String(error.error);
