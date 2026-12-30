@@ -32,7 +32,7 @@ impl Module for SessionAuthorityModule {
     }
 
     fn name(&self) -> &'static str {
-        "session authority"
+        "Session authority"
     }
 
     /// Depends on nothing that could fail.

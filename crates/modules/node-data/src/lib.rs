@@ -51,7 +51,7 @@ impl Module for NodeDataModule {
     }
 
     fn name(&self) -> &'static str {
-        "node data"
+        "Node data"
     }
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {

@@ -122,7 +122,7 @@ impl Module for MailModule {
     }
 
     fn name(&self) -> &'static str {
-        "mail server"
+        "Mail server"
     }
 
     async fn health(&self) -> Health {

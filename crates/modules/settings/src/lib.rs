@@ -74,7 +74,7 @@ impl Module for SettingsModule {
     }
 
     fn name(&self) -> &'static str {
-        "module settings"
+        "Module settings"
     }
 
     /// The health of the cluster tells whether the settings can be changed.

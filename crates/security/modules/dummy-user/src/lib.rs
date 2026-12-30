@@ -35,7 +35,7 @@ impl Module for DummyUserAuthenticationModule {
     }
 
     fn name(&self) -> &'static str {
-        "dummy user"
+        "Dummy user"
     }
 
     /// Depends on nothing that could fail.

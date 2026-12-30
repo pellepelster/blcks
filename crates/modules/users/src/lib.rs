@@ -204,7 +204,7 @@ impl Module for UsersModule {
     }
 
     fn name(&self) -> &'static str {
-        "users"
+        "Users"
     }
 
     async fn health(&self) -> Health {

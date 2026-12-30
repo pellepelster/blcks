@@ -78,7 +78,7 @@ function nodeView(
     // The node did not report it, but the network is known anyway.
     const cluster: ModuleView = {
       id: 'cluster',
-      name: 'cluster',
+      name: 'Cluster',
       label: 'unknown',
       off: false,
       labeled: false,

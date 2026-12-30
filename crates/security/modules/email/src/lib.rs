@@ -291,7 +291,7 @@ impl Module for EmailAuthenticationModule {
     }
 
     fn name(&self) -> &'static str {
-        "email"
+        "Email"
     }
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {

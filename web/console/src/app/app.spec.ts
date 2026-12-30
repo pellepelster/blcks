@@ -61,8 +61,8 @@ function status(
     self: false,
     status: health,
     modules: {
-      'node-data': { name: 'node data', status: 'healthy', details: { files: 1 } },
-      cluster: { name: 'cluster', status: health, details },
+      'node-data': { name: 'Node data', status: 'healthy', details: { files: 1 } },
+      cluster: { name: 'Cluster', status: health, details },
     },
     age_seconds: 4,
     via: null,
@@ -115,7 +115,7 @@ describe('App', () => {
     const request = () => http.expectOne('/v1/admin/health');
     const login = () => element.querySelector('blcks-login');
     const offerLogins = async (
-      logins = [{ id: 'admin', path: 'login/admin', name: 'admin token' }],
+      logins = [{ id: 'admin', path: 'login/admin', name: 'Admin token' }],
     ) => {
       await update(() => http.expectOne('/v1/logins').flush(logins));
       await offerForm(logins[0].id, [{ name: 'token', label: 'Admin token', secret: true }]);
@@ -268,7 +268,7 @@ describe('App', () => {
       small_bytes: 1023,
       error: null,
     };
-    other.modules = { 'node-data': { name: 'node data', status: 'healthy', details } };
+    other.modules = { 'node-data': { name: 'Node data', status: 'healthy', details } };
     await update(() => request().flush(report(health(), [other])));
 
     const facts = page().querySelectorAll('.node')[1].querySelectorAll('.module .facts');
@@ -348,7 +348,7 @@ describe('App', () => {
     sessionStorage.clear();
     const { login, offerForm, offerLogins, update } = await open();
     await offerLogins([
-      { id: 'admin', path: 'login/admin', name: 'admin token' },
+      { id: 'admin', path: 'login/admin', name: 'Admin token' },
       { id: 'password', path: 'login/password', name: 'password' },
     ]);
     const buttons = () => [...login()!.querySelectorAll<HTMLElement>('.btn-group button')];
@@ -598,7 +598,7 @@ describe('App', () => {
   it('has a tab for the users, but not on other pages', async () => {
     const { element, request, update } = await open();
     const report1 = report(health());
-    report1.nodes[0].modules['users'] = { name: 'users', status: 'healthy', details: null };
+    report1.nodes[0].modules['users'] = { name: 'Users', status: 'healthy', details: null };
     await update(() => request().flush(report1));
     await update(() => TestBed.inject(Router).navigateByUrl('/modules/users'));
     await update(() => http.expectOne('/v1/admin/settings').flush([]));

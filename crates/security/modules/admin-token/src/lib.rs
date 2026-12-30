@@ -38,7 +38,7 @@ impl Module for AdminTokenAuthenticationModule {
     }
 
     fn name(&self) -> &'static str {
-        "admin token"
+        "Admin token"
     }
 
     /// Depends on nothing that could fail.

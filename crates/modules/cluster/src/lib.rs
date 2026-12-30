@@ -78,7 +78,7 @@ impl Module for RaftClusterModule {
     }
 
     fn name(&self) -> &'static str {
-        "cluster"
+        "Cluster"
     }
 
     async fn health(&self) -> Health {

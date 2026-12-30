@@ -49,7 +49,7 @@ pub trait Module: Send + Sync + 'static {
         None
     }
 
-    /// Shown in the output of the program.
+    /// Shown as a title, e.g. in the console, and in the output of the program. Begins with a capital letter.
     fn name(&self) -> &'static str;
 
     /// Prepares everything that is needed to use this part, e.g. repairs what is damaged. Called before
