@@ -15,7 +15,7 @@ use std::future::pending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use blcks_settings::Settings;
+use blcks_settings::{SettingChanges, Settings};
 use schemars::{Schema, SchemaGenerator};
 
 pub use self::directory::ControllerDataDirectory;
@@ -94,6 +94,10 @@ pub trait Module: Send + Sync + 'static {
     fn settings_source(&self) -> Option<&dyn SettingsSource> {
         None
     }
+
+    /// Adds what has to change together with the changes of an administrator, e.g. removes a secret that was only
+    /// for the old values. Called before `check_settings`.
+    fn complete_changes(&self, _old: &Settings, _changes: &mut SettingChanges) {}
 
     /// Tells everything that is wrong with new values that are valid on their own, e.g. because they do
     /// not fit together. The messages must not contain secrets.

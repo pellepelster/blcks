@@ -70,7 +70,7 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     assert set(health) == {"status", "nodes"}
     [own] = health["nodes"]
     assert (own["id"], own["self"], own["status"]) == (node.id, True, "healthy")
-    assert set(own["modules"]) == {"acme", "cluster", "admin-token", "email", "module-settings", "node-data", "openrouter", "session-authority", "users"}
+    assert set(own["modules"]) == {"acme", "cluster", "admin-token", "email", "mail", "module-settings", "node-data", "openrouter", "session-authority", "users"}
     assert fetch(node, "/v1/unknown/admin/health", *bearer(ADMIN_TOKEN))[0] == "404"
 
 
@@ -259,7 +259,7 @@ def test_nodes_behind_different_nats(cluster: Cluster) -> None:
             assert set(nodes) == set(cluster.ids.values())
             for status in nodes.values():
                 assert status["error"] is None, status
-                assert set(status["modules"]) == {"acme", "cluster", "admin-token", "email", "module-settings", "node-data", "openrouter", "session-authority", "users"}
+                assert set(status["modules"]) == {"acme", "cluster", "admin-token", "email", "mail", "module-settings", "node-data", "openrouter", "session-authority", "users"}
                 details = status["modules"]["node-data"]["details"]
                 assert details["files"] and details["used_bytes"] and details["free_bytes"]
             assert nodes[cluster.ids[other.service]]["via"] == cluster.ids["node1"]

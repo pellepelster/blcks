@@ -226,8 +226,9 @@ pub(super) async fn write(
 ) -> Result<Json<SettingsAnswer>, ApiError> {
     let described = all_admin_settings(&*module);
     let changes = accept(&described, &changes.values);
-    let changes = changes.map_err(invalid)?;
+    let mut changes = changes.map_err(invalid)?;
     let old = load(&store).await?;
+    module.complete_changes(&old, &mut changes);
     let new = old.with(&changes);
     let problems = module.check_settings(&old, &new).await;
     if !problems.is_empty() {

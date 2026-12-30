@@ -1,4 +1,4 @@
-//! Sends the emails.
+//! Sends emails with a mail server.
 
 use std::error::Error as _;
 use std::io;
@@ -19,8 +19,6 @@ use zeroize::Zeroizing;
 use crate::settings::{ENCRYPTION, FROM, HOST, InvalidSetting, PASSWORD, USERNAME};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
-
-const SUBJECT: &str = "Your code for solidblocks";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Encryption {
@@ -101,30 +99,30 @@ impl Mailer {
         Ok(Self { transport, from })
     }
 
-    /// The error contains neither the address nor the code.
-    pub(crate) async fn send(&self, address: &str, code: &str) -> Result<(), String> {
-        let message = self.message(address, code);
+    /// The error contains neither the address nor the content.
+    pub(crate) async fn send(
+        &self,
+        address: &str,
+        subject: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let message = self.message(address, subject, text);
         let message = message.ok_or("the email could not be created")?;
         let sent = self.transport.send(message).await;
         sent.map(|_| ()).map_err(|error| describe(&error))
     }
 
-    fn message(&self, address: &str, code: &str) -> Option<Message> {
+    fn message(&self, address: &str, subject: &str, text: &str) -> Option<Message> {
         let address = Mailbox::new(None, address.parse().ok()?);
         let random = hex(&Key::generate().as_bytes()[..16]);
         let id = format!("<{random}@{}>", self.from.email.domain());
-        let text = format!(
-            "Your code to log in is:\n\n{code}\n\nIt is valid for 15 minutes, and can only be used \
-             once. If you did not ask for it, ignore this email, and do not tell anybody the \
-             code.\n"
-        );
         let message = Message::builder()
             .from(self.from.clone())
             .to(address)
             .message_id(Some(id))
-            .subject(SUBJECT)
+            .subject(subject)
             .header(ContentType::TEXT_PLAIN);
-        message.body(text).ok()
+        message.body(text.to_string()).ok()
     }
 }
 

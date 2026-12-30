@@ -1,18 +1,13 @@
-//! Uses a small mail server, so that the emails are really sent.
-
 use std::collections::HashMap;
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::TcpListener;
-use tokio::sync::mpsc::UnboundedReceiver;
-use tokio::sync::mpsc::unbounded_channel;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::timeout;
 
 use blcks_authentication::Token;
 use blcks_encryption::Secret;
 use blcks_module_session_authority::SESSION_DURATION;
-use blcks_settings::accept;
+use blcks_settings::{SettingName, accept};
 use serde_json::{Value, json};
 
 use super::*;
@@ -45,15 +40,8 @@ impl EndedSessions for TestEnded {
     }
 }
 
-fn options(port: u16) -> Value {
-    json!({
-        "enabled": true,
-        "addresses": "Admin@example.org",
-        "host": "127.0.0.1",
-        "port": port.to_string(),
-        "encryption": "none",
-        "from": "blcks <blcks@example.org>",
-    })
+fn options() -> Value {
+    json!({ "enabled": true, "addresses": "Admin@example.org" })
 }
 
 fn with(mut options: Value, name: &str, value: &str) -> Value {
@@ -117,64 +105,55 @@ impl UserDirectory for TestUsers {
     }
 }
 
-fn module(options: &Value) -> Arc<EmailAuthenticationModule> {
+fn module(mail: &Arc<TestMail>) -> Arc<EmailAuthenticationModule> {
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
-    module_with(TestSettings::new(options), users)
+    module_with(mail, TestSettings::new(&options()), users)
 }
 
-fn module_with(settings: TestSettings, users: Arc<TestUsers>) -> Arc<EmailAuthenticationModule> {
-    let module = EmailAuthenticationModule::new(settings, authority());
+fn module_with(
+    mail: &Arc<TestMail>,
+    settings: TestSettings,
+    users: Arc<TestUsers>,
+) -> Arc<EmailAuthenticationModule> {
+    let module = EmailAuthenticationModule::new(settings, mail.clone(), authority());
     let module = Arc::new(module.with_users(users));
     tokio::spawn(module.clone().start());
     module
 }
 
-/// Rejects recipients at `example.net`. Returns all lines of the clients.
-async fn mail_server() -> (u16, UnboundedReceiver<String>) {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let (lines, received) = unbounded_channel();
-    tokio::spawn(async move {
-        loop {
-            let (stream, _) = listener.accept().await.unwrap();
-            let mut stream = BufReader::new(stream);
-            stream.write_all(b"220 test\r\n").await.unwrap();
-            let mut in_message = false;
-            let mut line = String::new();
-            while stream.read_line(&mut line).await.unwrap_or(0) > 0 {
-                let command = line.trim_end().to_string();
-                line.clear();
-                let answer = match &command[..] {
-                    "." => "250 ok",
-                    _ if in_message => "",
-                    "DATA" => "354 go on",
-                    "QUIT" => "221 bye",
-                    _ if command.contains("example.net") => "550 <a@example.net> is unknown",
-                    _ => "250 ok",
-                };
-                in_message = command == "DATA" || in_message && command != ".";
-                if !answer.is_empty() {
-                    let answer = format!("{answer}\r\n");
-                    stream.write_all(answer.as_bytes()).await.unwrap();
-                }
-                lines.send(command).unwrap();
-            }
-        }
-    });
-    (port, received)
+/// Remembers the emails in place of sending them.
+struct TestMail {
+    /// Why it is not ready.
+    error: Mutex<Option<MailError>>,
+    sent: UnboundedSender<Vec<String>>,
 }
 
-/// Returns the lines of the next email.
-async fn next_mail(received: &mut UnboundedReceiver<String>) -> Vec<String> {
-    let mut lines = Vec::new();
-    let read = async {
-        while lines.last().is_none_or(|line| line != ".") {
-            lines.push(received.recv().await.unwrap());
-        }
-    };
-    timeout(Duration::from_secs(10), read).await.unwrap();
-    lines
+#[async_trait]
+impl MailSender for TestMail {
+    async fn check_ready(&self) -> Result<(), MailError> {
+        self.error.lock().unwrap().clone().map_or(Ok(()), Err)
+    }
+
+    async fn send(&self, address: &str, subject: &str, text: &str) -> Result<(), MailError> {
+        self.check_ready().await?;
+        let mut lines = vec![format!("To: {address}"), subject.to_string()];
+        lines.extend(text.lines().map(str::to_string));
+        self.sent.send(lines).unwrap();
+        Ok(())
+    }
+}
+
+/// Also returns the lines of all emails.
+fn test_mail() -> (Arc<TestMail>, UnboundedReceiver<Vec<String>>) {
+    let (sent, received) = unbounded_channel();
+    let error = Mutex::default();
+    (Arc::new(TestMail { error, sent }), received)
+}
+
+async fn next_mail(received: &mut UnboundedReceiver<Vec<String>>) -> Vec<String> {
+    let mail = timeout(Duration::from_secs(10), received.recv()).await;
+    mail.unwrap().unwrap()
 }
 
 async fn request_code(module: &EmailAuthenticationModule, address: &str) -> LoginStep {
@@ -197,12 +176,12 @@ fn code_of(mail: &[String]) -> &str {
 /// Asks for a code, and returns the token for it.
 async fn log_in(
     module: &EmailAuthenticationModule,
-    received: &mut UnboundedReceiver<String>,
+    received: &mut UnboundedReceiver<Vec<String>>,
     address: &str,
 ) -> Result<Token, LoginError> {
     let state = state_of(request_code(module, address).await);
     let mail = next_mail(received).await;
-    let recipient = format!("RCPT TO:<{address}>");
+    let recipient = format!("To: {address}");
     assert!(mail.contains(&recipient), "{mail:?}");
     let answer = [(STATE, &*state), (CODE, code_of(&mail))].into();
     match module.complete_login(CLIENT, answer).await? {
@@ -216,33 +195,18 @@ fn state_of(step: LoginStep) -> String {
     state.expect("it has a state")
 }
 
-async fn error_of(module: &EmailAuthenticationModule) -> String {
-    let wait = async {
-        loop {
-            let health = module.health().await;
-            if let Some(error) = health.details["error"].as_str() {
-                assert_eq!(health.status, HealthStatus::Degraded);
-                return error.to_string();
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    };
-    timeout(Duration::from_secs(10), wait).await.unwrap()
-}
-
 #[tokio::test]
 async fn logs_in_with_the_code_of_the_email() {
-    let (port, mut received) = mail_server().await;
-    let module = module(&options(port));
+    let (mail_module, mut received) = test_mail();
+    let module = module(&mail_module);
     let first = serde_json::to_value(module.begin_login().await.unwrap()).unwrap();
     assert_eq!(first["fields"][0]["name"], ADDRESS);
 
     let state = state_of(request_code(&module, " ADMIN@Example.org ").await);
     let mail = next_mail(&mut received).await;
     let has = |line: &str| assert!(mail.iter().any(|other| other == line), "{line}: {mail:?}");
-    has("RCPT TO:<admin@example.org>");
-    has("Subject: Your code for solidblocks");
-    has("From: blcks <blcks@example.org>");
+    has("To: admin@example.org");
+    has("Your code for solidblocks");
     let code = code_of(&mail);
 
     let answer = |code: &str| [(STATE, &*state), (CODE, code)].into();
@@ -265,8 +229,8 @@ async fn logs_in_with_the_code_of_the_email() {
 
 #[tokio::test]
 async fn does_not_tell_who_can_log_in() {
-    let (port, mut received) = mail_server().await;
-    let module = module(&options(port));
+    let (mail_module, mut received) = test_mail();
+    let module = module(&mail_module);
     let mut steps = Vec::new();
     for address in ["other@example.org", "no address", ADMIN, USER] {
         let mut step = serde_json::to_value(request_code(&module, address).await).unwrap();
@@ -277,120 +241,109 @@ async fn does_not_tell_who_can_log_in() {
     assert!(steps.iter().all(|step| *step == steps[0]));
     // All are sent in order, so there was none for the others.
     let mail = next_mail(&mut received).await;
-    assert!(mail.contains(&format!("RCPT TO:<{ADMIN}>")), "{mail:?}");
+    assert!(mail.contains(&format!("To: {ADMIN}")), "{mail:?}");
     let mail = next_mail(&mut received).await;
-    assert!(mail.contains(&format!("RCPT TO:<{USER}>")), "{mail:?}");
+    assert!(mail.contains(&format!("To: {USER}")), "{mail:?}");
 }
 
 #[tokio::test]
-async fn module_4_health_tells_if_an_email_was_not_sent() {
-    let (port, mut received) = mail_server().await;
-    let encrypted = module(&with(options(port), "encryption", "starttls"));
-    request_code(&encrypted, ADMIN).await;
-    let error = error_of(&encrypted).await;
-    assert!(error.contains("does not support"), "{error}");
-    // Nothing was sent without the encryption.
-    received.close();
-    while let Some(line) = received.recv().await {
-        assert!(!line.contains('@') && line != "DATA", "{line}");
-    }
+async fn module_4_nobody_gets_a_code_without_the_mail_server() {
+    let (mail_module, mut received) = test_mail();
+    let module = module(&mail_module);
+    let token = log_in(&module, &mut received, ADMIN).await.unwrap();
+    let error = async || module.health().await.details["error"].clone();
+    assert_eq!(error().await, Value::Null);
 
-    let (port, mut received) = mail_server().await;
-    let addresses = format!("a@example.net, {ADMIN}");
-    let module = module(&with(options(port), "addresses", &addresses));
-    request_code(&module, "a@example.net").await;
-    // Not the original text, because it contains the address.
-    let error = error_of(&module).await;
-    assert!(error.ends_with("answered with the error 550"), "{error}");
-    // Only the last one counts.
-    request_code(&module, ADMIN).await;
-    next_mail(&mut received).await;
-    let recovered = async {
-        while module.health().await.status != HealthStatus::Healthy {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    };
-    timeout(Duration::from_secs(10), recovered).await.unwrap();
+    *mail_module.error.lock().unwrap() = Some(MailError::Off);
+    assert_eq!(module.health().await.status, HealthStatus::Degraded);
+    assert_eq!(error().await, "the mail server is turned off");
+    let result = module.begin_login().await;
+    assert_eq!(result.err(), Some(LoginError::Unavailable));
+    // The same for all addresses, so it does not tell which ones are known.
+    for address in [ADMIN, USER, "other@example.org", "no address"] {
+        let answer = [(ADDRESS, address)].into();
+        let result = module.complete_login(CLIENT, answer).await;
+        assert_eq!(result.err(), Some(LoginError::Unavailable), "{address}");
+    }
+    // The sessions stay.
+    let principal = module.authenticate(token.value.as_bytes()).await.unwrap();
+    assert_eq!(principal.role, Role::Admin);
 }
 
 #[tokio::test]
 async fn module_6_rejects_wrong_settings() {
-    let module = module(&options(25));
-    let check = async |changes: &[(&str, &str)]| {
-        let changes = changes.iter();
-        let new = changes.fold(options(25), |new, (name, value)| with(new, name, value));
-        let (old, new) = (Settings::default(), values(&new));
-        module.check_settings(&old, &new).await.join(" ")
+    let (mail_module, _received) = test_mail();
+    let module = module(&mail_module);
+    let (on, off) = (values(&options()), Settings::default());
+    let check = async |old: &Settings, addresses: &str| {
+        let new = values(&with(options(), "addresses", addresses));
+        module.check_settings(old, &new).await.join(" ")
     };
-    let encrypted = [("host", "mail.example.org"), ("encryption", "starttls")];
-    for valid in [
-        &[][..],
-        &[("port", "")],
-        &[("addresses", "a@example.org,, B@example.org ,")],
-        &[("username", "a"), ("password", "b")],
-        &encrypted,
-        &[encrypted[0], ("encryption", "tls")],
-    ] {
-        assert_eq!(check(valid).await, "", "{valid:?}");
+    for valid in [ADMIN, "a@example.org,, B@example.org ,"] {
+        assert_eq!(check(&off, valid).await, "", "{valid}");
     }
     for (wrong, expected) in [
-        (&[("addresses", " , ")][..], "Administrators: at least one"),
-        (&[("addresses", "a@example.org, b")], "Administrators: it"),
-        (&[("from", "blcks")], "Sender: "),
-        (&[("host", "")], "Mail server: "),
-        (&[("port", "0")], "Port: "),
-        (&[("port", "65536")], "Port: "),
-        // The code and the password could be read by others.
-        (&[("host", "mail.example.org")], "Encryption: "),
-        (&[("username", "a")], "Password: "),
-        (&[("password", "a")], "User name: "),
+        (" , ", "Administrators: at least one"),
+        ("a@example.org, b", "Administrators: it has to be"),
     ] {
-        let problem = check(wrong).await;
+        let problem = check(&on, wrong).await;
         assert!(problem.starts_with(expected), "{problem}");
     }
     assert!(SETTINGS.check().is_ok());
-    // Nothing is needed while it is off, so that a part can be saved.
-    let old = values(&options(25));
-    let off = module.check_settings(&old, &Settings::default()).await;
-    assert_eq!(off, Vec::<String>::new());
+
+    // It can not be turned on without the mail server, but everything else can be changed.
+    *mail_module.error.lock().unwrap() = Some(MailError::Off);
+    assert_eq!(check(&off, ADMIN).await, "The mail server is turned off.");
+    assert_eq!(check(&on, ADMIN).await, "");
+    let problems = module.check_settings(&on, &off).await;
+    assert_eq!(problems, Vec::<String>::new());
+    *mail_module.error.lock().unwrap() = Some(MailError::InvalidSettings);
+    let problem = check(&off, ADMIN).await;
+    assert!(problem.contains("mail server are not valid"), "{problem}");
+}
+
+#[tokio::test]
+async fn removes_the_settings_of_the_mail_server_of_older_versions() {
+    let (mail_module, _received) = test_mail();
+    let module = module(&mail_module);
+    let mut changes = accept(
+        &[ENABLED.setting()],
+        json!({"enabled": true}).as_object().unwrap(),
+    );
+    module.complete_changes(&Settings::default(), changes.as_mut().unwrap());
+    let changes = changes.unwrap();
+    assert_eq!(changes[&EnabledSetting::NAME], Some(true.into()));
+    assert_eq!(changes[&SettingName::new("password")], None);
+    assert!(!changes.contains_key(&SettingName::new("addresses")));
 }
 
 #[tokio::test]
 async fn module_6_uses_changed_settings_without_a_restart() {
-    let (port, mut received) = mail_server().await;
-    let settings = TestSettings::new(&options(port));
+    let (mail_module, mut received) = test_mail();
+    let settings = TestSettings::new(&options());
     let users = Arc::new(TestUsers::default());
     users.set(&[]);
-    let module = module_with(settings.clone(), users);
+    let module = module_with(&mail_module, settings.clone(), users);
     let token = log_in(&module, &mut received, ADMIN).await.unwrap();
     let authenticate = async || module.authenticate(token.value.as_bytes()).await;
     assert_eq!(authenticate().await.unwrap().role, Role::Admin);
 
-    let (other_port, mut other) = mail_server().await;
-    let changed = with(options(other_port), "addresses", "new@example.org");
-    settings.set(&changed);
+    settings.set(&with(options(), "addresses", "new@example.org"));
     assert_eq!(authenticate().await, Err(LoginError::Rejected));
-    log_in(&module, &mut other, "new@example.org")
+    log_in(&module, &mut received, "new@example.org")
         .await
         .unwrap();
-
-    // The problem of the old settings does not matter with new ones.
-    settings.set(&with(changed.clone(), "encryption", "starttls"));
-    request_code(&module, "new@example.org").await;
-    error_of(&module).await;
-    settings.set(&changed);
-    assert_eq!(module.health().await.status, HealthStatus::Healthy);
 }
 
 #[tokio::test]
 async fn module_8_sends_nothing_while_it_is_off() {
-    let (port, mut received) = mail_server().await;
-    let settings = TestSettings::new(&options(port));
+    let (mail_module, mut received) = test_mail();
+    let settings = TestSettings::new(&options());
     let users = Arc::new(TestUsers::default());
     users.set(&[]);
-    let module = module_with(settings.clone(), users);
+    let module = module_with(&mail_module, settings.clone(), users);
     let token = log_in(&module, &mut received, ADMIN).await.unwrap();
-    let mut off = options(port);
+    let mut off = options();
     off["enabled"] = false.into();
     settings.set(&off);
     let result = module
@@ -402,18 +355,18 @@ async fn module_8_sends_nothing_while_it_is_off() {
     assert_eq!(module.health().await.status, HealthStatus::Healthy);
     // A session can still be ended.
     module.end_session(token.value.as_bytes()).await.unwrap();
-    settings.set(&options(port));
+    settings.set(&options());
     let result = module.authenticate(token.value.as_bytes()).await;
     assert_eq!(result, Err(LoginError::Rejected));
 }
 
 #[tokio::test]
 async fn module_9_only_the_addresses_of_the_settings_are_administrators() {
-    let (port, mut received) = mail_server().await;
+    let (mail_module, mut received) = test_mail();
     let users = Arc::new(TestUsers::default());
     // An administrator can also be in the list.
     users.set(&[(USER, "a"), (ADMIN, "a")]);
-    let module = module_with(TestSettings::new(&options(port)), users.clone());
+    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
     let user = log_in(&module, &mut received, USER).await.unwrap();
     let admin = log_in(&module, &mut received, ADMIN).await.unwrap();
     let user = module.authenticate(user.value.as_bytes()).await.unwrap();
@@ -431,11 +384,11 @@ async fn module_9_only_the_addresses_of_the_settings_are_administrators() {
 
 #[tokio::test]
 async fn a_session_ends_when_the_user_is_deleted_or_signed_out() {
-    let (port, mut received) = mail_server().await;
+    let (mail_module, mut received) = test_mail();
     let users = Arc::new(TestUsers::default());
     let all = [(USER, "a"), ("other@example.org", "a")];
     users.set(&all);
-    let module = module_with(TestSettings::new(&options(port)), users.clone());
+    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
     let token = log_in(&module, &mut received, USER).await.unwrap();
     let other = log_in(&module, &mut received, "other@example.org")
         .await
@@ -463,10 +416,10 @@ async fn a_session_ends_when_the_user_is_deleted_or_signed_out() {
 
 #[tokio::test]
 async fn security_1_an_app_session_ends_with_the_user_and_has_only_their_rights() {
-    let (port, mut received) = mail_server().await;
+    let (mail_module, mut received) = test_mail();
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
-    let module = module_with(TestSettings::new(&options(port)), users.clone());
+    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
     let role = async |token: &Token| {
         let principal = module.authenticate(token.value.as_bytes()).await;
         principal.map(|principal| principal.role)
@@ -508,10 +461,10 @@ async fn security_1_an_app_session_ends_with_the_user_and_has_only_their_rights(
 
 #[tokio::test]
 async fn a_code_is_not_accepted_if_the_user_was_deleted_since() {
-    let (port, mut received) = mail_server().await;
+    let (mail_module, mut received) = test_mail();
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
-    let module = module_with(TestSettings::new(&options(port)), users.clone());
+    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
     let state = state_of(request_code(&module, USER).await);
     let mail = next_mail(&mut received).await;
     users.set(&[]);
@@ -535,20 +488,20 @@ fn other_node(
     users: &Arc<TestUsers>,
     ended: &Arc<TestEnded>,
 ) -> EmailAuthenticationModule {
-    let settings = TestSettings::new(&with(options(25), "addresses", administrators));
-    EmailAuthenticationModule::new(settings, authority())
+    let settings = TestSettings::new(&with(options(), "addresses", administrators));
+    EmailAuthenticationModule::new(settings, test_mail().0, authority())
         .with_users(users.clone())
         .with_ended_sessions(ended.clone())
 }
 
 #[tokio::test]
 async fn sessions_survive_a_restart_but_only_until_they_are_ended() {
-    let (port, mut received) = mail_server().await;
+    let (mail_module, mut received) = test_mail();
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
     let ended = Arc::new(TestEnded(Mutex::new(Some(HashSet::new()))));
-    let settings = TestSettings::new(&options(port));
-    let module = EmailAuthenticationModule::new(settings, authority())
+    let settings = TestSettings::new(&options());
+    let module = EmailAuthenticationModule::new(settings, mail_module, authority())
         .with_users(users.clone())
         .with_ended_sessions(ended.clone());
     let module = Arc::new(module);
@@ -593,8 +546,8 @@ async fn sessions_survive_a_restart_but_only_until_they_are_ended() {
 
 #[tokio::test]
 async fn others_can_not_use_up_the_codes_of_an_address() {
-    let (port, mut received) = mail_server().await;
-    let module = module(&options(port));
+    let (mail_module, mut received) = test_mail();
+    let module = module(&mail_module);
     let ask = async |client: [u8; 4]| {
         let answer = [(ADDRESS, ADMIN)].into();
         let result = module.complete_login(client.into(), answer).await;
@@ -608,5 +561,5 @@ async fn others_can_not_use_up_the_codes_of_an_address() {
     }
     ask([192, 0, 2, 1]).await;
     let mail = next_mail(&mut received).await;
-    assert!(mail.contains(&format!("RCPT TO:<{ADMIN}>")), "{mail:?}");
+    assert!(mail.contains(&format!("To: {ADMIN}")), "{mail:?}");
 }

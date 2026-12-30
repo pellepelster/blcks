@@ -65,16 +65,20 @@ class Setup:
         eventually(lambda: self.mails())
         self._start_node("node", self.cluster, self.api, "--cluster-bootstrap", *parameters)
         eventually(lambda: self.health())
-        settings = {"enabled": True, "addresses": ADMIN, "host": "localhost", "port": str(self.smtp)}
+        settings = {"host": "localhost", "port": str(self.smtp), "from": "blcks@example.org"}
         settings |= {"encryption": encryption, "username": MAIL_USER, "password": MAIL_PASSWORD}
-        status, answer = self.change_settings("login/email", settings | {"from": "blcks@example.org"})
+        self.turn_on("mail", settings)
+        self.turn_on("login/email", {"addresses": ADMIN})
+
+    def turn_on(self, module: str, settings: dict[str, bool | str]) -> None:
+        status, answer = self.change_settings(module, settings | {"enabled": True})
         assert status == 200, answer
 
-        def is_offered() -> None:
+        def is_on() -> None:
             # A node possibly does not know its own change at once.
-            assert self.health()["enabled"]
+            assert self.health(module)["enabled"]
 
-        eventually(is_offered)
+        eventually(is_on)
 
     def start_other_node(self, *parameters: str) -> str:
         """Adds a node to the cluster, and returns the URL of its API."""
@@ -126,9 +130,8 @@ class Setup:
         except OSError as error:
             raise AssertionError(f"{url} does not answer") from error
 
-    def health(self) -> dict:
-        """The health of the login by email."""
-        path = "/v1/login/email/admin/health"
+    def health(self, module: str = "login/email") -> dict:
+        path = f"/v1/{module}/admin/health"
         health = self.get(self.url + path, Authorization=f"Bearer {ADMIN_TOKEN}")
         assert_described("GET", path, 200, json.dumps(health))
         return health

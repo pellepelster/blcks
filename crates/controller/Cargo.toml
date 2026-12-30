@@ -21,6 +21,7 @@ blcks-module-authentication-dummy-user.workspace = true
 blcks-module-authentication-email.workspace = true
 blcks-module-cluster.workspace = true
 blcks-module-grocery.workspace = true
+blcks-module-mail.workspace = true
 blcks-module-node-data.workspace = true
 blcks-module-openrouter.workspace = true
 blcks-module-session-authority.workspace = true

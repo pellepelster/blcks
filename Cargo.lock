@@ -392,6 +392,7 @@ dependencies = [
  "blcks-module-authentication-email",
  "blcks-module-cluster",
  "blcks-module-grocery",
+ "blcks-module-mail",
  "blcks-module-node-data",
  "blcks-module-openrouter",
  "blcks-module-session-authority",
@@ -589,9 +590,9 @@ dependencies = [
  "blcks-base",
  "blcks-encryption",
  "blcks-module",
+ "blcks-module-mail",
  "blcks-module-session-authority",
  "blcks-settings",
- "lettre",
  "schemars",
  "serde",
  "serde_json",
@@ -647,6 +648,24 @@ dependencies = [
  "unicode-normalization",
  "unicode-segmentation",
  "uuid",
+]
+
+[[package]]
+name = "blcks-module-mail"
+version = "0.0.2"
+dependencies = [
+ "async-trait",
+ "blcks-base",
+ "blcks-encryption",
+ "blcks-module",
+ "blcks-settings",
+ "lettre",
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "zeroize",
 ]
 
 [[package]]

@@ -9,10 +9,9 @@ blcks-authentication.workspace = true
 blcks-base.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
+blcks-module-mail.workspace = true
 blcks-module-session-authority.workspace = true
 blcks-settings.workspace = true
-# Sends the codes
-lettre = { workspace = true, features = ["builder", "ring", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
 schemars.workspace = true
 serde.workspace = true
 sha2.workspace = true

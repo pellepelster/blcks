@@ -20,6 +20,7 @@ use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
 use blcks_module_authentication_email::EmailAuthenticationModule;
 use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
+use blcks_module_mail::MailModule;
 use blcks_module_node_data::NodeDataModule;
 use blcks_module_openrouter::{OpenRouterModule, OpenRouterParameters};
 use blcks_module_session_authority::{SessionAuthority, SessionAuthorityModule};
@@ -174,6 +175,12 @@ impl Controller {
         let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
         let acme = AcmeModule::new(&cluster, own, acme_parameters)?;
         let acme = registry.start(acme, self.stopped()).await?;
+        let own = settings.of(
+            MailModule::TYPE,
+            ModuleId::DEFAULT,
+            Some(MailModule::ENABLED),
+        );
+        let mail = registry.start(MailModule::new(own), self.stopped()).await?;
         let mut grocery_lists = None;
         if let Some(storage) = grocery {
             let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
@@ -198,7 +205,7 @@ impl Controller {
             );
             let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
             let ended = ReplicatedEndedSessions::new(&cluster, module_type);
-            let login = EmailAuthenticationModule::new(own, sessions)
+            let login = EmailAuthenticationModule::new(own, mail, sessions)
                 .with_users(users.clone())
                 .with_ended_sessions(Arc::new(ended));
             logins.push(registry.start(login, self.stopped()).await?);
@@ -374,6 +381,7 @@ mod tests {
             "cluster",
             "email",
             "grocery",
+            "mail",
             "module-settings",
             "node-data",
             "openrouter",

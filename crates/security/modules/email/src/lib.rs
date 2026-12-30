@@ -5,7 +5,6 @@
 //! sent afterwards.
 
 mod codes;
-mod mail;
 mod settings;
 
 use std::collections::{HashMap, HashSet};
@@ -21,8 +20,9 @@ use blcks_authentication::{
 use blcks_base::{hex, time_since_1970};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+use blcks_module_mail::{MailError, MailSender};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
-use blcks_settings::Settings;
+use blcks_settings::{SettingChanges, Settings};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -31,15 +31,14 @@ use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::time::sleep;
 
 use crate::codes::{Codes, MAX_CODES};
-use crate::mail::{Mailer, SmtpOptions};
-use crate::settings::{
-    ENABLED, InvalidSetting, SETTINGS, administrators, problems_of, smtp_options,
-};
+use crate::settings::{ENABLED, MOVED, SETTINGS, administrators};
 
 const TYPE: ModuleType = ModuleType::new("email");
 
 /// How long to wait until the other nodes are told again that a session was ended.
 const RETRY_INTERVAL: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 10_000 });
+
+const SUBJECT: &str = "Your code for solidblocks";
 
 const ADDRESS: &str = "address";
 const CODE: &str = "code";
@@ -47,16 +46,9 @@ const CODE: &str = "code";
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "EmailDetails")]
 struct Details {
-    /// Why the last mail could not be sent, or what is wrong with the settings. Null if there is no problem,
-    /// or if no mail was sent yet.
+    /// Why nobody can get a code now, null if there is no problem. The health of the mail server tells if the
+    /// last email could not be sent.
     error: Option<String>,
-}
-
-/// Why the last mail could not be sent.
-struct Problem {
-    /// The problem does not matter anymore with other ones.
-    options: SmtpOptions,
-    error: String,
 }
 
 struct Mail {
@@ -75,6 +67,7 @@ struct Owner {
 /// them. The sessions stay valid.
 pub struct EmailAuthenticationModule {
     settings: Box<dyn SettingsSource>,
+    mail: Arc<dyn MailSender>,
     /// Without it, only administrators can log in.
     users: Option<Arc<dyn UserDirectory>>,
     codes: Mutex<Codes>,
@@ -87,7 +80,6 @@ pub struct EmailAuthenticationModule {
     outbox: Sender<Mail>,
     /// Only used by `start`.
     to_send: AsyncMutex<Receiver<Mail>>,
-    problem: Mutex<Option<Problem>>,
 }
 
 impl EmailAuthenticationModule {
@@ -95,11 +87,16 @@ impl EmailAuthenticationModule {
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
 
     /// The settings have to be the ones of this module.
-    pub fn new(settings: impl SettingsSource, sessions: SessionAuthority) -> Self {
+    pub fn new(
+        settings: impl SettingsSource,
+        mail: Arc<dyn MailSender>,
+        sessions: SessionAuthority,
+    ) -> Self {
         // More than this are never waiting, because no more codes are created.
         let (outbox, to_send) = channel(MAX_CODES);
         Self {
             settings: Box::new(settings),
+            mail,
             users: None,
             codes: Mutex::default(),
             sessions,
@@ -107,7 +104,6 @@ impl EmailAuthenticationModule {
             ended: None,
             outbox,
             to_send: AsyncMutex::new(to_send),
-            problem: Mutex::default(),
         }
     }
 
@@ -177,26 +173,25 @@ impl EmailAuthenticationModule {
     async fn send_mails(&self) {
         let mut to_send = self.to_send.lock().await;
         while let Some(mail) = to_send.recv().await {
-            let options = match self.settings.settings().await {
-                Ok(Some(settings)) => smtp_options(&settings),
-                // It was turned off since.
-                Ok(None) => continue,
-                Err(error) => {
-                    eprintln!("could not read how to send an email: {error}");
-                    continue;
-                }
-            };
-            // Only invalid if two administrators changed them at the same time. The health tells it.
-            let Ok(options) = options else { continue };
-            let Ok(mailer) = Mailer::new(&options) else {
+            // Not if it was turned off since.
+            if !matches!(self.settings.is_on().await, Ok(true)) {
                 continue;
-            };
-            let error = mailer.send(&mail.address, &mail.code).await.err();
-            if let Some(error) = &error {
+            }
+            let Mail { address, code } = mail;
+            let text = format!(
+                "Your code to log in is:\n\n{code}\n\nIt is valid for 15 minutes, and can only be used \
+                 once. If you did not ask for it, ignore this email, and do not tell anybody the \
+                 code.\n"
+            );
+            if let Err(error) = self.mail.send(&address, SUBJECT, &text).await {
                 eprintln!("could not send an email with a code: {error}");
             }
-            *self.problem.lock().unwrap() = error.map(|error| Problem { options, error });
         }
+    }
+
+    async fn check_mail(&self) -> Result<(), LoginError> {
+        let ready = self.mail.check_ready().await;
+        ready.map_err(|_| LoginError::Unavailable)
     }
 
     /// The current ones. Fails for all addresses if it was turned off just now.
@@ -206,7 +201,7 @@ impl EmailAuthenticationModule {
             LoginError::Unavailable
         })?;
         let settings = settings.ok_or(LoginError::Rejected)?;
-        administrators(&settings).map_err(|InvalidSetting(..)| LoginError::Unavailable)
+        administrators(&settings).map_err(|_| LoginError::Unavailable)
     }
 
     async fn error(&self) -> Option<String> {
@@ -214,15 +209,11 @@ impl EmailAuthenticationModule {
             Ok(settings) => settings?,
             Err(_) => return Some("the settings can not be read".to_string()),
         };
-        let problems = problems_of(&settings);
-        if !problems.is_empty() {
-            return Some(problems.join(" "));
+        let problem = administrators(&settings).err();
+        match problem {
+            Some(problem) => Some(problem),
+            None => (self.mail.check_ready().await.err()).map(|error| error.to_string()),
         }
-        let options = smtp_options(&settings).ok();
-        let problem = self.problem.lock().unwrap();
-        let problem = problem.as_ref();
-        let problem = problem.filter(|problem| Some(&problem.options) == options.as_ref());
-        problem.map(|problem| problem.error.clone())
     }
 
     async fn find_user(&self, address: &str) -> Result<Option<KnownUser>, LoginError> {
@@ -276,6 +267,8 @@ impl EmailAuthenticationModule {
     }
 
     async fn request_code(&self, client: IpAddr, address: &str) -> Result<LoginStep, LoginError> {
+        // The same for all addresses.
+        self.check_mail().await?;
         let address = parse_address(address).unwrap_or_default();
         let known = self.owner_of(address.clone()).await?.is_some();
         let (state, code) =
@@ -345,19 +338,33 @@ impl Module for EmailAuthenticationModule {
         Some(&*self.settings)
     }
 
+    /// Removes what older versions stored here.
+    fn complete_changes(&self, _old: &Settings, changes: &mut SettingChanges) {
+        changes.extend(MOVED.map(|name| (name, None)));
+    }
+
     /// Does not connect to the mail server, because an attempt to log in tells if it works.
-    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<String> {
-        if ENABLED.is_on(new) {
-            problems_of(new)
-        } else {
-            Vec::new()
+    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
+        if !ENABLED.is_on(new) {
+            return Vec::new();
         }
+        let mut problems: Vec<_> = administrators(new).err().into_iter().collect();
+        // Not needed for other changes, so that an administrator can still be removed.
+        if !ENABLED.is_on(old) {
+            match self.mail.check_ready().await {
+                Ok(()) => {}
+                Err(MailError::Off) => problems.push("The mail server is turned off.".to_string()),
+                Err(error) => problems.push(format!("Nobody would get a code, because {error}.")),
+            }
+        }
+        problems
     }
 }
 
 #[async_trait]
 impl AuthenticationModule for EmailAuthenticationModule {
     async fn begin_login(&self) -> Result<LoginStep, LoginError> {
+        self.check_mail().await?;
         Ok(LoginStep::form(vec![LoginField {
             name: ADDRESS.to_string(),
             label: "Email address".to_string(),

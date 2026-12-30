@@ -110,13 +110,13 @@ def test_a_code_can_not_be_found_by_trying(setup: Setup, browser: Browser) -> No
 
 def test_other_logins_work_without_the_mail_server(setup: Setup, browser: Browser) -> None:
     setup.start()
-    assert setup.health()["status"] == "healthy"
+    assert setup.health("mail")["status"] == "healthy"
     setup.stop_mail_server()
     page = setup.open(browser)
     request_code(page, ADMIN)
 
     def is_degraded() -> None:
-        health = setup.health()
+        health = setup.health("mail")
         assert health["status"] == "degraded"
         assert health["details"] == {"error": "the mail server can not be reached"}
 
@@ -142,7 +142,7 @@ def test_sends_nothing_to_a_server_with_an_untrusted_certificate(
     request_code(page, ADMIN)
 
     def is_degraded() -> None:
-        details = setup.health()["details"]
+        details = setup.health("mail")["details"]
         assert "its certificate is not trusted" in (details["error"] or "")
 
     eventually(is_degraded)
@@ -188,7 +188,7 @@ def test_module_8_the_login_is_only_offered_while_it_is_on(setup: Setup, browser
     enter_code(page, setup.code())
     expect_logged_in(page)
     token = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
-    settings = f"{setup.url}/v1/login/email/admin/settings"
+    settings = f"{setup.url}/v1/mail/admin/settings"
     assert MAIL_PASSWORD not in json.dumps(setup.get(settings, **token))
     assert setup.get(settings, **token)["secrets"] == {"password": True}
 
@@ -212,6 +212,41 @@ def test_module_8_the_login_is_only_offered_while_it_is_on(setup: Setup, browser
         assert logins() == ["admin-token", "email"]
 
     eventually(is_on)
-    status, answer = setup.change_settings("login/email", {"host": "mail.example.org"})
-    assert status == 422 and answer.startswith("Encryption: "), answer
     assert MAIL_PASSWORD not in setup.logs()
+
+
+def test_module_8_the_login_needs_the_mail_server(setup: Setup, browser: Browser) -> None:
+    setup.start()
+    page = setup.open(browser)
+    request_code(page, ADMIN)
+    enter_code(page, setup.code())
+    expect_logged_in(page)
+
+    # Another server does not get the password.
+    status, answer = setup.change_settings("mail", {"host": "127.0.0.1"})
+    assert status == 422 and answer.startswith("Password: "), answer
+    status, answer = setup.change_settings("mail", {"host": "127.0.0.1", "enabled": False})
+    assert status == 200 and json.loads(answer)["secrets"] == {"password": False}, answer
+
+    def is_degraded() -> None:
+        health = setup.health()
+        assert health["status"] == "degraded"
+        assert health["details"] == {"error": "the mail server is turned off"}
+
+    eventually(is_degraded)
+    # The session stays, but nobody can log in by email.
+    page.reload()
+    expect_logged_in(page)
+    for address in [ADMIN, "somebody@example.org"]:
+        answer = page.context.request.post("/v1/login/email/complete", data={"address": address})
+        assert answer.status == 503
+    assert setup.mails() == []
+
+    assert setup.change_settings("login/email", {"enabled": False})[0] == 200
+    eventually(lambda: expect_off(setup))
+    status, answer = setup.change_settings("login/email", {"enabled": True})
+    assert (status, answer) == (422, "The mail server is turned off.")
+
+
+def expect_off(setup: Setup) -> None:
+    assert not setup.health()["enabled"]
