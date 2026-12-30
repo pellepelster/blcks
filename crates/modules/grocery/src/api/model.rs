@@ -4,10 +4,9 @@ use blcks_endpoint::TimeResponse;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    Category, CategoryValues, DiscoveredItem, GroceryModule, Item, ItemValues, List, ListValues,
-    NewItem, Photo, Suggestion, Time,
-};
+use crate::GroceryModule;
+use crate::model::{Category, DiscoveredItem, Item, List, Photo, Suggestion, Time};
+use crate::values::{CategoryValues, ItemValues, ListValues, NewItem};
 
 impl From<Time> for TimeResponse {
     fn from(time: Time) -> Self {
@@ -351,4 +350,12 @@ impl From<DiscoveredItem> for GroceryDiscoveredItemResponse {
             unit: item.unit,
         }
     }
+}
+
+/// The content of the event for a change (LIST-3). OpenAPI only has it as a text, because it can not describe events.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct GroceryChangeResponse {
+    /// The list that was changed.
+    pub(super) list_id: i64,
 }

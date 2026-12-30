@@ -1,6 +1,6 @@
 //! What users read, in their language. The codes never change, because clients can use them.
 
-pub use blcks_problem::{Language, Text};
+pub(crate) use blcks_problem::{Language, Text};
 
 use crate::constants::DEFAULT_CATEGORIES;
 

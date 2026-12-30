@@ -11,8 +11,8 @@ use crate::constants::{
     DISCOVERY_PERIOD, MAX_AMOUNT, MAX_DISCOVERED_ITEMS, MAX_DISCOVERIES, MAX_ITEM_NAME, MAX_UNIT,
     TEMPERATURES,
 };
-use crate::ingredients::Ingredient;
-use crate::values::length;
+use crate::model::{DiscoveredItem, Ingredient};
+use crate::values::{from_thousandths, length};
 
 /// Reads photos with an AI.
 #[async_trait]
@@ -33,16 +33,6 @@ impl Recognizer for OpenRouterModule {
     async fn ask(&self, question: Question<'_>) -> Result<String, OpenRouterError> {
         self.ask(question).await
     }
-}
-
-/// An item that the AI found. It is on no list.
-#[derive(Clone, Debug, PartialEq)]
-pub struct DiscoveredItem {
-    pub name: String,
-    /// Missing if it has none.
-    pub amount: Option<f64>,
-    /// Missing if it has none.
-    pub unit: Option<String>,
 }
 
 /// Limits how many photos each user can have read.
@@ -84,7 +74,7 @@ struct Found {
 pub(crate) fn items(ingredients: Vec<Ingredient>) -> Vec<DiscoveredItem> {
     let found = ingredients.into_iter().filter_map(|ingredient| {
         let name = clean(&ingredient.name, MAX_ITEM_NAME).filter(|name| !is_water(name))?;
-        let amount = ingredient.quantity.and_then(thousandths);
+        let amount = ingredient.quantity.and_then(rounded_thousandths);
         let unit = ingredient.unit.filter(|_| amount.is_some());
         let unit = unit.and_then(|unit| clean(&unit, MAX_UNIT));
         Some(Found { name, amount, unit })
@@ -95,13 +85,14 @@ pub(crate) fn items(ingredients: Vec<Ingredient>) -> Vec<DiscoveredItem> {
     items
         .map(|item| DiscoveredItem {
             name: item.name,
-            amount: item.amount.map(|amount| amount as f64 / 1000.0),
+            amount: item.amount.map(from_thousandths),
             unit: item.unit,
         })
         .collect()
 }
 
-fn thousandths(amount: f64) -> Option<i64> {
+/// The AI can answer with any number, so more decimal places are no mistake here.
+fn rounded_thousandths(amount: f64) -> Option<i64> {
     let amount = (amount * 1000.0).round();
     // Never true for something that is not a number.
     (amount >= 1.0 && amount <= MAX_AMOUNT as f64).then_some(amount as i64)

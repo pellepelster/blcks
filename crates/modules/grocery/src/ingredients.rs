@@ -4,6 +4,7 @@ use blcks_module_openrouter::{OpenRouterError, Question};
 use serde_json::{Value, json};
 
 use crate::constants::{PROMPT, RECOGNITION_TIMEOUT};
+use crate::model::Ingredient;
 
 pub(crate) fn question<'a>(image: &'a [u8], content_type: &'a str) -> Question<'a> {
     Question {
@@ -13,16 +14,6 @@ pub(crate) fn question<'a>(image: &'a [u8], content_type: &'a str) -> Question<'
         schema: Some(schema()),
         timeout: RECOGNITION_TIMEOUT,
     }
-}
-
-/// As the model read it. It is not checked, e.g. the name can have any length.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Ingredient {
-    pub(crate) name: String,
-    /// `None` if the recipe has none, e.g. for salt.
-    pub(crate) quantity: Option<f64>,
-    /// `None` for a number of things, e.g. 2 onions.
-    pub(crate) unit: Option<String>,
 }
 
 /// Providers that ignore it still get the form of the answer from the prompt.

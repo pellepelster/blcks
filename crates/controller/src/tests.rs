@@ -14,6 +14,7 @@ use blcks_module::{
     BoxError, ControllerDataDirectory, Module, Progress, SettingsSource, UserSettingsSource,
 };
 use blcks_module_cluster::testing;
+use blcks_module_grocery::testing::add_photo_with_copy;
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_openrouter::{OpenRouterModule, OpenRouterParameters};
 use blcks_raft::{KeyValueStore, Node};
@@ -165,9 +166,7 @@ async fn data_1_workload() {
     );
     let (progress, _steps) = Progress::new();
     grocery.pre_start(progress).await.unwrap();
-    let photo = grocery.add_photo("a", PHOTO).await.unwrap().id;
-    // Also makes a small copy.
-    grocery.own_photo("a", photo, Some(128)).await.unwrap();
+    add_photo_with_copy(&grocery, "a", PHOTO).await;
     runtime.shutdown_background();
 }
 

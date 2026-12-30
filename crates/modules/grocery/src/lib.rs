@@ -10,15 +10,19 @@ mod api;
 mod changes;
 mod constants;
 mod discovery;
+mod error;
 mod images;
 mod ingredients;
 mod model;
 mod photos;
 mod settings;
+mod storage;
 mod store;
+#[cfg(feature = "testing")]
+pub mod testing;
 #[cfg(test)]
 mod tests;
-pub mod texts;
+mod texts;
 mod values;
 
 use std::collections::{HashMap, HashSet};
@@ -29,131 +33,31 @@ use async_trait::async_trait;
 use blcks_authentication::{UserDirectory, parse_address};
 use blcks_base::{Page, PageRequest, time_since_1970};
 use blcks_core::storage::run_blocking;
-use blcks_database_sqlite::EncryptedDatabase;
-use blcks_encryption::envelope::StorageKey;
 use blcks_endpoint::Endpoint;
 use blcks_module::{
-    BoxError, ControllerDataDirectory, EnabledSetting, Health, HealthStatus, Module, ModuleId,
-    ModuleSettings, ModuleType, Progress, SettingsSource, UserSettingsSource,
+    BoxError, EnabledSetting, Health, HealthStatus, Module, ModuleSettings, ModuleType, Progress,
+    SettingsSource, UserSettingsSource,
 };
-use blcks_module_openrouter::OpenRouterError;
-use blcks_object_data::{ObjectStorage, RotationError, RotationReport};
 use rusqlite::{Connection, Transaction};
 use schemars::{Schema, SchemaGenerator};
 use tokio::io::AsyncRead;
 use tokio::time::sleep;
 
-pub use self::changes::ListChanges;
-use self::changes::Notifier;
+use self::changes::{ListChanges, Notifier};
 use self::constants::{
-    CLEAN_UP_INTERVAL, DATABASE, KEEP_LISTS, KEEP_UNUSED_PHOTOS, MIN_FREE_SPACE_FOR_LISTS,
+    CLEAN_UP_INTERVAL, KEEP_LISTS, KEEP_UNUSED_PHOTOS, MIN_FREE_SPACE_FOR_LISTS,
 };
-pub use self::constants::{MAX_PHOTO_SIZE, THUMBNAIL_SIZE};
 use self::discovery::Limit;
-pub use self::discovery::{DiscoveredItem, Recognizer};
-use self::model::GroceryDetails;
-pub use self::photos::PhotoContent;
-use self::photos::Photos;
+pub use self::discovery::Recognizer;
+use self::error::GroceryError;
+use self::model::{
+    Category, DiscoveredItem, GroceryDetails, Item, List, Photo, StoredPhoto, Suggestion,
+};
+use self::photos::PhotoContent;
 use self::settings::{AI, ENABLED, USER_SETTINGS};
-use self::store::StoredPhoto;
-pub use self::store::{Category, Item, List, Photo, Suggestion, Time};
-use self::texts::{Language, Text};
-pub use self::values::{CategoryValues, ItemValues, ListValues, NewItem};
-
-#[derive(Debug, thiserror::Error)]
-pub enum GroceryError {
-    /// Also if it exists, but the user does not see it, or can not do this.
-    #[error("it does not exist")]
-    NotFound,
-    /// Everything that is wrong with the values.
-    #[error("the values are not valid: {0:?}")]
-    Invalid(Vec<&'static Text>),
-    /// The name is already used.
-    #[error("the name is already used")]
-    Exists(&'static Text),
-    /// There are already as many as possible.
-    #[error("there are too many")]
-    Full(&'static Text),
-    /// Only the owner can do this (LIST-2).
-    #[error("only the owner can do this")]
-    NotOwner,
-    /// The values name something else that the user does not see.
-    #[error("the values name something that does not exist")]
-    Unknown(&'static Text),
-    /// It is no photo.
-    #[error("this type of file is not supported")]
-    UnsupportedType,
-    #[error("the photo is too large")]
-    TooLarge,
-    /// The disk is almost full.
-    #[error("there is no room for more")]
-    NoRoom(&'static Text),
-    /// It works again after a moment.
-    #[error("too many copies of photos are made at the same time")]
-    Busy,
-    /// The AI can not be used.
-    #[error("the AI can not be used")]
-    NoAi(&'static Text),
-    #[error("too many photos of the user were read")]
-    TooManyDiscoveries,
-    #[error("the items could not be found: {0}")]
-    NotDiscovered(OpenRouterError),
-    #[error(transparent)]
-    Failed(io::Error),
-}
-
-/// All that the module stores.
-pub struct GroceryStorage {
-    database: Arc<EncryptedDatabase>,
-    photos: Photos,
-}
-
-impl GroceryStorage {
-    /// Creates it if it is missing. The first key is used for new files, all others only to open existing
-    /// ones.
-    pub fn open(
-        directory: &ControllerDataDirectory,
-        keys: &[StorageKey],
-    ) -> Result<Self, BoxError> {
-        let path = directory.database(GroceryModule::TYPE, ModuleId::DEFAULT, DATABASE);
-        Ok(Self {
-            database: Arc::new(EncryptedDatabase::open(
-                &path,
-                keys,
-                crate::constants::MIGRATIONS,
-            )?),
-            photos: Photos::open(directory, keys)?,
-        })
-    }
-
-    /// Has to be called before it is used.
-    pub async fn start(&self, progress: Progress) -> Result<(), BoxError> {
-        self.photos.objects.start(progress).await
-    }
-
-    pub fn exists(directory: &ControllerDataDirectory) -> io::Result<bool> {
-        let path = directory.database(GroceryModule::TYPE, ModuleId::DEFAULT, DATABASE);
-        EncryptedDatabase::exists(&path)
-    }
-
-    /// Uses the new key from now on. It can be repeated. If only some photos are damaged, everything else
-    /// is changed.
-    pub async fn change_storage_key(
-        &self,
-        old: &StorageKey,
-        new: &StorageKey,
-        progress: Progress,
-    ) -> Result<RotationReport, RotationError> {
-        let result = self.photos.objects.rotate_storage_key(new, progress).await;
-        if matches!(result, Err(RotationError::Interrupted(_))) {
-            return result;
-        }
-        let (database, keys) = (self.database.clone(), [new.clone(), old.clone()]);
-        let change = run_blocking(move || Ok(database.change_key(&keys)?));
-        change.await.map_err(RotationError::Interrupted)?;
-        result
-    }
-}
+pub use self::storage::GroceryStorage;
+use self::texts::Language;
+use self::values::{CategoryValues, ItemValues, ListValues, NewItem};
 
 type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 
@@ -222,7 +126,7 @@ impl GroceryModule {
     }
 
     /// The lists that the user sees. The first time, a list is made for them (LIST-1).
-    pub async fn lists(
+    pub(crate) async fn lists(
         &self,
         user: &str,
         language: Language,
@@ -233,6 +137,7 @@ impl GroceryModule {
         let had_list = self.read(move |c| store::had_list(c, &name)).await?;
         let (name, now) = (user.to_string(), (self.clock)());
         if !had_list {
+            // Does not check the free space, so that the user can always read their lists.
             let first = self.write(move |t| {
                 // Could have been made by another request in the meantime.
                 if store::had_list(t, &name)? {
@@ -252,13 +157,13 @@ impl GroceryModule {
         self.read(move |c| store::lists(c, &user, page)).await
     }
 
-    pub async fn list(&self, user: &str, id: i64) -> Result<List, GroceryError> {
+    pub(crate) async fn list(&self, user: &str, id: i64) -> Result<List, GroceryError> {
         let user = user.to_string();
         self.read(move |c| store::list(c, &user, id)).await
     }
 
     /// The names of the default categories are in the language.
-    pub async fn add_list(
+    pub(crate) async fn add_list(
         &self,
         user: &str,
         values: ListValues,
@@ -273,7 +178,7 @@ impl GroceryModule {
         Ok(list)
     }
 
-    pub async fn change_list(
+    pub(crate) async fn change_list(
         &self,
         user: &str,
         id: i64,
@@ -290,16 +195,14 @@ impl GroceryModule {
         Ok(list)
     }
 
-    pub async fn delete_list(&self, user: &str, id: i64) -> Result<(), GroceryError> {
+    pub(crate) async fn delete_list(&self, user: &str, id: i64) -> Result<(), GroceryError> {
         let (user, now) = (user.to_string(), (self.clock)());
         let delete = self.write(move |t| store::delete_list(t, &user, id, now));
-        delete.await?;
-        self.notifier.changed(id);
-        Ok(())
+        self.write_to(id, delete).await
     }
 
     /// What is to buy, and with `checked` also what was bought before (GROCERY-2).
-    pub async fn items(
+    pub(crate) async fn items(
         &self,
         user: &str,
         list: i64,
@@ -311,12 +214,12 @@ impl GroceryModule {
         read.await
     }
 
-    pub async fn item(&self, user: &str, id: i64) -> Result<Item, GroceryError> {
+    pub(crate) async fn item(&self, user: &str, id: i64) -> Result<Item, GroceryError> {
         let user = user.to_string();
         self.read(move |c| store::item(c, &user, id)).await
     }
 
-    pub async fn add_item(&self, user: &str, item: NewItem) -> Result<Item, GroceryError> {
+    pub(crate) async fn add_item(&self, user: &str, item: NewItem) -> Result<Item, GroceryError> {
         self.check_space()?;
         let (list, values) = item.values();
         let (user, now) = (user.to_string(), (self.clock)());
@@ -332,7 +235,7 @@ impl GroceryModule {
             .await
     }
 
-    pub async fn change_item(
+    pub(crate) async fn change_item(
         &self,
         user: &str,
         id: i64,
@@ -372,7 +275,7 @@ impl GroceryModule {
     }
 
     /// `None` removes the category of the item.
-    pub async fn set_category(
+    pub(crate) async fn set_category(
         &self,
         user: &str,
         id: i64,
@@ -384,13 +287,13 @@ impl GroceryModule {
     }
 
     /// The item was bought (GROCERY-2).
-    pub async fn check_item(&self, user: &str, id: i64) -> Result<Item, GroceryError> {
+    pub(crate) async fn check_item(&self, user: &str, id: i64) -> Result<Item, GroceryError> {
         let (user, now) = (user.to_string(), (self.clock)());
         self.write_item(move |t| store::check_item(t, &user, id, now))
             .await
     }
 
-    pub async fn delete_item(&self, user: &str, id: i64) -> Result<(), GroceryError> {
+    pub(crate) async fn delete_item(&self, user: &str, id: i64) -> Result<(), GroceryError> {
         let (user, now) = (user.to_string(), (self.clock)());
         let delete = self.write(move |t| store::delete_item(t, &user, id, now));
         self.notifier.changed(delete.await?);
@@ -398,7 +301,7 @@ impl GroceryModule {
     }
 
     /// Checks and stores a photo. It is deleted if no item gets it (GROCERY-7).
-    pub async fn add_photo(
+    pub(crate) async fn add_photo(
         &self,
         user: &str,
         content: impl AsyncRead + Send,
@@ -412,7 +315,7 @@ impl GroceryModule {
 
     /// Only one that the user uploaded. The size is the one that the longer side has at least, if the
     /// photo is that large. Without it, this is the photo itself.
-    pub async fn own_photo(
+    pub(crate) async fn own_photo(
         &self,
         user: &str,
         id: i64,
@@ -428,7 +331,7 @@ impl GroceryModule {
     }
 
     /// The photo of an item (GROCERY-4), with the same sizes.
-    pub async fn item_photo(
+    pub(crate) async fn item_photo(
         &self,
         user: &str,
         item: i64,
@@ -441,7 +344,7 @@ impl GroceryModule {
     }
 
     /// `None` removes the photo of the item.
-    pub async fn set_photo(
+    pub(crate) async fn set_photo(
         &self,
         user: &str,
         id: i64,
@@ -453,12 +356,12 @@ impl GroceryModule {
     }
 
     /// Whether an administrator has set up the AI.
-    pub async fn has_ai(&self) -> bool {
+    pub(crate) async fn has_ai(&self) -> bool {
         self.recognizer.check().await.is_ok()
     }
 
     /// Whether the user has turned on the AI for themselves. Never without an account.
-    pub async fn wants_ai(&self, account: Option<&str>) -> Result<bool, GroceryError> {
+    pub(crate) async fn wants_ai(&self, account: Option<&str>) -> Result<bool, GroceryError> {
         let Some(account) = account else {
             return Ok(false);
         };
@@ -469,14 +372,14 @@ impl GroceryModule {
 
     /// The items that an AI finds in a photo that the user uploaded. They are not added to a list
     /// (GROCERY-7).
-    pub async fn discover(
+    pub(crate) async fn discover(
         &self,
         user: &str,
         account: Option<&str>,
         photo: i64,
     ) -> Result<Vec<DiscoveredItem>, GroceryError> {
         let photo = self.stored_photo(user, photo).await?;
-        self.recognizer.check().await.map_err(not_discovered)?;
+        self.recognizer.check().await?;
         if !self.wants_ai(account).await? {
             return Err(GroceryError::NoAi(&texts::AI_OFF_FOR_USER));
         }
@@ -489,12 +392,17 @@ impl GroceryModule {
         let question = ingredients::question(&content, &photo.content_type);
         let answer = self.recognizer.ask(question).await;
         let ingredients = answer.and_then(|answer| ingredients::parse(&answer));
-        Ok(discovery::items(ingredients.map_err(not_discovered)?))
+        Ok(discovery::items(ingredients?))
     }
 
     /// Makes another user the owner of a shared list whose owner was deleted (LIST-4). Only administrators can
     /// do this, which has to be checked before.
-    pub async fn set_owner(&self, user: &str, id: i64, owner: &str) -> Result<List, GroceryError> {
+    pub(crate) async fn set_owner(
+        &self,
+        user: &str,
+        id: i64,
+        owner: &str,
+    ) -> Result<List, GroceryError> {
         let old = self.read(move |c| store::deleted_owner(c, id)).await?;
         // Added again since it was noticed.
         if self.is_user(&old).await? {
@@ -580,7 +488,7 @@ impl GroceryModule {
     }
 
     /// Names of earlier items that contain the text (GROCERY-3).
-    pub async fn suggestions(
+    pub(crate) async fn suggestions(
         &self,
         user: &str,
         list: i64,
@@ -593,13 +501,13 @@ impl GroceryModule {
     }
 
     /// Removes a suggestion, and all bought items with its name (GROCERY-3).
-    pub async fn forget(&self, user: &str, list: i64, id: i64) -> Result<(), GroceryError> {
+    pub(crate) async fn forget(&self, user: &str, list: i64, id: i64) -> Result<(), GroceryError> {
         let (user, now) = (user.to_string(), (self.clock)());
         let forget = self.write(move |t| store::forget(t, &user, list, id, now));
         self.write_to(list, forget).await
     }
 
-    pub async fn categories(
+    pub(crate) async fn categories(
         &self,
         user: &str,
         list: i64,
@@ -610,7 +518,7 @@ impl GroceryModule {
         read.await
     }
 
-    pub async fn add_category(
+    pub(crate) async fn add_category(
         &self,
         user: &str,
         list: i64,
@@ -622,7 +530,7 @@ impl GroceryModule {
         self.write_to(list, insert).await
     }
 
-    pub async fn change_category(
+    pub(crate) async fn change_category(
         &self,
         user: &str,
         list: i64,
@@ -634,7 +542,7 @@ impl GroceryModule {
         self.write_to(list, update).await
     }
 
-    pub async fn delete_category(
+    pub(crate) async fn delete_category(
         &self,
         user: &str,
         list: i64,
@@ -646,7 +554,7 @@ impl GroceryModule {
     }
 
     /// Needs the IDs of all categories of the list in their new order.
-    pub async fn order_categories(
+    pub(crate) async fn order_categories(
         &self,
         user: &str,
         list: i64,
@@ -658,7 +566,7 @@ impl GroceryModule {
     }
 
     /// Tells which lists that the user sees change from now on (LIST-3).
-    pub fn changes(self: &Arc<Self>, user: &str) -> ListChanges {
+    pub(crate) fn changes(self: &Arc<Self>, user: &str) -> ListChanges {
         ListChanges::new(self.clone(), user)
     }
 
@@ -713,14 +621,6 @@ impl GroceryModule {
     }
 }
 
-fn not_discovered(error: OpenRouterError) -> GroceryError {
-    match error {
-        OpenRouterError::Off => GroceryError::NoAi(&texts::AI_OFF),
-        OpenRouterError::NoKey => GroceryError::NoAi(&texts::NO_API_KEY),
-        error => GroceryError::NotDiscovered(error),
-    }
-}
-
 async fn run<T: Send + 'static>(
     action: impl FnOnce() -> Result<T, BoxError> + Send + 'static,
 ) -> Result<T, GroceryError> {
@@ -767,15 +667,14 @@ impl Module for GroceryModule {
                 let details = GroceryDetails {
                     lists: Some(lists),
                     photos: Some(photos),
-                    error: None,
+                    ..GroceryDetails::default()
                 };
                 (HealthStatus::Healthy, details)
             }
             Err(error) => {
                 let details = GroceryDetails {
-                    lists: None,
-                    photos: None,
                     error: Some(format!("the lists can not be read: {error}")),
+                    ..GroceryDetails::default()
                 };
                 (HealthStatus::Unavailable, details)
             }
@@ -788,9 +687,9 @@ impl Module for GroceryModule {
     }
 
     fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
-        let mut all = api::lists(&self);
-        all.extend(api::categories(&self));
-        all.extend(api::items(&self));
+        let mut all = api::lists::endpoints(&self);
+        all.extend(api::categories::endpoints(&self));
+        all.extend(api::items::endpoints(&self));
         all.extend(api::photos::endpoints(&self));
         all.push(api::changes::endpoint(&self));
         all

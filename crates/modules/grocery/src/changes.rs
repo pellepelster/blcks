@@ -38,7 +38,7 @@ impl Notifier {
 }
 
 /// The changes since this was created.
-pub struct ListChanges {
+pub(crate) struct ListChanges {
     module: Arc<GroceryModule>,
     user: String,
     changes: broadcast::Receiver<Change>,
@@ -58,7 +58,7 @@ impl ListChanges {
 
     /// The ID of the next list that was changed. `None` if changes were missed, so that the client has to
     /// load everything again. Can be cancelled without missing a change.
-    pub async fn next(&mut self) -> Option<i64> {
+    pub(crate) async fn next(&mut self) -> Option<i64> {
         loop {
             let change = match self.pending {
                 Some(change) => change,

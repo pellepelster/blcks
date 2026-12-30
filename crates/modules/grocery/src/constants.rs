@@ -169,10 +169,10 @@ pub(crate) const RECOGNITION_TIMEOUT: Duration = Duration::from_secs(90);
 pub(crate) const PHOTO_DIRECTORY: &str = "photos";
 
 /// In bytes.
-pub const MAX_PHOTO_SIZE: u64 = 10 * 1024 * 1024;
+pub(crate) const MAX_PHOTO_SIZE: u64 = 10 * 1024 * 1024;
 /// The longer side of the small copies in pixels.
 pub(crate) const SIZES: [u32; 4] = [128, 256, THUMBNAIL_SIZE, 1024];
-pub const THUMBNAIL_SIZE: u32 = 480;
+pub(crate) const THUMBNAIL_SIZE: u32 = 480;
 /// So that the lists can still be changed when there are too many photos.
 pub(crate) const MIN_FREE_SPACE_FOR_PHOTOS: u64 = 256 * 1024 * 1024;
 /// Copies that are made or waited for at the same time.

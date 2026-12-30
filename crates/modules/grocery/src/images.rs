@@ -13,7 +13,8 @@ use crate::constants::{
     JPEG_QUALITY, MAX_DECODED, MAX_GIF_FRAMES, MAX_IMAGE_SIZE, MAX_JPEG_SCANS, PNG_KEPT, PNG_START,
     WEBP_EXIF, WEBP_KEPT, WEBP_START, WEBP_XMP,
 };
-use crate::texts::{self, Text};
+use crate::error::GroceryError;
+use crate::texts;
 
 /// The type is found by the first bytes, never by what the client tells.
 fn format(content: &[u8]) -> Option<ImageFormat> {
@@ -42,9 +43,9 @@ fn format(content: &[u8]) -> Option<ImageFormat> {
 
 /// The type of an image that can be stored, and its content without what the camera added, e.g. where the
 /// photo was made. Only how the image has to be turned is kept. Does not read the image itself.
-pub(crate) fn check(content: &[u8]) -> Result<(&'static str, Vec<u8>), &'static Text> {
-    let unsupported = &texts::UNSUPPORTED_TYPE;
-    let format = format(content).ok_or(unsupported)?;
+pub(crate) fn check(content: &[u8]) -> Result<(&'static str, Vec<u8>), GroceryError> {
+    let unsupported = || GroceryError::UnsupportedType;
+    let format = format(content).ok_or_else(unsupported)?;
     let mut kept = Vec::with_capacity(content.len());
     let (size, orientation) = match format {
         ImageFormat::Gif => (gif(content, &mut kept), Orientation::NoTransforms),
@@ -57,14 +58,14 @@ pub(crate) fn check(content: &[u8]) -> Result<(&'static str, Vec<u8>), &'static 
         })
         .ok()
         .flatten()
-        .ok_or(unsupported)?,
+        .ok_or_else(unsupported)?,
     };
-    let (width, height) = size.ok_or(unsupported)?;
+    let (width, height) = size.ok_or_else(unsupported)?;
     if width.max(height) > MAX_IMAGE_SIZE {
-        return Err(&texts::IMAGE_TOO_LARGE);
+        return Err(GroceryError::Invalid(vec![&texts::IMAGE_TOO_LARGE]));
     }
     if width == 0 || height == 0 {
-        return Err(unsupported);
+        return Err(unsupported());
     }
     match format {
         ImageFormat::Jpeg => jpeg(content, orientation, &mut kept),
@@ -72,7 +73,7 @@ pub(crate) fn check(content: &[u8]) -> Result<(&'static str, Vec<u8>), &'static 
         ImageFormat::WebP => webp(content, orientation, &mut kept),
         _ => Some(()),
     }
-    .ok_or(unsupported)?;
+    .ok_or_else(unsupported)?;
     Ok((format.to_mime_type(), kept))
 }
 
@@ -380,6 +381,7 @@ pub(crate) mod tests {
     use image::{Rgba, RgbaImage};
 
     use super::*;
+    use crate::texts::Text;
 
     /// Red on the left and green on the right.
     /// Already without anything that is not kept.
@@ -395,7 +397,12 @@ pub(crate) mod tests {
     }
 
     fn check(content: &[u8]) -> Result<&'static str, &'static Text> {
-        super::check(content).map(|(content_type, _)| content_type)
+        match super::check(content) {
+            Ok((content_type, _)) => Ok(content_type),
+            Err(GroceryError::UnsupportedType) => Err(&texts::UNSUPPORTED_TYPE),
+            Err(GroceryError::Invalid(errors)) => Err(errors[0]),
+            Err(error) => panic!("{error}"),
+        }
     }
 
     fn encoded(image: &DynamicImage, format: ImageFormat) -> Vec<u8> {

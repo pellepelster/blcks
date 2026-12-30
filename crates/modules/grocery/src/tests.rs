@@ -6,7 +6,10 @@ use std::time::Duration;
 use blcks_authentication::KnownUser;
 use blcks_base::{MAX_LIMIT, Pagination};
 use blcks_encryption::Secret;
-use blcks_module_openrouter::Question;
+use blcks_encryption::envelope::StorageKey;
+use blcks_module::ControllerDataDirectory;
+use blcks_module_openrouter::{OpenRouterError, Question};
+use blcks_object_data::ObjectStorage;
 use blcks_settings::{Settings, accept};
 use image::ImageFormat;
 use serde_json::json;
@@ -15,11 +18,12 @@ use tokio::io::AsyncReadExt;
 use tokio::time::timeout;
 
 use super::*;
+use crate::constants::MAX_PHOTO_SIZE;
 use crate::images::tests::{has_secret, image, with_camera_data};
 use crate::texts::{
     AI_OFF_FOR_USER, CATEGORY_EXISTS, INVALID_CATEGORY_ORDER, LIST_EXISTS, NO_ROOM,
     NO_ROOM_ON_LISTS, NOT_A_PHOTO, OWNER_EXISTS, OWNER_HAS_LIST, TOO_MANY_CATEGORIES,
-    TOO_MANY_ITEMS, TOO_MANY_LISTS, UNKNOWN_CATEGORY, UNKNOWN_LIST, UNKNOWN_USER,
+    TOO_MANY_ITEMS, TOO_MANY_LISTS, Text, UNKNOWN_CATEGORY, UNKNOWN_LIST, UNKNOWN_USER,
 };
 
 const ANNA: &str = "anna@example.org";

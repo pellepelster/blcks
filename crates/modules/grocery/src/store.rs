@@ -8,17 +8,14 @@ use blcks_module::BoxError;
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, ffi};
 
-use crate::GroceryError;
 use crate::constants::{
     ITEM_COLUMNS, MAX_CATEGORIES, MAX_ITEMS, MAX_LISTS, ON_VISIBLE, SHOWN_ITEMS_SQL,
     SUGGESTIONS_SQL, UNUSED_PHOTOS_SQL, VISIBLE,
 };
+use crate::error::GroceryError;
+use crate::model::{Category, Item, List, Photo, StoredPhoto, Suggestion, Time};
 use crate::texts::{self, Language, Text};
-use crate::values::{CategoryValues, CheckedItem, ListValues, name_key};
-
-/// Milliseconds since 1970.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Time(pub i64);
+use crate::values::{CategoryValues, CheckedItem, ListValues, from_thousandths, name_key};
 
 impl FromSql for Time {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
@@ -26,87 +23,8 @@ impl FromSql for Time {
     }
 }
 
-/// As one user sees it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct List {
-    pub id: i64,
-    pub name: String,
-    /// Whether everybody who can log in sees and changes the list.
-    pub shared: bool,
-    /// Whether it belongs to the user, who then can rename, share and delete it.
-    pub mine: bool,
-    /// Whether the owner was deleted, so that an administrator can make another user the owner. Missing if not.
-    pub owner_deleted: bool,
-    /// How many items are to buy.
-    pub items: i64,
-    /// One emoji, null for none.
-    pub icon: Option<String>,
-    pub created_at: Time,
-    /// Null until it is changed.
-    pub updated_at: Option<Time>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Category {
-    pub id: i64,
-    pub name: String,
-    /// One emoji, null for none.
-    pub icon: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Item {
-    pub id: i64,
-    pub list_id: i64,
-    pub name: String,
-    pub amount: Option<f64>,
-    pub unit: Option<String>,
-    /// A category of its list, null for none.
-    pub category_id: Option<i64>,
-    pub created_at: Time,
-    /// Null until it is changed.
-    pub updated_at: Option<Time>,
-    /// When it was bought, missing while it is to buy.
-    pub checked_at: Option<Time>,
-    /// Missing if it has none (GROCERY-4).
-    pub photo_id: Option<i64>,
-}
-
-/// A photo that a user uploaded.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Photo {
-    pub id: i64,
-    pub content_type: String,
-    /// In bytes.
-    pub size: i64,
-    pub created_at: Time,
-}
-
-/// Where the content of a photo is.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct StoredPhoto {
-    /// The name in the object storage.
-    pub(crate) object: String,
-    pub(crate) content_type: String,
-    pub(crate) size: i64,
-}
-
-/// A name that was on the list before, with the values of the latest item (GROCERY-3).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Suggestion {
-    /// The ID of the latest item.
-    pub id: i64,
-    pub name: String,
-    pub amount: Option<f64>,
-    pub unit: Option<String>,
-    /// A category of the list, null for none.
-    pub category_id: Option<i64>,
-    /// Missing if the item has none.
-    pub photo_id: Option<i64>,
-}
-
 impl List {
-    /// The user and the ID of the list, or null for all.
+    /// The condition can use more parameters, the first one is the user.
     fn select(condition: &str) -> String {
         format!(
             "SELECT id, name, shared, owner = ?1, icon, created_at, updated_at,
@@ -159,9 +77,32 @@ impl Item {
     }
 }
 
+impl Suggestion {
+    fn read(row: &Row) -> rusqlite::Result<Self> {
+        Ok(Self {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            amount: amount(row, 2)?,
+            unit: row.get(3)?,
+            category_id: row.get(4)?,
+            photo_id: row.get(5)?,
+        })
+    }
+}
+
+impl StoredPhoto {
+    fn read(row: &Row) -> rusqlite::Result<Self> {
+        Ok(Self {
+            object: row.get(0)?,
+            content_type: row.get(1)?,
+            size: row.get(2)?,
+        })
+    }
+}
+
 fn amount(row: &Row, column: usize) -> rusqlite::Result<Option<f64>> {
     let thousandths: Option<i64> = row.get(column)?;
-    Ok(thousandths.map(|amount| amount as f64 / 1000.0))
+    Ok(thousandths.map(from_thousandths))
 }
 
 fn found<T>(value: Option<T>) -> Result<T, BoxError> {
@@ -180,14 +121,15 @@ fn unique<T>(result: rusqlite::Result<T>, taken: &'static Text) -> Result<T, Box
     })
 }
 
-/// Fails if the user does not see the list (LIST-2).
-fn check_visible(connection: &Connection, user: &str, list: i64) -> Result<(), BoxError> {
+/// Whether the user sees the list (LIST-2).
+fn is_visible(connection: &Connection, user: &str, list: i64) -> Result<bool, BoxError> {
     let select = format!("SELECT 1 FROM lists WHERE {VISIBLE} AND id = ?2");
-    found(
-        (connection.prepare_cached(&select)?)
-            .query_row((user, list), |_| Ok(()))
-            .optional()?,
-    )
+    Ok(connection.prepare_cached(&select)?.exists((user, list))?)
+}
+
+/// Fails if the user does not see the list.
+fn check_visible(connection: &Connection, user: &str, list: i64) -> Result<(), BoxError> {
+    found(is_visible(connection, user, list)?.then_some(()))
 }
 
 pub(crate) fn count_lists(connection: &Connection) -> Result<u64, BoxError> {
@@ -430,13 +372,10 @@ pub(crate) fn check_place(
     list: i64,
     category: Option<i64>,
 ) -> Result<(), BoxError> {
-    match check_visible(connection, user, list) {
-        Err(error) if is_not_found(&error) => {
-            Err(GroceryError::Unknown(&texts::UNKNOWN_LIST).into())
-        }
-        Err(error) => Err(error),
-        Ok(_) => check_category(connection, list, category),
+    if !is_visible(connection, user, list)? {
+        return Err(GroceryError::Unknown(&texts::UNKNOWN_LIST).into());
     }
+    check_category(connection, list, category)
 }
 
 pub(crate) fn insert_item(
@@ -478,10 +417,6 @@ pub(crate) fn insert_item(
         ),
     )?;
     item(connection, user, connection.last_insert_rowid())
-}
-
-fn is_not_found(error: &BoxError) -> bool {
-    matches!(error.downcast_ref(), Some(GroceryError::NotFound))
 }
 
 pub(crate) fn update_item(
@@ -566,17 +501,7 @@ pub(crate) fn suggestions(
         "{SUGGESTIONS_SQL} SELECT id, name, amount, unit, category_id, photo_id FROM named WHERE number = 1
          ORDER BY times DESC, created_at DESC, id LIMIT ?3 OFFSET ?4"
     ))?;
-    let read = |row: &Row| {
-        Ok(Suggestion {
-            id: row.get(0)?,
-            name: row.get(1)?,
-            amount: amount(row, 2)?,
-            unit: row.get(3)?,
-            category_id: row.get(4)?,
-            photo_id: row.get(5)?,
-        })
-    };
-    let suggestions = select.query_map((list, &text, page.limit, page.offset), read)?;
+    let suggestions = select.query_map((list, &text, page.limit, page.offset), Suggestion::read)?;
     Ok(page.of(suggestions.collect::<Result<_, _>>()?, total))
 }
 
@@ -607,23 +532,23 @@ pub(crate) fn insert_photo(
     })
 }
 
-fn read_photo(row: &Row) -> rusqlite::Result<StoredPhoto> {
-    Ok(StoredPhoto {
-        object: row.get(0)?,
-        content_type: row.get(1)?,
-        size: row.get(2)?,
-    })
-}
-
 /// Only one that the user uploaded, also if no item has it.
 pub(crate) fn own_photo(
     connection: &Connection,
     user: &str,
     id: i64,
 ) -> Result<StoredPhoto, BoxError> {
+    found(find_own_photo(connection, user, id)?)
+}
+
+fn find_own_photo(
+    connection: &Connection,
+    user: &str,
+    id: i64,
+) -> Result<Option<StoredPhoto>, BoxError> {
     let select = "SELECT object, content_type, size FROM photos WHERE owner = ?1 AND id = ?2";
     let mut select = connection.prepare_cached(select)?;
-    found(select.query_row((user, id), read_photo).optional()?)
+    Ok(select.query_row((user, id), StoredPhoto::read).optional()?)
 }
 
 /// The photo of an item that the user sees (GROCERY-4).
@@ -638,7 +563,11 @@ pub(crate) fn item_photo(
          WHERE id = (SELECT photo_id FROM items WHERE {ON_VISIBLE} AND id = ?2) AND id = ?3"
     );
     let mut select = connection.prepare_cached(&select)?;
-    found(select.query_row((user, item, id), read_photo).optional()?)
+    found(
+        select
+            .query_row((user, item, id), StoredPhoto::read)
+            .optional()?,
+    )
 }
 
 /// `None` removes the photo of the item. A photo can only be used by who uploaded it, because its ID is
@@ -651,13 +580,10 @@ pub(crate) fn set_photo(
     now: i64,
 ) -> Result<Item, BoxError> {
     item(connection, user, id)?;
-    if let Some(photo) = photo {
-        match own_photo(connection, user, photo) {
-            Err(error) if is_not_found(&error) => {
-                return Err(GroceryError::Unknown(&texts::NOT_A_PHOTO).into());
-            }
-            found => found?,
-        };
+    if let Some(photo) = photo
+        && find_own_photo(connection, user, photo)?.is_none()
+    {
+        return Err(GroceryError::Unknown(&texts::NOT_A_PHOTO).into());
     }
     let update = "UPDATE items SET photo_id = ?2,
                       updated_at = CASE WHEN photo_id IS NOT ?2 THEN ?3 ELSE updated_at END

@@ -14,22 +14,23 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use uuid::Uuid;
 
+use crate::GroceryModule;
 use crate::constants::{
     CONTENT_PART, JPEG, MAX_PHOTO_SIZE, MAX_WAITING, MIN_FREE_SPACE_FOR_PHOTOS, NO_COPY,
     PHOTO_DIRECTORY, PHOTO_PAGE, SIZES,
 };
-use crate::images::{self};
-use crate::store::StoredPhoto;
+use crate::error::GroceryError;
+use crate::images;
+use crate::model::StoredPhoto;
 use crate::texts::{self, Text};
-use crate::{GroceryError, GroceryModule};
 
 pub(crate) type Content = <FilesystemObjectStorage as ObjectStorage>::Content;
 
 /// The content of a photo, or of a small copy.
-pub struct PhotoContent {
-    pub content_type: String,
-    pub size: u64,
-    pub content: Content,
+pub(crate) struct PhotoContent {
+    pub(crate) content_type: String,
+    pub(crate) size: u64,
+    pub(crate) content: Content,
 }
 
 pub(crate) struct Photos {
@@ -128,11 +129,7 @@ impl Photos {
             }))
         });
         let checked = check.await.map_err(GroceryError::Failed)?;
-        let (content_type, kept, is_same) =
-            checked.map_err(|error| match error == &texts::UNSUPPORTED_TYPE {
-                true => GroceryError::UnsupportedType,
-                false => GroceryError::Invalid(vec![error]),
-            })?;
+        let (content_type, kept, is_same) = checked?;
         if !is_same {
             let key = key(object, CONTENT_PART);
             let replaced = self.objects.put_object(&key, kept.as_slice());

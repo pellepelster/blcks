@@ -10,15 +10,16 @@ use tokio::io::AsyncReadExt;
 use tokio_util::io::StreamReader;
 
 use super::model::{
-    FileResponse, GroceryDiscoveredResponse, GroceryPhotoRequest, GrocerySettingsResponse,
-    PhotoQueryRequest,
+    FileResponse, GroceryDiscoveredResponse, GroceryItemResponse, GroceryPhotoRequest,
+    GrocerySettingsResponse, PhotoQueryRequest,
 };
 use super::*;
 use crate::constants::{
-    BUSY, DISCOVER_PATH, FEATURES_PATH, FILE_PATH, FILES_PATH, ITEM_PHOTO_CONTENT_PATH,
-    ITEM_PHOTO_PATH, NEVER_CHANGES, NO_PHOTO, PHOTO_ID, THUMBNAIL_PATH,
+    BUSY, DISCOVER_PATH, FEATURES_PATH, FILE_PATH, FILES_PATH, ITEM_ID, ITEM_PHOTO_CONTENT_PATH,
+    ITEM_PHOTO_PATH, MAX_PHOTO_SIZE, NEVER_CHANGES, NO_ITEM, NO_PHOTO, PHOTO_ID, READ,
+    THUMBNAIL_PATH, THUMBNAIL_SIZE, WRITE,
 };
-use crate::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
+use crate::photos::PhotoContent;
 
 fn sent(photo: PhotoContent) -> Response {
     let content = stream::try_unfold(photo.content, async |mut content| {

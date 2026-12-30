@@ -5,51 +5,51 @@ use icu_properties::props::{ExtendedPictographic, RegionalIndicator};
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::GroceryError;
 use crate::constants::{
     KEYCAP, MAX_AMOUNT, MAX_CATEGORY_NAME, MAX_ICON, MAX_ITEM_NAME, MAX_LIST_NAME, MAX_UNIT,
 };
+use crate::error::GroceryError;
 use crate::texts::{self, Text};
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct ListValues {
-    pub name: String,
+pub(crate) struct ListValues {
+    pub(crate) name: String,
     /// Whether everybody who can log in sees and changes the list.
-    pub shared: bool,
+    pub(crate) shared: bool,
     /// One emoji, missing or empty for none.
-    pub icon: Option<String>,
+    pub(crate) icon: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct CategoryValues {
-    pub name: String,
+pub(crate) struct CategoryValues {
+    pub(crate) name: String,
     /// One emoji, missing or empty for none.
-    pub icon: Option<String>,
+    pub(crate) icon: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct ItemValues {
-    pub name: String,
+pub(crate) struct ItemValues {
+    pub(crate) name: String,
     /// Positive, with at most 3 decimal places.
-    pub amount: Option<f64>,
+    pub(crate) amount: Option<f64>,
     /// Any text, only with an amount.
-    pub unit: Option<String>,
+    pub(crate) unit: Option<String>,
     /// One of the categories of the list, missing for none.
-    pub category_id: Option<i64>,
+    pub(crate) category_id: Option<i64>,
 }
 
 /// An item always names its list (LIST-1).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct NewItem {
-    pub list_id: i64,
-    pub name: String,
+pub(crate) struct NewItem {
+    pub(crate) list_id: i64,
+    pub(crate) name: String,
     /// Positive, with at most 3 decimal places.
-    pub amount: Option<f64>,
+    pub(crate) amount: Option<f64>,
     /// Any text, only with an amount.
-    pub unit: Option<String>,
+    pub(crate) unit: Option<String>,
     /// One of the categories of the list. If it is missing, the item gets the one of the latest item with
     /// the same name on the list.
-    pub category_id: Option<i64>,
+    pub(crate) category_id: Option<i64>,
 }
 
 pub(crate) struct CheckedItem {
@@ -162,6 +162,10 @@ fn is_name(text: &str, max: usize) -> bool {
 /// Counts like the clients, for which some characters count twice.
 pub(crate) fn length(text: &str) -> usize {
     text.encode_utf16().count()
+}
+
+pub(crate) fn from_thousandths(amount: i64) -> f64 {
+    amount as f64 / 1000.0
 }
 
 /// `None` if the amount is not allowed.

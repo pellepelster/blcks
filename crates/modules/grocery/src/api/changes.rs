@@ -15,8 +15,10 @@ use futures_util::stream;
 use tokio::time::{Instant, sleep};
 
 use super::Caller;
+use super::model::GroceryChangeResponse;
+use crate::GroceryModule;
+use crate::changes::ListChanges;
 use crate::constants::{CHECK_INTERVAL, KEEP_ALIVE, LISTENING, READ};
-use crate::{GroceryModule, ListChanges};
 
 pub(crate) fn endpoint(module: &Arc<GroceryModule>) -> Endpoint {
     let module = module.clone();
@@ -80,7 +82,9 @@ impl Changes {
                 return None;
             }
             if let Some(list) = changed {
-                return self.send(format!("event: changed\ndata: {{\"listId\":{list}}}\n\n"));
+                let change = serde_json::to_string(&GroceryChangeResponse { list_id: list });
+                let change = change.expect("it only has a number");
+                return self.send(format!("event: changed\ndata: {change}\n\n"));
             }
             if last_sent.elapsed() >= KEEP_ALIVE {
                 return self.send(": keep-alive\n\n".to_string());
