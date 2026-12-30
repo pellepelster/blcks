@@ -20,9 +20,6 @@ pub(crate) const KEEP_UNUSED_PHOTOS: Duration = Duration::from_secs(24 * 60 * 60
 pub(crate) const KEEP_LISTS: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 pub(crate) const CLEAN_UP_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
-pub const DEFAULT_LIMIT: u32 = 50;
-pub const MAX_LIMIT: u32 = 100;
-
 // The endpoint for changes.
 
 /// Shorter times, so that tests do not have to wait.

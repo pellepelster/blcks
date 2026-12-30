@@ -15,6 +15,7 @@ use axum::extract::{FromRequest, FromRequestParts, Query, RawPathParams, Request
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use blcks_base::{MAX_LIMIT, Page, PageRequest};
 use blcks_endpoint::openapi::{Place, empty, parameter};
 use blcks_endpoint::{
     ApiErrorResponse, Endpoint, Failure, Permission, Principal, language_of, texts as general,
@@ -34,11 +35,11 @@ use crate::constants::{
     ANY_STATUS, CATEGORIES_PATH, CATEGORY_EXISTS, CATEGORY_IDS, CATEGORY_ORDER_PATH, CATEGORY_PATH,
     CHECKED_QUERY, INVALID_ITEM, INVALID_NAME_OR_ICON, ITEM_CATEGORY_PATH, ITEM_CHECK_PATH,
     ITEM_ID, ITEM_PATH, ITEMS_OF_LIST_PATH, ITEMS_PATH, LIST_ID, LIST_OWNER_PATH, LIST_PATH,
-    LISTS_PATH, MAX_LIMIT, NO_CATEGORY, NO_ITEM, NO_LIST, NO_PAGE, NO_ROOM, PAGE_QUERY, READ,
-    SUCCESS, SUGGESTION_PATH, SUGGESTIONS_PATH, TEXT_QUERY, UNKNOWN_CATEGORY, WRITE,
+    LISTS_PATH, NO_CATEGORY, NO_ITEM, NO_LIST, NO_PAGE, NO_ROOM, PAGE_QUERY, READ, SUCCESS,
+    SUGGESTION_PATH, SUGGESTIONS_PATH, TEXT_QUERY, UNKNOWN_CATEGORY, WRITE,
 };
 use crate::texts::{self, Text};
-use crate::{GroceryError, GroceryModule, Page, PageRequest};
+use crate::{GroceryError, GroceryModule};
 
 /// Who sends a request, and in which language the answer is.
 struct Caller {

@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use blcks_authentication::{UserDirectory, parse_address};
-use blcks_base::time_since_1970;
+use blcks_base::{Page, PageRequest, time_since_1970};
 use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
@@ -48,7 +48,7 @@ use self::changes::Notifier;
 use self::constants::{
     CLEAN_UP_INTERVAL, DATABASE, KEEP_LISTS, KEEP_UNUSED_PHOTOS, MIN_FREE_SPACE_FOR_LISTS,
 };
-pub use self::constants::{DEFAULT_LIMIT, MAX_LIMIT, MAX_PHOTO_SIZE, THUMBNAIL_SIZE};
+pub use self::constants::{MAX_PHOTO_SIZE, THUMBNAIL_SIZE};
 use self::discovery::Limit;
 pub use self::discovery::{DiscoveredItem, Recognizer};
 pub use self::photos::PhotoContent;
@@ -74,48 +74,6 @@ static USER_SETTINGS: ModuleSettings = ModuleSettings {
     description: "Only for you, others do not see it.",
     settings: &[&AI],
 };
-
-/// Which part of a list is requested.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PageRequest {
-    pub offset: i64,
-    pub limit: u32,
-}
-
-impl Default for PageRequest {
-    fn default() -> Self {
-        Self {
-            offset: 0,
-            limit: DEFAULT_LIMIT,
-        }
-    }
-}
-
-impl PageRequest {
-    fn of<T>(self, items: Vec<T>, total: i64) -> Page<T> {
-        let Self { offset, limit } = self;
-        let pagination = Pagination {
-            offset,
-            limit,
-            total,
-        };
-        Page { items, pagination }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Page<T> {
-    pub items: Vec<T>,
-    pub pagination: Pagination,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Pagination {
-    pub offset: i64,
-    pub limit: u32,
-    /// Of all pages together.
-    pub total: i64,
-}
 
 #[derive(Debug, thiserror::Error)]
 pub enum GroceryError {

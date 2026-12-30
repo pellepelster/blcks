@@ -1,11 +1,15 @@
 //! What all other crates can use. It uses none of them.
 
 mod connections;
+mod constants;
+mod page;
 
 use std::net::{IpAddr, Ipv6Addr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use self::connections::{ConnectionLimit, ConnectionSlot, CountedConnection};
+pub use self::constants::{DEFAULT_LIMIT, MAX_LIMIT};
+pub use self::page::{Page, PageRequest, Pagination};
 
 /// Panics if the name is not a valid domain label, as all IDs are (NAMING-1), so it does not compile if it
 /// is used for a constant.

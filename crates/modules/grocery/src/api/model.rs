@@ -1,5 +1,6 @@
 //! The API types of the grocery lists (API-13).
 
+use blcks_base::{Page, Pagination};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, Serializer, ser};
 use time::OffsetDateTime;
@@ -7,7 +8,7 @@ use time::macros::format_description;
 
 use crate::{
     Category, CategoryValues, DiscoveredItem, GroceryModule, Item, ItemValues, List, ListValues,
-    NewItem, Page, Pagination, Photo, Suggestion, Time,
+    NewItem, Photo, Suggestion, Time,
 };
 
 /// Milliseconds since 1970, sent as text, e.g. `2026-10-29T08:00:00.000Z`.
