@@ -33,18 +33,6 @@ pub(crate) const LISTENING: &str = ": listening\n\n";
 
 // Endpoints.
 
-pub(crate) const PAGE_QUERY: [(&str, &str, &str); 2] = [
-    (
-        "offset",
-        "integer",
-        "Where the page starts in the whole list, 0 by default.",
-    ),
-    (
-        "limit",
-        "integer",
-        "How many entries the page has at most, 50 by default and 100 at most.",
-    ),
-];
 pub(crate) const LIST_ID: (&str, &str) = ("id", "The ID of the list.");
 pub(crate) const ITEM_ID: (&str, &str) = ("id", "The ID of the item.");
 pub(crate) const NO_LIST: (u16, &str) = (404, "The user sees no such list.");

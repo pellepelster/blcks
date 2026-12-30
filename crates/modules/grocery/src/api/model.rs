@@ -1,45 +1,18 @@
 //! The API types of the grocery lists (API-13).
 
-use blcks_base::{Page, Pagination};
+use blcks_endpoint::TimeResponse;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize, Serializer, ser};
-use time::OffsetDateTime;
-use time::macros::format_description;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Category, CategoryValues, DiscoveredItem, GroceryModule, Item, ItemValues, List, ListValues,
     NewItem, Photo, Suggestion, Time,
 };
 
-/// Milliseconds since 1970, sent as text, e.g. `2026-10-29T08:00:00.000Z`.
-#[derive(JsonSchema)]
-#[schemars(inline, transparent)]
-pub(super) struct TimeResponse(#[schemars(with = "String")] i64);
-
 impl From<Time> for TimeResponse {
     fn from(time: Time) -> Self {
-        Self(time.0)
+        Self::from_milliseconds(time.0)
     }
-}
-
-impl Serialize for TimeResponse {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        // Always has the same length, so that all clients understand it.
-        let format = format_description!(
-            "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
-        );
-        let nanoseconds = i128::from(self.0) * 1_000_000;
-        let time = OffsetDateTime::from_unix_timestamp_nanos(nanoseconds);
-        let time = time.map_err(ser::Error::custom)?.format(format);
-        serializer.serialize_str(&time.map_err(ser::Error::custom)?)
-    }
-}
-
-/// Which part of a list is requested, as it is in the path.
-#[derive(Deserialize)]
-pub(super) struct PageQueryRequest {
-    pub(super) offset: Option<String>,
-    pub(super) limit: Option<String>,
 }
 
 /// Only true if it is written like this, everything else means false.
@@ -56,40 +29,6 @@ pub(super) struct SuggestionsQueryRequest {
 #[derive(Deserialize)]
 pub(super) struct PhotoQueryRequest {
     pub(super) size: Option<String>,
-}
-
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "PageOf{T}")]
-pub(super) struct PageResponse<T> {
-    items: Vec<T>,
-    pagination: PaginationResponse,
-}
-
-impl<T, R: From<T>> From<Page<T>> for PageResponse<R> {
-    fn from(page: Page<T>) -> Self {
-        Self {
-            items: page.items.into_iter().map(R::from).collect(),
-            pagination: page.pagination.into(),
-        }
-    }
-}
-
-#[derive(Serialize, JsonSchema)]
-pub(super) struct PaginationResponse {
-    offset: i64,
-    limit: u32,
-    /// Of all pages together.
-    total: i64,
-}
-
-impl From<Pagination> for PaginationResponse {
-    fn from(pagination: Pagination) -> Self {
-        Self {
-            offset: pagination.offset,
-            limit: pagination.limit,
-            total: pagination.total,
-        }
-    }
 }
 
 #[derive(Deserialize, JsonSchema)]
