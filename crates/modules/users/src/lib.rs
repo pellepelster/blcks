@@ -4,14 +4,17 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod api;
 #[cfg(test)]
 mod tests;
 pub mod texts;
 
 use std::io;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
+use blcks_endpoint::Endpoint;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
 use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserDataCleaner};
 use blcks_problem::Problem;
@@ -250,5 +253,9 @@ impl Module for UsersModule {
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<Details>()
+    }
+
+    fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
+        api::endpoints(&self)
     }
 }

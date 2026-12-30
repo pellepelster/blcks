@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::failure::ApiErrorMessage;
+use blcks_endpoint::ApiErrorMessage;
 
 /// The settings that a module has, without their values.
 #[derive(Clone, Serialize, JsonSchema)]

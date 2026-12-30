@@ -5,49 +5,48 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aide::openapi::MediaType;
+use axum::Extension;
 use axum::body::Body;
-use axum::extract::State;
-use axum::http::{HeaderMap, Method, header};
+use axum::http::{Method, header};
 use axum::response::IntoResponse;
+use blcks_endpoint::openapi::text;
+use blcks_endpoint::{Endpoint, Session};
 use blcks_module::is_enabled;
-use blcks_module_grocery::{GroceryModule, ListChanges};
 use futures_util::stream;
 use tokio::time::{Instant, sleep};
 
-use super::{Caller, GroceryEndpoint, READ};
-use crate::ApiState;
-use crate::gate::{Endpoint, token_of};
-use crate::openapi::text;
+use super::{Caller, READ};
+use crate::{GroceryModule, ListChanges};
 
+/// Shorter times, so that tests do not have to wait.
+const TESTING: bool = cfg!(any(test, feature = "testing"));
 /// How long a client still gets changes after its session ended, or the module was turned off.
-const CHECK_INTERVAL: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 5_000 });
+const CHECK_INTERVAL: Duration = Duration::from_millis(if TESTING { 20 } else { 5_000 });
 /// Connections without any data are closed by others, e.g. proxies.
-const KEEP_ALIVE: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 25_000 });
+const KEEP_ALIVE: Duration = Duration::from_millis(if TESTING { 50 } else { 25_000 });
 
 const LISTENING: &str = ": listening\n\n";
 
-pub(super) fn endpoint(module: &Arc<GroceryModule>) -> GroceryEndpoint {
+pub(super) fn endpoint(module: &Arc<GroceryModule>) -> Endpoint {
     let module = module.clone();
-    let handler =
-        async move |State(api): State<Arc<ApiState>>, caller: Caller, headers: HeaderMap| {
-            let changes = Changes {
-                changes: module.changes(&caller.user),
-                token: token_of(&headers).unwrap_or_default().to_vec(),
-                user: caller.user,
-                module,
-                api,
-                last_sent: None,
-            };
-            let events = stream::unfold(changes, async |mut changes| {
-                let event = changes.next().await?;
-                Some((Ok::<_, Infallible>(event), changes))
-            });
-            let headers = [
-                (header::CONTENT_TYPE, "text/event-stream"),
-                (header::CACHE_CONTROL, "no-cache"),
-            ];
-            (headers, Body::from_stream(events)).into_response()
+    let handler = async move |Extension(session): Extension<Session>, caller: Caller| {
+        let changes = Changes {
+            changes: module.changes(&caller.user),
+            user: caller.user,
+            module,
+            session,
+            last_sent: None,
         };
+        let events = stream::unfold(changes, async |mut changes| {
+            let event = changes.next().await?;
+            Some((Ok::<_, Infallible>(event), changes))
+        });
+        let headers = [
+            (header::CONTENT_TYPE, "text/event-stream"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ];
+        (headers, Body::from_stream(events)).into_response()
+    };
     Endpoint::new(Method::GET, "/changes", READ, handler, |operation| {
         let description = "Server-sent events. The event `changed` has the ID of a list that the user sees \
                            and that was changed, also if it was deleted or is not shared anymore, e.g. \
@@ -68,9 +67,8 @@ pub(super) fn endpoint(module: &Arc<GroceryModule>) -> GroceryEndpoint {
 struct Changes {
     changes: ListChanges,
     module: Arc<GroceryModule>,
-    api: Arc<ApiState>,
+    session: Session,
     user: String,
-    token: Vec<u8>,
     /// `None` before anything was sent.
     last_sent: Option<Instant>,
 }
@@ -110,7 +108,8 @@ impl Changes {
         if !matches!(is_enabled(&*self.module).await, Ok(Some(true))) {
             return false;
         }
-        let principal = self.api.authenticator.authenticate(&self.token).await;
-        principal.is_ok_and(|principal| principal.name == self.user && principal.role.allows(READ))
+        let principal = self.session.principal().await;
+        principal
+            .is_some_and(|principal| principal.name == self.user && principal.role.allows(READ))
     }
 }

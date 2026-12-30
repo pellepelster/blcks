@@ -6,20 +6,17 @@ use std::sync::Arc;
 use aide::axum::ApiRouter;
 use aide::generate::in_context;
 use aide::openapi::{
-    MediaType, OpenApi, Operation, Parameter, ParameterData, ParameterSchemaOrContent, PathStyle,
-    QueryStyle, ReferenceOr, Response, SchemaObject, SecurityScheme, StatusCode,
+    MediaType, OpenApi, Operation, ReferenceOr, Response, SecurityScheme, StatusCode,
 };
-use aide::transform::{TransformOperation, TransformResponse};
+use aide::transform::TransformOperation;
 use axum::Json;
+use blcks_endpoint::openapi::{TOKEN, errors, object, or_errors};
 use blcks_module::{Module, module_key};
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema, json_schema};
 use serde_json::Value;
 
 use crate::endpoints::{Endpoints, HealthStatusResponse, ModuleHealthResponse, NodeResponse};
-use crate::failure::ApiErrorResponse;
-
-const TOKEN: &str = "token";
 
 /// Has to be called before the endpoints are created, because their types are collected for the
 /// current thread.
@@ -37,10 +34,10 @@ pub(crate) fn finish(endpoints: Endpoints, modules: &[Arc<dyn Module>]) -> OpenA
     let can_be_off = endpoints.protected.iter();
     let can_be_off = can_be_off.filter(|endpoint| endpoint.only_while_on.is_some());
     let can_be_off: BTreeSet<_> = can_be_off
-        .map(|endpoint| format!("/v1{}", endpoint.path))
+        .map(|protected| format!("/v1{}", protected.endpoint.path))
         .collect();
-    let protected =
-        (endpoints.protected.into_iter()).map(|endpoint| (endpoint.path, endpoint.handler));
+    let protected = (endpoints.protected.into_iter()).map(|protected| protected.endpoint);
+    let protected = protected.map(|endpoint| (endpoint.path, endpoint.handler));
     let public = (endpoints.public.into_iter()).map(|endpoint| (endpoint.path, endpoint.handler));
     let router = protected
         .chain(public)
@@ -190,25 +187,6 @@ fn add_turned_off(operation: &mut Operation) {
     }
 }
 
-/// Known because all endpoints with a token have errors.
-fn errors() -> Schema {
-    Schema::new_ref(format!(
-        "#/components/schemas/{}",
-        ApiErrorResponse::schema_name()
-    ))
-}
-
-/// The error of the token has the same status as a module that does not work (API-1).
-pub(crate) fn or_errors<T>(mut response: TransformResponse<'_, T>) -> TransformResponse<'_, T> {
-    for content in response.inner().content.values_mut() {
-        if let Some(schema) = content.schema.take() {
-            let either = json_schema!({ "anyOf": [schema.json_schema, errors()] });
-            content.schema = Some(object(either));
-        }
-    }
-    response
-}
-
 /// Adds what `aide` leaves out.
 fn complete(operation: &mut Operation) {
     let text = |content: &mut MediaType| {
@@ -233,125 +211,4 @@ fn complete(operation: &mut Operation) {
             .responses
             .sort_by_key(|status, _| status.to_string());
     }
-}
-
-/// A part of the path, which is a text.
-pub(crate) fn path_parameter<'a>(
-    operation: TransformOperation<'a>,
-    name: &str,
-    description: &str,
-) -> TransformOperation<'a> {
-    parameter(operation, Place::Path, name, "string", description)
-}
-
-/// Where a parameter is.
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Place {
-    Path,
-    /// After the question mark, and optional.
-    Query,
-}
-
-/// The type is the one of JSON, e.g. `integer`.
-pub(crate) fn parameter<'a>(
-    mut operation: TransformOperation<'a>,
-    place: Place,
-    name: &str,
-    json_type: &str,
-    description: &str,
-) -> TransformOperation<'a> {
-    let parameter_data = ParameterData {
-        name: name.to_string(),
-        description: Some(description.to_string()),
-        required: place == Place::Path,
-        deprecated: None,
-        format: ParameterSchemaOrContent::Schema(object(json_schema!({ "type": json_type }))),
-        example: None,
-        examples: Default::default(),
-        explode: None,
-        extensions: Default::default(),
-    };
-    let parameter = match place {
-        Place::Path => Parameter::Path {
-            parameter_data,
-            style: PathStyle::Simple,
-        },
-        Place::Query => Parameter::Query {
-            parameter_data,
-            allow_reserved: false,
-            style: QueryStyle::Form,
-            allow_empty_value: None,
-        },
-    };
-    operation
-        .inner_mut()
-        .parameters
-        .push(ReferenceOr::Item(parameter));
-    operation
-}
-
-fn object(json_schema: Schema) -> SchemaObject {
-    SchemaObject {
-        json_schema,
-        external_docs: None,
-        example: None,
-    }
-}
-
-/// What all endpoints have in common that need a token.
-pub(crate) fn protected(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    let mut operation = error::<401>(operation, "The token is missing, or not accepted.");
-    // An endpoint can have its own reason for the same status, and then also describes the content.
-    let is_new = |operation: &mut TransformOperation<'_>, status| {
-        let responses = operation.inner_mut().responses.get_or_insert_default();
-        !responses.responses.contains_key(&StatusCode::Code(status))
-    };
-    if is_new(&mut operation, 403) {
-        let reason = "The token does not have the permission for this.";
-        operation = error::<403>(operation, reason);
-    }
-    if is_new(&mut operation, 503) {
-        operation = error::<503>(operation, "The token can not be checked right now.");
-    }
-    operation.security_requirement(TOKEN)
-}
-
-/// A response without content.
-pub(crate) fn empty<'a, const STATUS: u16>(
-    operation: TransformOperation<'a>,
-    description: &str,
-) -> TransformOperation<'a> {
-    operation.response_with::<STATUS, (), _>(|response| response.description(description))
-}
-
-/// The errors of all endpoints that get JSON. `wrong` tells which values are not accepted.
-pub(crate) fn json_errors<'a>(
-    mut operation: TransformOperation<'a>,
-    wrong: &str,
-) -> TransformOperation<'a> {
-    operation = error::<400>(operation, &format!("The content is malformed, or {wrong}"));
-    operation = error::<413>(operation, "The content is too large.");
-    error::<415>(operation, "The type of the content is not JSON.")
-}
-
-pub(crate) fn unexpected_error(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    error::<500>(operation, "An unexpected error.")
-}
-
-/// Describes everything that is wrong (API-1).
-pub(crate) fn error<'a, const STATUS: u16>(
-    operation: TransformOperation<'a>,
-    description: &str,
-) -> TransformOperation<'a> {
-    operation.response_with::<STATUS, Json<ApiErrorResponse>, _>(|response| {
-        response.description(description)
-    })
-}
-
-/// A response with a text.
-pub(crate) fn text<'a, const STATUS: u16>(
-    operation: TransformOperation<'a>,
-    description: &str,
-) -> TransformOperation<'a> {
-    operation.response_with::<STATUS, String, _>(|response| response.description(description))
 }

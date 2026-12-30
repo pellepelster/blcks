@@ -3,7 +3,20 @@ name = "blcks-module-grocery"
 version.workspace = true
 edition.workspace = true
 
+[features]
+# Only for the tests of other crates
+testing = []
+
 [dependencies]
+# Describes the endpoints
+aide.workspace = true
+axum.workspace = true
+blcks-endpoint.workspace = true
+futures-util.workspace = true
+# Formats the times
+time = { version = "0.3.55", default-features = false, features = ["formatting", "macros", "std"] }
+# Reads the content of a request as a stream
+tokio-util = { version = "0.7", default-features = false, features = ["io"] }
 async-trait.workspace = true
 blcks-authentication.workspace = true
 blcks-base.workspace = true

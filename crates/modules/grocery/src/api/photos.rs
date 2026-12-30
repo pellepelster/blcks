@@ -5,7 +5,6 @@ use std::io;
 use aide::openapi::{MediaType, RequestBody, Response as DescribedResponse};
 use axum::body::Body;
 use axum::http::HeaderValue;
-use blcks_module_grocery::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
 use futures_util::{TryStreamExt, stream};
 use tokio::io::AsyncReadExt;
 use tokio_util::io::StreamReader;
@@ -15,6 +14,7 @@ use super::model::{
     PhotoQueryRequest,
 };
 use super::*;
+use crate::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
 
 /// The ID names the content, a new photo has another one.
 const NEVER_CHANGES: &str = "private, max-age=31536000, immutable";
@@ -36,7 +36,7 @@ fn sent(photo: PhotoContent) -> Response {
     response
 }
 
-pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
+pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     const UPLOAD: &str = "/files";
     const UPLOADED: &str = "/files/{id}";
     const THUMBNAIL: &str = "/files/{id}/thumbnail";

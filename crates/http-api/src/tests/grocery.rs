@@ -90,20 +90,13 @@ impl Test {
             users.clone(),
             WithAi,
         );
-        let module = registry.start(module, pending()).await.unwrap();
-        let api = Api::new(
-            &cluster,
-            &users,
-            Some(&module),
-            &settings,
-            &registry,
-            logins,
-            false,
-        );
+        registry.start(module, pending()).await.unwrap();
+        let api = Api::new(&cluster, &settings, &registry, logins, false);
         let api = api.unwrap();
         let endpoints = api.endpoints.protected.iter();
         Self {
             endpoints: endpoints
+                .map(|protected| &protected.endpoint)
                 .map(|endpoint| (endpoint.method.clone(), format!("/v1{}", endpoint.path)))
                 .collect(),
             openapi: serde_json::from_str(&api.openapi()).unwrap(),

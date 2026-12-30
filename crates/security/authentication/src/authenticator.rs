@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use blcks_base::client_of;
+use blcks_endpoint::Principal;
 use blcks_module::{BoxError, is_enabled, module_key, module_path};
 
 use crate::module::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginProgress, LoginStep,
 };
-use crate::principal::Principal;
 use crate::token::Token;
 
 /// How many logins of a client can fail within the window, for each way to log in. Counted for each client, so
@@ -241,8 +241,8 @@ mod tests {
 
     use super::*;
     use crate::module::LoginField;
-    use crate::principal::Role;
     use crate::token::Token;
+    use blcks_endpoint::Role;
     use schemars::{Schema, SchemaGenerator};
 
     static ON: EnabledSetting = EnabledSetting::new("On", "", false);

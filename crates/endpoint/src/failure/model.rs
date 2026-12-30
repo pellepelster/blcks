@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct ApiErrorResponse {
+pub struct ApiErrorResponse {
     /// At least one.
     errors: Vec<ApiErrorMessage>,
 }
@@ -22,7 +22,7 @@ impl ApiErrorResponse {
 }
 
 #[derive(Serialize, JsonSchema)]
-pub(crate) struct ApiErrorMessage {
+pub struct ApiErrorMessage {
     /// Always the same for the same error, in all languages.
     code: &'static str,
     severity: SeverityResponse,
@@ -35,7 +35,7 @@ pub(crate) struct ApiErrorMessage {
 }
 
 impl ApiErrorMessage {
-    pub(crate) fn new(problem: &Problem, language: Language) -> Self {
+    pub fn new(problem: &Problem, language: Language) -> Self {
         Self {
             code: problem.code(),
             severity: problem.severity().into(),

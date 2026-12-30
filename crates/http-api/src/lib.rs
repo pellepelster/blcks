@@ -9,7 +9,6 @@
 
 mod app_codes;
 mod endpoints;
-mod failure;
 mod gate;
 mod headers;
 mod openapi;
@@ -27,12 +26,11 @@ use axum::Router;
 use axum::middleware;
 use blcks_authentication::Authenticator;
 use blcks_core::{NodeHealth, Registry};
+use blcks_endpoint::describe_errors;
 use blcks_module::{BoxError, Module};
 use blcks_module_cluster::RaftClusterModule;
-use blcks_module_grocery::GroceryModule;
 use blcks_module_settings::SettingsModule;
-use blcks_module_users::UsersModule;
-use blcks_raft::{KeyValueStore, Node};
+use blcks_raft::Node;
 use tokio::net::TcpListener;
 
 use crate::app_codes::AppCodes;
@@ -51,7 +49,6 @@ pub struct Api {
 /// What the endpoints need.
 struct ApiState {
     node: Arc<Node>,
-    key_value: KeyValueStore,
     /// Only of modules that have admin settings.
     described_settings: Vec<ModuleSettingsResponse>,
     modules_with_user_settings: Vec<Arc<dyn Module>>,
@@ -66,13 +63,10 @@ impl Api {
         web_app::are_included()
     }
 
-    /// Has endpoints for all modules of the registry, which include the ones of the cluster, of the users and of the
-    /// grocery lists, if this node has them, and those to log in. Fails
-    /// if the name of a module can not be used in a path (MODULE-5).
+    /// Has endpoints for all modules of the registry, which include the ones of the cluster and of the settings, and
+    /// those to log in. Fails if the name of a module can not be used in a path (MODULE-5).
     pub fn new(
         cluster: &RaftClusterModule,
-        users: &Arc<UsersModule>,
-        grocery: Option<&Arc<GroceryModule>>,
         settings: &SettingsModule,
         registry: &Registry,
         authenticator: Authenticator,
@@ -81,12 +75,11 @@ impl Api {
         openapi::begin();
         let modules = registry.modules();
         let logins = authenticator.list();
-        let endpoints = Endpoints::new(cluster, users, grocery, settings, modules, &logins)?;
+        let endpoints = Endpoints::new(settings, modules, &logins)?;
         Ok(Self {
             openapi: openapi::finish(endpoints.clone(), modules),
             endpoints,
             state: Arc::new(ApiState {
-                key_value: KeyValueStore::new(cluster.node.clone()),
                 described_settings: endpoints::describe_settings(modules),
                 modules_with_user_settings: (modules.iter())
                     .filter(|module| module.user_settings().is_some())
@@ -128,7 +121,7 @@ fn router(api: Api) -> Router {
         router = router.fallback(web_app::serve);
     }
     router
-        .layer(middleware::from_fn(failure::describe_errors))
+        .layer(middleware::from_fn(describe_errors))
         .layer(middleware::map_response(headers::protect))
         .with_state(api.state)
 }

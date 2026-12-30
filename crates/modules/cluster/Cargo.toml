@@ -8,6 +8,11 @@ edition.workspace = true
 testing = ["dep:blcks-core"]
 
 [dependencies]
+# Describes the endpoints
+aide.workspace = true
+axum.workspace = true
+blcks-endpoint.workspace = true
+blcks-problem.workspace = true
 async-trait.workspace = true
 blcks-base.workspace = true
 blcks-core = { workspace = true, optional = true }

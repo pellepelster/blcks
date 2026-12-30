@@ -1,4 +1,4 @@
-//! Endpoints for the state of the cluster and its nodes.
+//! Endpoints for the health of the nodes and their modules.
 
 mod model;
 
@@ -9,24 +9,17 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use blcks_core::HealthReport;
+use blcks_endpoint::Failure;
+use blcks_endpoint::openapi::or_errors;
 use blcks_module::HealthStatus;
 
-use self::model::{ClusterHealthResponse, ClusterStatusResponse};
+use self::model::ClusterHealthResponse;
 pub(crate) use self::model::{HealthStatusResponse, ModuleHealthResponse, NodeResponse};
 use crate::ApiState;
-use crate::failure::Failure;
-use crate::openapi::{module_health_response, or_errors};
+use crate::openapi::module_health_response;
 
 const WORKS: &str = "Healthy or degraded.";
 const UNAVAILABLE: &str = "Unavailable, or the token can not be checked right now.";
-
-pub(super) async fn status(State(api): State<Arc<ApiState>>) -> Json<ClusterStatusResponse> {
-    Json(api.node.status().into())
-}
-
-pub(super) fn describe_status(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    operation.summary("The cluster as this node sees it, without asking others")
-}
 
 pub(super) async fn cluster_health(
     State(api): State<Arc<ApiState>>,

@@ -1,11 +1,12 @@
 //! The API types of the users (API-13).
 
-use blcks_module_users::User;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::User;
+
 #[derive(Serialize, JsonSchema)]
-pub(in crate::endpoints) struct UserResponse {
+pub(super) struct UserResponse {
     /// Always the same for the same address.
     id: String,
     email: String,
@@ -27,7 +28,7 @@ impl From<User> for UserResponse {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(in crate::endpoints) struct UserRequest {
+pub(super) struct UserRequest {
     /// Upper and lower case are the same.
     pub(super) email: String,
     /// Empty if the user has none.

@@ -20,9 +20,9 @@ use self::model::{
 };
 use crate::ApiState;
 use crate::endpoints::session::now;
-use crate::failure::Failure;
-use crate::openapi::{error, json_errors};
 use crate::texts;
+use blcks_endpoint::Failure;
+use blcks_endpoint::openapi::{error, json_errors};
 
 const UNAVAILABLE: &str = "This login is not available right now.";
 

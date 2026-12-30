@@ -5,15 +5,12 @@ use std::io;
 
 use async_trait::async_trait;
 use blcks_module::{BoxError, EnabledSetting, ModuleId, ModuleType, SettingsSource};
-use blcks_module_cluster::keys::{PREFIX, key_of};
+use blcks_module_cluster::keys::{OLD_SETTINGS_PREFIX, key_of};
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, SettingName, Settings};
 use serde_json::Value;
 
 use crate::store::{SettingsStore, unless_damaged};
-
-/// Where older versions stored all settings of a module. Can still have secrets.
-const OLD_PREFIX: &str = "settings/";
 
 /// The settings of one module, and no others. Reads the values as this node knows them, which can lag behind
 /// the leader. A change returns once a majority has stored it.
@@ -46,14 +43,9 @@ impl ModuleSettingsStore {
         Self {
             store: SettingsStore::new(store),
             key: key_of(module_type, id),
-            old_key: format!("{OLD_PREFIX}{module_type}"),
+            old_key: format!("{OLD_SETTINGS_PREFIX}{module_type}"),
             enabled,
         }
-    }
-
-    /// Whether the replicated value of this key belongs to a module.
-    pub fn owns(key: &str) -> bool {
-        key.starts_with(PREFIX) || key.starts_with(OLD_PREFIX)
     }
 
     /// All settings, also while the module is turned off.
@@ -210,12 +202,6 @@ mod tests {
         assert_eq!(own.get().await.unwrap().text(&NAME), "n");
         assert!(own.settings().await.unwrap().is_none());
         assert!(other.is_on().await.unwrap());
-
-        for key in ["modules/first/default", "modules/first/other/enabled"] {
-            assert!(ModuleSettingsStore::owns(key));
-        }
-        assert!(ModuleSettingsStore::owns("settings/first"));
-        assert!(!ModuleSettingsStore::owns("module"));
     }
 
     #[tokio::test]

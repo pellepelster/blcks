@@ -1,31 +1,24 @@
 //! All endpoints below `/v1`.
 
-mod grocery;
 mod health;
-mod key_value;
 mod login;
 mod session;
 mod settings;
-mod users;
 
 pub(crate) use self::health::{HealthStatusResponse, ModuleHealthResponse, NodeResponse};
 pub(crate) use self::settings::{ModuleSettingsResponse, describe as describe_settings};
 
 use std::sync::Arc;
 
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, Method};
 use axum::{Extension, Json};
-use blcks_authentication::{LoginInfo, Permission, Principal, Role};
+use blcks_authentication::LoginInfo;
+use blcks_endpoint::{Endpoint, Permission, Principal, Role, language_of};
 use blcks_module::{BoxError, Module, module_key, module_path};
-use blcks_module_cluster::RaftClusterModule;
-use blcks_module_grocery::GroceryModule;
 use blcks_module_settings::SettingsModule;
-use blcks_module_users::UsersModule;
 
-use crate::ApiState;
-use crate::failure::language_of;
-use crate::gate::{Endpoint, LoginEndpoint};
+use crate::gate::{LoginEndpoint, ProtectedEndpoint};
 use crate::openapi;
 
 /// The part of a path that only administrators can use.
@@ -34,17 +27,14 @@ const ADMIN: &str = "admin";
 #[derive(Clone, Default)]
 pub(crate) struct Endpoints {
     /// Need a token.
-    pub(crate) protected: Vec<Endpoint<Arc<ApiState>>>,
+    pub(crate) protected: Vec<ProtectedEndpoint>,
     /// The only ones that can be used without a token.
-    pub(crate) public: Vec<LoginEndpoint<Arc<ApiState>>>,
+    pub(crate) public: Vec<LoginEndpoint>,
 }
 
 impl Endpoints {
     /// Fails if a path could belong to different modules, or to none (MODULE-5).
     pub(crate) fn new(
-        cluster: &RaftClusterModule,
-        users: &Arc<UsersModule>,
-        grocery: Option<&Arc<GroceryModule>>,
         settings: &SettingsModule,
         modules: &[Arc<dyn Module>],
         logins: &[LoginInfo],
@@ -54,16 +44,7 @@ impl Endpoints {
         for module in modules {
             let key = module_key(&**module);
             openapi::add_module_health(&**module);
-            let mut own = Self::default();
-            if key == module_key(cluster) {
-                own.add(Self::of_the_cluster());
-            }
-            if key == module_key(&**users) {
-                own.add(Self::of_the_users(users));
-            }
-            if let Some(grocery) = grocery.filter(|grocery| key == module_key(&***grocery)) {
-                own.add(Self::of_the_grocery_lists(grocery));
-            }
+            let mut own = Self::with_token(module.clone().endpoints());
             let is_login = logins.iter().any(|login| login.id == key);
             if is_login {
                 own.add(Self::of_a_login(&key));
@@ -102,6 +83,15 @@ impl Endpoints {
             return Err(error.into());
         }
         Ok(all)
+    }
+
+    /// None of them can be used without a token.
+    fn with_token(endpoints: Vec<Endpoint>) -> Self {
+        let endpoints = endpoints.into_iter().map(Endpoint::with_any_state);
+        Self {
+            protected: endpoints.map(ProtectedEndpoint::from).collect(),
+            public: Vec::new(),
+        }
     }
 
     /// Everything else belongs to a module.
@@ -164,7 +154,7 @@ impl Endpoints {
             login::describe_log_in_app,
         );
         Self {
-            protected: vec![
+            protected: [
                 health,
                 session,
                 end_session,
@@ -173,7 +163,9 @@ impl Endpoints {
                 app_code_status,
                 settings,
                 own_settings,
-            ],
+            ]
+            .map(ProtectedEndpoint::from)
+            .into(),
             public: vec![logins, app],
         }
     }
@@ -185,13 +177,12 @@ impl Endpoints {
             move |State(api)| health::module_health(api, key)
         };
         Self {
-            protected: vec![Endpoint::new(
-                Method::GET,
-                path,
-                permission,
-                handler,
-                |operation| health::describe_module_health(operation, key),
-            )],
+            protected: vec![
+                Endpoint::new(Method::GET, path, permission, handler, |operation| {
+                    health::describe_module_health(operation, key)
+                })
+                .into(),
+            ],
             public: Vec::new(),
         }
     }
@@ -210,8 +201,8 @@ impl Endpoints {
         };
         Self {
             protected: vec![
-                Endpoint::new(Method::GET, PATH, SettingsRead, read, describe_read),
-                Endpoint::new(Method::PUT, PATH, SettingsWrite, write, describe_write),
+                Endpoint::new(Method::GET, PATH, SettingsRead, read, describe_read).into(),
+                Endpoint::new(Method::PUT, PATH, SettingsWrite, write, describe_write).into(),
             ],
             public: Vec::new(),
         }
@@ -231,54 +222,8 @@ impl Endpoints {
         };
         Self {
             protected: vec![
-                Endpoint::new(Method::GET, PATH, OwnSettings, read, describe_read_own),
-                Endpoint::new(Method::PUT, PATH, OwnSettings, write, describe_write_own),
-            ],
-            public: Vec::new(),
-        }
-    }
-
-    fn of_the_cluster() -> Self {
-        use Permission::{DataRead, DataWrite, HealthRead};
-        use health::{describe_status, status};
-        use key_value::{delete, describe_delete, describe_read, describe_write, read, write};
-        const KEY: &str = "/kv/{key}";
-        Self {
-            protected: vec![
-                Endpoint::new(Method::GET, "/status", HealthRead, status, describe_status),
-                Endpoint::new(Method::GET, KEY, DataRead, read, describe_read),
-                Endpoint::new(Method::PUT, KEY, DataWrite, write, describe_write),
-                Endpoint::new(Method::DELETE, KEY, DataWrite, delete, describe_delete),
-            ],
-            public: Vec::new(),
-        }
-    }
-
-    fn of_the_users(users: &Arc<UsersModule>) -> Self {
-        use Permission::{UsersRead, UsersWrite};
-        use users::{add, delete, describe_add, describe_delete, describe_list, list};
-        use users::{describe_sign_out, sign_out};
-        const SIGN_OUT: &str = "/accounts/{id}/sign-out";
-        const LIST: &str = "/accounts";
-        const ONE: &str = "/accounts/{id}";
-        let (first, second, third) = (users.clone(), users.clone(), users.clone());
-        let fourth = users.clone();
-        let list = move || list(first);
-        let add = move |Json(user)| add(second, user);
-        let delete = move |Path(id)| delete(third, id);
-        let sign_out = move |Path(id)| sign_out(fourth, id);
-        Self {
-            protected: vec![
-                Endpoint::new(Method::GET, LIST, UsersRead, list, describe_list),
-                Endpoint::new(Method::POST, LIST, UsersWrite, add, describe_add),
-                Endpoint::new(Method::DELETE, ONE, UsersWrite, delete, describe_delete),
-                Endpoint::new(
-                    Method::POST,
-                    SIGN_OUT,
-                    UsersWrite,
-                    sign_out,
-                    describe_sign_out,
-                ),
+                Endpoint::new(Method::GET, PATH, OwnSettings, read, describe_read_own).into(),
+                Endpoint::new(Method::PUT, PATH, OwnSettings, write, describe_write_own).into(),
             ],
             public: Vec::new(),
         }
@@ -301,14 +246,14 @@ impl Endpoints {
     }
 
     /// The endpoints answer 409 while the module is turned off (MODULE-8).
-    pub(crate) fn only_while_on(mut self, module: &Arc<dyn Module>) -> Self {
+    fn only_while_on(mut self, module: &Arc<dyn Module>) -> Self {
         for endpoint in &mut self.protected {
             endpoint.only_while_on = Some(module.clone());
         }
         self
     }
 
-    pub(crate) fn add(&mut self, other: Self) {
+    fn add(&mut self, other: Self) {
         self.protected.extend(other.protected);
         self.public.extend(other.public);
     }
@@ -316,7 +261,7 @@ impl Endpoints {
     /// Everything that is only for administrators is below `admin` (MODULE-5). The permission decides, so an
     /// endpoint can not be at the wrong place.
     fn with_admin_paths(mut self) -> Self {
-        for endpoint in &mut self.protected {
+        for ProtectedEndpoint { endpoint, .. } in &mut self.protected {
             if !Role::User.allows(endpoint.permission) {
                 endpoint.path = format!("/{ADMIN}{}", endpoint.path);
             }
@@ -338,7 +283,8 @@ impl Endpoints {
     }
 
     fn paths_mut(&mut self) -> impl Iterator<Item = &mut String> {
-        let protected = self.protected.iter_mut().map(|endpoint| &mut endpoint.path);
+        let protected = self.protected.iter_mut();
+        let protected = protected.map(|protected| &mut protected.endpoint.path);
         let public = self.public.iter_mut().map(|endpoint| &mut endpoint.path);
         protected.chain(public)
     }

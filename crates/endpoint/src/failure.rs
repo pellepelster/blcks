@@ -12,12 +12,12 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use blcks_problem::{Kind, Language, Problem, Severity, Text};
 
-pub(crate) use self::model::{ApiErrorMessage, ApiErrorResponse};
+pub use self::model::{ApiErrorMessage, ApiErrorResponse};
 use crate::texts;
 
 /// Why a request failed. `describe_errors` writes the content in the language of the request.
 #[derive(Debug)]
-pub(crate) struct Failure {
+pub struct Failure {
     status: StatusCode,
     problems: Vec<Problem>,
     /// In seconds.
@@ -29,11 +29,11 @@ pub(crate) struct Failure {
 struct Problems(Vec<Problem>);
 
 impl Failure {
-    pub(crate) fn new(status: StatusCode, problem: impl Into<Problem>) -> Self {
+    pub fn new(status: StatusCode, problem: impl Into<Problem>) -> Self {
         Self::of_all(status, vec![problem.into()])
     }
 
-    pub(crate) fn of_all(status: StatusCode, problems: Vec<Problem>) -> Self {
+    pub fn of_all(status: StatusCode, problems: Vec<Problem>) -> Self {
         Self {
             status,
             problems,
@@ -42,7 +42,7 @@ impl Failure {
     }
 
     /// The status depends on the problems (API-8). A value that is not valid has to be changed first.
-    pub(crate) fn of_values(problems: Vec<Problem>) -> Self {
+    pub fn of_values(problems: Vec<Problem>) -> Self {
         let has = |kind| {
             let mut errors = problems.iter();
             errors.any(|problem| problem.severity() == Severity::Error && problem.kind() == kind)
@@ -58,20 +58,20 @@ impl Failure {
     }
 
     /// Only the log has the reason (API-7).
-    pub(crate) fn unexpected(error: impl Display) -> Self {
+    pub fn unexpected(error: impl Display) -> Self {
         eprintln!("a request failed: {error}");
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, &texts::UNEXPECTED_ERROR)
     }
 
-    pub(crate) fn unavailable() -> Self {
+    pub fn unavailable() -> Self {
         Self::new(StatusCode::SERVICE_UNAVAILABLE, &texts::UNAVAILABLE)
     }
 
-    pub(crate) fn not_found() -> Self {
+    pub fn not_found() -> Self {
         Self::new(StatusCode::NOT_FOUND, &texts::NOT_FOUND)
     }
 
-    pub(crate) fn retry_after(mut self, seconds: u64) -> Self {
+    pub fn retry_after(mut self, seconds: u64) -> Self {
         self.retry_after = Some(seconds);
         self
     }
@@ -99,7 +99,7 @@ impl OperationOutput for Failure {
 }
 
 /// The one that the user prefers (API-4).
-pub(crate) fn language_of(headers: &HeaderMap) -> Language {
+pub fn language_of(headers: &HeaderMap) -> Language {
     let values = headers.get_all(header::ACCEPT_LANGUAGE).iter();
     let values: Vec<_> = values.filter_map(|value| value.to_str().ok()).collect();
     Language::of(&values.join(","))
@@ -107,7 +107,7 @@ pub(crate) fn language_of(headers: &HeaderMap) -> Language {
 
 /// Gives the same form to all errors of the API (API-1), also to those that come from the libraries, whose
 /// texts are not for users. Has to be around everything else.
-pub(crate) async fn describe_errors(request: Request, next: Next) -> Response {
+pub async fn describe_errors(request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let is_api = path == "/v1" || path.starts_with("/v1/");
     let language = language_of(request.headers());
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn api_8_the_status_depends_on_the_problems() {
-        let conflict = || Problem::from(&texts::MODULE_OFF).of_kind(Kind::Conflict);
+        let conflict = || Problem::from(&texts::NOT_FOUND).of_kind(Kind::Conflict);
         let external = || Problem::from(&texts::UNAVAILABLE).of_kind(Kind::External);
         let invalid = || Problem::from(&texts::INVALID_SIZE);
         let warning = || Problem::warning(&texts::INVALID_SIZE);

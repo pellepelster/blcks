@@ -15,14 +15,14 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use blcks_authentication::{
-    AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep,
-    Permission, Principal, Role, Token,
+    AuthenticationModule, LoginAnswer, LoginError, LoginField, LoginProgress, LoginStep, Token,
 };
 use blcks_core::Registry;
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
+use blcks_endpoint::{Endpoint, Permission, Principal, Role};
 use blcks_module::{
-    ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType, module_key,
+    ControllerDataDirectory, Health, HealthStatus, ModuleGroup, ModuleId, ModuleType,
 };
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::testing;
@@ -37,7 +37,7 @@ use tower::ServiceExt;
 use axum::extract::connect_info::MockConnectInfo;
 
 use super::*;
-use crate::gate::Endpoint;
+use crate::gate::ProtectedEndpoint;
 
 mod app_codes;
 mod grocery;
@@ -70,6 +70,7 @@ struct TestModule {
     group: Option<ModuleGroup>,
     token: &'static str,
     settings: bool,
+    endpoints: bool,
     source: Option<&'static dyn SettingsSource>,
 }
 
@@ -79,6 +80,7 @@ const TEST: TestModule = TestModule {
     group: LOGIN,
     token: TOKEN,
     settings: false,
+    endpoints: false,
     source: None,
 };
 
@@ -131,15 +133,7 @@ fn api_of(
     }: Started,
     with_ui: bool,
 ) -> Result<(Api, Registry), BoxError> {
-    let api = Api::new(
-        &cluster,
-        &users_of(&cluster),
-        None,
-        &settings,
-        &registry,
-        logins,
-        with_ui,
-    )?;
+    let api = Api::new(&cluster, &settings, &registry, logins, with_ui)?;
     Ok((api, registry))
 }
 
@@ -213,6 +207,20 @@ impl Module for TestModule {
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<()>()
+    }
+
+    fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
+        if !self.endpoints {
+            return Vec::new();
+        }
+        let endpoint = |path| {
+            fn describe(operation: TransformOperation<'_>) -> TransformOperation<'_> {
+                operation.summary("Test")
+            }
+            let handler = async || "works";
+            Endpoint::new(Method::GET, path, Permission::OwnSession, handler, describe)
+        };
+        ["/a", "/{b}/c"].map(endpoint).into()
     }
 
     fn admin_settings(&self) -> Option<&'static ModuleSettings> {
@@ -378,7 +386,7 @@ async fn everything_below_v1_needs_a_token() {
         let api = api(&directory, with_ui).await;
         let mut requests: Vec<_> = (api.endpoints.protected)
             .iter()
-            .map(|endpoint| {
+            .map(|ProtectedEndpoint { endpoint, .. }| {
                 (
                     endpoint.method.clone(),
                     format!("/v1{}", example(&endpoint.path)),
@@ -457,7 +465,9 @@ async fn api_1_api_4_all_errors_have_the_same_form() {
     let directory = TempDir::new().unwrap();
     let api = api(&directory, true).await;
     let endpoints: Vec<_> = (api.endpoints.protected.iter())
-        .map(|endpoint| (endpoint.method.clone(), example(&endpoint.path)))
+        .map(|ProtectedEndpoint { endpoint, .. }| {
+            (endpoint.method.clone(), example(&endpoint.path))
+        })
         .collect();
     let router = router(api);
     let send =
@@ -609,8 +619,21 @@ fn api_13_all_types_of_the_api_are_in_a_model_module() {
         }
         found
     }
-    let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    assert!(check(&sources) > 30);
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    assert!(check(&crates.join("http-api/src")) > 10);
+    assert!(check(&crates.join("endpoint/src")) > 0);
+    // Outside of `api`, a module can only have the types that it stores or that its health has (API-11).
+    let mut with_api = 0;
+    for modules in ["modules", "security/modules"] {
+        for module in fs::read_dir(crates.join(modules)).unwrap() {
+            let api = module.unwrap().path().join("src/api");
+            if api.exists() {
+                assert!(check(&api) > 0, "{api:?}");
+                with_api += 1;
+            }
+        }
+    }
+    assert!(with_api >= 3);
 }
 
 /// So nothing is accessible if the authentication is missing by mistake.
@@ -623,7 +646,7 @@ async fn each_endpoint_needs_a_principal() {
     let authenticated = unauthenticated
         .clone()
         .layer(Extension(principal(Role::Admin)));
-    for endpoint in endpoints {
+    for ProtectedEndpoint { endpoint, .. } in endpoints {
         let (method, path) = (&endpoint.method, example(&endpoint.path));
         let status = send(&unauthenticated, method, &path, None).await.status();
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
@@ -687,7 +710,8 @@ async fn module_5_all_paths_name_their_module() {
     };
     let (api, _registry) = (api_with(&directory, false, &[TEST, SECOND, other]).await).unwrap();
     let endpoints = &api.endpoints;
-    let protected = endpoints.protected.iter().map(|endpoint| &endpoint.path);
+    let protected = endpoints.protected.iter();
+    let protected = protected.map(|protected| &protected.endpoint.path);
     let public = endpoints.public.iter().map(|endpoint| &endpoint.path);
     let mut paths: Vec<_> = protected.chain(public).cloned().collect();
     paths.sort();
@@ -917,7 +941,7 @@ async fn rejects_values_that_can_not_be_stored() {
 
 /// Looks at the dependencies of all crates, because a library is needed to serve HTTP.
 #[test]
-fn only_this_crate_serves_http_and_uses_axum() {
+fn only_this_crate_serves_http_and_only_modules_with_endpoints_use_axum() {
     let lock = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.lock");
     let lock = std::fs::read_to_string(lock).unwrap();
     let servers = [
@@ -946,12 +970,18 @@ fn only_this_crate_serves_http_and_uses_axum() {
         }
     }
     let expected = [
+        // Only describe endpoints.
+        ("blcks-endpoint", "axum"),
         ("blcks-http-api", "axum"),
         // Only serves the connections for axum.
         ("blcks-http-api", "hyper"),
         ("blcks-http-api", "hyper-util"),
         // Only sends requests.
         ("blcks-module-acme", "hyper-util"),
+        // Only have endpoints (API-11).
+        ("blcks-module-cluster", "axum"),
+        ("blcks-module-grocery", "axum"),
+        ("blcks-module-users", "axum"),
     ];
     assert_eq!(found, expected);
 }
@@ -1010,8 +1040,10 @@ async fn openapi_describes_all_endpoints_and_their_tokens() {
             described.push((what, needs_token));
         }
     }
-    let protected = (api.endpoints.protected.iter())
-        .map(|endpoint| (format!("{} /v1{}", endpoint.method, endpoint.path), true));
+    let protected =
+        (api.endpoints.protected.iter()).map(|ProtectedEndpoint { endpoint, .. }| {
+            (format!("{} /v1{}", endpoint.method, endpoint.path), true)
+        });
     let public = (api.endpoints.public.iter())
         .map(|endpoint| (format!("{} /v1{}", endpoint.method, endpoint.path), false));
     let mut expected: Vec<_> = protected.chain(public).collect();
@@ -1378,16 +1410,7 @@ async fn module_6_changes_at_the_same_time_do_not_get_lost() {
         registry,
         logins,
     } = start(&directory, &[TEST, module]).await;
-    let api = Api::new(
-        &cluster,
-        &users_of(&cluster),
-        None,
-        &settings,
-        &registry,
-        logins,
-        false,
-    )
-    .unwrap();
+    let api = Api::new(&cluster, &settings, &registry, logins, false).unwrap();
     let router = router(api);
     let change = async |values: Value| {
         let request = Request::builder()
@@ -1428,6 +1451,7 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         id: "second",
         group: None,
         settings: true,
+        endpoints: true,
         ..TEST
     };
     let Started {
@@ -1436,50 +1460,10 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
         registry,
         logins,
     } = start(&directory, &[TEST, module]).await;
-    let modules = registry.modules();
     let (module_type, id) = (ModuleType::new("other"), ModuleId::new("second"));
     let store = settings.of(module_type, id, Some(&ON));
-    let known = logins.list();
-    let mut api = Api::new(
-        &cluster,
-        &users_of(&cluster),
-        None,
-        &settings,
-        &registry,
-        logins,
-        false,
-    )
-    .unwrap();
-    let module = modules
-        .iter()
-        .find(|module| module_key(&***module) == "other.second");
-    let endpoint = |path| {
-        fn describe(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-            operation.summary("Test")
-        }
-        let handler = async || "works";
-        Endpoint::new(Method::GET, path, Permission::DataRead, handler, describe)
-    };
-    let own = Endpoints {
-        protected: vec![endpoint("/other/second/a"), endpoint("/other/second/{b}/c")],
-        ..Endpoints::default()
-    };
-    let own = own.only_while_on(module.unwrap());
-    api.endpoints.add(own.clone());
-
-    openapi::begin();
-    let mut described = Endpoints::new(
-        &cluster,
-        &users_of(&cluster),
-        None,
-        &settings,
-        modules,
-        &known,
-    )
-    .unwrap();
-    described.add(own);
-    let openapi = openapi::finish(described, modules);
-    let openapi = serde_json::to_value(openapi).unwrap();
+    let api = Api::new(&cluster, &settings, &registry, logins, false).unwrap();
+    let openapi: Value = serde_json::from_str(&api.openapi()).unwrap();
     let conflict = |path: &str| openapi["paths"][path]["get"]["responses"]["409"].clone();
     let content = &conflict("/v1/other/second/a")["content"];
     let schema = &content["application/json"]["schema"];
@@ -1653,7 +1637,7 @@ async fn module_9_users_can_only_use_what_is_offered_to_them() {
         .unwrap();
     let endpoints = api.endpoints.protected.iter();
     let endpoints: Vec<_> = endpoints
-        .map(|endpoint| (endpoint.method.clone(), endpoint.path.clone()))
+        .map(|ProtectedEndpoint { endpoint, .. }| (endpoint.method.clone(), endpoint.path.clone()))
         .collect();
     let router = router(api);
     let mut offered = Vec::new();

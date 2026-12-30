@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::net::IpAddr;
 
 use async_trait::async_trait;
+use blcks_endpoint::Principal;
 use blcks_module::{Module, ModuleGroup};
 use zeroize::Zeroizing;
 
-use crate::principal::Principal;
 use crate::token::Token;
 
 /// The group of all authentication modules (MODULE-5).

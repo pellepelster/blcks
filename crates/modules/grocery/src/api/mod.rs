@@ -15,9 +15,10 @@ use axum::extract::{FromRequest, FromRequestParts, Query, RawPathParams, Request
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use blcks_authentication::{Permission, Principal};
-use blcks_module_grocery::texts::{self, Text};
-use blcks_module_grocery::{GroceryError, GroceryModule, MAX_LIMIT, Page, PageRequest};
+use blcks_endpoint::openapi::{Place, empty, parameter};
+use blcks_endpoint::{
+    ApiErrorResponse, Endpoint, Failure, Permission, Principal, language_of, texts as general,
+};
 use blcks_problem::{Language, Problem};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -29,12 +30,8 @@ use self::model::{
     GroceryListResponse, GroceryNewItemRequest, GroceryOwnerRequest, GrocerySuggestionResponse,
     ItemsQueryRequest, PageQueryRequest, PageResponse, SuggestionsQueryRequest,
 };
-use super::Endpoints;
-use crate::ApiState;
-use crate::failure::{ApiErrorResponse, Failure, language_of};
-use crate::gate::Endpoint;
-use crate::openapi::{Place, empty, parameter};
-use crate::texts as general;
+use crate::texts::{self, Text};
+use crate::{GroceryError, GroceryModule, MAX_LIMIT, Page, PageRequest};
 
 /// Who sends a request, and in which language the answer is.
 struct Caller {
@@ -295,16 +292,13 @@ fn response<'a, T: JsonSchema + Serialize>(
     operation
 }
 
-impl Endpoints {
-    pub(super) fn of_the_grocery_lists(module: &Arc<GroceryModule>) -> Self {
-        let mut all = Self::default();
-        all.protected.extend(lists(module));
-        all.protected.extend(categories(module));
-        all.protected.extend(items(module));
-        all.protected.extend(photos::endpoints(module));
-        all.protected.push(changes::endpoint(module));
-        all
-    }
+pub(crate) fn endpoints(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
+    let mut all = lists(module);
+    all.extend(categories(module));
+    all.extend(items(module));
+    all.extend(photos::endpoints(module));
+    all.push(changes::endpoint(module));
+    all
 }
 
 fn page_of<T, R: From<T>>(page: Page<T>) -> PageResponse<R> {
@@ -329,9 +323,7 @@ use with;
 const READ: Permission = Permission::ListsRead;
 const WRITE: Permission = Permission::ListsWrite;
 
-type GroceryEndpoint = Endpoint<Arc<ApiState>>;
-
-fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
+fn lists(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     const ALL: &str = "/lists";
     const ONE: &str = "/lists/{id}";
     const OWNER: &str = "/lists/{id}/owner";
@@ -446,7 +438,7 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     ]
 }
 
-fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
+fn categories(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     const ALL: &str = "/lists/{id}/categories";
     const ONE: &str = "/lists/{id}/categories/{categoryId}";
     const ORDER: &str = "/lists/{id}/categories/order";
@@ -545,7 +537,7 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     ]
 }
 
-fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
+fn items(module: &Arc<GroceryModule>) -> Vec<Endpoint> {
     const OF_LIST: &str = "/lists/{id}/items";
     const SUGGESTIONS: &str = "/lists/{id}/suggestions";
     const SUGGESTION: &str = "/lists/{id}/suggestions/{suggestionId}";
@@ -705,10 +697,10 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
 
 #[cfg(test)]
 mod tests {
-    use blcks_module_grocery::{Item, List, Time};
     use serde_json::json;
 
     use super::*;
+    use crate::{Item, List, Time};
 
     #[test]
     fn api_10_the_json_does_not_depend_on_the_types_of_the_module() {

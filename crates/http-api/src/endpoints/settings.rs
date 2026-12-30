@@ -9,7 +9,7 @@ use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use blcks_authentication::Principal;
+use blcks_endpoint::Principal;
 use blcks_module::{
     EnabledSetting, Module, all_admin_settings, is_enabled, module_key, module_path,
 };
@@ -19,11 +19,10 @@ use blcks_settings::{Setting, Settings, accept};
 
 pub(crate) use self::model::ModuleSettingsResponse;
 use self::model::{SettingResponse, SettingsRequest, SettingsResponse, UserSettingsResponse};
-use super::key_value;
 use crate::ApiState;
-use crate::failure::Failure;
-use crate::openapi::{error, json_errors, unexpected_error};
 use crate::texts;
+use blcks_endpoint::Failure;
+use blcks_endpoint::openapi::{error, json_errors, unexpected_error};
 
 pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<ModuleSettingsResponse> {
     let described = |module: &Arc<dyn Module>| {
@@ -115,7 +114,7 @@ pub(super) async fn write_own(
     }
     let new = load_own(&store, &principal).await?.with(&changes);
     let saved = store.set(account, &changes).await;
-    saved.map_err(|error| key_value::not_written(&error))?;
+    saved.map_err(|error| blcks_module_cluster::not_written(&error))?;
     // This node possibly does not know the change yet.
     Ok(Json(SettingsResponse::new(&described, &new)))
 }
@@ -125,7 +124,7 @@ pub(super) fn describe_write_own(operation: TransformOperation<'_>) -> Transform
         operation.summary("Changes some of the own settings for the module on all nodes");
     let operation = describe_change(operation);
     let operation = error::<403>(operation, NO_ACCOUNT);
-    key_value::not_changed(operation)
+    blcks_module_cluster::not_changed(operation)
 }
 
 fn own_settings(module: &dyn Module) -> Vec<&'static Setting> {
@@ -208,7 +207,7 @@ pub(super) async fn write(
 
 fn not_saved(error: SaveError) -> Failure {
     match error {
-        SaveError::NotSaved(error) => key_value::not_written(&error),
+        SaveError::NotSaved(error) => blcks_module_cluster::not_written(&error),
         SaveError::PartlySaved(_) => {
             Failure::new(StatusCode::GATEWAY_TIMEOUT, &texts::PARTLY_SAVED)
         }
@@ -218,7 +217,7 @@ fn not_saved(error: SaveError) -> Failure {
 pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = operation.summary("Changes some admin settings of the module on all nodes");
     let mut operation = describe_change(operation);
-    operation = key_value::no_leader(operation);
+    operation = blcks_module_cluster::no_leader(operation);
     operation = error::<502>(
         operation,
         "An external service could not check a value. Nothing was changed.",

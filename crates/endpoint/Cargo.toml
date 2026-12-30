@@ -1,0 +1,17 @@
+[package]
+name = "blcks-endpoint"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+# Derives the OpenAPI description from the endpoints
+aide.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+blcks-problem.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

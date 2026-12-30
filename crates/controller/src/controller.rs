@@ -181,14 +181,13 @@ impl Controller {
             Some(MailModule::ENABLED),
         );
         let mail = registry.start(MailModule::new(own), self.stopped()).await?;
-        let mut grocery_lists = None;
         if let Some(storage) = grocery {
             let (module_type, enabled) = (GroceryModule::TYPE, GroceryModule::ENABLED);
             let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
             let user_settings = settings.of_users(module_type, ModuleId::DEFAULT);
             let grocery =
                 GroceryModule::new(storage, own, openrouter, users.clone(), user_settings);
-            grocery_lists = Some(registry.start(grocery, self.stopped()).await?);
+            registry.start(grocery, self.stopped()).await?;
         }
         // After the users, who can log in.
         let mut logins: Vec<Arc<dyn AuthenticationModule>> = Vec::new();
@@ -216,15 +215,7 @@ impl Controller {
         }
         if let Some(listener) = api_listener {
             let logins = Authenticator::new(logins)?;
-            let api = Api::new(
-                &cluster,
-                &users,
-                grocery_lists.as_ref(),
-                &settings,
-                &registry,
-                logins,
-                ui,
-            )?;
+            let api = Api::new(&cluster, &settings, &registry, logins, ui)?;
             let public = PublicPorts {
                 acme,
                 http: http_listen,

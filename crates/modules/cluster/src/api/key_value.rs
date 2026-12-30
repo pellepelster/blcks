@@ -1,25 +1,19 @@
 //! Endpoints to read and change key-value pairs.
 
-use std::sync::Arc;
-
 use aide::transform::TransformOperation;
-use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use blcks_module_settings::ModuleSettingsStore;
-use blcks_raft::WriteError;
+use blcks_endpoint::Failure;
+use blcks_endpoint::openapi::{empty, error, path_parameter, text, unexpected_error};
+use blcks_raft::{KeyValueStore, WriteError};
 
-use crate::ApiState;
-use crate::failure::Failure;
-use crate::openapi::{empty, error, path_parameter, text, unexpected_error};
+use super::{not_changed, not_written};
+use crate::keys;
 use crate::texts;
 
 /// Reads the data of this node, which can lag behind the leader.
-pub(super) async fn read(
-    State(api): State<Arc<ApiState>>,
-    Path(key): Path<String>,
-) -> Result<String, Failure> {
+pub(super) async fn read(store: KeyValueStore, key: String) -> Result<String, Failure> {
     check(&key)?;
-    api.key_value
+    store
         .get(key)
         .await
         .map_err(Failure::unexpected)?
@@ -34,12 +28,12 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
 }
 
 pub(super) async fn write(
-    State(api): State<Arc<ApiState>>,
-    Path(key): Path<String>,
+    store: KeyValueStore,
+    key: String,
     value: String,
 ) -> Result<StatusCode, Failure> {
     check(&key)?;
-    changed(api.key_value.set(key, value).await)
+    changed(store.set(key, value).await)
 }
 
 pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -48,12 +42,9 @@ pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOper
     changes(operation)
 }
 
-pub(super) async fn delete(
-    State(api): State<Arc<ApiState>>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Failure> {
+pub(super) async fn delete(store: KeyValueStore, key: String) -> Result<StatusCode, Failure> {
     check(&key)?;
-    changed(api.key_value.delete(key).await)
+    changed(store.delete(key).await)
 }
 
 pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -63,7 +54,7 @@ pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOpe
 
 /// Otherwise secrets could be read, and settings changed without a check (MODULE-6).
 fn check(key: &str) -> Result<(), Failure> {
-    if ModuleSettingsStore::owns(key) {
+    if keys::is_of_a_module(key) {
         return Err(Failure::new(StatusCode::BAD_REQUEST, &texts::RESERVED_KEY));
     }
     Ok(())
@@ -88,36 +79,11 @@ fn changes(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     not_changed(operation)
 }
 
-/// The errors of a change of the replicated data.
-pub(super) fn not_changed(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    error::<504>(
-        no_leader(operation),
-        "The change was not confirmed in time. It can still be applied later.",
-    )
-}
-
-pub(super) fn no_leader(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    error::<503>(
-        operation,
-        "There is no leader, so nothing was changed, or the token can not be checked right now.",
-    )
-}
-
 fn changed(result: Result<(), WriteError>) -> Result<StatusCode, Failure> {
     match result {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(error) => Err(not_written(&error)),
     }
-}
-
-pub(super) fn not_written(error: &WriteError) -> Failure {
-    let (status, text) = match error {
-        WriteError::NoLeader => (StatusCode::SERVICE_UNAVAILABLE, &texts::NO_LEADER),
-        WriteError::Unconfirmed => (StatusCode::GATEWAY_TIMEOUT, &texts::NOT_CONFIRMED),
-        WriteError::Changed => (StatusCode::CONFLICT, &texts::CHANGED_BY_OTHERS),
-        WriteError::Failed(_) => return Failure::unexpected(error),
-    };
-    Failure::new(status, text)
 }
 
 #[cfg(test)]

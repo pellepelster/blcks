@@ -6,6 +6,7 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod api;
 mod changes;
 mod discovery;
 mod images;
@@ -28,6 +29,7 @@ use blcks_base::time_since_1970;
 use blcks_core::storage::run_blocking;
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
+use blcks_endpoint::Endpoint;
 use blcks_module::{
     BoxError, ControllerDataDirectory, EnabledSetting, Health, HealthStatus, Module, ModuleId,
     ModuleSettings, ModuleType, Progress, SettingsSource, UserSettingsSource,
@@ -858,6 +860,10 @@ impl Module for GroceryModule {
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<GroceryDetails>()
+    }
+
+    fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
+        api::endpoints(&self)
     }
 
     fn user_settings(&self) -> Option<&'static ModuleSettings> {

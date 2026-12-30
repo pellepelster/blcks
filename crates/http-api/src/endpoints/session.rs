@@ -16,10 +16,10 @@ use self::model::{AppCodeResponse, AppCodeStatusResponse, SessionResponse};
 use super::login::{TokenResponse, not_stored};
 use crate::ApiState;
 use crate::app_codes::CODE_DURATION;
-use crate::failure::Failure;
 use crate::gate::token_of;
-use crate::openapi::{empty, error};
 use crate::texts;
+use blcks_endpoint::Failure;
+use blcks_endpoint::openapi::{empty, error};
 
 pub(super) async fn read(Extension(principal): Extension<Principal>) -> Json<SessionResponse> {
     Json(principal.into())

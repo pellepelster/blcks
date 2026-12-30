@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+# Describes the endpoints
+aide.workspace = true
+axum.workspace = true
+blcks-endpoint.workspace = true
 blcks-problem.workspace = true
 async-trait.workspace = true
 blcks-authentication.workspace = true

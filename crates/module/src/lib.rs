@@ -15,6 +15,7 @@ use std::future::pending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use blcks_endpoint::Endpoint;
 use blcks_problem::Problem;
 use blcks_settings::{SettingChanges, Settings};
 use schemars::{Schema, SchemaGenerator};
@@ -72,6 +73,13 @@ pub trait Module: Send + Sync + 'static {
 
     /// Describes the details of `health` for the API, which is `()` for a module without any.
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema;
+
+    /// What the API offers of this module, in addition to its health and its settings (API-11). The paths are
+    /// below the one of the module (MODULE-5). All of them need a token, and answer 409 while the module is
+    /// turned off (MODULE-8). By default, there are none.
+    fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
+        Vec::new()
+    }
 
     /// What an administrator can change while the node runs, for everybody (MODULE-6). Always the same. By
     /// default, there is nothing to change.

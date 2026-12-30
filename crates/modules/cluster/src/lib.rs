@@ -6,6 +6,7 @@
     allow(clippy::disallowed_methods, clippy::disallowed_types)
 )]
 
+mod api;
 mod entries;
 pub mod keys;
 pub mod storage;
@@ -13,16 +14,19 @@ pub mod storage;
 pub mod testing;
 #[cfg(test)]
 mod tests;
+pub mod texts;
 mod user_data;
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use blcks_endpoint::Endpoint;
 use blcks_module::{BoxError, Health, Module, ModuleId, ModuleType};
 use blcks_raft::{KeyValueStore, NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
 use tokio::net::TcpListener;
 
+pub use self::api::{no_leader, not_changed, not_written};
 pub use self::entries::ModuleEntriesStore;
 pub use self::user_data::{TemporaryData, UserDataCleaner, UserDataKey, UserDataStore};
 
@@ -80,6 +84,10 @@ impl Module for RaftClusterModule {
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<NetworkHealth>()
+    }
+
+    fn endpoints(self: Arc<Self>) -> Vec<Endpoint> {
+        api::endpoints(&self.node)
     }
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {

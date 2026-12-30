@@ -357,6 +357,7 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-base",
+ "blcks-endpoint",
  "blcks-module",
  "blcks-settings",
  "lettre",
@@ -456,6 +457,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "blcks-endpoint"
+version = "0.0.2"
+dependencies = [
+ "aide",
+ "async-trait",
+ "axum",
+ "blcks-problem",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "blcks-file-data"
 version = "0.0.2"
 dependencies = [
@@ -482,6 +496,7 @@ dependencies = [
  "blcks-base",
  "blcks-core",
  "blcks-encryption",
+ "blcks-endpoint",
  "blcks-module",
  "blcks-module-acme",
  "blcks-module-cluster",
@@ -503,10 +518,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "time",
  "tokio",
  "tokio-rustls",
- "tokio-util",
  "tower",
  "uuid",
  "zeroize",
@@ -518,6 +531,7 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-base",
+ "blcks-endpoint",
  "blcks-problem",
  "blcks-settings",
  "schemars",
@@ -609,11 +623,15 @@ dependencies = [
 name = "blcks-module-cluster"
 version = "0.0.2"
 dependencies = [
+ "aide",
  "async-trait",
+ "axum",
  "blcks-base",
  "blcks-core",
  "blcks-encryption",
+ "blcks-endpoint",
  "blcks-module",
+ "blcks-problem",
  "blcks-raft",
  "schemars",
  "serde",
@@ -626,12 +644,15 @@ dependencies = [
 name = "blcks-module-grocery"
 version = "0.0.2"
 dependencies = [
+ "aide",
  "async-trait",
+ "axum",
  "blcks-authentication",
  "blcks-base",
  "blcks-core",
  "blcks-database-sqlite",
  "blcks-encryption",
+ "blcks-endpoint",
  "blcks-file-data",
  "blcks-module",
  "blcks-module-openrouter",
@@ -639,6 +660,7 @@ dependencies = [
  "blcks-problem",
  "blcks-settings",
  "crc32fast",
+ "futures-util",
  "icu_properties",
  "image",
  "rusqlite",
@@ -647,7 +669,9 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
+ "time",
  "tokio",
+ "tokio-util",
  "unicode-normalization",
  "unicode-segmentation",
  "uuid",
@@ -745,8 +769,11 @@ dependencies = [
 name = "blcks-module-users"
 version = "0.0.2"
 dependencies = [
+ "aide",
  "async-trait",
+ "axum",
  "blcks-authentication",
+ "blcks-endpoint",
  "blcks-module",
  "blcks-module-cluster",
  "blcks-problem",
