@@ -70,7 +70,7 @@ def test_logs_in_with_the_code_of_an_email_and_adds_an_item(
     code = setup.code(ANNA)
     phone(resourceId="code").set_text("0000-0000")
     phone(resourceId="sign-in-code").click()
-    assert phone(text="The code is wrong or no longer valid.").wait()
+    assert phone(text="The login was not accepted.").wait()
     phone(resourceId="code").set_text(code)
     phone(resourceId="sign-in-code").click()
     assert phone(resourceId="lists").wait()
@@ -119,4 +119,4 @@ def test_security_1_the_app_stays_logged_in_until_the_user_is_signed_out(
     phone.app_stop(APP)
     phone.app_start(APP)
     assert phone(resourceId="email").wait()
-    assert phone(text="Your session ended, please sign in again.").exists
+    assert phone(text="You are not logged in, or your session has ended.").exists
