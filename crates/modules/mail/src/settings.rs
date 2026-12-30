@@ -1,12 +1,12 @@
 //! The admin settings of the module (MODULE-6).
 
-use std::fmt;
-
 use blcks_module::{EnabledSetting, ModuleSettings};
+use blcks_problem::Problem;
 use blcks_settings::{Choice, Setting, SettingType, Settings};
 use zeroize::Zeroizing;
 
 use crate::smtp::{Encryption, Mailer, SmtpOptions};
+use crate::texts;
 
 pub(crate) static ENABLED: EnabledSetting = EnabledSetting::new(
     "Use the mail server",
@@ -86,17 +86,12 @@ const fn text(max_length: usize) -> SettingType {
     }
 }
 
-/// A setting, and what is wrong with it. Never contains the value.
-#[derive(Debug)]
-pub(crate) struct InvalidSetting(pub(crate) &'static Setting, pub(crate) &'static str);
-
-pub(crate) fn smtp_options(settings: &Settings) -> Result<SmtpOptions, InvalidSetting> {
+/// Without a port that is not valid.
+fn smtp_options(settings: &Settings) -> (SmtpOptions, Option<Problem>) {
     let optional = |setting| Some(settings.text(setting)).filter(|text| !text.is_empty());
     let port = optional(&PORT).map(|port| port.parse().ok().filter(|port| *port != 0));
-    if port == Some(None) {
-        return Err(InvalidSetting(&PORT, "it has to be a number up to 65535"));
-    }
-    Ok(SmtpOptions {
+    let problem = (port == Some(None)).then(|| Problem::from(&texts::INVALID_PORT));
+    let options = SmtpOptions {
         host: settings.text(&HOST),
         port: port.flatten(),
         encryption: match &*settings.text(&ENCRYPTION) {
@@ -107,18 +102,18 @@ pub(crate) fn smtp_options(settings: &Settings) -> Result<SmtpOptions, InvalidSe
         username: optional(&USERNAME),
         password: optional(&PASSWORD).map(Zeroizing::new),
         from: settings.text(&FROM),
-    })
+    };
+    (options, problem)
 }
 
-impl fmt::Display for InvalidSetting {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}.", self.0.label(), self.1)
+/// How to send emails, or everything that is wrong (API-5).
+pub(crate) fn mailer(settings: &Settings) -> Result<(SmtpOptions, Mailer), Vec<Problem>> {
+    let (options, problem) = smtp_options(settings);
+    match (Mailer::new(&options), problem) {
+        (Ok(mailer), None) => Ok((options, mailer)),
+        (mailer, problem) => {
+            let others = mailer.err().unwrap_or_default();
+            Err(problem.into_iter().chain(others).collect())
+        }
     }
-}
-
-/// How to send emails, or the first problem.
-pub(crate) fn mailer(settings: &Settings) -> Result<(SmtpOptions, Mailer), InvalidSetting> {
-    let options = smtp_options(settings)?;
-    let mailer = Mailer::new(&options)?;
-    Ok((options, mailer))
 }

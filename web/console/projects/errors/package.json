@@ -1,0 +1,5 @@
+{
+  "name": "@blcks/errors",
+  "private": true,
+  "sideEffects": false
+}

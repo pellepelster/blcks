@@ -15,6 +15,7 @@ use std::future::pending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use blcks_problem::Problem;
 use blcks_settings::{SettingChanges, Settings};
 use schemars::{Schema, SchemaGenerator};
 
@@ -100,8 +101,9 @@ pub trait Module: Send + Sync + 'static {
     fn complete_changes(&self, _old: &Settings, _changes: &mut SettingChanges) {}
 
     /// Tells everything that is wrong with new values that are valid on their own, e.g. because they do
-    /// not fit together. The messages must not contain secrets.
-    async fn check_settings(&self, _old: &Settings, _new: &Settings) -> Vec<String> {
+    /// not fit together (API-5). They must not contain secrets. If another value was not valid, it still has the
+    /// old value, so a problem that depends on it has to tell this with `needs`.
+    async fn check_settings(&self, _old: &Settings, _new: &Settings) -> Vec<Problem> {
         Vec::new()
     }
 }

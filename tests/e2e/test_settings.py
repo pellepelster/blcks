@@ -8,6 +8,7 @@ import json
 from playwright.sync_api import Browser, expect
 
 from cluster import ADMIN_TOKEN, Cluster, Node, eventually
+from openapi import error_codes
 from web_app import Setup, expect_logged_in
 
 PATH = "/v1/openrouter/admin/settings"
@@ -49,8 +50,7 @@ def test_settings_are_the_same_on_all_nodes(cluster: Cluster) -> None:
 
     # The key can not be checked without a connection to the internet.
     status, content = change(nodes[0], enabled=True)
-    assert status == 422
-    assert content == "API key: it could not be checked, because OpenRouter can not be reached."
+    assert (status, error_codes(content)) == (502, ["openrouter.api_key_not_checked"]), content
     check()
     for node in nodes:
         assert node.request("GET", "/v1/cluster/admin/kv/settings%2Fopenrouter")[0] == 400
@@ -109,7 +109,7 @@ def test_module_8_page_of_a_module_that_is_off(setup: Setup, browser: Browser) -
     assert "private-key" not in page.content()
     form.get_by_role("button", name="Remove: API key").click()
     save.click()
-    expect(form.get_by_role("alert")).to_have_text("API key: it is needed to use OpenRouter.")
+    expect(form.get_by_role("alert")).to_have_text("An API key is needed to use OpenRouter.")
     switch.click()
     expect(key).to_have_count(0)
     page.reload()

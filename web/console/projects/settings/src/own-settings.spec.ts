@@ -60,9 +60,8 @@ describe('OwnSettings', () => {
     await update(() => http.expectOne(url).flush(values(false)));
     await update(() => element.querySelector<HTMLElement>('[role=switch]')!.click());
     for (const [status, answer, expected] of [
-      [409, 'Test is turned off', 'An administrator turned this off.'],
-      [409, 'changed', 'others changed these settings'],
-      [403, 'Several people can use this token.', 'Several people can use this token.'],
+      [409, { errors: [{ severity: 'error', message: 'It is off.' }] }, 'It is off.'],
+      [502, 'From a proxy', 'an unexpected error'],
     ] as const) {
       await update(() => element.querySelector<HTMLElement>('[type=submit]')!.click());
       const request = http.expectOne({ method: 'PUT', url });

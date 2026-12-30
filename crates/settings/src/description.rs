@@ -1,10 +1,11 @@
 //! What settings there are, and which values they can have.
 
+use blcks_problem::Problem;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::{SettingChanges, SettingName};
+use crate::{SettingChanges, SettingName, texts};
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Setting {
@@ -95,40 +96,46 @@ impl Setting {
     }
 
     /// The new value as a change, or what is wrong with it. The message never contains the value.
-    pub fn change(&self, value: &Value) -> Result<Option<Value>, String> {
+    pub fn change(&self, value: &Value) -> Result<Option<Value>, Problem> {
         let value = self.accept(value)?;
         Ok((value != self.default()).then_some(value))
     }
 
     /// The value as it is stored, or what is wrong with it.
-    pub(crate) fn accept(&self, value: &Value) -> Result<Value, String> {
+    pub(crate) fn accept(&self, value: &Value) -> Result<Value, Problem> {
+        let problem = |text| {
+            Problem::from(text)
+                .with(self.label)
+                .of_field(self.name.to_string())
+        };
         match (&self.setting_type, value) {
             (SettingType::Switch { .. }, Value::Bool(_)) => Ok(value.clone()),
-            (SettingType::Switch { .. }, _) => Err("it has to be true or false".to_string()),
+            (SettingType::Switch { .. }, _) => Err(problem(&texts::NOT_A_SWITCH)),
             (SettingType::Text { max_length, .. }, Value::String(text)) => {
                 let text = text.trim();
                 if text.chars().count() > *max_length {
-                    return Err(format!("it can have at most {max_length} characters"));
+                    return Err(problem(&texts::TOO_LONG).with(max_length));
                 }
                 if text.chars().any(char::is_control) {
-                    return Err("it has to be a single line without control characters".to_string());
+                    return Err(problem(&texts::NOT_A_LINE));
                 }
                 Ok(text.into())
             }
             (SettingType::Choice { choices, .. }, Value::String(text)) => {
                 let known = choices.iter().any(|choice| choice.value == text);
-                (known.then(|| value.clone())).ok_or("it has to be one of the choices".to_string())
+                (known.then(|| value.clone())).ok_or_else(|| problem(&texts::NOT_A_CHOICE))
             }
-            _ => Err("it has to be a text".to_string()),
+            _ => Err(problem(&texts::NOT_A_TEXT)),
         }
     }
 }
 
-/// The values as they are stored, or everything that is wrong with them. The messages never contain values.
+/// The valid values as they are stored, and everything that is wrong with the others (API-5). If there is a problem,
+/// nothing may be changed (API-6).
 pub fn accept(
     settings: &[&Setting],
     values: &Map<String, Value>,
-) -> Result<SettingChanges, Vec<String>> {
+) -> (SettingChanges, Vec<Problem>) {
     let mut changes = SettingChanges::new();
     let mut problems = Vec::new();
     for (name, value) in values {
@@ -136,19 +143,15 @@ pub fn accept(
             .iter()
             .find(|setting| setting.name.as_str() == name);
         let Some(setting) = setting else {
-            problems.push("There is a value for an unknown setting.".to_string());
+            problems.push(Problem::from(&texts::UNKNOWN_SETTING).of_field(name.clone()));
             continue;
         };
         match setting.change(value) {
             Ok(value) => {
                 changes.insert(setting.name.clone(), value);
             }
-            Err(problem) => problems.push(format!("{}: {problem}.", setting.label)),
+            Err(problem) => problems.push(problem),
         }
     }
-    if problems.is_empty() {
-        Ok(changes)
-    } else {
-        Err(problems)
-    }
+    (changes, problems)
 }

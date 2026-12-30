@@ -1,3 +1,5 @@
+import { ApiError } from '@blcks/errors';
+
 /** What each user has for themselves, see `crates/settings/src/description.rs`. */
 export interface UserSettings {
   id: string;
@@ -27,4 +29,6 @@ export interface SettingValues {
   values: Record<string, SettingValue>;
   /** Whether there is a value, because secrets are never sent. */
   secrets: Record<string, boolean>;
+  /** Warnings about the values that were just saved. */
+  errors?: ApiError[];
 }

@@ -21,6 +21,7 @@ blcks-module-grocery.workspace = true
 blcks-module-session-authority.workspace = true
 blcks-module-settings.workspace = true
 blcks-module-users.workspace = true
+blcks-problem.workspace = true
 blcks-raft.workspace = true
 blcks-settings.workspace = true
 blcks-tls.workspace = true

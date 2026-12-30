@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use blcks_base::hex;
 use blcks_encryption::Key;
+use blcks_problem::Problem;
 use lettre::message::header::ContentType;
 use lettre::message::{Mailbox, Message};
 use lettre::transport::smtp::Error;
@@ -16,7 +17,7 @@ use lettre::transport::smtp::client::{CertificateStore, Tls, TlsParameters};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 use zeroize::Zeroizing;
 
-use crate::settings::{ENCRYPTION, FROM, HOST, InvalidSetting, PASSWORD, USERNAME};
+use crate::texts;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -48,7 +49,8 @@ pub(crate) struct Mailer {
 }
 
 impl Mailer {
-    pub(crate) fn new(options: &SmtpOptions) -> Result<Self, InvalidSetting> {
+    /// Fails with everything that is wrong (API-5).
+    pub(crate) fn new(options: &SmtpOptions) -> Result<Self, Vec<Problem>> {
         let SmtpOptions {
             host,
             port,
@@ -57,43 +59,42 @@ impl Mailer {
             password,
             from,
         } = options;
-        if host.is_empty() {
-            return Err(InvalidSetting(&HOST, "it is needed"));
-        }
-        let from: Mailbox =
-            (from.parse()).map_err(|_| InvalidSetting(&FROM, "it has to be an email address"))?;
-        let parameters = || {
-            let parameters = TlsParameters::builder(host.clone());
-            // Does not need certificates on the machine.
-            let parameters = parameters.certificate_store(CertificateStore::WebpkiRoots);
-            (parameters.build_rustls())
-                .map_err(|_| InvalidSetting(&HOST, "it has to be a host name"))
-        };
-        let (default_port, tls) = match encryption {
-            Encryption::StartTls => (587, Tls::Required(parameters()?)),
-            Encryption::Tls => (465, Tls::Wrapper(parameters()?)),
-            Encryption::None if is_local(host) => (25, Tls::None),
-            Encryption::None => {
-                let problem = "the mail server has to be on the same machine without it";
-                return Err(InvalidSetting(&ENCRYPTION, problem));
+        let mut problems = Vec::new();
+        let server = match server(host, *encryption) {
+            Ok(server) => Some(server),
+            Err(problem) => {
+                problems.push(problem);
+                None
             }
+        };
+        let credentials = match (username, password) {
+            (Some(username), Some(password)) => {
+                Some(Credentials::new(username.clone(), password.to_string()))
+            }
+            (None, None) => None,
+            (Some(_), None) => {
+                problems.push(Problem::from(&texts::NO_PASSWORD).needs("username"));
+                None
+            }
+            (None, Some(_)) => {
+                problems.push(Problem::from(&texts::NO_USERNAME).needs("password"));
+                None
+            }
+        };
+        let from = from.parse::<Mailbox>().ok();
+        if from.is_none() {
+            problems.push((&texts::INVALID_SENDER).into());
+        }
+        let (Some((default_port, tls)), Some(from), true) = (server, from, problems.is_empty())
+        else {
+            return Err(problems);
         };
         let mut transport = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host.clone())
             .port(port.unwrap_or(default_port))
             .tls(tls)
             .timeout(Some(TIMEOUT));
-        match (username, password) {
-            (Some(username), Some(password)) => {
-                let credentials = Credentials::new(username.clone(), password.to_string());
-                transport = transport.credentials(credentials);
-            }
-            (None, None) => {}
-            (Some(_), None) => {
-                return Err(InvalidSetting(&PASSWORD, "it is needed for the user name"));
-            }
-            (None, Some(_)) => {
-                return Err(InvalidSetting(&USERNAME, "it is needed for the password"));
-            }
+        if let Some(credentials) = credentials {
+            transport = transport.credentials(credentials);
         }
         let transport = transport.build();
         Ok(Self { transport, from })
@@ -123,6 +124,25 @@ impl Mailer {
             .subject(subject)
             .header(ContentType::TEXT_PLAIN);
         message.body(text.to_string()).ok()
+    }
+}
+
+/// The usual port of the encryption, and how to encrypt the connection.
+fn server(host: &str, encryption: Encryption) -> Result<(u16, Tls), Problem> {
+    if host.is_empty() {
+        return Err((&texts::NO_HOST).into());
+    }
+    let parameters = || {
+        let parameters = TlsParameters::builder(host.to_string());
+        // Does not need certificates on the machine.
+        let parameters = parameters.certificate_store(CertificateStore::WebpkiRoots);
+        (parameters.build_rustls()).map_err(|_| Problem::from(&texts::INVALID_HOST))
+    };
+    match encryption {
+        Encryption::StartTls => Ok((587, Tls::Required(parameters()?))),
+        Encryption::Tls => Ok((465, Tls::Wrapper(parameters()?))),
+        Encryption::None if is_local(host) => Ok((25, Tls::None)),
+        Encryption::None => Err(Problem::from(&texts::ENCRYPTION_NEEDED).needs("host")),
     }
 }
 

@@ -6,6 +6,7 @@
 
 #[cfg(test)]
 mod tests;
+pub mod texts;
 
 use std::io;
 
@@ -13,6 +14,7 @@ use async_trait::async_trait;
 use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
 use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserDataCleaner};
+use blcks_problem::Problem;
 use blcks_raft::WriteError;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
@@ -26,7 +28,7 @@ const ACCOUNTS: &str = "accounts";
 
 /// So that the list needs no pages, and the replicated data stays small. Slightly more are possible if some
 /// are added at the same time.
-const MAX_USERS: usize = 1000;
+pub const MAX_USERS: usize = 1000;
 /// In characters.
 const MAX_NAME_LENGTH: usize = 64;
 
@@ -59,10 +61,9 @@ const SESSIONS: &str = "sessions";
 /// The messages never contain an address.
 #[derive(Debug, thiserror::Error)]
 pub enum AddError {
-    #[error("The email address is not valid.")]
-    InvalidAddress,
-    #[error("The name can have at most {MAX_NAME_LENGTH} characters, and only a single line.")]
-    InvalidName,
+    /// Everything that is wrong with the values (API-5).
+    #[error("the values are not valid")]
+    Invalid(Vec<Problem>),
     #[error("There already is a user with this email address.")]
     Exists,
     #[error("There can be at most {MAX_USERS} users.")]
@@ -103,11 +104,18 @@ impl UsersModule {
 
     /// An empty name is the same as none.
     pub async fn add(&self, address: &str, name: &str) -> Result<User, AddError> {
-        let email = parse_address(address).ok_or(AddError::InvalidAddress)?;
+        let email = parse_address(address);
+        let mut problems = Vec::new();
+        if email.is_none() {
+            problems.push(Problem::from(&texts::INVALID_ADDRESS));
+        }
         let name = name.trim();
         if name.chars().count() > MAX_NAME_LENGTH || name.chars().any(char::is_control) {
-            return Err(AddError::InvalidName);
+            problems.push(Problem::from(&texts::INVALID_NAME).with(MAX_NAME_LENGTH));
         }
+        let Some(email) = email.filter(|_| problems.is_empty()) else {
+            return Err(AddError::Invalid(problems));
+        };
         let id = account_id(&email);
         let entries = self.accounts.list().await.map_err(AddError::NotRead)?;
         if entries.contains_key(&id) {

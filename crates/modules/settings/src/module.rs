@@ -164,7 +164,7 @@ mod tests {
     }
 
     fn changes(values: Value) -> SettingChanges {
-        accept(&[ON.setting(), &KEY, &NAME], values.as_object().unwrap()).unwrap()
+        accept(&[ON.setting(), &KEY, &NAME], values.as_object().unwrap()).0
     }
 
     async fn save(store: &ModuleSettingsStore, values: Value) -> Result<(), SaveError> {

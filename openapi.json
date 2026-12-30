@@ -21,17 +21,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ClusterHealth"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ClusterHealth"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -59,13 +80,34 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -81,13 +123,34 @@
             "description": "The token is not needed anymore."
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -112,20 +175,34 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
             "description": "The token belongs to an app itself, or is one without a session, e.g. the admin token.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -150,16 +227,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
-            "description": "This user has no code, or it has expired."
+            "description": "This user has no code, or it has expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -182,20 +287,34 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
             "description": "The token belongs to an app itself, or is one without a session, e.g. the admin token.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -223,13 +342,34 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -257,23 +397,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -298,17 +459,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.node-data"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.node-data"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -336,17 +518,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.cluster"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.cluster"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -374,13 +577,34 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -419,41 +643,62 @@
           "400": {
             "description": "The request is not valid UTF-8, or the key belongs to the settings.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "There is no such key.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -493,45 +738,59 @@
           "400": {
             "description": "The request is not valid UTF-8, or the key belongs to the settings.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "413": {
             "description": "The value is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -539,9 +798,9 @@
           "504": {
             "description": "The change was not confirmed in time. It can still be applied later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -574,35 +833,49 @@
           "400": {
             "description": "The request is not valid UTF-8, or the key belongs to the settings.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -610,9 +883,9 @@
           "504": {
             "description": "The change was not confirmed in time. It can still be applied later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -640,17 +913,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.module-settings"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.module-settings"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -678,17 +972,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.openrouter"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.openrouter"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -716,23 +1031,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -765,27 +1101,41 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or some values are not valid. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "description": "Others changed the settings at the same time, or something else is needed first. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -793,9 +1143,9 @@
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -803,39 +1153,39 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service could not check a value. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -843,9 +1193,9 @@
           "504": {
             "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -873,17 +1223,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.users"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.users"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -914,23 +1285,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -963,27 +1355,41 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or the address or the name is not valid.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
             "description": "There already is a user with this address, or there are too many users.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -991,9 +1397,9 @@
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1001,39 +1407,29 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "What is wrong with the address or the name.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1041,9 +1437,9 @@
           "504": {
             "description": "The change was not confirmed in time. It can still be applied later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1078,35 +1474,49 @@
           "400": {
             "description": "The ID is not encoded correctly.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1114,9 +1524,9 @@
           "504": {
             "description": "The change was not confirmed in time. It can still be applied later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1151,25 +1561,39 @@
           "400": {
             "description": "The ID is not encoded correctly.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "There is no such user, or this node does not know them yet.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1177,29 +1601,29 @@
           "409": {
             "description": "Others changed the user at the same time. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1207,9 +1631,9 @@
           "504": {
             "description": "The change was not confirmed in time. It can still be applied later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1237,17 +1661,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.acme"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.acme"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -1275,23 +1720,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1324,27 +1790,41 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or some values are not valid. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "description": "Others changed the settings at the same time, or something else is needed first. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1352,9 +1832,9 @@
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1362,39 +1842,39 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service could not check a value. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1402,9 +1882,9 @@
           "504": {
             "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1432,17 +1912,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.mail"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.mail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -1470,23 +1971,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1519,27 +2041,41 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or some values are not valid. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "description": "Others changed the settings at the same time, or something else is needed first. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1547,9 +2083,9 @@
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1557,39 +2093,39 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service could not check a value. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1597,9 +2133,9 @@
           "504": {
             "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1627,17 +2163,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.grocery"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.grocery"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -1665,23 +2222,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1714,27 +2292,41 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or some values are not valid. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "description": "Others changed the settings at the same time, or something else is needed first. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1742,9 +2334,9 @@
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1752,39 +2344,39 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service could not check a value. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1792,9 +2384,9 @@
           "504": {
             "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -1845,7 +2437,7 @@
             }
           },
           "400": {
-            "description": "The new owner has too many lists, or the request is not valid.",
+            "description": "The request is not valid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1855,10 +2447,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "There is no such shared list.",
@@ -1871,16 +2477,11 @@
             }
           },
           "409": {
-            "description": "The module is turned off. The owner was not deleted, or the new owner has a list with this name.",
+            "description": "The module is turned off. The owner was not deleted, or the new owner has too many lists or one with this name.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              },
-              "text/plain": {
-                "schema": {
-                  "type": "string"
                 }
               }
             }
@@ -1926,7 +2527,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1981,17 +2589,31 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -2007,7 +2629,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2040,7 +2669,7 @@
             }
           },
           "400": {
-            "description": "The name or the icon is not valid, the user has too many lists, or the request is not valid.",
+            "description": "The name or the icon is not valid, or the request is.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2050,22 +2679,31 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "409": {
-            "description": "The module is turned off. The user has another list with this name.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorResponse"
                 }
-              },
-              "text/plain": {
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The module is turned off. The user has too many lists, or another one with this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -2101,7 +2739,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "507": {
             "description": "The disk of the node is almost full.",
@@ -2148,10 +2793,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list.",
@@ -2166,9 +2825,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -2184,7 +2843,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2239,7 +2905,14 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
             "description": "Only the owner can rename or share the list.",
@@ -2267,11 +2940,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              },
-              "text/plain": {
-                "schema": {
-                  "type": "string"
                 }
               }
             }
@@ -2307,7 +2975,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2335,10 +3010,24 @@
             "description": "It worked."
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user has no such list.",
@@ -2353,9 +3042,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -2371,7 +3060,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2436,10 +3132,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list.",
@@ -2454,9 +3164,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -2472,7 +3182,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2517,7 +3234,7 @@
             }
           },
           "400": {
-            "description": "The name or the icon is not valid, there are too many, or the request is not valid.",
+            "description": "The name or the icon is not valid, or the request is.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2527,10 +3244,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list.",
@@ -2543,16 +3274,11 @@
             }
           },
           "409": {
-            "description": "The module is turned off. The list has another category with this name.",
+            "description": "The module is turned off. The list has too many categories, or another one with this name.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              },
-              "text/plain": {
-                "schema": {
-                  "type": "string"
                 }
               }
             }
@@ -2588,7 +3314,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "507": {
             "description": "The disk of the node is almost full.",
@@ -2655,10 +3388,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list.",
@@ -2673,9 +3420,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -2711,7 +3458,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2778,10 +3532,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list, or it has no such category.",
@@ -2794,16 +3562,11 @@
             }
           },
           "409": {
-            "description": "The module is turned off. The list has another category with this name.",
+            "description": "The module is turned off. The list has too many categories, or another one with this name.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              },
-              "text/plain": {
-                "schema": {
-                  "type": "string"
                 }
               }
             }
@@ -2839,7 +3602,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2877,10 +3647,24 @@
             "description": "It worked."
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list, or it has no such category.",
@@ -2895,9 +3679,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -2913,7 +3697,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2987,10 +3778,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list.",
@@ -3005,9 +3810,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3023,7 +3828,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3097,10 +3909,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list.",
@@ -3115,9 +3941,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3133,7 +3959,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3173,10 +4006,24 @@
             "description": "It worked."
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such list, or it has no such suggestion.",
@@ -3191,9 +4038,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3209,7 +4056,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3245,7 +4099,7 @@
             }
           },
           "400": {
-            "description": "The name, the amount or the unit is not valid, there are too many items to buy, or the request is not valid.",
+            "description": "The name, the amount or the unit is not valid, or the request is.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3255,17 +4109,31 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "The module is turned off.",
+            "description": "The module is turned off. There are too many items to buy.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3311,7 +4179,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "507": {
             "description": "The disk of the node is almost full.",
@@ -3358,10 +4233,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item.",
@@ -3376,9 +4265,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3394,7 +4283,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3449,10 +4345,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item.",
@@ -3467,9 +4377,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3515,7 +4425,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3543,10 +4460,24 @@
             "description": "It worked."
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item.",
@@ -3561,9 +4492,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3579,7 +4510,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3636,10 +4574,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item.",
@@ -3654,9 +4606,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3702,7 +4654,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3739,10 +4698,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item that is to buy.",
@@ -3757,9 +4730,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3775,7 +4748,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3800,17 +4780,31 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3826,7 +4820,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3863,10 +4864,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user uploaded no such photo, or it can not be read.",
@@ -3884,11 +4899,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              },
-              "text/plain": {
-                "schema": {
-                  "type": "string"
                 }
               }
             }
@@ -3924,7 +4934,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3960,7 +4977,7 @@
             }
           },
           "400": {
-            "description": "This is no JPEG, PNG, GIF or WebP image, or it is too large on the screen.",
+            "description": "The image is too large on the screen.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3970,23 +4987,47 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "413": {
             "description": "The photo has more than 10485760 bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "This is no JPEG, PNG, GIF or WebP image.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4006,7 +5047,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "507": {
             "description": "The node has no room for more photos.",
@@ -4053,10 +5101,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user uploaded no such photo, or it can not be read.",
@@ -4071,9 +5133,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4089,7 +5151,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4126,10 +5195,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user uploaded no such photo, or it can not be read.",
@@ -4144,9 +5227,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4226,10 +5309,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item.",
@@ -4244,9 +5341,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4292,7 +5389,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4320,10 +5424,24 @@
             "description": "It worked."
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item.",
@@ -4338,9 +5456,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4356,7 +5474,14 @@
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4422,10 +5547,24 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The user sees no such item, or it has another photo.",
@@ -4440,9 +5579,9 @@
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4490,23 +5629,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4531,33 +5691,54 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
             "description": "The module is turned off.",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4590,39 +5771,41 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or some values are not valid. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
             "description": "Several people can use this token, so it has no settings of its own.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "The module is turned off. Others changed the settings at the same time. Nothing was changed.",
+            "description": "The module is turned off. Others changed the settings at the same time, or something else is needed first. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              },
-              "text/plain": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4630,9 +5813,9 @@
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4640,39 +5823,29 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4680,9 +5853,9 @@
           "504": {
             "description": "The change was not confirmed in time. It can still be applied later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4710,17 +5883,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.session-authority"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.session-authority"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -4748,17 +5942,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.admin-token"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -4786,17 +6001,38 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
-          },
-          "403": {
-            "description": "The token does not have the permission for this."
-          },
-          "503": {
-            "description": "Unavailable. Without content if the token can not be checked right now.",
+            "description": "The token is missing, or not accepted.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.email"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable, or the token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ModuleHealth.email"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -4824,23 +6060,44 @@
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "The token can not be checked right now."
+            "description": "The token can not be checked right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4873,27 +6130,41 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or some values are not valid. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The token is missing, or not accepted."
+            "description": "The token is missing, or not accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "403": {
-            "description": "The token does not have the permission for this."
+            "description": "The token does not have the permission for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "description": "Others changed the settings at the same time, or something else is needed first. Nothing was changed.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4901,9 +6172,9 @@
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4911,39 +6182,39 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "The reason of an unexpected error.",
+            "description": "An unexpected error.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service could not check a value. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "description": "There is no leader, so nothing was changed, or the token can not be checked right now.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -4951,9 +6222,9 @@
           "504": {
             "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -5011,24 +6282,31 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or does not have a code.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The code is wrong, has expired or was already used."
+            "description": "The code is wrong, has expired or was already used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -5036,25 +6314,22 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The JSON does not contain a code.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "503": {
-            "description": "This login is not available right now."
+            "description": "This login is not available right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5074,7 +6349,14 @@
             }
           },
           "503": {
-            "description": "This login is not available right now."
+            "description": "This login is not available right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5107,24 +6389,31 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or does not have texts by their names.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The answer is wrong or incomplete."
+            "description": "The answer is wrong or incomplete.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -5132,28 +6421,32 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The JSON does not contain texts by their names.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "429": {
-            "description": "Too many logins failed. The header `Retry-After` has the seconds to wait."
+            "description": "Too many logins failed. The header `Retry-After` has the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "This login is not available right now."
+            "description": "This login is not available right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5173,7 +6466,14 @@
             }
           },
           "503": {
-            "description": "This login is not available right now."
+            "description": "This login is not available right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5206,24 +6506,31 @@
             }
           },
           "400": {
-            "description": "The content is no JSON.",
+            "description": "The content is malformed, or does not have texts by their names.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "The answer is wrong or incomplete."
+            "description": "The answer is wrong or incomplete.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "413": {
             "description": "The content is too large.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -5231,28 +6538,32 @@
           "415": {
             "description": "The type of the content is not JSON.",
             "content": {
-              "text/plain; charset=utf-8": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The JSON does not contain texts by their names.",
-            "content": {
-              "text/plain; charset=utf-8": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
           },
           "429": {
-            "description": "Too many logins failed. The header `Retry-After` has the seconds to wait."
+            "description": "Too many logins failed. The header `Retry-After` has the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           },
           "503": {
-            "description": "This login is not available right now."
+            "description": "This login is not available right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5312,12 +6623,25 @@
             "description": "Always the same for the same error, in all languages.",
             "type": "string"
           },
-          "message": {
+          "field": {
+            "description": "The name of the value in the request that is wrong, missing if there is no single one.",
             "type": "string"
+          },
+          "message": {
+            "description": "For the user, in the language of the request.",
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ]
           }
         },
         "required": [
           "code",
+          "severity",
           "message"
         ]
       },
@@ -5325,6 +6649,7 @@
         "type": "object",
         "properties": {
           "errors": {
+            "description": "At least one.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ApiErrorMessage"
@@ -7387,6 +8712,13 @@
       "Settings": {
         "type": "object",
         "properties": {
+          "errors": {
+            "description": "Warnings about the new values, which were saved. Missing if there are none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiErrorMessage"
+            }
+          },
           "secrets": {
             "description": "Whether a secret setting has a value, by the names of the settings. The values are never sent.",
             "type": "object",

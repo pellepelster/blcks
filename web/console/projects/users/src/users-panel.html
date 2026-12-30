@@ -14,8 +14,18 @@
           type="text"
           inputmode="email"
           autocomplete="off"
+          [class.is-invalid]="emailProblems().length > 0"
+          [attr.aria-invalid]="emailProblems().length > 0 || null"
+          [attr.aria-describedby]="emailProblems().length > 0 ? 'blcks-user-email-problems' : null"
           [disabled]="busy()"
         />
+        @if (emailProblems().length > 0) {
+          <div id="blcks-user-email-problems" role="alert">
+            @for (problem of emailProblems(); track $index) {
+              <div class="problem">{{ problem.message }}</div>
+            }
+          </div>
+        }
       </div>
       <div>
         <label class="form-label" for="blcks-user-name">Name (optional)</label>
@@ -26,16 +36,26 @@
           type="text"
           maxlength="64"
           autocomplete="off"
+          [class.is-invalid]="nameProblems().length > 0"
+          [attr.aria-invalid]="nameProblems().length > 0 || null"
+          [attr.aria-describedby]="nameProblems().length > 0 ? 'blcks-user-name-problems' : null"
           [disabled]="busy()"
         />
+        @if (nameProblems().length > 0) {
+          <div id="blcks-user-name-problems" role="alert">
+            @for (problem of nameProblems(); track $index) {
+              <div class="problem">{{ problem.message }}</div>
+            }
+          </div>
+        }
       </div>
-      <button type="submit" class="btn btn-primary" [disabled]="busy()">Add</button>
+      <button type="submit" class="btn btn-primary add" [disabled]="busy()">Add</button>
     </div>
   </div>
 </form>
 
-@if (problem(); as problem) {
-  <div class="alert alert-danger" role="alert">{{ problem }}</div>
+@for (problem of otherProblems(); track $index) {
+  <div class="alert alert-danger" role="alert">{{ problem.message }}</div>
 }
 
 <div role="status">{{ done() }}</div>
@@ -106,7 +126,7 @@
       </table>
     </div>
   }
-} @else if (problem()) {
+} @else if (problems().length > 0) {
   <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="load()">
     Try again
   </button>

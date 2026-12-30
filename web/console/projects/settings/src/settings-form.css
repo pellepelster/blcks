@@ -9,6 +9,16 @@
   font-size: 0.85rem;
 }
 
+.problem {
+  margin-top: 0.25rem;
+  color: var(--bs-danger-text-emphasis);
+  font-size: 0.85rem;
+}
+
+.problem.warning {
+  color: var(--bs-warning-text-emphasis);
+}
+
 .saved {
   margin-left: 0.75rem;
 }

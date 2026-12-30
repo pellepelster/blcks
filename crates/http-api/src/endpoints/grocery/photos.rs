@@ -113,25 +113,25 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     );
     let upload = with!(module, async |caller in Caller, body in Body| {
         let content = StreamReader::new(body.into_data_stream().map_err(io::Error::other));
-        let photo = module.add_photo(&caller.user, content).await.map_err(caller.failed())?;
+        let photo = module.add_photo(&caller.user, content).await.map_err(failed)?;
         Ok((StatusCode::CREATED, Json(UploadedPhoto::new(photo))).into_response())
     });
     let read = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let photo = module.own_photo(&caller.user, id, None).await;
-        Ok(sent(photo.map_err(caller.failed())?))
+        Ok(sent(photo.map_err(failed)?))
     });
     let read_thumbnail = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let photo = module.own_photo(&caller.user, id, Some(THUMBNAIL_SIZE)).await;
-        Ok(sent(photo.map_err(caller.failed())?))
+        Ok(sent(photo.map_err(failed)?))
     });
     let set = with!(module, async |
         caller in Caller, Ids([id]) in Ids<1>, Content(photo) in Content<PhotoOfItem>
     | {
         let item = module.set_photo(&caller.user, id, Some(photo.file_id)).await;
-        Ok(Json(item.map_err(caller.failed())?).into_response())
+        Ok(Json(item.map_err(failed)?).into_response())
     });
     let remove = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
-        module.set_photo(&caller.user, id, None).await.map_err(caller.failed())?;
+        module.set_photo(&caller.user, id, None).await.map_err(failed)?;
         Ok(StatusCode::NO_CONTENT.into_response())
     });
     let read_of_item = with!(module, async |
@@ -139,21 +139,20 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     | {
         let size = size.size.map(|size| size.parse().ok().filter(|size| *size > 0));
         if size == Some(None) {
-            let errors = [&texts::MALFORMED_REQUEST];
-            return Err(Failure::new(StatusCode::BAD_REQUEST, &errors, caller.language));
+            return Err(Failure::new(StatusCode::BAD_REQUEST, &general::INVALID_SIZE));
         }
         let photo = module.item_photo(&caller.user, item, id, size.flatten()).await;
-        Ok(sent(photo.map_err(caller.failed())?))
+        Ok(sent(photo.map_err(failed)?))
     });
     let read_features = with!(module, async |caller in Caller| {
         let ai_configured = module.has_ai().await;
-        let wants_ai = module.wants_ai(caller.account.as_deref()).await.map_err(caller.failed())?;
+        let wants_ai = module.wants_ai(caller.account.as_deref()).await.map_err(failed)?;
         let features = Features { discover_items: ai_configured && wants_ai, ai_configured };
         Ok(Json(features).into_response())
     });
     let discover = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let items = module.discover(&caller.user, caller.account.as_deref(), id).await;
-        let items = items.map_err(caller.failed())?;
+        let items = items.map_err(failed)?;
         Ok(Json(DiscoveredItems { items }).into_response())
     });
     vec![
@@ -180,17 +179,15 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
             let summary = "Stores a photo, so that an item can get it. It is deleted after a day if none does";
             let description = Description {
                 errors: &[
-                    (
-                        400,
-                        "This is no JPEG, PNG, GIF or WebP image, or it is too large on the screen.",
-                    ),
+                    (400, "The image is too large on the screen."),
+                    (415, "This is no JPEG, PNG, GIF or WebP image."),
                     (507, "The node has no room for more photos."),
                 ],
                 ..Description::new(summary)
             };
             let mut operation = description.returns::<UploadedPhoto>(operation, 201);
             let too_large = format!("The photo has more than {MAX_PHOTO_SIZE} bytes.");
-            operation = failure(operation, 413, &too_large);
+            operation = error_of(operation, 413, &too_large);
             let body = RequestBody {
                 description: Some(
                     "The content of the photo. Its type is found by the content.".to_string(),

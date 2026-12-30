@@ -142,7 +142,10 @@ impl Photos {
         });
         let checked = check.await.map_err(GroceryError::Failed)?;
         let (content_type, kept, is_same) =
-            checked.map_err(|error| GroceryError::Invalid(vec![error]))?;
+            checked.map_err(|error| match error == &texts::UNSUPPORTED_TYPE {
+                true => GroceryError::UnsupportedType,
+                false => GroceryError::Invalid(vec![error]),
+            })?;
         if !is_same {
             let key = key(object, CONTENT);
             let replaced = self.objects.put_object(&key, kept.as_slice());

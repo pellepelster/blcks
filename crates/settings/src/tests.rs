@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use blcks_problem::{Problem, in_english};
 use serde_json::{Value, json};
 
 use super::*;
@@ -53,9 +54,13 @@ fn values(values: Value) -> Settings {
     Settings::new(stored(values))
 }
 
-fn change(values: &Settings, changes: Value) -> Result<Settings, Vec<String>> {
-    let changes = accept(&all(), changes.as_object().unwrap())?;
-    Ok(values.with(&changes))
+fn change(values: &Settings, changes: Value) -> Result<Settings, Vec<Problem>> {
+    let (changes, problems) = accept(&all(), changes.as_object().unwrap());
+    if problems.is_empty() {
+        Ok(values.with(&changes))
+    } else {
+        Err(problems)
+    }
 }
 
 #[test]
@@ -76,7 +81,7 @@ fn module_6_values_can_be_changed() {
     assert_eq!(changed.text(&NAME), "äöüßé");
     // The default is not stored, because another version can have a different one.
     let new = json!({ "enabled": false, "key": "", "name": "a" });
-    let new = accept(&all(), new.as_object().unwrap()).unwrap();
+    let new = accept(&all(), new.as_object().unwrap()).0;
     let new: Vec<_> = (new
         .iter()
         .map(|(name, value)| (name.as_str(), value.clone())))
@@ -86,7 +91,7 @@ fn module_6_values_can_be_changed() {
 }
 
 #[test]
-fn module_6_tells_all_problems_without_the_values() {
+fn api_5_api_7_tells_all_problems_without_the_values() {
     let values = values(json!({}));
     let changes = json!({
         "enabled": "secret",
@@ -97,7 +102,11 @@ fn module_6_tells_all_problems_without_the_values() {
     });
     let problems = change(&values, changes).unwrap_err();
     assert_eq!(problems.len(), 5);
-    assert!(!problems.join("").contains("secret"), "{problems:?}");
+    assert!(!in_english(&problems).contains("secret"), "{problems:?}");
+    let mut fields: Vec<_> = problems.iter().map(|problem| problem.field()).collect();
+    fields.sort_unstable();
+    let expected = ["choice", "enabled", "key", "name", "secret"];
+    assert_eq!(fields, expected.map(Some));
     assert!(change(&values, json!({ "name": "a\nb" })).is_err());
     // Nothing is changed if only one is wrong.
     assert!(change(&values, json!({ "enabled": true, "name": "123456" })).is_err());

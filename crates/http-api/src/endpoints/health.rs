@@ -12,12 +12,12 @@ use blcks_raft::{ClusterStatus, NodeStatus};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::ApiError;
 use crate::ApiState;
-use crate::openapi::module_health_response;
+use crate::failure::Failure;
+use crate::openapi::{module_health_response, or_errors};
 
 const WORKS: &str = "Healthy or degraded.";
-const UNAVAILABLE: &str = "Unavailable. Without content if the token can not be checked right now.";
+const UNAVAILABLE: &str = "Unavailable, or the token can not be checked right now.";
 
 pub(super) async fn status(State(api): State<Arc<ApiState>>) -> Json<ClusterStatus> {
     Json(api.node.status())
@@ -55,15 +55,16 @@ pub(super) fn describe_cluster_health(operation: TransformOperation<'_>) -> Tran
     operation
         .summary(summary)
         .response_with::<200, Json<ClusterHealth>, _>(|response| response.description(WORKS))
-        .response_with::<503, Json<ClusterHealth>, _>(|response| response.description(UNAVAILABLE))
+        .response_with::<503, Json<ClusterHealth>, _>(|response| {
+            or_errors(response.description(UNAVAILABLE))
+        })
 }
 
 pub(super) async fn module_health(
     api: Arc<ApiState>,
     key: String,
-) -> Result<(StatusCode, Json<ModuleHealth>), ApiError> {
-    let module = (api.health.check_module(&key).await)
-        .ok_or((StatusCode::NOT_FOUND, "module not found".to_string()))?;
+) -> Result<(StatusCode, Json<ModuleHealth>), Failure> {
+    let module = (api.health.check_module(&key).await).ok_or_else(Failure::not_found)?;
     Ok((status_code(module.health.status), Json(module)))
 }
 

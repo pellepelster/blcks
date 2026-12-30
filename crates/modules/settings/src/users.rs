@@ -74,7 +74,7 @@ mod tests {
     static B: Setting = Setting::new("b", "", "", SettingType::Switch { default: false });
 
     fn changes(values: serde_json::Value) -> SettingChanges {
-        accept(&[&A, &B], values.as_object().unwrap()).unwrap()
+        accept(&[&A, &B], values.as_object().unwrap()).0
     }
 
     #[tokio::test]

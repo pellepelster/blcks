@@ -24,6 +24,10 @@ describe('UsersPanel', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
+  const errors = (message: string, field?: string) => ({
+    errors: [{ code: 'test.code', severity: 'error', message, field }],
+  });
+
   async function open() {
     const fixture = TestBed.createComponent(UsersPanel);
     const element = fixture.nativeElement as HTMLElement;
@@ -41,7 +45,7 @@ describe('UsersPanel', () => {
       [...element.querySelectorAll('tbody tr')].map((row) =>
         [...row.querySelectorAll('td')].slice(0, 2).map((cell) => cell.textContent.trim()),
       );
-    const problem = () => element.querySelector('[role=alert]')?.textContent;
+    const problem = () => element.querySelector('[role=alert]')?.textContent.trim();
     const fields = () => [...element.querySelectorAll('input')];
     const add = async (email: string, name: string) => {
       fields()[0].value = email;
@@ -76,17 +80,20 @@ describe('UsersPanel', () => {
     await update(() => http.expectOne(url).flush([]));
     expect(element.textContent).toContain('There are no users yet.');
     await add('ada', 'Ada');
-    const invalid = { status: 422, statusText: 'Unprocessable Entity' };
-    await update(() => http.expectOne(url).flush('The email address is not valid.', invalid));
+    const invalid = { status: 400, statusText: 'Bad Request' };
+    const answer = errors('The email address is not valid.', 'email');
+    await update(() => http.expectOne(url).flush(answer, invalid));
     expect(problem()).toBe('The email address is not valid.');
+    const described = fields().map((field) => field.getAttribute('aria-describedby'));
+    expect(described).toEqual([element.querySelector('[role=alert]')!.id, null]);
     expect(fields().map((field) => field.value)).toEqual(['ada', 'Ada']);
     expect(rows()).toEqual([]);
 
     await add('ada@example.org', 'Ada');
     expect(problem()).toBeUndefined();
     const timeout = { status: 504, statusText: 'Gateway Timeout' };
-    await update(() => http.expectOne(url).flush('', timeout));
-    expect(problem()).toContain('It can still be applied later.');
+    await update(() => http.expectOne(url).flush(errors('Not confirmed.'), timeout));
+    expect(problem()).toBe('Not confirmed.');
   });
 
   it('deletes a user only after a confirmation', async () => {
@@ -102,7 +109,7 @@ describe('UsersPanel', () => {
     const request = () => http.expectOne({ method: 'DELETE', url: `${url}/u1` });
     const unavailable = { status: 503, statusText: 'Service Unavailable' };
     await update(() => request().flush('', unavailable));
-    expect(problem()).toContain('no reachable leader');
+    expect(problem()).toContain('an unexpected error');
     expect(rows()).toHaveLength(2);
     await click('Delete now: ada@example.org');
     await update(() => request().flush(null));
@@ -122,7 +129,7 @@ describe('UsersPanel', () => {
     await click('Sign out: zoe@example.org');
     expect(status()).toBe('');
     const unknown = { status: 404, statusText: 'Not Found' };
-    await update(() => request().flush('There is no such user.', unknown));
+    await update(() => request().flush(errors('There is no such user.'), unknown));
     expect(problem()).toBe('There is no such user.');
     expect(status()).toBe('');
   });

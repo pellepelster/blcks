@@ -5,6 +5,7 @@ mod client;
 mod parameters;
 #[cfg(test)]
 mod tests;
+mod texts;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -12,6 +13,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
+use blcks_problem::{Kind, Problem};
 use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
@@ -73,11 +75,11 @@ const TEXT_PROMPT: &str = "Transcribe all text in this image exactly as written,
 pub struct OpenRouterModule {
     settings: Box<dyn SettingsSource>,
     client: Client,
-    problem: Mutex<Option<Problem>>,
+    problem: Mutex<Option<LastError>>,
 }
 
 /// Why the last request failed.
-struct Problem {
+struct LastError {
     /// The problem does not matter anymore with another one.
     key: String,
     error: OpenRouterError,
@@ -182,7 +184,7 @@ impl OpenRouterModule {
         match &result {
             Ok(_) => *problem = None,
             Err(error @ (KeyRefused | NotReachable)) => {
-                *problem = Some(Problem {
+                *problem = Some(LastError {
                     key: key.to_string(),
                     error: error.clone(),
                 });
@@ -239,13 +241,13 @@ impl Module for OpenRouterModule {
     }
 
     /// Asks OpenRouter whether it accepts a new key. Nothing is sent while it is turned off.
-    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
+    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
         if !ENABLED.is_on(new) {
             return Vec::new();
         }
         let key = new.text(&API_KEY);
         if key.is_empty() {
-            return vec!["API key: it is needed to use OpenRouter.".to_string()];
+            return vec![(&texts::NO_KEY).into()];
         }
         if ENABLED.is_on(old) && old.text(&API_KEY) == key {
             return Vec::new();
@@ -256,11 +258,12 @@ impl Module for OpenRouterModule {
                 Vec::new()
             }
             Err(OpenRouterError::KeyRefused) => {
-                vec!["API key: OpenRouter does not accept it.".to_string()]
+                vec![(&texts::KEY_REFUSED).into()]
             }
-            Err(error) => vec![format!(
-                "API key: it could not be checked, because {error}."
-            )],
+            Err(error) => {
+                eprintln!("could not check the API key of OpenRouter: {error}");
+                vec![Problem::from(&texts::KEY_NOT_CHECKED).of_kind(Kind::External)]
+            }
         }
     }
 }

@@ -5,17 +5,19 @@ use std::sync::Arc;
 use aide::transform::TransformOperation;
 use axum::Json;
 use axum::http::StatusCode;
-use blcks_module_users::{AddError, User, UsersModule};
+use blcks_module_users::{AddError, MAX_USERS, User, UsersModule, texts};
+use blcks_problem::Problem;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use super::{ApiError, key_value, unexpected};
-use crate::openapi::{empty, json_errors, path_parameter, text, unexpected_error};
+use super::key_value;
+use crate::failure::Failure;
+use crate::openapi::{empty, error, json_errors, path_parameter, unexpected_error};
 
 /// Reads the data of this node, which can lag behind the leader.
-pub(super) async fn list(users: Arc<UsersModule>) -> Result<Json<Vec<User>>, ApiError> {
+pub(super) async fn list(users: Arc<UsersModule>) -> Result<Json<Vec<User>>, Failure> {
     let list = users.list().await;
-    list.map(Json).map_err(unexpected)
+    list.map(Json).map_err(Failure::unexpected)
 }
 
 pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -39,9 +41,9 @@ pub(super) struct NewUser {
 pub(super) async fn add(
     users: Arc<UsersModule>,
     user: NewUser,
-) -> Result<(StatusCode, Json<User>), ApiError> {
+) -> Result<(StatusCode, Json<User>), Failure> {
     let added = users.add(&user.email, &user.name).await;
-    let added = added.map_err(|error| not_added(&error))?;
+    let added = added.map_err(not_added)?;
     Ok((StatusCode::CREATED, Json(added)))
 }
 
@@ -51,16 +53,16 @@ pub(super) fn describe_add(operation: TransformOperation<'_>) -> TransformOperat
         .response_with::<201, Json<User>, _>(|response| {
             response.description("The new user, which a majority of the voting nodes has stored.")
         });
-    operation = text::<409>(
+    operation = error::<409>(
         operation,
         "There already is a user with this address, or there are too many users.",
     );
-    operation = json_errors(operation, "What is wrong with the address or the name.");
+    operation = json_errors(operation, "the address or the name is not valid.");
     operation = unexpected_error(operation);
     key_value::not_changed(operation)
 }
 
-pub(super) async fn delete(users: Arc<UsersModule>, id: String) -> Result<StatusCode, ApiError> {
+pub(super) async fn delete(users: Arc<UsersModule>, id: String) -> Result<StatusCode, Failure> {
     let deleted = users.delete(&id).await;
     deleted.map_err(|error| key_value::not_written(&error))?;
     Ok(StatusCode::NO_CONTENT)
@@ -73,15 +75,15 @@ pub(super) fn describe_delete(operation: TransformOperation<'_>) -> TransformOpe
         operation,
         "A majority of the voting nodes has stored the change.",
     );
-    operation = text::<400>(operation, "The ID is not encoded correctly.");
+    operation = error::<400>(operation, "The ID is not encoded correctly.");
     operation = unexpected_error(operation);
     key_value::not_changed(operation)
 }
 
-pub(super) async fn sign_out(users: Arc<UsersModule>, id: String) -> Result<StatusCode, ApiError> {
+pub(super) async fn sign_out(users: Arc<UsersModule>, id: String) -> Result<StatusCode, Failure> {
     match users.sign_out(&id).await {
         Ok(true) => Ok(StatusCode::NO_CONTENT),
-        Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such user.".to_string())),
+        Ok(false) => Err(Failure::new(StatusCode::NOT_FOUND, &texts::UNKNOWN_USER)),
         Err(error) => Err(key_value::not_written(&error)),
     }
 }
@@ -93,12 +95,12 @@ pub(super) fn describe_sign_out(operation: TransformOperation<'_>) -> TransformO
         operation,
         "A majority of the voting nodes has stored the change.",
     );
-    operation = text::<400>(operation, "The ID is not encoded correctly.");
-    operation = text::<404>(
+    operation = error::<400>(operation, "The ID is not encoded correctly.");
+    operation = error::<404>(
         operation,
         "There is no such user, or this node does not know them yet.",
     );
-    operation = text::<409>(
+    operation = error::<409>(
         operation,
         "Others changed the user at the same time. Nothing was changed.",
     );
@@ -106,12 +108,15 @@ pub(super) fn describe_sign_out(operation: TransformOperation<'_>) -> TransformO
     key_value::not_changed(operation)
 }
 
-fn not_added(error: &AddError) -> ApiError {
-    let status = match error {
-        AddError::InvalidAddress | AddError::InvalidName => StatusCode::UNPROCESSABLE_ENTITY,
-        AddError::Exists | AddError::Full => StatusCode::CONFLICT,
-        AddError::NotRead(error) => return unexpected(error),
-        AddError::NotSaved(error) => return key_value::not_written(error),
-    };
-    (status, error.to_string())
+fn not_added(error: AddError) -> Failure {
+    match error {
+        AddError::Invalid(problems) => Failure::of_values(problems),
+        AddError::Exists => Failure::new(StatusCode::CONFLICT, &texts::USER_EXISTS),
+        AddError::Full => {
+            let problem = Problem::from(&texts::TOO_MANY_USERS).with(MAX_USERS);
+            Failure::new(StatusCode::CONFLICT, problem)
+        }
+        AddError::NotRead(error) => Failure::unexpected(error),
+        AddError::NotSaved(error) => key_value::not_written(&error),
+    }
 }

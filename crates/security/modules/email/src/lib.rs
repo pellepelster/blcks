@@ -6,6 +6,7 @@
 
 mod codes;
 mod settings;
+mod texts;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -22,6 +23,7 @@ use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleTy
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_mail::{MailError, MailSender};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
+use blcks_problem::{Kind, Language, Problem};
 use blcks_settings::{SettingChanges, Settings};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
@@ -211,7 +213,7 @@ impl EmailAuthenticationModule {
         };
         let problem = administrators(&settings).err();
         match problem {
-            Some(problem) => Some(problem),
+            Some(problem) => Some(problem.in_language(Language::English).to_string()),
             None => (self.mail.check_ready().await.err()).map(|error| error.to_string()),
         }
     }
@@ -344,18 +346,20 @@ impl Module for EmailAuthenticationModule {
     }
 
     /// Does not connect to the mail server, because an attempt to log in tells if it works.
-    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
+    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
         if !ENABLED.is_on(new) {
             return Vec::new();
         }
-        let mut problems: Vec<_> = administrators(new).err().into_iter().collect();
+        let problem = administrators(new).err().map(Problem::from);
+        let mut problems = Vec::from_iter(problem);
         // Not needed for other changes, so that an administrator can still be removed.
         if !ENABLED.is_on(old) {
-            match self.mail.check_ready().await {
-                Ok(()) => {}
-                Err(MailError::Off) => problems.push("The mail server is turned off.".to_string()),
-                Err(error) => problems.push(format!("Nobody would get a code, because {error}.")),
-            }
+            let text = match self.mail.check_ready().await {
+                Ok(()) => return problems,
+                Err(MailError::Off) => &texts::MAIL_SERVER_OFF,
+                Err(_) => &texts::MAIL_SERVER_NOT_READY,
+            };
+            problems.push(Problem::from(text).of_kind(Kind::Conflict));
         }
         problems
     }

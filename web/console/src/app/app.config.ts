@@ -8,12 +8,13 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 
 import { routes } from './app.routes';
 import { authorize } from './session/authorize';
+import { useEnglish } from './session/language';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withInterceptors([authorize])),
+    provideHttpClient(withInterceptors([useEnglish, authorize])),
   ],
 };

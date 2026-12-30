@@ -9,12 +9,14 @@
 
 mod app_codes;
 mod endpoints;
+mod failure;
 mod gate;
 mod headers;
 mod openapi;
 mod public;
 #[cfg(test)]
 mod tests;
+mod texts;
 mod web_app;
 
 use std::net::SocketAddr;
@@ -126,6 +128,7 @@ fn router(api: Api) -> Router {
         router = router.fallback(web_app::serve);
     }
     router
+        .layer(middleware::from_fn(failure::describe_errors))
         .layer(middleware::map_response(headers::protect))
         .with_state(api.state)
 }

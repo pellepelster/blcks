@@ -5,6 +5,7 @@ mod settings;
 mod smtp;
 #[cfg(test)]
 mod tests;
+mod texts;
 
 use std::sync::Mutex;
 
@@ -12,11 +13,12 @@ use async_trait::async_trait;
 use blcks_module::{
     EnabledSetting, Health, HealthStatus, Module, ModuleSettings, ModuleType, SettingsSource,
 };
+use blcks_problem::{Problem, in_english};
 use blcks_settings::{SettingChanges, Settings};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
-use self::settings::{ENABLED, HOST, InvalidSetting, PASSWORD, SETTINGS, mailer};
+use self::settings::{ENABLED, HOST, PASSWORD, SETTINGS, mailer};
 use self::smtp::{Mailer, SmtpOptions};
 
 /// Never contains the address or the content of an email.
@@ -45,12 +47,12 @@ pub trait MailSender: Send + Sync + 'static {
 
 pub struct MailModule {
     settings: Box<dyn SettingsSource>,
-    problem: Mutex<Option<Problem>>,
+    problem: Mutex<Option<LastError>>,
 }
 
 /// Why the last email could not be sent.
-struct Problem {
-    /// The problem does not matter anymore with other ones.
+struct LastError {
+    /// It does not matter anymore with other ones.
     options: SmtpOptions,
     error: String,
 }
@@ -82,7 +84,7 @@ impl MailModule {
     }
 
     async fn mailer(&self) -> Result<(SmtpOptions, Mailer), MailError> {
-        mailer(&self.values().await?).map_err(|InvalidSetting(..)| MailError::InvalidSettings)
+        mailer(&self.values().await?).map_err(|_| MailError::InvalidSettings)
     }
 
     async fn error(&self) -> Option<String> {
@@ -94,7 +96,7 @@ impl MailModule {
         };
         let options = match mailer(&settings) {
             Ok((options, _)) => options,
-            Err(problem) => return Some(problem.to_string()),
+            Err(problems) => return Some(in_english(&problems)),
         };
         let problem = self.problem.lock().unwrap();
         let problem = problem.as_ref();
@@ -113,7 +115,7 @@ impl MailSender for MailModule {
         let (options, mailer) = self.mailer().await?;
         let sent = mailer.send(address, subject, text).await;
         let error = sent.clone().err();
-        *self.problem.lock().unwrap() = error.map(|error| Problem { options, error });
+        *self.problem.lock().unwrap() = error.map(|error| LastError { options, error });
         sent.map_err(MailError::NotSent)
     }
 }
@@ -162,11 +164,10 @@ impl Module for MailModule {
     }
 
     /// Does not connect to the mail server, because the next email tells if it works.
-    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<String> {
+    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<Problem> {
         if !ENABLED.is_on(new) {
             return Vec::new();
         }
-        let problem = mailer(new).err();
-        problem.iter().map(InvalidSetting::to_string).collect()
+        mailer(new).err().unwrap_or_default()
     }
 }

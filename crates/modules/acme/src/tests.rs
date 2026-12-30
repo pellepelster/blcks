@@ -159,7 +159,7 @@ async fn needs_accepted_terms_and_a_domain() {
     module.step(START).await.unwrap();
     assert_eq!(setup.orders(), 0);
     let error = module.details(START).await.unwrap().error.unwrap();
-    assert!(error.starts_with("Domain: "), "{error}");
+    assert!(error.starts_with("The domain "), "{error}");
 }
 
 #[tokio::test]

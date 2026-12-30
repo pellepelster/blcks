@@ -274,7 +274,7 @@ pub(crate) fn had_list(connection: &Connection, user: &str) -> Result<bool, BoxE
 fn check_count(connection: &Connection, user: &str) -> Result<(), BoxError> {
     let count = "SELECT count(*) FROM lists WHERE owner = ?1 AND deleted_at IS NULL";
     if connection.query_row(count, [user], |row| row.get::<_, i64>(0))? >= MAX_LISTS {
-        return Err(GroceryError::Invalid(vec![&texts::TOO_MANY_LISTS]).into());
+        return Err(GroceryError::Full(&texts::TOO_MANY_LISTS).into());
     }
     Ok(())
 }
@@ -478,6 +478,22 @@ pub(crate) fn item(connection: &Connection, user: &str, id: i64) -> Result<Item,
     found(select.query_row((user, id), Item::read).optional()?)
 }
 
+/// Fails if a new item can not be on the list, or can not have the category.
+pub(crate) fn check_place(
+    connection: &Connection,
+    user: &str,
+    list: i64,
+    category: Option<i64>,
+) -> Result<(), BoxError> {
+    match check_visible(connection, user, list) {
+        Err(error) if is_not_found(&error) => {
+            Err(GroceryError::Unknown(&texts::UNKNOWN_LIST).into())
+        }
+        Err(error) => Err(error),
+        Ok(_) => check_category(connection, list, category),
+    }
+}
+
 pub(crate) fn insert_item(
     connection: &Connection,
     user: &str,
@@ -485,14 +501,11 @@ pub(crate) fn insert_item(
     values: &CheckedItem,
     now: i64,
 ) -> Result<Item, BoxError> {
-    if check_visible(connection, user, list).is_err_and(|error| is_not_found(&error)) {
-        return Err(GroceryError::Unknown(&texts::UNKNOWN_LIST).into());
-    }
-    check_category(connection, list, values.category_id)?;
+    check_place(connection, user, list, values.category_id)?;
     let count = "SELECT count(*) FROM items
                  WHERE list_id = ?1 AND deleted_at IS NULL AND checked_at IS NULL";
     if connection.query_row(count, [list], |row| row.get::<_, i64>(0))? >= MAX_ITEMS {
-        return Err(GroceryError::Invalid(vec![&texts::TOO_MANY_ITEMS]).into());
+        return Err(GroceryError::Full(&texts::TOO_MANY_ITEMS).into());
     }
     let key = name_key(&values.name);
     let latest = "SELECT category_id, photo_id FROM items
@@ -795,7 +808,7 @@ pub(crate) fn insert_category(
     let existing = connection.query_row(existing, [list], |row| Ok((row.get(0)?, row.get(1)?)));
     let (count, position): (i64, i64) = existing?;
     if count >= MAX_CATEGORIES as i64 {
-        return Err(GroceryError::Invalid(vec![&texts::TOO_MANY_CATEGORIES]).into());
+        return Err(GroceryError::Full(&texts::TOO_MANY_CATEGORIES).into());
     }
     let icon = values.icon.as_deref();
     insert_category_at(connection, list, &values.name, icon, position, now)?;
@@ -891,7 +904,7 @@ pub(crate) fn order_categories(
 }
 
 /// Fails if a category is given that is not on the list.
-fn check_category(
+pub(crate) fn check_category(
     connection: &Connection,
     list: i64,
     category: Option<i64>,

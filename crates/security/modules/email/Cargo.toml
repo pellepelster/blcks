@@ -11,6 +11,7 @@ blcks-encryption.workspace = true
 blcks-module.workspace = true
 blcks-module-mail.workspace = true
 blcks-module-session-authority.workspace = true
+blcks-problem.workspace = true
 blcks-settings.workspace = true
 schemars.workspace = true
 serde.workspace = true

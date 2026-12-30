@@ -26,7 +26,7 @@ impl SettingsSource for TestSettings {
 
 fn values(changes: Value) -> Settings {
     let settings = [ENABLED.setting(), &API_KEY, &VISION_MODEL, &SPEECH_MODEL];
-    let changes = accept(&settings, changes.as_object().unwrap()).unwrap();
+    let changes = accept(&settings, changes.as_object().unwrap()).0;
     Settings::default().with(&changes)
 }
 
@@ -216,10 +216,7 @@ async fn sends_nothing_while_it_is_off() {
     let error = module.transcription(b"", "audio/wav").await;
     assert_eq!(error, Err(OpenRouterError::Off));
     let (old, new) = (values(json!({})), values(json!({ "api-key": "new" })));
-    assert_eq!(
-        module.check_settings(&old, &new).await,
-        Vec::<String>::new()
-    );
+    assert!(module.check_settings(&old, &new).await.is_empty());
     assert_eq!(health_of(&module).await, health("healthy", None));
     assert_eq!(server.take_requests(), []);
 
@@ -240,21 +237,22 @@ async fn checks_a_new_key() {
     let model = values(json!({ "enabled": true, "api-key": KEY, "vision-model": "a/b" }));
 
     let problems = module.check_settings(&off, &without).await;
-    assert_eq!(problems, ["API key: it is needed to use OpenRouter."]);
+    assert_eq!(problems, [Problem::from(&texts::NO_KEY)]);
     assert!(module.check_settings(&on, &model).await.is_empty());
     assert_eq!(server.take_requests(), []);
 
     for (old, new, key) in [(&off, &on, "key-1"), (&on, &other, "key-2")] {
         for (status, expected) in [
-            (200, ""),
-            (401, "API key: OpenRouter does not accept it."),
+            (200, None),
+            (401, Some(Problem::from(&texts::KEY_REFUSED))),
             (
                 500,
-                "API key: it could not be checked, because OpenRouter answered with the status 500.",
+                Some(Problem::from(&texts::KEY_NOT_CHECKED).of_kind(Kind::External)),
             ),
         ] {
             server.answers(status, "{}");
-            assert_eq!(module.check_settings(old, new).await.join(""), expected);
+            let problems = module.check_settings(old, new).await;
+            assert_eq!(problems, Vec::from_iter(expected));
             let request = "GET /key HTTP/1.1".to_string();
             let expected = (request, format!("Bearer {key}"), Value::Null);
             assert_eq!(server.take_requests(), [expected]);

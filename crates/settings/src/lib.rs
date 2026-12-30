@@ -5,6 +5,7 @@ mod description;
 mod name;
 #[cfg(test)]
 mod tests;
+pub mod texts;
 mod values;
 
 pub use self::description::{Choice, Setting, SettingType, accept};

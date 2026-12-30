@@ -11,6 +11,7 @@ mod parameters;
 mod state;
 #[cfg(test)]
 mod tests;
+mod texts;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -22,6 +23,7 @@ use blcks_base::time_since_1970;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::RaftClusterModule;
+use blcks_problem::{Language, Problem};
 use blcks_settings::{Setting, SettingType, Settings};
 use rustls::sign::CertifiedKey;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -471,7 +473,7 @@ impl Module for AcmeModule {
         Some(&*self.settings)
     }
 
-    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<String> {
+    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<Problem> {
         problems_of(new)
     }
 }
@@ -493,7 +495,12 @@ impl AcmeModule {
             .collect();
         let mut problems: Vec<String> = ports;
         problems.extend(self.state.failure(&wanted).await?);
-        problems.extend(problems_of(&settings));
+        let settings = problems_of(&settings);
+        problems.extend(
+            settings
+                .iter()
+                .map(|problem| problem.message(Language::English)),
+        );
         Ok(AcmeDetails {
             domain: Some(wanted.domain),
             valid_until: (certificate.as_ref()).map(|certificate| to_text(certificate.expires_at)),
@@ -505,20 +512,20 @@ impl AcmeModule {
 }
 
 /// What is missing before the module can be used.
-fn problems_of(settings: &Settings) -> Vec<String> {
+fn problems_of(settings: &Settings) -> Vec<Problem> {
     if !ENABLED.is_on(settings) {
         return Vec::new();
     }
     let mut problems = Vec::new();
     if let Some(problem) = problem_of_domain(&settings.text(&DOMAIN).to_lowercase()) {
-        problems.push(format!("Domain: {problem}."));
+        problems.push(problem.into());
     }
     if !settings.switch(&TERMS) {
-        problems.push("The terms of Let's Encrypt have to be accepted.".to_string());
+        problems.push((&texts::TERMS_NOT_ACCEPTED).into());
     }
     let email = settings.text(&EMAIL);
     if !email.is_empty() && (!email.contains('@') || email.contains(char::is_whitespace)) {
-        problems.push("Email address: it is not valid.".to_string());
+        problems.push((&texts::INVALID_EMAIL).into());
     }
     problems
 }

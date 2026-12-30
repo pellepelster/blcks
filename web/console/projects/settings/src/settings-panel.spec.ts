@@ -96,18 +96,42 @@ describe('SettingsPanel', () => {
     const { element, enter, field, save, update } = await openSettings();
     await enter('size', 'b', 'change');
     await update(() => save().click());
-    const error = { status: 422, statusText: 'Unprocessable Entity' };
-    await update(() => http.expectOne(url).flush('Key: wrong.\nTry again.', error));
-    const problems = [...element.querySelectorAll('[role=alert] div')];
-    expect(problems.map((problem) => problem.textContent)).toEqual(['Key: wrong.', 'Try again.']);
+    const error = { status: 400, statusText: 'Bad Request' };
+    const severity = 'error';
+    const errors = [
+      { code: 'test.key', severity, message: 'The key is wrong.', field: 'key' },
+      { code: 'test.again', severity, message: 'Try again.' },
+    ];
+    await update(() => http.expectOne(url).flush({ errors }, error));
+    const alerts = () => [...element.querySelectorAll('[role=alert]')];
+    const problems = () => alerts().map((alert) => alert.textContent.trim());
+    expect(problems()).toEqual(['The key is wrong.', 'Try again.']);
+    expect(field('key').getAttribute('aria-describedby')).toContain(alerts()[0].id);
+    expect(field('key').getAttribute('aria-invalid')).toBe('true');
+    expect(field('size').getAttribute('aria-invalid')).toBeNull();
     expect(field<HTMLSelectElement>('size').value).toBe('b');
 
     await update(() => save().click());
     const conflict = { status: 409, statusText: 'Conflict' };
-    await update(() => http.expectOne(url).flush('', conflict));
-    expect(element.querySelector('[role=alert]')!.textContent).toContain('because others changed');
+    const changed = [{ code: 'test.changed', severity, message: 'Others changed it.' }];
+    await update(() => http.expectOne(url).flush({ errors: changed }, conflict));
+    expect(problems()).toEqual(['Others changed it.']);
     expect(field<HTMLSelectElement>('size').value).toBe('b');
     expect(save().disabled).toBe(false);
+  });
+
+  it('shows warnings about what was saved', async () => {
+    const { element, enter, field, save, update } = await openSettings();
+    await enter('key', 'k', 'input');
+    await update(() => save().click());
+    const errors = [
+      { code: 'test.short', severity: 'warning', message: 'The key is short.', field: 'key' },
+    ];
+    const stored = { values: { enabled: true, size: 'a' }, secrets: { key: true }, errors };
+    await update(() => http.expectOne(url).flush(stored));
+    expect(element.querySelector('[role=status]')!.textContent).toBe('Saved');
+    expect(element.querySelector('.problem.warning')!.textContent).toContain('The key is short.');
+    expect(field('key').getAttribute('aria-invalid')).toBeNull();
   });
 
   it('shows what was saved if this was only a part', async () => {
@@ -116,11 +140,12 @@ describe('SettingsPanel', () => {
     await update(() => field('enabled').click());
     await update(() => save().click());
     const partly = { status: 504, statusText: 'Gateway Timeout' };
-    await update(() => http.expectOne(url).flush('', partly));
+    const errors = [{ code: 'test.partly', severity: 'error', message: 'Only a part.' }];
+    await update(() => http.expectOne(url).flush({ errors }, partly));
     const stored = { values: { enabled: false, size: 'a' }, secrets: { key: true } };
     await update(() => http.expectOne({ method: 'GET', url }).flush(stored));
     expect(fixture.componentInstance.enabled()).toBe(false);
-    expect(element.querySelector('[role=alert]')!.textContent).toContain('A part of them');
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('Only a part.');
     // Can be tried again with all changes.
     expect(save().disabled).toBe(false);
     await update(() => save().click());

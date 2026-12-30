@@ -4,7 +4,10 @@ use std::collections::HashSet;
 
 use blcks_authentication::parse_address;
 use blcks_module::{EnabledSetting, ModuleSettings};
+use blcks_problem::Text;
 use blcks_settings::{Setting, SettingName, SettingType, Settings};
+
+use crate::texts;
 
 pub(crate) static ENABLED: EnabledSetting = EnabledSetting::new(
     "Use the login by email",
@@ -42,16 +45,14 @@ const fn text(max_length: usize) -> SettingType {
 }
 
 /// The addresses of the administrators, or what is wrong. The error never contains a value.
-pub(crate) fn administrators(settings: &Settings) -> Result<HashSet<String>, String> {
+pub(crate) fn administrators(settings: &Settings) -> Result<HashSet<String>, &'static Text> {
     let addresses = settings.text(&ADDRESSES);
     let addresses = addresses.split(',').map(str::trim);
     let addresses = addresses.filter(|address| !address.is_empty());
     let addresses: Option<HashSet<_>> = addresses.map(parse_address).collect();
-    let invalid = |problem| format!("{}: {problem}.", ADDRESSES.label());
-    let addresses = addresses
-        .ok_or_else(|| invalid("it has to be email addresses with commas between them"))?;
+    let addresses = addresses.ok_or(&texts::INVALID_ADDRESSES)?;
     if addresses.is_empty() {
-        return Err(invalid("at least one is needed"));
+        return Err(&texts::NO_ADDRESSES);
     }
     Ok(addresses)
 }

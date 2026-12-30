@@ -140,12 +140,18 @@ pub enum GroceryError {
     /// The name is already used.
     #[error("the name is already used")]
     Exists(&'static Text),
+    /// There are already as many as possible.
+    #[error("there are too many")]
+    Full(&'static Text),
     /// Only the owner can do this (LIST-2).
     #[error("only the owner can do this")]
     NotOwner,
     /// The values name something else that the user does not see.
     #[error("the values name something that does not exist")]
     Unknown(&'static Text),
+    /// It is no photo.
+    #[error("this type of file is not supported")]
+    UnsupportedType,
     #[error("the photo is too large")]
     TooLarge,
     /// The disk is almost full.
@@ -388,7 +394,15 @@ impl GroceryModule {
     pub async fn add_item(&self, user: &str, item: NewItem) -> Result<Item, GroceryError> {
         self.check_space()?;
         let (list, values) = item.values();
-        let (user, values, now) = (user.to_string(), values.check()?, (self.clock)());
+        let (user, now) = (user.to_string(), (self.clock)());
+        let category = values.category_id;
+        let values = match values.check() {
+            Ok(values) => values,
+            Err(error) => {
+                let check = move |c: &Connection| store::check_place(c, &user, list, category);
+                return Err(self.with_unknown(error, check).await);
+            }
+        };
         self.write_item(move |t| store::insert_item(t, &user, list, &values, now))
             .await
     }
@@ -399,9 +413,37 @@ impl GroceryModule {
         id: i64,
         values: ItemValues,
     ) -> Result<Item, GroceryError> {
-        let (user, values, now) = (user.to_string(), values.check()?, (self.clock)());
+        let (user, now) = (user.to_string(), (self.clock)());
+        let category = values.category_id;
+        let values = match values.check() {
+            Ok(values) => values,
+            Err(error) => {
+                let check = move |c: &Connection| {
+                    let list = store::item(c, &user, id)?.list_id;
+                    store::check_category(c, list, category)
+                };
+                return Err(self.with_unknown(error, check).await);
+            }
+        };
         self.write_item(move |t| store::update_item(t, &user, id, &values, now))
             .await
+    }
+
+    /// Adds what the values name that does not exist to what is wrong with them (API-5).
+    async fn with_unknown(
+        &self,
+        error: GroceryError,
+        check: impl FnOnce(&Connection) -> Result<(), BoxError> + Send + 'static,
+    ) -> GroceryError {
+        let GroceryError::Invalid(mut texts) = error else {
+            return error;
+        };
+        match self.read(check).await {
+            Ok(()) => {}
+            Err(GroceryError::Unknown(text)) => texts.push(text),
+            Err(error) => return error,
+        }
+        GroceryError::Invalid(texts)
     }
 
     /// `None` removes the category of the item.

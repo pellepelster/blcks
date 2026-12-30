@@ -31,7 +31,7 @@ def test_users_are_the_same_on_all_nodes(cluster: Cluster) -> None:
     assert add(nodes[1], "zoe@example.org")[0] == 201
     # Also if this node does not know the user yet.
     assert add(nodes[2], "ada@example.org")[0] == 409
-    assert add(nodes[2], "ada")[0] == 422
+    assert add(nodes[2], "ada")[0] == 400
 
     def check(*expected: str) -> None:
         for node in nodes:

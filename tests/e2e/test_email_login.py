@@ -8,7 +8,7 @@ import urllib.request
 from playwright.sync_api import Browser, Page, expect
 
 from cluster import ADMIN_TOKEN, eventually, run
-from openapi import OPENAPI, assert_described
+from openapi import OPENAPI, assert_described, error_codes, error_fields
 from web_app import ADMIN, MAIL_PASSWORD, Setup, expect_logged_in
 
 
@@ -224,7 +224,7 @@ def test_module_8_the_login_needs_the_mail_server(setup: Setup, browser: Browser
 
     # Another server does not get the password.
     status, answer = setup.change_settings("mail", {"host": "127.0.0.1"})
-    assert status == 422 and answer.startswith("Password: "), answer
+    assert (status, error_fields(answer)) == (400, ["password"]), answer
     status, answer = setup.change_settings("mail", {"host": "127.0.0.1", "enabled": False})
     assert status == 200 and json.loads(answer)["secrets"] == {"password": False}, answer
 
@@ -245,7 +245,7 @@ def test_module_8_the_login_needs_the_mail_server(setup: Setup, browser: Browser
     assert setup.change_settings("login/email", {"enabled": False})[0] == 200
     eventually(lambda: expect_off(setup))
     status, answer = setup.change_settings("login/email", {"enabled": True})
-    assert (status, answer) == (422, "The mail server is turned off.")
+    assert (status, error_codes(answer)) == (409, ["email.mail_server_off"]), answer
 
 
 def expect_off(setup: Setup) -> None:

@@ -75,18 +75,28 @@ async fn an_address_is_only_once_in_the_list() {
     assert_eq!(all, [ADA, "b@example.org", "c@example.org"]);
 }
 
+fn fields(error: AddError) -> Vec<String> {
+    let AddError::Invalid(problems) = error else {
+        panic!("the values were valid: {error}");
+    };
+    let fields = problems.iter().map(|problem| problem.field().unwrap());
+    fields.map(str::to_string).collect()
+}
+
 #[tokio::test]
-async fn rejects_wrong_input() {
+async fn api_5_tells_everything_that_is_wrong_with_a_user() {
     let directory = TempDir::new().unwrap();
     let (users, _) = start(&directory).await;
     for address in ["", "ada", "ada@", "a@b@c", "Ada <ada@example.org>"] {
         let error = users.add(address, "").await.unwrap_err();
-        assert!(matches!(error, AddError::InvalidAddress), "{address}");
+        assert_eq!(fields(error), ["email"], "{address}");
     }
     for name in ["a\nb".to_string(), "ä".repeat(65)] {
         let error = users.add(ADA, &name).await.unwrap_err();
-        assert!(matches!(error, AddError::InvalidName), "{name}");
+        assert_eq!(fields(error), ["name"], "{name}");
     }
+    let error = users.add("ada", "a\nb").await.unwrap_err();
+    assert_eq!(fields(error), ["email", "name"]);
     assert_eq!(users.list().await.unwrap(), []);
     assert!(users.add(ADA, &"ä".repeat(64)).await.is_ok());
 }

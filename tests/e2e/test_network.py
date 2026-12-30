@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from cluster import ADMIN_TOKEN, OTHER_SECRET, SECRET, Cluster, Container, Node, eventually
-from openapi import assert_described
+from openapi import assert_described, error_codes
 
 
 def write_eventually(node: Node, key: str, value: str) -> None:
@@ -62,7 +62,8 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
 
     for path in ("/v1/cluster/admin/status", "/v1/cluster/admin/kv/key", "/v1/admin/health", "/v1/cluster/admin/health"):
         for header in ([], bearer("wrong"), bearer(SECRET)):
-            assert fetch(node, path, *header) == ("401", "")
+            status, content = fetch(node, path, *header)
+            assert (status, error_codes(content)) == ("401", ["api.unauthorized"])
     status, content = fetch(node, "/v1/admin/health", *bearer(ADMIN_TOKEN))
     assert status == "200"
     health = json.loads(content)
@@ -90,7 +91,8 @@ def test_login_with_the_admin_token(cluster: Cluster) -> None:
 
     status, content = fetch(node, f"{path}/begin", "--request", "POST")
     assert (status, json.loads(content)["fields"][0]["name"]) == ("200", "token")
-    assert log_in(SECRET) == ("401", "")
+    status, content = log_in(SECRET)
+    assert (status, error_codes(content)) == ("401", ["api.login_rejected"])
     status, content = log_in(ADMIN_TOKEN)
     assert (status, json.loads(content)["token"]) == ("200", ADMIN_TOKEN)
 

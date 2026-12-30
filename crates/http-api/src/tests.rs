@@ -25,6 +25,7 @@ use blcks_module::{
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::testing;
 use blcks_module_users::UsersModule;
+use blcks_problem::{Problem, Text};
 use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{Schema, SchemaGenerator};
 use serde_json::{Value, json};
@@ -38,6 +39,22 @@ use crate::gate::Endpoint;
 
 mod app_codes;
 mod grocery;
+
+/// The status and the codes, with their fields.
+fn codes(status: StatusCode, content: &Value) -> (u16, Vec<(String, Option<String>)>) {
+    let text = |value: &Value| value.as_str().map(str::to_string);
+    let errors = content["errors"].as_array().expect("it has no errors");
+    let codes = errors.iter().map(|error| {
+        assert!(!error["message"].as_str().unwrap().is_empty());
+        assert!(error["severity"] == "error" || error["severity"] == "warning");
+        (text(&error["code"]).unwrap(), text(&error["field"]))
+    });
+    (status.as_u16(), codes.collect())
+}
+
+fn one(status: u16, code: &str, field: Option<&str>) -> (u16, Vec<(String, Option<String>)>) {
+    (status, vec![(code.to_string(), field.map(str::to_string))])
+}
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
@@ -78,6 +95,10 @@ static SETTINGS: ModuleSettings = ModuleSettings {
     description: "A test.",
     settings: &[&KEY],
 };
+
+static NEEDED: Text = Text::new("test.needed", "The key is needed.", "").of_field("key");
+static AGAIN: Text = Text::new("test.again", "Try again.", "");
+static SHORT: Text = Text::new("test.short", "The key is short.", "").of_field("key");
 
 static AI: Setting = Setting::new(
     "ai",
@@ -208,11 +229,16 @@ impl Module for TestModule {
         self.source
     }
 
-    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<String> {
+    async fn check_settings(&self, old: &Settings, new: &Settings) -> Vec<Problem> {
         if ON.is_on(new) && !ON.is_on(old) && new.text(&KEY).is_empty() {
-            return vec!["Key: it is needed.".to_string(), "Try again.".to_string()];
+            return vec![Problem::from(&NEEDED), (&AGAIN).into()];
         }
-        Vec::new()
+        // Only an example of a warning, nothing is wrong with it.
+        let is_short = new.text(&KEY) == "short";
+        is_short
+            .then(|| Problem::warning(&SHORT))
+            .into_iter()
+            .collect()
     }
 }
 
@@ -419,6 +445,88 @@ async fn everything_below_v1_needs_a_token() {
         assert_eq!(
             status(Method::POST, "/v1/cluster/admin/status").await,
             StatusCode::METHOD_NOT_ALLOWED
+        );
+    }
+}
+
+/// Also for errors that do not come from an endpoint, and in the language of the request.
+#[tokio::test]
+async fn api_1_api_4_all_errors_have_the_same_form() {
+    let directory = TempDir::new().unwrap();
+    let api = api(&directory, true).await;
+    let endpoints: Vec<_> = (api.endpoints.protected.iter())
+        .map(|endpoint| (endpoint.method.clone(), example(&endpoint.path)))
+        .collect();
+    let router = router(api);
+    let send =
+        async |method: &Method, path: &str, token: &str, content_type: &str, body: &'static str| {
+            let request = Request::builder()
+                .method(method)
+                .uri(format!("/v1{path}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::ACCEPT_LANGUAGE, "de")
+                .header(header::CONTENT_TYPE, content_type)
+                .body(Body::from(body));
+            let response = router.clone().oneshot(request.unwrap()).await.unwrap();
+            let headers = response.headers().clone();
+            let (status, content) = (response.status(), content(response).await);
+            assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+            let message = content["errors"][0]["message"].to_string();
+            (codes(status, &content), message)
+        };
+    let json = "application/json";
+    for (method, path) in &endpoints {
+        let (found, message) = send(method, path, "wrong", json, "").await;
+        assert_eq!(found, one(401, "api.unauthorized", None), "{method} {path}");
+        assert!(message.contains("nicht angemeldet"), "{message}");
+        let (found, _) = send(method, path, "unavailable", json, "").await;
+        assert_eq!(found, one(503, "api.unavailable", None), "{method} {path}");
+        if path.contains("/admin") {
+            let (found, _) = send(method, path, "user", json, "").await;
+            assert_eq!(found, one(403, "api.forbidden", None), "{method} {path}");
+        }
+    }
+    const USERS: &str = "/users/admin/accounts";
+    let (get, post) = (Method::GET, Method::POST);
+    for (method, path, content_type, body, status, code) in [
+        (&get, "", json, "", 404, "not_found"),
+        (&get, "/", json, "", 404, "not_found"),
+        (&get, "/unknown", json, "", 404, "not_found"),
+        (
+            &get,
+            "/cluster/admin/kv/unknown",
+            json,
+            "",
+            404,
+            "not_found",
+        ),
+        (
+            &post,
+            "/cluster/admin/status",
+            json,
+            "",
+            405,
+            "method_not_allowed",
+        ),
+        (&post, USERS, json, "{", 400, "malformed_request"),
+        (&post, USERS, json, "{}", 400, "malformed_request"),
+        (&post, USERS, "text/plain", "{}", 415, "unsupported_type"),
+        (&post, "/session/app", json, "", 403, "no_app_session"),
+        (&post, "/logins/app", json, "[]", 400, "malformed_request"),
+        (
+            &get,
+            "/cluster/admin/kv/%FF",
+            json,
+            "",
+            400,
+            "malformed_request",
+        ),
+    ] {
+        let (found, _) = send(method, path, TOKEN, content_type, body).await;
+        assert_eq!(
+            found,
+            one(status, &format!("api.{code}"), None),
+            "{method} {path} {body}"
         );
     }
 }
@@ -632,7 +740,8 @@ async fn failed_logins_get_no_token() {
         if response.status() != StatusCode::UNAUTHORIZED {
             break response;
         }
-        assert_eq!(to_bytes(response.into_body(), 1).await.unwrap(), "");
+        let found = codes(response.status(), &content(response).await);
+        assert_eq!(found, one(401, "api.login_rejected", None));
     };
     assert_eq!(limited.status(), StatusCode::TOO_MANY_REQUESTS);
     let seconds: u64 = limited.headers()[header::RETRY_AFTER]
@@ -862,7 +971,10 @@ async fn openapi_describes_the_health_of_each_module() {
         for status in ["200", "503"] {
             let response = &openapi["paths"][path]["get"]["responses"][status];
             let schema = &response["content"]["application/json"]["schema"];
-            assert_eq!(*schema, reference, "{path} {status}");
+            let errors = json!({ "$ref": "#/components/schemas/ApiErrorResponse" });
+            let either = json!({ "anyOf": [reference, errors] });
+            let expected = if status == "503" { &either } else { &reference };
+            assert_eq!(schema, expected, "{path} {status}");
         }
         assert_eq!(schemas[&name]["properties"]["details"]["anyOf"][0], details);
     }
@@ -949,12 +1061,23 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
     );
 
     // Nothing is changed if something is wrong.
-    let invalid = |text: &str| (StatusCode::UNPROCESSABLE_ENTITY, text.to_string());
-    let expected = "On: it has to be true or false.\nKey: it can have at most 10 characters.";
+    let invalid = async |values: Value| {
+        let (status, text) = change(values).await;
+        assert!(!text.contains("k-2"), "{text}");
+        codes(status, &serde_json::from_str(&text).unwrap())
+    };
+    let expected = [
+        ("api.setting_not_a_switch", "enabled"),
+        ("api.setting_too_long", "key"),
+    ];
+    let expected = expected.map(|(code, field)| (code.to_string(), Some(field.to_string())));
     let wrong = json!({ "enabled": "k-2", "key": "k-234567890" });
-    assert_eq!(change(wrong).await, invalid(expected));
+    assert_eq!(invalid(wrong).await, (400, expected.to_vec()));
     let wrong = json!({ "enabled": false, "key": 1 });
-    assert_eq!(change(wrong).await, invalid("Key: it has to be a text."));
+    let expected = one(400, "api.setting_not_a_text", Some("key"));
+    assert_eq!(invalid(wrong).await, expected);
+    let expected = one(400, "api.unknown_setting", Some("other"));
+    assert_eq!(invalid(json!({ "other": 1 })).await, expected);
     assert_eq!(
         request(Method::GET, PATH, Value::Null).await,
         values(true, true)
@@ -964,10 +1087,27 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
         change(json!({ "enabled": false, "key": "" })).await,
         values(false, false)
     );
-    let expected = "Key: it is needed.\nTry again.";
-    assert_eq!(change(json!({ "enabled": true })).await, invalid(expected));
+    let expected = [("test.needed", Some("key")), ("test.again", None)];
+    let expected = expected.map(|(code, field)| (code.to_string(), field.map(str::to_string)));
+    let found = invalid(json!({ "enabled": true })).await;
+    assert_eq!(found, (400, expected.to_vec()));
+    // API-5: all other problems too, but not again for the same setting.
+    let found = invalid(json!({ "enabled": true, "key": 1 })).await;
+    let codes: Vec<_> = found.1.iter().map(|(code, _)| code.as_str()).collect();
+    assert_eq!(codes, ["api.setting_not_a_text", "test.again"]);
+    // API-6: a warning does not reject the change.
+    let (status, text) = change(json!({ "key": "short" })).await;
+    let changed: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        (status, &changed["secrets"]["key"]),
+        (StatusCode::OK, &json!(true))
+    );
+    let warning = json!([{
+        "code": "test.short", "severity": "warning", "message": "The key is short.", "field": "key",
+    }]);
+    assert_eq!(changed["errors"], warning);
     let unknown = request(Method::PUT, PATH, json!({ "values": {}, "other": 1 })).await;
-    assert_eq!(unknown.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(unknown.0, StatusCode::BAD_REQUEST);
 
     for path in [
         "modules%2Fother%2Fdefault",
@@ -978,7 +1118,7 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
         for method in [Method::GET, Method::PUT, Method::DELETE] {
             let (status, content) = request(method.clone(), &path, Value::Null).await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{method} {path}");
-            assert!(content.contains("belongs to the settings"), "{content}");
+            assert!(content.contains("cluster.reserved_key"), "{content}");
         }
     }
 }
@@ -1017,9 +1157,11 @@ async fn settings_2_each_user_has_own_settings() {
     const BEN: &str = "user-ben";
 
     // MODULE-8: nothing about a module that is off.
-    let off = (StatusCode::CONFLICT, json!("default is turned off"));
-    assert_eq!(get(ANNA, PATH).await, off);
-    assert_eq!(change(ANNA, json!({ "ai": true })).await, off);
+    let off = one(409, "api.module_off", None);
+    let (status, content) = get(ANNA, PATH).await;
+    assert_eq!(codes(status, &content), off);
+    let (status, content) = change(ANNA, json!({ "ai": true })).await;
+    assert_eq!(codes(status, &content), off);
     assert_eq!(get(ANNA, "/v1/settings").await, (StatusCode::OK, json!([])));
     let mut attempts = 0;
     let on = json!({ "enabled": true, "key": "k" });
@@ -1064,17 +1206,17 @@ async fn settings_2_each_user_has_own_settings() {
     assert_eq!(change(BEN, json!({})).await, values(false));
 
     let (status, problem) = change(ANNA, json!({ "ai": 1 })).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(problem, "AI: it has to be true or false.");
+    let expected = one(400, "api.setting_not_a_switch", Some("ai"));
+    assert_eq!(codes(status, &problem), expected);
     // An admin setting can not be changed as if it was an own one.
     for name in ["key", "enabled"] {
         let (status, _) = change(ANNA, json!({ name: true })).await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{name}");
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{name}");
     }
     // Several people can have the admin token.
     let (status, problem) = change(TOKEN, json!({ "ai": true })).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert!(problem.as_str().unwrap().contains("Several people"));
+    let expected = one(403, "api.shared_token", None);
+    assert_eq!(codes(status, &problem), expected);
     assert_eq!(get(TOKEN, PATH).await, values(false));
     assert_eq!(get(ANNA, PATH).await, values(true));
 }
@@ -1136,7 +1278,7 @@ async fn security_1_an_app_logs_in_once_with_the_code_of_a_user() {
     let response = log_in(login).await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     let response = log_in(json!({})).await;
-    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -1258,7 +1400,8 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let openapi = serde_json::to_value(openapi).unwrap();
     let conflict = |path: &str| openapi["paths"][path]["get"]["responses"]["409"].clone();
     let content = &conflict("/v1/other/second/a")["content"];
-    assert_eq!(content["text/plain"]["schema"], json!({ "type": "string" }));
+    let schema = &content["application/json"]["schema"];
+    assert_eq!(schema["$ref"], "#/components/schemas/ApiErrorResponse");
     assert!(conflict("/v1/other/second/admin/settings").is_null());
     let health = &openapi["components"]["schemas"]["ModuleHealth.other.second"]["properties"];
     assert_eq!(health["enabled"]["type"], json!(["boolean", "null"]));
@@ -1282,13 +1425,18 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
     };
-    let off = (StatusCode::CONFLICT, "second is turned off".to_string());
     let works = (StatusCode::OK, "works".to_string());
     for on in [false, true, false] {
         turn(on).await;
-        let expected = if on { &works } else { &off };
-        assert_eq!(get("a").await, *expected);
-        assert_eq!(get("b/c").await, *expected);
+        for path in ["a", "b/c"] {
+            let found = get(path).await;
+            if on {
+                assert_eq!(found, works);
+            } else {
+                let content = serde_json::from_str(&found.1).unwrap();
+                assert_eq!(codes(found.0, &content), one(409, "api.module_off", None));
+            }
+        }
         assert_eq!(get("admin/settings").await.0, StatusCode::OK);
         let (status, health) = get("admin/health").await;
         assert_eq!(status, StatusCode::OK);
@@ -1359,12 +1507,8 @@ async fn module_4_users_can_be_managed_and_are_not_shown_elsewhere() {
 
     for (email, name, expected) in [
         ("ada@example.org", "", StatusCode::CONFLICT),
-        ("private", "", StatusCode::UNPROCESSABLE_ENTITY),
-        (
-            "b@example.org",
-            "private\n2",
-            StatusCode::UNPROCESSABLE_ENTITY,
-        ),
+        ("private", "", StatusCode::BAD_REQUEST),
+        ("b@example.org", "private\n2", StatusCode::BAD_REQUEST),
     ] {
         let (status, content) = add(email, name).await;
         assert_eq!(status, expected, "{content}");
@@ -1379,7 +1523,7 @@ async fn module_4_users_can_be_managed_and_are_not_shown_elsewhere() {
         json!({ "email": "b@example.org", "x": 1 }),
     )
     .await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let id = user["id"].as_str().unwrap();
     let key = format!("/v1/cluster/admin/kv/modules%2Fusers%2Fdefault%2Faccounts%2F{id}");

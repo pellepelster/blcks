@@ -7,6 +7,12 @@
   },
   "newProjectRoot": "projects",
   "projects": {
+    "errors": {
+      "projectType": "library",
+      "root": "projects/errors",
+      "sourceRoot": "projects/errors/src",
+      "prefix": "blcks"
+    },
     "settings": {
       "projectType": "library",
       "root": "projects/settings",

@@ -18,7 +18,7 @@ use crate::images::tests::{has_secret, image, with_camera_data};
 use crate::texts::{
     AI_OFF_FOR_USER, CATEGORY_EXISTS, INVALID_CATEGORY_ORDER, LIST_EXISTS, NO_ROOM,
     NO_ROOM_ON_LISTS, NOT_A_PHOTO, OWNER_EXISTS, OWNER_HAS_LIST, TOO_MANY_CATEGORIES,
-    TOO_MANY_ITEMS, TOO_MANY_LISTS, UNKNOWN_CATEGORY, UNKNOWN_LIST, UNKNOWN_USER, UNSUPPORTED_TYPE,
+    TOO_MANY_ITEMS, TOO_MANY_LISTS, UNKNOWN_CATEGORY, UNKNOWN_LIST, UNKNOWN_USER,
 };
 
 const ANNA: &str = "anna@example.org";
@@ -48,7 +48,7 @@ impl UserSettingsSource for WithAi {
         }
         let is_on = [ANNA, BEN].contains(&account);
         let on = json!({ "ai": is_on });
-        Ok(Settings::default().with(&accept(&[&AI], on.as_object().unwrap()).unwrap()))
+        Ok(Settings::default().with(&accept(&[&AI], on.as_object().unwrap()).0))
     }
 }
 
@@ -292,6 +292,13 @@ fn exists<T>(result: Result<T, GroceryError>) -> &'static Text {
     match result {
         Err(GroceryError::Exists(text)) => text,
         _ => panic!("the name was not taken"),
+    }
+}
+
+fn full<T>(result: Result<T, GroceryError>) -> &'static Text {
+    match result {
+        Err(GroceryError::Full(text)) => text,
+        _ => panic!("there was enough space"),
     }
 }
 
@@ -830,7 +837,7 @@ async fn a_user_has_a_limited_number_of_lists() {
         let values = list_values("Last", false);
         test.module.add_list(ANNA, values, Language::English)
     };
-    assert_eq!(invalid(add().await), [&TOO_MANY_LISTS]);
+    assert_eq!(full(add().await), &TOO_MANY_LISTS);
     test.add_list(BEN, "Food", false).await;
     test.module.delete_list(ANNA, lists[0]).await.unwrap();
     add().await.unwrap();
@@ -846,11 +853,11 @@ async fn a_list_has_a_limited_number_of_items_to_buy() {
         items.push(test.add(ANNA, list, &number.to_string()).await);
     }
     let add = || test.module.add_item(ANNA, new_item(list, "Last"));
-    assert_eq!(invalid(add().await), [&TOO_MANY_ITEMS]);
+    assert_eq!(full(add().await), &TOO_MANY_ITEMS);
     test.add(ANNA, other, "Last").await;
     test.buy(ANNA, items[0]).await;
     add().await.unwrap();
-    assert_eq!(invalid(add().await), [&TOO_MANY_ITEMS]);
+    assert_eq!(full(add().await), &TOO_MANY_ITEMS);
     test.module.delete_item(ANNA, items[1]).await.unwrap();
     add().await.unwrap();
 }
@@ -866,7 +873,7 @@ async fn a_list_has_a_limited_number_of_categories() {
         test.module
             .add_category(ANNA, list, category_values("Last", None))
     };
-    assert_eq!(invalid(add().await), [&TOO_MANY_CATEGORIES]);
+    assert_eq!(full(add().await), &TOO_MANY_CATEGORIES);
     let first = test.category(list, "Bakery").await;
     test.module
         .delete_category(ANNA, list, first)
@@ -1170,7 +1177,7 @@ async fn grocery_4_a_photo_is_checked_and_belongs_to_its_user() {
     let error = module.add_photo(ANNA, large.as_slice()).await.unwrap_err();
     assert!(matches!(error, GroceryError::TooLarge));
     let error = module.add_photo(ANNA, &b"text"[..]).await.unwrap_err();
-    assert!(matches!(error, GroceryError::Invalid(errors) if errors == [&UNSUPPORTED_TYPE]));
+    assert!(matches!(error, GroceryError::UnsupportedType));
     // Nothing is left of those that were rejected.
     assert_eq!(test.objects().await, 2 + 4);
 }
@@ -1646,8 +1653,8 @@ async fn grocery_7_the_ai_only_proposes_items() {
     // Also if the user sees it on a list, somebody else pays with their limit.
     assert!(is_not_found(module.discover(BEN, Some(BEN), photo).await));
     for (error, code) in [
-        (OpenRouterError::Off, "backend.files.ai_off"),
-        (OpenRouterError::NoKey, "backend.files.no_api_key"),
+        (OpenRouterError::Off, "grocery.ai_off"),
+        (OpenRouterError::NoKey, "grocery.no_api_key"),
     ] {
         *ai.error.lock().unwrap() = Some(error);
         assert!(!module.has_ai().await);

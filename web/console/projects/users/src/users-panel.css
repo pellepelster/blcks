@@ -1,13 +1,24 @@
 .fields {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: start;
   gap: 1rem;
 }
 
 .fields > div {
   flex: 1 1 14rem;
   max-width: 24rem;
+}
+
+/* Next to the inputs, also if there is a problem below them. */
+.add {
+  margin-top: 2rem;
+}
+
+.problem {
+  margin-top: 0.25rem;
+  color: var(--bs-danger-text-emphasis);
+  font-size: 0.85rem;
 }
 
 .actions {

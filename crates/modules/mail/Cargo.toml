@@ -8,6 +8,7 @@ async-trait.workspace = true
 blcks-base.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
+blcks-problem.workspace = true
 blcks-settings.workspace = true
 lettre = { workspace = true, features = ["builder", "ring", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
 schemars.workspace = true

@@ -15,8 +15,10 @@ use serde::Serialize;
 use super::login::{NewToken, not_stored};
 use crate::ApiState;
 use crate::app_codes::CODE_DURATION;
+use crate::failure::Failure;
 use crate::gate::token_of;
-use crate::openapi::{empty, text};
+use crate::openapi::{empty, error};
+use crate::texts;
 
 #[derive(Serialize, JsonSchema)]
 pub(super) struct Session {
@@ -43,7 +45,9 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
         })
 }
 
-const NO_APP_SESSION: &str = "This token can not start the session of an app.";
+fn no_app_session() -> Response {
+    Failure::new(StatusCode::FORBIDDEN, &texts::NO_APP_SESSION).into_response()
+}
 
 /// The session of an app does not expire (SECURITY-1).
 pub(super) async fn start_app(State(api): State<Arc<ApiState>>, headers: HeaderMap) -> Response {
@@ -51,8 +55,8 @@ pub(super) async fn start_app(State(api): State<Arc<ApiState>>, headers: HeaderM
     match api.authenticator.start_app_session(token).await {
         Ok(token) => not_stored(NewToken::of(&token)),
         // The token itself was already accepted.
-        Err(LoginError::Rejected) => (StatusCode::FORBIDDEN, NO_APP_SESSION).into_response(),
-        Err(LoginError::Unavailable) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(LoginError::Rejected) => no_app_session(),
+        Err(LoginError::Unavailable) => Failure::unavailable().into_response(),
     }
 }
 
@@ -64,7 +68,7 @@ pub(super) fn describe_start_app(operation: TransformOperation<'_>) -> Transform
             response
                 .description("Its token only has the rights of a user, also for an administrator.")
         });
-    text::<403>(
+    error::<403>(
         operation,
         "The token belongs to an app itself, or is one without a session, e.g. the admin token.",
     )
@@ -93,9 +97,9 @@ pub(super) async fn create_app_code(
     match api.authenticator.start_app_session(token).await {
         Ok(_) => {}
         Err(LoginError::Rejected) => {
-            return (StatusCode::FORBIDDEN, NO_APP_SESSION).into_response();
+            return no_app_session();
         }
-        Err(LoginError::Unavailable) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(LoginError::Unavailable) => return Failure::unavailable().into_response(),
     }
     match api.app_codes.create(&principal.id, token, now()).await {
         Ok(code) => {
@@ -107,7 +111,7 @@ pub(super) async fn create_app_code(
         }
         Err(error) => {
             eprintln!("could not store the code for an app: {error}");
-            StatusCode::SERVICE_UNAVAILABLE.into_response()
+            Failure::unavailable().into_response()
         }
     }
 }
@@ -120,7 +124,7 @@ pub(super) fn describe_create_app_code(
         .response_with::<200, Json<NewAppCode<'_>>, _>(|response| {
             response.description("The last code of this user does not work anymore.")
         });
-    text::<403>(
+    error::<403>(
         operation,
         "The token belongs to an app itself, or is one without a session, e.g. the admin token.",
     )
@@ -135,13 +139,13 @@ pub(super) struct AppCodeStatus {
 pub(super) async fn app_code_status(
     State(api): State<Arc<ApiState>>,
     Extension(principal): Extension<Principal>,
-) -> Result<Json<AppCodeStatus>, StatusCode> {
+) -> Result<Json<AppCodeStatus>, Failure> {
     let used = api.app_codes.is_used(&principal.id, now()).await;
     let used = used.map_err(|error| {
         eprintln!("could not read the code for an app: {error}");
-        StatusCode::SERVICE_UNAVAILABLE
+        Failure::unavailable()
     })?;
-    let used = used.ok_or(StatusCode::NOT_FOUND)?;
+    let used = used.ok_or_else(Failure::not_found)?;
     Ok(Json(AppCodeStatus { used }))
 }
 
@@ -153,17 +157,20 @@ pub(super) fn describe_app_code_status(
         .response_with::<200, Json<AppCodeStatus>, _>(|response| {
             response.description("Only until the code would expire.")
         });
-    empty::<404>(operation, "This user has no code, or it has expired.")
+    error::<404>(operation, "This user has no code, or it has expired.")
 }
 
-pub(super) async fn end(State(api): State<Arc<ApiState>>, headers: HeaderMap) -> StatusCode {
+pub(super) async fn end(
+    State(api): State<Arc<ApiState>>,
+    headers: HeaderMap,
+) -> Result<StatusCode, Failure> {
     if let Some(token) = token_of(&headers) {
         let ended = api.authenticator.end_session(token).await;
         if ended.is_err() {
-            return StatusCode::SERVICE_UNAVAILABLE;
+            return Err(Failure::unavailable());
         }
     }
-    StatusCode::NO_CONTENT
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(super) fn describe_end(operation: TransformOperation<'_>) -> TransformOperation<'_> {

@@ -9,7 +9,7 @@ use aide::transform::TransformOperation;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::handler::Handler;
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::MethodRouter;
@@ -18,7 +18,9 @@ use blcks_module::{Module, is_enabled};
 
 use crate::ApiState;
 use crate::endpoints::Endpoints;
+use crate::failure::Failure;
 use crate::openapi::protected;
+use crate::texts;
 
 /// Everybody can send answers to a login, so they are smaller than what is usually allowed.
 const MAX_LOGIN_SIZE: usize = 16 * 1024;
@@ -162,7 +164,7 @@ async fn authenticate(
     let principal = match authenticator.authenticate(token).await {
         Ok(principal) => principal,
         Err(LoginError::Rejected) => return unauthorized(),
-        Err(LoginError::Unavailable) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(LoginError::Unavailable) => return Failure::unavailable().into_response(),
     };
     request.extensions_mut().insert(principal);
     next.run(request).await
@@ -179,12 +181,9 @@ async fn authorize(State(permission): State<Permission>, request: Request, next:
 
 async fn check_on(State(module): State<Arc<dyn Module>>, request: Request, next: Next) -> Response {
     match is_enabled(&*module).await {
-        Ok(Some(false)) => {
-            let reason = format!("{} is turned off", module.name());
-            (StatusCode::CONFLICT, reason).into_response()
-        }
+        Ok(Some(false)) => Failure::new(StatusCode::CONFLICT, &texts::MODULE_OFF).into_response(),
         Ok(_) => next.run(request).await,
-        Err(error) => crate::endpoints::unexpected(error).into_response(),
+        Err(error) => Failure::unexpected(error).into_response(),
     }
 }
 
@@ -196,8 +195,6 @@ pub(crate) fn token_of(headers: &HeaderMap) -> Option<&[u8]> {
     scheme.eq_ignore_ascii_case(SCHEME).then_some(token)
 }
 
-pub(crate) fn unauthorized() -> Response {
-    let scheme = HeaderValue::from_static("Bearer");
-    let headers = [(header::WWW_AUTHENTICATE, scheme)];
-    (StatusCode::UNAUTHORIZED, headers).into_response()
+fn unauthorized() -> Response {
+    Failure::new(StatusCode::UNAUTHORIZED, &texts::UNAUTHORIZED).into_response()
 }

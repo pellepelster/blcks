@@ -9,15 +9,16 @@ use aide::openapi::{
     MediaType, OpenApi, Operation, Parameter, ParameterData, ParameterSchemaOrContent, PathStyle,
     QueryStyle, ReferenceOr, Response, SchemaObject, SecurityScheme, StatusCode,
 };
-use aide::transform::TransformOperation;
+use aide::transform::{TransformOperation, TransformResponse};
 use axum::Json;
 use blcks_core::ModuleHealth;
 use blcks_module::{HealthStatus, Module, module_key};
 use schemars::generate::SchemaSettings;
-use schemars::{Schema, json_schema};
+use schemars::{JsonSchema, Schema, json_schema};
 use serde_json::Value;
 
 use crate::endpoints::Endpoints;
+use crate::failure::Errors;
 
 const TOKEN: &str = "token";
 
@@ -141,7 +142,12 @@ pub(crate) fn module_health_response<'a, const STATUS: u16>(
         for content in response.inner().content.values_mut() {
             content.schema = Some(object(module_health(key)));
         }
-        response.description(description)
+        let response = response.description(description);
+        if STATUS == 503 {
+            or_errors(response)
+        } else {
+            response
+        }
     })
 }
 
@@ -162,25 +168,43 @@ fn describe_known_modules(openapi: &mut OpenApi, keys: &[String]) {
     modules.insert("properties".to_string(), Value::Object(known.collect()));
 }
 
-/// Not known when the endpoint is described. It keeps its own reason for the same status, which can have
-/// another type.
+/// Not known when the endpoint is described. It keeps its own reason for the same status.
 fn add_turned_off(operation: &mut Operation) {
     let responses = &mut operation.responses.get_or_insert_default().responses;
     let reason = "The module is turned off.";
     let new = || {
+        let content = MediaType {
+            schema: Some(object(errors())),
+            ..MediaType::default()
+        };
         ReferenceOr::Item(Response {
             description: reason.to_string(),
+            content: [("application/json".to_string(), content)].into(),
             ..Response::default()
         })
     };
     let response = responses.entry(StatusCode::Code(409)).or_insert_with(new);
-    if let Some(response) = response.as_item_mut() {
-        if response.description != reason {
-            response.description = format!("{reason} {}", response.description);
-        }
-        let text = response.content.entry("text/plain".to_string());
-        text.or_insert_with(MediaType::default);
+    if let Some(response) = response.as_item_mut()
+        && response.description != reason
+    {
+        response.description = format!("{reason} {}", response.description);
     }
+}
+
+/// Known because all endpoints with a token have errors.
+fn errors() -> Schema {
+    Schema::new_ref(format!("#/components/schemas/{}", Errors::schema_name()))
+}
+
+/// The error of the token has the same status as a module that does not work (API-1).
+pub(crate) fn or_errors<T>(mut response: TransformResponse<'_, T>) -> TransformResponse<'_, T> {
+    for content in response.inner().content.values_mut() {
+        if let Some(schema) = content.schema.take() {
+            let either = json_schema!({ "anyOf": [schema.json_schema, errors()] });
+            content.schema = Some(object(either));
+        }
+    }
+    response
 }
 
 /// Adds what `aide` leaves out.
@@ -274,7 +298,7 @@ fn object(json_schema: Schema) -> SchemaObject {
 
 /// What all endpoints have in common that need a token.
 pub(crate) fn protected(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    let mut operation = empty::<401>(operation, "The token is missing, or not accepted.");
+    let mut operation = error::<401>(operation, "The token is missing, or not accepted.");
     // An endpoint can have its own reason for the same status, and then also describes the content.
     let is_new = |operation: &mut TransformOperation<'_>, status| {
         let responses = operation.inner_mut().responses.get_or_insert_default();
@@ -282,10 +306,10 @@ pub(crate) fn protected(operation: TransformOperation<'_>) -> TransformOperation
     };
     if is_new(&mut operation, 403) {
         let reason = "The token does not have the permission for this.";
-        operation = empty::<403>(operation, reason);
+        operation = error::<403>(operation, reason);
     }
     if is_new(&mut operation, 503) {
-        operation = empty::<503>(operation, "The token can not be checked right now.");
+        operation = error::<503>(operation, "The token can not be checked right now.");
     }
     operation.security_requirement(TOKEN)
 }
@@ -298,23 +322,29 @@ pub(crate) fn empty<'a, const STATUS: u16>(
     operation.response_with::<STATUS, (), _>(|response| response.description(description))
 }
 
-/// The errors of all endpoints that get JSON and describe errors with a text. `wrong` tells which JSON is not
-/// accepted.
+/// The errors of all endpoints that get JSON. `wrong` tells which values are not accepted.
 pub(crate) fn json_errors<'a>(
     mut operation: TransformOperation<'a>,
     wrong: &str,
 ) -> TransformOperation<'a> {
-    operation = text::<400>(operation, "The content is no JSON.");
-    operation = text::<413>(operation, "The content is too large.");
-    operation = text::<415>(operation, "The type of the content is not JSON.");
-    text::<422>(operation, wrong)
+    operation = error::<400>(operation, &format!("The content is malformed, or {wrong}"));
+    operation = error::<413>(operation, "The content is too large.");
+    error::<415>(operation, "The type of the content is not JSON.")
 }
 
 pub(crate) fn unexpected_error(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    text::<500>(operation, "The reason of an unexpected error.")
+    error::<500>(operation, "An unexpected error.")
 }
 
-/// A response with a text, e.g. the reason of an error.
+/// Describes everything that is wrong (API-1).
+pub(crate) fn error<'a, const STATUS: u16>(
+    operation: TransformOperation<'a>,
+    description: &str,
+) -> TransformOperation<'a> {
+    operation.response_with::<STATUS, Json<Errors>, _>(|response| response.description(description))
+}
+
+/// A response with a text.
 pub(crate) fn text<'a, const STATUS: u16>(
     operation: TransformOperation<'a>,
     description: &str,

@@ -13,6 +13,7 @@ blcks-encryption.workspace = true
 blcks-file-data.workspace = true
 blcks-module.workspace = true
 blcks-module-openrouter.workspace = true
+blcks-problem.workspace = true
 blcks-object-data.workspace = true
 blcks-settings.workspace = true
 # Writes the checksums of PNG images

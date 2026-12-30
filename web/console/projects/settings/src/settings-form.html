@@ -13,7 +13,9 @@
                 role="switch"
                 class="form-check-input"
                 [id]="inputId(setting)"
-                [attr.aria-describedby]="inputId(setting) + '-help'"
+                [class.is-invalid]="isInvalid(setting)"
+                [attr.aria-invalid]="isInvalid(setting) || null"
+                [attr.aria-describedby]="describedBy(setting)"
                 [checked]="value(setting)"
                 [disabled]="busy()"
                 (change)="change(setting, field.checked)"
@@ -27,7 +29,9 @@
                 #field
                 class="form-select"
                 [id]="inputId(setting)"
-                [attr.aria-describedby]="inputId(setting) + '-help'"
+                [class.is-invalid]="isInvalid(setting)"
+                [attr.aria-invalid]="isInvalid(setting) || null"
+                [attr.aria-describedby]="describedBy(setting)"
                 [disabled]="busy()"
                 (change)="change(setting, field.value)"
               >
@@ -45,7 +49,9 @@
                   [type]="setting.secret ? 'password' : 'text'"
                   [autocomplete]="setting.secret ? 'new-password' : 'off'"
                   [id]="inputId(setting)"
-                  [attr.aria-describedby]="inputId(setting) + '-help'"
+                  [class.is-invalid]="isInvalid(setting)"
+                  [attr.aria-invalid]="isInvalid(setting) || null"
+                  [attr.aria-describedby]="describedBy(setting)"
                   [attr.maxlength]="setting.max_length"
                   [placeholder]="setting.secret ? secretState(setting) : setting.default"
                   [value]="value(setting)"
@@ -66,6 +72,17 @@
               </div>
             }
           }
+          @if (problemsOf(setting); as problems) {
+            @if (problems.length > 0) {
+              <div [id]="inputId(setting) + '-problems'" role="alert">
+                @for (problem of problems; track $index) {
+                  <div class="problem" [class.warning]="problem.severity === 'warning'">
+                    {{ problem.message }}
+                  </div>
+                }
+              </div>
+            }
+          }
           <div class="help" [id]="inputId(setting) + '-help'">
             {{ setting.description }}
           </div>
@@ -73,11 +90,14 @@
       }
     }
 
-    @if (problems().length > 0) {
-      <div class="alert alert-danger" role="alert">
-        @for (problem of problems(); track $index) {
-          <div>{{ problem }}</div>
-        }
+    @for (problem of otherProblems(); track $index) {
+      <div
+        class="alert"
+        role="alert"
+        [class.alert-danger]="problem.severity === 'error'"
+        [class.alert-warning]="problem.severity === 'warning'"
+      >
+        {{ problem.message }}
       </div>
     }
     @if (stored()) {

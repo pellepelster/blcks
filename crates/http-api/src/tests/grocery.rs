@@ -54,7 +54,7 @@ struct WithAi;
 impl UserSettingsSource for WithAi {
     async fn user_settings(&self, account: &str) -> Result<Settings, BoxError> {
         let on = json!({ "ai": !account.starts_with("ben") });
-        Ok(Settings::default().with(&accept(&[&AI], on.as_object().unwrap()).unwrap()))
+        Ok(Settings::default().with(&accept(&[&AI], on.as_object().unwrap()).0))
     }
 }
 
@@ -220,14 +220,14 @@ impl Changes {
 }
 
 fn error(status: u16, code: &str, message: &str) -> (u16, Value) {
-    let errors = json!([{ "code": code, "message": message }]);
+    let errors = json!([{ "code": code, "severity": "error", "message": message }]);
     (status, json!({ "errors": errors }))
 }
 
 fn not_found() -> (u16, Value) {
     error(
         404,
-        "backend.api.not_found",
+        "api.not_found",
         "This does not exist, or you cannot see it.",
     )
 }
@@ -268,11 +268,12 @@ async fn module_8_no_list_can_be_used_while_the_module_is_off() {
     test.is_on.store(false, Ordering::SeqCst);
     for (method, path) in test.grocery_endpoints() {
         let response = send(&test.router, &method, &example(&path), Some("Bearer user")).await;
-        let expected = (409, Value::from("Grocery is turned off"));
+        let message = "An administrator has turned this off.";
+        let expected = error(409, "api.module_off", message);
         assert_eq!(json_of(response).await, expected, "{method} {path}");
         let responses = &test.openapi["paths"][&path][method.as_str().to_lowercase()]["responses"];
         let content = &responses["409"]["content"];
-        assert!(content["text/plain"].is_object(), "{method} {path}");
+        assert!(content["application/json"].is_object(), "{method} {path}");
     }
 }
 
@@ -432,7 +433,7 @@ async fn list_2_private_lists_of_others_do_not_exist() {
 }
 
 #[tokio::test]
-async fn errors_have_the_same_codes_as_before_and_the_language_of_the_request() {
+async fn api_3_api_4_errors_have_codes_and_the_language_of_the_request() {
     let test = Test::new().await;
     let list = test.add_list(ANNA, "Food", true).await;
     let path = format!("lists/{list}");
@@ -460,7 +461,7 @@ async fn errors_have_the_same_codes_as_before_and_the_language_of_the_request() 
             "lists",
             json!({}),
             400,
-            "backend.api.malformed_request",
+            "api.malformed_request",
         ),
         (
             ANNA,
@@ -468,7 +469,7 @@ async fn errors_have_the_same_codes_as_before_and_the_language_of_the_request() 
             "lists",
             json!({ "name": "A", "owner": BEN }),
             400,
-            "backend.api.malformed_request",
+            "api.malformed_request",
         ),
         (
             BEN,
@@ -483,6 +484,29 @@ async fn errors_have_the_same_codes_as_before_and_the_language_of_the_request() 
         assert_eq!(found, status, "{answer}");
         assert_eq!(answer["errors"][0]["code"], code);
     }
+    // API-5: also what does not exist.
+    let wrong = json!({ "listId": list, "name": "", "amount": -1, "categoryId": 0 });
+    let (status, answer) = test.json(ANNA, Method::POST, "items", wrong.clone()).await;
+    let fields = |answer: &Value| -> Vec<Value> {
+        let errors = answer["errors"].as_array().unwrap().iter();
+        errors.map(|error| error["field"].clone()).collect()
+    };
+    assert_eq!(status, 400);
+    assert_eq!(fields(&answer), ["name", "amount", "categoryId"]);
+    let new = json!({ "listId": list, "name": "Milk" });
+    let (_, item) = test.json(ANNA, Method::POST, "items", new).await;
+    let path = format!("items/{}", item["id"]);
+    let wrong = json!({ "name": "", "categoryId": 0 });
+    let (status, answer) = test.json(ANNA, Method::PUT, &path, wrong.clone()).await;
+    assert_eq!(
+        (status, fields(&answer)),
+        (400, vec![json!("name"), json!("categoryId")])
+    );
+    assert_eq!(
+        test.json(ANNA, Method::PUT, "items/0", wrong).await,
+        not_found()
+    );
+
     let (status, answer) = test.get(ANNA, "lists?offset=-1&limit=101").await;
     let codes: Vec<_> = answer["errors"]
         .as_array()
@@ -491,10 +515,7 @@ async fn errors_have_the_same_codes_as_before_and_the_language_of_the_request() 
         .map(|e| &e["code"])
         .collect();
     assert_eq!(status, 400);
-    assert_eq!(
-        codes,
-        ["backend.api.invalid_offset", "backend.api.invalid_limit"]
-    );
+    assert_eq!(codes, ["api.invalid_offset", "api.invalid_limit"]);
     for query in [
         "offset=a",
         "limit=0",
@@ -521,22 +542,16 @@ async fn errors_have_the_same_codes_as_before_and_the_language_of_the_request() 
     let german = test.send_in(ANNA, Method::GET, "lists/0", "", "de").await;
     let (_, german) = json_of(german).await;
     assert_ne!(german, not_found().1);
-    assert_eq!(german["errors"][0]["code"], "backend.api.not_found");
+    assert_eq!(german["errors"][0]["code"], "api.not_found");
 
     let answer = json_of(test.send(ANNA, Method::POST, "lists", "{").await).await;
-    assert_eq!(
-        answer.1["errors"][0]["code"],
-        "backend.api.malformed_request"
-    );
+    assert_eq!(answer.1["errors"][0]["code"], "api.malformed_request");
     assert_eq!(answer.0, 400);
     let large = test
         .send(ANNA, Method::POST, "lists", " ".repeat(3 * 1024 * 1024))
         .await;
     let answer = json_of(large).await;
-    assert_eq!(
-        answer.1["errors"][0]["code"],
-        "backend.api.too_large_request"
-    );
+    assert_eq!(answer.1["errors"][0]["code"], "api.too_large_request");
     assert_eq!(answer.0, 413);
     let request = Request::post("/v1/grocery/lists")
         .header(header::AUTHORIZATION, format!("Bearer {ANNA}"))
@@ -616,10 +631,7 @@ async fn grocery_4_photos_can_be_uploaded_and_seen() {
     for size in ["0", "-1", "a", ""] {
         let (status, error) = test.get(ANNA, &format!("{photo}?size={size}")).await;
         let code = &error["errors"][0]["code"];
-        assert_eq!(
-            (status, code),
-            (400, &json!("backend.api.malformed_request"))
-        );
+        assert_eq!((status, code), (400, &json!("api.invalid_size")));
     }
     let removed = test.json(BEN, Method::DELETE, &of_item, Value::Null).await;
     assert_eq!(removed, (204, Value::Null));
@@ -627,11 +639,11 @@ async fn grocery_4_photos_can_be_uploaded_and_seen() {
 
     let max = 10 * 1024 * 1024;
     for (content, status, code) in [
-        (b"text".to_vec(), 400, "unsupported_type"),
-        ([PIXEL, &vec![0; max]].concat(), 413, "too_large"),
+        (b"text".to_vec(), 415, "unsupported_type"),
+        ([PIXEL, &vec![0; max]].concat(), 413, "photo_too_large"),
     ] {
         let (found, error) = upload(&content).await;
-        let code = format!("backend.files.{code}");
+        let code = format!("grocery.{code}");
         assert_eq!((found, &error["errors"][0]["code"]), (status, &json!(code)));
     }
     // Larger than what other requests can have.
@@ -814,6 +826,8 @@ fn compare(old: &Value, new: &Value, components: &Value, side: Side, place: &str
             .collect();
         // New, only sent if it is true (LIST-4).
         names.retain(|name| name != "ownerDeleted");
+        // New, clients can ignore them (API-2).
+        names.retain(|name| name != "severity" && name != "field");
         if place.contains("suggestions") {
             // New, because the photo belongs to a suggestion (GROCERY-3).
             names.retain(|name| name != "photoId");
@@ -839,15 +853,12 @@ async fn grocery_7_the_items_of_a_photo_can_be_found() {
     let code = |(status, answer): (u16, Value)| (status, answer["errors"][0]["code"].clone());
     let features = |is_on: bool| json!({ "discoverItems": is_on, "aiConfigured": is_on });
 
-    assert_eq!(
-        code(discover(ANNA).await),
-        (409, json!("backend.files.ai_off"))
-    );
+    assert_eq!(code(discover(ANNA).await), (409, json!("grocery.ai_off")));
     assert_eq!(test.get(ANNA, "features").await, (200, features(false)));
     *test.ai.0.lock().unwrap() = Some(OpenRouterError::NoKey);
     assert_eq!(
         code(discover(ANNA).await),
-        (409, json!("backend.files.no_api_key"))
+        (409, json!("grocery.no_api_key"))
     );
     *test.ai.0.lock().unwrap() = Some(OpenRouterError::NotReachable);
     assert_eq!(

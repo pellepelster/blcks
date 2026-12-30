@@ -33,6 +33,14 @@ OPENAPI = _only_described_properties(
 )
 
 
+def error_codes(content: str) -> list[str]:
+    return [error["code"] for error in json.loads(content)["errors"]]
+
+
+def error_fields(content: str) -> list[str | None]:
+    return [error.get("field") for error in json.loads(content)["errors"]]
+
+
 def assert_described(method: str, path: str, status: int, content: str) -> None:
     """All statuses and all JSON contents have to be the described ones."""
     if not path.startswith("/v1/"):
@@ -50,10 +58,7 @@ def assert_described(method: str, path: str, status: int, content: str) -> None:
     responses = item[method.lower()]["responses"]
     assert str(status) in responses, f"the status is not described: {where}"
     described = responses[str(status)].get("content", {})
-    if "text/plain" in described and "application/json" in described and content[:1] != "{":
-        # E.g. a module that is turned off.
-        return
-    if "application/json" in described and not (status == 503 and not content):
+    if "application/json" in described:
         schema = described["application/json"]["schema"] | {"components": OPENAPI["components"]}
         errors = [
             f"{error.json_path}: {error.message}"

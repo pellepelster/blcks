@@ -10,6 +10,7 @@ import urllib.request
 from playwright.sync_api import Browser, expect
 
 from cluster import ADMIN_TOKEN, eventually, run
+from openapi import error_fields
 from web_app import Setup, free_ports
 
 PEBBLE = "ghcr.io/letsencrypt/pebble@sha256:b436c398c723ca209129218e907a3c3fdcaeab71bc42e5bdef819645ad94ac37"
@@ -127,7 +128,7 @@ def test_all_nodes_offer_https_with_one_certificate(setup: Setup, browser: Brows
 
     # Everything that is needed has to be there.
     status, answer = setup.change_settings("acme", {"enabled": True})
-    assert status == 422 and "Domain" in answer and "terms" in answer, answer
+    assert status == 400 and {"domain", "accept-terms"} <= set(error_fields(answer)), answer
     status, answer = setup.change_settings("acme", {**SETTINGS, "enabled": True})
     assert status == 200, answer
 

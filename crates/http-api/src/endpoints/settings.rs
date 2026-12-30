@@ -12,14 +12,17 @@ use blcks_module::{
     EnabledSetting, Module, all_admin_settings, is_enabled, module_key, module_path,
 };
 use blcks_module_settings::{ModuleSettingsStore, SaveError, UserSettingsStore};
+use blcks_problem::{Language, Problem, Severity};
 use blcks_settings::{Setting, Settings, accept};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{ApiError, key_value, unexpected};
+use super::key_value;
 use crate::ApiState;
-use crate::openapi::{json_errors, text, unexpected_error};
+use crate::failure::{ErrorMessage, Failure};
+use crate::openapi::{error, json_errors, unexpected_error};
+use crate::texts;
 
 /// The settings that a module has, without their values.
 #[derive(Clone, Serialize, JsonSchema)]
@@ -69,13 +72,13 @@ pub(crate) struct DescribedUserSettings {
 /// Only of modules that are not turned off.
 pub(super) async fn list_own(
     State(api): State<Arc<ApiState>>,
-) -> Result<Json<Vec<DescribedUserSettings>>, ApiError> {
+) -> Result<Json<Vec<DescribedUserSettings>>, Failure> {
     let mut all = Vec::new();
     for module in &api.modules_with_user_settings {
         let Some(settings) = module.user_settings() else {
             continue;
         };
-        let is_on = is_enabled(&**module).await.map_err(unexpected)?;
+        let is_on = is_enabled(&**module).await.map_err(Failure::unexpected)?;
         if is_on != Some(false) {
             all.push(DescribedUserSettings {
                 id: module_key(&**module),
@@ -106,7 +109,7 @@ pub(super) async fn read_own(
     store: Arc<UserSettingsStore>,
     module: Arc<dyn Module>,
     principal: Principal,
-) -> Result<Json<SettingsAnswer>, ApiError> {
+) -> Result<Json<SettingsAnswer>, Failure> {
     let settings = load_own(&store, &principal).await?;
     Ok(Json(SettingsAnswer::new(
         &own_settings(&*module),
@@ -125,11 +128,15 @@ pub(super) async fn write_own(
     module: Arc<dyn Module>,
     principal: Principal,
     changes: Changes,
-) -> Result<Json<SettingsAnswer>, ApiError> {
+) -> Result<Json<SettingsAnswer>, Failure> {
     let account = principal.account();
-    let account = account.ok_or((StatusCode::FORBIDDEN, NO_ACCOUNT.to_string()))?;
+    let account =
+        account.ok_or_else(|| Failure::new(StatusCode::FORBIDDEN, &texts::SHARED_TOKEN))?;
     let described = own_settings(&*module);
-    let changes = accept(&described, &changes.values).map_err(invalid)?;
+    let (changes, problems) = accept(&described, &changes.values);
+    if !problems.is_empty() {
+        return Err(Failure::of_values(problems));
+    }
     let new = load_own(&store, &principal).await?.with(&changes);
     let saved = store.set(account, &changes).await;
     saved.map_err(|error| key_value::not_written(&error))?;
@@ -141,7 +148,7 @@ pub(super) fn describe_write_own(operation: TransformOperation<'_>) -> Transform
     let operation =
         operation.summary("Changes some of the own settings for the module on all nodes");
     let operation = describe_change(operation);
-    let operation = text::<403>(operation, NO_ACCOUNT);
+    let operation = error::<403>(operation, NO_ACCOUNT);
     key_value::not_changed(operation)
 }
 
@@ -151,15 +158,14 @@ fn own_settings(module: &dyn Module) -> Vec<&'static Setting> {
 }
 
 /// The defaults if there is no account.
-async fn load_own(store: &UserSettingsStore, principal: &Principal) -> Result<Settings, ApiError> {
+async fn load_own(store: &UserSettingsStore, principal: &Principal) -> Result<Settings, Failure> {
     let Some(account) = principal.account() else {
         return Ok(Settings::default());
     };
-    store.get_to_change(account).await.map_err(unexpected)
-}
-
-fn invalid(problems: Vec<String>) -> ApiError {
-    (StatusCode::UNPROCESSABLE_ENTITY, problems.join("\n"))
+    store
+        .get_to_change(account)
+        .await
+        .map_err(Failure::unexpected)
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -169,6 +175,9 @@ pub(super) struct SettingsAnswer {
     values: Map<String, Value>,
     /// Whether a secret setting has a value, by the names of the settings. The values are never sent.
     secrets: Map<String, Value>,
+    /// Warnings about the new values, which were saved. Missing if there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    errors: Vec<ErrorMessage>,
 }
 
 impl SettingsAnswer {
@@ -176,6 +185,7 @@ impl SettingsAnswer {
         Self {
             values: settings.public(described),
             secrets: settings.secrets(described),
+            errors: Vec::new(),
         }
     }
 }
@@ -204,7 +214,7 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
 pub(super) async fn read(
     store: Arc<ModuleSettingsStore>,
     module: Arc<dyn Module>,
-) -> Result<Json<SettingsAnswer>, ApiError> {
+) -> Result<Json<SettingsAnswer>, Failure> {
     let settings = load(&store).await?;
     Ok(Json(SettingsAnswer::new(
         &all_admin_settings(&*module),
@@ -222,28 +232,44 @@ pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOpera
 pub(super) async fn write(
     store: Arc<ModuleSettingsStore>,
     module: Arc<dyn Module>,
+    language: Language,
     changes: Changes,
-) -> Result<Json<SettingsAnswer>, ApiError> {
+) -> Result<Json<SettingsAnswer>, Failure> {
     let described = all_admin_settings(&*module);
-    let changes = accept(&described, &changes.values);
-    let mut changes = changes.map_err(invalid)?;
+    let (mut changes, mut problems) = accept(&described, &changes.values);
     let old = load(&store).await?;
     module.complete_changes(&old, &mut changes);
     let new = old.with(&changes);
-    let problems = module.check_settings(&old, &new).await;
-    if !problems.is_empty() {
-        return Err(invalid(problems));
+    let is_wrong = |name: &str| problems.iter().any(|problem| problem.field() == Some(name));
+    // What the module needs depends on whether it is turned on.
+    if !is_wrong(EnabledSetting::NAME.as_str()) {
+        let mut others = module.check_settings(&old, &new).await;
+        // Those that need another value to be valid first (API-5).
+        let wrong: Vec<_> = problems.iter().filter_map(Problem::field).collect();
+        others.retain(|other| !wrong.iter().any(|field| other.depends_on(field)));
+        problems.extend(others);
+    }
+    // API-6
+    if (problems.iter()).any(|problem| problem.severity() == Severity::Error) {
+        return Err(Failure::of_values(problems));
     }
     let saved = store.set(&changes).await;
     saved.map_err(not_saved)?;
     // This node possibly does not know the change yet.
-    Ok(Json(SettingsAnswer::new(&described, &new)))
+    let warnings = problems.iter();
+    let warnings = warnings.map(|problem| ErrorMessage::new(problem, language));
+    Ok(Json(SettingsAnswer {
+        errors: warnings.collect(),
+        ..SettingsAnswer::new(&described, &new)
+    }))
 }
 
-fn not_saved(error: SaveError) -> ApiError {
+fn not_saved(error: SaveError) -> Failure {
     match error {
         SaveError::NotSaved(error) => key_value::not_written(&error),
-        SaveError::PartlySaved(_) => (StatusCode::GATEWAY_TIMEOUT, error.to_string()),
+        SaveError::PartlySaved(_) => {
+            Failure::new(StatusCode::GATEWAY_TIMEOUT, &texts::PARTLY_SAVED)
+        }
     }
 }
 
@@ -251,7 +277,11 @@ pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOper
     let operation = operation.summary("Changes some admin settings of the module on all nodes");
     let mut operation = describe_change(operation);
     operation = key_value::no_leader(operation);
-    text::<504>(
+    operation = error::<502>(
+        operation,
+        "An external service could not check a value. Nothing was changed.",
+    );
+    error::<504>(
         operation,
         "Not all settings were saved in time. A part of them is possibly saved, and the others can \
          still be saved later.",
@@ -263,23 +293,21 @@ fn describe_change(operation: TransformOperation<'_>) -> TransformOperation<'_> 
     let mut operation = operation.response_with::<200, Json<SettingsAnswer>, _>(|response| {
         response.description("All settings after the change, which a majority has stored.")
     });
-    operation = text::<409>(
+    operation = error::<409>(
         operation,
-        "Others changed the settings at the same time. Nothing was changed.",
+        "Others changed the settings at the same time, or something else is needed first. Nothing was changed.",
     );
-    operation = json_errors(
-        operation,
-        "What is wrong with the values, one line for each problem. Nothing was changed.",
-    );
+    operation = json_errors(operation, "some values are not valid. Nothing was changed.");
     unexpected_error(operation)
 }
 
-async fn load(store: &ModuleSettingsStore) -> Result<Settings, ApiError> {
-    store.get_to_change().await.map_err(unexpected)
+async fn load(store: &ModuleSettingsStore) -> Result<Settings, Failure> {
+    store.get_to_change().await.map_err(Failure::unexpected)
 }
 
 #[cfg(test)]
 mod tests {
+    use axum::response::IntoResponse;
     use blcks_raft::WriteError;
 
     use super::*;
@@ -287,11 +315,11 @@ mod tests {
     #[test]
     fn tells_if_only_a_part_was_saved() {
         let error = || WriteError::NoLeader;
-        let (status, _) = not_saved(SaveError::NotSaved(error()));
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        let status = |error| not_saved(error).into_response().status();
+        let not_saved = status(SaveError::NotSaved(error()));
+        assert_eq!(not_saved, StatusCode::SERVICE_UNAVAILABLE);
         // Otherwise it would look as if nothing was changed.
-        let (status, text) = not_saved(SaveError::PartlySaved(error()));
-        assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
-        assert!(text.contains("a part of the settings was saved"), "{text}");
+        let partly_saved = status(SaveError::PartlySaved(error()));
+        assert_eq!(partly_saved, StatusCode::GATEWAY_TIMEOUT);
     }
 }

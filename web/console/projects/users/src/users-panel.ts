@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ApiError, apiErrors } from '@blcks/errors';
 import { Observable } from 'rxjs';
 
 import { User } from './user';
@@ -22,7 +23,13 @@ export class UsersPanel {
   /** The ID of the user whose deletion has to be confirmed. */
   protected readonly deleting = signal<string | undefined>(undefined);
   protected readonly busy = signal(false);
-  protected readonly problem = signal('');
+  protected readonly problems = signal<ApiError[]>([]);
+  protected readonly emailProblems = computed(() => this.problemsOf('email'));
+  protected readonly nameProblems = computed(() => this.problemsOf('name'));
+  /** Those that belong to no input. */
+  protected readonly otherProblems = computed(() =>
+    this.problems().filter(({ field }) => field !== 'email' && field !== 'name'),
+  );
   /** What the last change did, if the list does not show it. */
   protected readonly done = signal('');
 
@@ -69,9 +76,13 @@ export class UsersPanel {
     return isNaN(added.getTime()) ? '' : added.toLocaleDateString();
   }
 
+  private problemsOf(name: string): ApiError[] {
+    return this.problems().filter(({ field }) => field === name);
+  }
+
   private request<T>(request: Observable<T>, done: (result: T) => void): void {
     this.busy.set(true);
-    this.problem.set('');
+    this.problems.set([]);
     this.done.set('');
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
@@ -80,25 +91,8 @@ export class UsersPanel {
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
-        this.problem.set(problem(error));
+        this.problems.set(apiErrors(error));
       },
     });
-  }
-}
-
-function problem(error: HttpErrorResponse): string {
-  switch (error.status) {
-    case 404:
-    case 409:
-    case 422:
-      return String(error.error);
-    case 503:
-      return 'Nothing was changed, because the cluster has no reachable leader.';
-    case 504:
-      return 'The change was not confirmed. It can still be applied later.';
-    case 0:
-      return 'This node does not answer.';
-    default:
-      return 'This did not work because of an unexpected error.';
   }
 }

@@ -16,6 +16,7 @@
     "module": "preserve",
     // Libraries, which are compiled together with the app. They do not use anything of it.
     "paths": {
+      "@blcks/errors": ["./projects/errors/src/index.ts"],
       "@blcks/settings": ["./projects/settings/src/index.ts"],
       "@blcks/users": ["./projects/users/src/index.ts"]
     }

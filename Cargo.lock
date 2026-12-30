@@ -492,6 +492,7 @@ dependencies = [
  "blcks-module-session-authority",
  "blcks-module-settings",
  "blcks-module-users",
+ "blcks-problem",
  "blcks-raft",
  "blcks-settings",
  "blcks-tls",
@@ -518,6 +519,7 @@ version = "0.0.2"
 dependencies = [
  "async-trait",
  "blcks-base",
+ "blcks-problem",
  "blcks-settings",
  "schemars",
  "serde",
@@ -535,6 +537,7 @@ dependencies = [
  "blcks-module",
  "blcks-module-cluster",
  "blcks-module-settings",
+ "blcks-problem",
  "blcks-raft",
  "blcks-settings",
  "blcks-tls",
@@ -592,6 +595,7 @@ dependencies = [
  "blcks-module",
  "blcks-module-mail",
  "blcks-module-session-authority",
+ "blcks-problem",
  "blcks-settings",
  "schemars",
  "serde",
@@ -633,6 +637,7 @@ dependencies = [
  "blcks-module",
  "blcks-module-openrouter",
  "blcks-object-data",
+ "blcks-problem",
  "blcks-settings",
  "crc32fast",
  "icu_properties",
@@ -658,6 +663,7 @@ dependencies = [
  "blcks-base",
  "blcks-encryption",
  "blcks-module",
+ "blcks-problem",
  "blcks-settings",
  "lettre",
  "schemars",
@@ -689,6 +695,7 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "blcks-module",
+ "blcks-problem",
  "blcks-settings",
  "blcks-tls",
  "reqwest",
@@ -744,6 +751,7 @@ dependencies = [
  "blcks-authentication",
  "blcks-module",
  "blcks-module-cluster",
+ "blcks-problem",
  "blcks-raft",
  "schemars",
  "serde",
@@ -775,6 +783,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "blcks-problem"
+version = "0.0.2"
+
+[[package]]
 name = "blcks-raft"
 version = "0.0.2"
 dependencies = [
@@ -804,6 +816,7 @@ name = "blcks-settings"
 version = "0.0.2"
 dependencies = [
  "blcks-base",
+ "blcks-problem",
  "schemars",
  "serde",
  "serde_json",

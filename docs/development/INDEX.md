@@ -8,6 +8,7 @@
 ## Architecture
 
 - [Naming](architecture/NAMING.md): how names and ids are formed.
+- [API](architecture/API.md): what the endpoints of the HTTP API have in common.
 - [Data](architecture/DATA.md): how a node stores its data.
 - [Modules](architecture/MODULES.md): what the modules of a node have in common.
 - [Settings](architecture/SETTINGS.md): how the settings of the modules are stored.

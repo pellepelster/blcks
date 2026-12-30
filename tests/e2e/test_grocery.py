@@ -198,7 +198,8 @@ def test_list_2_users_share_a_grocery_list(setup: Setup) -> None:
     seen_by_anna = anna.changes()
     assert setup.change_settings("grocery", {"enabled": False})[0] == 200
     assert list(seen_by_anna) == []
-    assert anna.request("GET", "/v1/grocery/lists") == (409, "Grocery is turned off")
+    status, answer = anna.request("GET", "/v1/grocery/lists")
+    assert (status, answer["errors"][0]["code"]) == (409, "api.module_off"), answer
     assert setup.change_settings("grocery", {"enabled": True})[0] == 200
     assert anna.items(food, "?checked=true") == ["Milk"]
 

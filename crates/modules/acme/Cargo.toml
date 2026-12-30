@@ -8,6 +8,7 @@ async-trait.workspace = true
 blcks-base.workspace = true
 blcks-module.workspace = true
 blcks-module-cluster.workspace = true
+blcks-problem.workspace = true
 blcks-raft.workspace = true
 blcks-settings.workspace = true
 blcks-tls.workspace = true

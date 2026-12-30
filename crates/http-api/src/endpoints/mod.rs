@@ -13,7 +13,7 @@ pub(crate) use self::settings::{DescribedSettings, describe as describe_settings
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, Path, State};
-use axum::http::{Method, StatusCode};
+use axum::http::{HeaderMap, Method};
 use axum::{Extension, Json};
 use blcks_authentication::{LoginInfo, Permission, Principal, Role};
 use blcks_module::{BoxError, Module, module_key, module_path};
@@ -23,14 +23,9 @@ use blcks_module_settings::SettingsModule;
 use blcks_module_users::UsersModule;
 
 use crate::ApiState;
+use crate::failure::language_of;
 use crate::gate::{Endpoint, LoginEndpoint};
 use crate::openapi;
-
-pub(crate) type ApiError = (StatusCode, String);
-
-pub(crate) fn unexpected(error: impl ToString) -> ApiError {
-    (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-}
 
 /// The part of a path that only administrators can use.
 const ADMIN: &str = "admin";
@@ -209,7 +204,9 @@ impl Endpoints {
         let first = (store.clone(), module.clone());
         let second = (store, module.clone());
         let read = move || settings::read(first.0, first.1);
-        let write = move |Json(changes)| settings::write(second.0, second.1, changes);
+        let write = move |headers: HeaderMap, Json(changes)| {
+            settings::write(second.0, second.1, language_of(&headers), changes)
+        };
         Self {
             protected: vec![
                 Endpoint::new(Method::GET, PATH, SettingsRead, read, describe_read),

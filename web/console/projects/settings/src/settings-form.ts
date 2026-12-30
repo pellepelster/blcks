@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ApiError, apiErrors } from '@blcks/errors';
 import { Observable } from 'rxjs';
 
 import {
@@ -34,7 +35,12 @@ export class SettingsForm implements OnInit {
   protected readonly changes = signal<Record<string, SettingValue>>({});
   protected readonly busy = signal(false);
   protected readonly saved = signal(false);
-  protected readonly problems = signal<string[]>([]);
+  protected readonly problems = signal<ApiError[]>([]);
+  /** Those that do not belong to a visible setting. */
+  protected readonly otherProblems = computed(() => {
+    const names = this.shown().map((setting) => setting.name);
+    return this.problems().filter(({ field }) => field === undefined || !names.includes(field));
+  });
   /** Undefined until this is known. Also true for a module that can not be turned off (MODULE-8). */
   readonly enabled = computed(() => {
     const enabled = this.offSwitch();
@@ -90,6 +96,19 @@ export class SettingsForm implements OnInit {
     return setting.type === 'text' && setting.secret;
   }
 
+  protected problemsOf(setting: Setting): ApiError[] {
+    return this.problems().filter(({ field }) => field === setting.name);
+  }
+
+  protected isInvalid(setting: Setting): boolean {
+    return this.problemsOf(setting).some(({ severity }) => severity === 'error');
+  }
+
+  protected describedBy(setting: Setting): string {
+    const id = this.inputId(setting);
+    return this.problemsOf(setting).length > 0 ? `${id}-problems ${id}-help` : `${id}-help`;
+  }
+
   /** What the empty field of a secret means. */
   protected secretState(setting: Setting): string {
     if (this.changes()[setting.name] === '') {
@@ -140,37 +159,17 @@ export class SettingsForm implements OnInit {
       next: (values) => {
         this.busy.set(false);
         this.stored.set(values);
+        // Warnings, which do not prevent that the values are saved (API-6).
+        this.problems.set(values.errors ?? []);
         done();
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
-        this.problems.set(problems(error));
+        this.problems.set(apiErrors(error));
         if (error.status === 504) {
           this.reload();
         }
       },
     });
-  }
-}
-
-function problems(error: HttpErrorResponse): string[] {
-  switch (error.status) {
-    case 422:
-      return String(error.error).split('\n');
-    case 403:
-      return [String(error.error)];
-    case 409:
-      if (String(error.error).endsWith('is turned off')) {
-        return ['An administrator turned this off.'];
-      }
-      return ['Nothing was changed, because others changed these settings. Try again.'];
-    case 503:
-      return ['Nothing was changed, because the cluster has no reachable leader.'];
-    case 504:
-      return ['Not all changes were confirmed. A part of them is possibly saved.'];
-    case 0:
-      return ['This node does not answer.'];
-    default:
-      return ['This did not work because of an unexpected error.'];
   }
 }

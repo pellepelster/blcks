@@ -18,8 +18,9 @@ use zeroize::Zeroizing;
 
 use crate::ApiState;
 use crate::endpoints::session::now;
-use crate::gate::unauthorized;
-use crate::openapi::{empty, json_errors};
+use crate::failure::Failure;
+use crate::openapi::{error, json_errors};
+use crate::texts;
 
 const UNAVAILABLE: &str = "This login is not available right now.";
 
@@ -39,14 +40,14 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
 }
 
 /// Tells what is needed to log in.
-pub(super) async fn begin(api: Arc<ApiState>, id: String) -> Result<Json<LoginStep>, Response> {
+pub(super) async fn begin(api: Arc<ApiState>, id: String) -> Result<Json<LoginStep>, Failure> {
     let step = api.authenticator.begin_login(&id).await;
     step.map(Json).map_err(failed)
 }
 
 pub(super) fn describe_begin(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = operation.summary("What is needed to log in");
-    empty::<503>(operation, UNAVAILABLE)
+    error::<503>(operation, UNAVAILABLE)
 }
 
 /// Has a secret, so nobody must keep a copy.
@@ -85,7 +86,7 @@ pub(super) async fn complete(
     id: String,
     client: SocketAddr,
     answer: LoginAnswer,
-) -> Result<Response, Response> {
+) -> Result<Response, Failure> {
     let progress = (api
         .authenticator
         .complete_login(&id, client.ip(), answer)
@@ -108,13 +109,13 @@ pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformO
         .response_with::<200, Json<LoginResult<'_>>, _>(|response| {
             response.description("The token, or the next step if something is still needed.")
         });
-    operation = json_errors(operation, "The JSON does not contain texts by their names.");
-    operation = empty::<401>(operation, "The answer is wrong or incomplete.");
-    operation = empty::<429>(
+    operation = json_errors(operation, "does not have texts by their names.");
+    operation = error::<401>(operation, "The answer is wrong or incomplete.");
+    operation = error::<429>(
         operation,
         "Too many logins failed. The header `Retry-After` has the seconds to wait.",
     );
-    empty::<503>(operation, UNAVAILABLE)
+    error::<503>(operation, UNAVAILABLE)
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -129,8 +130,11 @@ pub(super) struct AppLogin {
 pub(super) async fn log_in_app(
     State(api): State<Arc<ApiState>>,
     Json(login): Json<AppLogin>,
-) -> Result<Response, Response> {
-    let failed = |error| failed(LoginFailure::Failed(error));
+) -> Result<Response, Failure> {
+    let failed = |error| match error {
+        LoginError::Rejected => Failure::new(StatusCode::UNAUTHORIZED, &texts::APP_CODE_REJECTED),
+        LoginError::Unavailable => Failure::unavailable(),
+    };
     let token = api.app_codes.redeem(&login.code, now()).await;
     let token = token.map_err(|error| {
         eprintln!("could not check the code of an app: {error}");
@@ -149,26 +153,26 @@ pub(super) fn describe_log_in_app(operation: TransformOperation<'_>) -> Transfor
         .response_with::<200, Json<NewToken<'_>>, _>(|response| {
             response.description("Its token only has the rights of a user, and does not expire.")
         });
-    operation = json_errors(operation, "The JSON does not contain a code.");
-    operation = empty::<401>(
+    operation = json_errors(operation, "does not have a code.");
+    operation = error::<401>(
         operation,
         "The code is wrong, has expired or was already used.",
     );
-    empty::<503>(operation, UNAVAILABLE)
+    error::<503>(operation, UNAVAILABLE)
 }
 
-fn failed(failure: LoginFailure) -> Response {
+fn failed(failure: LoginFailure) -> Failure {
     match failure {
-        LoginFailure::Unknown => (StatusCode::NOT_FOUND, "login not found").into_response(),
+        LoginFailure::Unknown => Failure::not_found(),
         LoginFailure::TooManyFailures { retry_after } => {
             // Rounded up, because it would still be too early otherwise.
             let seconds = (retry_after + Duration::from_millis(999)).as_secs();
-            let headers = [(header::RETRY_AFTER, seconds.to_string())];
-            (StatusCode::TOO_MANY_REQUESTS, headers).into_response()
+            let status = StatusCode::TOO_MANY_REQUESTS;
+            Failure::new(status, &texts::TOO_MANY_LOGINS).retry_after(seconds)
         }
-        LoginFailure::Failed(LoginError::Rejected) => unauthorized(),
-        LoginFailure::Failed(LoginError::Unavailable) => {
-            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        LoginFailure::Failed(LoginError::Rejected) => {
+            Failure::new(StatusCode::UNAUTHORIZED, &texts::LOGIN_REJECTED)
         }
+        LoginFailure::Failed(LoginError::Unavailable) => Failure::unavailable(),
     }
 }

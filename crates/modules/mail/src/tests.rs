@@ -55,7 +55,7 @@ impl SettingsSource for TestSettings {
 fn values(options: &Value) -> Settings {
     let mut settings = vec![ENABLED.setting()];
     settings.extend(SETTINGS.settings);
-    let changes = accept(&settings, options.as_object().unwrap()).unwrap();
+    let changes = accept(&settings, options.as_object().unwrap()).0;
     Settings::default().with(&changes)
 }
 
@@ -169,7 +169,7 @@ async fn module_4_health_tells_if_an_email_was_not_sent() {
     // Possible if two administrators change them at the same time.
     settings.set(&with(options(port), "from", ""));
     let error = error_of(&module).await.unwrap();
-    assert!(error.starts_with("Sender: "), "{error}");
+    assert!(error.starts_with("The sender "), "{error}");
     let ready = module.check_ready().await;
     assert_eq!(ready, Err(MailError::InvalidSettings));
 }
@@ -204,13 +204,17 @@ async fn module_8_sends_nothing_while_it_is_off() {
 }
 
 #[tokio::test]
-async fn module_6_rejects_wrong_settings() {
+async fn api_5_tells_everything_that_is_wrong_with_the_settings() {
     let module = MailModule::new(TestSettings::new(&options(25)));
     let check = async |changes: &[(&str, &str)]| {
         let changes = changes.iter();
         let new = changes.fold(options(25), |new, (name, value)| with(new, name, value));
         let (old, new) = (Settings::default(), values(&new));
-        module.check_settings(&old, &new).await.join(" ")
+        let problems = module.check_settings(&old, &new).await;
+        let fields = problems
+            .iter()
+            .map(|problem| problem.field().unwrap().to_string());
+        fields.collect::<Vec<_>>()
     };
     let encrypted = [("host", "mail.example.org"), ("encryption", "starttls")];
     for valid in [
@@ -220,26 +224,30 @@ async fn module_6_rejects_wrong_settings() {
         &encrypted,
         &[encrypted[0], ("encryption", "tls")],
     ] {
-        assert_eq!(check(valid).await, "", "{valid:?}");
+        assert!(check(valid).await.is_empty(), "{valid:?}");
     }
     for (wrong, expected) in [
-        (&[("from", "blcks")][..], "Sender: "),
-        (&[("host", "")], "Mail server: "),
-        (&[("port", "0")], "Port: "),
-        (&[("port", "65536")], "Port: "),
+        (&[("from", "blcks")][..], &["from"][..]),
+        (&[("host", "")], &["host"]),
+        (&[("port", "0")], &["port"]),
+        (&[("port", "65536")], &["port"]),
         // The content and the password could be read by others.
-        (&[("host", "mail.example.org")], "Encryption: "),
-        (&[("username", "a")], "Password: "),
-        (&[("password", "a")], "User name: "),
+        (&[("host", "mail.example.org")], &["encryption"]),
+        (&[("username", "a")], &["password"]),
+        (&[("password", "a")], &["username"]),
+        // All at once.
+        (
+            &[("port", "a"), ("host", ""), ("username", "a"), ("from", "")],
+            &["port", "host", "password", "from"],
+        ),
     ] {
-        let problem = check(wrong).await;
-        assert!(problem.starts_with(expected), "{problem}");
+        assert_eq!(check(wrong).await, expected, "{wrong:?}");
     }
     assert!(SETTINGS.check().is_ok());
     // Nothing is needed while it is off, so that a part can be saved.
     let old = values(&options(25));
     let off = module.check_settings(&old, &Settings::default()).await;
-    assert_eq!(off, Vec::<String>::new());
+    assert!(off.is_empty());
 }
 
 #[tokio::test]
@@ -248,7 +256,7 @@ async fn another_server_does_not_get_the_password() {
     let module = MailModule::new(TestSettings::new(&options(25)));
     let password = |changes: Value| {
         let changes = changes.as_object().unwrap();
-        let mut changes = accept(SETTINGS.settings, changes).unwrap();
+        let mut changes = accept(SETTINGS.settings, changes).0;
         module.complete_changes(&old, &mut changes);
         old.with(&changes).text(&PASSWORD)
     };

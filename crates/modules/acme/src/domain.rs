@@ -1,12 +1,16 @@
 //! Which domains can have a certificate.
 
+use blcks_problem::Text;
+
+use crate::texts;
+
 /// Why there can not be a certificate for this domain, `None` if there can. Expects lower case letters.
-pub(crate) fn problem_of_domain(domain: &str) -> Option<&'static str> {
+pub(crate) fn problem_of_domain(domain: &str) -> Option<&'static Text> {
     if domain.is_empty() {
-        return Some("it is needed to use HTTPS");
+        return Some(&texts::NO_DOMAIN);
     }
     if domain.len() > 253 {
-        return Some("it is too long");
+        return Some(&texts::TOO_LONG_DOMAIN);
     }
     let labels: Vec<_> = domain.split('.').collect();
     // Unlike an id (NAMING-1), a label can also start with a digit.
@@ -19,13 +23,13 @@ pub(crate) fn problem_of_domain(domain: &str) -> Option<&'static str> {
             .iter()
             .all(|label| !label.is_empty() && label.len() <= 63)
     {
-        return Some("it has to be a full name, e.g. blcks.example.org");
+        return Some(&texts::INCOMPLETE_DOMAIN);
     }
     let is_address = labels
         .iter()
         .all(|label| label.bytes().all(|byte| byte.is_ascii_digit()));
     if is_address || !labels.iter().all(is_valid) {
-        return Some("it has to be a full name without other characters, e.g. blcks.example.org");
+        return Some(&texts::INVALID_DOMAIN);
     }
     None
 }

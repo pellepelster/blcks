@@ -7,6 +7,7 @@ members = [
     "crates/http-api",
     "crates/module",
     "crates/modules/*",
+    "crates/problem",
     "crates/security/authentication",
     "crates/security/encryption",
     "crates/security/modules/*",
@@ -43,6 +44,7 @@ blcks-module-session-authority = { path = "crates/security/modules/session-autho
 blcks-module-settings = { path = "crates/modules/settings" }
 blcks-module-users = { path = "crates/modules/users" }
 blcks-object-data = { path = "crates/storage/object-data" }
+blcks-problem = { path = "crates/problem" }
 blcks-raft = { path = "crates/cluster/raft" }
 blcks-settings = { path = "crates/settings" }
 blcks-tls = { path = "crates/tls" }
