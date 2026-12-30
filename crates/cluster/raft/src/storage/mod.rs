@@ -1,6 +1,7 @@
 //! Persistent state of a node: its identity, the Raft log, and the replicated data.
 
 mod log;
+mod model;
 mod state_machine;
 
 use std::io;
@@ -139,7 +140,7 @@ mod tests {
     use openraft::testing::log::{StoreBuilder, Suite};
     use tempfile::TempDir;
 
-    use super::state_machine::StoredSnapshot;
+    use super::model::StoredSnapshot;
     use super::*;
     use crate::model::TypeConfig;
 

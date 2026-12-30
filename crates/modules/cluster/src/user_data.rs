@@ -7,11 +7,11 @@ use std::time::Duration;
 use blcks_base::{check_id, problem_of_id};
 use blcks_module::{ModuleId, ModuleType};
 use blcks_raft::{KeyValueStore, WriteError};
-use serde::{Deserialize, Serialize};
 
 use crate::ModuleEntriesStore;
 use crate::constants::{KEEP_DURATION, PREFIX};
 use crate::keys::key_of;
+use crate::model::Temporary;
 
 /// What an entry belongs to. Made from the id of a user, or from it and a name if a user can have several.
 #[derive(Clone, Copy, Debug)]
@@ -31,15 +31,6 @@ impl<'a> From<(&'a str, &'a str)> for UserDataKey<'a> {
         let name = Some(name);
         Self { user, name }
     }
-}
-
-/// Data that is only valid for some time.
-#[derive(Serialize, Deserialize)]
-struct Temporary {
-    /// In seconds since 1970.
-    expires_at: u64,
-    /// `None` once it was used.
-    value: Option<String>,
 }
 
 /// What is known about data that has not expired.

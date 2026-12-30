@@ -12,7 +12,9 @@ mod constants;
 mod discovery;
 mod images;
 mod ingredients;
+mod model;
 mod photos;
+mod settings;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -36,10 +38,8 @@ use blcks_module::{
 };
 use blcks_module_openrouter::OpenRouterError;
 use blcks_object_data::{ObjectStorage, RotationError, RotationReport};
-use blcks_settings::{Setting, SettingType};
 use rusqlite::{Connection, Transaction};
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::Serialize;
+use schemars::{Schema, SchemaGenerator};
 use tokio::io::AsyncRead;
 use tokio::time::sleep;
 
@@ -51,29 +51,14 @@ use self::constants::{
 pub use self::constants::{MAX_PHOTO_SIZE, THUMBNAIL_SIZE};
 use self::discovery::Limit;
 pub use self::discovery::{DiscoveredItem, Recognizer};
+use self::model::GroceryDetails;
 pub use self::photos::PhotoContent;
 use self::photos::Photos;
+use self::settings::{AI, ENABLED, USER_SETTINGS};
 use self::store::StoredPhoto;
 pub use self::store::{Category, Item, List, Photo, Suggestion, Time};
 use self::texts::{Language, Text};
 pub use self::values::{CategoryValues, ItemValues, ListValues, NewItem};
-
-static ENABLED: EnabledSetting = EnabledSetting::new(
-    "Use the grocery lists",
-    "While this is off, nobody can read or change the lists. They are kept.",
-    true,
-);
-
-static AI: Setting = Setting::new(
-    "ai",
-    "Find the items in my photos with AI",
-    "When you ask for it, the photo is sent to an AI service on the internet. An administrator has to set it up.",
-    SettingType::Switch { default: false },
-);
-static USER_SETTINGS: ModuleSettings = ModuleSettings {
-    description: "Only for you, others do not see it.",
-    settings: &[&AI],
-};
 
 #[derive(Debug, thiserror::Error)]
 pub enum GroceryError {
@@ -188,16 +173,6 @@ pub struct GroceryModule {
     min_free_space: u64,
     /// Milliseconds since 1970.
     clock: Clock,
-}
-
-#[derive(Serialize, JsonSchema)]
-struct GroceryDetails {
-    /// How many lists all users have together, null if this is not known.
-    lists: Option<u64>,
-    /// How many photos are stored, null if this is not known.
-    photos: Option<u64>,
-    /// Why the lists can not be read.
-    error: Option<String>,
 }
 
 impl GroceryModule {

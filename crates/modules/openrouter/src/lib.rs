@@ -3,7 +3,9 @@
 
 mod client;
 mod constants;
+mod model;
 mod parameters;
+mod settings;
 #[cfg(test)]
 mod tests;
 mod texts;
@@ -14,54 +16,15 @@ use async_trait::async_trait;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_problem::{Kind, Problem};
-use blcks_settings::{Setting, SettingType, Settings};
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::Serialize;
+use blcks_settings::Settings;
+use schemars::{Schema, SchemaGenerator};
 
 use self::client::Client;
 pub use self::client::{OpenRouterError, Question};
 use self::constants::{NO_TEXT, TEXT_PROMPT, TEXT_TIMEOUT, TRANSCRIPTION_TIMEOUT};
+use self::model::OpenRouterDetails;
 pub use self::parameters::OpenRouterParameters;
-
-static ENABLED: EnabledSetting = EnabledSetting::new(
-    "Use OpenRouter",
-    "While this is off, nothing is sent to OpenRouter.",
-    false,
-);
-static API_KEY: Setting = Setting::new(
-    "api-key",
-    "API key",
-    "From openrouter.ai. It is checked there before it is saved, if OpenRouter is used.",
-    SettingType::Text {
-        default: "",
-        max_length: 512,
-        secret: true,
-    },
-);
-static VISION_MODEL: Setting = Setting::new(
-    "vision-model",
-    "Model for images",
-    "The ID of a model at OpenRouter that can read images.",
-    model("anthropic/claude-haiku-5.5"),
-);
-static SPEECH_MODEL: Setting = Setting::new(
-    "speech-model",
-    "Model for recordings",
-    "The ID of a model at OpenRouter that turns speech into text.",
-    model("openai/whisper-large-v3-turbo"),
-);
-static SETTINGS: ModuleSettings = ModuleSettings {
-    description: "Configure OpenRouter access to enable AI functions.",
-    settings: &[&API_KEY, &VISION_MODEL, &SPEECH_MODEL],
-};
-
-const fn model(default: &'static str) -> SettingType {
-    SettingType::Text {
-        default,
-        max_length: 200,
-        secret: false,
-    }
-}
+use self::settings::{API_KEY, ENABLED, SETTINGS, SPEECH_MODEL, VISION_MODEL};
 
 pub struct OpenRouterModule {
     settings: Box<dyn SettingsSource>,
@@ -74,12 +37,6 @@ struct LastError {
     /// The problem does not matter anymore with another one.
     key: String,
     error: OpenRouterError,
-}
-
-#[derive(Serialize, JsonSchema)]
-struct OpenRouterDetails {
-    /// Why the last request failed, null if there is no problem.
-    error: Option<String>,
 }
 
 impl OpenRouterModule {

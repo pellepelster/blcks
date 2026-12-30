@@ -1,4 +1,4 @@
-//! What is stored with the content of an object. It is enough to find out its key.
+//! What is stored about an object (CODE-2): with its content, which is enough to find out its key, and in the index.
 
 use std::io;
 use std::time::SystemTime;
@@ -6,7 +6,10 @@ use std::time::SystemTime;
 use blcks_encryption::envelope::invalid_data;
 use serde::{Deserialize, Serialize};
 
+use uuid::Uuid;
+
 use crate::constants::FORMAT;
+use crate::{ObjectKey, ObjectMetadata};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct StoredMetadata {
@@ -40,6 +43,34 @@ impl StoredMetadata {
             ));
         }
         Ok(stored.metadata)
+    }
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct IndexEntry {
+    /// The name of the files.
+    pub(crate) id: Uuid,
+    pub(crate) size: u64,
+    pub(crate) last_modified: SystemTime,
+    pub(crate) version: u64,
+}
+
+impl IndexEntry {
+    pub(crate) fn new(id: Uuid, metadata: &StoredMetadata) -> Self {
+        Self {
+            id,
+            size: metadata.size,
+            last_modified: metadata.last_modified,
+            version: metadata.version,
+        }
+    }
+
+    pub(crate) fn metadata(&self, key: ObjectKey) -> ObjectMetadata {
+        ObjectMetadata {
+            key,
+            size: self.size,
+            last_modified: self.last_modified,
+        }
     }
 }
 

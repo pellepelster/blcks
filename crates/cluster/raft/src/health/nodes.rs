@@ -10,24 +10,13 @@ use std::time::{Duration, Instant};
 use blcks_core::{HealthReport, ModuleHealth, NodeHealth};
 use blcks_module::HealthStatus;
 use futures_util::future::join_all;
-use serde::{Deserialize, Serialize};
 use tokio::time::{MissedTickBehavior, interval};
 
+use super::model::StatusEntry;
 use crate::constants::STATUS_TIMEOUT;
 use crate::model::RaftId;
 use crate::network::{Request, Response};
 use crate::node::Node;
-
-/// What a node knows about the health of a node, as it is sent to others.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) struct StatusEntry {
-    pub(crate) id: RaftId,
-    pub(crate) report: HealthReport,
-    /// Not a time of day, because the clocks of two nodes can differ.
-    pub(crate) age_ms: u64,
-    /// Why there is no newer report.
-    pub(crate) error: Option<String>,
-}
 
 /// The last known health of a node.
 #[derive(Debug)]

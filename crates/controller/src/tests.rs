@@ -202,6 +202,35 @@ fn constants_of(source: &str) -> Vec<String> {
     found
 }
 
+/// All source files, except for those of tests.
+fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_stem().unwrap().to_str().unwrap();
+        if ["tests", "testing", "target"].contains(&name) {
+            continue;
+        }
+        if path.is_dir() {
+            sources(&path, found);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+/// The source files of all crates, except for those of tests.
+fn all_sources() -> Vec<PathBuf> {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut found = Vec::new();
+    sources(&crates, &mut found);
+    found
+}
+
+/// The code before the tests of a file.
+fn without_tests(source: &str) -> &str {
+    source.split("\nmod tests {").next().unwrap()
+}
+
 #[test]
 fn code_1_all_constants_are_in_one_file_of_their_crate() {
     let example = "pub(crate) const A: u8 = 1;\nconst fn b() {}\nimpl C {\n    pub const D: u8 = 1;\n    \
@@ -209,26 +238,8 @@ fn code_1_all_constants_are_in_one_file_of_their_crate() {
                    mod tests {\n    const I: u8 = 1;\n}\n";
     assert_eq!(constants_of(example), ["A", "F", "H"]);
 
-    /// All source files, except for those of tests.
-    fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
-        for entry in fs::read_dir(directory).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_stem().unwrap().to_str().unwrap();
-            if ["tests", "testing", "target"].contains(&name) {
-                continue;
-            }
-            if path.is_dir() {
-                sources(&path, found);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                found.push(path);
-            }
-        }
-    }
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let mut found = Vec::new();
-    sources(&crates, &mut found);
     let mut moved = 0;
-    for path in found {
+    for path in all_sources() {
         let constants = constants_of(&fs::read_to_string(&path).unwrap());
         if path.ends_with("src/constants.rs") {
             moved += constants.len();
@@ -237,4 +248,65 @@ fn code_1_all_constants_are_in_one_file_of_their_crate() {
         }
     }
     assert!(moved > 200, "{moved}");
+}
+
+/// How often types are defined that are converted from or to another format.
+fn transferred_types_of(source: &str) -> usize {
+    let derives = without_tests(source).split("#[derive(").skip(1);
+    let derives = derives.filter_map(|rest| rest.split(")]").next());
+    derives
+        .filter(|traits| {
+            let mut traits = traits.split(',').map(str::trim);
+            traits.any(|name| ["Serialize", "Deserialize", "JsonSchema"].contains(&name))
+        })
+        .count()
+}
+
+#[test]
+fn code_2_all_data_transfer_types_are_in_a_model_module() {
+    let example = "#[derive(Clone)]\nstruct A;\n#[derive(\n    Clone, Serialize,\n)]\nstruct B;\n\
+                   #[derive(Deserialize)]\nenum C {}\nmod tests {\n    #[derive(Serialize)]\n    struct D;\n}\n";
+    assert_eq!(transferred_types_of(example), 2);
+
+    let mut in_models = 0;
+    for path in all_sources() {
+        let types = transferred_types_of(&fs::read_to_string(&path).unwrap());
+        if path.ends_with("model.rs") {
+            in_models += types;
+        } else {
+            assert_eq!(types, 0, "{path:?}");
+        }
+    }
+    assert!(in_models > 50, "{in_models}");
+}
+
+/// How many settings, groups of settings and off switches are defined.
+fn settings_of(source: &str) -> usize {
+    let lines = without_tests(source).lines();
+    lines
+        .filter(|line| line.contains("static ") || line.contains("const "))
+        .filter_map(|line| line.split_once(": "))
+        .filter(|(_, rest)| {
+            let name = rest.split(" =").next().unwrap();
+            ["Setting", "EnabledSetting", "ModuleSettings"].contains(&name)
+        })
+        .count()
+}
+
+#[test]
+fn code_3_all_settings_are_defined_in_one_file_of_their_module() {
+    let example = "static A: Setting = a();\npub(crate) static B: EnabledSetting = b();\n\
+                   pub const C: &'static ModuleSettings = &D;\nmod tests {\n    static E: Setting = e();\n}\n";
+    assert_eq!(settings_of(example), 2);
+
+    let mut in_settings = 0;
+    for path in all_sources() {
+        let settings = settings_of(&fs::read_to_string(&path).unwrap());
+        if path.ends_with("src/settings.rs") {
+            in_settings += settings;
+        } else {
+            assert_eq!(settings, 0, "{path:?}");
+        }
+    }
+    assert!(in_settings > 20, "{in_settings}");
 }

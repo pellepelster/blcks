@@ -1,4 +1,4 @@
-//! Whether a module works (MODULE-4).
+//! Whether a module works (MODULE-4, CODE-2).
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

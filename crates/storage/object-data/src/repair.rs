@@ -7,8 +7,8 @@ use blcks_file_data::{EncryptedFiles, FileKey, FoundFiles, Part};
 use blcks_module::{BoxError, Progress};
 use uuid::Uuid;
 
-use super::index::{IndexEntry, ObjectIndex};
-use super::metadata::StoredMetadata;
+use super::index::ObjectIndex;
+use super::model::{IndexEntry, StoredMetadata};
 use super::storage::Changes;
 use crate::constants::DELETING;
 

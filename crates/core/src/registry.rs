@@ -11,12 +11,13 @@ use blcks_module::{
     BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, check_descriptions, is_enabled,
     module_key,
 };
-use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
 
 use crate::constants::HEALTH_TIMEOUT;
 use crate::progress;
+
+use crate::model::{HealthReport, ModuleHealth};
 
 type Running = Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>;
 
@@ -131,25 +132,6 @@ pub struct NodeHealth(Arc<Mutex<BTreeMap<String, Entry>>>);
 struct Entry {
     name: &'static str,
     module: Weak<dyn Module>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct HealthReport {
-    /// The worst one of all modules.
-    pub status: HealthStatus,
-    /// By the key of the module, see [`module_key`].
-    pub modules: BTreeMap<String, ModuleHealth>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ModuleHealth {
-    pub name: String,
-    /// `None` if the module can not be turned off (MODULE-8).
-    // Nodes with an older version do not send it.
-    #[serde(default)]
-    pub enabled: Option<bool>,
-    #[serde(flatten)]
-    pub health: Health,
 }
 
 impl NodeHealth {

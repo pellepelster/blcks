@@ -6,13 +6,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use schemars::JsonSchema;
-use serde::Serialize;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::interval;
 use tokio::time::timeout;
 
-use super::protocol::{Message, Request, Response};
+use super::model::{Direction, Message, Request, Response};
 use super::transport::{Reader, TransportError, Writer};
 use crate::constants::HEARTBEAT_INTERVAL;
 use crate::model::RaftId;
@@ -20,15 +18,6 @@ use crate::model::RaftId;
 #[derive(Debug, thiserror::Error)]
 #[error("connection lost")]
 pub(crate) struct ConnectionLost;
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Direction {
-    /// Opened by this node.
-    Outgoing,
-    /// Opened by the peer.
-    Incoming,
-}
 
 #[derive(Clone)]
 pub(crate) struct PeerInfo {

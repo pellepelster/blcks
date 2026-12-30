@@ -16,7 +16,8 @@ use clap::{Arg, ArgMatches, CommandFactory, FromArgMatches, Parser, Subcommand};
 use zeroize::Zeroizing;
 
 use super::ClusterOptions;
-use super::config::{Config, ConfigError, ConfigFile};
+use super::config::{ConfigError, ConfigFile};
+use super::model::Config;
 use crate::constants::{
     DEFAULT_API_ADDRESS, DEFAULT_CONTROLLER_DATA_DIR, DEFAULT_HTTP_ADDRESS, DEFAULT_HTTPS_ADDRESS,
     DEFAULT_LISTEN_ADDRESS,

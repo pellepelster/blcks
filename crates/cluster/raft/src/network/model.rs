@@ -1,10 +1,11 @@
-//! Messages between nodes.
+//! Messages between nodes, and what is told about a connection (CODE-2).
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use openraft::alias::{LogIdOf, SnapshotMetaOf, VoteOf};
 use openraft::raft::{AppendEntriesRequest, SnapshotResponse, VoteRequest, VoteResponse};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -144,6 +145,15 @@ pub(crate) struct RaftState {
     pub(crate) last_applied: Option<u64>,
     /// Connections that were lost silently are listed for up to 15 seconds.
     pub(crate) connected_to: BTreeSet<RaftId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Direction {
+    /// Opened by this node.
+    Outgoing,
+    /// Opened by the peer.
+    Incoming,
 }
 
 #[cfg(test)]

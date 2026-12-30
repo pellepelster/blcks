@@ -4,8 +4,8 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod directory;
-mod health;
 mod identity;
+mod model;
 mod parameters;
 mod progress;
 mod settings;
@@ -21,8 +21,8 @@ use blcks_settings::{SettingChanges, Settings};
 use schemars::{Schema, SchemaGenerator};
 
 pub use self::directory::ControllerDataDirectory;
-pub use self::health::{Health, HealthStatus};
 pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_path};
+pub use self::model::{Health, HealthStatus};
 pub use self::parameters::{InvalidParameter, ModuleParameters, Parameter, ParameterValues};
 pub use self::progress::{Progress, Step, Stopped};
 pub use self::settings::{

@@ -4,45 +4,14 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::SystemTime;
 
 use blcks_database_sqlite::EncryptedDatabase;
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::BoxError;
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
-use super::metadata::StoredMetadata;
-use super::{ObjectKey, ObjectList, ObjectMetadata};
+use super::model::IndexEntry;
+use super::{ObjectKey, ObjectList};
 use crate::constants::MIGRATIONS;
-
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-pub(crate) struct IndexEntry {
-    /// The name of the files.
-    pub(crate) id: Uuid,
-    pub(crate) size: u64,
-    pub(crate) last_modified: SystemTime,
-    pub(crate) version: u64,
-}
-
-impl IndexEntry {
-    pub(crate) fn new(id: Uuid, metadata: &StoredMetadata) -> Self {
-        Self {
-            id,
-            size: metadata.size,
-            last_modified: metadata.last_modified,
-            version: metadata.version,
-        }
-    }
-
-    pub(crate) fn metadata(&self, key: ObjectKey) -> ObjectMetadata {
-        ObjectMetadata {
-            key,
-            size: self.size,
-            last_modified: self.last_modified,
-        }
-    }
-}
 
 pub(crate) struct ObjectIndex(EncryptedDatabase);
 

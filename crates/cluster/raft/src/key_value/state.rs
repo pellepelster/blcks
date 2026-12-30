@@ -1,42 +1,10 @@
 //! How the key-value pairs are stored and changed on each node.
 
-use std::collections::BTreeMap;
-
 use blcks_module::BoxError;
 use rusqlite::{Connection, OptionalExtension, Transaction};
-use serde::{Deserialize, Serialize};
 
 use crate::constants::{SET_SQL, SNAPSHOT_VERSION};
-use crate::key_value::Payload;
-
-#[derive(Serialize, Deserialize)]
-pub(crate) enum Command {
-    Set {
-        key: String,
-        value: String,
-    },
-    Delete {
-        key: String,
-    },
-    /// Sets the value only if it is still the expected one, `None` if there was no such key.
-    Replace {
-        key: String,
-        expected: Option<String>,
-        value: String,
-    },
-}
-
-/// The only part of a snapshot that must never change.
-#[derive(Deserialize)]
-struct AnySnapshot {
-    version: u32,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Snapshot {
-    version: u32,
-    pairs: BTreeMap<String, String>,
-}
+use crate::key_value::model::{AnySnapshot, Command, Payload, Snapshot};
 
 /// Fails if this node does not know the change. Never tells its content.
 pub(crate) fn check(change: &Payload) -> Result<(), BoxError> {

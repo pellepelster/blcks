@@ -2,15 +2,17 @@
 
 mod authority;
 mod constants;
+mod model;
 
 use async_trait::async_trait;
 use blcks_module::{Health, HealthStatus, Module, ModuleType};
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::Serialize;
+use schemars::{Schema, SchemaGenerator};
 
-pub use self::authority::{EndedSessions, Session, SessionAuthority};
+pub use self::authority::{EndedSessions, SessionAuthority};
 pub use self::constants::SESSION_DURATION;
 use self::constants::TYPE;
+use self::model::Details;
+pub use self::model::Session;
 
 /// Shows which key this node signs with. The logins sign with the authority itself.
 pub struct SessionAuthorityModule(SessionAuthority);
@@ -21,25 +23,6 @@ impl SessionAuthorityModule {
     pub fn new(authority: SessionAuthority) -> Self {
         Self(authority)
     }
-}
-
-// MODULE-4: nothing that is made from the private key itself, not even a hash. Only the public key, which is no
-// secret.
-/// Only simple values, so that the console shows all of them.
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "SessionAuthorityDetails")]
-struct Details {
-    /// How the tokens are signed.
-    algorithm: &'static str,
-    /// Where the private key comes from, and where it is. The key itself is never shown.
-    private_key: &'static str,
-    private_key_bits: usize,
-    /// Checks the tokens, in the encoding of a JWK (base64url). The same on all nodes that accept the
-    /// sessions of each other.
-    public_key: String,
-    /// A short form to compare the nodes, like the one of SSH keys.
-    public_key_fingerprint: String,
-    public_key_bits: usize,
 }
 
 #[async_trait]

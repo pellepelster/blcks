@@ -6,6 +6,7 @@
 
 mod api;
 mod constants;
+mod model;
 #[cfg(test)]
 mod tests;
 pub mod texts;
@@ -23,8 +24,7 @@ use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType}
 use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule, UserDataCleaner};
 use blcks_problem::Problem;
 use blcks_raft::WriteError;
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::{Deserialize, Serialize};
+use schemars::{Schema, SchemaGenerator};
 use serde_json::{Map, Value};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -34,6 +34,7 @@ pub use self::constants::MAX_USERS;
 use self::constants::{
     ACCOUNT_PATH, ACCOUNTS, ACCOUNTS_PATH, MAX_NAME_LENGTH, SESSIONS, SIGN_OUT_PATH, TYPE,
 };
+use self::model::{Details, StoredUser};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct User {
@@ -43,19 +44,6 @@ pub struct User {
     pub name: Option<String>,
     /// When the user was added, e.g. `2026-01-31T12:00:00Z`.
     pub added: String,
-}
-
-/// The value of an entry. Newer versions can have more, but these never change.
-#[derive(Serialize, Deserialize)]
-struct StoredUser {
-    email: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    name: Option<String>,
-    added: String,
-    /// All sessions of the user end when this changes. Empty for users of older versions, until they are
-    /// signed out. Never shown.
-    #[serde(default)]
-    sessions: String,
 }
 
 /// The messages never contain an address.
@@ -72,16 +60,6 @@ pub enum AddError {
     NotRead(io::Error),
     #[error(transparent)]
     NotSaved(WriteError),
-}
-
-// MODULE-4: no addresses.
-/// Null if it is not known.
-#[derive(Default, Serialize, JsonSchema)]
-#[schemars(rename = "UsersDetails")]
-struct Details {
-    users: Option<usize>,
-    /// What does not work.
-    error: Option<String>,
 }
 
 pub struct UsersModule {

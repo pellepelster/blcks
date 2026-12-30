@@ -6,7 +6,7 @@
 
 mod constants;
 mod index;
-mod metadata;
+mod model;
 mod object;
 mod repair;
 mod storage;

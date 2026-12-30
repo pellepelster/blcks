@@ -21,8 +21,10 @@ use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
-use crate::health::{NodeStatus, Reachability, check_network};
-use crate::key_value::state::{self, Command};
+use crate::health::model::Reachability;
+use crate::health::{NodeStatus, check_network};
+use crate::key_value::model::Command;
+use crate::key_value::state;
 use crate::key_value::{KeyValueStore, Payload};
 use crate::model::{Member, PeerAddress};
 use crate::network::transport::{self, PreSharedKey};

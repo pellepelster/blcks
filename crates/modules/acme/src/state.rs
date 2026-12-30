@@ -7,44 +7,14 @@ use blcks_base::hex;
 use blcks_module::{BoxError, ModuleId, ModuleType};
 use blcks_module_cluster::{ModuleEntriesStore, RaftClusterModule};
 use blcks_raft::WriteError;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::Wanted;
 use crate::authority::Proofs;
 use crate::constants::{ACCOUNT, CERTIFICATE, FIRST_DELAY, MAX_DELAY, ORDER, RESERVED};
-
-/// Never shown or logged, because it has the private key.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Stored {
-    pub(crate) domain: String,
-    pub(crate) server: String,
-    /// In the PEM format, first the one of the domain.
-    pub(crate) chain: String,
-    pub(crate) private_key: String,
-}
-
-/// The credentials contain a private key, so they are never shown or logged.
-#[derive(Clone, Serialize, Deserialize)]
-pub(crate) struct Account {
-    pub(crate) server: String,
-    pub(crate) email: String,
-    pub(crate) credentials: String,
-}
-
-/// The order that a node works on, or why the last one failed.
-#[derive(Clone, Serialize, Deserialize)]
-struct Order {
-    node: String,
-    domain: String,
-    server: String,
-    /// Until then, nobody else begins with one. In seconds since 1970.
-    until: u64,
-    /// How many failed one after the other.
-    failures: u32,
-    error: Option<String>,
-}
+use crate::model::{Account, Order, Stored};
 
 pub(crate) struct State {
     entries: ModuleEntriesStore,

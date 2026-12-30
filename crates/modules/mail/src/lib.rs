@@ -2,6 +2,7 @@
 //! are stored or logged.
 
 mod constants;
+mod model;
 mod settings;
 mod smtp;
 #[cfg(test)]
@@ -16,9 +17,9 @@ use blcks_module::{
 };
 use blcks_problem::{Problem, in_english};
 use blcks_settings::{SettingChanges, Settings};
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::Serialize;
+use schemars::{Schema, SchemaGenerator};
 
+use self::model::MailDetails;
 use self::settings::{ENABLED, HOST, PASSWORD, SETTINGS, mailer};
 use self::smtp::{Mailer, SmtpOptions};
 
@@ -56,13 +57,6 @@ struct LastError {
     /// It does not matter anymore with other ones.
     options: SmtpOptions,
     error: String,
-}
-
-#[derive(Serialize, JsonSchema)]
-struct MailDetails {
-    /// Why the last email could not be sent, or what is wrong with the settings. Null if there is no problem,
-    /// or if no email was sent yet.
-    error: Option<String>,
 }
 
 impl MailModule {

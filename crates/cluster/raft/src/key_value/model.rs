@@ -1,5 +1,6 @@
-//! How changes and snapshots are passed on.
+//! Changes and snapshots, and how they are passed on (CODE-2).
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use blcks_module::BoxError;
@@ -38,6 +39,35 @@ impl fmt::Debug for Payload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Payload({self})")
     }
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) enum Command {
+    Set {
+        key: String,
+        value: String,
+    },
+    Delete {
+        key: String,
+    },
+    /// Sets the value only if it is still the expected one, `None` if there was no such key.
+    Replace {
+        key: String,
+        expected: Option<String>,
+        value: String,
+    },
+}
+
+/// The only part of a snapshot that must never change.
+#[derive(Deserialize)]
+pub(crate) struct AnySnapshot {
+    pub(crate) version: u32,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Snapshot {
+    pub(crate) version: u32,
+    pub(crate) pairs: BTreeMap<String, String>,
 }
 
 #[cfg(test)]

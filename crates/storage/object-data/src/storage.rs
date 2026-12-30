@@ -23,8 +23,8 @@ use blcks_module::{BoxError, Progress};
 use tokio::io::AsyncRead;
 use uuid::Uuid;
 
-use super::index::{IndexEntry, ObjectIndex};
-use super::metadata::StoredMetadata;
+use super::index::ObjectIndex;
+use super::model::{IndexEntry, StoredMetadata};
 use super::repair::{self, read_metadata};
 use super::{
     Object, ObjectKey, ObjectList, ObjectMetadata, ObjectStorage, RotationError, RotationReport,

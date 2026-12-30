@@ -10,6 +10,7 @@ mod api;
 mod constants;
 mod entries;
 pub mod keys;
+mod model;
 pub mod storage;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use tokio::time::sleep;
 
-use super::state::{self, Command};
+use super::model::Command;
+use super::state;
 use crate::constants::{MAX_ATTEMPTS, RETRY_DELAY};
 use crate::key_value::Payload;
 use crate::{Node, WriteError};

@@ -12,34 +12,12 @@ use hkdf::Hkdf;
 use jsonwebtoken::{
     DecodingKey, EncodingKey, Header, Validation, decode, encode, get_current_timestamp,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::constants::{ALGORITHM, SESSION_DURATION};
-
-/// What a token says. Everybody who has the token can read it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Session {
-    /// The type of the login module that started it.
-    #[serde(rename = "iss")]
-    issuer: String,
-    /// Who has logged in.
-    #[serde(rename = "sub")]
-    pub subject: String,
-    /// Different for each session.
-    #[serde(rename = "jti")]
-    pub id: String,
-    /// What the login module needs to know about the start of the session.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub started_with: Option<String>,
-    /// In seconds since 1970. Only `None` for an app session.
-    #[serde(rename = "exp", default, skip_serializing_if = "Option::is_none")]
-    pub expires_at: Option<u64>,
-    /// Whether this is the session of an app (SECURITY-1).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub app: bool,
-}
+use crate::model::Session;
 
 /// Contains copies of a private key that never expires, so it only exists in memory. All clones have the same
 /// key pair.

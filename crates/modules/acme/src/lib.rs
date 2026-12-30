@@ -8,7 +8,9 @@ mod authority;
 mod certificate;
 mod constants;
 mod domain;
+mod model;
 mod parameters;
+mod settings;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -24,10 +26,9 @@ use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::RaftClusterModule;
 use blcks_problem::{Language, Problem};
-use blcks_settings::{Setting, SettingType, Settings};
+use blcks_settings::Settings;
 use rustls::sign::CertifiedKey;
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::Serialize;
+use schemars::{Schema, SchemaGenerator};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use tokio::sync::watch;
@@ -38,52 +39,10 @@ use self::authority::{AcmeClient, Authority, Issued, OrderError};
 use self::certificate::Certificate;
 use self::constants::{INTERVAL, ORDER_TIMEOUT, RENEWAL_CHECK, RENEWAL_CHECK_TIMEOUT, RESERVATION};
 use self::domain::problem_of_domain;
+use self::model::{Account, AcmeDetails, Stored};
 pub use self::parameters::AcmeParameters;
-use self::state::{Account, State, Stored};
-
-static ENABLED: EnabledSetting = EnabledSetting::new(
-    "Use HTTPS",
-    "While this is on, the cluster gets a certificate for the domain. Everybody who reaches a node can then open \
-     the web apps and the API at the ports 80 and 443.",
-    false,
-);
-static DOMAIN: Setting = Setting::new(
-    "domain",
-    "Domain",
-    "For example blcks.example.org. It has to lead to the nodes of this cluster.",
-    text(253),
-);
-static EMAIL: Setting = Setting::new(
-    "email",
-    "Email address",
-    "Optional, for the account at Let's Encrypt.",
-    text(254),
-);
-static TERMS: Setting = Setting::new(
-    "accept-terms",
-    "I accept the terms of Let's Encrypt",
-    "They are at letsencrypt.org/repository.",
-    SettingType::Switch { default: false },
-);
-static TEST_SERVER: Setting = Setting::new(
-    "test-server",
-    "Use the test server",
-    "Browsers do not trust its certificates. It is for a first attempt, because Let's Encrypt limits how many \
-     attempts can fail.",
-    SettingType::Switch { default: false },
-);
-static SETTINGS: ModuleSettings = ModuleSettings {
-    description: "Get a certificate from Let's Encrypt, and offer the web apps and the API with HTTPS.",
-    settings: &[&DOMAIN, &EMAIL, &TERMS, &TEST_SERVER],
-};
-
-const fn text(max_length: usize) -> SettingType {
-    SettingType::Text {
-        default: "",
-        max_length,
-        secret: false,
-    }
-}
+use self::settings::{DOMAIN, EMAIL, ENABLED, SETTINGS, TERMS, TEST_SERVER};
+use self::state::State;
 
 /// Which certificate the cluster needs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,17 +97,6 @@ pub struct AcmeModule {
     unsaved: Mutex<Option<Stored>>,
     /// Why a port of this node can not be used.
     port_problems: Mutex<BTreeMap<u16, String>>,
-}
-
-/// Never has the private key.
-#[derive(Default, Serialize, JsonSchema)]
-struct AcmeDetails {
-    domain: Option<String>,
-    /// Null if there is no certificate yet, otherwise e.g. `2026-01-31T12:00:00Z`.
-    valid_until: Option<String>,
-    renewed_at: Option<String>,
-    /// Why there is no new certificate, or why a port can not be used.
-    error: Option<String>,
 }
 
 impl AcmeModule {

@@ -5,6 +5,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
 mod constants;
+mod model;
 
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -13,26 +14,11 @@ use async_trait::async_trait;
 use blcks_core::storage::run_blocking;
 use blcks_file_data::{DataDirectory, Usage};
 use blcks_module::{BoxError, ControllerDataDirectory, Health, HealthStatus, Module, ModuleType};
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::Serialize;
+use schemars::{Schema, SchemaGenerator};
 use tokio::time::sleep;
 
 use self::constants::{COUNT_INTERVAL, TYPE};
-
-// The web app shows the units that the names end with.
-/// Null if it is not known (yet).
-#[derive(Debug, Default, Serialize, JsonSchema)]
-#[schemars(rename = "NodeDataDetails")]
-struct Details {
-    /// In the data directory and all directories below it.
-    files: Option<u64>,
-    /// What these files take up on the disk.
-    used_bytes: Option<u64>,
-    /// Left on the file system of the data directory.
-    free_bytes: Option<u64>,
-    /// What could not be measured.
-    error: Option<String>,
-}
+use self::model::Details;
 
 pub struct NodeDataModule {
     directory: Arc<DataDirectory>,

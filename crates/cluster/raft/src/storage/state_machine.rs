@@ -6,21 +6,15 @@ use blcks_module::BoxError;
 use futures_util::{Stream, TryStreamExt};
 use openraft::alias::{LogIdOf, SnapshotMetaOf, SnapshotOf, StoredMembershipOf};
 use openraft::storage::{EntryResponder, RaftStateMachine};
-use openraft::{EntryPayload, OptionalSend, RaftSnapshotBuilder, Snapshot, StoredMembership};
+use openraft::{EntryPayload, OptionalSend, RaftSnapshotBuilder, StoredMembership};
 use rusqlite::Connection;
-use serde::{Deserialize, Serialize};
 
+use super::model::StoredSnapshot;
 use super::{Storage, get_meta, set_meta};
 use crate::constants::{LAST_APPLIED, LAST_MEMBERSHIP, SNAPSHOT};
 use crate::key_value::Payload;
 use crate::key_value::state;
 use crate::model::TypeConfig;
-
-#[derive(Serialize, Deserialize)]
-pub(super) struct StoredSnapshot {
-    meta: SnapshotMetaOf<TypeConfig>,
-    data: Payload,
-}
 
 impl RaftSnapshotBuilder<TypeConfig> for Storage {
     type SnapshotData = Payload;
@@ -41,15 +35,6 @@ impl RaftSnapshotBuilder<TypeConfig> for Storage {
             })
             .await?;
         Ok(stored.into())
-    }
-}
-
-impl From<StoredSnapshot> for SnapshotOf<TypeConfig, Payload> {
-    fn from(stored: StoredSnapshot) -> Self {
-        Snapshot {
-            meta: stored.meta,
-            snapshot: stored.data,
-        }
     }
 }
 

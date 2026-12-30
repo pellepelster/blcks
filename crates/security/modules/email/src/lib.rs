@@ -6,6 +6,7 @@
 
 mod codes;
 mod constants;
+mod model;
 mod settings;
 mod texts;
 
@@ -26,24 +27,16 @@ use blcks_module_mail::{MailError, MailSender};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
 use blcks_problem::{Kind, Language, Problem};
 use blcks_settings::{SettingChanges, Settings};
-use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::Serialize;
+use schemars::{Schema, SchemaGenerator};
 use sha2::{Digest, Sha256};
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::time::sleep;
 
 use self::constants::{ADDRESS, CODE, MAX_CODES, MOVED, RETRY_INTERVAL, SUBJECT, TYPE};
+use self::model::Details;
 use crate::codes::Codes;
 use crate::settings::{ENABLED, SETTINGS, administrators};
-
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "EmailDetails")]
-struct Details {
-    /// Why nobody can get a code now, null if there is no problem. The health of the mail server tells if the
-    /// last email could not be sent.
-    error: Option<String>,
-}
 
 struct Mail {
     address: String,
