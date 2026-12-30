@@ -41,3 +41,6 @@ What the modules of a node have in common. The rules of this document have the p
   line starts with the type of the module, thus it never equals the name of another module's parameter. A parameter is
   never secret, because other processes can see it. A value that an administrator changes while the node runs is a part
   of the configuration (`MODULE-6`).
+- `MODULE-15` **The off switch has its own key.** An administrator turns each module that has an off switch (`MODULE-8`)
+  on or off. The key-value store (`DATA-4`) has the off switch at `modules/<type>/<id>/enabled`, not in the object with
+  the configuration (`SETTINGS-1`). An off switch that is not stored has its default.
