@@ -12,6 +12,7 @@ use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use blcks_authentication::{LoginError, LoginFailure, LoginProgress};
+use blcks_base::seconds_since_1970;
 use serde::Serialize;
 
 pub(super) use self::model::TokenResponse;
@@ -20,7 +21,6 @@ use self::model::{
 };
 use crate::ApiState;
 use crate::constants::LOGIN_UNAVAILABLE;
-use crate::endpoints::session::now;
 use crate::texts;
 use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::{error, json_errors};
@@ -108,7 +108,10 @@ pub(super) async fn log_in_app(
         LoginError::Rejected => Failure::new(StatusCode::UNAUTHORIZED, &texts::APP_CODE_REJECTED),
         LoginError::Unavailable => Failure::unavailable(),
     };
-    let token = api.app_codes.redeem(&login.code, now()).await;
+    let token = api
+        .app_codes
+        .redeem(&login.code, seconds_since_1970())
+        .await;
     let token = token.map_err(|error| {
         eprintln!("could not check the code of an app: {error}");
         failed(LoginError::Unavailable)

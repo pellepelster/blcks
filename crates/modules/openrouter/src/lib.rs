@@ -13,7 +13,7 @@ mod texts;
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
+use blcks_module::{BoxError, Health, Module, ModuleType};
 use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
 use blcks_problem::{Kind, Problem};
 use blcks_settings::Settings;
@@ -165,11 +165,7 @@ impl Module for OpenRouterModule {
             Err(OpenRouterError::Off) => None,
             Err(error) => Some(error.to_string()),
         };
-        let status = match error {
-            Some(_) => HealthStatus::Degraded,
-            None => HealthStatus::Healthy,
-        };
-        Health::new(status, OpenRouterDetails { error })
+        Health::degraded_if(error.is_some(), OpenRouterDetails { error })
     }
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {

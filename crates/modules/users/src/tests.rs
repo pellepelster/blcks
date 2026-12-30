@@ -1,3 +1,4 @@
+use blcks_module::HealthStatus;
 use blcks_module_cluster::testing;
 use blcks_raft::KeyValueStore;
 use serde_json::{Value, json};

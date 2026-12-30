@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::{fmt, io};
 
 use async_trait::async_trait;
-use blcks_base::time_since_1970;
+use blcks_base::seconds_since_1970;
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleType};
 use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
 use blcks_module_cluster::RaftClusterModule;
@@ -372,7 +372,7 @@ impl Module for AcmeModule {
 
     async fn start(self: Arc<Self>) -> Result<(), BoxError> {
         loop {
-            if let Err(error) = self.step(now()).await {
+            if let Err(error) = self.step(seconds_since_1970()).await {
                 // Tried again soon, e.g. because there is no majority.
                 eprintln!("could not check the certificate: {error}");
             }
@@ -382,7 +382,7 @@ impl Module for AcmeModule {
 
     /// Only degraded, because everything still works at the address of the API.
     async fn health(&self) -> Health {
-        match self.details(now()).await {
+        match self.details(seconds_since_1970()).await {
             Ok(details) if details.error.is_none() && details.valid_until.is_some() => {
                 Health::new(HealthStatus::Healthy, details)
             }
@@ -468,11 +468,6 @@ fn problems_of(settings: &Settings) -> Vec<Problem> {
         problems.push((&texts::INVALID_EMAIL).into());
     }
     problems
-}
-
-/// In seconds since 1970.
-fn now() -> u64 {
-    time_since_1970().as_secs()
 }
 
 fn to_text(time: u64) -> String {

@@ -3,6 +3,10 @@ name = "blcks-module"
 version.workspace = true
 edition.workspace = true
 
+[features]
+# Only for the tests of other crates
+testing = []
+
 [dependencies]
 blcks-endpoint.workspace = true
 async-trait.workspace = true

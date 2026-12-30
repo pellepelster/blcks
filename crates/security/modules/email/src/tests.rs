@@ -6,9 +6,10 @@ use tokio::time::timeout;
 
 use blcks_authentication::Token;
 use blcks_encryption::Secret;
+use blcks_module::HealthStatus;
+use blcks_module::testing::{TestConfiguration, values_of};
 use blcks_module_session_authority::SESSION_DURATION;
 use blcks_problem::in_english;
-use blcks_settings::accept;
 use serde_json::{Value, json};
 
 use super::*;
@@ -50,33 +51,12 @@ fn with(mut options: Value, name: &str, value: &str) -> Value {
     options
 }
 
-/// The settings of the cluster, without a cluster.
-#[derive(Clone)]
-struct TestSettings(Arc<Mutex<Settings>>);
-
-impl TestSettings {
-    fn new(options: &Value) -> Self {
-        Self(Arc::new(Mutex::new(values(options))))
-    }
-
-    fn set(&self, options: &Value) {
-        *self.0.lock().unwrap() = values(options);
-    }
+fn configuration(values: &Value) -> TestConfiguration {
+    TestConfiguration::new(&ENABLED, &CONFIGURATION, values)
 }
 
-#[async_trait]
-impl ConfigurationSource for TestSettings {
-    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
-        let values = self.0.lock().unwrap().clone();
-        Ok(ENABLED.is_on(&values).then_some(values))
-    }
-}
-
-fn values(options: &Value) -> Settings {
-    let mut settings = vec![ENABLED.setting()];
-    settings.extend(CONFIGURATION.settings);
-    let changes = accept(&settings, options.as_object().unwrap()).0;
-    Settings::default().with(&changes)
+fn values(values: &Value) -> Settings {
+    values_of(&ENABLED, &CONFIGURATION, values)
 }
 
 const USER: &str = "user@example.org";
@@ -109,12 +89,12 @@ impl UserDirectory for TestUsers {
 fn module(mail: &Arc<TestMail>) -> Arc<EmailAuthenticationModule> {
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
-    module_with(mail, TestSettings::new(&options()), users)
+    module_with(mail, configuration(&options()), users)
 }
 
 fn module_with(
     mail: &Arc<TestMail>,
-    settings: TestSettings,
+    settings: TestConfiguration,
     users: Arc<TestUsers>,
 ) -> Arc<EmailAuthenticationModule> {
     let module = EmailAuthenticationModule::new(settings, mail.clone(), authority());
@@ -306,7 +286,7 @@ async fn module_6_rejects_wrong_settings() {
 #[tokio::test]
 async fn module_6_uses_changed_settings_without_a_restart() {
     let (mail_module, mut received) = test_mail();
-    let settings = TestSettings::new(&options());
+    let settings = configuration(&options());
     let users = Arc::new(TestUsers::default());
     users.set(&[]);
     let module = module_with(&mail_module, settings.clone(), users);
@@ -324,7 +304,7 @@ async fn module_6_uses_changed_settings_without_a_restart() {
 #[tokio::test]
 async fn module_8_sends_nothing_while_it_is_off() {
     let (mail_module, mut received) = test_mail();
-    let settings = TestSettings::new(&options());
+    let settings = configuration(&options());
     let users = Arc::new(TestUsers::default());
     users.set(&[]);
     let module = module_with(&mail_module, settings.clone(), users);
@@ -352,7 +332,7 @@ async fn module_9_only_the_addresses_of_the_settings_are_administrators() {
     let users = Arc::new(TestUsers::default());
     // An administrator can also be in the list.
     users.set(&[(USER, "a"), (ADMIN, "a")]);
-    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
+    let module = module_with(&mail_module, configuration(&options()), users.clone());
     let user = log_in(&module, &mut received, USER).await.unwrap();
     let admin = log_in(&module, &mut received, ADMIN).await.unwrap();
     let user = module.authenticate(user.value.as_bytes()).await.unwrap();
@@ -374,7 +354,7 @@ async fn a_session_ends_when_the_user_is_deleted_or_signed_out() {
     let users = Arc::new(TestUsers::default());
     let all = [(USER, "a"), ("other@example.org", "a")];
     users.set(&all);
-    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
+    let module = module_with(&mail_module, configuration(&options()), users.clone());
     let token = log_in(&module, &mut received, USER).await.unwrap();
     let other = log_in(&module, &mut received, "other@example.org")
         .await
@@ -405,7 +385,7 @@ async fn security_1_an_app_session_ends_with_the_user_and_has_only_their_rights(
     let (mail_module, mut received) = test_mail();
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
-    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
+    let module = module_with(&mail_module, configuration(&options()), users.clone());
     let role = async |token: &Token| {
         let principal = module.authenticate(token.value.as_bytes()).await;
         principal.map(|principal| principal.role)
@@ -450,7 +430,7 @@ async fn a_code_is_not_accepted_if_the_user_was_deleted_since() {
     let (mail_module, mut received) = test_mail();
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
-    let module = module_with(&mail_module, TestSettings::new(&options()), users.clone());
+    let module = module_with(&mail_module, configuration(&options()), users.clone());
     let state = state_of(request_code(&module, USER).await);
     let mail = next_mail(&mut received).await;
     users.set(&[]);
@@ -474,7 +454,7 @@ fn other_node(
     users: &Arc<TestUsers>,
     ended: &Arc<TestEnded>,
 ) -> EmailAuthenticationModule {
-    let settings = TestSettings::new(&with(options(), "addresses", administrators));
+    let settings = configuration(&with(options(), "addresses", administrators));
     EmailAuthenticationModule::new(settings, test_mail().0, authority())
         .with_users(users.clone())
         .with_ended_sessions(ended.clone())
@@ -486,7 +466,7 @@ async fn sessions_survive_a_restart_but_only_until_they_are_ended() {
     let users = Arc::new(TestUsers::default());
     users.set(&[(USER, "a")]);
     let ended = Arc::new(TestEnded(Mutex::new(Some(HashSet::new()))));
-    let settings = TestSettings::new(&options());
+    let settings = configuration(&options());
     let module = EmailAuthenticationModule::new(settings, mail_module, authority())
         .with_users(users.clone())
         .with_ended_sessions(ended.clone());

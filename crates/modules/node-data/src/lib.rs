@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use blcks_core::storage::run_blocking;
 use blcks_file_data::{DataDirectory, Usage};
-use blcks_module::{BoxError, ControllerDataDirectory, Health, HealthStatus, Module, ModuleType};
+use blcks_module::{BoxError, ControllerDataDirectory, Health, Module, ModuleType};
 use schemars::{Schema, SchemaGenerator};
 use tokio::time::sleep;
 
@@ -78,13 +78,8 @@ impl Module for NodeDataModule {
             Ok(free) => details.free_bytes = Some(free),
             Err(error) => errors.push(format!("could not get the free space: {error}")),
         }
-        let status = if errors.is_empty() {
-            HealthStatus::Healthy
-        } else {
-            details.error = Some(errors.join(", "));
-            HealthStatus::Degraded
-        };
-        Health::new(status, details)
+        details.error = (!errors.is_empty()).then(|| errors.join(", "));
+        Health::degraded_if(details.error.is_some(), details)
     }
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
@@ -96,6 +91,7 @@ impl Module for NodeDataModule {
 mod tests {
     use std::fs;
 
+    use blcks_module::HealthStatus;
     use tempfile::TempDir;
 
     use super::*;

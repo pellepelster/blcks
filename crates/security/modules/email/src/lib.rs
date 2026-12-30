@@ -20,8 +20,8 @@ use blcks_authentication::{
     AuthenticationModule, KnownUser, LOGIN, LoginAnswer, LoginError, LoginField, LoginProgress,
     LoginStep, Principal, Role, STATE, Token, UserDirectory, account_id, parse_address,
 };
-use blcks_base::{hex, time_since_1970};
-use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
+use blcks_base::{hex, seconds_since_1970};
+use blcks_module::{BoxError, Health, Module, ModuleGroup, ModuleType};
 use blcks_module::{ConfigurationSource, EnabledSetting, ModuleSettings};
 use blcks_module_mail::{MailError, MailSender};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
@@ -302,11 +302,7 @@ impl Module for EmailAuthenticationModule {
     /// Only degraded, because there are other ways to log in.
     async fn health(&self) -> Health {
         let error = self.error().await;
-        let status = match error {
-            Some(_) => HealthStatus::Degraded,
-            None => HealthStatus::Healthy,
-        };
-        Health::new(status, Details { error })
+        Health::degraded_if(error.is_some(), Details { error })
     }
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
@@ -399,7 +395,7 @@ impl AuthenticationModule for EmailAuthenticationModule {
         }
         {
             let mut ended = self.ended_here.lock().unwrap();
-            let now = time_since_1970().as_secs();
+            let now = seconds_since_1970();
             ended.retain(|_, (session, _)| session.expires_at >= Some(now));
             ended.insert(session.id.clone(), (session.clone(), false));
         }

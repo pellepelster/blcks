@@ -10,7 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use blcks_authentication::{LoginError, Principal};
-use blcks_base::time_since_1970;
+use blcks_base::seconds_since_1970;
 
 use self::model::{AppCodeResponse, AppCodeStatusResponse, SessionResponse};
 use super::login::{TokenResponse, not_stored};
@@ -62,11 +62,6 @@ pub(super) fn describe_start_app(operation: TransformOperation<'_>) -> Transform
     )
 }
 
-/// In seconds since 1970.
-pub(super) fn now() -> u64 {
-    time_since_1970().as_secs()
-}
-
 /// For an app on another device, which can not use the token of this session (SECURITY-1).
 pub(super) async fn create_app_code(
     State(api): State<Arc<ApiState>>,
@@ -82,7 +77,11 @@ pub(super) async fn create_app_code(
         }
         Err(LoginError::Unavailable) => return Failure::unavailable().into_response(),
     }
-    match api.app_codes.create(&principal.id, token, now()).await {
+    match api
+        .app_codes
+        .create(&principal.id, token, seconds_since_1970())
+        .await
+    {
         Ok(code) => {
             let content = AppCodeResponse {
                 code: &code,
@@ -115,7 +114,10 @@ pub(super) async fn app_code_status(
     State(api): State<Arc<ApiState>>,
     Extension(principal): Extension<Principal>,
 ) -> Result<Json<AppCodeStatusResponse>, Failure> {
-    let used = api.app_codes.is_used(&principal.id, now()).await;
+    let used = api
+        .app_codes
+        .is_used(&principal.id, seconds_since_1970())
+        .await;
     let used = used.map_err(|error| {
         eprintln!("could not read the code for an app: {error}");
         Failure::unavailable()

@@ -8,6 +8,7 @@ use blcks_base::{MAX_LIMIT, Pagination};
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
 use blcks_module::ControllerDataDirectory;
+use blcks_module::testing::{DefaultSettings, Switch};
 use blcks_module_openrouter::{OpenRouterError, Question};
 use blcks_object_data::ObjectStorage;
 use blcks_settings::{Settings, accept};
@@ -32,15 +33,6 @@ const ALL: PageRequest = PageRequest {
     offset: 0,
     limit: MAX_LIMIT,
 };
-
-struct NoSettings;
-
-#[async_trait]
-impl ConfigurationSource for NoSettings {
-    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
-        Ok(Some(Settings::default()))
-    }
-}
 
 /// Only Anna and Ben have turned on the AI.
 struct WithAi;
@@ -75,17 +67,6 @@ impl UserDirectory for TestUsers {
             id: address.to_string(),
             sessions: String::new(),
         }))
-    }
-}
-
-/// Tells whether the module is on.
-struct Switch(Arc<AtomicBool>);
-
-#[async_trait]
-impl ConfigurationSource for Switch {
-    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
-        let is_on = self.0.load(Ordering::Relaxed);
-        Ok(is_on.then(Settings::default))
     }
 }
 
@@ -141,7 +122,7 @@ fn open_with(
     let clock = Box::new(move || last.fetch_add(1000, Ordering::Relaxed));
     Arc::new(GroceryModule::with_clock(
         storage,
-        NoSettings,
+        DefaultSettings,
         Arc::new(TestAi::default()),
         users,
         WithAi,
@@ -1123,7 +1104,7 @@ async fn data_2_everything_is_kept_encrypted() {
     assert!(storage(&directory, &[first]).is_err());
     let module = GroceryModule::new(
         storage(&directory, &[second]).unwrap(),
-        NoSettings,
+        DefaultSettings,
         Arc::new(TestAi::default()),
         Arc::new(TestUsers::default()),
         WithAi,
@@ -1378,7 +1359,7 @@ async fn accepts_no_photo_if_the_disk_is_almost_full() {
     storage.photos.min_free_space = u64::MAX;
     let module = GroceryModule::new(
         storage,
-        NoSettings,
+        DefaultSettings,
         Arc::new(TestAi::default()),
         Arc::new(TestUsers::default()),
         WithAi,
@@ -1407,7 +1388,7 @@ async fn photos_that_are_uploaded_now_count_as_stored() {
     storage.photos.min_free_space = free / 2;
     let module = GroceryModule::new(
         storage,
-        NoSettings,
+        DefaultSettings,
         Arc::new(TestAi::default()),
         Arc::new(TestUsers::default()),
         WithAi,
@@ -1620,7 +1601,7 @@ async fn grocery_7_the_ai_only_proposes_items() {
     let ai = Arc::new(TestAi::default());
     let module = GroceryModule::new(
         storage,
-        NoSettings,
+        DefaultSettings,
         ai.clone(),
         Arc::new(TestUsers::default()),
         WithAi,

@@ -20,7 +20,7 @@ use axum::extract::Path;
 use axum::http::Method;
 use blcks_authentication::{KnownUser, UserDirectory, account_id, parse_address};
 use blcks_endpoint::{Endpoint, Permission};
-use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleId, ModuleType};
+use blcks_module::{BoxError, Health, Module, ModuleId, ModuleType};
 use blcks_module_cluster::{RaftClusterModule, UserDataCleaner};
 use blcks_problem::Problem;
 use blcks_raft::{KeyValueList, WriteError};
@@ -218,12 +218,7 @@ impl Module for UsersModule {
             }
             Err(error) => details.error = Some(format!("could not read the users: {error}")),
         }
-        let status = if details.error.is_none() {
-            HealthStatus::Healthy
-        } else {
-            HealthStatus::Degraded
-        };
-        Health::new(status, details)
+        Health::degraded_if(details.error.is_some(), details)
     }
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {

@@ -19,20 +19,12 @@ pub(crate) static ADDRESSES: Setting = Setting::new(
     "Administrators",
     "The email addresses of the administrators, with commas between them. All other users are on the page of the \
      users.",
-    text(2000),
+    SettingType::text(2000),
 );
 pub(crate) static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "Log in with a code that is sent by email.",
     settings: &[&ADDRESSES],
 };
-
-const fn text(max_length: usize) -> SettingType {
-    SettingType::Text {
-        default: "",
-        max_length,
-        secret: false,
-    }
-}
 
 /// The addresses of the administrators, or what is wrong. The error never contains a value.
 pub(crate) fn administrators(settings: &Settings) -> Result<HashSet<String>, &'static Text> {

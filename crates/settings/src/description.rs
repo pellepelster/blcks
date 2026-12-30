@@ -33,6 +33,17 @@ pub enum SettingType {
     },
 }
 
+impl SettingType {
+    /// A text that is empty by default, and can be read.
+    pub const fn text(max_length: usize) -> Self {
+        Self::Text {
+            default: "",
+            max_length,
+            secret: false,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Choice {
     pub value: &'static str,

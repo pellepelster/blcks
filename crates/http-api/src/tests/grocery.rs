@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use axum::body::{Body, BodyDataStream};
 use blcks_module::UserSettingsSource;
+use blcks_module::testing::Switch;
 use blcks_module_grocery::{GroceryModule, GroceryStorage, Recognizer};
 use blcks_module_openrouter::{OpenRouterError, Question};
 use blcks_settings::accept;
@@ -15,16 +16,6 @@ use super::*;
 
 const ANNA: &str = "user-anna";
 const BEN: &str = "user-ben";
-
-struct Switch(Arc<AtomicBool>);
-
-#[async_trait]
-impl ConfigurationSource for Switch {
-    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
-        let is_on = self.0.load(Ordering::SeqCst);
-        Ok(is_on.then(Settings::default))
-    }
-}
 
 /// Fails with the error, if there is one.
 struct TestAi(Mutex<Option<OpenRouterError>>);

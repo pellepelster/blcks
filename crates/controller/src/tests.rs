@@ -10,15 +10,13 @@ use blcks_authentication::{KnownUser, UserDirectory};
 use blcks_core::NodeHealth;
 use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
-use blcks_module::{
-    BoxError, ConfigurationSource, ControllerDataDirectory, Module, Progress, UserSettingsSource,
-};
+use blcks_module::testing::DefaultSettings;
+use blcks_module::{BoxError, ControllerDataDirectory, Module, Progress};
 use blcks_module_cluster::testing;
 use blcks_module_grocery::testing::add_photo_with_copy;
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_openrouter::{OpenRouterModule, OpenRouterParameters};
 use blcks_raft::{KeyValueStore, Node};
-use blcks_settings::Settings;
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 use tokio::time::sleep;
@@ -104,28 +102,12 @@ fn names(directory: &Path) -> Vec<String> {
 const PHOTO: &[u8] =
     b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xFF\xFF\xFF\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0;";
 
-#[async_trait]
-impl UserSettingsSource for NoSettings {
-    async fn user_settings(&self, _: &str) -> Result<Settings, BoxError> {
-        Ok(Settings::default())
-    }
-}
-
 struct NoUsers;
 
 #[async_trait]
 impl UserDirectory for NoUsers {
     async fn find(&self, _: &str) -> Result<Option<KnownUser>, BoxError> {
         Ok(None)
-    }
-}
-
-struct NoSettings;
-
-#[async_trait]
-impl ConfigurationSource for NoSettings {
-    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
-        Ok(Some(Settings::default()))
     }
 }
 
@@ -156,13 +138,14 @@ async fn data_1_workload() {
 
     let key = StorageKey::derive(&secret());
     let storage = GroceryStorage::open(&ControllerDataDirectory::new(&data), &[key]).unwrap();
-    let openrouter = OpenRouterModule::new(NoSettings, &OpenRouterParameters::default()).unwrap();
+    let openrouter =
+        OpenRouterModule::new(DefaultSettings, &OpenRouterParameters::default()).unwrap();
     let grocery = GroceryModule::new(
         storage,
-        NoSettings,
+        DefaultSettings,
         Arc::new(openrouter),
         Arc::new(NoUsers),
-        NoSettings,
+        DefaultSettings,
     );
     let (progress, _steps) = Progress::new();
     grocery.pre_start(progress).await.unwrap();

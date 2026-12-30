@@ -1,9 +1,9 @@
 //! Uses a small mail server, so that the emails are really sent.
 
-use std::sync::Arc;
 use std::time::Duration;
 
-use blcks_module::BoxError;
+use blcks_module::HealthStatus;
+use blcks_module::testing::{TestConfiguration, values_of};
 use blcks_settings::accept;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -30,33 +30,12 @@ fn with(mut options: Value, name: &str, value: &str) -> Value {
     options
 }
 
-/// The settings of the cluster, without a cluster.
-#[derive(Clone)]
-struct TestSettings(Arc<Mutex<Settings>>);
-
-impl TestSettings {
-    fn new(options: &Value) -> Self {
-        Self(Arc::new(Mutex::new(values(options))))
-    }
-
-    fn set(&self, options: &Value) {
-        *self.0.lock().unwrap() = values(options);
-    }
+fn configuration(values: &Value) -> TestConfiguration {
+    TestConfiguration::new(&ENABLED, &CONFIGURATION, values)
 }
 
-#[async_trait]
-impl ConfigurationSource for TestSettings {
-    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
-        let values = self.0.lock().unwrap().clone();
-        Ok(ENABLED.is_on(&values).then_some(values))
-    }
-}
-
-fn values(options: &Value) -> Settings {
-    let mut settings = vec![ENABLED.setting()];
-    settings.extend(CONFIGURATION.settings);
-    let changes = accept(&settings, options.as_object().unwrap()).0;
-    Settings::default().with(&changes)
+fn values(values: &Value) -> Settings {
+    values_of(&ENABLED, &CONFIGURATION, values)
 }
 
 /// Rejects recipients at `example.net`. Returns all lines of the clients.
@@ -121,7 +100,7 @@ async fn error_of(module: &MailModule) -> Option<String> {
 #[tokio::test]
 async fn sends_an_email() {
     let (port, mut received) = mail_server().await;
-    let module = MailModule::new(TestSettings::new(&options(port)));
+    let module = MailModule::new(configuration(&options(port)));
     assert_eq!(module.check_ready().await, Ok(()));
     send(&module, ADDRESS).await.unwrap();
     let mail = next_mail(&mut received).await;
@@ -140,7 +119,7 @@ async fn sends_an_email() {
 #[tokio::test]
 async fn sends_nothing_without_the_encryption() {
     let (port, mut received) = mail_server().await;
-    let settings = TestSettings::new(&with(options(port), "encryption", "starttls"));
+    let settings = configuration(&with(options(port), "encryption", "starttls"));
     let module = MailModule::new(settings);
     let error = send(&module, ADDRESS).await.unwrap_err().to_string();
     assert!(error.contains("does not support"), "{error}");
@@ -153,7 +132,7 @@ async fn sends_nothing_without_the_encryption() {
 #[tokio::test]
 async fn module_4_health_tells_if_an_email_was_not_sent() {
     let (port, _received) = mail_server().await;
-    let settings = TestSettings::new(&options(port));
+    let settings = configuration(&options(port));
     let module = MailModule::new(settings.clone());
     // Not the original text, because it contains the address.
     let error = send(&module, "a@example.net").await.unwrap_err();
@@ -178,7 +157,7 @@ async fn module_4_health_tells_if_an_email_was_not_sent() {
 async fn module_6_uses_changed_settings_without_a_restart() {
     let (port, mut received) = mail_server().await;
     let (other_port, mut other) = mail_server().await;
-    let settings = TestSettings::new(&options(port));
+    let settings = configuration(&options(port));
     let module = MailModule::new(settings.clone());
     send(&module, ADDRESS).await.unwrap();
     next_mail(&mut received).await;
@@ -196,7 +175,7 @@ async fn module_8_sends_nothing_while_it_is_off() {
     let (port, mut received) = mail_server().await;
     let mut off = options(port);
     off["enabled"] = false.into();
-    let module = MailModule::new(TestSettings::new(&off));
+    let module = MailModule::new(configuration(&off));
     assert_eq!(module.check_ready().await, Err(MailError::Off));
     assert_eq!(send(&module, ADDRESS).await, Err(MailError::Off));
     assert!(received.try_recv().is_err());
@@ -205,7 +184,7 @@ async fn module_8_sends_nothing_while_it_is_off() {
 
 #[tokio::test]
 async fn api_5_tells_everything_that_is_wrong_with_the_settings() {
-    let module = MailModule::new(TestSettings::new(&options(25)));
+    let module = MailModule::new(configuration(&options(25)));
     let check = async |changes: &[(&str, &str)]| {
         let changes = changes.iter();
         let new = changes.fold(options(25), |new, (name, value)| with(new, name, value));
@@ -253,7 +232,7 @@ async fn api_5_tells_everything_that_is_wrong_with_the_settings() {
 #[tokio::test]
 async fn another_server_does_not_get_the_password() {
     let old = values(&with(options(25), "password", "private"));
-    let module = MailModule::new(TestSettings::new(&options(25)));
+    let module = MailModule::new(configuration(&options(25)));
     let password = |changes: Value| {
         let changes = changes.as_object().unwrap();
         let mut changes = accept(CONFIGURATION.settings, changes).0;

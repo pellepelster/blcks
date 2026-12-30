@@ -30,6 +30,16 @@ impl Health {
             .unwrap_or_else(|error| Value::String(format!("no details: {error}")));
         Self { status, details }
     }
+
+    /// Degraded if there is a problem, which the details explain. Otherwise healthy.
+    pub fn degraded_if(has_problem: bool, details: impl Serialize) -> Self {
+        let status = if has_problem {
+            HealthStatus::Degraded
+        } else {
+            HealthStatus::Healthy
+        };
+        Self::new(status, details)
+    }
 }
 
 #[cfg(test)]
@@ -47,6 +57,17 @@ mod tests {
         let health = Health::new(HealthStatus::Degraded, Details { files: 3 });
         let expected = json!({ "status": "degraded", "details": { "files": 3 } });
         assert_eq!(serde_json::to_value(health).unwrap(), expected);
+    }
+
+    #[test]
+    fn module_4_a_problem_degrades() {
+        for (has_problem, expected) in [
+            (true, HealthStatus::Degraded),
+            (false, HealthStatus::Healthy),
+        ] {
+            let health = Health::degraded_if(has_problem, 1);
+            assert_eq!(health, Health::new(expected, 1));
+        }
     }
 
     #[test]

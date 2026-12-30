@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use blcks_settings::accept;
+use blcks_module::testing::{TestConfiguration, values_of};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -12,22 +12,12 @@ use super::*;
 const KEY: &str = "key-1";
 const IMAGE: &[u8] = b"image";
 
-/// The settings of the cluster, without a cluster.
-#[derive(Clone)]
-struct TestSettings(Arc<Mutex<Settings>>);
-
-#[async_trait]
-impl ConfigurationSource for TestSettings {
-    async fn settings(&self) -> Result<Option<Settings>, BoxError> {
-        let values = self.0.lock().unwrap().clone();
-        Ok(ENABLED.is_on(&values).then_some(values))
-    }
+fn configuration(values: &Value) -> TestConfiguration {
+    TestConfiguration::new(&ENABLED, &CONFIGURATION, values)
 }
 
-fn values(changes: Value) -> Settings {
-    let settings = [ENABLED.setting(), &API_KEY, &VISION_MODEL, &SPEECH_MODEL];
-    let changes = accept(&settings, changes.as_object().unwrap()).0;
-    Settings::default().with(&changes)
+fn values(values: Value) -> Settings {
+    values_of(&ENABLED, &CONFIGURATION, &values)
 }
 
 type Answer = (u16, String);
@@ -96,8 +86,8 @@ impl Server {
         );
     }
 
-    fn module(&self, settings: Value) -> (OpenRouterModule, TestSettings) {
-        let settings = TestSettings(Arc::new(Mutex::new(values(settings))));
+    fn module(&self, settings: Value) -> (OpenRouterModule, TestConfiguration) {
+        let settings = configuration(&settings);
         let client = Client::with_url(&self.url, false).unwrap();
         (
             OpenRouterModule::with_client(settings.clone(), client),
@@ -221,7 +211,7 @@ async fn sends_nothing_while_it_is_off() {
     assert_eq!(server.take_requests(), []);
 
     // Without a restart.
-    *settings.0.lock().unwrap() = values(json!({ "enabled": true, "api-key": KEY }));
+    settings.set(&json!({ "enabled": true, "api-key": KEY }));
     server.says("text");
     assert_eq!(module.text(IMAGE, "image/png").await.unwrap(), "text");
 }
@@ -277,17 +267,14 @@ async fn module_4_health_tells_if_openrouter_can_not_be_used() {
     assert_eq!(health_of(&module).await, refused);
 
     // Another node could have saved the new key.
-    let first = settings.0.lock().unwrap().clone();
-    *settings.0.lock().unwrap() = values(json!({ "enabled": true, "api-key": "key-2" }));
+    settings.set(&json!({ "enabled": true, "api-key": "key-2" }));
     assert_eq!(health_of(&module).await, health("healthy", None));
-    *settings.0.lock().unwrap() = first;
+    settings.set(&json!({ "enabled": true, "api-key": KEY }));
     server.says("");
     module.text(IMAGE, "image/png").await.unwrap();
     assert_eq!(health_of(&module).await, health("healthy", None));
 
-    let settings = TestSettings(Arc::new(Mutex::new(values(
-        json!({ "enabled": true, "api-key": KEY }),
-    ))));
+    let settings = configuration(&json!({ "enabled": true, "api-key": KEY }));
     let unused = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let url = format!("http://{}", unused.local_addr().unwrap());
     drop(unused);
@@ -378,7 +365,7 @@ async fn only_uses_encrypted_connections() {
 /// Possible if one administrator removes the key while another one turns on the module.
 #[tokio::test]
 async fn module_4_is_degraded_without_a_key() {
-    let settings = TestSettings(Arc::new(Mutex::new(values(json!({ "enabled": true })))));
+    let settings = configuration(&json!({ "enabled": true }));
     let module = OpenRouterModule::new(settings, &OpenRouterParameters::default()).unwrap();
     let expected = health("degraded", Some("there is no API key"));
     assert_eq!(health_of(&module).await, expected);

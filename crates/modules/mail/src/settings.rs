@@ -18,13 +18,13 @@ pub(crate) static HOST: Setting = Setting::new(
     "host",
     "Mail server",
     "For example mail.example.org.",
-    text(253),
+    SettingType::text(253),
 );
 pub(crate) static PORT: Setting = Setting::new(
     "port",
     "Port",
     "Optional. The default is 587 for STARTTLS, 465 for TLS, and 25 without encryption.",
-    text(5),
+    SettingType::text(5),
 );
 pub(crate) static ENCRYPTION: Setting = Setting::new(
     "encryption",
@@ -52,7 +52,7 @@ pub(crate) static USERNAME: Setting = Setting::new(
     "username",
     "User name",
     "Optional, only with a password.",
-    text(254),
+    SettingType::text(254),
 );
 pub(crate) static PASSWORD: Setting = Setting::new(
     "password",
@@ -68,20 +68,12 @@ pub(crate) static FROM: Setting = Setting::new(
     "from",
     "Sender",
     "The address that the emails come from, for example blcks@example.org.",
-    text(254),
+    SettingType::text(254),
 );
 pub(crate) static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "Send emails with a mail server, e.g. the codes to log in.",
     settings: &[&HOST, &PORT, &ENCRYPTION, &USERNAME, &PASSWORD, &FROM],
 };
-
-const fn text(max_length: usize) -> SettingType {
-    SettingType::Text {
-        default: "",
-        max_length,
-        secret: false,
-    }
-}
 
 /// Without a port that is not valid.
 fn smtp_options(settings: &Settings) -> (SmtpOptions, Option<Problem>) {

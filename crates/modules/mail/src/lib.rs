@@ -13,7 +13,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use blcks_module::{
-    ConfigurationSource, EnabledSetting, Health, HealthStatus, Module, ModuleSettings, ModuleType,
+    ConfigurationSource, EnabledSetting, Health, Module, ModuleSettings, ModuleType,
 };
 use blcks_problem::{Problem, in_english};
 use blcks_settings::{SettingChanges, Settings};
@@ -127,11 +127,7 @@ impl Module for MailModule {
 
     async fn health(&self) -> Health {
         let error = self.error().await;
-        let status = match error {
-            Some(_) => HealthStatus::Degraded,
-            None => HealthStatus::Healthy,
-        };
-        Health::new(status, MailDetails { error })
+        Health::degraded_if(error.is_some(), MailDetails { error })
     }
 
     fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {

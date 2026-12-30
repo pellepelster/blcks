@@ -14,14 +14,14 @@ pub(crate) static DOMAIN: Setting = Setting::new(
     "domain",
     "Domain",
     "For example blcks.example.org. It has to lead to the nodes of this cluster.",
-    text(253),
+    SettingType::text(253),
 );
 
 pub(crate) static EMAIL: Setting = Setting::new(
     "email",
     "Email address",
     "Optional, for the account at Let's Encrypt.",
-    text(254),
+    SettingType::text(254),
 );
 
 pub(crate) static TERMS: Setting = Setting::new(
@@ -43,11 +43,3 @@ pub(crate) static CONFIGURATION: ModuleSettings = ModuleSettings {
     description: "Get a certificate from Let's Encrypt, and offer the web apps and the API with HTTPS.",
     settings: &[&DOMAIN, &EMAIL, &TERMS, &TEST_SERVER],
 };
-
-const fn text(max_length: usize) -> SettingType {
-    SettingType::Text {
-        default: "",
-        max_length,
-        secret: false,
-    }
-}

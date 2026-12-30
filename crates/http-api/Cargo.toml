@@ -41,6 +41,7 @@ uuid.workspace = true
 zeroize = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
+blcks-module = { workspace = true, features = ["testing"] }
 blcks-module-cluster = { workspace = true, features = ["testing"] }
 blcks-module-grocery = { workspace = true, features = ["testing"] }
 blcks-module-openrouter.workspace = true

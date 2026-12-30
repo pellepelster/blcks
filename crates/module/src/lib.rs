@@ -11,6 +11,8 @@ mod model;
 mod parameters;
 mod progress;
 mod settings;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 use std::error::Error;
 use std::future::pending;

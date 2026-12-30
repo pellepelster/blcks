@@ -327,7 +327,7 @@ async fn another_node_takes_over() {
 async fn module_4_shows_a_port_that_can_not_be_used() {
     let setup = Setup::start().await;
     let module = setup.module();
-    module.step(now()).await.unwrap();
+    module.step(seconds_since_1970()).await.unwrap();
     module.report_port(443, Some("The port is taken.".to_string()));
     assert_eq!(module.health().await.status, HealthStatus::Degraded);
     let error = module.details(START).await.unwrap().error;

@@ -56,6 +56,11 @@ pub fn time_since_1970() -> Duration {
     time.unwrap_or_default()
 }
 
+/// The same in seconds.
+pub fn seconds_since_1970() -> u64 {
+    time_since_1970().as_secs()
+}
+
 /// In lower case.
 pub fn hex(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(2 * bytes.len());
