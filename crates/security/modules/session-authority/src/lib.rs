@@ -1,16 +1,21 @@
-//! Signs the tokens of all sessions, for all logins of this node that start sessions.
+//! Signs the tokens of all sessions, for all logins of this node that start sessions. Also stores on all nodes
+//! which sessions ended, and the codes that start sessions of apps.
 
+mod app_codes;
 mod authority;
 mod constants;
+mod ended_sessions;
 mod model;
 
 use async_trait::async_trait;
 use blcks_module::{Health, HealthStatus, Module, ModuleType};
 use schemars::{Schema, SchemaGenerator};
 
+pub use self::app_codes::AppCodes;
 pub use self::authority::{EndedSessions, SessionAuthority};
-pub use self::constants::SESSION_DURATION;
 use self::constants::TYPE;
+pub use self::constants::{APP_CODE_DURATION, SESSION_DURATION};
+pub use self::ended_sessions::ReplicatedEndedSessions;
 use self::model::Details;
 pub use self::model::Session;
 

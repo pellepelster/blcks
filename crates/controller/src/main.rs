@@ -3,7 +3,6 @@
 
 mod constants;
 mod controller;
-mod ended_sessions;
 mod process;
 mod rotation;
 mod settings;

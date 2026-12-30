@@ -15,11 +15,11 @@ use blcks_base::seconds_since_1970;
 use self::model::{AppCodeResponse, AppCodeStatusResponse, SessionResponse};
 use super::login::{TokenResponse, not_stored};
 use crate::ApiState;
-use crate::constants::CODE_DURATION;
 use crate::gate::token_of;
 use crate::texts;
 use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::{empty, error};
+use blcks_module_session_authority::APP_CODE_DURATION;
 
 pub(super) async fn read(Extension(principal): Extension<Principal>) -> Json<SessionResponse> {
     Json(principal.into())
@@ -85,7 +85,7 @@ pub(super) async fn create_app_code(
         Ok(code) => {
             let content = AppCodeResponse {
                 code: &code,
-                expires_in_seconds: CODE_DURATION.as_secs(),
+                expires_in_seconds: APP_CODE_DURATION.as_secs(),
             };
             not_stored(content)
         }

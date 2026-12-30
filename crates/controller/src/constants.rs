@@ -4,11 +4,6 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use std::time::Duration;
 
-// Ended sessions.
-
-/// The name of the list (DATA-5).
-pub(crate) const ENDED_SESSIONS: &str = "ended-sessions";
-
 // Signals.
 
 /// Signals within this time belong together, e.g. if a terminal and a script both send one.

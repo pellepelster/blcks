@@ -39,7 +39,6 @@ use axum::extract::connect_info::MockConnectInfo;
 use super::*;
 use crate::gate::ProtectedEndpoint;
 
-mod app_codes;
 mod grocery;
 
 /// The status and the codes, with their fields.

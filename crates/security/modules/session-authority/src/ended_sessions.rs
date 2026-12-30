@@ -3,17 +3,17 @@
 use async_trait::async_trait;
 use blcks_module::{BoxError, ModuleId, ModuleType};
 use blcks_module_cluster::RaftClusterModule;
-use blcks_module_session_authority::{EndedSessions, SESSION_DURATION, Session};
 use blcks_raft::{KeyValueList, WriteError};
 
-use crate::constants::ENDED_SESSIONS;
+use crate::constants::{ENDED_SESSIONS, SESSION_DURATION};
+use crate::{EndedSessions, Session};
 
 /// Each entry has the id of a session as its name, and the time when it expires as its value.
-pub(crate) struct ReplicatedEndedSessions(KeyValueList);
+pub struct ReplicatedEndedSessions(KeyValueList);
 
 impl ReplicatedEndedSessions {
     /// Of one login module.
-    pub(crate) fn new(cluster: &RaftClusterModule, login: ModuleType) -> Self {
+    pub fn new(cluster: &RaftClusterModule, login: ModuleType) -> Self {
         Self(cluster.entries_of(login, ModuleId::DEFAULT, ENDED_SESSIONS))
     }
 
@@ -57,10 +57,10 @@ impl EndedSessions for ReplicatedEndedSessions {
 #[cfg(test)]
 mod tests {
     use blcks_module_cluster::testing;
-    use blcks_module_session_authority::SessionAuthority;
     use tempfile::TempDir;
 
     use super::*;
+    use crate::SessionAuthority;
 
     const LOGIN: ModuleType = ModuleType::new("email");
 

@@ -5,10 +5,12 @@ edition.workspace = true
 
 [dependencies]
 async-trait.workspace = true
-base64ct = "1"
+base64ct = { version = "1", features = ["alloc"] }
 blcks-authentication.workspace = true
 blcks-encryption.workspace = true
 blcks-module.workspace = true
+blcks-module-cluster.workspace = true
+blcks-raft.workspace = true
 # The same implementation as the one of jsonwebtoken
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["alloc", "pkcs8", "zeroize"] }
 hkdf.workspace = true
@@ -18,10 +20,13 @@ schemars.workspace = true
 serde.workspace = true
 sha2.workspace = true
 uuid.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
+blcks-module-cluster = { workspace = true, features = ["testing"] }
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "rt"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [lints]
 workspace = true

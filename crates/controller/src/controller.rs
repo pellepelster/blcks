@@ -23,7 +23,9 @@ use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_mail::MailModule;
 use blcks_module_node_data::NodeDataModule;
 use blcks_module_openrouter::{OpenRouterModule, OpenRouterParameters};
-use blcks_module_session_authority::{SessionAuthority, SessionAuthorityModule};
+use blcks_module_session_authority::{
+    ReplicatedEndedSessions, SessionAuthority, SessionAuthorityModule,
+};
 use blcks_module_settings::SettingsModule;
 use blcks_module_users::UsersModule;
 use blcks_object_data::RotationReport;
@@ -31,7 +33,6 @@ use blcks_raft::{Member, Node, PreSharedKey};
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
-use crate::ended_sessions::ReplicatedEndedSessions;
 use crate::rotation;
 use crate::settings::{ClusterOptions, NoCluster};
 

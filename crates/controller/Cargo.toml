@@ -8,7 +8,6 @@ name = "blcks"
 path = "src/main.rs"
 
 [dependencies]
-async-trait.workspace = true
 blcks-authentication.workspace = true
 blcks-core.workspace = true
 blcks-encryption.workspace = true
@@ -39,10 +38,10 @@ tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sig
 zeroize = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
+async-trait.workspace = true
 blcks-module = { workspace = true, features = ["testing"] }
 blcks-module-grocery = { workspace = true, features = ["testing"] }
 blcks-module-cluster = { workspace = true, features = ["testing"] }
-blcks-settings.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 uuid.workspace = true

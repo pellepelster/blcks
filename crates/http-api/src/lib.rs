@@ -7,7 +7,6 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
-mod app_codes;
 mod constants;
 mod endpoints;
 mod gate;
@@ -30,11 +29,11 @@ use blcks_core::{NodeHealth, Registry};
 use blcks_endpoint::describe_errors;
 use blcks_module::{BoxError, Module};
 use blcks_module_cluster::RaftClusterModule;
+use blcks_module_session_authority::AppCodes;
 use blcks_module_settings::SettingsModule;
 use blcks_raft::Node;
 use tokio::net::TcpListener;
 
-use crate::app_codes::AppCodes;
 use crate::endpoints::{ConfigurationResponse, Endpoints};
 
 pub use crate::public::PublicPorts;

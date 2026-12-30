@@ -6,14 +6,6 @@ use axum::http::{HeaderName, HeaderValue, header};
 
 use crate::web_app::{AppsFiles, ConsoleFiles, WebApp};
 
-// Codes for apps.
-
-/// Short, because everybody who sees a code can use it.
-pub(crate) const CODE_DURATION: Duration = Duration::from_secs(2 * 60);
-
-/// The name of the list (DATA-5).
-pub(crate) const APP_CODES: &str = "app-codes";
-
 // Descriptions of the health.
 
 pub(crate) const HEALTH_WORKS: &str = "Healthy or degraded.";
