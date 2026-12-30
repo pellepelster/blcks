@@ -1,5 +1,7 @@
 //! The one form that all errors of the API have (API-1).
 
+mod model;
+
 use std::fmt::Display;
 
 use aide::OperationOutput;
@@ -9,9 +11,8 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use blcks_problem::{Kind, Language, Problem, Severity, Text};
-use schemars::JsonSchema;
-use serde::Serialize;
 
+pub(crate) use self::model::{ApiErrorMessage, ApiErrorResponse};
 use crate::texts;
 
 /// Why a request failed. `describe_errors` writes the content in the language of the request.
@@ -97,49 +98,6 @@ impl OperationOutput for Failure {
     type Inner = Self;
 }
 
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "ApiErrorResponse")]
-pub(crate) struct Errors {
-    /// At least one.
-    errors: Vec<ErrorMessage>,
-}
-
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "ApiErrorMessage")]
-pub(crate) struct ErrorMessage {
-    /// Always the same for the same error, in all languages.
-    code: &'static str,
-    severity: SeverityName,
-    /// For the user, in the language of the request.
-    message: String,
-    /// The name of the value in the request that is wrong, missing if there is no single one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "String")]
-    field: Option<String>,
-}
-
-#[derive(Serialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-#[schemars(inline)]
-enum SeverityName {
-    Error,
-    Warning,
-}
-
-impl ErrorMessage {
-    pub(crate) fn new(problem: &Problem, language: Language) -> Self {
-        Self {
-            code: problem.code(),
-            severity: match problem.severity() {
-                Severity::Error => SeverityName::Error,
-                Severity::Warning => SeverityName::Warning,
-            },
-            message: problem.message(language),
-            field: problem.field().map(str::to_string),
-        }
-    }
-}
-
 /// The one that the user prefers (API-4).
 pub(crate) fn language_of(headers: &HeaderMap) -> Language {
     let values = headers.get_all(header::ACCEPT_LANGUAGE).iter();
@@ -168,12 +126,7 @@ pub(crate) async fn describe_errors(request: Request, next: Next) -> Response {
             vec![text.into()]
         }
     };
-    let problems = problems.iter();
-    let errors = Errors {
-        errors: problems
-            .map(|problem| ErrorMessage::new(problem, language))
-            .collect(),
-    };
+    let errors = ApiErrorResponse::new(&problems, language);
     let content = serde_json::to_vec(&errors).expect("it only contains texts");
     let headers = response.headers_mut();
     headers.remove(header::CONTENT_LENGTH);

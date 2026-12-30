@@ -14,8 +14,6 @@ use blcks_module::BoxError;
 use openraft::async_runtime::WatchReceiver;
 use openraft::{Config, Raft, RaftMetrics};
 use rusqlite::Connection;
-use schemars::JsonSchema;
-use serde::Serialize;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex as AsyncMutex;
 use uuid::Uuid;
@@ -32,29 +30,27 @@ use crate::storage::Storage;
 pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The cluster as a node sees it.
-#[derive(Serialize, JsonSchema)]
 pub struct ClusterStatus {
     /// The node that answers.
-    id: String,
-    /// The node that all changes go through, null if there is none right now.
-    leader: Option<String>,
+    pub id: String,
+    /// The node that all changes go through, `None` if there is none right now.
+    pub leader: Option<String>,
     /// Increases with each election of a leader.
-    term: u64,
+    pub term: u64,
     /// The last log entry that this node has applied.
-    last_applied: Option<u64>,
-    members: Vec<MemberStatus>,
+    pub last_applied: Option<u64>,
+    pub members: Vec<MemberStatus>,
 }
 
 /// A node of the cluster.
-#[derive(Serialize, JsonSchema)]
-struct MemberStatus {
-    id: String,
-    /// Where other nodes can connect to, null if they can not.
-    address: Option<PeerAddress>,
+pub struct MemberStatus {
+    pub id: String,
+    /// Where other nodes can connect to, `None` if they can not.
+    pub address: Option<PeerAddress>,
     /// Whether its vote counts for elections and changes.
-    voter: bool,
+    pub voter: bool,
     /// Whether the node that answers is connected to it.
-    connected: bool,
+    pub connected: bool,
 }
 
 pub struct Node {

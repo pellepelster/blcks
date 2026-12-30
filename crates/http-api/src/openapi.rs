@@ -11,14 +11,13 @@ use aide::openapi::{
 };
 use aide::transform::{TransformOperation, TransformResponse};
 use axum::Json;
-use blcks_core::ModuleHealth;
-use blcks_module::{HealthStatus, Module, module_key};
+use blcks_module::{Module, module_key};
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema, json_schema};
 use serde_json::Value;
 
-use crate::endpoints::Endpoints;
-use crate::failure::Errors;
+use crate::endpoints::{Endpoints, HealthStatusResponse, ModuleHealthResponse, NodeResponse};
+use crate::failure::ApiErrorResponse;
 
 const TOKEN: &str = "token";
 
@@ -91,7 +90,7 @@ pub(crate) fn add_module_health(module: &dyn Module) {
     in_context(|context| {
         let generator = &mut context.schema;
         let mut details = vec![module.details_schema(generator)];
-        let status = generator.subschema_for::<HealthStatus>();
+        let status = generator.subschema_for::<HealthStatusResponse>();
         // MODULE-8
         let enabled = if module.enabled_setting().is_some() {
             details
@@ -125,7 +124,7 @@ pub(crate) fn add_module_health(module: &dyn Module) {
 }
 
 fn module_health_name(key: &str) -> String {
-    format!("ModuleHealth.{key}")
+    format!("{key}.{}", ModuleHealthResponse::schema_name())
 }
 
 fn module_health(key: &str) -> Schema {
@@ -138,7 +137,7 @@ pub(crate) fn module_health_response<'a, const STATUS: u16>(
     key: &str,
     description: &str,
 ) -> TransformOperation<'a> {
-    operation.response_with::<STATUS, Json<ModuleHealth>, _>(|mut response| {
+    operation.response_with::<STATUS, Json<ModuleHealthResponse>, _>(|mut response| {
         for content in response.inner().content.values_mut() {
             content.schema = Some(object(module_health(key)));
         }
@@ -155,7 +154,7 @@ pub(crate) fn module_health_response<'a, const STATUS: u16>(
 fn describe_known_modules(openapi: &mut OpenApi, keys: &[String]) {
     let schemas = &mut openapi.components.get_or_insert_default().schemas;
     let node = schemas
-        .get_mut("NodeStatus")
+        .get_mut(&*NodeResponse::schema_name())
         .expect("it is part of the health");
     let properties = node.json_schema.ensure_object().get_mut("properties");
     let modules = properties.and_then(|properties| properties.get_mut("modules"));
@@ -193,7 +192,10 @@ fn add_turned_off(operation: &mut Operation) {
 
 /// Known because all endpoints with a token have errors.
 fn errors() -> Schema {
-    Schema::new_ref(format!("#/components/schemas/{}", Errors::schema_name()))
+    Schema::new_ref(format!(
+        "#/components/schemas/{}",
+        ApiErrorResponse::schema_name()
+    ))
 }
 
 /// The error of the token has the same status as a module that does not work (API-1).
@@ -341,7 +343,9 @@ pub(crate) fn error<'a, const STATUS: u16>(
     operation: TransformOperation<'a>,
     description: &str,
 ) -> TransformOperation<'a> {
-    operation.response_with::<STATUS, Json<Errors>, _>(|response| response.description(description))
+    operation.response_with::<STATUS, Json<ApiErrorResponse>, _>(|response| {
+        response.description(description)
+    })
 }
 
 /// A response with a text.

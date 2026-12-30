@@ -48,7 +48,7 @@ pub fn parse_node_id(value: &str) -> Result<String, &'static str> {
 pub struct PeerAddress(String);
 
 impl PeerAddress {
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }

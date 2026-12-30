@@ -200,8 +200,8 @@ fn state_of(step: LoginStep) -> String {
 async fn logs_in_with_the_code_of_the_email() {
     let (mail_module, mut received) = test_mail();
     let module = module(&mail_module);
-    let first = serde_json::to_value(module.begin_login().await.unwrap()).unwrap();
-    assert_eq!(first["fields"][0]["name"], ADDRESS);
+    let LoginStep::Form { fields, .. } = module.begin_login().await.unwrap();
+    assert_eq!(fields[0].name, ADDRESS);
 
     let state = state_of(request_code(&module, " ADMIN@Example.org ").await);
     let mail = next_mail(&mut received).await;
@@ -234,9 +234,9 @@ async fn does_not_tell_who_can_log_in() {
     let module = module(&mail_module);
     let mut steps = Vec::new();
     for address in ["other@example.org", "no address", ADMIN, USER] {
-        let mut step = serde_json::to_value(request_code(&module, address).await).unwrap();
-        let state = step["state"].take();
-        assert_eq!(state.as_str().unwrap().len(), 64);
+        let mut step = request_code(&module, address).await;
+        let LoginStep::Form { state, .. } = &mut step;
+        assert_eq!(state.take().unwrap().len(), 64);
         steps.push(step);
     }
     assert!(steps.iter().all(|step| *step == steps[0]));

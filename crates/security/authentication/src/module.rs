@@ -5,8 +5,6 @@ use std::net::IpAddr;
 
 use async_trait::async_trait;
 use blcks_module::{Module, ModuleGroup};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::principal::Principal;
@@ -62,8 +60,7 @@ pub enum LoginProgress {
 pub const STATE: &str = "state";
 
 /// What has to be done to log in.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoginStep {
     /// Fill in all fields. The answer has their values by their names.
     Form {
@@ -86,7 +83,7 @@ impl LoginStep {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoginField {
     pub name: String,
     /// Shown to the user.
@@ -96,11 +93,13 @@ pub struct LoginField {
 }
 
 /// The values are erased when they are dropped.
-#[derive(Deserialize, JsonSchema)]
-#[serde(transparent)]
-pub struct LoginAnswer(
-    #[schemars(with = "BTreeMap<String, String>")] BTreeMap<String, Zeroizing<String>>,
-);
+pub struct LoginAnswer(BTreeMap<String, Zeroizing<String>>);
+
+impl From<BTreeMap<String, Zeroizing<String>>> for LoginAnswer {
+    fn from(values: BTreeMap<String, Zeroizing<String>>) -> Self {
+        Self(values)
+    }
+}
 
 impl LoginAnswer {
     pub fn get(&self, name: &str) -> Option<&str> {

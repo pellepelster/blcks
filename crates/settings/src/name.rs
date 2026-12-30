@@ -4,13 +4,10 @@ use std::borrow::Cow;
 use std::fmt;
 
 use blcks_base::{check_id, problem_of_id};
-use schemars::JsonSchema;
-use serde::Serialize;
 
 /// The name of a setting, different for all settings that belong together. The stored value is found by it, so it
 /// must never change.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
-#[serde(transparent)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SettingName(Cow<'static, str>);
 
 impl SettingName {

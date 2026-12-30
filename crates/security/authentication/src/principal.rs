@@ -1,8 +1,5 @@
 //! What is known about the sender of a request, independent of the kind of its token.
 
-use schemars::JsonSchema;
-use serde::Serialize;
-
 /// Allows one kind of access. None of them includes another one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Permission {
@@ -33,8 +30,7 @@ pub enum Permission {
 }
 
 /// Decides which permissions a principal has.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     /// Has all permissions.
     Admin,

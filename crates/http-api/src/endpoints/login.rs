@@ -1,5 +1,7 @@
 //! Endpoints to log in.
 
+mod model;
+
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,13 +11,13 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use blcks_authentication::{
-    LoginAnswer, LoginError, LoginFailure, LoginInfo, LoginProgress, LoginStep, Token,
-};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use zeroize::Zeroizing;
+use blcks_authentication::{LoginError, LoginFailure, LoginProgress};
+use serde::Serialize;
 
+pub(super) use self::model::TokenResponse;
+use self::model::{
+    AppLoginRequest, LoginRequest, LoginResponse, LoginResultResponse, LoginStepResponse,
+};
 use crate::ApiState;
 use crate::endpoints::session::now;
 use crate::failure::Failure;
@@ -25,14 +27,15 @@ use crate::texts;
 const UNAVAILABLE: &str = "This login is not available right now.";
 
 /// All ways to log in.
-pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<LoginInfo>> {
-    Json(api.authenticator.offered().await)
+pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<LoginResponse>> {
+    let logins = api.authenticator.offered().await;
+    Json(logins.into_iter().map(LoginResponse::from).collect())
 }
 
 pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation
         .summary("All ways to log in")
-        .response_with::<200, Json<Vec<LoginInfo>>, _>(|response| {
+        .response_with::<200, Json<Vec<LoginResponse>>, _>(|response| {
             response.description(
                 "In the order in which they should be offered, without those that are turned off.",
             )
@@ -40,9 +43,12 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
 }
 
 /// Tells what is needed to log in.
-pub(super) async fn begin(api: Arc<ApiState>, id: String) -> Result<Json<LoginStep>, Failure> {
+pub(super) async fn begin(
+    api: Arc<ApiState>,
+    id: String,
+) -> Result<Json<LoginStepResponse>, Failure> {
     let step = api.authenticator.begin_login(&id).await;
-    step.map(Json).map_err(failed)
+    Ok(Json(step.map_err(failed)?.into()))
 }
 
 pub(super) fn describe_begin(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -56,49 +62,25 @@ pub(super) fn not_stored(content: impl Serialize) -> Response {
     (headers, Json(content)).into_response()
 }
 
-#[derive(Serialize, JsonSchema)]
-pub(super) struct NewToken<'a> {
-    /// Has to be sent with all other requests, as `Authorization: Bearer <token>`.
-    token: &'a str,
-    /// Null if it does not expire.
-    expires_in_seconds: Option<u64>,
-}
-
-impl<'a> NewToken<'a> {
-    pub(super) fn of(token: &'a Token) -> Self {
-        Self {
-            token: &token.value,
-            expires_in_seconds: token.expires_in.map(|duration| duration.as_secs()),
-        }
-    }
-}
-
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-enum LoginResult<'a> {
-    Finished(NewToken<'a>),
-    Next(LoginStep),
-}
-
 /// Returns a new token, or what is still needed.
 pub(super) async fn complete(
     api: Arc<ApiState>,
     id: String,
     client: SocketAddr,
-    answer: LoginAnswer,
+    answer: LoginRequest,
 ) -> Result<Response, Failure> {
     let progress = (api
         .authenticator
-        .complete_login(&id, client.ip(), answer)
+        .complete_login(&id, client.ip(), answer.into())
         .await)
         .map_err(failed)?;
     let token;
     let content = match progress {
         LoginProgress::Finished(finished) => {
             token = finished;
-            LoginResult::Finished(NewToken::of(&token))
+            LoginResultResponse::Finished(TokenResponse::of(&token))
         }
-        LoginProgress::Next(step) => LoginResult::Next(step),
+        LoginProgress::Next(step) => LoginResultResponse::Next(step.into()),
     };
     Ok(not_stored(content))
 }
@@ -106,7 +88,7 @@ pub(super) async fn complete(
 pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = operation
         .summary("Logs in with the values of all fields, by their names")
-        .response_with::<200, Json<LoginResult<'_>>, _>(|response| {
+        .response_with::<200, Json<LoginResultResponse<'_>>, _>(|response| {
             response.description("The token, or the next step if something is still needed.")
         });
     operation = json_errors(operation, "does not have texts by their names.");
@@ -118,18 +100,10 @@ pub(super) fn describe_complete(operation: TransformOperation<'_>) -> TransformO
     error::<503>(operation, UNAVAILABLE)
 }
 
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(super) struct AppLogin {
-    /// From `/v1/session/app/code`.
-    #[schemars(with = "String")]
-    code: Zeroizing<String>,
-}
-
 /// Returns the token of a new session, which does not expire (SECURITY-1).
 pub(super) async fn log_in_app(
     State(api): State<Arc<ApiState>>,
-    Json(login): Json<AppLogin>,
+    Json(login): Json<AppLoginRequest>,
 ) -> Result<Response, Failure> {
     let failed = |error| match error {
         LoginError::Rejected => Failure::new(StatusCode::UNAUTHORIZED, &texts::APP_CODE_REJECTED),
@@ -144,13 +118,13 @@ pub(super) async fn log_in_app(
     // Fails if the session of who created the code has ended since.
     let token = api.authenticator.start_app_session(&token).await;
     let token = token.map_err(failed)?;
-    Ok(not_stored(NewToken::of(&token)))
+    Ok(not_stored(TokenResponse::of(&token)))
 }
 
 pub(super) fn describe_log_in_app(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = operation
         .summary("Logs in an app with the code that a user shows to it")
-        .response_with::<200, Json<NewToken<'_>>, _>(|response| {
+        .response_with::<200, Json<TokenResponse<'_>>, _>(|response| {
             response.description("Its token only has the rights of a user, and does not expire.")
         });
     operation = json_errors(operation, "does not have a code.");
@@ -174,5 +148,30 @@ fn failed(failure: LoginFailure) -> Failure {
             Failure::new(StatusCode::UNAUTHORIZED, &texts::LOGIN_REJECTED)
         }
         LoginFailure::Failed(LoginError::Unavailable) => Failure::unavailable(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use blcks_authentication::{LoginAnswer, LoginField, LoginStep};
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn api_10_the_json_does_not_depend_on_the_types_of_the_logins() {
+        let step = LoginStep::form(vec![LoginField {
+            name: "password".to_string(),
+            label: "Password".to_string(),
+            secret: true,
+        }]);
+        let fields = json!([{ "name": "password", "label": "Password", "secret": true }]);
+        let expected = json!({ "type": "form", "message": null, "fields": fields, "state": null });
+        let step = LoginStepResponse::from(step);
+        assert_eq!(json!(step), expected);
+        assert_eq!(json!(LoginResultResponse::Next(step)), expected);
+
+        let answer: LoginRequest = serde_json::from_value(json!({ "password": "a" })).unwrap();
+        assert_eq!(LoginAnswer::from(answer).get("password"), Some("a"));
     }
 }

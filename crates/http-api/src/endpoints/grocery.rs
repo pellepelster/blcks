@@ -1,6 +1,7 @@
 //! Endpoints for the grocery lists. The module checks who sees and changes what (LIST-2).
 
 mod changes;
+mod model;
 mod photos;
 
 use std::sync::Arc;
@@ -16,18 +17,21 @@ use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use blcks_authentication::{Permission, Principal};
 use blcks_module_grocery::texts::{self, Text};
-use blcks_module_grocery::{
-    Category, CategoryValues, GroceryError, GroceryModule, Item, ItemValues, List, ListOwner,
-    ListValues, MAX_LIMIT, NewItem, Page, PageRequest, Suggestion,
-};
+use blcks_module_grocery::{GroceryError, GroceryModule, MAX_LIMIT, Page, PageRequest};
 use blcks_problem::{Language, Problem};
 use schemars::JsonSchema;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 
+use self::model::{
+    GroceryCategoryOrderRequest, GroceryCategoryRequest, GroceryCategoryResponse,
+    GroceryItemCategoryRequest, GroceryItemRequest, GroceryItemResponse, GroceryListRequest,
+    GroceryListResponse, GroceryNewItemRequest, GroceryOwnerRequest, GrocerySuggestionResponse,
+    ItemsQueryRequest, PageQueryRequest, PageResponse, SuggestionsQueryRequest,
+};
 use super::Endpoints;
 use crate::ApiState;
-use crate::failure::{Errors, Failure, language_of};
+use crate::failure::{ApiErrorResponse, Failure, language_of};
 use crate::gate::Endpoint;
 use crate::openapi::{Place, empty, parameter};
 use crate::texts as general;
@@ -116,12 +120,6 @@ impl<S: Send + Sync, const COUNT: usize> FromRequestParts<S> for Ids<COUNT> {
 
 impl<const COUNT: usize> OperationInput for Ids<COUNT> {}
 
-#[derive(Deserialize)]
-struct RawPage {
-    offset: Option<String>,
-    limit: Option<String>,
-}
-
 /// Which part of a list is requested.
 struct Paged(PageRequest);
 
@@ -129,7 +127,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Paged {
     type Rejection = Failure;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Failure> {
-        let QueryOf(raw) = QueryOf::<RawPage>::from_request_parts(parts, state).await?;
+        let QueryOf(raw) = QueryOf::<PageQueryRequest>::from_request_parts(parts, state).await?;
         let mut page = PageRequest::default();
         let mut errors = Vec::new();
         match raw.offset.map(|offset| offset.parse()) {
@@ -193,34 +191,6 @@ impl<T: JsonSchema> OperationInput for Content<T> {
         let name = T::schema_name().to_string();
         (context.schema.definitions_mut()).insert(name, schema.to_value());
     }
-}
-
-/// Only true if it is written like this, everything else means false.
-#[derive(Deserialize)]
-struct Shown {
-    checked: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Search {
-    text: Option<String>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[schemars(rename = "GroceryCategoryOrderRequest")]
-#[serde(deny_unknown_fields)]
-struct CategoryOrder {
-    /// All categories of the list, each of them once.
-    ids: Vec<i64>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[schemars(rename = "GroceryItemCategoryRequest")]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct ItemCategory {
-    /// One of the categories of the list, null or missing for none.
-    #[serde(default)]
-    category_id: Option<i64>,
 }
 
 type Answer = Result<Response, Failure>;
@@ -305,7 +275,7 @@ fn error_of<'a>(
     status: u16,
     description: &str,
 ) -> TransformOperation<'a> {
-    response::<Errors>(operation, status, description)
+    response::<ApiErrorResponse>(operation, status, description)
 }
 
 fn response<'a, T: JsonSchema + Serialize>(
@@ -337,6 +307,10 @@ impl Endpoints {
     }
 }
 
+fn page_of<T, R: From<T>>(page: Page<T>) -> PageResponse<R> {
+    page.into()
+}
+
 /// Only tells the compiler the type of the answer.
 fn answer(answer: impl Future<Output = Answer> + Send) -> impl Future<Output = Answer> + Send {
     answer
@@ -364,21 +338,21 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     const INVALID: (u16, &str) = (400, "The name or the icon is not valid, or the request is.");
     let read_all = with!(module, async |caller in Caller, Paged(page) in Paged| {
         let lists = module.lists(&caller.user, caller.language, page).await;
-        Ok(Json(lists.map_err(failed)?).into_response())
+        Ok(Json(page_of::<_, GroceryListResponse>(lists.map_err(failed)?)).into_response())
     });
-    let add = with!(module, async |caller in Caller, Content(values) in Content<ListValues>| {
-        let list = module.add_list(&caller.user, values, caller.language).await;
-        Ok((StatusCode::CREATED, Json(list.map_err(failed)?)).into_response())
+    let add = with!(module, async |caller in Caller, Content(values) in Content<GroceryListRequest>| {
+        let list = module.add_list(&caller.user, values.into(), caller.language).await;
+        Ok((StatusCode::CREATED, Json(GroceryListResponse::from(list.map_err(failed)?))).into_response())
     });
     let read = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let list = module.list(&caller.user, id).await;
-        Ok(Json(list.map_err(failed)?).into_response())
+        Ok(Json(GroceryListResponse::from(list.map_err(failed)?)).into_response())
     });
     let change = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Content(values) in Content<ListValues>
+        caller in Caller, Ids([id]) in Ids<1>, Content(values) in Content<GroceryListRequest>
     | {
-        let list = module.change_list(&caller.user, id, values).await;
-        Ok(Json(list.map_err(failed)?).into_response())
+        let list = module.change_list(&caller.user, id, values.into()).await;
+        Ok(Json(GroceryListResponse::from(list.map_err(failed)?)).into_response())
     });
     let delete = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let deleted = module.delete_list(&caller.user, id).await;
@@ -386,10 +360,10 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         Ok(StatusCode::NO_CONTENT.into_response())
     });
     let set_owner = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Content(new) in Content<ListOwner>
+        caller in Caller, Ids([id]) in Ids<1>, Content(new) in Content<GroceryOwnerRequest>
     | {
         let list = module.set_owner(&caller.user, id, &new.owner).await;
-        Ok(Json(list.map_err(failed)?).into_response())
+        Ok(Json(GroceryListResponse::from(list.map_err(failed)?)).into_response())
     });
     vec![
         Endpoint::new(
@@ -411,7 +385,7 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                      administrators",
                 )
             }
-            .returns::<List>(operation, 200)
+            .returns::<GroceryListResponse>(operation, 200)
             },
         ),
         Endpoint::new(Method::GET, ALL, READ, read_all, |operation| {
@@ -422,7 +396,7 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[NO_PAGE],
                 ..Description::new(summary)
             }
-            .returns::<Page<List>>(operation, 200)
+            .returns::<PageResponse<GroceryListResponse>>(operation, 200)
         }),
         Endpoint::new(Method::POST, ALL, WRITE, add, |operation| {
             Description {
@@ -436,7 +410,7 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new("Adds a list, with default categories")
             }
-            .returns::<List>(operation, 201)
+            .returns::<GroceryListResponse>(operation, 201)
         }),
         Endpoint::new(Method::GET, ONE, READ, read, |operation| {
             Description {
@@ -444,7 +418,7 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[NO_LIST],
                 ..Description::new("A list")
             }
-            .returns::<List>(operation, 200)
+            .returns::<GroceryListResponse>(operation, 200)
         }),
         Endpoint::new(Method::PUT, ONE, WRITE, change, |operation| {
             Description {
@@ -457,7 +431,7 @@ fn lists(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new("Changes a list. Only its owner can rename or share it")
             }
-            .returns::<List>(operation, 200)
+            .returns::<GroceryListResponse>(operation, 200)
         }),
         Endpoint::new(Method::DELETE, ONE, WRITE, delete, |operation| {
             Description {
@@ -487,25 +461,25 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     );
     let read = with!(module, async |caller in Caller, Ids([id]) in Ids<1>, Paged(page) in Paged| {
         let categories = module.categories(&caller.user, id, page).await;
-        Ok(Json(categories.map_err(failed)?).into_response())
+        Ok(Json(page_of::<_, GroceryCategoryResponse>(categories.map_err(failed)?)).into_response())
     });
     let add = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Content(values) in Content<CategoryValues>
+        caller in Caller, Ids([id]) in Ids<1>, Content(values) in Content<GroceryCategoryRequest>
     | {
-        let category = module.add_category(&caller.user, id, values).await;
-        Ok((StatusCode::CREATED, Json(category.map_err(failed)?)).into_response())
+        let category = module.add_category(&caller.user, id, values.into()).await;
+        Ok((StatusCode::CREATED, Json(GroceryCategoryResponse::from(category.map_err(failed)?))).into_response())
     });
     let order = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Content(order) in Content<CategoryOrder>
+        caller in Caller, Ids([id]) in Ids<1>, Content(order) in Content<GroceryCategoryOrderRequest>
     | {
         let categories = module.order_categories(&caller.user, id, order.ids).await;
-        Ok(Json(categories.map_err(failed)?).into_response())
+        Ok(Json(page_of::<_, GroceryCategoryResponse>(categories.map_err(failed)?)).into_response())
     });
     let change = with!(module, async |
-        caller in Caller, Ids([list, id]) in Ids<2>, Content(values) in Content<CategoryValues>
+        caller in Caller, Ids([list, id]) in Ids<2>, Content(values) in Content<GroceryCategoryRequest>
     | {
-        let category = module.change_category(&caller.user, list, id, values).await;
-        Ok(Json(category.map_err(failed)?).into_response())
+        let category = module.change_category(&caller.user, list, id, values.into()).await;
+        Ok(Json(GroceryCategoryResponse::from(category.map_err(failed)?)).into_response())
     });
     let delete = with!(module, async |caller in Caller, Ids([list, id]) in Ids<2>| {
         let deleted = module.delete_category(&caller.user, list, id).await;
@@ -520,7 +494,7 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[NO_PAGE, NO_LIST],
                 ..Description::new("The categories of a list, in their order")
             }
-            .returns::<Page<Category>>(operation, 200)
+            .returns::<PageResponse<GroceryCategoryResponse>>(operation, 200)
         }),
         Endpoint::new(Method::POST, ALL, WRITE, add, |operation| {
             const INVALID: (u16, &str) =
@@ -530,7 +504,7 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[INVALID, NO_LIST, EXISTS, NO_ROOM],
                 ..Description::new("Adds a category at the end of a list")
             }
-            .returns::<Category>(operation, 201)
+            .returns::<GroceryCategoryResponse>(operation, 201)
         }),
         Endpoint::new(Method::PUT, ORDER, WRITE, order, |operation| {
             Description {
@@ -544,7 +518,7 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new("Changes the order of the categories of a list")
             }
-            .returns::<Page<Category>>(operation, 200)
+            .returns::<PageResponse<GroceryCategoryResponse>>(operation, 200)
         }),
         Endpoint::new(Method::PUT, ONE, WRITE, change, |operation| {
             Description {
@@ -556,7 +530,7 @@ fn categories(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new("Changes a category of a list")
             }
-            .returns::<Category>(operation, 200)
+            .returns::<GroceryCategoryResponse>(operation, 200)
         }),
         Endpoint::new(Method::DELETE, ONE, WRITE, delete, |operation| {
             Description {
@@ -584,46 +558,46 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         "The name, the amount or the unit is not valid, or the request is.",
     );
     let read_all = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Paged(page) in Paged, QueryOf(shown) in QueryOf<Shown>
+        caller in Caller, Ids([id]) in Ids<1>, Paged(page) in Paged, QueryOf(shown) in QueryOf<ItemsQueryRequest>
     | {
         let checked = shown.checked.is_some_and(|checked| checked == "true");
         let items = module.items(&caller.user, id, checked, page).await;
-        Ok(Json(items.map_err(failed)?).into_response())
+        Ok(Json(page_of::<_, GroceryItemResponse>(items.map_err(failed)?)).into_response())
     });
     let suggest = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Paged(page) in Paged, QueryOf(search) in QueryOf<Search>
+        caller in Caller, Ids([id]) in Ids<1>, Paged(page) in Paged, QueryOf(search) in QueryOf<SuggestionsQueryRequest>
     | {
         let text = search.text.unwrap_or_default();
         let suggestions = module.suggestions(&caller.user, id, &text, page).await;
-        Ok(Json(suggestions.map_err(failed)?).into_response())
+        Ok(Json(page_of::<_, GrocerySuggestionResponse>(suggestions.map_err(failed)?)).into_response())
     });
     let forget = with!(module, async |caller in Caller, Ids([list, id]) in Ids<2>| {
         module.forget(&caller.user, list, id).await.map_err(failed)?;
         Ok(StatusCode::NO_CONTENT.into_response())
     });
-    let add = with!(module, async |caller in Caller, Content(item) in Content<NewItem>| {
-        let item = module.add_item(&caller.user, item).await;
-        Ok((StatusCode::CREATED, Json(item.map_err(failed)?)).into_response())
+    let add = with!(module, async |caller in Caller, Content(item) in Content<GroceryNewItemRequest>| {
+        let item = module.add_item(&caller.user, item.into()).await;
+        Ok((StatusCode::CREATED, Json(GroceryItemResponse::from(item.map_err(failed)?))).into_response())
     });
     let read = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let item = module.item(&caller.user, id).await;
-        Ok(Json(item.map_err(failed)?).into_response())
+        Ok(Json(GroceryItemResponse::from(item.map_err(failed)?)).into_response())
     });
     let change = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Content(values) in Content<ItemValues>
+        caller in Caller, Ids([id]) in Ids<1>, Content(values) in Content<GroceryItemRequest>
     | {
-        let item = module.change_item(&caller.user, id, values).await;
-        Ok(Json(item.map_err(failed)?).into_response())
+        let item = module.change_item(&caller.user, id, values.into()).await;
+        Ok(Json(GroceryItemResponse::from(item.map_err(failed)?)).into_response())
     });
     let set_category = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Content(category) in Content<ItemCategory>
+        caller in Caller, Ids([id]) in Ids<1>, Content(category) in Content<GroceryItemCategoryRequest>
     | {
         let item = module.set_category(&caller.user, id, category.category_id).await;
-        Ok(Json(item.map_err(failed)?).into_response())
+        Ok(Json(GroceryItemResponse::from(item.map_err(failed)?)).into_response())
     });
     let check = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let item = module.check_item(&caller.user, id).await;
-        Ok(Json(item.map_err(failed)?).into_response())
+        Ok(Json(GroceryItemResponse::from(item.map_err(failed)?)).into_response())
     });
     let delete = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         module.delete_item(&caller.user, id).await.map_err(failed)?;
@@ -642,7 +616,7 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[NO_PAGE, NO_LIST],
                 ..Description::new("The items to buy, by the order of their categories")
             }
-            .returns::<Page<Item>>(operation, 200)
+            .returns::<PageResponse<GroceryItemResponse>>(operation, 200)
         }),
         Endpoint::new(Method::GET, SUGGESTIONS, READ, suggest, |operation| {
             const TEXT: (&str, &str, &str) = ("text", "string", "What the names contain.");
@@ -654,7 +628,7 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[NO_PAGE, NO_LIST],
                 ..Description::new(summary)
             }
-            .returns::<Page<Suggestion>>(operation, 200)
+            .returns::<PageResponse<GrocerySuggestionResponse>>(operation, 200)
         }),
         Endpoint::new(Method::DELETE, SUGGESTION, WRITE, forget, |operation| {
             Description {
@@ -680,7 +654,7 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new("Adds an item to a list")
             }
-            .returns::<Item>(operation, 201)
+            .returns::<GroceryItemResponse>(operation, 201)
         }),
         Endpoint::new(Method::GET, ONE, READ, read, |operation| {
             Description {
@@ -688,7 +662,7 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[NO_ITEM],
                 ..Description::new("An item, also one that was bought")
             }
-            .returns::<Item>(operation, 200)
+            .returns::<GroceryItemResponse>(operation, 200)
         }),
         Endpoint::new(Method::PUT, ONE, WRITE, change, |operation| {
             Description {
@@ -696,7 +670,7 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[INVALID, NO_ITEM, UNKNOWN_CATEGORY],
                 ..Description::new("Changes an item. What is missing is removed")
             }
-            .returns::<Item>(operation, 200)
+            .returns::<GroceryItemResponse>(operation, 200)
         }),
         Endpoint::new(Method::PUT, CATEGORY, WRITE, set_category, |operation| {
             Description {
@@ -708,7 +682,7 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new("Changes the category of an item")
             }
-            .returns::<Item>(operation, 200)
+            .returns::<GroceryItemResponse>(operation, 200)
         }),
         Endpoint::new(Method::POST, CHECK, WRITE, check, |operation| {
             Description {
@@ -716,7 +690,7 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 errors: &[(404, "The user sees no such item that is to buy.")],
                 ..Description::new("The item was bought")
             }
-            .returns::<Item>(operation, 200)
+            .returns::<GroceryItemResponse>(operation, 200)
         }),
         Endpoint::new(Method::DELETE, ONE, WRITE, delete, |operation| {
             Description {
@@ -731,7 +705,58 @@ fn items(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
 
 #[cfg(test)]
 mod tests {
+    use blcks_module_grocery::{Item, List, Time};
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn api_10_the_json_does_not_depend_on_the_types_of_the_module() {
+        let created_at = Time(1_793_260_800_007);
+        let mut list = List {
+            id: 1,
+            name: "Food".to_string(),
+            shared: true,
+            mine: false,
+            owner_deleted: false,
+            items: 2,
+            icon: None,
+            created_at,
+            updated_at: None,
+        };
+        let to_json = |list: &List| json!(GroceryListResponse::from(list.clone()));
+        let mut expected = json!({
+            "id": 1, "name": "Food", "shared": true, "mine": false, "items": 2, "icon": null,
+            "createdAt": "2026-10-29T08:00:00.007Z", "updatedAt": null,
+        });
+        assert_eq!(to_json(&list), expected);
+        list.owner_deleted = true;
+        expected["ownerDeleted"] = json!(true);
+        assert_eq!(to_json(&list), expected);
+
+        let mut item = Item {
+            id: 3,
+            list_id: 1,
+            name: "Milk".to_string(),
+            amount: Some(1.5),
+            unit: Some("l".to_string()),
+            category_id: None,
+            created_at: Time(0),
+            updated_at: None,
+            checked_at: None,
+            photo_id: None,
+        };
+        let to_json = |item: &Item| json!(GroceryItemResponse::from(item.clone()));
+        let mut expected = json!({
+            "id": 3, "listId": 1, "name": "Milk", "amount": 1.5, "unit": "l", "categoryId": null,
+            "createdAt": "1970-01-01T00:00:00.000Z", "updatedAt": null,
+        });
+        assert_eq!(to_json(&item), expected);
+        (item.checked_at, item.photo_id) = (Some(created_at), Some(4));
+        expected["checkedAt"] = json!("2026-10-29T08:00:00.007Z");
+        expected["photoId"] = json!(4);
+        assert_eq!(to_json(&item), expected);
+    }
 
     #[test]
     fn tells_when_there_is_no_room_and_when_to_try_again() {

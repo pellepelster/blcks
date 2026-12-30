@@ -7,8 +7,6 @@ use std::time::{Duration, Instant};
 
 use blcks_base::client_of;
 use blcks_module::{BoxError, is_enabled, module_key, module_path};
-use schemars::JsonSchema;
-use serde::Serialize;
 
 use crate::module::{
     AuthenticationModule, LOGIN, LoginAnswer, LoginError, LoginProgress, LoginStep,
@@ -24,14 +22,14 @@ const WINDOW: Duration = Duration::from_secs(60);
 /// can guess what is needed to log in anyway.
 const MAX_CLIENTS: usize = 10_000;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoginInfo {
     /// Unique among all logins.
     pub id: String,
     /// Where the API offers it, below the version, e.g. `login/admin-token`.
-    pub(crate) path: String,
+    pub path: String,
     /// Shown to those who can choose between several ways to log in.
-    pub(crate) name: &'static str,
+    pub name: &'static str,
 }
 
 struct Login {
@@ -240,7 +238,6 @@ mod tests {
         EnabledSetting, Health, HealthStatus, Module, ModuleGroup, ModuleType, SettingsSource,
     };
     use blcks_settings::Settings;
-    use serde_json::json;
 
     use super::*;
     use crate::module::LoginField;
@@ -401,18 +398,14 @@ mod tests {
     #[tokio::test]
     async fn each_module_accepts_its_own_tokens() {
         let authenticator = authenticator();
-        let list = serde_json::to_value(authenticator.list()).unwrap();
-        let expected = json!([
-            { "id": "a", "path": "login/a", "name": "test" },
-            { "id": "b", "path": "login/b", "name": "test" },
-        ]);
-        assert_eq!(list, expected);
-        let step = serde_json::to_value(authenticator.begin_login("a").await.unwrap()).unwrap();
-        let fields = json!([{ "name": "password", "label": "Password", "secret": true }]);
-        assert_eq!(
-            step,
-            json!({ "type": "form", "message": null, "fields": fields, "state": null })
-        );
+        let login = |id: &str| LoginInfo {
+            id: id.to_string(),
+            path: format!("login/{id}"),
+            name: "test",
+        };
+        assert_eq!(authenticator.list(), [login("a"), login("b")]);
+        let LoginStep::Form { fields, .. } = authenticator.begin_login("a").await.unwrap();
+        assert_eq!(fields[0].name, "password");
 
         for id in ["a", "b"] {
             let token = log_in(&authenticator, id, id).await.unwrap();

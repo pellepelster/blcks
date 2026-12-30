@@ -1,6 +1,6 @@
 import { ApiError } from '@blcks/errors';
 
-/** What each user has for themselves, see `crates/settings/src/description.rs`. */
+/** What each user has for themselves, see `crates/http-api/src/endpoints/settings/model.rs`. */
 export interface UserSettings {
   id: string;
   /** The own values are at `/v1/<path>/settings`. */
@@ -24,7 +24,7 @@ export type Setting = { name: string; label: string; description: string } & (
 
 export type SettingValue = boolean | string;
 
-/** See `crates/http-api/src/endpoints/settings.rs`. */
+/** See `crates/http-api/src/endpoints/settings/model.rs`. */
 export interface SettingValues {
   values: Record<string, SettingValue>;
   /** Whether there is a value, because secrets are never sent. */

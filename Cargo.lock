@@ -361,8 +361,6 @@ dependencies = [
  "blcks-settings",
  "lettre",
  "schemars",
- "serde",
- "serde_json",
  "sha2 0.11.3",
  "tokio",
  "zeroize",
@@ -505,6 +503,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "time",
  "tokio",
  "tokio-rustls",
  "tokio-util",
@@ -648,7 +647,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
- "time",
  "tokio",
  "unicode-normalization",
  "unicode-segmentation",
@@ -817,8 +815,6 @@ version = "0.0.2"
 dependencies = [
  "blcks-base",
  "blcks-problem",
- "schemars",
- "serde",
  "serde_json",
 ]
 

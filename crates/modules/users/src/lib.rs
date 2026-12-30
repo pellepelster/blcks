@@ -32,7 +32,7 @@ pub const MAX_USERS: usize = 1000;
 /// In characters.
 const MAX_NAME_LENGTH: usize = 64;
 
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct User {
     /// Always the same for the same address.
     pub id: String,

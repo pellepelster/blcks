@@ -16,7 +16,7 @@ pub enum HealthStatus {
     Unavailable,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Health {
     pub status: HealthStatus,
     // MODULE-4

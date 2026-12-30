@@ -1,6 +1,8 @@
 //! Endpoints to read and change the settings of the modules: those of administrators (MODULE-6), and the ones
 //! that each user has for themselves (SETTINGS-2).
 
+mod model;
+
 use std::sync::Arc;
 
 use aide::transform::TransformOperation;
@@ -14,65 +16,39 @@ use blcks_module::{
 use blcks_module_settings::{ModuleSettingsStore, SaveError, UserSettingsStore};
 use blcks_problem::{Language, Problem, Severity};
 use blcks_settings::{Setting, Settings, accept};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
 
+pub(crate) use self::model::ModuleSettingsResponse;
+use self::model::{SettingResponse, SettingsRequest, SettingsResponse, UserSettingsResponse};
 use super::key_value;
 use crate::ApiState;
-use crate::failure::{ErrorMessage, Failure};
+use crate::failure::Failure;
 use crate::openapi::{error, json_errors, unexpected_error};
 use crate::texts;
 
-/// The settings that a module has, without their values.
-#[derive(Clone, Serialize, JsonSchema)]
-pub(crate) struct DescribedSettings {
-    /// The key of the module.
-    id: String,
-    /// The values are at `/v1/<path>/admin/settings`.
-    path: String,
-    name: &'static str,
-    description: &'static str,
-    /// Turns the whole module on or off. Null if the module is always on.
-    enabled: Option<&'static EnabledSetting>,
-    /// All others.
-    settings: &'static [&'static Setting],
-}
-
-pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<DescribedSettings> {
+pub(crate) fn describe(modules: &[Arc<dyn Module>]) -> Vec<ModuleSettingsResponse> {
     let described = |module: &Arc<dyn Module>| {
         let (enabled, settings) = (module.enabled_setting(), module.admin_settings());
         if enabled.is_none() && settings.is_none() {
             return None;
         }
-        Some(DescribedSettings {
+        Some(ModuleSettingsResponse {
             id: module_key(&**module),
             path: module_path(&**module),
             name: module.name(),
             description: settings.map_or("", |settings| settings.description),
-            enabled,
-            settings: settings.map_or(&[], |settings| settings.settings),
+            enabled: enabled.map(|enabled| enabled.setting().into()),
+            settings: settings.map_or(Vec::new(), |settings| {
+                SettingResponse::of_all(settings.settings)
+            }),
         })
     };
     modules.iter().filter_map(described).collect()
 }
 
-/// The settings that each user of a module has for themselves, without their values.
-#[derive(Clone, Serialize, JsonSchema)]
-pub(crate) struct DescribedUserSettings {
-    /// The key of the module.
-    id: String,
-    /// The own values are at `/v1/<path>/settings`.
-    path: String,
-    name: &'static str,
-    description: &'static str,
-    settings: &'static [&'static Setting],
-}
-
 /// Only of modules that are not turned off.
 pub(super) async fn list_own(
     State(api): State<Arc<ApiState>>,
-) -> Result<Json<Vec<DescribedUserSettings>>, Failure> {
+) -> Result<Json<Vec<UserSettingsResponse>>, Failure> {
     let mut all = Vec::new();
     for module in &api.modules_with_user_settings {
         let Some(settings) = module.user_settings() else {
@@ -80,12 +56,12 @@ pub(super) async fn list_own(
         };
         let is_on = is_enabled(&**module).await.map_err(Failure::unexpected)?;
         if is_on != Some(false) {
-            all.push(DescribedUserSettings {
+            all.push(UserSettingsResponse {
                 id: module_key(&**module),
                 path: module_path(&**module),
                 name: module.name(),
                 description: settings.description,
-                settings: settings.settings,
+                settings: SettingResponse::of_all(settings.settings),
             });
         }
     }
@@ -95,7 +71,7 @@ pub(super) async fn list_own(
 pub(super) fn describe_list_own(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = operation
         .summary("What each user can change for themselves, without the values")
-        .response_with::<200, Json<Vec<DescribedUserSettings>>, _>(|response| {
+        .response_with::<200, Json<Vec<UserSettingsResponse>>, _>(|response| {
             response.description("The settings of all modules that have some and are turned on.")
         });
     unexpected_error(operation)
@@ -109,9 +85,9 @@ pub(super) async fn read_own(
     store: Arc<UserSettingsStore>,
     module: Arc<dyn Module>,
     principal: Principal,
-) -> Result<Json<SettingsAnswer>, Failure> {
+) -> Result<Json<SettingsResponse>, Failure> {
     let settings = load_own(&store, &principal).await?;
-    Ok(Json(SettingsAnswer::new(
+    Ok(Json(SettingsResponse::new(
         &own_settings(&*module),
         &settings,
     )))
@@ -127,8 +103,8 @@ pub(super) async fn write_own(
     store: Arc<UserSettingsStore>,
     module: Arc<dyn Module>,
     principal: Principal,
-    changes: Changes,
-) -> Result<Json<SettingsAnswer>, Failure> {
+    changes: SettingsRequest,
+) -> Result<Json<SettingsResponse>, Failure> {
     let account = principal.account();
     let account =
         account.ok_or_else(|| Failure::new(StatusCode::FORBIDDEN, &texts::SHARED_TOKEN))?;
@@ -141,7 +117,7 @@ pub(super) async fn write_own(
     let saved = store.set(account, &changes).await;
     saved.map_err(|error| key_value::not_written(&error))?;
     // This node possibly does not know the change yet.
-    Ok(Json(SettingsAnswer::new(&described, &new)))
+    Ok(Json(SettingsResponse::new(&described, &new)))
 }
 
 pub(super) fn describe_write_own(operation: TransformOperation<'_>) -> TransformOperation<'_> {
@@ -168,44 +144,14 @@ async fn load_own(store: &UserSettingsStore, principal: &Principal) -> Result<Se
         .map_err(Failure::unexpected)
 }
 
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "Settings")]
-pub(super) struct SettingsAnswer {
-    /// By the names of the settings: true or false for a switch, otherwise a text.
-    values: Map<String, Value>,
-    /// Whether a secret setting has a value, by the names of the settings. The values are never sent.
-    secrets: Map<String, Value>,
-    /// Warnings about the new values, which were saved. Missing if there are none.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    errors: Vec<ErrorMessage>,
-}
-
-impl SettingsAnswer {
-    fn new(described: &[&Setting], settings: &Settings) -> Self {
-        Self {
-            values: settings.public(described),
-            secrets: settings.secrets(described),
-            errors: Vec::new(),
-        }
-    }
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Changes {
-    /// By the names of the settings, also of secret ones. All others stay the same. An empty text removes
-    /// a secret.
-    values: Map<String, Value>,
-}
-
-pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<DescribedSettings>> {
+pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<ModuleSettingsResponse>> {
     Json(api.described_settings.clone())
 }
 
 pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation
         .summary("What an administrator can change while the nodes run, without the values")
-        .response_with::<200, Json<Vec<DescribedSettings>>, _>(|response| {
+        .response_with::<200, Json<Vec<ModuleSettingsResponse>>, _>(|response| {
             response.description("The settings of all modules that have some.")
         })
 }
@@ -214,9 +160,9 @@ pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOpera
 pub(super) async fn read(
     store: Arc<ModuleSettingsStore>,
     module: Arc<dyn Module>,
-) -> Result<Json<SettingsAnswer>, Failure> {
+) -> Result<Json<SettingsResponse>, Failure> {
     let settings = load(&store).await?;
-    Ok(Json(SettingsAnswer::new(
+    Ok(Json(SettingsResponse::new(
         &all_admin_settings(&*module),
         &settings,
     )))
@@ -233,8 +179,8 @@ pub(super) async fn write(
     store: Arc<ModuleSettingsStore>,
     module: Arc<dyn Module>,
     language: Language,
-    changes: Changes,
-) -> Result<Json<SettingsAnswer>, Failure> {
+    changes: SettingsRequest,
+) -> Result<Json<SettingsResponse>, Failure> {
     let described = all_admin_settings(&*module);
     let (mut changes, mut problems) = accept(&described, &changes.values);
     let old = load(&store).await?;
@@ -256,12 +202,8 @@ pub(super) async fn write(
     let saved = store.set(&changes).await;
     saved.map_err(not_saved)?;
     // This node possibly does not know the change yet.
-    let warnings = problems.iter();
-    let warnings = warnings.map(|problem| ErrorMessage::new(problem, language));
-    Ok(Json(SettingsAnswer {
-        errors: warnings.collect(),
-        ..SettingsAnswer::new(&described, &new)
-    }))
+    let saved = SettingsResponse::new(&described, &new);
+    Ok(Json(saved.with_warnings(&problems, language)))
 }
 
 fn not_saved(error: SaveError) -> Failure {
@@ -290,7 +232,7 @@ pub(super) fn describe_write(operation: TransformOperation<'_>) -> TransformOper
 
 /// What the changes of both kinds of settings have in common.
 fn describe_change(operation: TransformOperation<'_>) -> TransformOperation<'_> {
-    let mut operation = operation.response_with::<200, Json<SettingsAnswer>, _>(|response| {
+    let mut operation = operation.response_with::<200, Json<SettingsResponse>, _>(|response| {
         response.description("All settings after the change, which a majority has stored.")
     });
     operation = error::<409>(
@@ -310,7 +252,53 @@ mod tests {
     use axum::response::IntoResponse;
     use blcks_raft::WriteError;
 
+    use blcks_settings::{Choice, SettingType};
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn api_10_the_json_does_not_depend_on_the_types_of_the_settings() {
+        const CHOICES: &[Choice] = &[Choice {
+            value: "a",
+            label: "A",
+        }];
+        static ALL: [Setting; 3] = [
+            Setting::new("on", "On", "Help", SettingType::Switch { default: true }),
+            Setting::new(
+                "key",
+                "Key",
+                "Help",
+                SettingType::Text {
+                    default: "",
+                    max_length: 9,
+                    secret: true,
+                },
+            ),
+            Setting::new(
+                "size",
+                "Size",
+                "Help",
+                SettingType::Choice {
+                    default: "a",
+                    choices: CHOICES,
+                },
+            ),
+        ];
+        let described: Vec<_> = ALL.iter().map(SettingResponse::from).collect();
+        let expected = json!([
+            { "name": "on", "label": "On", "description": "Help", "type": "switch", "default": true },
+            {
+                "name": "key", "label": "Key", "description": "Help",
+                "type": "text", "default": "", "max_length": 9, "secret": true,
+            },
+            {
+                "name": "size", "label": "Size", "description": "Help",
+                "type": "choice", "default": "a", "choices": [{ "value": "a", "label": "A" }],
+            },
+        ]);
+        assert_eq!(json!(described), expected);
+    }
 
     #[test]
     fn tells_if_only_a_part_was_saved() {

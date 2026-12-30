@@ -12,7 +12,6 @@ use blcks_module::{
     BoxError, Health, HealthStatus, Module, ModuleId, ModuleType, check_descriptions, is_enabled,
     module_key,
 };
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
@@ -145,13 +144,13 @@ pub struct HealthReport {
     pub modules: BTreeMap<String, ModuleHealth>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ModuleHealth {
-    pub(crate) name: String,
-    /// Null if the module can not be turned off (MODULE-8).
+    pub name: String,
+    /// `None` if the module can not be turned off (MODULE-8).
     // Nodes with an older version do not send it.
     #[serde(default)]
-    pub(crate) enabled: Option<bool>,
+    pub enabled: Option<bool>,
     #[serde(flatten)]
     pub health: Health,
 }

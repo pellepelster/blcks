@@ -8,7 +8,7 @@ plugins {
 
 val spec = rootProject.layout.projectDirectory.file("../openapi.json")
 
-// only what an administrator uses, and the pages: a generic PageResponse of core reads them
+// only what an administrator uses. The names of the pages start with PageOf: a generic PageResponse of core reads them
 val excluded = setOf("GroceryDetails", "GroceryOwnerRequest")
 
 @Suppress("UNCHECKED_CAST")
@@ -16,7 +16,7 @@ val models: List<String> =
     run {
         val document = groovy.json.JsonSlurper().parse(spec.asFile) as Map<String, Any?>
         val schemas = (document["components"] as Map<String, Any?>)["schemas"] as Map<String, Any?>
-        schemas.keys.filter { it.startsWith("Grocery") && !it.endsWith("Page") && it !in excluded }.sorted()
+        schemas.keys.filter { it.startsWith("Grocery") && it !in excluded }.sorted()
     }
 
 val generated = layout.buildDirectory.dir("generated/openapi")

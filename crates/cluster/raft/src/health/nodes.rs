@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 use blcks_core::{HealthReport, ModuleHealth, NodeHealth};
 use blcks_module::HealthStatus;
 use futures_util::future::join_all;
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::time::{MissedTickBehavior, interval};
 
@@ -34,19 +33,18 @@ pub(crate) struct StatusEntry {
 }
 
 /// The last known health of a node.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug)]
 pub struct NodeStatus {
-    pub(crate) id: String,
+    pub id: String,
     /// Whether it is the node that tells this.
-    #[serde(rename = "self")]
     pub is_self: bool,
-    /// The worst one of its modules, null if the node never answered.
+    /// The worst one of its modules, `None` if the node never answered.
     pub status: Option<HealthStatus>,
     /// By the key of the module, e.g. its type, empty if the node never answered.
     pub modules: BTreeMap<String, ModuleHealth>,
     pub age_seconds: Option<u64>,
     /// The node that passed on the report, if it did not come directly.
-    pub(crate) via: Option<String>,
+    pub via: Option<String>,
     /// Why there is no newer report.
     pub error: Option<String>,
 }

@@ -1,8 +1,10 @@
 //! Checks the protection of all endpoints, also of those that are added later.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::future::pending;
 use std::net::IpAddr;
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -531,6 +533,86 @@ async fn api_1_api_4_all_errors_have_the_same_form() {
     }
 }
 
+/// In `openapi.json`, which has all modules. The details of the health belong to the modules (API-11).
+#[test]
+fn api_12_the_names_of_the_types_say_their_direction() {
+    fn collect(value: &Value, schemas: &Value, names: &mut BTreeSet<String>) {
+        match value {
+            Value::Array(values) => values
+                .iter()
+                .for_each(|value| collect(value, schemas, names)),
+            Value::Object(values) => {
+                for (key, value) in values {
+                    let name = value.as_str().filter(|_| key == "$ref");
+                    let name = name.map(|name| name.rsplit('/').next().unwrap());
+                    if let Some(name) = name
+                        && names.insert(name.to_string())
+                    {
+                        collect(&schemas[name], schemas, names);
+                    } else if key != "details" {
+                        collect(value, schemas, names);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let openapi: Value = serde_json::from_str(include_str!("../../../openapi.json")).unwrap();
+    let (mut received, mut sent) = (BTreeSet::new(), BTreeSet::new());
+    for path in openapi["paths"].as_object().unwrap().values() {
+        for operation in path.as_object().unwrap().values() {
+            let schemas = &openapi["components"]["schemas"];
+            collect(&operation["requestBody"], schemas, &mut received);
+            collect(&operation["responses"], schemas, &mut sent);
+        }
+    }
+    assert!(received.contains("UserRequest") && sent.contains("UserResponse"));
+    for name in received {
+        assert!(name.ends_with("Request"), "{name}");
+    }
+    sent.remove("ApiErrorMessage");
+    for name in sent {
+        assert!(name.ends_with("Response"), "{name}");
+    }
+}
+
+#[test]
+fn api_13_all_types_of_the_api_are_in_a_model_module() {
+    fn check(directory: &Path) -> usize {
+        let mut found = 0;
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found += check(&path);
+                continue;
+            }
+            let content = fs::read_to_string(&path).unwrap();
+            let is_model = path.file_name().unwrap() == "model.rs";
+            let has_json = |attribute: &str| {
+                let names = ["Serialize", "Deserialize", "JsonSchema"];
+                names.iter().any(|name| attribute.contains(name))
+            };
+            // Everything up to the name of the type, which has a derive.
+            for part in content.split("#[derive(").skip(1) {
+                let (derived, rest) = part.split_once(")]").unwrap();
+                if !has_json(derived) {
+                    continue;
+                }
+                assert!(is_model, "{path:?}: {derived}");
+                let mut words = rest.split([' ', '\n', '<', '(', '{']);
+                words.find(|word| ["struct", "enum"].contains(word));
+                let name = words.next().unwrap();
+                let is_named = name.ends_with("Request") || name.ends_with("Response");
+                assert!(is_named || name == "ApiErrorMessage", "{path:?}: {name}");
+                found += 1;
+            }
+        }
+        found
+    }
+    let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    assert!(check(&sources) > 30);
+}
+
 /// So nothing is accessible if the authentication is missing by mistake.
 #[tokio::test]
 async fn each_endpoint_needs_a_principal() {
@@ -943,9 +1025,9 @@ async fn openapi_describes_the_health_of_each_module() {
     let directory = TempDir::new().unwrap();
     let openapi: Value = serde_json::from_str(&api(&directory, true).await.openapi()).unwrap();
     let schemas = &openapi["components"]["schemas"];
-    let modules = &schemas["NodeStatus"]["properties"]["modules"];
+    let modules = &schemas["NodeResponse"]["properties"]["modules"];
     // Other nodes can have modules that this one does not know.
-    let any = json!({ "$ref": "#/components/schemas/ModuleHealth" });
+    let any = json!({ "$ref": "#/components/schemas/ModuleHealthResponse" });
     assert_eq!(modules["additionalProperties"], any);
     assert_eq!(modules["properties"].as_object().unwrap().len(), 4);
 
@@ -965,7 +1047,7 @@ async fn openapi_describes_the_health_of_each_module() {
             nothing,
         ),
     ] {
-        let name = format!("ModuleHealth.{key}");
+        let name = format!("{key}.ModuleHealthResponse");
         let reference = json!({ "$ref": format!("#/components/schemas/{name}") });
         assert_eq!(modules["properties"][key], reference);
         for status in ["200", "503"] {
@@ -1403,7 +1485,8 @@ async fn module_8_a_module_that_is_off_only_answers_with_its_health_and_settings
     let schema = &content["application/json"]["schema"];
     assert_eq!(schema["$ref"], "#/components/schemas/ApiErrorResponse");
     assert!(conflict("/v1/other/second/admin/settings").is_null());
-    let health = &openapi["components"]["schemas"]["ModuleHealth.other.second"]["properties"];
+    let health =
+        &openapi["components"]["schemas"]["other.second.ModuleHealthResponse"]["properties"];
     assert_eq!(health["enabled"]["type"], json!(["boolean", "null"]));
 
     let router = router(api);

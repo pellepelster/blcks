@@ -12,7 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Session } from '../session/session';
 
-/** A way to log in, see `crates/security/authentication/src/authenticator.rs`. */
+/** A way to log in, see `crates/http-api/src/endpoints/login/model.rs`. */
 interface LoginInfo {
   id: string;
   /** Where its endpoints are, below `/v1/`. */
@@ -20,7 +20,7 @@ interface LoginInfo {
   name: string;
 }
 
-/** What is needed to log in, see `crates/security/authentication/src/module.rs`. */
+/** What is needed to log in, see `crates/http-api/src/endpoints/login/model.rs`. */
 interface LoginStep {
   type: 'form';
   message: string | null;

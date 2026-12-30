@@ -6,8 +6,6 @@ edition.workspace = true
 [dependencies]
 blcks-problem.workspace = true
 blcks-base.workspace = true
-schemars.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 
 [lints]

@@ -1,4 +1,4 @@
-/** See `crates/modules/users/src/lib.rs`. */
+/** See `crates/http-api/src/endpoints/users/model.rs`. */
 export interface User {
   id: string;
   email: string;

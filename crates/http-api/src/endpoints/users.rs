@@ -1,56 +1,48 @@
 //! Endpoints to manage the users.
 
+mod model;
+
 use std::sync::Arc;
 
 use aide::transform::TransformOperation;
 use axum::Json;
 use axum::http::StatusCode;
-use blcks_module_users::{AddError, MAX_USERS, User, UsersModule, texts};
+use blcks_module_users::{AddError, MAX_USERS, UsersModule, texts};
 use blcks_problem::Problem;
-use schemars::JsonSchema;
-use serde::Deserialize;
 
+use self::model::{UserRequest, UserResponse};
 use super::key_value;
 use crate::failure::Failure;
 use crate::openapi::{empty, error, json_errors, path_parameter, unexpected_error};
 
 /// Reads the data of this node, which can lag behind the leader.
-pub(super) async fn list(users: Arc<UsersModule>) -> Result<Json<Vec<User>>, Failure> {
-    let list = users.list().await;
-    list.map(Json).map_err(Failure::unexpected)
+pub(super) async fn list(users: Arc<UsersModule>) -> Result<Json<Vec<UserResponse>>, Failure> {
+    let list = users.list().await.map_err(Failure::unexpected)?;
+    Ok(Json(list.into_iter().map(UserResponse::from).collect()))
 }
 
 pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let operation = operation
         .summary("All users. The list can be older than the one of other nodes")
-        .response_with::<200, Json<Vec<User>>, _>(|response| {
+        .response_with::<200, Json<Vec<UserResponse>>, _>(|response| {
             response.description("Sorted by the email address.")
         });
     unexpected_error(operation)
 }
 
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(super) struct NewUser {
-    /// Upper and lower case are the same.
-    email: String,
-    /// Empty if the user has none.
-    name: String,
-}
-
 pub(super) async fn add(
     users: Arc<UsersModule>,
-    user: NewUser,
-) -> Result<(StatusCode, Json<User>), Failure> {
+    user: UserRequest,
+) -> Result<(StatusCode, Json<UserResponse>), Failure> {
     let added = users.add(&user.email, &user.name).await;
     let added = added.map_err(not_added)?;
-    Ok((StatusCode::CREATED, Json(added)))
+    Ok((StatusCode::CREATED, Json(added.into())))
 }
 
 pub(super) fn describe_add(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let mut operation = operation
         .summary("Adds a user on all nodes")
-        .response_with::<201, Json<User>, _>(|response| {
+        .response_with::<201, Json<UserResponse>, _>(|response| {
             response.description("The new user, which a majority of the voting nodes has stored.")
         });
     operation = error::<409>(

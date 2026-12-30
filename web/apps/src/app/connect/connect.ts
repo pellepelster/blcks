@@ -7,7 +7,7 @@ import { Qr, qr } from './qr';
 
 const POLL_MS = 2_000;
 
-/** See `crates/http-api/src/endpoints/session.rs`. */
+/** See `crates/http-api/src/endpoints/session/model.rs`. */
 interface NewAppCode {
   code: string;
   expires_in_seconds: number;

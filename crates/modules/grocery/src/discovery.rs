@@ -6,8 +6,6 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use blcks_module_openrouter::{OpenRouterError, OpenRouterModule, Question};
-use schemars::JsonSchema;
-use serde::Serialize;
 use tokio::time::Instant;
 
 use crate::ingredients::Ingredient;
@@ -35,15 +33,12 @@ impl Recognizer for OpenRouterModule {
 }
 
 /// An item that the AI found. It is on no list.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[schemars(rename = "GroceryDiscoveredItemResponse")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DiscoveredItem {
     pub name: String,
     /// Missing if it has none.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub amount: Option<f64>,
     /// Missing if it has none.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
 }
 

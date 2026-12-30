@@ -1,24 +1,20 @@
 //! What settings there are, and which values they can have.
 
 use blcks_problem::Problem;
-use schemars::JsonSchema;
-use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::{SettingChanges, SettingName, texts};
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug)]
 pub struct Setting {
     /// Never changes, because the stored value is found by it.
     pub(crate) name: SettingName,
     pub(crate) label: &'static str,
     description: &'static str,
-    #[serde(flatten)]
     pub(crate) setting_type: SettingType,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug)]
 pub enum SettingType {
     /// On or off.
     Switch { default: bool },
@@ -37,7 +33,7 @@ pub enum SettingType {
     },
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug)]
 pub struct Choice {
     pub value: &'static str,
     pub label: &'static str,
@@ -70,6 +66,14 @@ impl Setting {
 
     pub fn label(&self) -> &'static str {
         self.label
+    }
+
+    pub fn description(&self) -> &'static str {
+        self.description
+    }
+
+    pub fn setting_type(&self) -> &SettingType {
+        &self.setting_type
     }
 
     /// Fails if the description contradicts itself.

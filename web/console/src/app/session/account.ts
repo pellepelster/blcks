@@ -5,7 +5,7 @@ import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import { Session } from './session';
 
-/** Who is logged in, see `crates/http-api/src/endpoints/session.rs`. */
+/** Who is logged in, see `crates/http-api/src/endpoints/session/model.rs`. */
 interface SessionInfo {
   name: string;
   role: 'admin' | 'user';

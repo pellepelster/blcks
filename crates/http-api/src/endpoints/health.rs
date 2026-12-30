@@ -1,17 +1,18 @@
 //! Endpoints for the state of the cluster and its nodes.
 
+mod model;
+
 use std::sync::Arc;
 
 use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use blcks_core::{HealthReport, ModuleHealth};
+use blcks_core::HealthReport;
 use blcks_module::HealthStatus;
-use blcks_raft::{ClusterStatus, NodeStatus};
-use schemars::JsonSchema;
-use serde::Serialize;
 
+use self::model::{ClusterHealthResponse, ClusterStatusResponse};
+pub(crate) use self::model::{HealthStatusResponse, ModuleHealthResponse, NodeResponse};
 use crate::ApiState;
 use crate::failure::Failure;
 use crate::openapi::{module_health_response, or_errors};
@@ -19,25 +20,17 @@ use crate::openapi::{module_health_response, or_errors};
 const WORKS: &str = "Healthy or degraded.";
 const UNAVAILABLE: &str = "Unavailable, or the token can not be checked right now.";
 
-pub(super) async fn status(State(api): State<Arc<ApiState>>) -> Json<ClusterStatus> {
-    Json(api.node.status())
+pub(super) async fn status(State(api): State<Arc<ApiState>>) -> Json<ClusterStatusResponse> {
+    Json(api.node.status().into())
 }
 
 pub(super) fn describe_status(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation.summary("The cluster as this node sees it, without asking others")
 }
 
-#[derive(Serialize, JsonSchema)]
-pub(super) struct ClusterHealth {
-    /// The one of the node that answers, which also depends on the nodes that it can reach.
-    status: HealthStatus,
-    /// All nodes of the cluster, as the node that answers last heard of them.
-    nodes: Vec<NodeStatus>,
-}
-
 pub(super) async fn cluster_health(
     State(api): State<Arc<ApiState>>,
-) -> (StatusCode, Json<ClusterHealth>) {
+) -> (StatusCode, Json<ClusterHealthResponse>) {
     let HealthReport { status, modules } = api.health.check().await;
     let mut nodes = api.node.cluster_health();
     // Checked right now, so that it always fits to the status.
@@ -47,15 +40,20 @@ pub(super) async fn cluster_health(
         own.age_seconds = Some(0);
         own.error = None;
     }
-    (status_code(status), Json(ClusterHealth { status, nodes }))
+    (
+        status_code(status),
+        Json(ClusterHealthResponse::new(status, nodes)),
+    )
 }
 
 pub(super) fn describe_cluster_health(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     let summary = "The health of all nodes, as this node last heard of them";
     operation
         .summary(summary)
-        .response_with::<200, Json<ClusterHealth>, _>(|response| response.description(WORKS))
-        .response_with::<503, Json<ClusterHealth>, _>(|response| {
+        .response_with::<200, Json<ClusterHealthResponse>, _>(|response| {
+            response.description(WORKS)
+        })
+        .response_with::<503, Json<ClusterHealthResponse>, _>(|response| {
             or_errors(response.description(UNAVAILABLE))
         })
 }
@@ -63,9 +61,9 @@ pub(super) fn describe_cluster_health(operation: TransformOperation<'_>) -> Tran
 pub(super) async fn module_health(
     api: Arc<ApiState>,
     key: String,
-) -> Result<(StatusCode, Json<ModuleHealth>), Failure> {
+) -> Result<(StatusCode, Json<ModuleHealthResponse>), Failure> {
     let module = (api.health.check_module(&key).await).ok_or_else(Failure::not_found)?;
-    Ok((status_code(module.health.status), Json(module)))
+    Ok((status_code(module.health.status), Json(module.into())))
 }
 
 pub(super) fn describe_module_health<'a>(

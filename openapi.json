@@ -15,7 +15,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ClusterHealth"
+                  "$ref": "#/components/schemas/ClusterHealthResponse"
                 }
               }
             }
@@ -47,7 +47,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ClusterHealth"
+                      "$ref": "#/components/schemas/ClusterHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -74,7 +74,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Session"
+                  "$ref": "#/components/schemas/SessionResponse"
                 }
               }
             }
@@ -169,7 +169,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NewToken"
+                  "$ref": "#/components/schemas/TokenResponse"
                 }
               }
             }
@@ -221,7 +221,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AppCodeStatus"
+                  "$ref": "#/components/schemas/AppCodeStatusResponse"
                 }
               }
             }
@@ -281,7 +281,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NewAppCode"
+                  "$ref": "#/components/schemas/AppCodeResponse"
                 }
               }
             }
@@ -335,7 +335,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/DescribedSettings"
+                    "$ref": "#/components/schemas/ModuleSettingsResponse"
                   }
                 }
               }
@@ -390,7 +390,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/DescribedUserSettings"
+                    "$ref": "#/components/schemas/UserSettingsResponse"
                   }
                 }
               }
@@ -453,7 +453,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.node-data"
+                  "$ref": "#/components/schemas/node-data.ModuleHealthResponse"
                 }
               }
             }
@@ -485,7 +485,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.node-data"
+                      "$ref": "#/components/schemas/node-data.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -512,7 +512,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.cluster"
+                  "$ref": "#/components/schemas/cluster.ModuleHealthResponse"
                 }
               }
             }
@@ -544,7 +544,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.cluster"
+                      "$ref": "#/components/schemas/cluster.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -571,7 +571,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ClusterStatus"
+                  "$ref": "#/components/schemas/ClusterStatusResponse"
                 }
               }
             }
@@ -907,7 +907,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.module-settings"
+                  "$ref": "#/components/schemas/module-settings.ModuleHealthResponse"
                 }
               }
             }
@@ -939,7 +939,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.module-settings"
+                      "$ref": "#/components/schemas/module-settings.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -966,7 +966,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.openrouter"
+                  "$ref": "#/components/schemas/openrouter.ModuleHealthResponse"
                 }
               }
             }
@@ -998,7 +998,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.openrouter"
+                      "$ref": "#/components/schemas/openrouter.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -1025,7 +1025,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -1083,7 +1083,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Changes"
+                "$ref": "#/components/schemas/SettingsRequest"
               }
             }
           },
@@ -1095,7 +1095,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -1217,7 +1217,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.users"
+                  "$ref": "#/components/schemas/users.ModuleHealthResponse"
                 }
               }
             }
@@ -1249,7 +1249,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.users"
+                      "$ref": "#/components/schemas/users.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -1278,7 +1278,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/User"
+                    "$ref": "#/components/schemas/UserResponse"
                   }
                 }
               }
@@ -1337,7 +1337,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewUser"
+                "$ref": "#/components/schemas/UserRequest"
               }
             }
           },
@@ -1349,7 +1349,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/User"
+                  "$ref": "#/components/schemas/UserResponse"
                 }
               }
             }
@@ -1655,7 +1655,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.acme"
+                  "$ref": "#/components/schemas/acme.ModuleHealthResponse"
                 }
               }
             }
@@ -1687,7 +1687,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.acme"
+                      "$ref": "#/components/schemas/acme.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -1714,7 +1714,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -1772,7 +1772,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Changes"
+                "$ref": "#/components/schemas/SettingsRequest"
               }
             }
           },
@@ -1784,7 +1784,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -1906,7 +1906,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.mail"
+                  "$ref": "#/components/schemas/mail.ModuleHealthResponse"
                 }
               }
             }
@@ -1938,7 +1938,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.mail"
+                      "$ref": "#/components/schemas/mail.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -1965,7 +1965,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -2023,7 +2023,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Changes"
+                "$ref": "#/components/schemas/SettingsRequest"
               }
             }
           },
@@ -2035,7 +2035,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -2157,7 +2157,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.grocery"
+                  "$ref": "#/components/schemas/grocery.ModuleHealthResponse"
                 }
               }
             }
@@ -2189,7 +2189,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.grocery"
+                      "$ref": "#/components/schemas/grocery.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -2216,7 +2216,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -2274,7 +2274,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Changes"
+                "$ref": "#/components/schemas/SettingsRequest"
               }
             }
           },
@@ -2286,7 +2286,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -2573,7 +2573,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroceryListResponsePage"
+                  "$ref": "#/components/schemas/PageOfGroceryListResponse"
                 }
               }
             }
@@ -3116,7 +3116,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroceryCategoryResponsePage"
+                  "$ref": "#/components/schemas/PageOfGroceryCategoryResponse"
                 }
               }
             }
@@ -3372,7 +3372,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroceryCategoryResponsePage"
+                  "$ref": "#/components/schemas/PageOfGroceryCategoryResponse"
                 }
               }
             }
@@ -3762,7 +3762,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroceryItemResponsePage"
+                  "$ref": "#/components/schemas/PageOfGroceryItemResponse"
                 }
               }
             }
@@ -3893,7 +3893,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GrocerySuggestionResponsePage"
+                  "$ref": "#/components/schemas/PageOfGrocerySuggestionResponse"
                 }
               }
             }
@@ -5685,7 +5685,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -5753,7 +5753,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Changes"
+                "$ref": "#/components/schemas/SettingsRequest"
               }
             }
           },
@@ -5765,7 +5765,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -5877,7 +5877,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.session-authority"
+                  "$ref": "#/components/schemas/session-authority.ModuleHealthResponse"
                 }
               }
             }
@@ -5909,7 +5909,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.session-authority"
+                      "$ref": "#/components/schemas/session-authority.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -5936,7 +5936,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.admin-token"
+                  "$ref": "#/components/schemas/admin-token.ModuleHealthResponse"
                 }
               }
             }
@@ -5968,7 +5968,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.admin-token"
+                      "$ref": "#/components/schemas/admin-token.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -5995,7 +5995,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleHealth.email"
+                  "$ref": "#/components/schemas/email.ModuleHealthResponse"
                 }
               }
             }
@@ -6027,7 +6027,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ModuleHealth.email"
+                      "$ref": "#/components/schemas/email.ModuleHealthResponse"
                     },
                     {
                       "$ref": "#/components/schemas/ApiErrorResponse"
@@ -6054,7 +6054,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -6112,7 +6112,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Changes"
+                "$ref": "#/components/schemas/SettingsRequest"
               }
             }
           },
@@ -6124,7 +6124,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Settings"
+                  "$ref": "#/components/schemas/SettingsResponse"
                 }
               }
             }
@@ -6248,7 +6248,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/LoginInfo"
+                    "$ref": "#/components/schemas/LoginResponse"
                   }
                 }
               }
@@ -6264,7 +6264,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AppLogin"
+                "$ref": "#/components/schemas/AppLoginRequest"
               }
             }
           },
@@ -6276,7 +6276,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NewToken"
+                  "$ref": "#/components/schemas/TokenResponse"
                 }
               }
             }
@@ -6343,7 +6343,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginStep"
+                  "$ref": "#/components/schemas/LoginStepResponse"
                 }
               }
             }
@@ -6383,7 +6383,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResult"
+                  "$ref": "#/components/schemas/LoginResultResponse"
                 }
               }
             }
@@ -6460,7 +6460,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginStep"
+                  "$ref": "#/components/schemas/LoginStepResponse"
                 }
               }
             }
@@ -6500,7 +6500,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResult"
+                  "$ref": "#/components/schemas/LoginResultResponse"
                 }
               }
             }
@@ -6660,7 +6660,25 @@
           "errors"
         ]
       },
-      "AppCodeStatus": {
+      "AppCodeResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "The app sends it to `/v1/logins/app`.",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "code",
+          "expires_in_seconds"
+        ]
+      },
+      "AppCodeStatusResponse": {
         "type": "object",
         "properties": {
           "used": {
@@ -6672,7 +6690,7 @@
           "used"
         ]
       },
-      "AppLogin": {
+      "AppLoginRequest": {
         "type": "object",
         "properties": {
           "code": {
@@ -6685,21 +6703,7 @@
           "code"
         ]
       },
-      "Changes": {
-        "type": "object",
-        "properties": {
-          "values": {
-            "description": "By the names of the settings, also of secret ones. All others stay the same. An empty text removes\n a secret.",
-            "type": "object",
-            "additionalProperties": true
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "values"
-        ]
-      },
-      "Choice": {
+      "ChoiceResponse": {
         "type": "object",
         "properties": {
           "label": {
@@ -6714,19 +6718,19 @@
           "label"
         ]
       },
-      "ClusterHealth": {
+      "ClusterHealthResponse": {
         "type": "object",
         "properties": {
           "nodes": {
             "description": "All nodes of the cluster, as the node that answers last heard of them.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NodeStatus"
+              "$ref": "#/components/schemas/NodeResponse"
             }
           },
           "status": {
             "description": "The one of the node that answers, which also depends on the nodes that it can reach.",
-            "$ref": "#/components/schemas/HealthStatus"
+            "$ref": "#/components/schemas/HealthStatusResponse"
           }
         },
         "required": [
@@ -6734,7 +6738,7 @@
           "nodes"
         ]
       },
-      "ClusterStatus": {
+      "ClusterStatusResponse": {
         "description": "The cluster as a node sees it.",
         "type": "object",
         "properties": {
@@ -6761,7 +6765,7 @@
           "members": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MemberStatus"
+              "$ref": "#/components/schemas/MemberResponse"
             }
           },
           "term": {
@@ -6798,85 +6802,6 @@
           "direction",
           "remote_address",
           "connected_seconds"
-        ]
-      },
-      "DescribedSettings": {
-        "description": "The settings that a module has, without their values.",
-        "type": "object",
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "enabled": {
-            "description": "Turns the whole module on or off. Null if the module is always on.",
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Setting"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "id": {
-            "description": "The key of the module.",
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "description": "The values are at `/v1/<path>/admin/settings`.",
-            "type": "string"
-          },
-          "settings": {
-            "description": "All others.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Setting"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "path",
-          "name",
-          "description",
-          "enabled",
-          "settings"
-        ]
-      },
-      "DescribedUserSettings": {
-        "description": "The settings that each user of a module has for themselves, without their values.",
-        "type": "object",
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "id": {
-            "description": "The key of the module.",
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "description": "The own values are at `/v1/<path>/settings`.",
-            "type": "string"
-          },
-          "settings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Setting"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "path",
-          "name",
-          "description",
-          "settings"
         ]
       },
       "Direction": {
@@ -7005,24 +6930,6 @@
           "id",
           "name",
           "icon"
-        ]
-      },
-      "GroceryCategoryResponsePage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GroceryCategoryResponse"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/PaginationResponse"
-          }
-        },
-        "required": [
-          "items",
-          "pagination"
         ]
       },
       "GroceryDetails": {
@@ -7228,24 +7135,6 @@
           "updatedAt"
         ]
       },
-      "GroceryItemResponsePage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GroceryItemResponse"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/PaginationResponse"
-          }
-        },
-        "required": [
-          "items",
-          "pagination"
-        ]
-      },
       "GroceryListRequest": {
         "title": "GroceryListRequest",
         "type": "object",
@@ -7327,24 +7216,6 @@
           "icon",
           "createdAt",
           "updatedAt"
-        ]
-      },
-      "GroceryListResponsePage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GroceryListResponse"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/PaginationResponse"
-          }
-        },
-        "required": [
-          "items",
-          "pagination"
         ]
       },
       "GroceryNewItemRequest": {
@@ -7489,24 +7360,6 @@
           "categoryId"
         ]
       },
-      "GrocerySuggestionResponsePage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GrocerySuggestionResponse"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/PaginationResponse"
-          }
-        },
-        "required": [
-          "items",
-          "pagination"
-        ]
-      },
       "HealthStatus": {
         "description": "Ordered from the best to the worst.",
         "oneOf": [
@@ -7524,7 +7377,24 @@
           }
         ]
       },
-      "LoginField": {
+      "HealthStatusResponse": {
+        "description": "Ordered from the best to the worst.",
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "unavailable"
+            ]
+          },
+          {
+            "description": "It works, but with limits.",
+            "type": "string",
+            "const": "degraded"
+          }
+        ]
+      },
+      "LoginFieldResponse": {
         "type": "object",
         "properties": {
           "label": {
@@ -7545,7 +7415,7 @@
           "secret"
         ]
       },
-      "LoginInfo": {
+      "LoginResponse": {
         "type": "object",
         "properties": {
           "id": {
@@ -7567,17 +7437,17 @@
           "name"
         ]
       },
-      "LoginResult": {
+      "LoginResultResponse": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/NewToken"
+            "$ref": "#/components/schemas/TokenResponse"
           },
           {
-            "$ref": "#/components/schemas/LoginStep"
+            "$ref": "#/components/schemas/LoginStepResponse"
           }
         ]
       },
-      "LoginStep": {
+      "LoginStepResponse": {
         "description": "What has to be done to log in.",
         "oneOf": [
           {
@@ -7591,7 +7461,7 @@
               "fields": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/LoginField"
+                  "$ref": "#/components/schemas/LoginFieldResponse"
                 }
               },
               "message": {
@@ -7633,7 +7503,7 @@
           "error"
         ]
       },
-      "MemberStatus": {
+      "MemberResponse": {
         "description": "A node of the cluster.",
         "type": "object",
         "properties": {
@@ -7663,7 +7533,7 @@
           "connected"
         ]
       },
-      "ModuleHealth": {
+      "ModuleHealthResponse": {
         "type": "object",
         "properties": {
           "details": {
@@ -7674,14 +7544,13 @@
             "type": [
               "boolean",
               "null"
-            ],
-            "default": null
+            ]
           },
           "name": {
             "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/HealthStatus"
+            "$ref": "#/components/schemas/HealthStatusResponse"
           }
         },
         "required": [
@@ -7691,391 +7560,50 @@
           "details"
         ]
       },
-      "ModuleHealth.acme": {
+      "ModuleSettingsResponse": {
+        "description": "The settings that a module has, without their values.",
         "type": "object",
         "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AcmeDetails"
-              },
-              {
-                "description": "The module is turned off.",
-                "type": "null"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
+          "description": {
+            "type": "string"
           },
           "enabled": {
-            "description": "Whether the module is turned on, null if this is not known.",
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.admin-token": {
-        "type": "object",
-        "properties": {
-          "details": {
+            "description": "Turns the whole module on or off. Null if the module is always on.",
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingResponse"
+              },
               {
                 "type": "null"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
               }
             ]
           },
-          "enabled": {
-            "description": "The module can not be turned off.",
-            "type": "null"
+          "id": {
+            "description": "The key of the module.",
+            "type": "string"
           },
           "name": {
             "type": "string"
           },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.cluster": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NetworkHealth"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "The module can not be turned off.",
-            "type": "null"
-          },
-          "name": {
+          "path": {
+            "description": "The values are at `/v1/<path>/admin/settings`.",
             "type": "string"
           },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
+          "settings": {
+            "description": "All others.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingResponse"
+            }
           }
         },
         "required": [
+          "id",
+          "path",
           "name",
+          "description",
           "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.email": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EmailDetails"
-              },
-              {
-                "description": "The module is turned off.",
-                "type": "null"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "Whether the module is turned on, null if this is not known.",
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.grocery": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GroceryDetails"
-              },
-              {
-                "description": "The module is turned off.",
-                "type": "null"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "Whether the module is turned on, null if this is not known.",
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.mail": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MailDetails"
-              },
-              {
-                "description": "The module is turned off.",
-                "type": "null"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "Whether the module is turned on, null if this is not known.",
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.module-settings": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "The module can not be turned off.",
-            "type": "null"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.node-data": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NodeDataDetails"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "The module can not be turned off.",
-            "type": "null"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.openrouter": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OpenRouterDetails"
-              },
-              {
-                "description": "The module is turned off.",
-                "type": "null"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "Whether the module is turned on, null if this is not known.",
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.session-authority": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SessionAuthorityDetails"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "The module can not be turned off.",
-            "type": "null"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
-        ]
-      },
-      "ModuleHealth.users": {
-        "type": "object",
-        "properties": {
-          "details": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UsersDetails"
-              },
-              {
-                "description": "Why the module did not tell its health.",
-                "type": "string"
-              }
-            ]
-          },
-          "enabled": {
-            "description": "The module can not be turned off.",
-            "type": "null"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/HealthStatus"
-          }
-        },
-        "required": [
-          "name",
-          "enabled",
-          "status",
-          "details"
+          "settings"
         ]
       },
       "NetworkHealth": {
@@ -8119,64 +7647,6 @@
           "leader",
           "quorum",
           "nodes"
-        ]
-      },
-      "NewAppCode": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "description": "The app sends it to `/v1/logins/app`.",
-            "type": "string"
-          },
-          "expires_in_seconds": {
-            "type": "integer",
-            "format": "uint64",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "code",
-          "expires_in_seconds"
-        ]
-      },
-      "NewToken": {
-        "type": "object",
-        "properties": {
-          "expires_in_seconds": {
-            "description": "Null if it does not expire.",
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "uint64",
-            "minimum": 0
-          },
-          "token": {
-            "description": "Has to be sent with all other requests, as `Authorization: Bearer <token>`.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token",
-          "expires_in_seconds"
-        ]
-      },
-      "NewUser": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "description": "Upper and lower case are the same.",
-            "type": "string"
-          },
-          "name": {
-            "description": "Empty if the user has none.",
-            "type": "string"
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "email",
-          "name"
         ]
       },
       "NodeDataDetails": {
@@ -8305,7 +7775,7 @@
           "entries_behind"
         ]
       },
-      "NodeStatus": {
+      "NodeResponse": {
         "description": "The last known health of a node.",
         "type": "object",
         "properties": {
@@ -8332,41 +7802,41 @@
             "type": "object",
             "properties": {
               "acme": {
-                "$ref": "#/components/schemas/ModuleHealth.acme"
+                "$ref": "#/components/schemas/acme.ModuleHealthResponse"
               },
               "admin-token": {
-                "$ref": "#/components/schemas/ModuleHealth.admin-token"
+                "$ref": "#/components/schemas/admin-token.ModuleHealthResponse"
               },
               "cluster": {
-                "$ref": "#/components/schemas/ModuleHealth.cluster"
+                "$ref": "#/components/schemas/cluster.ModuleHealthResponse"
               },
               "email": {
-                "$ref": "#/components/schemas/ModuleHealth.email"
+                "$ref": "#/components/schemas/email.ModuleHealthResponse"
               },
               "grocery": {
-                "$ref": "#/components/schemas/ModuleHealth.grocery"
+                "$ref": "#/components/schemas/grocery.ModuleHealthResponse"
               },
               "mail": {
-                "$ref": "#/components/schemas/ModuleHealth.mail"
+                "$ref": "#/components/schemas/mail.ModuleHealthResponse"
               },
               "module-settings": {
-                "$ref": "#/components/schemas/ModuleHealth.module-settings"
+                "$ref": "#/components/schemas/module-settings.ModuleHealthResponse"
               },
               "node-data": {
-                "$ref": "#/components/schemas/ModuleHealth.node-data"
+                "$ref": "#/components/schemas/node-data.ModuleHealthResponse"
               },
               "openrouter": {
-                "$ref": "#/components/schemas/ModuleHealth.openrouter"
+                "$ref": "#/components/schemas/openrouter.ModuleHealthResponse"
               },
               "session-authority": {
-                "$ref": "#/components/schemas/ModuleHealth.session-authority"
+                "$ref": "#/components/schemas/session-authority.ModuleHealthResponse"
               },
               "users": {
-                "$ref": "#/components/schemas/ModuleHealth.users"
+                "$ref": "#/components/schemas/users.ModuleHealthResponse"
               }
             },
             "additionalProperties": {
-              "$ref": "#/components/schemas/ModuleHealth"
+              "$ref": "#/components/schemas/ModuleHealthResponse"
             }
           },
           "self": {
@@ -8377,7 +7847,7 @@
             "description": "The worst one of its modules, null if the node never answered.",
             "anyOf": [
               {
-                "$ref": "#/components/schemas/HealthStatus"
+                "$ref": "#/components/schemas/HealthStatusResponse"
               },
               {
                 "type": "null"
@@ -8415,6 +7885,78 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "PageOfGroceryCategoryResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroceryCategoryResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationResponse"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ]
+      },
+      "PageOfGroceryItemResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroceryItemResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationResponse"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ]
+      },
+      "PageOfGroceryListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroceryListResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationResponse"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ]
+      },
+      "PageOfGrocerySuggestionResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrocerySuggestionResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationResponse"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
         ]
       },
       "PaginationResponse": {
@@ -8541,7 +8083,7 @@
           }
         ]
       },
-      "Role": {
+      "RoleResponse": {
         "description": "Decides which permissions a principal has.",
         "oneOf": [
           {
@@ -8554,27 +8096,6 @@
             "type": "string",
             "const": "user"
           }
-        ]
-      },
-      "Session": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "description": "Who is logged in, e.g. an email address.",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "shared": {
-            "description": "Whether several people can use the token. Then it has no own settings.",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "role",
-          "shared"
         ]
       },
       "SessionAuthorityDetails": {
@@ -8617,7 +8138,28 @@
           "public_key_bits"
         ]
       },
-      "Setting": {
+      "SessionResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Who is logged in, e.g. an email address.",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleResponse"
+          },
+          "shared": {
+            "description": "Whether several people can use the token. Then it has no own settings.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "shared"
+        ]
+      },
+      "SettingResponse": {
         "type": "object",
         "properties": {
           "description": {
@@ -8689,7 +8231,7 @@
               "choices": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Choice"
+                  "$ref": "#/components/schemas/ChoiceResponse"
                 }
               },
               "default": {
@@ -8709,7 +8251,21 @@
           "description"
         ]
       },
-      "Settings": {
+      "SettingsRequest": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "description": "By the names of the settings, also of secret ones. All others stay the same. An empty text removes\n a secret.",
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "values"
+        ]
+      },
+      "SettingsResponse": {
         "type": "object",
         "properties": {
           "errors": {
@@ -8735,7 +8291,47 @@
           "secrets"
         ]
       },
-      "User": {
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "expires_in_seconds": {
+            "description": "Null if it does not expire.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "token": {
+            "description": "Has to be sent with all other requests, as `Authorization: Bearer <token>`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_in_seconds"
+        ]
+      },
+      "UserRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "description": "Upper and lower case are the same.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Empty if the user has none.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "name"
+        ]
+      },
+      "UserResponse": {
         "type": "object",
         "properties": {
           "added": {
@@ -8763,6 +8359,39 @@
           "added"
         ]
       },
+      "UserSettingsResponse": {
+        "description": "The settings that each user of a module has for themselves, without their values.",
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "description": "The key of the module.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The own values are at `/v1/<path>/settings`.",
+            "type": "string"
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "name",
+          "description",
+          "settings"
+        ]
+      },
       "UsersDetails": {
         "description": "Null if it is not known.",
         "type": "object",
@@ -8786,6 +8415,393 @@
         "required": [
           "users",
           "error"
+        ]
+      },
+      "acme.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcmeDetails"
+              },
+              {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "admin-token.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "cluster.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkHealth"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "email.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailDetails"
+              },
+              {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "grocery.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroceryDetails"
+              },
+              {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "mail.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailDetails"
+              },
+              {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "module-settings.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "node-data.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeDataDetails"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "openrouter.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenRouterDetails"
+              },
+              {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "session-authority.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionAuthorityDetails"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
+        ]
+      },
+      "users.ModuleHealthResponse": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsersDetails"
+              },
+              {
+                "description": "Why the module did not tell its health.",
+                "type": "string"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "The module can not be turned off.",
+            "type": "null"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusResponse"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "status",
+          "details"
         ]
       }
     }

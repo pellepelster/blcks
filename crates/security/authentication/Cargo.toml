@@ -8,14 +8,12 @@ async-trait.workspace = true
 blcks-base.workspace = true
 blcks-module.workspace = true
 lettre.workspace = true
-schemars.workspace = true
-serde.workspace = true
 sha2.workspace = true
-zeroize = { workspace = true, features = ["serde"] }
+zeroize.workspace = true
 
 [dev-dependencies]
 blcks-settings.workspace = true
-serde_json.workspace = true
+schemars.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

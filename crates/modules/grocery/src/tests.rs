@@ -1608,20 +1608,6 @@ async fn list_4_a_shared_list_of_a_deleted_user_gets_another_owner() {
     assert!(is_exists(set_owner(marked, ANNA).await, &OWNER_EXISTS));
 }
 
-#[test]
-fn times_always_have_the_same_length() {
-    for (time, expected) in [
-        (0, "1970-01-01T00:00:00.000Z"),
-        (1_793_260_800_007, "2026-10-29T08:00:00.007Z"),
-    ] {
-        let time = Time(time);
-        let mut text = Vec::new();
-        time.serialize(&mut serde_json::Serializer::new(&mut text))
-            .unwrap();
-        assert_eq!(String::from_utf8(text).unwrap(), format!("\"{expected}\""));
-    }
-}
-
 #[tokio::test]
 async fn grocery_7_the_ai_only_proposes_items() {
     let directory = TempDir::new().unwrap();

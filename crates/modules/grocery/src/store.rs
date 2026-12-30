@@ -7,10 +7,6 @@ use blcks_database_sqlite::{Migration, migration};
 use blcks_module::BoxError;
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, ffi};
-use schemars::JsonSchema;
-use serde::{Serialize, Serializer, ser};
-use time::OffsetDateTime;
-use time::macros::format_description;
 
 use crate::texts::{self, Language, Text};
 use crate::values::{
@@ -33,23 +29,9 @@ const ON_VISIBLE: &str = "deleted_at IS NULL AND list_id IN \
 const ITEM: &str =
     "id, list_id, name, amount, unit, category_id, checked_at, created_at, updated_at, photo_id";
 
-/// Milliseconds since 1970, sent as text, e.g. `2026-10-29T08:00:00.000Z`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema)]
-#[schemars(inline, transparent)]
-pub struct Time(#[schemars(with = "String")] pub(crate) i64);
-
-impl Serialize for Time {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        // Always has the same length, so that all clients understand it.
-        let format = format_description!(
-            "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
-        );
-        let nanoseconds = i128::from(self.0) * 1_000_000;
-        let time = OffsetDateTime::from_unix_timestamp_nanos(nanoseconds);
-        let time = time.map_err(ser::Error::custom)?.format(format);
-        serializer.serialize_str(&time.map_err(ser::Error::custom)?)
-    }
-}
+/// Milliseconds since 1970.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Time(pub i64);
 
 impl FromSql for Time {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
@@ -58,9 +40,7 @@ impl FromSql for Time {
 }
 
 /// As one user sees it.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[schemars(rename = "GroceryListResponse")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct List {
     pub id: i64,
     pub name: String,
@@ -69,7 +49,6 @@ pub struct List {
     /// Whether it belongs to the user, who then can rename, share and delete it.
     pub mine: bool,
     /// Whether the owner was deleted, so that an administrator can make another user the owner. Missing if not.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub owner_deleted: bool,
     /// How many items are to buy.
     pub items: i64,
@@ -80,8 +59,7 @@ pub struct List {
     pub updated_at: Option<Time>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[schemars(rename = "GroceryCategoryResponse")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Category {
     pub id: i64,
     pub name: String,
@@ -89,9 +67,7 @@ pub struct Category {
     pub icon: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[schemars(rename = "GroceryItemResponse")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     pub id: i64,
     pub list_id: i64,
@@ -104,10 +80,8 @@ pub struct Item {
     /// Null until it is changed.
     pub updated_at: Option<Time>,
     /// When it was bought, missing while it is to buy.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<Time>,
     /// Missing if it has none (GROCERY-4).
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub photo_id: Option<i64>,
 }
 
@@ -131,9 +105,7 @@ pub(crate) struct StoredPhoto {
 }
 
 /// A name that was on the list before, with the values of the latest item (GROCERY-3).
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[schemars(rename = "GrocerySuggestionResponse")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Suggestion {
     /// The ID of the latest item.
     pub id: i64,
@@ -143,7 +115,6 @@ pub struct Suggestion {
     /// A category of the list, null for none.
     pub category_id: Option<i64>,
     /// Missing if the item has none.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub photo_id: Option<i64>,
 }
 

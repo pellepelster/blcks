@@ -1,5 +1,7 @@
 //! Endpoints for the own session of everybody who is logged in.
 
+mod model;
+
 use std::sync::Arc;
 
 use aide::transform::TransformOperation;
@@ -7,12 +9,11 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use blcks_authentication::{LoginError, Principal, Role};
+use blcks_authentication::{LoginError, Principal};
 use blcks_base::time_since_1970;
-use schemars::JsonSchema;
-use serde::Serialize;
 
-use super::login::{NewToken, not_stored};
+use self::model::{AppCodeResponse, AppCodeStatusResponse, SessionResponse};
+use super::login::{TokenResponse, not_stored};
 use crate::ApiState;
 use crate::app_codes::CODE_DURATION;
 use crate::failure::Failure;
@@ -20,27 +21,14 @@ use crate::gate::token_of;
 use crate::openapi::{empty, error};
 use crate::texts;
 
-#[derive(Serialize, JsonSchema)]
-pub(super) struct Session {
-    /// Who is logged in, e.g. an email address.
-    name: String,
-    role: Role,
-    /// Whether several people can use the token. Then it has no own settings.
-    shared: bool,
-}
-
-pub(super) async fn read(Extension(principal): Extension<Principal>) -> Json<Session> {
-    Json(Session {
-        name: principal.name,
-        role: principal.role,
-        shared: principal.shared,
-    })
+pub(super) async fn read(Extension(principal): Extension<Principal>) -> Json<SessionResponse> {
+    Json(principal.into())
 }
 
 pub(super) fn describe_read(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation
         .summary("Who is logged in with this token")
-        .response_with::<200, Json<Session>, _>(|response| {
+        .response_with::<200, Json<SessionResponse>, _>(|response| {
             response.description("The role decides what else can be used.")
         })
 }
@@ -53,7 +41,7 @@ fn no_app_session() -> Response {
 pub(super) async fn start_app(State(api): State<Arc<ApiState>>, headers: HeaderMap) -> Response {
     let token = token_of(&headers).unwrap_or_default();
     match api.authenticator.start_app_session(token).await {
-        Ok(token) => not_stored(NewToken::of(&token)),
+        Ok(token) => not_stored(TokenResponse::of(&token)),
         // The token itself was already accepted.
         Err(LoginError::Rejected) => no_app_session(),
         Err(LoginError::Unavailable) => Failure::unavailable().into_response(),
@@ -64,7 +52,7 @@ pub(super) fn describe_start_app(operation: TransformOperation<'_>) -> Transform
     let summary = "Starts the session of an app for the same user, which does not expire";
     let operation = operation
         .summary(summary)
-        .response_with::<200, Json<NewToken<'_>>, _>(|response| {
+        .response_with::<200, Json<TokenResponse<'_>>, _>(|response| {
             response
                 .description("Its token only has the rights of a user, also for an administrator.")
         });
@@ -77,13 +65,6 @@ pub(super) fn describe_start_app(operation: TransformOperation<'_>) -> Transform
 /// In seconds since 1970.
 pub(super) fn now() -> u64 {
     time_since_1970().as_secs()
-}
-
-#[derive(Serialize, JsonSchema)]
-struct NewAppCode<'a> {
-    /// The app sends it to `/v1/logins/app`.
-    code: &'a str,
-    expires_in_seconds: u64,
 }
 
 /// For an app on another device, which can not use the token of this session (SECURITY-1).
@@ -103,7 +84,7 @@ pub(super) async fn create_app_code(
     }
     match api.app_codes.create(&principal.id, token, now()).await {
         Ok(code) => {
-            let content = NewAppCode {
+            let content = AppCodeResponse {
                 code: &code,
                 expires_in_seconds: CODE_DURATION.as_secs(),
             };
@@ -121,7 +102,7 @@ pub(super) fn describe_create_app_code(
 ) -> TransformOperation<'_> {
     let operation = operation
         .summary("Creates a code that an app can log in with once, on any node")
-        .response_with::<200, Json<NewAppCode<'_>>, _>(|response| {
+        .response_with::<200, Json<AppCodeResponse<'_>>, _>(|response| {
             response.description("The last code of this user does not work anymore.")
         });
     error::<403>(
@@ -130,23 +111,17 @@ pub(super) fn describe_create_app_code(
     )
 }
 
-#[derive(Serialize, JsonSchema)]
-pub(super) struct AppCodeStatus {
-    /// Whether an app has logged in with it.
-    used: bool,
-}
-
 pub(super) async fn app_code_status(
     State(api): State<Arc<ApiState>>,
     Extension(principal): Extension<Principal>,
-) -> Result<Json<AppCodeStatus>, Failure> {
+) -> Result<Json<AppCodeStatusResponse>, Failure> {
     let used = api.app_codes.is_used(&principal.id, now()).await;
     let used = used.map_err(|error| {
         eprintln!("could not read the code for an app: {error}");
         Failure::unavailable()
     })?;
     let used = used.ok_or_else(Failure::not_found)?;
-    Ok(Json(AppCodeStatus { used }))
+    Ok(Json(AppCodeStatusResponse { used }))
 }
 
 pub(super) fn describe_app_code_status(
@@ -154,7 +129,7 @@ pub(super) fn describe_app_code_status(
 ) -> TransformOperation<'_> {
     let operation = operation
         .summary("Whether the last code of this user was used")
-        .response_with::<200, Json<AppCodeStatus>, _>(|response| {
+        .response_with::<200, Json<AppCodeStatusResponse>, _>(|response| {
             response.description("Only until the code would expire.")
         });
     error::<404>(operation, "This user has no code, or it has expired.")

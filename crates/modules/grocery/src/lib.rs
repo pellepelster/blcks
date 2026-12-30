@@ -50,7 +50,7 @@ pub use self::photos::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
 use self::store::StoredPhoto;
 pub use self::store::{Category, Item, List, Photo, Suggestion, Time};
 use self::texts::{Language, Text};
-pub use self::values::{CategoryValues, ItemValues, ListOwner, ListValues, NewItem};
+pub use self::values::{CategoryValues, ItemValues, ListValues, NewItem};
 
 static ENABLED: EnabledSetting = EnabledSetting::new(
     "Use the grocery lists",
@@ -113,15 +113,13 @@ impl PageRequest {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[schemars(rename = "{T}Page")]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Page<T> {
     pub items: Vec<T>,
     pub pagination: Pagination,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[schemars(rename = "PaginationResponse")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pagination {
     pub offset: i64,
     pub limit: u32,

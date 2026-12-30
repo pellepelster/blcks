@@ -5,76 +5,19 @@ use std::io;
 use aide::openapi::{MediaType, RequestBody, Response as DescribedResponse};
 use axum::body::Body;
 use axum::http::HeaderValue;
-use blcks_module_grocery::{
-    DiscoveredItem, MAX_PHOTO_SIZE, Photo, PhotoContent, THUMBNAIL_SIZE, Time,
-};
+use blcks_module_grocery::{MAX_PHOTO_SIZE, PhotoContent, THUMBNAIL_SIZE};
 use futures_util::{TryStreamExt, stream};
 use tokio::io::AsyncReadExt;
 use tokio_util::io::StreamReader;
 
+use super::model::{
+    FileResponse, GroceryDiscoveredResponse, GroceryPhotoRequest, GrocerySettingsResponse,
+    PhotoQueryRequest,
+};
 use super::*;
 
 /// The ID names the content, a new photo has another one.
 const NEVER_CHANGES: &str = "private, max-age=31536000, immutable";
-
-#[derive(Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[schemars(rename = "FileResponse")]
-struct UploadedPhoto {
-    id: i64,
-    content_type: String,
-    /// In bytes.
-    size: i64,
-    /// Where who uploaded it gets the photo.
-    url: String,
-    /// Where who uploaded it gets a small copy.
-    thumbnail_url: String,
-    created_at: Time,
-}
-
-impl UploadedPhoto {
-    fn new(photo: Photo) -> Self {
-        // MODULE-5
-        let url = format!("/v1/{}/files/{}", GroceryModule::TYPE, photo.id);
-        Self {
-            id: photo.id,
-            content_type: photo.content_type,
-            size: photo.size,
-            thumbnail_url: format!("{url}/thumbnail"),
-            url,
-            created_at: photo.created_at,
-        }
-    }
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[schemars(rename = "GroceryPhotoRequest")]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct PhotoOfItem {
-    /// A photo that the user uploaded.
-    file_id: i64,
-}
-
-#[derive(Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[schemars(rename = "GrocerySettingsResponse")]
-struct Features {
-    /// Whether the user can find the items in a photo now. Each user turns this on in their own settings.
-    discover_items: bool,
-    /// Whether an administrator has set up the AI.
-    ai_configured: bool,
-}
-
-#[derive(Serialize, JsonSchema)]
-#[schemars(rename = "GroceryDiscoveredResponse")]
-struct DiscoveredItems {
-    items: Vec<DiscoveredItem>,
-}
-
-#[derive(Deserialize)]
-struct RawSize {
-    size: Option<String>,
-}
 
 fn sent(photo: PhotoContent) -> Response {
     let content = stream::try_unfold(photo.content, async |mut content| {
@@ -114,7 +57,7 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     let upload = with!(module, async |caller in Caller, body in Body| {
         let content = StreamReader::new(body.into_data_stream().map_err(io::Error::other));
         let photo = module.add_photo(&caller.user, content).await.map_err(failed)?;
-        Ok((StatusCode::CREATED, Json(UploadedPhoto::new(photo))).into_response())
+        Ok((StatusCode::CREATED, Json(FileResponse::from(photo))).into_response())
     });
     let read = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let photo = module.own_photo(&caller.user, id, None).await;
@@ -125,17 +68,17 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
         Ok(sent(photo.map_err(failed)?))
     });
     let set = with!(module, async |
-        caller in Caller, Ids([id]) in Ids<1>, Content(photo) in Content<PhotoOfItem>
+        caller in Caller, Ids([id]) in Ids<1>, Content(photo) in Content<GroceryPhotoRequest>
     | {
         let item = module.set_photo(&caller.user, id, Some(photo.file_id)).await;
-        Ok(Json(item.map_err(failed)?).into_response())
+        Ok(Json(GroceryItemResponse::from(item.map_err(failed)?)).into_response())
     });
     let remove = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         module.set_photo(&caller.user, id, None).await.map_err(failed)?;
         Ok(StatusCode::NO_CONTENT.into_response())
     });
     let read_of_item = with!(module, async |
-        caller in Caller, Ids([item, id]) in Ids<2>, QueryOf(size) in QueryOf<RawSize>
+        caller in Caller, Ids([item, id]) in Ids<2>, QueryOf(size) in QueryOf<PhotoQueryRequest>
     | {
         let size = size.size.map(|size| size.parse().ok().filter(|size| *size > 0));
         if size == Some(None) {
@@ -147,18 +90,18 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
     let read_features = with!(module, async |caller in Caller| {
         let ai_configured = module.has_ai().await;
         let wants_ai = module.wants_ai(caller.account.as_deref()).await.map_err(failed)?;
-        let features = Features { discover_items: ai_configured && wants_ai, ai_configured };
+        let features = GrocerySettingsResponse { discover_items: ai_configured && wants_ai, ai_configured };
         Ok(Json(features).into_response())
     });
     let discover = with!(module, async |caller in Caller, Ids([id]) in Ids<1>| {
         let items = module.discover(&caller.user, caller.account.as_deref(), id).await;
         let items = items.map_err(failed)?;
-        Ok(Json(DiscoveredItems { items }).into_response())
+        Ok(Json(GroceryDiscoveredResponse::from(items)).into_response())
     });
     vec![
         Endpoint::new(Method::GET, FEATURES, READ, read_features, |operation| {
             let summary = "Which functions can be used now, because they need something else";
-            Description::new(summary).returns::<Features>(operation, 200)
+            Description::new(summary).returns::<GrocerySettingsResponse>(operation, 200)
         }),
         Endpoint::new(Method::POST, DISCOVER, WRITE, discover, |operation| {
             let summary = "Finds the items in a photo of a recipe or a shopping list. The photo is sent to \
@@ -173,7 +116,7 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new(summary)
             }
-            .returns::<DiscoveredItems>(operation, 200)
+            .returns::<GroceryDiscoveredResponse>(operation, 200)
         }),
         Endpoint::new(Method::POST, UPLOAD, WRITE, upload, |operation| {
             let summary = "Stores a photo, so that an item can get it. It is deleted after a day if none does";
@@ -185,7 +128,7 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new(summary)
             };
-            let mut operation = description.returns::<UploadedPhoto>(operation, 201);
+            let mut operation = description.returns::<FileResponse>(operation, 201);
             let too_large = format!("The photo has more than {MAX_PHOTO_SIZE} bytes.");
             operation = error_of(operation, 413, &too_large);
             let body = RequestBody {
@@ -225,7 +168,7 @@ pub(super) fn endpoints(module: &Arc<GroceryModule>) -> Vec<GroceryEndpoint> {
                 ],
                 ..Description::new("Gives a photo to an item. It replaces another one")
             }
-            .returns::<Item>(operation, 200)
+            .returns::<GroceryItemResponse>(operation, 200)
         }),
         Endpoint::new(Method::DELETE, OF_ITEM, WRITE, remove, |operation| {
             Description {

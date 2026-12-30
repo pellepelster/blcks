@@ -8,7 +8,8 @@ mod session;
 mod settings;
 mod users;
 
-pub(crate) use self::settings::{DescribedSettings, describe as describe_settings};
+pub(crate) use self::health::{HealthStatusResponse, ModuleHealthResponse, NodeResponse};
+pub(crate) use self::settings::{ModuleSettingsResponse, describe as describe_settings};
 
 use std::sync::Arc;
 

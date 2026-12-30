@@ -6,8 +6,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use blcks_settings::{Setting, SettingName, SettingType, Settings};
-use schemars::JsonSchema;
-use serde::Serialize;
 
 use crate::{BoxError, Module};
 
@@ -39,8 +37,7 @@ impl ModuleSettings {
 }
 
 /// Turns the whole module on or off (MODULE-8).
-#[derive(Debug, Serialize, JsonSchema)]
-#[serde(transparent)]
+#[derive(Debug)]
 pub struct EnabledSetting(Setting);
 
 impl EnabledSetting {

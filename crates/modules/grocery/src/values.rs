@@ -2,8 +2,6 @@
 
 use icu_properties::CodePointSetData;
 use icu_properties::props::{ExtendedPictographic, RegionalIndicator};
-use schemars::JsonSchema;
-use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -24,70 +22,44 @@ pub(crate) const MAX_AMOUNT: i64 = 9_999_999_999;
 /// Some emojis consist of many characters, e.g. a family.
 const MAX_ICON: usize = 32;
 
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "GroceryListRequest")]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ListValues {
     pub name: String,
     /// Whether everybody who can log in sees and changes the list.
-    #[serde(default)]
     pub shared: bool,
     /// One emoji, missing or empty for none.
-    #[serde(default)]
     pub icon: Option<String>,
 }
 
-/// Who gets the list of a deleted user (LIST-4).
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "GroceryOwnerRequest")]
-pub struct ListOwner {
-    /// The email address of a user.
-    pub owner: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "GroceryCategoryRequest")]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct CategoryValues {
     pub name: String,
     /// One emoji, missing or empty for none.
-    #[serde(default)]
     pub icon: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-#[schemars(rename = "GroceryItemRequest")]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ItemValues {
     pub name: String,
     /// Positive, with at most 3 decimal places.
-    #[serde(default)]
     pub amount: Option<f64>,
     /// Any text, only with an amount.
-    #[serde(default)]
     pub unit: Option<String>,
     /// One of the categories of the list, missing for none.
-    #[serde(default)]
     pub category_id: Option<i64>,
 }
 
 /// An item always names its list (LIST-1).
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-#[schemars(rename = "GroceryNewItemRequest")]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct NewItem {
     pub list_id: i64,
     pub name: String,
     /// Positive, with at most 3 decimal places.
-    #[serde(default)]
     pub amount: Option<f64>,
     /// Any text, only with an amount.
-    #[serde(default)]
     pub unit: Option<String>,
     /// One of the categories of the list. If it is missing, the item gets the one of the latest item with
     /// the same name on the list.
-    #[serde(default)]
     pub category_id: Option<i64>,
 }
 

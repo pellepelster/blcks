@@ -38,3 +38,15 @@ What the endpoints of the HTTP API have in common. The rules of this document ha
 - `API-9` **A 404 is only for the path.** A 404 says that the thing in the path does not exist, or that the login
   cannot see it. If a different thing that the request names does not exist, e.g. the category of a new item, the
   answer is a 422 with the `field` that names it.
+- `API-10` **The API has its own types.** Each content that the API receives or sends has a type that is only for the
+  API. A type that a module uses internally, stores or sends to other nodes is never a part of a request or an answer.
+  Thus a change of the stored data or of the messages between nodes never changes the API by accident.
+- `API-11` **Only the HTTP API knows the API types.** The part of blcks that serves the API has all API types and
+  converts them from and to the types of the modules. A module knows nothing about them. The one exception is the
+  details of its health (`MODULE-4`), which each module describes itself.
+- `API-12` **The name of an API type says its direction.** A type that the API receives is a `<name>Request`, and a type
+  that it sends is a `<name>Response`, also when it is a part of another type. The one exception is an entry of
+  `errors` (`API-2`), which is an `ApiErrorMessage`.
+- `API-13` **Each API type is in a `model` module.** Each component of the API has its own module `model`, e.g.
+  `grocery::model`. It has all API types of the component and their conversions, and nothing else. No API type is in
+  a different place. (RULE-11[OK])

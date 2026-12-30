@@ -5,14 +5,14 @@ edition.workspace = true
 
 [dependencies]
 blcks-module.workspace = true
-schemars.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 uuid.workspace = true
 
 [dev-dependencies]
-blcks-settings.workspace = true
 async-trait.workspace = true
+blcks-settings.workspace = true
+schemars.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

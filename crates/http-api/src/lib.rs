@@ -36,7 +36,7 @@ use blcks_raft::{KeyValueStore, Node};
 use tokio::net::TcpListener;
 
 use crate::app_codes::AppCodes;
-use crate::endpoints::{DescribedSettings, Endpoints};
+use crate::endpoints::{Endpoints, ModuleSettingsResponse};
 
 pub use crate::public::PublicPorts;
 
@@ -53,7 +53,7 @@ struct ApiState {
     node: Arc<Node>,
     key_value: KeyValueStore,
     /// Only of modules that have admin settings.
-    described_settings: Vec<DescribedSettings>,
+    described_settings: Vec<ModuleSettingsResponse>,
     modules_with_user_settings: Vec<Arc<dyn Module>>,
     health: NodeHealth,
     authenticator: Arc<Authenticator>,
