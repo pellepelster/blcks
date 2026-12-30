@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
-/// Only what the node needs to start or join its cluster, and the admin token (SETTINGS-4). Everything is optional
+/// Only what the node needs to start or join its cluster, and the admin token (NODE-1). Everything is optional
 /// here, because parameters can replace it.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]

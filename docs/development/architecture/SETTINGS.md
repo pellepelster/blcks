@@ -13,9 +13,6 @@ How the settings of the modules are stored. The rules of this document have the 
   `modules/<type>/<id>/settings/<user>`. A setting that is not stored has its default. A user reads and changes only
   their own settings, and an administrator does not see the settings of others. A user setting is never secret. When a
   user is deleted, their settings are deleted.
-- `SETTINGS-4` **The config file only forms the cluster.** The config file of a node has only what the node needs to
-  start or join its cluster, and the admin token. The admin token is there because nobody can log in to a new cluster
-  without it. All settings of modules are in the key-value store (`DATA-4`).
 - `SETTINGS-5` **The off switch has its own key.** The key-value store (`DATA-4`) has the off switch of a module
   (`MODULE-8`) at `modules/<type>/<id>/enabled`, e.g. `modules/openrouter/default/enabled`. It is not a part of the
   object with the configuration (`SETTINGS-1`). An off switch that is not stored has its default.

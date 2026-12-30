@@ -132,7 +132,7 @@ def test_rejects_unsuitable_config_files(cluster: Cluster) -> None:
     assert "`cluster_listen` of the config file" in start(secret + "cluster_listen: nowhere")
     assert "run `blcks rotate-secret`" in start(secret + f"new_cluster_secret: {OTHER_SECRET}")
     assert "line 2, column 1: unknown setting" in start(secret + "unknown: 1")
-    # Only what forms the cluster (SETTINGS-4).
+    # Only what forms the cluster (NODE-1).
     assert "line 2, column 1: unknown setting" in start(secret + "modules: {}")
     assert "other users can access it" in start(secret, mode="644")
     in_data_dir = secret + "controller_data_dir: /tmp\n"

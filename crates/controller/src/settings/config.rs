@@ -171,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_4_has_only_what_forms_the_cluster() {
+    fn node_1_has_only_what_forms_the_cluster() {
         // Older versions had some of them.
         for (setting, value) in [
             ("modules", "{ acme: { default: { enabled: true } } }"),
