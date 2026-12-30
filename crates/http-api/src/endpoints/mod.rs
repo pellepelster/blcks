@@ -82,10 +82,6 @@ impl Endpoints {
                 endpoints.add(Self::of_admin_settings(settings, module));
             }
             if can_be_off {
-                // Its sessions would still be accepted.
-                if is_login {
-                    return Err(format!("the login {key} can not be turned off").into());
-                }
                 own = own.only_while_on(module);
             }
             endpoints.add(own);

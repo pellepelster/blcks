@@ -10,13 +10,13 @@ use std::os::fd::AsFd;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use blcks_module_settings::SettingsTree;
 use serde::Deserialize;
 use zeroize::Zeroizing;
 
 const MAX_SIZE: usize = 64 * 1024;
 
-/// Everything is optional here, because parameters can replace it.
+/// Only what the node needs to start or join its cluster, and the admin token (SETTINGS-4). Everything is optional
+/// here, because parameters can replace it.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Config {
@@ -29,63 +29,6 @@ pub(crate) struct Config {
     pub(crate) cluster_advertise_address: Option<String>,
     #[serde(default)]
     pub(crate) cluster_peers: Vec<String>,
-    pub(crate) api: Option<String>,
-    #[serde(default)]
-    pub(crate) ui: bool,
-    pub(crate) email_login: Option<EmailLogin>,
-    /// Whether this node has the grocery lists. They are not replicated, so only one node should have
-    /// them.
-    #[serde(default)]
-    pub(crate) grocery: bool,
-    /// Used in place of OpenRouter, e.g. in tests. It gets the API key and all files that are sent, so only
-    /// who can change this file decides about it.
-    pub(crate) openrouter_url: Option<String>,
-    /// Where the module for HTTPS listens while it is turned on.
-    pub(crate) http_listen: Option<String>,
-    pub(crate) https_listen: Option<String>,
-    /// Used in place of Let's Encrypt, e.g. in tests.
-    pub(crate) acme_server: Option<AcmeServer>,
-    /// Admin settings of the modules, used in place of the ones of the cluster (SETTINGS-3).
-    #[serde(default)]
-    pub(crate) modules: SettingsTree,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct AcmeServer {
-    /// Of its directory.
-    pub(crate) url: String,
-    /// A file with the only certificate this server is trusted with, in the PEM format.
-    pub(crate) root_certificate: PathBuf,
-}
-
-/// Who can log in with a code that is sent by email, and how to send it.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct EmailLogin {
-    pub(crate) addresses: Vec<String>,
-    pub(crate) smtp: Smtp,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Smtp {
-    pub(crate) host: String,
-    pub(crate) port: Option<u16>,
-    #[serde(default)]
-    pub(crate) encryption: SmtpEncryption,
-    pub(crate) username: Option<String>,
-    pub(crate) password: Option<Zeroizing<String>>,
-    pub(crate) from: String,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum SmtpEncryption {
-    #[default]
-    StartTls,
-    Tls,
-    None,
 }
 
 /// The messages never contain anything from the file.
@@ -227,20 +170,7 @@ mod tests {
             controller_data_dir: /data
             cluster_listen: 0.0.0.0:8080
             cluster_advertise_address: node1:8080
-            cluster_peers: [node2:8080, node3:8080]
-            api: 127.0.0.1:9090
-            ui: true
-            grocery: true
-            openrouter_url: http://127.0.0.1:9000
-            email_login:
-              addresses: [admin@example.org]
-              smtp:
-                host: mail.example.org
-                port: 465
-                encryption: tls
-                username: user
-                password: 1e10
-                from: blcks@example.org";
+            cluster_peers: [node2:8080, node3:8080]";
         let path = write(&directory, content.as_bytes(), 0o600);
         let config = ConfigFile::open(&path).unwrap().read().unwrap();
         // Not changed, even if they look like numbers.
@@ -252,56 +182,26 @@ mod tests {
         assert_eq!(config.cluster_listen.unwrap(), "0.0.0.0:8080");
         assert_eq!(config.cluster_advertise_address.unwrap(), "node1:8080");
         assert_eq!(config.cluster_peers, ["node2:8080", "node3:8080"]);
-        assert_eq!(config.api.unwrap(), "127.0.0.1:9090");
-        assert!(config.ui && config.grocery);
-        assert_eq!(config.openrouter_url.unwrap(), "http://127.0.0.1:9000");
-        let email = config.email_login.unwrap();
-        assert_eq!(email.addresses, ["admin@example.org"]);
-        assert_eq!(email.smtp.host, "mail.example.org");
-        assert_eq!(email.smtp.port, Some(465));
-        assert_eq!(email.smtp.encryption, SmtpEncryption::Tls);
-        assert_eq!(email.smtp.username.unwrap(), "user");
-        assert_eq!(email.smtp.password.unwrap().as_str(), "1e10");
-        assert_eq!(email.smtp.from, "blcks@example.org");
-
-        let smtp = "{ host: a, from: b, encryption: ENCRYPTION }";
-        for (value, expected) in [
-            ("starttls", SmtpEncryption::StartTls),
-            ("none", SmtpEncryption::None),
-        ] {
-            let smtp = smtp.replace("ENCRYPTION", value);
-            let config = parse(&format!("email_login: {{ addresses: [a], smtp: {smtp} }}"));
-            let email = config.ok().unwrap().email_login.unwrap();
-            assert_eq!(email.smtp.encryption, expected);
-        }
-        let without = "email_login: { addresses: [a], smtp: { host: a, from: b } }";
-        let email = parse(without).ok().unwrap().email_login.unwrap();
-        assert_eq!(email.smtp.encryption, SmtpEncryption::StartTls);
-
         let config = parse("cluster_secret: a").ok().unwrap();
-        assert!(config.cluster_peers.is_empty() && !config.ui && config.cluster_listen.is_none());
+        assert!(config.cluster_peers.is_empty() && config.cluster_listen.is_none());
     }
 
     #[test]
-    fn settings_3_reads_the_settings_of_modules() {
-        let content = "
-            modules:
-              acme:
-                default:
-                  enabled: true
-                  domain: blcks.example.org";
-        let config = parse(content).ok().unwrap();
-        let expected = serde_json::json!({ "enabled": true, "domain": "blcks.example.org" });
-        assert_eq!(
-            config.modules["acme"]["default"],
-            *expected.as_object().unwrap()
-        );
-        assert!(parse("ui: true").ok().unwrap().modules.is_empty());
-
-        let twice = format!("modules: {{ acme: {{ default: {{ a: {SECRET}, a: {SECRET} }} }} }}");
-        for content in [twice, format!("modules: {{ acme: {SECRET} }}")] {
-            let error = error_of(parse(&content));
-            assert!(!error.contains(SECRET), "{error}");
+    fn settings_4_has_only_what_forms_the_cluster() {
+        // Older versions had some of them.
+        for (setting, value) in [
+            ("modules", "{ acme: { default: { enabled: true } } }"),
+            ("email_login", "{ addresses: [a] }"),
+            ("acme_server", "{ url: a }"),
+            ("openrouter_url", "a"),
+            ("http_listen", "a"),
+            ("https_listen", "a"),
+            ("api", "a"),
+            ("ui", "true"),
+            ("grocery", "true"),
+        ] {
+            let error = error_of(parse(&format!("cluster_secret: a\n{setting}: {value}")));
+            assert_eq!(error, "line 2, column 1: unknown setting", "{setting}");
         }
     }
 
@@ -313,16 +213,11 @@ mod tests {
                 "line 1, column 17: invalid",
             ),
             (
-                format!("ui: true\ncluster_secret: [{SECRET}]"),
+                format!("controller_id: a\ncluster_secret: [{SECRET}]"),
                 "line 2, column 17",
             ),
-            (format!("ui: {SECRET}"), "wrong type"),
             (format!("cluster_peers: {SECRET}"), "wrong type"),
             (format!("{SECRET}: x"), "unknown setting"),
-            (
-                format!("email_login: {{ addresses: [], {SECRET}: x }}"),
-                "unknown setting",
-            ),
             (format!("cluster_secret: {SECRET}: x"), "invalid"),
             (
                 format!("cluster_secret: {SECRET}\ncluster_secret: {SECRET}"),

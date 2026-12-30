@@ -6,6 +6,7 @@
 mod directory;
 mod health;
 mod identity;
+mod parameters;
 mod progress;
 mod settings;
 
@@ -20,10 +21,11 @@ use schemars::{Schema, SchemaGenerator};
 pub use self::directory::ControllerDataDirectory;
 pub use self::health::{Health, HealthStatus};
 pub use self::identity::{ModuleGroup, ModuleId, ModuleType, module_key, module_path};
+pub use self::parameters::{InvalidParameter, ModuleParameters, Parameter, ParameterValues};
 pub use self::progress::{Progress, Step, Stopped};
 pub use self::settings::{
     EnabledSetting, ModuleSettings, SettingsSource, UserSettingsSource, all_admin_settings,
-    check_descriptions, is_enabled, with_enabled,
+    check_descriptions, is_enabled,
 };
 
 pub type BoxError = Box<dyn Error + Send + Sync>;

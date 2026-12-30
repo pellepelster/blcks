@@ -169,10 +169,6 @@ pub(super) struct SettingsAnswer {
     values: Map<String, Value>,
     /// Whether a secret setting has a value, by the names of the settings. The values are never sent.
     secrets: Map<String, Value>,
-    /// The names of the settings that the config file of this node has values for. Only the file can change
-    /// them. Missing if there are none.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    from_file: Vec<String>,
 }
 
 impl SettingsAnswer {
@@ -180,16 +176,6 @@ impl SettingsAnswer {
         Self {
             values: settings.public(described),
             secrets: settings.secrets(described),
-            from_file: Vec::new(),
-        }
-    }
-
-    fn of_module(described: &[&Setting], settings: &Settings, store: &ModuleSettingsStore) -> Self {
-        let names = described.iter().map(|setting| setting.name());
-        let from_file = names.filter(|name| store.is_from_file(name));
-        Self {
-            from_file: from_file.map(ToString::to_string).collect(),
-            ..Self::new(described, settings)
         }
     }
 }
@@ -220,10 +206,9 @@ pub(super) async fn read(
     module: Arc<dyn Module>,
 ) -> Result<Json<SettingsAnswer>, ApiError> {
     let settings = load(&store).await?;
-    Ok(Json(SettingsAnswer::of_module(
+    Ok(Json(SettingsAnswer::new(
         &all_admin_settings(&*module),
         &settings,
-        &store,
     )))
 }
 
@@ -242,16 +227,6 @@ pub(super) async fn write(
     let described = all_admin_settings(&*module);
     let changes = accept(&described, &changes.values);
     let changes = changes.map_err(invalid)?;
-    // Only the file can change them (SETTINGS-3).
-    let from_file: Vec<_> = (described.iter())
-        .filter(|setting| {
-            changes.contains_key(setting.name()) && store.is_from_file(setting.name())
-        })
-        .map(|setting| format!("{}: it is set in the config file.", setting.label()))
-        .collect();
-    if !from_file.is_empty() {
-        return Err(invalid(from_file));
-    }
     let old = load(&store).await?;
     let new = old.with(&changes);
     let problems = module.check_settings(&old, &new).await;
@@ -261,7 +236,7 @@ pub(super) async fn write(
     let saved = store.set(&changes).await;
     saved.map_err(not_saved)?;
     // This node possibly does not know the change yet.
-    Ok(Json(SettingsAnswer::of_module(&described, &new, &store)))
+    Ok(Json(SettingsAnswer::new(&described, &new)))
 }
 
 fn not_saved(error: SaveError) -> ApiError {

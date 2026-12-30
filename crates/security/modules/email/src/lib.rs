@@ -1,11 +1,12 @@
-//! Allows to log in with a code that is sent by email. The addresses of the config file belong to
-//! administrators, all others to the users of the cluster.
+//! Allows to log in with a code that is sent by email. The addresses in the admin settings
+//! belong to administrators, all others to the users of the cluster.
 //!
 //! Nobody can find out which addresses these are: the answers are always the same, and a code is only
 //! sent afterwards.
 
 mod codes;
 mod mail;
+mod settings;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -19,7 +20,9 @@ use blcks_authentication::{
 };
 use blcks_base::{hex, time_since_1970};
 use blcks_module::{BoxError, Health, HealthStatus, Module, ModuleGroup, ModuleType};
+use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_session_authority::{EndedSessions, Session, SessionAuthority};
+use blcks_settings::Settings;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -28,8 +31,10 @@ use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::time::sleep;
 
 use crate::codes::{Codes, MAX_CODES};
-use crate::mail::Mailer;
-pub use crate::mail::{Encryption, InvalidSetting, SmtpOptions};
+use crate::mail::{Mailer, SmtpOptions};
+use crate::settings::{
+    ENABLED, InvalidSetting, SETTINGS, administrators, problems_of, smtp_options,
+};
 
 const TYPE: ModuleType = ModuleType::new("email");
 
@@ -39,12 +44,19 @@ const RETRY_INTERVAL: Duration = Duration::from_millis(if cfg!(test) { 20 } else
 const ADDRESS: &str = "address";
 const CODE: &str = "code";
 
-/// Null if no mail was sent yet, or if the last one could be sent.
-#[derive(Clone, Default, Serialize, JsonSchema)]
+#[derive(Serialize, JsonSchema)]
 #[schemars(rename = "EmailDetails")]
 struct Details {
-    /// Why the last mail could not be sent.
+    /// Why the last mail could not be sent, or what is wrong with the settings. Null if there is no problem,
+    /// or if no mail was sent yet.
     error: Option<String>,
+}
+
+/// Why the last mail could not be sent.
+struct Problem {
+    /// The problem does not matter anymore with other ones.
+    options: SmtpOptions,
+    error: String,
 }
 
 struct Mail {
@@ -62,7 +74,7 @@ struct Owner {
 /// Codes only exist in memory, so all of them end when the node is stopped, and other nodes do not accept
 /// them. The sessions stay valid.
 pub struct EmailAuthenticationModule {
-    administrators: HashSet<String>,
+    settings: Box<dyn SettingsSource>,
     /// Without it, only administrators can log in.
     users: Option<Arc<dyn UserDirectory>>,
     codes: Mutex<Codes>,
@@ -72,42 +84,31 @@ pub struct EmailAuthenticationModule {
     ended_here: Mutex<HashMap<String, (Session, bool)>>,
     /// Without it, only this node knows which sessions were ended, and only until it is stopped.
     ended: Option<Arc<dyn EndedSessions>>,
-    mailer: Mailer,
     outbox: Sender<Mail>,
     /// Only used by `start`.
     to_send: AsyncMutex<Receiver<Mail>>,
-    details: Mutex<Details>,
+    problem: Mutex<Option<Problem>>,
 }
 
 impl EmailAuthenticationModule {
     pub const TYPE: ModuleType = TYPE;
+    pub const ENABLED: &'static EnabledSetting = &ENABLED;
 
-    /// Administrators have these addresses. The error never contains a value.
-    pub fn new(
-        addresses: &[String],
-        smtp: SmtpOptions,
-        sessions: SessionAuthority,
-    ) -> Result<Self, InvalidSetting> {
-        let addresses = addresses.iter().map(|address| parse_address(address));
-        let addresses: Option<HashSet<_>> = addresses.collect();
-        let addresses = addresses.ok_or(InvalidSetting("addresses", "expected email addresses"))?;
-        if addresses.is_empty() {
-            return Err(InvalidSetting("addresses", "at least one is needed"));
-        }
+    /// The settings have to be the ones of this module.
+    pub fn new(settings: impl SettingsSource, sessions: SessionAuthority) -> Self {
         // More than this are never waiting, because no more codes are created.
         let (outbox, to_send) = channel(MAX_CODES);
-        Ok(Self {
-            administrators: addresses,
+        Self {
+            settings: Box::new(settings),
             users: None,
             codes: Mutex::default(),
             sessions,
             ended_here: Mutex::default(),
             ended: None,
-            mailer: Mailer::new(smtp)?,
             outbox,
             to_send: AsyncMutex::new(to_send),
-            details: Mutex::default(),
-        })
+            problem: Mutex::default(),
+        }
     }
 
     /// Also lets these users log in.
@@ -176,12 +177,52 @@ impl EmailAuthenticationModule {
     async fn send_mails(&self) {
         let mut to_send = self.to_send.lock().await;
         while let Some(mail) = to_send.recv().await {
-            let error = self.mailer.send(&mail.address, &mail.code).await.err();
+            let options = match self.settings.settings().await {
+                Ok(Some(settings)) => smtp_options(&settings),
+                // It was turned off since.
+                Ok(None) => continue,
+                Err(error) => {
+                    eprintln!("could not read how to send an email: {error}");
+                    continue;
+                }
+            };
+            // Only invalid if two administrators changed them at the same time. The health tells it.
+            let Ok(options) = options else { continue };
+            let Ok(mailer) = Mailer::new(&options) else {
+                continue;
+            };
+            let error = mailer.send(&mail.address, &mail.code).await.err();
             if let Some(error) = &error {
                 eprintln!("could not send an email with a code: {error}");
             }
-            self.details.lock().unwrap().error = error;
+            *self.problem.lock().unwrap() = error.map(|error| Problem { options, error });
         }
+    }
+
+    /// The current ones. Fails for all addresses if it was turned off just now.
+    async fn administrators(&self) -> Result<HashSet<String>, LoginError> {
+        let settings = self.settings.settings().await.map_err(|error| {
+            eprintln!("could not read the administrators: {error}");
+            LoginError::Unavailable
+        })?;
+        let settings = settings.ok_or(LoginError::Rejected)?;
+        administrators(&settings).map_err(|InvalidSetting(..)| LoginError::Unavailable)
+    }
+
+    async fn error(&self) -> Option<String> {
+        let settings = match self.settings.settings().await {
+            Ok(settings) => settings?,
+            Err(_) => return Some("the settings can not be read".to_string()),
+        };
+        let problems = problems_of(&settings);
+        if !problems.is_empty() {
+            return Some(problems.join(" "));
+        }
+        let options = smtp_options(&settings).ok();
+        let problem = self.problem.lock().unwrap();
+        let problem = problem.as_ref();
+        let problem = problem.filter(|problem| Some(&problem.options) == options.as_ref());
+        problem.map(|problem| problem.error.clone())
     }
 
     async fn find_user(&self, address: &str) -> Result<Option<KnownUser>, LoginError> {
@@ -197,9 +238,10 @@ impl EmailAuthenticationModule {
     /// `None` if the address can not log in. Does the same for all addresses, so that the duration and
     /// the errors do not tell which of them are known.
     async fn owner_of(&self, address: String) -> Result<Option<Owner>, LoginError> {
+        let administrators = self.administrators().await?;
         let user = self.find_user(&address).await?;
         let sessions = match user {
-            _ if self.administrators.contains(&address) => None,
+            _ if administrators.contains(&address) => None,
             Some(user) => Some(fingerprint(&user)),
             None => return Ok(None),
         };
@@ -210,8 +252,8 @@ impl EmailAuthenticationModule {
     async fn principal_of(&self, session: Session) -> Result<Principal, LoginError> {
         let address = session.subject;
         let Some(sessions) = session.started_with else {
-            // The config file can have changed since, and other nodes can have other administrators.
-            if !self.administrators.contains(&address) {
+            // The settings can have changed since.
+            if !self.administrators().await?.contains(&address) {
                 return Err(LoginError::Rejected);
             }
             return Ok(Principal {
@@ -279,16 +321,37 @@ impl Module for EmailAuthenticationModule {
 
     /// Only degraded, because there are other ways to log in.
     async fn health(&self) -> Health {
-        let details = self.details.lock().unwrap().clone();
-        let status = match details.error {
+        let error = self.error().await;
+        let status = match error {
             Some(_) => HealthStatus::Degraded,
             None => HealthStatus::Healthy,
         };
-        Health::new(status, details)
+        Health::new(status, Details { error })
     }
 
     fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<Details>()
+    }
+
+    fn admin_settings(&self) -> Option<&'static ModuleSettings> {
+        Some(&SETTINGS)
+    }
+
+    fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
+        Some(&ENABLED)
+    }
+
+    fn settings_source(&self) -> Option<&dyn SettingsSource> {
+        Some(&*self.settings)
+    }
+
+    /// Does not connect to the mail server, because an attempt to log in tells if it works.
+    async fn check_settings(&self, _old: &Settings, new: &Settings) -> Vec<String> {
+        if ENABLED.is_on(new) {
+            problems_of(new)
+        } else {
+            Vec::new()
+        }
     }
 }
 

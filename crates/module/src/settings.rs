@@ -52,13 +52,6 @@ impl EnabledSetting {
         Self(Setting::new("enabled", label, description, setting_type))
     }
 
-    /// Lets the config file of a node turn the module on or off, which is not possible by default.
-    #[must_use]
-    pub const fn allow_in_file(mut self) -> Self {
-        self.0.set_allowed_in_file();
-        self
-    }
-
     /// Whether the module is turned on.
     pub fn is_on(&self, settings: &Settings) -> bool {
         settings.switch(&self.0)
@@ -96,17 +89,11 @@ impl<T: SettingsSource> SettingsSource for Arc<T> {
 
 /// Everything that an administrator can change of a module, first the one that turns it off.
 pub fn all_admin_settings(module: &(impl Module + ?Sized)) -> Vec<&'static Setting> {
-    with_enabled(module.enabled_setting(), module.admin_settings())
-}
-
-/// The setting that turns off a module, and then its others.
-pub fn with_enabled(
-    enabled: Option<&'static EnabledSetting>,
-    settings: Option<&'static ModuleSettings>,
-) -> Vec<&'static Setting> {
-    let settings = settings.map_or(&[][..], |described| described.settings);
+    let enabled = module.enabled_setting().map(EnabledSetting::setting);
+    let settings = module
+        .admin_settings()
+        .map_or(&[][..], |described| described.settings);
     enabled
-        .map(EnabledSetting::setting)
         .into_iter()
         .chain(settings.iter().copied())
         .collect()

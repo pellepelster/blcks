@@ -4,7 +4,6 @@
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
-mod file;
 mod module;
 mod store;
 #[cfg(test)]
@@ -21,7 +20,6 @@ use blcks_module_cluster::keys::key_of;
 use blcks_raft::KeyValueStore;
 use schemars::{Schema, SchemaGenerator};
 
-pub use self::file::{KnownModule, SettingsFromFile, SettingsTree};
 pub use self::module::{ModuleSettingsStore, SaveError};
 pub use self::users::UserSettingsStore;
 
@@ -31,17 +29,14 @@ const TYPE: ModuleType = ModuleType::new("module-settings");
 /// Has the only store for the settings of each module, by the key of the module.
 pub struct SettingsModule {
     store: KeyValueStore,
-    /// Used in place of the replicated admin settings, only on this node (SETTINGS-3).
-    from_file: SettingsFromFile,
     admin: Mutex<BTreeMap<String, Arc<ModuleSettingsStore>>>,
     users: Mutex<BTreeMap<String, Arc<UserSettingsStore>>>,
 }
 
 impl SettingsModule {
-    pub fn new(cluster: &RaftClusterModule, from_file: SettingsFromFile) -> Self {
+    pub fn new(cluster: &RaftClusterModule) -> Self {
         Self {
             store: KeyValueStore::new(cluster.node.clone()),
-            from_file,
             admin: Mutex::default(),
             users: Mutex::default(),
         }
@@ -57,8 +52,8 @@ impl SettingsModule {
     ) -> Arc<ModuleSettingsStore> {
         let mut stores = self.admin.lock().unwrap();
         let store = stores.entry(key_of(module_type, id)).or_insert_with(|| {
-            let store = ModuleSettingsStore::new(self.store.clone(), module_type, id, enabled);
-            Arc::new(store.with_file(self.from_file.of(module_type, id)))
+            let store = self.store.clone();
+            Arc::new(ModuleSettingsStore::new(store, module_type, id, enabled))
         });
         store.clone()
     }

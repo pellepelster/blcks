@@ -25,14 +25,16 @@ const UNAVAILABLE: &str = "This login is not available right now.";
 
 /// All ways to log in.
 pub(super) async fn list(State(api): State<Arc<ApiState>>) -> Json<Vec<LoginInfo>> {
-    Json(api.authenticator.list())
+    Json(api.authenticator.offered().await)
 }
 
 pub(super) fn describe_list(operation: TransformOperation<'_>) -> TransformOperation<'_> {
     operation
         .summary("All ways to log in")
         .response_with::<200, Json<Vec<LoginInfo>>, _>(|response| {
-            response.description("In the order in which they should be offered.")
+            response.description(
+                "In the order in which they should be offered, without those that are turned off.",
+            )
         })
 }
 

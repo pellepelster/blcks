@@ -74,7 +74,8 @@ def test_module_7_pages_of_modules(setup: Setup, browser: Browser) -> None:
     for name in ["Admin token", "Cluster", "Email", "Node data"]:
         entries.filter(has_text=name).click()
         expect(page.get_by_role("heading", level=1)).to_have_text(name)
-        expect(tabs).to_have_text(["Status"])
+        expect(tabs).to_have_text(["Settings", "Status"] if name == "Email" else ["Status"])
+        tabs.filter(has_text="Status").click()
         expect(page.get_by_role("region", name="Status").get_by_text("healthy")).to_have_count(1)
     # The open tab is a part of the address.
     page.goto("/console/modules/cluster?tab=status")

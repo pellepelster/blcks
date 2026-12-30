@@ -10,7 +10,7 @@ import urllib.request
 from playwright.sync_api import Browser, expect
 
 from cluster import ADMIN_TOKEN, eventually, run
-from web_app import Setup, expect_logged_in, free_ports
+from web_app import Setup, free_ports
 
 PEBBLE = "ghcr.io/letsencrypt/pebble@sha256:b436c398c723ca209129218e907a3c3fdcaeab71bc42e5bdef819645ad94ac37"
 #: Always leads to the own machine, also in the browser.
@@ -58,12 +58,11 @@ class Https:
 
         self.root.write_bytes(eventually(load))
 
-    def options(self, http: int, https: int) -> dict[str, object]:
-        """For the config file of a node."""
-        root = "/shared/pebble.minica.pem"
-        server = {"url": f"https://localhost:{self.acme}/dir", "root_certificate": root}
-        ports = {"http_listen": f"127.0.0.1:{http}", "https_listen": f"127.0.0.1:{https}"}
-        return {"acme_server": server, **ports}
+    def parameters(self, http: int, https: int) -> list[str]:
+        """Of a node."""
+        server = ["--acme-server", f"https://localhost:{self.acme}/dir"]
+        server += ["--acme-root-certificate", "/shared/pebble.minica.pem"]
+        return [*server, "--http-listen", f"127.0.0.1:{http}", "--https-listen", f"127.0.0.1:{https}"]
 
     def get(self, port: int, path: str, **headers: str) -> tuple[http.client.HTTPResponse, bytes]:
         """Fails if the certificate is not the right one."""
@@ -118,9 +117,9 @@ def without_proof(port: int, path: str) -> tuple[int, str | None]:
 def test_all_nodes_offer_https_with_one_certificate(setup: Setup, browser: Browser) -> None:
     https = Https(setup)
     https.start_pebble(validity=7776000)
-    setup.start(**https.options(https.http, https.https))
+    setup.start(parameters=https.parameters(https.http, https.https))
     other_http, other_https = free_ports(2)
-    other = setup.start_other_node(**https.options(other_http, other_https))
+    other = setup.start_other_node(*https.parameters(other_http, other_https))
     eventually(lambda: https.details(other))
     # Off by default.
     for port in [https.http, https.https, other_http, other_https]:
@@ -189,7 +188,7 @@ def test_renews_the_certificate_without_a_restart(setup: Setup) -> None:
     https.start_pebble(validity=45)
     # The port is taken at first.
     with socket.create_server(("127.0.0.1", https.https)):
-        setup.start(**https.options(https.http, https.https))
+        setup.start(parameters=https.parameters(https.http, https.https))
         assert setup.change_settings("acme", {**SETTINGS, "enabled": True})[0] == 200
 
         def is_taken() -> None:
@@ -211,7 +210,7 @@ def test_shows_why_there_is_no_certificate(setup: Setup) -> None:
     https.start_pebble(validity=7776000)
     # Nothing answers where the server looks for the proof.
     [wrong] = free_ports(1)
-    setup.start(**https.options(wrong, https.https))
+    setup.start(parameters=https.parameters(wrong, https.https))
     assert setup.change_settings("acme", {**SETTINGS, "enabled": True})[0] == 200
 
     def has_failed() -> None:
@@ -220,40 +219,4 @@ def test_shows_why_there_is_no_certificate(setup: Setup) -> None:
         assert "check of the domain failed" in (health["details"]["error"] or ""), health
 
     eventually(has_failed)
-    https.is_closed(https.https)
-
-
-def test_settings_3_the_config_file_can_turn_on_https(setup: Setup, browser: Browser) -> None:
-    https = Https(setup)
-    https.start_pebble(validity=7776000)
-    values = {"enabled": True, "domain": DOMAIN, "accept-terms": True}
-    options = https.options(https.http, https.https)
-    setup.start(**options, modules={"acme": {"default": values}})
-    eventually(lambda: https.get(https.https, "/console/"))
-
-    status, answer = setup.change_settings("acme", {"enabled": False})
-    assert (status, answer) == (422, "Use HTTPS: it is set in the config file.")
-    status, answer = setup.change_settings("acme", {"email": "admin@example.org"})
-    assert status == 200, answer
-    assert sorted(json.loads(answer)["from_file"]) == sorted(values)
-
-    page = setup.open(browser)
-    page.get_by_label("Admin token").fill(ADMIN_TOKEN)
-    page.get_by_role("button", name="Log in").click()
-    expect_logged_in(page)
-    page.get_by_role("navigation", name="Modules").get_by_role("link", name="HTTPS").click()
-    expect(page.get_by_label("Use HTTPS")).to_be_disabled()
-    expect(page.get_by_label("Domain", exact=True)).to_have_value(DOMAIN)
-    expect(page.get_by_label("Domain", exact=True)).to_be_disabled()
-    expect(page.get_by_label("Email address")).to_be_editable()
-
-    # Nothing of the file was stored.
-    file = setup.directory / "node.yaml"
-    file.write_text(json.dumps(setup.config | options))
-    setup.restart()
-    token = f"Bearer {ADMIN_TOKEN}"
-    settings = setup.get(f"{setup.url}/v1/acme/admin/settings", Authorization=token)
-    assert "from_file" not in settings
-    expected = {"enabled": False, "domain": "", "email": "admin@example.org"}
-    assert settings["values"] == expected | {"accept-terms": False, "test-server": False}
     https.is_closed(https.https)

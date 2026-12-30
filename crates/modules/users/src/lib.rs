@@ -1,5 +1,5 @@
 //! The users of the cluster. An administrator adds them by their email address. The administrators
-//! themselves are not in the list, because each node has its own ones in its config file.
+//! themselves are not in the list, because they are in the settings of the login by email.
 
 // Tests can use files directly (DATA-3).
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]

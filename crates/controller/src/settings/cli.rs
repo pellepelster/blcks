@@ -6,19 +6,17 @@ use std::path::PathBuf;
 use blcks_authentication::is_jwt;
 use blcks_encryption::Secret;
 use blcks_http_api::Api;
-use blcks_module_acme::AcmeServer;
-use blcks_module_authentication_email::{
-    EmailAuthenticationModule, Encryption, InvalidSetting, SmtpOptions,
-};
+use blcks_module::{InvalidParameter, ModuleParameters, ParameterValues};
+use blcks_module_acme::AcmeParameters;
+use blcks_module_openrouter::OpenRouterParameters;
 use blcks_module_session_authority::SessionAuthority;
 use blcks_raft::{PeerAddress, parse_node_id};
 use clap::error::ErrorKind;
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{Arg, ArgMatches, CommandFactory, FromArgMatches, Parser, Subcommand};
 use zeroize::Zeroizing;
 
 use super::ClusterOptions;
-use super::config::{self, Config, ConfigError, ConfigFile, EmailLogin, SmtpEncryption};
-use super::modules::settings_from_file;
+use super::config::{Config, ConfigError, ConfigFile};
 use crate::controller::ControllerOptions;
 use crate::process::protect_memory;
 
@@ -35,8 +33,8 @@ struct Args {
     #[command(subcommand)]
     command: Option<ArgsCommand>,
 
-    /// Private YAML file with the secret of the cluster, and other settings, `-` for the standard
-    /// input. Parameters replace its settings
+    /// Private YAML file with the secret of the cluster, the admin token, and how to reach the other
+    /// nodes, `-` for the standard input. Parameters replace its settings
     #[arg(long, value_name = "FILE", global = true)]
     config: Option<PathBuf>,
 
@@ -75,6 +73,19 @@ struct Args {
     /// The app asks for the admin token
     #[arg(long)]
     ui: bool,
+
+    /// Store grocery lists on this node. Other nodes do not get them, so only one node should have
+    /// them
+    #[arg(long)]
+    grocery: bool,
+
+    /// Address that leads to HTTPS while it is turned on in the web app
+    #[arg(long, value_name = "ADDRESS", default_value_t = DEFAULT_HTTP_ADDRESS)]
+    http_listen: SocketAddr,
+
+    /// Address for HTTPS while it is turned on in the web app
+    #[arg(long, value_name = "ADDRESS", default_value_t = DEFAULT_HTTPS_ADDRESS)]
+    https_listen: SocketAddr,
 }
 
 #[derive(Subcommand)]
@@ -87,7 +98,7 @@ enum ArgsCommand {
 }
 
 pub(crate) fn exit_with_usage(kind: ErrorKind, message: impl std::fmt::Display) -> ! {
-    Args::command().error(kind, message).exit()
+    command().error(kind, message).exit()
 }
 
 fn invalid(message: impl std::fmt::Display) -> ! {
@@ -126,29 +137,6 @@ fn parse_admin_token(value: Option<Zeroizing<String>>, cluster_secret: &Secret) 
         );
     }
     token
-}
-
-/// The errors do not contain the values.
-fn parse_email_login(login: EmailLogin, sessions: SessionAuthority) -> EmailAuthenticationModule {
-    let EmailLogin { addresses, smtp } = login;
-    let options = SmtpOptions {
-        host: smtp.host,
-        port: smtp.port,
-        encryption: match smtp.encryption {
-            SmtpEncryption::StartTls => Encryption::StartTls,
-            SmtpEncryption::Tls => Encryption::Tls,
-            SmtpEncryption::None => Encryption::None,
-        },
-        username: smtp.username,
-        password: smtp.password,
-        from: smtp.from,
-    };
-    let module = EmailAuthenticationModule::new(&addresses, options, sessions);
-    module.unwrap_or_else(|InvalidSetting(setting, problem)| {
-        invalid(format!(
-            "`{setting}` of `email_login` in the config file: {problem}"
-        ))
-    })
 }
 
 /// A setting of the config file. The error does not contain the value.
@@ -204,7 +192,10 @@ pub(crate) enum Command {
 
 /// Exits if the arguments, or the config file, are not valid.
 pub(crate) fn parse() -> Command {
-    let args = Args::parse();
+    let matches = command().get_matches();
+    let args = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    let openrouter = parameters_of(&matches).unwrap_or_else(|error| invalid(error));
+    let acme = parameters_of(&matches).unwrap_or_else(|error| invalid(error));
     let Some(path) = &args.config else {
         missing(
             "--config is required, a private YAML file that contains at least `cluster_secret`",
@@ -238,36 +229,63 @@ pub(crate) fn parse() -> Command {
                 new_cluster_secret,
             }
         }
-        None => Command::Run(Box::new(parse_options(args, config, controller_data_dir))),
+        None => Command::Run(Box::new(parse_options(
+            args,
+            openrouter,
+            acme,
+            config,
+            controller_data_dir,
+        ))),
     }
 }
 
-fn listen_address(name: &str, value: Option<String>, default: SocketAddr) -> SocketAddr {
-    value.map_or(default, |value| parse_setting(name, &value, socket_address))
+/// The arguments of the node, and the ones that its modules describe (MODULE-10).
+fn command() -> clap::Command {
+    Args::command()
+        .args(args_of::<OpenRouterParameters>())
+        .args(args_of::<AcmeParameters>())
 }
 
-fn parse_acme_server(server: config::AcmeServer) -> AcmeServer {
-    AcmeServer::new(server.url, &server.root_certificate)
-        .unwrap_or_else(|error| invalid(format!("`acme_server`: {error}")))
+fn args_of<P: ModuleParameters>() -> impl Iterator<Item = Arg> {
+    P::PARAMETERS.iter().map(|parameter| {
+        let name = parameter.full_name(P::MODULE_TYPE);
+        Arg::new(name.clone())
+            .long(name)
+            .value_name(parameter.value_name)
+            .help(parameter.description)
+            .hide(parameter.only_for_tests)
+    })
 }
 
-fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> ControllerOptions {
+/// Gives a module only its own parameters.
+fn parameters_of<P: ModuleParameters>(matches: &ArgMatches) -> Result<P, String> {
+    let mut values = ParameterValues::default();
+    for parameter in P::PARAMETERS {
+        let name = parameter.full_name(P::MODULE_TYPE);
+        if let Some(value) = matches.get_one::<String>(&name) {
+            values.set(parameter, value.clone());
+        }
+    }
+    P::parse(&values).map_err(|InvalidParameter { parameter, problem }| {
+        format!("--{}: {problem}", parameter.full_name(P::MODULE_TYPE))
+    })
+}
+
+fn parse_options(
+    args: Args,
+    openrouter: OpenRouterParameters,
+    acme: AcmeParameters,
+    config: Config,
+    controller_data_dir: PathBuf,
+) -> ControllerOptions {
     if config.new_cluster_secret.is_some() {
         invalid(
             "`new_cluster_secret` is in the config file: run `blcks rotate-secret` if this was \
              not done yet, then use its value for `cluster_secret`, and remove it",
         );
     }
-    let settings_from_file = settings_from_file(&config.modules).unwrap_or_else(|problems| {
-        invalid(format!(
-            "the config file is not valid:\n{}",
-            problems.join("\n")
-        ))
-    });
     let cluster_secret = parse_secret("cluster_secret", config.cluster_secret);
     let sessions = SessionAuthority::derive(&cluster_secret);
-    let email_login = config.email_login;
-    let email_login = email_login.map(|login| parse_email_login(login, sessions.clone()));
 
     let listen = (args.cluster_listen)
         .or_else(|| {
@@ -307,15 +325,12 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
         args.cluster_peer
     };
 
-    let ui = args.ui || config.ui;
-    if ui && !Api::has_ui() {
+    if args.ui && !Api::has_ui() {
         invalid(
             "this binary was built without the web apps, run `mise run ui:build` before building it",
         );
     }
-    let api = (args.api)
-        .or_else(|| Some(parse_setting("api", &config.api?, socket_address)))
-        .or(ui.then_some(DEFAULT_API_ADDRESS));
+    let api = args.api.or(args.ui.then_some(DEFAULT_API_ADDRESS));
     if api.is_some_and(|api| !api.ip().is_loopback()) {
         invalid("--api must be a loopback address, because the API is not encrypted");
     }
@@ -336,15 +351,70 @@ fn parse_options(args: Args, config: Config, controller_data_dir: PathBuf) -> Co
             peers,
         },
         api,
-        ui,
+        ui: args.ui,
         sessions,
-        email_login,
-        grocery: config.grocery,
-        openrouter_url: config.openrouter_url,
-        http_listen: listen_address("http_listen", config.http_listen, DEFAULT_HTTP_ADDRESS),
-        https_listen: listen_address("https_listen", config.https_listen, DEFAULT_HTTPS_ADDRESS),
-        acme_server: config.acme_server.map(parse_acme_server),
-        settings_from_file,
+        grocery: args.grocery,
+        openrouter,
+        http_listen: args.http_listen,
+        https_listen: args.https_listen,
+        acme,
         dummy_user: true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn matches(args: &[&str]) -> Result<ArgMatches, clap::Error> {
+        let start = ["blcks", "--config", "-"];
+        command().try_get_matches_from(start.iter().chain(args))
+    }
+
+    #[test]
+    fn module_10_modules_add_their_parameters() {
+        // Fails if a name is used twice.
+        command().debug_assert();
+        let args = command();
+        let own = Args::command();
+        let is_own = |arg: &&Arg| own.get_arguments().any(|own| own.get_id() == arg.get_id());
+        let added = args.get_arguments().filter(|arg| !is_own(arg));
+        let added: Vec<_> = added.filter_map(Arg::get_long).collect();
+        let expected = ["openrouter-url", "acme-server", "acme-root-certificate"];
+        assert_eq!(added, expected);
+        // They are only for tests.
+        let help = command().render_long_help().to_string();
+        assert!(help.contains("--https-listen"));
+        for name in expected {
+            assert!(!help.contains(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn module_10_each_module_gets_its_own_values() {
+        let matches = |args| matches(args).unwrap();
+        let url = matches(&["--openrouter-url", "http://example.org"]);
+        let error = parameters_of::<OpenRouterParameters>(&url).err().unwrap();
+        assert!(error.starts_with("--openrouter-url: "), "{error}");
+        assert!(parameters_of::<AcmeParameters>(&url).is_ok());
+
+        let server = matches(&["--acme-server", "https://localhost"]);
+        let error = parameters_of::<AcmeParameters>(&server).err().unwrap();
+        let expected = "--acme-root-certificate: it is needed for the server";
+        assert_eq!(error, expected);
+        assert!(parameters_of::<OpenRouterParameters>(&server).is_ok());
+    }
+
+    #[test]
+    fn reads_the_arguments() {
+        let args = |args| Args::from_arg_matches(&matches(args).unwrap()).unwrap();
+        let default = args(&[]);
+        assert!(!default.grocery && !default.ui);
+        assert_eq!(default.http_listen.to_string(), "[::]:80");
+        assert_eq!(default.https_listen.to_string(), "[::]:443");
+        let changed = args(&["--grocery", "--https-listen", "127.0.0.1:1"]);
+        assert!(changed.grocery);
+        assert_eq!(changed.https_listen.to_string(), "127.0.0.1:1");
+        assert!(matches(&["--http-listen", "x"]).is_err());
     }
 }

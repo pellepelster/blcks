@@ -16,18 +16,15 @@ use lettre::transport::smtp::client::{CertificateStore, Tls, TlsParameters};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 use zeroize::Zeroizing;
 
+use crate::settings::{ENCRYPTION, FROM, HOST, InvalidSetting, PASSWORD, USERNAME};
+
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 const SUBJECT: &str = "Your code for solidblocks";
 
-/// The name of a setting, and what is wrong with it. Never contains the value.
-#[derive(Debug, PartialEq, Eq)]
-pub struct InvalidSetting(pub &'static str, pub &'static str);
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Encryption {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Encryption {
     /// Begins without it, and fails if the server does not support it.
-    #[default]
     StartTls,
     Tls,
     /// Only possible with a server on the same machine.
@@ -35,15 +32,16 @@ pub enum Encryption {
 }
 
 /// How to reach the mail server.
-pub struct SmtpOptions {
-    pub host: String,
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct SmtpOptions {
+    pub(crate) host: String,
     /// The usual one of the encryption by default.
-    pub port: Option<u16>,
-    pub encryption: Encryption,
-    pub username: Option<String>,
-    pub password: Option<Zeroizing<String>>,
+    pub(crate) port: Option<u16>,
+    pub(crate) encryption: Encryption,
+    pub(crate) username: Option<String>,
+    pub(crate) password: Option<Zeroizing<String>>,
     /// The sender of the emails.
-    pub from: String,
+    pub(crate) from: String,
 }
 
 pub(crate) struct Mailer {
@@ -52,7 +50,7 @@ pub(crate) struct Mailer {
 }
 
 impl Mailer {
-    pub(crate) fn new(options: SmtpOptions) -> Result<Self, InvalidSetting> {
+    pub(crate) fn new(options: &SmtpOptions) -> Result<Self, InvalidSetting> {
         let SmtpOptions {
             host,
             port,
@@ -61,42 +59,43 @@ impl Mailer {
             password,
             from,
         } = options;
-        let from: Mailbox = (from.parse()).map_err(|_| {
-            InvalidSetting(
-                "from",
-                "expected an email address, e.g. `blcks@example.org`",
-            )
-        })?;
         if host.is_empty() {
-            return Err(InvalidSetting("host", "it is empty"));
+            return Err(InvalidSetting(&HOST, "it is needed"));
         }
+        let from: Mailbox =
+            (from.parse()).map_err(|_| InvalidSetting(&FROM, "it has to be an email address"))?;
         let parameters = || {
             let parameters = TlsParameters::builder(host.clone());
             // Does not need certificates on the machine.
             let parameters = parameters.certificate_store(CertificateStore::WebpkiRoots);
-            (parameters.build_rustls()).map_err(|_| InvalidSetting("host", "expected a host name"))
+            (parameters.build_rustls())
+                .map_err(|_| InvalidSetting(&HOST, "it has to be a host name"))
         };
         let (default_port, tls) = match encryption {
             Encryption::StartTls => (587, Tls::Required(parameters()?)),
             Encryption::Tls => (465, Tls::Wrapper(parameters()?)),
-            Encryption::None if is_local(&host) => (25, Tls::None),
+            Encryption::None if is_local(host) => (25, Tls::None),
             Encryption::None => {
-                let problem = "only possible if the mail server is on the same machine";
-                return Err(InvalidSetting("encryption", problem));
+                let problem = "the mail server has to be on the same machine without it";
+                return Err(InvalidSetting(&ENCRYPTION, problem));
             }
         };
-        let mut transport = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host)
+        let mut transport = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host.clone())
             .port(port.unwrap_or(default_port))
             .tls(tls)
             .timeout(Some(TIMEOUT));
         match (username, password) {
             (Some(username), Some(password)) => {
-                let credentials = Credentials::new(username, password.to_string());
+                let credentials = Credentials::new(username.clone(), password.to_string());
                 transport = transport.credentials(credentials);
             }
             (None, None) => {}
-            (Some(_), None) => return Err(InvalidSetting("password", "it is missing")),
-            (None, Some(_)) => return Err(InvalidSetting("username", "it is missing")),
+            (Some(_), None) => {
+                return Err(InvalidSetting(&PASSWORD, "it is needed for the user name"));
+            }
+            (None, Some(_)) => {
+                return Err(InvalidSetting(&USERNAME, "it is needed for the password"));
+            }
         }
         let transport = transport.build();
         Ok(Self { transport, from })

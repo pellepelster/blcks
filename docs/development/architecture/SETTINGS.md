@@ -13,7 +13,6 @@ How the settings of the modules are stored. The rules of this document have the 
   `modules/<type>/<id>/user-settings/<user>`. A setting that is not stored has its default. A user reads and changes
   only their own settings, and an administrator does not see the settings of others. A user setting is never secret.
   When a user is deleted, their settings are deleted.
-- `SETTINGS-3` **A file can set an admin setting.** A module describes for each admin setting (`MODULE-6`) if a file can
-  set it. By default, a file can not. The path in the file is the key of the setting (`SETTINGS-1`) with dots, e.g.
-  `modules.acme.default.domain`. A value from the file replaces the stored value on that node, and nobody can change it
-  through the API. The administrator gives all nodes the same values.
+- `SETTINGS-4` **The config file only forms the cluster.** The config file of a node has only what the node needs to
+  start or join its cluster, and the admin token. The admin token is there because nobody can log in to a new cluster
+  without it. All settings of modules are in the key-value store (`DATA-4`).

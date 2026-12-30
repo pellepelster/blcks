@@ -128,22 +128,6 @@ describe('SettingsPanel', () => {
     expect(http.expectOne(url).request.body).toEqual(body);
   });
 
-  it('settings_3: does not let anybody change what the config file has set', async () => {
-    const { element, field, save, update } = await openSettings();
-    await update(() => field('enabled').click());
-    await update(() => save().click());
-    const stored = { values: { enabled: true, size: 'b' }, secrets: { key: true } };
-    const from_file = ['enabled', 'key'];
-    await update(() => http.expectOne(url).flush({ ...stored, from_file }));
-    expect(field<HTMLInputElement>('enabled').disabled).toBe(true);
-    expect(field<HTMLInputElement>('key').disabled).toBe(true);
-    expect(element.querySelector('[aria-label="Remove: Key"]')).toBeNull();
-    expect(field('key-help').textContent).toContain('Set in the config file.');
-    // The others can still be changed.
-    expect(field<HTMLSelectElement>('size').disabled).toBe(false);
-    expect(field('size-help').textContent).not.toContain('Set in the config file.');
-  });
-
   it('removes a secret only with the button', async () => {
     const { element, enter, save, update } = await openSettings();
     await enter('key', 'k', 'input');

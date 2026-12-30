@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use blcks_base::client_of;
-use blcks_module::{BoxError, module_key, module_path};
+use blcks_module::{BoxError, is_enabled, module_key, module_path};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -38,6 +38,38 @@ struct Login {
     info: LoginInfo,
     module: Arc<dyn AuthenticationModule>,
     failures: Failures,
+}
+
+impl Login {
+    async fn is_on(&self) -> Result<bool, LoginError> {
+        let is_on = is_enabled(&*self.module).await.map_err(|error| {
+            eprintln!("could not read if a login is turned on: {error}");
+            LoginError::Unavailable
+        })?;
+        Ok(is_on.unwrap_or(true))
+    }
+
+    async fn check_on(&self) -> Result<(), LoginFailure> {
+        match self.is_on().await {
+            Ok(true) => Ok(()),
+            _ => Err(LoginFailure::Failed(LoginError::Unavailable)),
+        }
+    }
+
+    /// The sessions of a login are not accepted while it is turned off (MODULE-8).
+    async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
+        let principal = self.module.authenticate(token).await?;
+        // Only asked for tokens that belong to this one, because this is done for each request.
+        let is_on = self.is_on().await?;
+        is_on.then_some(principal).ok_or(LoginError::Rejected)
+    }
+
+    async fn start_app_session(&self, token: &[u8]) -> Result<Token, LoginError> {
+        if !self.is_on().await? {
+            return Err(LoginError::Rejected);
+        }
+        self.module.start_app_session(token).await
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,12 +106,27 @@ impl Authenticator {
         Ok(Self(logins.collect()))
     }
 
+    /// Those that are not turned off (MODULE-8).
+    pub async fn offered(&self) -> Vec<LoginInfo> {
+        let mut offered = Vec::new();
+        for login in &self.0 {
+            // It is not known if there is an error, so an attempt to log in tells it.
+            if login.is_on().await != Ok(false) {
+                offered.push(login.info.clone());
+            }
+        }
+        offered
+    }
+
+    /// All of them, also those that are turned off now.
     pub fn list(&self) -> Vec<LoginInfo> {
         self.0.iter().map(|login| login.info.clone()).collect()
     }
 
     pub async fn begin_login(&self, id: &str) -> Result<LoginStep, LoginFailure> {
-        let step = self.find(id)?.module.begin_login().await;
+        let login = self.find(id)?;
+        login.check_on().await?;
+        let step = login.module.begin_login().await;
         step.map_err(LoginFailure::Failed)
     }
 
@@ -90,6 +137,7 @@ impl Authenticator {
         answer: LoginAnswer,
     ) -> Result<LoginProgress, LoginFailure> {
         let login = self.find(id)?;
+        login.check_on().await?;
         // Counted before the check, so that many at the same time are limited too.
         let (client, now) = (client_of(client), Instant::now());
         login.failures.add(client, now)?;
@@ -104,7 +152,7 @@ impl Authenticator {
     pub async fn authenticate(&self, token: &[u8]) -> Result<Principal, LoginError> {
         let mut error = LoginError::Rejected;
         for login in &self.0 {
-            match login.module.authenticate(token).await {
+            match login.authenticate(token).await {
                 Ok(principal) => return Ok(principal),
                 // It could belong to this one, so it is not known whether the token is wrong.
                 Err(LoginError::Unavailable) => error = LoginError::Unavailable,
@@ -118,7 +166,7 @@ impl Authenticator {
     pub async fn start_app_session(&self, token: &[u8]) -> Result<Token, LoginError> {
         let mut error = LoginError::Rejected;
         for login in &self.0 {
-            match login.module.start_app_session(token).await {
+            match login.start_app_session(token).await {
                 Ok(token) => return Ok(token),
                 Err(LoginError::Unavailable) => error = LoginError::Unavailable,
                 Err(LoginError::Rejected) => {}
@@ -188,7 +236,10 @@ mod tests {
     use std::net::Ipv4Addr;
 
     use async_trait::async_trait;
-    use blcks_module::{Health, HealthStatus, Module, ModuleGroup, ModuleType};
+    use blcks_module::{
+        EnabledSetting, Health, HealthStatus, Module, ModuleGroup, ModuleType, SettingsSource,
+    };
+    use blcks_settings::Settings;
     use serde_json::json;
 
     use super::*;
@@ -196,6 +247,20 @@ mod tests {
     use crate::principal::Role;
     use crate::token::Token;
     use schemars::{Schema, SchemaGenerator};
+
+    static ON: EnabledSetting = EnabledSetting::new("On", "", false);
+    static IS_ON: Mutex<Option<bool>> = Mutex::new(None);
+
+    /// Whether the module `switch` is on, or an error.
+    struct TestSettings;
+
+    #[async_trait]
+    impl SettingsSource for TestSettings {
+        async fn settings(&self) -> Result<Option<Settings>, BoxError> {
+            let is_on = IS_ON.lock().unwrap().ok_or("not readable")?;
+            Ok(is_on.then(Settings::default))
+        }
+    }
 
     /// Its password and its token are its type.
     struct TestModule(&'static str);
@@ -220,6 +285,14 @@ mod tests {
 
         fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
             generator.subschema_for::<()>()
+        }
+
+        fn enabled_setting(&self) -> Option<&'static EnabledSetting> {
+            (self.0 == "switch").then_some(&ON)
+        }
+
+        fn settings_source(&self) -> Option<&dyn SettingsSource> {
+            Some(&TestSettings)
         }
     }
 
@@ -283,6 +356,46 @@ mod tests {
             LoginProgress::Finished(token) => token.value.to_string(),
             LoginProgress::Next(_) => "next step".to_string(),
         })
+    }
+
+    #[tokio::test]
+    async fn module_8_a_login_that_is_off_is_not_offered_or_accepted() {
+        let logins: Vec<Arc<dyn AuthenticationModule>> =
+            vec![Arc::new(TestModule("a")), Arc::new(TestModule("switch"))];
+        let logins = Authenticator::new(logins).unwrap();
+        let unavailable = LoginFailure::Failed(LoginError::Unavailable);
+        let both = ["a", "switch"];
+        for (is_on, offered, attempt, session) in [
+            (Some(true), &both[..], None, None),
+            (
+                Some(false),
+                &both[..1],
+                Some(unavailable),
+                Some(LoginError::Rejected),
+            ),
+            (
+                None,
+                &both[..],
+                Some(unavailable),
+                Some(LoginError::Unavailable),
+            ),
+        ] {
+            *IS_ON.lock().unwrap() = is_on;
+            let ids: Vec<_> = (logins.offered().await)
+                .into_iter()
+                .map(|login| login.id)
+                .collect();
+            assert_eq!(ids, offered);
+            assert_eq!(logins.list().len(), 2);
+            let begin = logins.begin_login("switch").await;
+            assert_eq!(begin.err(), attempt);
+            let complete = log_in(&logins, "switch", "switch").await;
+            assert_eq!(complete.err(), attempt);
+            assert_eq!(logins.authenticate(b"switch").await.err(), session);
+            // The others still work.
+            assert!(logins.authenticate(b"a").await.is_ok());
+            assert!(log_in(&logins, "a", "a").await.is_ok());
+        }
     }
 
     #[tokio::test]

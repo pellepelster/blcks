@@ -7,6 +7,7 @@
 mod authority;
 mod certificate;
 mod domain;
+mod parameters;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -32,9 +33,9 @@ use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
 use self::authority::{AcmeClient, Authority, Issued, OrderError};
-pub use self::authority::{AcmeServer, InvalidServer};
 use self::certificate::Certificate;
 use self::domain::problem_of_domain;
+pub use self::parameters::AcmeParameters;
 use self::state::{Account, State, Stored};
 
 static ENABLED: EnabledSetting = EnabledSetting::new(
@@ -42,37 +43,32 @@ static ENABLED: EnabledSetting = EnabledSetting::new(
     "While this is on, the cluster gets a certificate for the domain. Everybody who reaches a node can then open \
      the web apps and the API at the ports 80 and 443.",
     false,
-)
-.allow_in_file();
+);
 static DOMAIN: Setting = Setting::new(
     "domain",
     "Domain",
     "For example blcks.example.org. It has to lead to the nodes of this cluster.",
     text(253),
-)
-.allow_in_file();
+);
 static EMAIL: Setting = Setting::new(
     "email",
     "Email address",
     "Optional, for the account at Let's Encrypt.",
     text(254),
-)
-.allow_in_file();
+);
 static TERMS: Setting = Setting::new(
     "accept-terms",
     "I accept the terms of Let's Encrypt",
     "They are at letsencrypt.org/repository.",
     SettingType::Switch { default: false },
-)
-.allow_in_file();
+);
 static TEST_SERVER: Setting = Setting::new(
     "test-server",
     "Use the test server",
     "Browsers do not trust its certificates. It is for a first attempt, because Let's Encrypt limits how many \
      attempts can fail.",
     SettingType::Switch { default: false },
-)
-.allow_in_file();
+);
 static SETTINGS: ModuleSettings = ModuleSettings {
     description: "Get a certificate from Let's Encrypt, and offer the web apps and the API with HTTPS.",
     settings: &[&DOMAIN, &EMAIL, &TERMS, &TEST_SERVER],
@@ -166,12 +162,12 @@ impl AcmeModule {
     pub const ENABLED: &'static EnabledSetting = &ENABLED;
     pub const SETTINGS: &'static ModuleSettings = &SETTINGS;
 
-    /// The settings have to be the ones of this module. `server` replaces the ones of Let's Encrypt.
+    /// The settings have to be the ones of this module.
     pub fn new(
         cluster: &RaftClusterModule,
         settings: impl SettingsSource,
-        server: Option<AcmeServer>,
-    ) -> Result<Self, InvalidServer> {
+        AcmeParameters { server }: AcmeParameters,
+    ) -> Result<Self, BoxError> {
         let url = server.as_ref().map(|server| server.url().to_string());
         let authority = AcmeClient::new(server)?;
         Ok(Self::with_authority(cluster, settings, url, authority))

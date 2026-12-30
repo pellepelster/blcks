@@ -25,8 +25,6 @@ pub struct ModuleSettingsStore {
     old_key: String,
     /// `None` if the module is always on.
     enabled: Option<&'static EnabledSetting>,
-    /// Replaces the stored values, `None` for the default.
-    from_file: SettingChanges,
 }
 
 /// Why new settings were not saved.
@@ -50,21 +48,7 @@ impl ModuleSettingsStore {
             key: key_of(module_type, id),
             old_key: format!("{OLD_PREFIX}{module_type}"),
             enabled,
-            from_file: SettingChanges::new(),
         }
-    }
-
-    /// Uses the values of the config file in place of the stored ones. They are never stored
-    /// (SETTINGS-3).
-    #[must_use]
-    pub(crate) fn with_file(mut self, from_file: SettingChanges) -> Self {
-        self.from_file = from_file;
-        self
-    }
-
-    /// Whether the config file of this node has the value of this setting. Then it can not be changed.
-    pub fn is_from_file(&self, name: &SettingName) -> bool {
-        self.from_file.contains_key(name)
     }
 
     /// Whether the replicated value of this key belongs to a module.
@@ -76,7 +60,7 @@ impl ModuleSettingsStore {
     pub async fn get(&self) -> io::Result<Settings> {
         let values = self.store.get_object(&self.key).await?;
         let enabled = self.store.get(&self.key, &EnabledSetting::NAME).await?;
-        Ok(self.settings_with(values, enabled))
+        Ok(settings_of(values, enabled))
     }
 
     /// The same, but damaged settings have their defaults, so that an administrator can save them again. Only
@@ -84,16 +68,7 @@ impl ModuleSettingsStore {
     pub async fn get_to_change(&self) -> io::Result<Settings> {
         let values = unless_damaged(self.store.get_object(&self.key).await)?;
         let enabled = self.store.get(&self.key, &EnabledSetting::NAME).await;
-        Ok(self.settings_with(values, unless_damaged(enabled)?))
-    }
-
-    fn settings_with(
-        &self,
-        mut values: BTreeMap<SettingName, Value>,
-        enabled: Option<Value>,
-    ) -> Settings {
-        values.extend(enabled.map(|enabled| (EnabledSetting::NAME, enabled)));
-        Settings::new(values).with(&self.from_file)
+        Ok(settings_of(values, unless_damaged(enabled)?))
     }
 
     /// Changes some settings. The module is only on while it has all that it needs, also if only a part can
@@ -133,6 +108,11 @@ impl ModuleSettingsStore {
     }
 }
 
+fn settings_of(mut values: BTreeMap<SettingName, Value>, enabled: Option<Value>) -> Settings {
+    values.extend(enabled.map(|enabled| (EnabledSetting::NAME, enabled)));
+    Settings::new(values)
+}
+
 /// Lets a module read its settings, but not change them.
 #[async_trait]
 impl SettingsSource for ModuleSettingsStore {
@@ -148,8 +128,7 @@ impl SettingsSource for ModuleSettingsStore {
         let name = EnabledSetting::NAME;
         let value = self.store.get(&self.key, &name).await?;
         let stored = value.map(|value| (name, value)).into_iter().collect();
-        let settings = Settings::new(stored).with(&self.from_file);
-        Ok(self.is_on_with(&settings))
+        Ok(self.is_on_with(&Settings::new(stored)))
     }
 }
 
@@ -248,36 +227,6 @@ mod tests {
         save(&store, json!({ "key": "k" })).await.unwrap();
         let settings = store.settings().await.unwrap().unwrap();
         assert_eq!(settings.text(&KEY), "k");
-    }
-
-    #[tokio::test]
-    async fn settings_3_the_file_replaces_stored_values_and_is_never_stored() {
-        let directory = TempDir::new().unwrap();
-        let pairs = start(&directory).await;
-        let without = of(&pairs, FIRST, ModuleId::DEFAULT);
-        save(&without, json!({ "key": "k", "name": "n" }))
-            .await
-            .unwrap();
-        // Also the default replaces a stored value.
-        let from_file = changes(json!({ "enabled": true, "key": "" }));
-        let store = of(&pairs, FIRST, ModuleId::DEFAULT).with_file(from_file);
-        assert!(store.is_on().await.unwrap());
-        let settings = store.settings().await.unwrap().unwrap();
-        assert!(settings.text(&KEY).is_empty() && settings.text(&NAME) == "n");
-        assert!(store.is_from_file(KEY.name()) && store.is_from_file(&EnabledSetting::NAME));
-        assert!(!store.is_from_file(NAME.name()));
-
-        // The others can still be changed.
-        save(&store, json!({ "name": "new" })).await.unwrap();
-        // Without the file, the stored values are used again.
-        let settings = without.get().await.unwrap();
-        assert!(!without.is_on().await.unwrap());
-        assert_eq!(settings.text(&KEY) + &settings.text(&NAME), "knew");
-
-        save(&without, json!({ "enabled": true })).await.unwrap();
-        let off = changes(json!({ "enabled": false }));
-        let store = of(&pairs, FIRST, ModuleId::DEFAULT).with_file(off);
-        assert!(!store.is_on().await.unwrap() && store.settings().await.unwrap().is_none());
     }
 
     /// The value of an older version has secrets that nothing uses any more.

@@ -2,6 +2,7 @@
 //! node asks for it, and neither they nor the answers are stored or logged.
 
 mod client;
+mod parameters;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ use serde::Serialize;
 
 use self::client::Client;
 pub use self::client::{OpenRouterError, Question};
+pub use self::parameters::OpenRouterParameters;
 
 static ENABLED: EnabledSetting = EnabledSetting::new(
     "Use OpenRouter",
@@ -93,10 +95,12 @@ impl OpenRouterModule {
     pub const SETTINGS: &'static ModuleSettings = &SETTINGS;
 
     /// The settings have to be the ones of this module.
-    ///
-    /// A server at a different URL gets the API key and all files, so the URL is not one of the settings.
-    pub fn new(settings: impl SettingsSource, url: Option<&str>) -> Result<Self, BoxError> {
-        Ok(Self::with_client(settings, Client::new(url)?))
+    pub fn new(
+        settings: impl SettingsSource,
+        parameters: &OpenRouterParameters,
+    ) -> Result<Self, BoxError> {
+        let client = Client::new(parameters.url.as_deref())?;
+        Ok(Self::with_client(settings, client))
     }
 
     /// Why OpenRouter can not be used now. Sends nothing.

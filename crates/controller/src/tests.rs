@@ -14,7 +14,7 @@ use blcks_module::{
 };
 use blcks_module_cluster::testing;
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
-use blcks_module_openrouter::OpenRouterModule;
+use blcks_module_openrouter::{OpenRouterModule, OpenRouterParameters};
 use blcks_raft::{KeyValueStore, Node};
 use blcks_settings::Settings;
 use tempfile::TempDir;
@@ -154,7 +154,7 @@ async fn data_1_workload() {
 
     let key = StorageKey::derive(&secret());
     let storage = GroceryStorage::open(&ControllerDataDirectory::new(&data), &[key]).unwrap();
-    let openrouter = OpenRouterModule::new(NoSettings, None).unwrap();
+    let openrouter = OpenRouterModule::new(NoSettings, &OpenRouterParameters::default()).unwrap();
     let grocery = GroceryModule::new(
         storage,
         NoSettings,

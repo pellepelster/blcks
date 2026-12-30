@@ -381,7 +381,7 @@ async fn only_uses_encrypted_connections() {
 #[tokio::test]
 async fn module_4_is_degraded_without_a_key() {
     let settings = TestSettings(Arc::new(Mutex::new(values(json!({ "enabled": true })))));
-    let module = OpenRouterModule::new(settings, None).unwrap();
+    let module = OpenRouterModule::new(settings, &OpenRouterParameters::default()).unwrap();
     let expected = health("degraded", Some("there is no API key"));
     assert_eq!(health_of(&module).await, expected);
     // Nothing is sent.

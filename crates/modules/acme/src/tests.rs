@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use blcks_module::ModuleId;
 use blcks_module_cluster::testing;
-use blcks_module_settings::{SettingsFromFile, SettingsModule};
+use blcks_module_settings::SettingsModule;
 use blcks_raft::KeyValueStore;
 use rcgen::{CertificateParams, KeyPair, date_time_ymd};
 use serde_json::json;
@@ -97,7 +97,7 @@ impl Setup {
 
     /// One more node, as far as the module can tell.
     fn module(&self) -> AcmeModule {
-        let settings = SettingsModule::new(&self.cluster, SettingsFromFile::default());
+        let settings = SettingsModule::new(&self.cluster);
         let settings = settings.of(
             AcmeModule::TYPE,
             ModuleId::DEFAULT,

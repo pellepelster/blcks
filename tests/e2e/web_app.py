@@ -10,6 +10,7 @@ import socket
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
 
 from playwright.sync_api import APIResponse, Browser, Error, Page, Route, expect
@@ -37,7 +38,7 @@ class Setup:
     def __init__(self, directory: Path):
         self.directory = directory
         self.containers: dict[str, str] = {}
-        self.config: dict[str, object] = {}
+        self.parameters: list[str] = []
         self.cluster, self.api, self.smtp, self.mailpit = free_ports(4)
         self.url = f"http://localhost:{self.api}"
         #: What a browser found, e.g. content that was blocked. Checked at the end of each test.
@@ -49,19 +50,12 @@ class Setup:
         *mailpit_options: str,
         grocery: bool = False,
         openrouter_url: str | None = None,
-        **options: object,
+        parameters: Sequence[str] = (),
     ) -> None:
-        """`options` are only for the config file of this node."""
-        smtp = {"host": "localhost", "port": self.smtp, "encryption": encryption}
-        smtp |= {"username": MAIL_USER, "password": MAIL_PASSWORD, "from": "blcks@example.org"}
-        config = {
-            "cluster_secret": SECRET,
-            "admin_token": ADMIN_TOKEN,
-            "email_login": {"addresses": [ADMIN], "smtp": smtp},
-            "grocery": grocery,
-            "openrouter_url": openrouter_url,
-        }
-        self.config = config
+        """`parameters` are only for this node."""
+        self.parameters = ["--grocery"] if grocery else []
+        if openrouter_url:
+            self.parameters += ["--openrouter-url", openrouter_url]
         self._run(
             "mailpit",
             ["--env", f"MP_SMTP_AUTH={MAIL_USER}:{MAIL_PASSWORD}"],
@@ -69,27 +63,37 @@ class Setup:
             ["--disable-version-check", *(mailpit_options or ["--smtp-auth-allow-insecure"])],
         )
         eventually(lambda: self.mails())
-        self._start_node("node", self.cluster, self.api, options, "--cluster-bootstrap")
+        self._start_node("node", self.cluster, self.api, "--cluster-bootstrap", *parameters)
         eventually(lambda: self.health())
+        settings = {"enabled": True, "addresses": ADMIN, "host": "localhost", "port": str(self.smtp)}
+        settings |= {"encryption": encryption, "username": MAIL_USER, "password": MAIL_PASSWORD}
+        status, answer = self.change_settings("login/email", settings | {"from": "blcks@example.org"})
+        assert status == 200, answer
 
-    def start_other_node(self, **options: object) -> str:
+        def is_offered() -> None:
+            # A node possibly does not know its own change at once.
+            assert self.health()["enabled"]
+
+        eventually(is_offered)
+
+    def start_other_node(self, *parameters: str) -> str:
         """Adds a node to the cluster, and returns the URL of its API."""
         cluster, api = free_ports(2)
         peer = f"127.0.0.1:{self.cluster}"
-        self._start_node("other", cluster, api, options, "--cluster-peer", peer)
+        self._start_node("other", cluster, api, "--cluster-peer", peer, *parameters)
         return f"http://localhost:{api}"
 
-    def _start_node(self, name: str, cluster: int, api: int, config: dict, *options: str) -> None:
+    def _start_node(self, name: str, cluster: int, api: int, *parameters: str) -> None:
         file = self.directory / f"{name}.yaml"
         file.touch(mode=0o600)
         # JSON is also YAML.
-        file.write_text(json.dumps(self.config | config))
+        file.write_text(json.dumps({"cluster_secret": SECRET, "admin_token": ADMIN_TOKEN}))
         self._run(
             name,
             ["--entrypoint", "blcks", "--volume", f"{file}:/run/blcks.yaml:ro"],
             ["localhost/blcks-e2e", "--config", "/run/blcks.yaml", "--controller-id", name],
             ["--controller-data-dir", "/data", "--cluster-listen", f"127.0.0.1:{cluster}"],
-            ["--api", f"127.0.0.1:{api}", "--ui", *options],
+            ["--api", f"127.0.0.1:{api}", "--ui", *self.parameters, *parameters],
         )
 
     def _run(self, name: str, *arguments: list[str]) -> None:

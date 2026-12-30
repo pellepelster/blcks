@@ -14,9 +14,6 @@ pub struct Setting {
     description: &'static str,
     #[serde(flatten)]
     pub(crate) setting_type: SettingType,
-    /// Whether the config file of a node can have a value for it (SETTINGS-3).
-    #[serde(skip)]
-    allowed_in_file: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -59,24 +56,7 @@ impl Setting {
             label,
             description,
             setting_type,
-            allowed_in_file: false,
         }
-    }
-
-    /// Lets the config file of a node have a value for it, which is not possible by default.
-    #[must_use]
-    pub const fn allow_in_file(mut self) -> Self {
-        self.set_allowed_in_file();
-        self
-    }
-
-    /// Like `allow_in_file`, for constants that contain a setting.
-    pub const fn set_allowed_in_file(&mut self) {
-        self.allowed_in_file = true;
-    }
-
-    pub fn is_allowed_in_file(&self) -> bool {
-        self.allowed_in_file
     }
 
     pub fn is_secret(&self) -> bool {
@@ -144,53 +124,28 @@ impl Setting {
     }
 }
 
-/// What is wrong with a value. Never contains the value.
-pub enum Problem<'a> {
-    UnknownSetting,
-    Wrong {
-        setting: &'a Setting,
-        reason: String,
-    },
-}
-
-/// The values as they are stored, and everything that is wrong. `check` can refuse more of them, with the
-/// reason.
-pub fn accept_with<'a>(
-    settings: &[&'a Setting],
+/// The values as they are stored, or everything that is wrong with them. The messages never contain values.
+pub fn accept(
+    settings: &[&Setting],
     values: &Map<String, Value>,
-    check: impl Fn(&Setting) -> Result<(), String>,
-) -> (SettingChanges, Vec<Problem<'a>>) {
+) -> Result<SettingChanges, Vec<String>> {
     let mut changes = SettingChanges::new();
     let mut problems = Vec::new();
     for (name, value) in values {
         let setting = settings
             .iter()
             .find(|setting| setting.name.as_str() == name);
-        let Some(&setting) = setting else {
-            problems.push(Problem::UnknownSetting);
+        let Some(setting) = setting else {
+            problems.push("There is a value for an unknown setting.".to_string());
             continue;
         };
-        match check(setting).and_then(|()| setting.change(value)) {
+        match setting.change(value) {
             Ok(value) => {
                 changes.insert(setting.name.clone(), value);
             }
-            Err(reason) => problems.push(Problem::Wrong { setting, reason }),
+            Err(problem) => problems.push(format!("{}: {problem}.", setting.label)),
         }
     }
-    (changes, problems)
-}
-
-/// The values as they are stored, or everything that is wrong with them. The messages never contain values.
-pub fn accept(
-    settings: &[&Setting],
-    values: &Map<String, Value>,
-) -> Result<SettingChanges, Vec<String>> {
-    let (changes, problems) = accept_with(settings, values, |_| Ok(()));
-    let text = |problem| match problem {
-        Problem::UnknownSetting => "There is a value for an unknown setting.".to_string(),
-        Problem::Wrong { setting, reason } => format!("{}: {reason}.", setting.label),
-    };
-    let problems: Vec<_> = problems.into_iter().map(text).collect();
     if problems.is_empty() {
         Ok(changes)
     } else {

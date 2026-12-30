@@ -24,7 +24,6 @@ use blcks_module::{
 };
 use blcks_module::{EnabledSetting, ModuleSettings, SettingsSource};
 use blcks_module_cluster::testing;
-use blcks_module_settings::{KnownModule, SettingsFromFile};
 use blcks_module_users::UsersModule;
 use blcks_settings::{Setting, SettingType, Settings};
 use schemars::{Schema, SchemaGenerator};
@@ -134,18 +133,10 @@ struct Started {
 }
 
 async fn start(directory: &TempDir, modules: &[TestModule]) -> Started {
-    start_with(directory, modules, SettingsFromFile::default()).await
-}
-
-async fn start_with(
-    directory: &TempDir,
-    modules: &[TestModule],
-    settings_from_file: SettingsFromFile,
-) -> Started {
     let mut registry = Registry::default();
     let cluster = testing::start_node(directory.path(), registry.health()).await;
     let cluster = registry.start(cluster, pending()).await.unwrap();
-    let settings = SettingsModule::new(&cluster, settings_from_file);
+    let settings = SettingsModule::new(&cluster);
     let settings = registry.start(settings, pending()).await.unwrap();
     let users = UsersModule::new(&cluster);
     registry.start(users, pending()).await.unwrap();
@@ -594,14 +585,6 @@ async fn module_5_module_8_rejects_modules_that_the_api_can_not_offer() {
         (vec![in_group("cluster")], "the type of the module cluster"),
         (vec![with_id("admin")], "the ID of the module test.admin"),
         (vec![with_id("begin")], "the ID of the module test.begin"),
-        // MODULE-8
-        (
-            vec![TestModule {
-                settings: true,
-                ..TEST
-            }],
-            "the login test can not be turned off",
-        ),
         (vec![with_id("begin")], "the ID of the module test.begin"),
     ] {
         let directory = TempDir::new().unwrap();
@@ -998,70 +981,6 @@ async fn module_6_settings_can_be_changed_but_secrets_not_read() {
             assert!(content.contains("belongs to the settings"), "{content}");
         }
     }
-}
-
-#[tokio::test]
-async fn settings_3_settings_of_the_file_can_not_be_changed() {
-    static ALLOWED: EnabledSetting = EnabledSetting::new("On", "On.", false).allow_in_file();
-    let directory = TempDir::new().unwrap();
-    let module = TestModule {
-        module_type: "other",
-        group: None,
-        settings: true,
-        ..TEST
-    };
-    let known = KnownModule {
-        module_type: ModuleType::new("other"),
-        id: ModuleId::DEFAULT,
-        enabled: Some(&ALLOWED),
-        settings: None,
-    };
-    let tree = json!({ "other": { "default": { "enabled": true } } });
-    let from_file = SettingsFromFile::new(&serde_json::from_value(tree).unwrap(), &[known]);
-    let started = start_with(&directory, &[TEST, module], from_file.ok().unwrap()).await;
-    let (api, _registry) = api_of(started, false).unwrap();
-    let router = router(api);
-    let request = async |method: Method, values: Value| {
-        let request = Request::builder()
-            .method(method)
-            .uri("/v1/other/admin/settings")
-            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(json!({ "values": values }).to_string()));
-        let response = router.clone().oneshot(request.unwrap()).await.unwrap();
-        let status = response.status();
-        let content = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        (status, String::from_utf8(content.to_vec()).unwrap())
-    };
-    let answer = |key: bool| {
-        let answer = json!({
-            "values": { "enabled": true },
-            "secrets": { "key": key },
-            "from_file": ["enabled"],
-        });
-        (StatusCode::OK, answer)
-    };
-    let parsed = |(status, content): (StatusCode, String)| {
-        (
-            status,
-            serde_json::from_str(&content).unwrap_or(Value::Null),
-        )
-    };
-    assert_eq!(parsed(request(Method::GET, json!({})).await), answer(false));
-    let mut attempts = 0;
-    // There is no leader at first.
-    while parsed(request(Method::PUT, json!({ "key": "k" })).await) != answer(true) {
-        attempts += 1;
-        assert!(attempts < 100);
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    // Also not to the same value, and nothing else is changed then.
-    for on in [true, false] {
-        let refused = request(Method::PUT, json!({ "enabled": on, "key": "" })).await;
-        let expected = "On: it is set in the config file.".to_string();
-        assert_eq!(refused, (StatusCode::UNPROCESSABLE_ENTITY, expected));
-    }
-    assert_eq!(parsed(request(Method::GET, json!({})).await), answer(true));
 }
 
 #[tokio::test]

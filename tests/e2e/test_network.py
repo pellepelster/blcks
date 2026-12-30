@@ -70,7 +70,7 @@ def test_api_requires_the_admin_token(cluster: Cluster) -> None:
     assert set(health) == {"status", "nodes"}
     [own] = health["nodes"]
     assert (own["id"], own["self"], own["status"]) == (node.id, True, "healthy")
-    assert set(own["modules"]) == {"acme", "cluster", "admin-token", "module-settings", "node-data", "openrouter", "session-authority", "users"}
+    assert set(own["modules"]) == {"acme", "cluster", "admin-token", "email", "module-settings", "node-data", "openrouter", "session-authority", "users"}
     assert fetch(node, "/v1/unknown/admin/health", *bearer(ADMIN_TOKEN))[0] == "404"
 
 
@@ -115,14 +115,14 @@ def test_rejects_unsuitable_config_files(cluster: Cluster) -> None:
         return result.stderr
 
     assert "`admin_token` is missing" in start(secret, "--ui")
-    assert "`admin_token` is missing" in start(secret + "api: 127.0.0.1:9091")
+    assert "`admin_token` is missing" in start(secret, "--api", "127.0.0.1:9091")
     weak = start(secret + "admin_token: hunter2", "--ui")
     assert "`admin_token` is too weak" in weak
     assert "hunter2" not in weak
     assert "printable ASCII" in start(secret + f'admin_token: "{ADMIN_TOKEN} "', "--ui")
     jwt = start(secret + f"admin_token: eyJ{ADMIN_TOKEN}.e30.{ADMIN_TOKEN}", "--ui")
     assert "`admin_token` must not be a JWT" in jwt
-    same = start(secret + f"admin_token: {SECRET}\nui: true")
+    same = start(secret + f"admin_token: {SECRET}", "--ui")
     assert "must be different from `cluster_secret`" in same
 
     assert "`cluster_secret` is missing" in start("")
@@ -130,12 +130,17 @@ def test_rejects_unsuitable_config_files(cluster: Cluster) -> None:
     assert "`cluster_listen` of the config file" in start(secret + "cluster_listen: nowhere")
     assert "run `blcks rotate-secret`" in start(secret + f"new_cluster_secret: {OTHER_SECRET}")
     assert "line 2, column 1: unknown setting" in start(secret + "unknown: 1")
+    # Only what forms the cluster (SETTINGS-4).
+    assert "line 2, column 1: unknown setting" in start(secret + "modules: {}")
     assert "other users can access it" in start(secret, mode="644")
     in_data_dir = secret + "controller_data_dir: /tmp\n"
     assert "in the data directory" in start(in_data_dir)
     # Parameters win.
     other = ("--controller-data-dir", "/tmp/unused", "--api", "0.0.0.0:1")
-    assert "must be a loopback address" in start(in_data_dir + "api: 127.0.0.1:1", *other)
+    assert "must be a loopback address" in start(in_data_dir, *other)
+    # Also those of the modules (MODULE-10).
+    missing = start(secret, "--acme-server", "https://localhost")
+    assert "--acme-root-certificate: it is needed" in missing
 
     # Secrets are only read from the config file, and mistakes do not print them.
     for unknown in (["--secret", SECRET], [f"--secret={SECRET}"], ["--admin-token", SECRET]):
@@ -254,7 +259,7 @@ def test_nodes_behind_different_nats(cluster: Cluster) -> None:
             assert set(nodes) == set(cluster.ids.values())
             for status in nodes.values():
                 assert status["error"] is None, status
-                assert set(status["modules"]) == {"acme", "cluster", "admin-token", "module-settings", "node-data", "openrouter", "session-authority", "users"}
+                assert set(status["modules"]) == {"acme", "cluster", "admin-token", "email", "module-settings", "node-data", "openrouter", "session-authority", "users"}
                 details = status["modules"]["node-data"]["details"]
                 assert details["files"] and details["used_bytes"] and details["free_bytes"]
             assert nodes[cluster.ids[other.service]]["via"] == cluster.ids["node1"]

@@ -4614,12 +4614,169 @@
         ]
       }
     },
+    "/v1/login/email/admin/settings": {
+      "get": {
+        "summary": "The admin settings of the module. They can be older than the ones of other nodes",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token can not be checked right now."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Changes some admin settings of the module on all nodes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Changes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "All settings after the change, which a majority has stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The content is no JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, or not accepted."
+          },
+          "403": {
+            "description": "The token does not have the permission for this."
+          },
+          "409": {
+            "description": "Others changed the settings at the same time. Nothing was changed.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The content is too large.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The type of the content is not JSON.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "What is wrong with the values, one line for each problem. Nothing was changed.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The reason of an unexpected error.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "There is no leader, so nothing was changed. Without content if the token can not be checked right now.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Not all settings were saved in time. A part of them is possibly saved, and the others can still be saved later.",
+            "content": {
+              "text/plain; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/logins": {
       "get": {
         "summary": "All ways to log in",
         "responses": {
           "200": {
-            "description": "In the order in which they should be offered.",
+            "description": "In the order in which they should be offered, without those that are turned off.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5217,11 +5374,10 @@
         ]
       },
       "EmailDetails": {
-        "description": "Null if no mail was sent yet, or if the last one could be sent.",
         "type": "object",
         "properties": {
           "error": {
-            "description": "Why the last mail could not be sent.",
+            "description": "Why the last mail could not be sent, or what is wrong with the settings. Null if there is no problem,\n or if no mail was sent yet.",
             "type": [
               "string",
               "null"
@@ -6112,14 +6268,21 @@
                 "$ref": "#/components/schemas/EmailDetails"
               },
               {
+                "description": "The module is turned off.",
+                "type": "null"
+              },
+              {
                 "description": "Why the module did not tell its health.",
                 "type": "string"
               }
             ]
           },
           "enabled": {
-            "description": "The module can not be turned off.",
-            "type": "null"
+            "description": "Whether the module is turned on, null if this is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
@@ -6972,13 +7135,6 @@
       "Settings": {
         "type": "object",
         "properties": {
-          "from_file": {
-            "description": "The names of the settings that the config file of this node has values for. Only the file can change\n them. Missing if there are none.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "secrets": {
             "description": "Whether a secret setting has a value, by the names of the settings. The values are never sent.",
             "type": "object",

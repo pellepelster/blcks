@@ -1,5 +1,6 @@
 """Logs in to the web app in a browser, with the code of an email that a real mail server received."""
 
+import json
 import re
 import urllib.error
 import urllib.request
@@ -8,7 +9,7 @@ from playwright.sync_api import Browser, Page, expect
 
 from cluster import ADMIN_TOKEN, eventually, run
 from openapi import OPENAPI, assert_described
-from web_app import ADMIN, Setup, expect_logged_in
+from web_app import ADMIN, MAIL_PASSWORD, Setup, expect_logged_in
 
 
 def request_code(page: Page, address: str) -> None:
@@ -178,3 +179,39 @@ def test_everything_but_the_login_needs_a_token(setup: Setup) -> None:
         "POST /v1/login/email/begin",
         "POST /v1/login/email/complete",
     }
+
+
+def test_module_8_the_login_is_only_offered_while_it_is_on(setup: Setup, browser: Browser) -> None:
+    setup.start()
+    page = setup.open(browser)
+    request_code(page, ADMIN)
+    enter_code(page, setup.code())
+    expect_logged_in(page)
+    token = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
+    settings = f"{setup.url}/v1/login/email/admin/settings"
+    assert MAIL_PASSWORD not in json.dumps(setup.get(settings, **token))
+    assert setup.get(settings, **token)["secrets"] == {"password": True}
+
+    assert setup.change_settings("login/email", {"enabled": False})[0] == 200
+
+    def logins() -> list[str]:
+        return [login["id"] for login in setup.get(f"{setup.url}/v1/logins")]
+
+    def is_off() -> None:
+        assert logins() == ["admin-token"]
+
+    eventually(is_off)
+    page.reload()
+    expect(page.get_by_text("The session has ended, log in again.")).to_be_visible()
+    expect(page.get_by_label("Admin token")).to_be_visible()
+
+    # The rest of the settings is still there.
+    assert setup.change_settings("login/email", {"enabled": True})[0] == 200
+
+    def is_on() -> None:
+        assert logins() == ["admin-token", "email"]
+
+    eventually(is_on)
+    status, answer = setup.change_settings("login/email", {"host": "mail.example.org"})
+    assert status == 422 and answer.startswith("Encryption: "), answer
+    assert MAIL_PASSWORD not in setup.logs()

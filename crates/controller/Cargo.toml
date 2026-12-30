@@ -28,7 +28,7 @@ blcks-module-settings.workspace = true
 blcks-module-users.workspace = true
 blcks-object-data.workspace = true
 blcks-raft.workspace = true
-clap = { version = "4.6.10", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive", "string"] }
 gethostname = "1.1.0"
 rustix = { workspace = true, features = ["process"] }
 serde.workspace = true

@@ -14,16 +14,16 @@ use blcks_encryption::Secret;
 use blcks_encryption::envelope::StorageKey;
 use blcks_http_api::{Api, PublicPorts};
 use blcks_module::{BoxError, ControllerDataDirectory, ModuleId};
-use blcks_module_acme::{AcmeModule, AcmeServer};
+use blcks_module_acme::{AcmeModule, AcmeParameters};
 use blcks_module_authentication_admin_token::AdminTokenAuthenticationModule;
 use blcks_module_authentication_dummy_user::DummyUserAuthenticationModule;
 use blcks_module_authentication_email::EmailAuthenticationModule;
 use blcks_module_cluster::{RaftClusterModule, storage};
 use blcks_module_grocery::{GroceryModule, GroceryStorage};
 use blcks_module_node_data::NodeDataModule;
-use blcks_module_openrouter::OpenRouterModule;
+use blcks_module_openrouter::{OpenRouterModule, OpenRouterParameters};
 use blcks_module_session_authority::{SessionAuthority, SessionAuthorityModule};
-use blcks_module_settings::{SettingsFromFile, SettingsModule};
+use blcks_module_settings::SettingsModule;
 use blcks_module_users::UsersModule;
 use blcks_object_data::RotationReport;
 use blcks_raft::{Member, Node, PreSharedKey};
@@ -43,19 +43,13 @@ pub(crate) struct ControllerOptions {
     pub(crate) ui: bool,
     /// Signs the sessions of all logins.
     pub(crate) sessions: SessionAuthority,
-    /// Only used with an API.
-    pub(crate) email_login: Option<EmailAuthenticationModule>,
     /// Whether this node has the grocery lists, which are not replicated.
     pub(crate) grocery: bool,
-    /// Only for tests, `None` for the real one.
-    pub(crate) openrouter_url: Option<String>,
+    pub(crate) openrouter: OpenRouterParameters,
     /// Where others can reach the API while there is a certificate.
     pub(crate) http_listen: SocketAddr,
     pub(crate) https_listen: SocketAddr,
-    /// Replaces Let's Encrypt.
-    pub(crate) acme_server: Option<AcmeServer>,
-    /// Used in place of the admin settings of the cluster.
-    pub(crate) settings_from_file: SettingsFromFile,
+    pub(crate) acme: AcmeParameters,
     /// Accepts credentials that everybody knows. Never possible in a release build.
     pub(crate) dummy_user: bool,
 }
@@ -97,13 +91,11 @@ impl Controller {
             api,
             ui,
             sessions,
-            email_login,
             grocery,
-            openrouter_url,
+            openrouter: openrouter_parameters,
             http_listen,
             https_listen,
-            acme_server,
-            settings_from_file,
+            acme: acme_parameters,
             dummy_user,
         } = options.ok_or("it was already started")?;
         let ClusterOptions {
@@ -170,17 +162,17 @@ impl Controller {
         registry.start(node_data, self.stopped()).await?;
         let cluster = RaftClusterModule { node, listener };
         let cluster = registry.start(cluster, self.stopped()).await?;
-        let settings = SettingsModule::new(&cluster, settings_from_file);
+        let settings = SettingsModule::new(&cluster);
         let settings = registry.start(settings, self.stopped()).await?;
         let (module_type, enabled) = (OpenRouterModule::TYPE, OpenRouterModule::ENABLED);
         let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
-        let openrouter = OpenRouterModule::new(own, openrouter_url.as_deref())?;
+        let openrouter = OpenRouterModule::new(own, &openrouter_parameters)?;
         let openrouter = registry.start(openrouter, self.stopped()).await?;
         let users = UsersModule::new(&cluster);
         let users = registry.start(users, self.stopped()).await?;
         let (module_type, enabled) = (AcmeModule::TYPE, AcmeModule::ENABLED);
         let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
-        let acme = AcmeModule::new(&cluster, own, acme_server)?;
+        let acme = AcmeModule::new(&cluster, own, acme_parameters)?;
         let acme = registry.start(acme, self.stopped()).await?;
         let mut grocery_lists = None;
         if let Some(storage) = grocery {
@@ -196,17 +188,20 @@ impl Controller {
         let mut api_listener = None;
         if let Some((listener, admin_token)) = api {
             api_listener = Some(listener);
-            let sessions = SessionAuthorityModule::new(sessions);
-            registry.start(sessions, self.stopped()).await?;
+            let module = SessionAuthorityModule::new(sessions.clone());
+            registry.start(module, self.stopped()).await?;
             let login = AdminTokenAuthenticationModule::new(admin_token);
             logins.push(registry.start(login, self.stopped()).await?);
-            if let Some(login) = email_login {
-                let ended = ReplicatedEndedSessions::new(&cluster, EmailAuthenticationModule::TYPE);
-                let login = login
-                    .with_users(users.clone())
-                    .with_ended_sessions(Arc::new(ended));
-                logins.push(registry.start(login, self.stopped()).await?);
-            }
+            let (module_type, enabled) = (
+                EmailAuthenticationModule::TYPE,
+                EmailAuthenticationModule::ENABLED,
+            );
+            let own = settings.of(module_type, ModuleId::DEFAULT, Some(enabled));
+            let ended = ReplicatedEndedSessions::new(&cluster, module_type);
+            let login = EmailAuthenticationModule::new(own, sessions)
+                .with_users(users.clone())
+                .with_ended_sessions(Arc::new(ended));
+            logins.push(registry.start(login, self.stopped()).await?);
             if let Some(login) = dummy_login {
                 println!("this is a debug build, which accepts the credentials of the dummy user");
                 logins.push(registry.start(login, self.stopped()).await?);
@@ -306,7 +301,6 @@ mod tests {
     use tokio::time::{sleep, timeout};
 
     use super::*;
-    use blcks_module_authentication_email::{Encryption, SmtpOptions};
 
     fn options(directory: &TempDir, bootstrap: bool) -> ControllerOptions {
         ControllerOptions {
@@ -322,13 +316,11 @@ mod tests {
             api: None,
             ui: false,
             sessions: SessionAuthority::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap()),
-            email_login: None,
             grocery: false,
-            openrouter_url: None,
+            openrouter: OpenRouterParameters::default(),
             http_listen: "127.0.0.1:0".parse().unwrap(),
             https_listen: "127.0.0.1:0".parse().unwrap(),
-            acme_server: None,
-            settings_from_file: SettingsFromFile::default(),
+            acme: AcmeParameters::default(),
             dummy_user: false,
         }
     }
@@ -372,7 +364,6 @@ mod tests {
         let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
         options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
         options.dummy_user = true;
-        options.email_login = Some(email_login());
         options.grocery = true;
         let controller = Controller::new(options);
         controller.start().await.unwrap();
@@ -395,20 +386,6 @@ mod tests {
         assert!(health.check().await.modules.into_keys().eq(expected));
     }
 
-    fn email_login() -> EmailAuthenticationModule {
-        let smtp = SmtpOptions {
-            host: "localhost".to_string(),
-            port: None,
-            encryption: Encryption::None,
-            username: None,
-            password: None,
-            from: "blcks@example.org".to_string(),
-        };
-        let sessions =
-            SessionAuthority::derive(&Secret::new("0123456789abcdef".repeat(2)).unwrap());
-        EmailAuthenticationModule::new(&["admin@example.org".to_string()], smtp, sessions).unwrap()
-    }
-
     /// `mise run openapi` writes the file again.
     #[tokio::test]
     async fn openapi_json_describes_the_api() {
@@ -416,7 +393,6 @@ mod tests {
         let mut options = options(&directory, true);
         let admin_token = Secret::new("fedcba9876543210".repeat(2)).unwrap();
         options.api = Some(("127.0.0.1:0".parse().unwrap(), admin_token));
-        options.email_login = Some(email_login());
         options.grocery = true;
         let controller = Controller::new(options);
         controller.start().await.unwrap();

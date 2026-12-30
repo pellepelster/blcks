@@ -22,9 +22,8 @@ What the modules of a node have in common. The rules of this document have the p
   never equal to another part at the same place in a path, thus each path belongs to only one module.
 - `MODULE-6` **A module describes its admin settings.** An admin setting is a value that an administrator can change
   while the node runs, e.g. an API key. The module describes the name, the type, the default and the limits of each
-  setting. The values are the same on all nodes, except for values from a file (`SETTINGS-3`), and a module gets only
-  its own. The API has them at `admin/settings` below the path of the module, and all descriptions at
-  `/v1/admin/settings`. A secret value is never shown or logged.
+  setting. The values are the same on all nodes, and a module gets only its own. The API has them at `admin/settings`
+  below the path of the module, and all descriptions at `/v1/admin/settings`. A secret value is never shown or logged.
 - `MODULE-7` **Each module has a navigation entry.** The entry has the display name of the module and opens a page with
   its health and its settings. Modules with the same type and the same id on different nodes have one entry together.
   The console makes the entry and the page from what the module describes, thus a new module needs no change to the
@@ -36,3 +35,8 @@ What the modules of a node have in common. The rules of this document have the p
   admin settings of a module (`MODULE-6`), and sees its health (`MODULE-4`), its navigation entry and its page
   (`MODULE-7`). Other roles get only what a module offers to them, thus a new endpoint of a module is only for
   administrators unless its permission is given to another role.
+- `MODULE-10` **A module describes its parameters.** A parameter is a value of one node that is set on the command line
+  when the node starts. The module describes the name of each parameter and checks its value. The name on the command
+  line starts with the type of the module, thus it never equals the name of another module's parameter. A parameter is
+  never secret, because other processes can see it. A value that an administrator changes while the node runs is an
+  admin setting (`MODULE-6`).

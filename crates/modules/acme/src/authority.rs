@@ -68,29 +68,22 @@ pub(crate) trait Authority: Send + Sync + 'static {
     async fn renewal(&self, credentials: &str, chain: &str) -> Option<u64>;
 }
 
-/// Replaces Let's Encrypt, e.g. for an own network or for tests.
-pub struct AcmeServer {
+/// Replaces Let's Encrypt.
+pub(crate) struct AcmeServer {
     url: String,
-    /// The only certificate it is trusted with.
-    root: CertificateDer<'static>,
+    /// Only the certificate it is trusted with.
+    roots: RootCertStore,
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct InvalidServer(String);
-
 impl AcmeServer {
-    /// `root` is a file in the PEM format.
-    pub fn new(url: String, root: &Path) -> Result<Self, InvalidServer> {
-        if !url.starts_with("https://") {
-            return Err(InvalidServer(
-                "the URL has to start with https://".to_string(),
-            ));
-        }
-        let root = CertificateDer::from_pem_file(root).map_err(|error| {
-            InvalidServer(format!("could not read {}: {error}", root.display()))
-        })?;
-        Ok(Self { url, root })
+    /// `root` is a file in the PEM format. The error is a problem of this file.
+    pub(crate) fn new(url: String, root: &Path) -> Result<Self, String> {
+        let root = CertificateDer::from_pem_file(root)
+            .map_err(|error| format!("could not read {}: {error}", root.display()))?;
+        let mut roots = RootCertStore::empty();
+        let added = roots.add(root);
+        added.map_err(|error| format!("the certificate is wrong: {error}"))?;
+        Ok(Self { url, roots })
     }
 
     pub(crate) fn url(&self) -> &str {
@@ -110,21 +103,9 @@ pub(crate) fn lets_encrypt(test_server: bool) -> &'static str {
 pub(crate) struct AcmeClient(ClientConfig);
 
 impl AcmeClient {
-    pub(crate) fn new(server: Option<AcmeServer>) -> Result<Self, InvalidServer> {
-        let roots = match server {
-            Some(server) => {
-                let mut roots = RootCertStore::empty();
-                roots
-                    .add(server.root)
-                    .map_err(|error| InvalidServer(format!("the certificate is wrong: {error}")))?;
-                roots
-            }
-            None => blcks_tls::web_roots(),
-        };
-        let config = blcks_tls::client_config(roots);
-        Ok(Self(
-            config.map_err(|error| InvalidServer(error.to_string()))?,
-        ))
+    pub(crate) fn new(server: Option<AcmeServer>) -> Result<Self, BoxError> {
+        let roots = server.map_or_else(blcks_tls::web_roots, |server| server.roots);
+        Ok(Self(blcks_tls::client_config(roots)?))
     }
 
     fn client(&self) -> Box<dyn HttpClient> {

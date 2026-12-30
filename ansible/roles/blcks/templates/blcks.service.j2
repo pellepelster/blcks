@@ -10,8 +10,9 @@ ConditionPathIsMountPoint={{ blcks_data_disk }}
 [Service]
 User=blcks
 Group=blcks
-# Ignored once the node belongs to a cluster.
-ExecStart=/usr/local/bin/blcks --config /etc/blcks/config.yml --cluster-bootstrap
+# --cluster-bootstrap is ignored once the node belongs to a cluster. The API is only reachable on the server itself,
+# e.g. with a tunnel over SSH. Others use HTTPS when it is turned on in the console.
+ExecStart=/usr/local/bin/blcks --config /etc/blcks/config.yml --cluster-bootstrap --api 127.0.0.1:9090 --ui
 Restart=on-failure
 RestartSec=5
 UMask=0077

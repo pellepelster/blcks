@@ -15,7 +15,7 @@
                 [id]="inputId(setting)"
                 [attr.aria-describedby]="inputId(setting) + '-help'"
                 [checked]="value(setting)"
-                [disabled]="busy() || isFromFile(setting)"
+                [disabled]="busy()"
                 (change)="change(setting, field.checked)"
               />
               <label class="form-check-label" [for]="inputId(setting)">{{ setting.label }}</label>
@@ -28,7 +28,7 @@
                 class="form-select"
                 [id]="inputId(setting)"
                 [attr.aria-describedby]="inputId(setting) + '-help'"
-                [disabled]="busy() || isFromFile(setting)"
+                [disabled]="busy()"
                 (change)="change(setting, field.value)"
               >
                 @for (choice of setting.choices; track choice.value) {
@@ -49,7 +49,7 @@
                   [attr.maxlength]="setting.max_length"
                   [placeholder]="setting.secret ? secretState(setting) : setting.default"
                   [value]="value(setting)"
-                  [disabled]="busy() || isFromFile(setting)"
+                  [disabled]="busy()"
                   (input)="change(setting, field.value)"
                 />
                 @if (setting.secret && canRemove(setting)) {
@@ -68,9 +68,6 @@
           }
           <div class="help" [id]="inputId(setting) + '-help'">
             {{ setting.description }}
-            @if (isFromFile(setting)) {
-              <strong>Set in the config file.</strong>
-            }
           </div>
         </div>
       }
