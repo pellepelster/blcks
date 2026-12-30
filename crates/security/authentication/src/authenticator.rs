@@ -280,7 +280,7 @@ mod tests {
             Health::new(HealthStatus::Healthy, ())
         }
 
-        fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
             generator.subschema_for::<()>()
         }
 

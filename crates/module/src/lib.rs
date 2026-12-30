@@ -71,7 +71,7 @@ pub trait Module: Send + Sync + 'static {
     async fn health(&self) -> Health;
 
     /// Describes the details of `health` for the API, which is `()` for a module without any.
-    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema;
+    fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema;
 
     /// What an administrator can change while the node runs, for everybody (MODULE-6). Always the same. By
     /// default, there is nothing to change.

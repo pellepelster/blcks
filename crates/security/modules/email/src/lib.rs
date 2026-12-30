@@ -324,7 +324,7 @@ impl Module for EmailAuthenticationModule {
         Health::new(status, Details { error })
     }
 
-    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+    fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<Details>()
     }
 

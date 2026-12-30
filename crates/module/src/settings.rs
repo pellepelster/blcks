@@ -199,7 +199,7 @@ mod tests {
             unreachable!()
         }
 
-        fn details_schema(&self, _: &mut SchemaGenerator) -> Schema {
+        fn health_schema(&self, _: &mut SchemaGenerator) -> Schema {
             unreachable!()
         }
 

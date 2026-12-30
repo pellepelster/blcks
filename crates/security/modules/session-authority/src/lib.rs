@@ -64,7 +64,7 @@ impl Module for SessionAuthorityModule {
         Health::new(HealthStatus::Healthy, details)
     }
 
-    fn details_schema(&self, generator: &mut SchemaGenerator) -> Schema {
+    fn health_schema(&self, generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<Details>()
     }
 }

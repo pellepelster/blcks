@@ -89,7 +89,7 @@ pub(crate) fn finish(endpoints: Endpoints, modules: &[Arc<dyn Module>]) -> OpenA
 pub(crate) fn add_module_health(module: &dyn Module) {
     in_context(|context| {
         let generator = &mut context.schema;
-        let mut details = vec![module.details_schema(generator)];
+        let mut details = vec![module.health_schema(generator)];
         let status = generator.subschema_for::<HealthStatusResponse>();
         // MODULE-8
         let enabled = if module.enabled_setting().is_some() {
