@@ -10,12 +10,6 @@ pub(crate) const TYPE: ModuleType = ModuleType::new("cluster");
 
 pub(crate) const KEY_PATH: &str = "/kv/{key}";
 
-// Keys of the replicated data.
-
-/// Everything that is replicated for modules. The API must not show these keys, because the values can be
-/// secret.
-pub const PREFIX: &str = "modules/";
-
 // The database.
 
 /// The name of the database.

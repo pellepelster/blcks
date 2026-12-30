@@ -8,8 +8,6 @@
 
 mod api;
 mod constants;
-mod entries;
-pub mod keys;
 mod model;
 pub mod storage;
 #[cfg(any(test, feature = "testing"))]
@@ -25,6 +23,7 @@ use async_trait::async_trait;
 use axum::extract::Path;
 use axum::http::Method;
 use blcks_endpoint::{Endpoint, Permission};
+use blcks_module::keys::list_prefix;
 use blcks_module::{BoxError, Health, Module, ModuleId, ModuleType};
 use blcks_raft::{KeyValueList, KeyValueStore, NetworkHealth, Node};
 use schemars::{Schema, SchemaGenerator};
@@ -32,7 +31,6 @@ use tokio::net::TcpListener;
 
 pub use self::api::{no_leader, not_changed, not_written};
 use self::constants::{KEY_PATH, TYPE};
-use self::entries::list_of;
 pub use self::user_data::{TemporaryData, UserDataCleaner, UserDataKey, UserDataStore};
 
 /// Joins the cluster, and accepts connections from other nodes.
@@ -67,7 +65,7 @@ impl RaftClusterModule {
         list: &'static str,
     ) -> KeyValueList {
         let store = KeyValueStore::new(self.node.clone());
-        list_of(store, module_type, id, list)
+        store.below(list_prefix(module_type, id, list))
     }
 }
 

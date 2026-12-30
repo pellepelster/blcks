@@ -15,9 +15,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
+use blcks_module::keys::key_of;
 use blcks_module::{EnabledSetting, Health, HealthStatus, Module, ModuleId, ModuleType};
 use blcks_module_cluster::RaftClusterModule;
-use blcks_module_cluster::keys::key_of;
 use blcks_raft::KeyValueStore;
 use schemars::{Schema, SchemaGenerator};
 

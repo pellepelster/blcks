@@ -5,11 +5,11 @@ use std::io;
 use std::time::Duration;
 
 use blcks_base::problem_of_id;
+use blcks_module::keys::{PREFIX, list_prefix};
 use blcks_module::{ModuleId, ModuleType};
 use blcks_raft::{KeyValueList, KeyValueStore, WriteError};
 
-use crate::constants::{KEEP_DURATION, PREFIX};
-use crate::entries::list_of;
+use crate::constants::KEEP_DURATION;
 use crate::model::Temporary;
 
 /// What an entry belongs to. Made from the id of a user, or from it and a name if a user can have several.
@@ -54,7 +54,7 @@ impl UserDataStore {
         id: ModuleId,
         list: &'static str,
     ) -> Self {
-        Self(list_of(store, module_type, id, list))
+        Self(store.below(list_prefix(module_type, id, list)))
     }
 
     pub async fn get(&self, key: impl Into<UserDataKey<'_>>) -> io::Result<Option<String>> {

@@ -1,8 +1,9 @@
 //! Where the replicated data of the modules is stored.
 
-use blcks_module::{ModuleId, ModuleType};
+use blcks_base::check_id;
 
 pub use crate::constants::PREFIX;
+use crate::{ModuleId, ModuleType};
 
 /// Whether the replicated value of this key belongs to a module.
 pub fn is_of_a_module(key: &str) -> bool {
@@ -14,8 +15,17 @@ pub fn key_of(module_type: ModuleType, id: ModuleId) -> String {
     format!("{PREFIX}{module_type}/{id}")
 }
 
+/// What the keys of all entries of one list of a module start with, and no others (DATA-5). Panics if the
+/// name of the list is not valid (NAMING-1).
+pub fn list_prefix(module_type: ModuleType, id: ModuleId, list: &'static str) -> String {
+    check_id(list);
+    format!("{}/{list}/", key_of(module_type, id))
+}
+
 #[cfg(test)]
 mod tests {
+    use std::panic::catch_unwind;
+
     use super::*;
 
     #[test]
@@ -27,5 +37,14 @@ mod tests {
             assert!(is_of_a_module(key), "{key}");
         }
         assert!(!is_of_a_module("module"));
+    }
+
+    #[test]
+    fn data_5_a_list_is_below_the_key_of_its_module() {
+        let prefix = |list| list_prefix(ModuleType::new("first"), ModuleId::new("other"), list);
+        assert_eq!(prefix("list"), "modules/first/other/list/");
+        for list in ["", "a/b", "List"] {
+            assert!(catch_unwind(|| prefix(list)).is_err(), "{list}");
+        }
     }
 }

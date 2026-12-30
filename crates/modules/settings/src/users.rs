@@ -4,8 +4,8 @@
 use std::io;
 
 use async_trait::async_trait;
+use blcks_module::keys::list_prefix;
 use blcks_module::{BoxError, ModuleId, ModuleType, UserSettingsSource};
-use blcks_module_cluster::keys::key_of;
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, Settings};
 
@@ -24,7 +24,7 @@ impl UserSettingsStore {
     pub(crate) fn new(store: KeyValueStore, module_type: ModuleType, id: ModuleId) -> Self {
         Self {
             store: SettingsStore::new(store),
-            prefix: format!("{}/{USER_SETTINGS}/", key_of(module_type, id)),
+            prefix: list_prefix(module_type, id, USER_SETTINGS),
         }
     }
 

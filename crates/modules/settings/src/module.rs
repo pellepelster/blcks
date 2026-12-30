@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::io;
 
 use async_trait::async_trait;
+use blcks_module::keys::key_of;
 use blcks_module::{BoxError, ConfigurationSource, EnabledSetting, ModuleId, ModuleType};
-use blcks_module_cluster::keys::key_of;
 use blcks_raft::{KeyValueStore, WriteError};
 use blcks_settings::{SettingChanges, SettingName, Settings};
 use serde_json::Value;

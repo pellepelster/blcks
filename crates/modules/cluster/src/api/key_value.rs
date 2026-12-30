@@ -4,10 +4,10 @@ use aide::transform::TransformOperation;
 use axum::http::StatusCode;
 use blcks_endpoint::Failure;
 use blcks_endpoint::openapi::{empty, error, path_parameter, text, unexpected_error};
+use blcks_module::keys;
 use blcks_raft::{KeyValueStore, WriteError};
 
 use super::{not_changed, not_written};
-use crate::keys;
 use crate::texts;
 
 /// Reads the data of this node, which can lag behind the leader.
