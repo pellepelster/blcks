@@ -17,7 +17,7 @@ use crate::store::{SettingsStore, unless_damaged};
 /// the leader. A change returns once a majority has stored it.
 pub struct ConfigurationStore {
     store: SettingsStore,
-    /// Like the directory of the module, the off switch is below it (MODULE-15).
+    /// Like the directory of the module, the off switch is below it (MODULE-8).
     key: String,
     /// Where all others are stored together.
     object_key: String,
@@ -164,7 +164,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn settings_1_module_6_module_8_module_15_a_module_gets_only_its_own_settings() {
+    async fn settings_1_module_6_module_8_a_module_gets_only_its_own_settings() {
         let directory = TempDir::new().unwrap();
         let pairs = start(&directory).await;
         let get = async |key: &str| pairs.get(key.to_string()).await.unwrap();

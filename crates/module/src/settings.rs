@@ -41,7 +41,7 @@ impl ModuleSettings {
 pub struct EnabledSetting(Setting);
 
 impl EnabledSetting {
-    /// The same for all modules. It is an individual setting (MODULE-15).
+    /// The same for all modules. It is an individual setting (MODULE-8).
     pub const NAME: SettingName = SettingName::new("enabled");
 
     pub const fn new(label: &'static str, description: &'static str, default: bool) -> Self {
